@@ -79,7 +79,7 @@ describe("a deployment where Studio is held back and Clear is sold", () => {
     stubApi({ "/v1/public/rate-card": STUDIO_HELD_BACK });
     const { container } = render(await PricingPage());
     const heading = container.querySelector("h1")?.textContent ?? "";
-    expect(heading).toMatch(/^Talk time on the Clear voice/);
+    expect(heading).toBe(`${formatINRExact(minuteRate(STUDIO_HELD_BACK, "clear"))} a minute on the Clear voice`);
   });
 });
 

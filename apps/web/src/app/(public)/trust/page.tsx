@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { KeptList, type Kept } from "@/components/marketing/estate/blocks";
+import { Band, Chapter, HOME } from "@/components/marketing/home/band";
+import { TRAY } from "@/components/marketing/home/frame";
+import { LaunchCheckMock } from "@/components/marketing/home/mockups/featureMockups";
+import { MockStage } from "@/components/marketing/home/mockups/stage";
 import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
-import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
+import { RulesScene } from "@/components/marketing/scenes/scenes";
+import { PageHero } from "@/components/marketing/why/pageHero";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
 /**
@@ -40,14 +44,6 @@ export const metadata: Metadata = publicPageMetadata({
     "Each rule a WHYB Voice call keeps, how the product keeps it, and the published document " +
     "that says so. No certification claimed, no superlatives.",
 });
-
-const SECTIONS = [
-  { href: "#on-the-call", label: "On the call" },
-  { href: "#who-is-called", label: "Who is called" },
-  { href: "#afterwards", label: "Afterwards" },
-  { href: "#money", label: "Money and uptime" },
-  { href: "#not-claimed", label: "What we do not claim" },
-] as const;
 
 const ON_THE_CALL: readonly Kept[] = [
   {
@@ -179,51 +175,45 @@ export default function TrustPage() {
   return (
     <MarketingPage>
       <PageHero
-        label="The rules on every dial"
-        title="What every call keeps to, and how"
-        lede="Each line below is something the product does today, how it does it, and the published document that says it in full."
-        nav={<JumpLinks links={SECTIONS} />}
+        title="What every call keeps to"
+        lede="Open a line to see how the product keeps it, and the published document that says it in full."
+        scene={<RulesScene />}
       />
 
       <Chapter>
-        <Band id="on-the-call" eyebrow="On the call" title="What the caller hears">
+        <Band id="on-the-call" title="What the caller hears">
           <KeptList items={ON_THE_CALL} />
         </Band>
       </Chapter>
 
       <Chapter>
-        <Band id="who-is-called" eyebrow="Who is called" title="Who an agent may ring">
-          <KeptList items={WHO_IS_CALLED} />
+        <Band id="who-is-called" title="Who an agent may ring">
+          <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start">
+            <div className={`${TRAY} mt-8 flex justify-center p-4 sm:mt-10 sm:p-8 lg:order-last lg:-mt-14`}>
+              <MockStage
+                label="Illustration of the check a campaign passes before it can call anyone: a live agent, its AI disclosure line, a verified business, the calling number, the contact list and where it came from. Then calls only between 9am and 9pm, with the do-not-call list removed."
+                className="w-full max-w-md"
+              >
+                <LaunchCheckMock />
+              </MockStage>
+            </div>
+            <KeptList items={WHO_IS_CALLED} />
+          </div>
         </Band>
       </Chapter>
 
       <Chapter>
-        <Band id="afterwards" eyebrow="Afterwards" title="What happens to what was said">
-          <KeptList items={AFTERWARDS} />
+        <Band id="afterwards" title="What happens afterwards">
+          <KeptList items={[...AFTERWARDS, ...MONEY]} />
         </Band>
-      </Chapter>
-
-      <Chapter>
-        <Band id="money" eyebrow="Money and uptime" title="Paying, and knowing it works">
-          <KeptList items={MONEY} />
-        </Band>
-      </Chapter>
-
-      <Chapter>
-        <Band
-          id="not-claimed"
-          eyebrow="What we do not claim"
-          title="Four things this site will not say"
-        >
-          <ul className={`${HOME.contentGap} grid max-w-4xl gap-4`}>
+        <Band id="not-claimed" title="Four things this site will not say">
+          <ul className={`mt-6 max-w-4xl list-disc space-y-3 pl-5 text-pretty text-ink-muted ${HOME.bodySm}`}>
             {NOT_CLAIMED.map((line) => (
-              <li key={line} className={`${HOME.panel} text-pretty text-ink ${HOME.bodySm}`}>
-                {line}
-              </li>
+              <li key={line}>{line}</li>
             ))}
           </ul>
-          <p className={`mt-8 max-w-3xl text-pretty text-ink-muted ${HOME.bodySm}`}>
-            The longer account of each part of a call is on the{" "}
+          <p className={`mt-6 max-w-3xl text-pretty text-ink-muted ${HOME.bodySm}`}>
+            Who can see your customers’ data is on the{" "}
             <Link href="/security" className={INLINE_LINK}>
               security page
             </Link>

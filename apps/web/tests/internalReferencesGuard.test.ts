@@ -135,11 +135,6 @@ const CLIENT_ALLOWED: ReadonlyArray<{ file: string; word: RegExp; reason: string
     reason: "the CRM-delivery section sells the signed webhook to the buyer who wires it",
   },
   {
-    file: "src/components/marketing/solutions/solutionMockups.tsx",
-    word: /^(?:webhooks?|endpoints?)$/i,
-    reason: "the illustration of that same Integrations screen, labelled as the client sees it",
-  },
-  {
     file: "src/app/(public)/developers/",
     word: /^(?:webhooks?|endpoints?|payloads?|the API)$/i,
     reason: "the developer docs page: the API and its webhooks are the reader's subject",

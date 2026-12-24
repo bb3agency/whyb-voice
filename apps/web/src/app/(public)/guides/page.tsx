@@ -27,7 +27,7 @@ export default function GuidesPage() {
         title={HUB.heading}
         lede="The rules, the number series, the costs and the scripts. Each guide opens with the answer, and a guide about a rule links to the rule."
       />
-      {GUIDE_GROUPS.map((group, index) => (
+      {GUIDE_GROUPS.map((group) => (
         <Chapter key={group.id}>
           <Band id={group.id} title={group.heading}>
             <div className={HOME.contentGap}>

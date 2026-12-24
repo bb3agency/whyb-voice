@@ -1,24 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
 
 import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
 
+import { Details, type Detail } from "@/components/marketing/details";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import {
-  CARD_LINK,
-  CardLinkTitle,
-  ClosingCta,
-  FILL_ROW_3,
-  MarketingPage,
-  PILL_LINK,
-} from "@/components/marketing/pageShell";
-import { LeadStatusSample, RedactedSample } from "@/components/marketing/resources/samples";
-import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
+import { OpenFromHash } from "@/components/marketing/openFromHash";
+import { ClosingCta, MarketingPage, PILL_LINK } from "@/components/marketing/pageShell";
+import { WordsScene } from "@/components/marketing/scenes/referenceScenes";
+import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 import { HUBS } from "@/lib/marketing/hubs";
-import { TRADE_PAGES } from "@/lib/site";
+
+/** As many columns as the words fit, up to the four there are, so larger text gets fewer. */
+const FIT_COLUMNS = "grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))]";
+
+/** One page in the map: a name to tap, a thumb high. */
+const DOOR =
+  "flex min-h-11 items-center rounded-sm py-2.5 text-lg leading-6 text-pretty text-ink underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong";
 
 const HUB = HUBS["/resources"];
 
@@ -56,79 +56,39 @@ export const metadata: Metadata = publicPageMetadata({
   image: contentShareImage("/resources", HUB.heading),
 });
 
-/** The reading order that actually helps somebody deciding. */
-const READING: readonly { href: string; title: string; body: string }[] = [
+/** The pages of the site, under the question that brings somebody to them. */
+const DOORS: readonly { question: string; pages: readonly { href: string; title: string }[] }[] = [
   {
-    href: "/solutions",
-    title: "What it does, in detail",
-    body:
-      "The six jobs an agent takes off your team, what you set up for each, and what each " +
-      "one deliberately does not do.",
+    question: "What does it do?",
+    pages: [
+      { href: "/solutions", title: "The six jobs" },
+      { href: "/jobs/receptionist", title: "Answering your phone" },
+      { href: "/integrations", title: "What it connects to" },
+    ],
   },
   {
-    href: "/industries",
-    title: "What it looks like in your trade",
-    body:
-      `The questions asked and the row you receive in four trades, and ${TRADE_PAGES.length} trades in depth, ` +
-      "each with a whole call written out.",
+    question: "Is it for my business?",
+    pages: [
+      { href: "/industries", title: "In your trade" },
+      { href: "/business-types", title: "Kinds of business" },
+      { href: "/telugu", title: "Calls in Telugu" },
+    ],
   },
   {
-    href: "/pricing",
-    title: "How the bill is put together",
-    // `/pricing` PUBLISHES the prepaid card, so this description may not promise a page
-    // with no figure on it — that is the site contradicting itself one click apart. No
-    // figure appears HERE either: this page is handed no rate card, and a rate typed into a
-    // link description is the drift `lib/api/rateCard.ts` exists to prevent.
-    body:
-      "What is metered, the two spending limits, and the published price of a minute on each " +
-      "of the two voices.",
+    question: "What will it cost?",
+    pages: [
+      { href: "/pricing", title: "The price of a minute" },
+      { href: "/roi", title: "With your own numbers" },
+      { href: "/why-whyb-voice", title: "Why not just hire" },
+    ],
   },
   {
-    href: "/guides",
-    title: "Guides to business calling in India",
-    body: "The rules with their official pages, the number series, the costs and the call scripts.",
-  },
-  {
-    href: "/integrations",
-    title: "What it connects to",
-    body: "Lead portals, calendars, sheets, WhatsApp and CRMs, and what each does on a call.",
-  },
-  {
-    href: "/roi",
-    title: "What it would cost you",
-    body:
-      "The comparison against hiring, with your own volumes, the full methodology, and the " +
-      "three branches where the arithmetic goes against us.",
-  },
-  {
-    href: "/why-whyb-voice",
-    title: "Why this rather than hiring",
-    body:
-      "The five things a salary cannot buy, and why this does not replace your sales team.",
-  },
-  {
-    href: "/security",
-    title: "What happens to your customers’ data",
-    body:
-      "The four rules enforced on every dial, where each part of a call runs, who can see " +
-      "what, and the awkward calls an agent is tested against.",
-  },
-  {
-    href: "/trust",
-    title: "The rules on every dial",
-    body: "Each rule a call keeps, how the product keeps it, and the document that says it.",
-  },
-  {
-    href: "/jobs/receptionist",
-    title: "One job at a time",
-    body:
-      "Answering your phone, calling back missed calls, calling new leads, calling a list " +
-      "and reminding before a date.",
-  },
-  {
-    href: "/business-types",
-    title: "The kinds of business",
-    body: "What an agent writes down for each kind of business you can choose at signup.",
+    question: "Is it safe, and legal?",
+    pages: [
+      { href: "/security", title: "Your customers’ data" },
+      { href: "/trust", title: "The rules on every dial" },
+      { href: "/guides", title: "Guides to the rules" },
+    ],
   },
 ];
 
@@ -143,7 +103,6 @@ interface Entry {
   readonly id?: string;
   readonly term: string;
   readonly detail: string;
-  readonly sample?: ReactNode;
 }
 
 /** @param term The sentence on how long credit lasts, with its leading space, or nothing. */
@@ -168,7 +127,6 @@ const glossary = (term: string): readonly Entry[] => [
       "How interested somebody turned out to be: new, contacted, interested, hot, won or " +
       "lost. A fixed set rather than free text, so two people reading the same list read " +
       "the same thing.",
-    sample: <LeadStatusSample />,
   },
   {
     term: "Campaign",
@@ -230,7 +188,6 @@ const glossary = (term: string): readonly Entry[] => [
       "What a transcript looks like by default: numbers, IDs and card details stripped " +
       "out. Reading the raw text takes a specific role and writes an audit entry naming " +
       "who read it.",
-    sample: <RedactedSample />,
   },
   {
     term: "Publishing",
@@ -316,7 +273,7 @@ const glossary = (term: string): readonly Entry[] => [
   },
 ];
 
-/** A glossary entry's anchor, so the index above the list can jump to it. */
+/** A glossary entry's anchor, so a link can open the word it means. */
 function termId({ id, term }: Pick<Entry, "id" | "term">): string {
   return id ?? `term-${term
     .toLowerCase()
@@ -324,59 +281,72 @@ function termId({ id, term }: Pick<Entry, "id" | "term">): string {
     .replace(/^-|-$/g, "")}`;
 }
 
-const SECTIONS = [
-  { href: "#reading", label: "Where to start" },
-  { href: "#documents", label: "The documents" },
-  { href: "#glossary", label: "Glossary" },
-] as const;
+/** The glossary in two columns, read down the first and then the second. */
+function columns(terms: readonly Entry[]): readonly (readonly Detail[])[] {
+  const rows = terms.map(
+    ({ id, term, detail }): Detail => ({
+      key: term,
+      name: (
+        <span id={termId({ id, term })} className="scroll-mt-28">
+          {term}
+        </span>
+      ),
+      words: <p>{detail}</p>,
+    }),
+  );
+  const half = Math.ceil(rows.length / 2);
+  return [rows.slice(0, half), rows.slice(half)];
+}
 
 export default async function ResourcesPage() {
   const months = (await fetchPublicRateCard())?.credit_expiry_months;
-  const terms = glossary(
-    months ? ` It lasts ${months} ${months === 1 ? "month" : "months"} from the day you buy it: any still unused then lapses.` : "",
+  const [first = [], second = []] = columns(
+    glossary(
+      months ? ` It lasts ${months} ${months === 1 ? "month" : "months"} from the day you buy it: any still unused then lapses.` : "",
+    ),
   );
   return (
     <MarketingPage>
       <PageHero
-        label="Resources"
         title={HUB.heading}
         lede="No case studies here. This is a map of the site and what our words mean."
-        nav={<JumpLinks links={SECTIONS} />}
+        scene={<WordsScene />}
       />
 
-      {/* --- Where to start ------------------------------------------------------ */}
       <Chapter>
-        <Band id="reading" eyebrow="Where to start" title={`${READING.length} pages, in the order they are useful`}>
-          <ol className={`${HOME.contentGap} grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${FILL_ROW_3}`}>
-            {READING.map(({ href, title, body }, i) => (
-              <li key={href}>
-                <Link href={href} className={`${CARD_LINK} h-full sm:p-6`}>
-                  <span className="text-sm font-semibold tabular-nums text-brand-strong dark:text-brand-bright">
-                    {i + 1}
-                  </span>
-                  <CardLinkTitle className="mt-2 text-lg sm:text-xl">{title}</CardLinkTitle>
-                  <span className="mt-2 text-base text-pretty text-ink-muted">{body}</span>
-                </Link>
-              </li>
+        <Band id="reading" title="What do you want to know?">
+          <div className={`${HOME.contentGap} grid ${FIT_COLUMNS} gap-x-6 gap-y-8 lg:gap-x-10`}>
+            {DOORS.map(({ question, pages }) => (
+              <div key={question}>
+                <h3 className="text-base leading-6 text-pretty text-ink-muted">{question}</h3>
+                <ul className="mt-2 divide-y divide-dashed divide-ink/20">
+                  {pages.map(({ href, title }) => (
+                    <li key={href}>
+                      <Link href={href} className={DOOR}>
+                        {title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ol>
+          </div>
         </Band>
-      </Chapter>
 
-      {/* --- The documents ------------------------------------------------------- */}
-      <Chapter>
-        <Band
-          id="documents"
-          eyebrow="The documents"
-          title="Everything we publish, in full"
-          lede="Which of these applies to you depends on whether you buy WHYB Voice, work for a business that does, or received a call from one — each page says so at the top."
-        >
-          <ul className={`${HOME.contentGap} grid gap-4 sm:grid-cols-2 lg:grid-cols-4`}>
+        <Band id="glossary" title="The words we use, in plain language">
+          <OpenFromHash />
+          <div className="mt-6 grid grid-cols-1 gap-x-10 lg:grid-cols-2 lg:items-start">
+            <Details items={first} />
+            <Details items={second} className="border-dashed border-ink/20 max-lg:border-t" />
+          </div>
+        </Band>
+
+        <Band id="documents" title="Our documents, in full">
+          <ul className="mt-6 flex flex-wrap gap-1.5">
             {LEGAL_DOCUMENTS.map((doc) => (
               <li key={doc.slug}>
-                <Link href={`/legal/${doc.slug}`} className={CARD_LINK}>
-                  <CardLinkTitle>{doc.shortTitle}</CardLinkTitle>
-                  <span className="mt-1.5 text-sm text-pretty text-ink-muted">{doc.summary}</span>
+                <Link href={`/legal/${doc.slug}`} className={PILL_LINK}>
+                  {doc.shortTitle}
                 </Link>
               </li>
             ))}
@@ -384,49 +354,7 @@ export default async function ResourcesPage() {
         </Band>
       </Chapter>
 
-      {/* --- Glossary ------------------------------------------------------------ */}
-      <Chapter>
-        <Band
-          id="glossary"
-          eyebrow="Glossary"
-          title="The words we use, in plain language"
-          lede="Every entry is a thing in the product — something you set up, a state a record can be in, or a control you operate."
-        >
-          <nav aria-label="Glossary terms" className="mt-8">
-            <ul className="flex flex-wrap gap-2">
-              {terms.map(({ id, term }) => (
-                <li key={term}>
-                  <a href={`#${termId({ id, term })}`} className={PILL_LINK}>
-                    {term}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          {/* Each `<dt>` is followed directly by its `<dd>`: `marketingPages.test.tsx`
-              reads a definition as the dt's next sibling. */}
-          <dl className={`${HOME.contentGap} grid gap-x-12 md:grid-cols-2`}>
-            {terms.map(({ id, term, detail, sample }) => (
-              <div
-                key={term}
-                id={termId({ id, term })}
-                className="scroll-mt-28 border-t border-line py-6 sm:py-7"
-              >
-                <dt className="text-lg font-semibold text-ink sm:text-xl">{term}</dt>
-                <dd className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>
-                  {detail}
-                  {sample}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Band>
-      </Chapter>
-
-      <ClosingCta
-        line="Still have a question this site does not answer?"
-        body="Write to us, or get an account and have an agent ring your own phone."
-      />
+      <ClosingCta line="Still have a question?" body="Write to us, or have an agent ring your own phone." />
     </MarketingPage>
   );
 }

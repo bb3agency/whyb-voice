@@ -2,33 +2,26 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-
 import { publicPageMetadata } from "@/lib/seo/metadata";
 
+import { Details, type Detail } from "@/components/marketing/details";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { AnsweringVignette, AnswersVignette } from "@/components/marketing/home/mockups/capabilityVignettes";
-import { FollowUpMini, QualifiedMini } from "@/components/marketing/home/mockups/featureMockups";
+import { TRAY } from "@/components/marketing/home/frame";
 import { MockStage } from "@/components/marketing/home/mockups/stage";
-import { FieldListMock } from "@/components/marketing/home/mockups/stepMockups";
 import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
-import {
-  BusyHourMock,
-  DialRulesMock,
-  RecordedVsSortedMock,
-  WhyHeroMock,
-} from "@/components/marketing/why/mockups";
+import { DayScene } from "@/components/marketing/scenes/interiorScenes";
+import { SortScene } from "@/components/marketing/scenes/scenes";
+import { BusyHourMock } from "@/components/marketing/why/mockups";
 import { PageHero } from "@/components/marketing/why/pageHero";
 
 /**
- * `/why-whyb-voice` — the case, including the parts that argue against us.
- *
- * ## Two arguments, in the order a buyer actually raises them
+ * `/why-whyb-voice` — the two questions a buyer raises, in the order they raise them.
  *
  * 1. **Why not just hire somebody?** The answer is not "we are cheaper" — the calculator
  *    on `/roi` is honest enough to say when we are not. It is the five properties a
  *    headcount cannot have at any salary.
- * 2. **Does this replace my staff?** No, and the section says why in the founder's own
- *    framing: it is the layer that makes a salesperson more productive, not a salesperson.
+ * 2. **Does this replace my staff?** No: it is the layer that makes a salesperson more
+ *    productive, not a salesperson.
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/why-whyb-voice",
@@ -38,17 +31,9 @@ export const metadata: Metadata = publicPageMetadata({
     "your sales team.",
 });
 
-/**
- * The five properties a headcount cannot have. Each is a behaviour, not an adjective, and
- * each card's picture is the console screen where that behaviour shows. `span` varies so the
- * grid reads as five different things rather than one card five times. Every cell names its
- * span at BOTH grid breakpoints (two columns from `sm`, six from `lg`), so no cell depends on
- * one breakpoint's class winning over another's in the stylesheet.
- */
-const BEYOND: readonly { title: string; body: string; figure: ReactNode; span: string }[] = [
+/** The five properties a headcount cannot have. Each is a behaviour, not an adjective. */
+const BEYOND: readonly { title: string; body: string }[] = [
   {
-    figure: <AnsweringVignette />,
-    span: "col-span-1 sm:col-span-1 lg:col-span-3",
     title: "Your phone doesn’t clock out",
     body:
       "Evenings, Sundays and festival days are answered at the same rate as a Tuesday " +
@@ -57,8 +42,6 @@ const BEYOND: readonly { title: string; body: string; figure: ReactNode; span: s
       "somebody on the phone even on a quiet night.",
   },
   {
-    figure: <BusyHourMock />,
-    span: "col-span-1 sm:col-span-1 lg:col-span-3",
     title: "A busy hour is not one desk",
     body:
       "Several callers at 11am are answered at the same time rather than waiting for the " +
@@ -66,8 +49,6 @@ const BEYOND: readonly { title: string; body: string; figure: ReactNode; span: s
       "paying for it through every quiet week as well.",
   },
   {
-    figure: <AnswersVignette />,
-    span: "col-span-1 sm:col-span-1 lg:col-span-2",
     title: "Nothing to train, and nothing resigns",
     body:
       "No weeks of training, no hiring again when somebody leaves, no re-teaching the price list to " +
@@ -75,17 +56,12 @@ const BEYOND: readonly { title: string; body: string; figure: ReactNode; span: s
       "later.",
   },
   {
-    figure: <FieldListMock />,
-    span: "col-span-1 sm:col-span-1 lg:col-span-2",
     title: "The same questions, every single call",
     body:
       "The things you said you needed to know get asked whether it is the third call of " +
-      "the day or the ninetieth, and they land in the same columns every time. Consistency " +
-      "is not a virtue you can ask a tired person for at 7pm.",
+      "the day or the ninetieth, and they land in the same columns every time.",
   },
   {
-    figure: <DialRulesMock />,
-    span: "col-span-1 sm:col-span-2 lg:col-span-2",
     title: "The rules on every dial",
     body:
       "Calling hours, do-not-call scrubbing and the honest answer about being an AI are " +
@@ -94,13 +70,9 @@ const BEYOND: readonly { title: string; body: string; figure: ReactNode; span: s
   },
 ];
 
-/**
- * The qualification argument — the same three shipped surfaces the homepage names, each
- * drawn as the step it is: the first call, the row it leaves, the sorted list.
- */
-const QUALIFICATION: readonly { title: string; body: string; figure: ReactNode }[] = [
+/** How the work is shared: the agent's half, and what your people are left with. */
+const QUALIFICATION: readonly { title: string; body: string }[] = [
   {
-    figure: <FollowUpMini />,
     title: "The list gets its first calls, in order",
     body:
       "Every number on it that may be called, in the order it came in. A fresh web " +
@@ -108,110 +80,71 @@ const QUALIFICATION: readonly { title: string; body: string; figure: ReactNode }
       "between the form and the dial is timed on every one.",
   },
   {
-    figure: <RecordedVsSortedMock />,
     title: "They come back sorted, not just recorded",
     body:
       "Each one lands as a row, marked contacted, interested or hot. A hot lead alerts " +
       "you while they are still thinking about it.",
   },
   {
-    figure: <QualifiedMini />,
     title: "Your people open the day on a shortlist",
     body:
       "Your team talks to people who already said yes. Nobody spends the morning finding " +
-      "out who didn’t.",
+      "out who didn’t. No conversion statistic appears anywhere on this site.",
   },
 ];
+
+const rows = (items: readonly { title: string; body: string }[]): readonly Detail[] =>
+  items.map(({ title, body }) => ({ key: title, name: title, words: <p>{body}</p> }));
+
+/** A picture on its tray beside the points it shows, above them on a phone. */
+function Shown({ picture, items }: { picture: ReactNode; items: readonly Detail[] }) {
+  return (
+    <div className={`${HOME.contentGap} grid grid-cols-1 gap-x-10 gap-y-4 lg:grid-cols-2`}>
+      <div className={`${TRAY} flex items-center justify-center px-4 pt-6 pb-12 lg:order-last lg:py-14`}>{picture}</div>
+      <Details items={items} />
+    </div>
+  );
+}
 
 export default function WhyWhybPage() {
   return (
     <MarketingPage>
       <PageHero
-        label="Why WHYB Voice"
-        title="The case, including the parts that argue against us"
-        lede="Two questions decide this: why not just hire somebody, and does it replace my staff."
-        product={
-          <MockStage label="Illustration of one call: the agent's first line says it is an AI assistant and that the call is recorded, the details the caller gave land as a lead, and a running campaign shows the calling-hours and do-not-call rules applied.">
-            <WhyHeroMock />
-          </MockStage>
-        }
+        title="One more telecaller, or an AI agent?"
+        lede="The same day, with one person at the desk and with an agent beside them."
+        scene={<DayScene />}
       />
 
-      {/* --- Beyond headcount ---------------------------------------------------- */}
       <Chapter>
         <Band
           id="beyond-headcount"
-          eyebrow="Beyond hiring"
           title="Five things a salary cannot buy"
           lede={
             <>
-              The cost comparison is on{" "}
+              The cost is on{" "}
               <Link href="/roi" className={INLINE_LINK}>
                 the ROI page
               </Link>
-              , and it is built to be believed rather than to win — at low volume it will
-              tell you the running costs come out close.
+              . At low volume it will tell you the running costs come out close.
             </>
           }
         >
-          <div className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} sm:grid-cols-2 lg:grid-cols-6`}>
-            {BEYOND.map(({ title, body, figure, span }) => (
-              <section
-                key={title}
-                className={`flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface sm:row-span-2 sm:grid sm:grid-cols-1 sm:grid-rows-subgrid sm:gap-0 ${span}`}
-              >
-                <div className="p-5 sm:p-7">
-                  <h3 className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</h3>
-                  <p className={`mt-2 max-w-xl text-pretty text-ink-muted ${HOME.bodySm}`}>{body}</p>
-                </div>
-                {/* The copy and the screens of one row share their heights (subgrid), so the line
-                    between them runs straight across; a short screen stands centred in its ground. */}
-                <MockStage className="flex flex-1 flex-col justify-center border-t border-line bg-app/70 p-4 sm:p-6">
-                  {figure}
-                </MockStage>
-              </section>
-            ))}
-          </div>
+          <Shown
+            picture={
+              <MockStage className="w-full max-w-sm" label="Illustration of a busy hour: four calls at 11 in the morning, in Telugu, Hindi and English, all being answered at once.">
+                <BusyHourMock />
+              </MockStage>
+            }
+            items={rows(BEYOND)}
+          />
         </Band>
-      </Chapter>
 
-      {/* --- Not a replacement --------------------------------------------------- */}
-      <Chapter>
         <Band
           id="your-team"
-          eyebrow="Your team"
-          title="It takes the first call, and your salesperson takes the conversation"
-          lede="Sales organisations that can afford it already this job in two: one person works out who is worth talking to, another has the conversation. WHYB Voice is the first half of that split, which is the half nobody enjoys and the half that scales badly with people."
+          title="The agent takes the first call. Your people do the selling."
+          lede="This is not your team replaced. It is the part of their day that was never selling."
         >
-          <ol className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} lg:grid-cols-3`}>
-            {QUALIFICATION.map(({ title, body, figure }, i) => (
-              <li
-                key={title}
-                // Each item spans two rows of the list's grid and shares them (subgrid), so
-                // the three screens get one height per row and the numbered copy beneath
-                // starts on one line instead of wherever its own screen happened to end.
-                className="row-span-2 grid min-w-0 grid-cols-1 grid-rows-subgrid gap-0 overflow-hidden rounded-xl border border-line bg-app/60"
-              >
-                <MockStage className="flex flex-col justify-center border-b border-line p-4 sm:p-6">
-                  {figure}
-                </MockStage>
-                <div className="p-5 sm:p-7">
-                  <span className="text-sm font-semibold tabular-nums text-brand-strong dark:text-brand-bright">
-                    {i + 1}
-                  </span>
-                  <h3 className={`mt-1.5 ${HOME.itemTitle} font-semibold text-balance text-ink`}>{title}</h3>
-                  <p className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>{body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <p className={`mt-10 max-w-3xl font-semibold text-pretty text-ink ${HOME.body}`}>
-            This is not your team replaced. It is the part of their day that was never
-            selling.
-          </p>
-          <p className={`mt-3 text-ink-muted ${HOME.bodySm}`}>
-            No conversion statistic appears anywhere on this site.
-          </p>
+          <Shown picture={<SortScene />} items={rows(QUALIFICATION)} />
         </Band>
       </Chapter>
 

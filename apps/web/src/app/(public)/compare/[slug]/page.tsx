@@ -57,14 +57,14 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
   return (
     <MarketingPage>
       {!COMPARE_PAGES_PUBLISHED ? (
-        <p role="note" className="border-b border-warn-line bg-warn-soft px-5 py-3 text-center text-base font-semibold text-warn">
+        <p role="note" className="border-b border-warn-line bg-warn-soft px-5 py-3 text-center text-base font-emphasis text-warn">
           Draft for review. Not published.
         </p>
       ) : null}
-      <PageHero label={`Compared with ${page.against}`} title={page.heading} lede={page.lede} />
+      <PageHero title={page.heading} lede={page.lede} />
 
       <Chapter>
-        <Band id="side-by-side" eyebrow="Side by side" title="What we do, and what to ask">
+        <Band id="side-by-side" title="What we do, and what to ask">
           <ScrollRegion
             label={`WHYB Voice beside ${page.against}`}
             className={`${HOME.contentGap} rounded-xl border border-line bg-surface`}
@@ -76,7 +76,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
                 WHYB Voice beside {page.against}: what WHYB Voice does, and the question to ask of the
                 alternative.
               </caption>
-              <thead className="bg-surface-muted text-sm text-ink-muted max-sm:sr-only">
+              <thead className="bg-app text-sm text-ink-muted max-sm:sr-only">
                 <tr role="row">
                   <th role="columnheader" scope="col" className="px-4 py-3 font-semibold">
                     Topic
@@ -130,10 +130,10 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
       </Chapter>
 
       <Chapter>
-        <Band id="when-it-wins" eyebrow="When it is the better choice" title={`When ${page.against} wins`}>
-          <ul className={`${HOME.contentGap} grid max-w-4xl gap-3`}>
+        <Band id="when-it-wins" title={`When ${page.against} wins`}>
+          <ul className="mt-6 max-w-4xl divide-y divide-dashed divide-ink/20">
             {page.whenItWins.map((line) => (
-              <li key={line} className={`${HOME.panel} text-pretty text-ink ${HOME.bodySm}`}>
+              <li key={line} className="py-3.5 text-lg leading-6 text-pretty text-ink">
                 {line}
               </li>
             ))}

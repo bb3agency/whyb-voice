@@ -10,12 +10,12 @@ import { tsSources } from "./copyScan";
 import { relPosix } from "./repoPaths";
 
 /**
- * THE `/solutions` AND `/industries` MOCKUPS, HELD TO THE HOMEPAGE MOCKUPS' RULES.
+ * THE `/industries` MOCKUP, HELD TO THE HOMEPAGE MOCKUPS' RULES.
  *
  * `tests/homeMockups.test.ts` states the three source-scan rules and why each exists (a
  * 320px phone leaves 280px of content box; a mockup's words are labels, not the page's
- * outline or prose; a sample caller is never a diallable number). These two folders are
- * the same kind of drawing on two more public pages, so they get the same scan.
+ * outline or prose; a sample caller is never a diallable number). This folder is
+ * the same kind of drawing on one more public page, so it gets the same scan.
  *
  * Plus one rule of their own: every trade's opened call writes its captured details under
  * that trade's real column labels, all of them and in the seed's order — the same list
@@ -23,7 +23,7 @@ import { relPosix } from "./repoPaths";
  * prettier column would show a buyer a first screen their agent does not have.
  */
 
-const ROOTS = ["solutions", "industries"].map((dir) =>
+const ROOTS = ["industries"].map((dir) =>
   resolve(process.cwd(), "src", "components", "marketing", dir),
 );
 
@@ -40,10 +40,10 @@ function codeLines(text: string): { line: string; n: number }[] {
     .filter(({ line }) => !/^\s*(\*|\/\/|\/\*)/.test(line));
 }
 
-describe("the solutions and industries mockups", () => {
+describe("the industries mockup", () => {
   it("reads directories that are actually there", () => {
     expect(MOCKUPS.length, "the mockup walk found nothing — have the folders moved?")
-      .toBeGreaterThanOrEqual(2);
+      .toBeGreaterThanOrEqual(1);
   });
 
   it("sets no unprefixed width wider than a phone's content box", () => {

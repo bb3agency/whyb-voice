@@ -33,7 +33,7 @@ export default function IntegrationsPage() {
         title={HUB.heading}
         lede="You connect an account one time. Then each agent is allowed to use it, or not."
       />
-      {GROUPS.map((group, index) => (
+      {GROUPS.map((group) => (
         <Chapter key={group.id}>
           <Band id={group.id} title={group.title} lede={group.lede}>
             <div className={HOME.contentGap}>

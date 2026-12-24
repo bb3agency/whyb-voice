@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import {
-  DialRulesBand,
-  NextReads,
-  TeluguBand,
-  WorkedMonthBand,
-  type TeluguCopy,
-} from "@/components/marketing/estate/blocks";
-import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
-import { PageHero } from "@/components/marketing/why/pageHero";
+import { Details, type Detail } from "@/components/marketing/details";
+import { NextReads, TeluguBand, WorkedMonthBand, type TeluguCopy } from "@/components/marketing/estate/blocks";
+import { CALL_RULES } from "@/components/marketing/estate/callRules";
 import { ExampleCall } from "@/components/marketing/estate/contentPage";
-import { PageCards } from "@/components/marketing/estate/contentParts";
+import { Band, Chapter, HOME } from "@/components/marketing/home/band";
+import { TRAY } from "@/components/marketing/home/frame";
+import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
+import { LanguageScene } from "@/components/marketing/scenes/referenceScenes";
+import { TalkScene } from "@/components/marketing/scenes/scenes";
+import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
-import { PLACES } from "@/lib/marketing/content";
 import { HUBS } from "@/lib/marketing/hubs";
 import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
+import { PLACE_PAGES } from "@/lib/site";
 
 const HUB = HUBS["/telugu"];
 
@@ -73,85 +72,96 @@ const POINTS: readonly { title: string; body: string }[] = [
   },
 ];
 
+/** Each line in English, with the language it is spoken in. */
 const CHANGING_LANGUAGE = [
-  { who: "Agent", says: "(Telugu) Good evening, Sanjeevani Clinic. How can I help?" },
-  { who: "Caller", says: "(Telugu) Is the doctor there tomorrow? It is for our watchman. I will give him the phone." },
-  { who: "Agent", says: "(Telugu) Yes, from ten in the morning. Please give him the phone." },
-  { who: "Caller", says: "(Hindi) Hello. My back has been hurting for a week. Can I come at eleven?" },
-  { who: "Agent", says: "(Hindi) I will ask for eleven. May I have your name, please?" },
+  { who: "Agent", language: "Telugu", says: "Good evening, Sanjeevani Clinic. How can I help?" },
+  { who: "Caller", language: "Telugu", says: "Is the doctor there tomorrow? It is for our watchman. I will give him the phone." },
+  { who: "Agent", language: "Telugu", says: "Yes, from ten in the morning. Please give him the phone." },
+  { who: "Caller", language: "Hindi", says: "Hello. My back has been hurting for a week. Can I come at eleven?" },
+  { who: "Agent", language: "Hindi", says: "I will ask for eleven. May I have your name, please?" },
 ] as const;
+
+const ROWS: readonly Detail[] = [
+  {
+    key: "english-words",
+    name: "A word of English changes nothing",
+    words: (
+      <p>
+        A word of English in a Telugu sentence is only how people talk, so the agent stays in
+        Telugu. It changes when the caller asks, or speaks two full sentences in another language.
+      </p>
+    ),
+  },
+  {
+    key: "whole-call",
+    name: "The whole of this call",
+    words: (
+      <ExampleCall
+        caption="An example of how such a call can go, shown here in English. The clinic is made up."
+        lines={CHANGING_LANGUAGE.map(({ who, language, says }) => ({ who, says: `(${language}) ${says}` }))}
+      />
+    ),
+  },
+  ...POINTS.map(({ title, body }): Detail => ({ key: title, name: title, words: <p>{body}</p> })),
+  {
+    key: "not-measured",
+    name: "No accuracy figure, on purpose",
+    words: (
+      <p>
+        How well the agent understands Telugu has not been measured properly enough to publish, so
+        we publish no figure. Make a test call to your own phone before you decide: it is the only
+        measurement that is about your callers.
+      </p>
+    ),
+  },
+  CALL_RULES,
+];
 
 export default async function TeluguPage() {
   const card = await fetchPublicRateCard();
   return (
     <MarketingPage>
       <PageHero
-        label="Telugu calls"
         title={HUB.heading}
-        lede="WHYB Voice was built for businesses whose callers speak Telugu. Here is what that means on a call, and what we have not yet measured."
+        lede="WHYB Voice was built for businesses whose callers speak Telugu."
+        scene={<TalkScene />}
       />
-
-      <Chapter>
-        <Band id="on-a-call" eyebrow="On a call" title="What it does in Telugu">
-          <dl className={`${HOME.contentGap} grid ${HOME.itemGap} md:grid-cols-2`}>
-            {POINTS.map((point) => (
-              <div key={point.title} className={HOME.panel}>
-                <dt className={`${HOME.itemTitle} font-semibold text-balance text-ink`}>{point.title}</dt>
-                <dd className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>{point.body}</dd>
-              </div>
-            ))}
-          </dl>
-        </Band>
-      </Chapter>
 
       <Chapter>
         <Band
           id="changing-language"
-          eyebrow="Changing language"
           title="It changes language when the caller does"
-          lede="A word of English in a Telugu sentence is only how people talk, so the agent stays in Telugu. It changes when the caller asks, or speaks two full sentences in another language."
+          lede="It moves when the caller asks, or speaks two full sentences in another language."
         >
-          <div className={`${HOME.contentGap} max-w-3xl`}>
-            <ExampleCall
-              caption="An example of how such a call can go, shown here in English. The clinic is made up."
-              lines={CHANGING_LANGUAGE}
-            />
+          <div className={`${HOME.contentGap} grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
+            <div className={`${TRAY} flex justify-center px-4 pt-8 pb-14 lg:order-last`}>
+              <LanguageScene lines={CHANGING_LANGUAGE.slice(2)} />
+            </div>
+            <Details items={ROWS} />
           </div>
         </Band>
-      </Chapter>
 
-      <Chapter>
-        <Band
-          id="places"
-          eyebrow="City by city"
-          title="What the phone is like in your city"
-          lede="A chilli trader and a lorry workshop do not get the same calls. Each page starts from that city’s own trades, seasons and callers."
-        >
-          <div className={HOME.contentGap}>
-            <PageCards base="/telugu" pages={PLACES} />
-          </div>
-        </Band>
-      </Chapter>
-
-      <Chapter>
-        <Band id="not-measured" eyebrow="Not measured yet" title="No accuracy figure, on purpose">
-          <p className={`${HOME.ledeGap} max-w-3xl text-pretty text-ink ${HOME.body}`}>
-            How well the agent understands Telugu has not been measured properly enough to
-            publish, so we publish no figure. Make a test call to your own phone before you
-            decide: it is the only measurement that is about your callers.
-          </p>
+        <Band id="places" title="What the phone is like in your city">
+          <ul className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-x-6 lg:gap-x-10">
+            {PLACE_PAGES.map(({ slug, label }) => (
+              <li key={slug} className="border-t border-line">
+                <Link
+                  href={`/telugu/${slug}`}
+                  className="flex min-h-14 items-center rounded-sm py-3 text-xl wrap-anywhere text-ink underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong"
+                >
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Band>
       </Chapter>
 
       <TeluguBand id="telugu" copy={TELUGU} />
       <WorkedMonthBand card={card} />
-      <DialRulesBand />
       <NextReads
         links={[
-          {
-            href: "/guides/choosing-a-telugu-ai-voice-agent",
-            title: "Test any Telugu agent yourself"
-          },
+          { href: "/guides/choosing-a-telugu-ai-voice-agent", title: "Test any Telugu agent yourself" },
           { href: "/jobs/receptionist", title: "Answering your phone" },
           { href: "/business-types", title: "Business types" },
           { href: "/trust", title: "The rules on every dial" },

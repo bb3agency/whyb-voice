@@ -47,23 +47,25 @@ export default function LegalIndexPage() {
           actions={false}
         />
 
-        <div className={`${SHELL} py-10 sm:py-14 lg:py-16`}>
-          <ul className="grid gap-4 sm:grid-cols-2 sm:gap-5">
-            {LEGAL_DOCUMENTS.map((doc) => {
-              return (
-                <li key={doc.slug}>
-                  <Link href={`/legal/${doc.slug}`} className={CARD_LINK}>
-                    <CardLinkTitle as="h2" className="text-lg sm:text-xl">
-                      {doc.shortTitle}
-                    </CardLinkTitle>
-                    <p className="mt-2 flex-1 text-[0.9375rem] leading-6 text-pretty text-ink-muted sm:text-base sm:leading-7">
-                      {doc.summary}
-                    </p>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+        <div className="border-t border-line">
+          <div className={`${SHELL} py-10 sm:py-14 lg:py-16`}>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {LEGAL_DOCUMENTS.map((doc) => {
+                return (
+                  <li key={doc.slug}>
+                    <Link href={`/legal/${doc.slug}`} className={CARD_LINK}>
+                      <CardLinkTitle as="h2" className="text-lg sm:text-xl">
+                        {doc.shortTitle}
+                      </CardLinkTitle>
+                      <p className="mt-2 flex-1 text-base leading-6 text-pretty text-ink-muted">
+                        {doc.summary}
+                      </p>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </div>
       </div>
     </MarketingPage>

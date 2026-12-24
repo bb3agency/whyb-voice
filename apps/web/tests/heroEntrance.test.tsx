@@ -52,11 +52,14 @@ describe("the hero's entrance", () => {
     expect(doc.querySelector('section [role="img"] .mk-sim-step')).not.toBeNull();
   });
 
-  it("is in the server markup of the interior hero, product shot included", async () => {
+  it("paints an interior hero's words at once, and draws its picture whole from the server", async () => {
     const html = renderToStaticMarkup(await WhyWhybPage());
     const doc = new DOMParser().parseFromString(html, "text/html");
-    expect(doc.querySelector("h1")?.classList.contains("mk-hero-in")).toBe(true);
-    expect(doc.querySelector('.mk-hero-in [role="img"]')).not.toBeNull();
+    const hero = doc.querySelector("h1")?.closest("section");
+    for (const block of hero?.querySelectorAll("h1, p") ?? []) expect(block.className).not.toMatch(/\b(mk|sc)-/);
+    const scene = hero?.querySelector('[role="img"]');
+    expect(scene?.textContent).toContain("Answered");
+    expect(scene?.hasAttribute("data-scene")).toBe(false);
   });
 
   it("is never handed to GSAP after hydration", async () => {

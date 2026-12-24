@@ -1,47 +1,29 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
-import { publicPageMetadata } from "@/lib/seo/metadata";
-import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
-import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
-
+import { Details, type Detail } from "@/components/marketing/details";
+import { Band, Chapter, HOME } from "@/components/marketing/home/band";
+import { TRAY } from "@/components/marketing/home/frame";
+import { MockStage } from "@/components/marketing/home/mockups/stage";
+import { ClosingCta, INLINE_LINK, MarketingPage, PILL_LINK } from "@/components/marketing/pageShell";
+import { LowCreditNoticeMock, SpendingLimitMock } from "@/components/marketing/pricing/billingMockups";
+import { RateCard } from "@/components/marketing/rateCard";
+import { MinutesScene } from "@/components/marketing/scenes/scenes";
+import { PageHero } from "@/components/marketing/why/pageHero";
 import {
   fetchPublicRateCard,
-  minuteRate,
-  tierLabel,
   headlineVoice,
+  minuteRate,
+  rateToTenThousandths,
+  tierLabel,
   type PublicRateCard,
   type VoiceTier,
 } from "@/lib/api/rateCard";
-import Link from "next/link";
-import type { ReactNode } from "react";
-
-import { ArrowRight, Info } from "lucide-react";
-
-import { MockStage } from "@/components/marketing/home/mockups/stage";
-import { Reveal } from "@/components/marketing/motion";
-import {
-  CreditHistoryMock,
-  CreditOverviewMock,
-  LowCreditNoticeMock,
-  SpendingLimitMock,
-} from "@/components/marketing/pricing/billingMockups";
-import { RateCard } from "@/components/marketing/rateCard";
 import { stepExample, stepPhrase } from "@/lib/billingStep";
-import { WORKED_MONTH_CAVEAT, workedMonthRows, workedMonthTitle } from "@/lib/workedMonth";
-
-import {
-  ClosingCta,
-  Eyebrow,
-  INLINE_LINK,
-  MarketingPage,
-  NUDGE_ARROW,
-  PILL_LINK,
-  SECTION,
-  SECTION_LEDE,
-  SECTION_TITLE,
-  SHELL,
-} from "@/components/marketing/pageShell";
-import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
+import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
+import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
+import { publicPageMetadata } from "@/lib/seo/metadata";
+import { WORKED_MONTH_CAVEAT, wholeRupees, workedMonthRows, workedMonthTitle } from "@/lib/workedMonth";
 
 /**
  * `/pricing` — one pricing model for every client (D-707), and every figure from the API.
@@ -59,8 +41,11 @@ import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
  *
  * There are two prices of a minute, one for each voice an agent can speak with, and they are
  * the same with every pack (D-1182): a pack changes how many minutes there are, never what one
- * costs. Which voice prices a call is a property of the AGENT that took it. A switch above the
- * table picks the voice; `components/marketing/rateCard.tsx` is the whole of that.
+ * costs. Which voice prices a call is a property of the AGENT that took it. The two prices are
+ * the switch above the packs; `components/marketing/rateCard.tsx` is the whole of that.
+ *
+ * Every other charge is a row of one folded list whose NAME carries the fact (the number's fee,
+ * the platform fee, the step), so a reader who opens nothing has still met it.
  *
  * **The columns are named by the API, not here.** No client-facing surface names a vendor
  * as a product tier: the names live once in `apps/api/billing/rates.py::VOICE_TIER_LABELS`
@@ -69,10 +54,9 @@ import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
  *
  * **The console mockups draw no rupee figure.** "Every ₹ on this page came from the rate
  * card" is a test, not a guideline, so the billing screens under `#controls` mask their
- * amounts and carry their sample data in minutes, days and dates
- * (`components/marketing/pricing/billingMockups.tsx`). They are placed beside the three
- * promises they illustrate rather than in a gallery of their own: each card's sentence is
- * the claim and its screen is the evidence the product keeps it.
+ * amounts and carry their sample data in minutes
+ * (`components/marketing/pricing/billingMockups.tsx`). The one figure worked out here, the
+ * hero's sample call, is the served rate times whole minutes, in whole paise.
  */
 export const metadata: Metadata = publicPageMetadata({
   path: "/pricing",
@@ -82,401 +66,294 @@ export const metadata: Metadata = publicPageMetadata({
     "phone number’s fee and a month worked out. Unanswered calls are free.",
 });
 
-/** What you are billed FOR. Each is a real meter, not a package name. */
-const metered = (step: number | null): readonly { title: string; body: string }[] => [
-  {
-    title: "Talk time",
-    body:
-      `The minutes your agents spend on calls, counted ${stepPhrase(step)} — not seats ` +
-      "or agents. A quiet month costs less than a busy one.",
-  },
-  {
-    title: "Phone numbers",
-    body:
-      // D-665: a rented number has a monthly fee. Its price is an operator attestation, so
-      // this static card names the fee without a figure; the lede quotes the live one.
-      "Each phone number you rent through us has a monthly fee, shown before you buy " +
-      "and taken from your credit.",
-  },
-  {
-    title: "The voice each agent uses",
-    body:
-      // The per-agent fact lives once, in the self-serve paragraph above (UX-DOCTRINE §5).
-      // What only this card says is that the METER reads the voice a call actually used.
-      "Each agent speaks with one of two voices, and the two are priced differently. " +
-      "Every call is stamped with the voice it actually used, so a month is priced from " +
-      "what happened rather than from what was configured at the end of it.",
-  },
-  {
-    title: "A dearer AI model, only if you pick one",
-    body:
-      "Every agent starts on our standard AI model, and that costs nothing more. If you pick a " +
-      "dearer one, the difference is added to each minute that actually used it.",
-  },
-];
+/** The sample call in the hero. Whole minutes, so no billing step changes what it costs. */
+const SAMPLE_MINUTES = 3;
 
-/** What a minute on one voice costs: "₹5.00 a minute". */
-function minutePrice(card: PublicRateCard, voice: VoiceTier): string {
-  return `${formatINRExact(minuteRate(card, voice))} a minute`;
+/** What the sample call uses on one voice, from the served rate, in whole paise. */
+function sampleCallCost(card: PublicRateCard, voice: VoiceTier): string {
+  const paise = Math.round((rateToTenThousandths(minuteRate(card, voice)) * SAMPLE_MINUTES) / 100);
+  return wholeRupees(`${Math.floor(paise / 100)}.${String(paise % 100).padStart(2, "0")}`);
 }
 
-/** A section heading under its label. */
-const SECTION_HEADING = `mt-4 ${SECTION_TITLE}`;
+/** Everything a bill can hold beside talk time, and how the time is counted. */
+function otherCharges(card: PublicRateCard | null): readonly Detail[] {
+  const step = card?.billing_step_seconds ?? null;
+  // D-707: the platform fee, and D-665: a number's fee, each quoted only from the live card.
+  const fee = card?.platform_fee_inr_per_month ?? null;
+  const numberPrice = card?.number_inr_per_month ?? null;
+  const example = stepExample(step);
+  const months = card?.credit_expiry_months ?? null;
+  const life = months ? `${months} ${months === 1 ? "month" : "months"}` : null;
+  return [
+    {
+      key: "number",
+      name:
+        numberPrice === null
+          ? "Each phone number has a monthly fee, shown before you buy"
+          : `Each phone number is ${formatPayableINR(numberPrice)} a month`,
+      words: (
+        <p>
+          The monthly fee of a phone number you rent through us is shown before you buy and taken from your
+          credit.
+        </p>
+      ),
+    },
+    {
+      key: "platform-fee",
+      name:
+        fee === null
+          ? "No platform fee, no setup fee, no charge per seat"
+          : `The platform fee is ${formatPayableINR(fee)} a month, and there is no setup fee`,
+      words: (
+        <div id="platform-fee" className="scroll-mt-28 space-y-3">
+          {fee === null ? (
+            <p>
+              There is no monthly platform fee today. If we ever charge one, it will be the same for every
+              client, it will be shown here, and it will always be a separate payment that never comes out of
+              your calling credit.
+            </p>
+          ) : (
+            <p>
+              {formatPayableINR(fee)} a month, the same for every client. It is a separate payment, never taken
+              from your calling credit, and you pay it from Credits &amp; billing each month. Free-trial accounts
+              do not pay it. If it stays unpaid seven days after it is due, outgoing calls pause until it is paid,
+              and incoming calls keep being answered.
+            </p>
+          )}
+          <p>There is no setup fee, for anyone.</p>
+        </div>
+      ),
+    },
+    {
+      key: "step",
+      name: `Calls are counted ${stepPhrase(step)}`,
+      words: (
+        <>
+          <p>
+            The time is rounded up{example ? `: ${example}.` : "."} A call nobody answers costs nothing.
+          </p>
+          {/* Every call writes an append-only usage_event with the rate that applied to it. */}
+          <p>
+            Every call writes a usage record of its own, with the rate that applied to it. A correction is a new
+            entry rather than an edit, so a bill can be explained line by line months later.
+          </p>
+        </>
+      ),
+    },
+    ...(card === null
+      ? []
+      : [
+          {
+            key: "credit",
+            name: life === null ? "Credit does not expire" : `Credit lasts ${life}`,
+            words: (
+              <p>
+                {life === null ? "" : `Credit you buy lasts ${life} from the day it is added. `}
+                It is spent oldest purchase first. The rates you bought at stay with that credit until it is
+                spent.
+              </p>
+            ),
+          },
+        ]),
+    {
+      key: "voice",
+      name: "Each agent has its own voice",
+      words: (
+        // The client picks the voice themselves: `PATCH /v1/agents/{agent_id}/voice` (D-586).
+        // Never route the buyer to a person for it.
+        <p>
+          A voice is set per agent rather than for the whole account, and you choose it yourself on each agent’s
+          own screen. Moving an agent to the other voice costs nothing and changes none of your credit. Every
+          call is stamped with the voice it actually used, so a month is priced from what happened.
+        </p>
+      ),
+    },
+    {
+      key: "model",
+      name: "A dearer AI model costs more, only if you pick one",
+      words: (
+        <p>
+          Every agent starts on our standard AI model, and that costs nothing more. If you pick a dearer one, the
+          difference is added to each minute that actually used it.
+        </p>
+      ),
+    },
+    {
+      key: "same-product",
+      name: "Every pack gets the whole product",
+      words: (
+        <p>
+          <Link href="/solutions" className={INLINE_LINK}>
+            Every job on the Solutions page
+          </Link>{" "}
+          is available to every account, the calling-hours and do-not-call rules are enforced on every dial for
+          everybody, and the honest answer about being an AI is not something a smaller pack turns off.
+        </p>
+      ),
+    },
+    { key: "gst", name: "No GST is added", words: <p>{GST_STATUS_SENTENCE}</p> },
+  ];
+}
 
-/** A bento cell: a claim, then the screen that keeps it. */
-const CELL = "flex min-w-0 flex-col rounded-xl border border-line bg-surface p-5 sm:p-7";
-
-/** The soft ground a mockup sits on inside a cell, so the drawn UI reads as a screen. */
-const MOCK_GROUND =
-  "min-w-0 rounded-xl bg-surface-muted p-3 sm:p-5";
+const CONTROLS: readonly Detail[] = [
+  {
+    key: "prepaid",
+    name: "When credit runs out, calls stop",
+    // `compliance.service.credits_exhausted` decides both directions (D-551): the dial gate
+    // refuses outbound and `reconcile_inbound_answering` silences answering. The warning email
+    // is `apps/workers/wallet_alerts.py`.
+    words: (
+      <p>
+        When the credit is exhausted, calling stops rather than continuing on to a bill you did not agree to:
+        nothing goes out, and your agents stop answering incoming calls until you top up. We email the account
+        owner before it happens.
+      </p>
+    ),
+  },
+  {
+    key: "limits",
+    name: "Two limits, and the stricter one wins",
+    // `plans.hard_cap_*` are ours and `client_cap_*` the client's; the stricter is derived in
+    // `apps/api/billing/caps.py`.
+    words: (
+      <p>
+        A spending limit stops calls; it is not a warning email. There is one on your plan that your staff cannot
+        raise, and one you set yourself that can be as low as you like, including zero, which stops your outbound
+        calling on the spot. Whichever is stricter is the one that applies, and incoming calls are still answered.
+      </p>
+    ),
+  },
+  {
+    key: "statement",
+    name: "A statement you can check",
+    // `apps/api/billing/invoice.py` derives a statement from the usage ledger at the plan in
+    // effect for that period.
+    words: (
+      <p>
+        A month’s statement is assembled from the usage records at the plan in effect for that month, and it reads
+        the same next year as it does today.
+      </p>
+    ),
+  },
+];
 
 export default async function PricingPage() {
   // The one request this page makes. `fetchPublicRateCard` never throws — it logs and
   // returns null — so there is no `try` here and no figure to fall back to: a page that
   // fell back to a typed constant would look identical to a working one while quoting a
-  // rate nobody set. The card is static (D-547), so it moves on a deploy rather than on an
-  // operator's save and the route's minute of edge cache is a cache of a constant rather
-  // than a staleness window on a live price.
+  // rate nobody set.
   const rateCard = await fetchPublicRateCard();
-  const step = rateCard?.billing_step_seconds ?? null;
-  // The voice the mockups name is the one an agent can be put on today, by the card's name.
+  // The headline quotes the voice somebody can be put on on this deployment (`headlineVoice`,
+  // from the server's `voice_not_offered`). The other one is on the switch below, with the
+  // server's notice saying why.
   const lead = rateCard === null ? null : headlineVoice(rateCard);
-  const offeredVoice = rateCard === null || lead === null ? null : tierLabel(rateCard, lead);
-  // D-707: the monthly platform fee, quoted only from the live card and only while it is on.
-  const fee = rateCard?.platform_fee_inr_per_month ?? null;
-  // D-665: each rented number has a monthly fee, quoted only from the attested price.
-  const numberPrice = rateCard?.number_inr_per_month ?? null;
-  const numberLine =
-    numberPrice === null
-      ? "Each phone number has a monthly fee, shown before you buy"
-      : `Each phone number is ${formatPayableINR(numberPrice)} a month`;
-  const feeLine =
-    fee === null
-      ? `${numberLine}. No platform fee, no setup fee, no per-seat charge`
-      : `Plus a monthly platform fee of ${formatPayableINR(fee)}, paid separately from your credit. ${numberLine}. No setup fee, no per-seat charge`;
+  const month = rateCard?.worked_month ?? null;
   return (
     <MarketingPage>
-      {/* THE PRICE IS THE HEADLINE: a buyer's whole reason for arriving is the number, so
-          it leads and the managed-plan caveat sits below the card in one line. `rateCard`
-          is null only when the API cannot be reached; the fallback says so rather than
-          printing a figure we cannot stand behind. */}
-      <PageHero
-        label="Pricing"
-        title={
-          rateCard === null
-            ? "You are billed for the minutes your agents actually talk"
-            : /* The headline quotes the voice somebody can be put on on this deployment
-                  (`headlineVoice`, from the server's `voice_not_offered`: hard rule 7 keeps
-                  a rung with no attested minute off the picker). The other voice is under
-                  the card, with the server's notice saying why. */
-              `Talk time on the ${tierLabel(rateCard, lead ?? "studio")} voice: ${minutePrice(rateCard, lead ?? "studio")}`
-        }
-        lede={
-          rateCard === null
-            ? "Not per seat, not per agent — you pay for the minutes your agents actually talk, and a monthly fee for each phone number, shown before you buy. Our live rate card could not be loaded just now, so there is no figure on this page we can stand behind; reload in a moment."
-            : "You pay for the minutes your agents actually talk. Not per seat, and not per agent."
-        }
-        nav={
-          <JumpLinks
-            links={[
-              { href: "#self-serve", label: "Every pack, both voices" },
-              ...(rateCard?.worked_month
-                ? [{ href: "#worked-month", label: "What a month costs" }]
-                : []),
-              { href: "#controls", label: "What the billing screen shows you" },
-            ]}
-          />
-        }
-      />
+      {rateCard === null || lead === null ? (
+        <PageHero
+          title="You pay for the minutes you talk"
+          lede="Our live rate card could not be loaded just now, so there is no figure on this page we can stand behind. Reload in a moment."
+        />
+      ) : (
+        <PageHero
+          title={`${formatINRExact(minuteRate(rateCard, lead))} a minute on the ${tierLabel(rateCard, lead)} voice`}
+          lede="You pay for the minutes your agents actually talk. Not per seat, and not per agent."
+          scene={
+            <MinutesScene
+              minutes={SAMPLE_MINUTES}
+              amount={sampleCallCost(rateCard, lead)}
+              voice={tierLabel(rateCard, lead)}
+            />
+          }
+        />
+      )}
 
-      {/* --- Self-serve rate card (D-545) --------------------------------------- */}
-      <section id="self-serve" className="scroll-mt-28">
-        <div className={`${SHELL} ${SECTION}`}>
-          <Eyebrow>Rate card</Eyebrow>
-          <h2 className={SECTION_HEADING}>
-            {/* No figure here: the price is overhead in the h1. */}
-            {rateCard === null ? "Our rate card" : "Prepaid credit, at a published rate with no minimum"}
-          </h2>
+      <Chapter>
+        <Band
+          id="self-serve"
+          title={rateCard === null ? "Our rate card" : "Two voices, one price each"}
+          // Nothing here says every client pays it: one may have agreed a lower price (D-1183).
+          lede={
+            rateCard === null
+              ? undefined
+              : "This is our published price, and there is no minimum. A bigger pack buys more minutes at the same price."
+          }
+        >
           {rateCard === null ? (
-            <p role="status" className={SECTION_LEDE}>
-              Our live rate card could not be loaded just now, so there is no figure here we
-              can stand behind. Reload in a moment — we would rather show nothing than a
-              price that may be out of date.
+            <p role="status" className={`${HOME.ledeGap} max-w-xl text-pretty text-ink-muted ${HOME.bodySm}`}>
+              Our live rate card could not be loaded just now. We would rather show nothing than a price that may
+              be out of date.
             </p>
           ) : (
-            <>
-              <div className="mt-4 grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-10">
-                <p className="text-lg text-pretty text-ink-muted">
-                  {/* ONE CARD FOR EVERY CLIENT (D-707). It says nothing about how an ACCOUNT
-                      is opened: `self_serve_signup_enabled` is a live switch and the door
-                      that reads it is the homepage's. */}
-                  This is our published price, and there is no minimum. The rates you bought at stay with that credit until it is spent.
-                </p>
-                <p className="text-lg text-pretty text-ink-muted">
-                  {/* The client picks the voice themselves — `PATCH /v1/agents/{agent_id}/
-                      voice` is a CLIENT-realm door (D-586) and the picker is on their own
-                      agent screen (`app/c/[slug]/agents/panels/delivery.tsx`). Never route
-                      the buyer to a person for a two-click control. */}
-                  A voice is set per agent rather than for the whole account, and you choose
-                  it yourself on each agent’s own screen — moving an agent to the other
-                  voice costs nothing and changes none of your credit.
-                </p>
-              </div>
-              {/* `RateCard` opens with its own top margin (it is also used without a frame); inside
-                  this frame the card's padding is that space, so the margin is cancelled. */}
-              <div className="mt-8 rounded-xl border border-line bg-surface p-4 sm:mt-10 sm:p-8 [&>fieldset:first-child]:mt-0">
-                <RateCard card={rateCard} />
-                {/* Everything the headline leaves out, once the packs have been seen. */}
-                <ul className="mt-4 grid grid-cols-1 gap-x-10 gap-y-3 border-t border-line pt-6 md:mt-0 lg:grid-cols-2">
-                  <CardNote>{feeLine}.</CardNote>
-                  <CardNote>
-                    Calls are billed {stepPhrase(step)}, rounded up
-                    {stepExample(step) ? `: ${stepExample(step)}.` : "."} A call nobody answers
-                    costs nothing.
-                  </CardNote>
-                  <CardNote>
-                    {rateCard.credit_expiry_months
-                      ? `Credit you buy lasts ${rateCard.credit_expiry_months} ${rateCard.credit_expiry_months === 1 ? "month" : "months"} from the day it is added.`
-                      : "Credit does not expire."}{" "}
-                    It is spent oldest purchase first, at the rates that purchase was made at.
-                  </CardNote>
-                </ul>
-              </div>
-            </>
+            <RateCard card={rateCard} />
           )}
+        </Band>
+        <Band id="metered" title="Everything else on a bill">
+          <Details className="mt-6 max-w-4xl" items={otherCharges(rateCard)} />
+        </Band>
+      </Chapter>
 
-          {/* One price with every pack (D-1182). Nothing here says every client pays it: one may
-              have agreed a lower price (D-1183). */}
-          <div className="mt-6 flex items-start gap-3 rounded-xl border border-dashed border-line px-5 py-4 sm:px-6">
-            <Info aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-brand-strong dark:text-brand-bright" />
-            <p className="max-w-3xl text-base text-pretty text-ink-muted">
-              <span className="font-emphasis text-ink">Calling a lot?</span>{" "}
-              A minute costs the same with every pack. Put your own numbers into the{" "}
-              <Link href="/roi" className={INLINE_LINK}>
-                cost comparison
-              </Link>{" "}
-              to see where you land.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* --- A worked month, all in ------------------------------------------- */}
-      {rateCard?.worked_month ? (
-        <section id="worked-month" className="scroll-mt-28 border-t border-line">
-          <div className={`${SHELL} ${SECTION}`}>
-            <Eyebrow>What a month costs</Eyebrow>
-            <h2 className={SECTION_HEADING}>{workedMonthTitle(rateCard.worked_month)}</h2>
-            {/* Priced on the server from the card in force (`payment_routes.worked_month_out`):
-                talk time, one phone number at its attested price and the platform fee when one
-                is charged. */}
+      {/* Priced on the server from the card in force (`payment_routes.worked_month_out`): talk
+          time, one phone number at its attested price and the platform fee when one is charged. */}
+      {rateCard !== null && month !== null ? (
+        <Chapter>
+          <Band id="worked-month" title={workedMonthTitle(month)} lede={`${WORKED_MONTH_CAVEAT} There is no GST on top.`}>
             <dl
-              className={`mt-8 grid max-w-5xl grid-cols-1 gap-4 ${
-                rateCard.worked_month.voices.length > 1 ? "lg:grid-cols-2" : ""
+              className={`${HOME.contentGap} grid grid-cols-1 border-y border-line max-lg:divide-y lg:divide-x divide-line ${
+                month.voices.length > 1 ? "lg:grid-cols-2" : ""
               }`}
             >
-              {workedMonthRows(rateCard.worked_month, lead, {
-                clear: tierLabel(rateCard, "clear"),
-                studio: tierLabel(rateCard, "studio"),
-              }, "priced above").map((row) => (
-                <div key={row.voice} className={CELL}>
-                  <dt className="text-[1.0625rem] font-semibold text-pretty text-ink tabular-nums sm:text-xl">
-                    {row.headline}
-                  </dt>
-                  <dd className="mt-2 text-sm text-pretty text-ink-muted tabular-nums sm:text-base">
-                    {row.breakdown}
-                  </dd>
+              {workedMonthRows(
+                month,
+                lead,
+                { clear: tierLabel(rateCard, "clear"), studio: tierLabel(rateCard, "studio") },
+                "priced above",
+              ).map((row) => (
+                <div key={row.voice} className="py-6 lg:py-8 lg:not-first:pl-10 lg:not-last:pr-10">
+                  <dt className="text-2xl leading-8 text-pretty text-ink tabular-nums">{row.headline}</dt>
+                  <dd className={`mt-2 text-pretty text-ink-muted tabular-nums ${HOME.bodySm}`}>{row.breakdown}</dd>
                 </div>
               ))}
             </dl>
-            <div className="mt-6 max-w-3xl space-y-3 text-lg text-pretty text-ink-muted">
-              <p>{WORKED_MONTH_CAVEAT} There is no GST on top.</p>
-              <p>{rateCard.worked_month.registered_buyer_note}</p>
-            </div>
-          </div>
-        </section>
+            <Details
+              className="mt-2 max-w-4xl"
+              items={[
+                {
+                  key: "registered",
+                  name: "If your business is registered for GST",
+                  words: <p>{month.registered_buyer_note}</p>,
+                },
+              ]}
+            />
+            <Link href="/roi" className={`${PILL_LINK} mt-6`}>
+              Compare a month with hiring
+            </Link>
+          </Band>
+        </Chapter>
       ) : null}
 
-      {/* --- 01 Prepaid, caps and the invoice — each promise beside its screen ---- */}
-      <section id="controls" className="scroll-mt-28 border-t border-line bg-surface">
-        <div className={`${SHELL} ${SECTION}`}>
-          <Reveal>
-            <Eyebrow>Paying, and not overpaying</Eyebrow>
-            <h2 className={SECTION_HEADING}>A phone bill that cannot surprise you</h2>
-          </Reveal>
-          {/* Every cell carries its span at BOTH layouts (`col-span-full` below `lg`), and the
-              first cell is its own two-track grid with `minmax(0, …)` tracks: a bare `1fr`
-              is `minmax(auto, 1fr)`, which lets the mockup's min-content width starve the
-              text column down to one word per line. */}
-          <div className="mt-10 grid grid-cols-1 gap-5 sm:mt-12 lg:grid-cols-12">
-            <section className="col-span-full grid min-w-0 grid-cols-1 gap-6 rounded-xl border border-line bg-surface p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-center lg:gap-10">
-              <div className="min-w-0">
-                <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">Prepaid credit</h3>
-                <p className="mt-2 max-w-xl text-sm text-pretty text-ink-muted sm:text-base">
-                  {/* apps/api/billing/wallet.py and credit_packs.py; `compliance.service.
-                      credits_exhausted` is the ONE predicate, and since D-551 it decides both
-                      directions: the dial gate refuses outbound, and `agents/service.py::
-                      reconcile_inbound_answering` silences answering at the engine. The
-                      warning email is `apps/workers/wallet_alerts.py`. */}
-                  When the credit is exhausted, calling stops rather than continuing on to a
-                  bill you did not agree to: nothing goes out, and your agents stop answering
-                  incoming calls until you top up. We email the account owner before it
-                  happens.
-                </p>
-              </div>
+      <Chapter>
+        <Band id="controls" title="A phone bill that cannot surprise you">
+          <div className={`${HOME.contentGap} grid gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
+            <div className={`${TRAY} flex justify-center p-4 sm:p-8 lg:order-last`}>
               <MockStage
-                className={`${MOCK_GROUND} flex flex-col gap-3`}
-                label="Illustration: the Credits & billing page — the calling credit with its amount hidden, about 23 days left, two purchases listed oldest first, and the warning that credit is running low."
+                className="flex w-full max-w-md flex-col gap-3"
+                label="Illustration: the warning that credit is running low, above the spending limit card. A limit of 3,000 minutes set by the client is in force, below the 5,000-minute limit on the plan."
               >
-                <CreditOverviewMock voiceLabel={offeredVoice} />
                 <LowCreditNoticeMock />
-              </MockStage>
-            </section>
-
-            <section className={`${CELL} col-span-full lg:col-span-6`}>
-              <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">
-                Two limits, and the stricter one wins
-              </h3>
-              <p className="mt-2 text-sm text-pretty text-ink-muted sm:text-base">
-                {/* `plans.hard_cap_*` are ADMIN-owned; `client_cap_*` are the client's and
-                    may never be set looser (`apps/api/billing/models.py`). The EFFECTIVE cap
-                    is the stricter of the pair, derived in `apps/api/billing/caps.py`. */}
-                A spending limit stops calls; it is not a warning email. There is one on your
-                plan that your staff cannot raise, and one you set yourself that can be as low
-                as you like — including zero, which stops your outbound calling on the spot.
-                Whichever is stricter is the one that applies, and incoming calls are still
-                answered.
-              </p>
-              <MockStage
-                className={`${MOCK_GROUND} mt-6 flex flex-1 flex-col justify-center`}
-                label="Illustration: the spending limit card — a limit of 3,000 minutes set by the client is in force, below the 5,000-minute limit on the plan."
-              >
                 <SpendingLimitMock />
               </MockStage>
-            </section>
-
-            <section className={`${CELL} col-span-full lg:col-span-6`}>
-              <div className="min-w-0">
-                <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">
-                  A statement you can check
-                </h3>
-                <p className="mt-2 max-w-xl text-sm text-pretty text-ink-muted sm:text-base">
-                  {/* apps/api/billing/invoice.py — a statement is DERIVED from the usage
-                      ledger at the plan in effect for that period (billing/plans.py), so it
-                      does not change when you look at it twice. GST: lib/gstStatus.ts. */}
-                  A month’s statement is assembled from those usage records at the plan in
-                  effect for that month, and it reads the same next year as it does today.{" "}
-                  {GST_STATUS_SENTENCE}
-                </p>
-              </div>
-              <MockStage
-                className={`${MOCK_GROUND} mt-6 flex flex-1 flex-col justify-center`}
-                label="Illustration: the credit history — each top-up and each day of calls is its own line, with when, what, the amount and the balance after."
-              >
-                <CreditHistoryMock />
-              </MockStage>
-            </section>
-          </div>
-        </div>
-      </section>
-
-      {/* --- 02 What is metered -------------------------------------------------- */}
-      <section id="metered" className="scroll-mt-28 border-t border-line">
-        <div className={`${SHELL} ${SECTION}`}>
-          <Reveal>
-            <Eyebrow>What you pay for</Eyebrow>
-            <h2 className={SECTION_HEADING}>
-              Four things are metered, and all four are things that happened
-            </h2>
-            <p className={SECTION_LEDE}>
-              {/* Every call writes a usage_event carrying our own unit cost (hard rule 7,
-                  `apps/api/db/registry.py` — the table is append-only). */}
-              Every call writes a usage record of its own, with the rate that applied to it.
-              A correction is a new entry rather than an edit, so a bill can be explained line
-              by line months later.
-            </p>
-          </Reveal>
-          {/* ONE card in cells rather than separate cards: a homogeneous list is rows in
-              one surface (UX-DOCTRINE §1), as the homepage's cost chapter does it. Two by two:
-              the four items in three columns left an empty grey cell. */}
-          <Reveal className="mt-10 overflow-hidden rounded-xl border border-line sm:mt-12">
-            <div className="grid grid-cols-1 gap-px bg-line sm:grid-cols-2">
-              {metered(step).map(({ title, body }) => (
-                <section key={title} className="bg-surface p-5 sm:p-8">
-                  <h3 className="text-[1.0625rem] font-semibold text-ink sm:text-xl">{title}</h3>
-                  <p className="mt-2 text-sm text-pretty text-ink-muted sm:text-base">{body}</p>
-                </section>
-              ))}
             </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* --- 03 The monthly platform fee (D-707) ---------------------------------- */}
-      <section id="platform-fee" className="scroll-mt-28 border-t border-line bg-surface">
-        <div className={`${SHELL} ${SECTION}`}>
-          <Reveal>
-            <Eyebrow>The monthly platform fee</Eyebrow>
-            <h2 className={SECTION_HEADING}>
-              {fee === null
-                ? "There is no monthly platform fee today"
-                : `${formatPayableINR(fee)} a month, the same for every client`}
-            </h2>
-            <p className={SECTION_LEDE}>
-              {/* From `platform_fee_inr_per_month` on the live card, never typed; null means
-                  the platform-wide switch is off. */}
-              {fee === null
-                ? "You pay for calling credit, and the monthly fee of any phone number you rent through us comes out of it. If we ever charge a monthly platform fee, it will be the same for every client, it will be shown here, and it will always be a separate payment that never comes out of your calling credit."
-                : "It is a separate payment, never taken from your calling credit, and you pay it from Credits & billing each month. Free-trial accounts do not pay it. If it stays unpaid seven days after it is due, outgoing calls pause until it is paid — incoming calls keep being answered."}
-            </p>
-            <p className={SECTION_LEDE}>
-              There is no setup fee, for anyone.
-            </p>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* --- 04 What you get for it ---------------------------------------------- */}
-      <section className="border-t border-line">
-        <div className={`${SHELL} ${SECTION}`}>
-          <Reveal>
-            <Eyebrow>What the money buys</Eyebrow>
-            <h2 className={SECTION_HEADING}>The same product, whatever you pay</h2>
-          </Reveal>
-          <div className="mt-6 grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-10">
-            <p className="text-lg text-pretty text-ink-muted">
-              There is no feature ladder here and no tier that withholds the compliance
-              controls.{" "}
-              <Link href="/solutions" className={INLINE_LINK}>
-                Every job on the Solutions page
-              </Link>{" "}
-              is available to every account, the calling-hours and do-not-call rules are
-              enforced on every dial for everybody, and the honest answer about being an AI is
-              not something a smaller pack turns off. What changes with the pack is how many
-              minutes it buys, not what a minute costs or does.
-            </p>
-            <p className="text-lg text-pretty text-ink-muted">
-              <Link href="/roi" className={INLINE_LINK}>
-                Bring your own numbers
-              </Link>{" "}
-              and we will tell you where we land against them.
-            </p>
+            <Details items={CONTROLS} />
           </div>
-          <Link href="/roi" className={`${PILL_LINK} group mt-8`}>
-            Compare it against hiring
-            <ArrowRight aria-hidden className={NUDGE_ARROW} />
-          </Link>
-        </div>
-      </section>
+        </Band>
+      </Chapter>
 
       <ClosingCta
-        line="Ask us what it would cost for your call volume"
+        line="Ask us what it would cost for your calls"
         body="Tell us how many calls you make or take in a day and how long they last."
       />
     </MarketingPage>
   );
-}
-
-function CardNote({ children }: { children: ReactNode }) {
-  return <li className="text-sm text-pretty text-ink-muted sm:text-base">{children}</li>;
 }

@@ -26,8 +26,7 @@ import { Building2, GraduationCap, Stethoscope, Umbrella } from "lucide-react";
  *
  * ## What the other fields may and may not claim
  *
- * `asks`, `result` and `advantage` are an ILLUSTRATION of one lead, and every surface that
- * renders them says so. `typical` describes what a business in that trade would CONFIGURE
+ * `asks` and `advantage` describe one lead as an illustration. `typical` describes what a business in that trade would CONFIGURE
  * — questions, an opening line, a list to work — never a preset the product ships beyond
  * `fields`. All four verticals are written to the same depth on purpose (the founder's
  * decision, 5 Sep 2026): clinics leads the reading order because it leads `seed.py`, and
@@ -55,8 +54,6 @@ export interface Industry {
   readonly problem: string;
   /** What the caller is asked. */
   readonly asks: string;
-  /** The row the owner opens — the structured result, as chips. */
-  readonly result: readonly string[];
   /** Why that matters to the business, in one sentence. */
   readonly advantage: string;
   /** What a business in this trade typically sets the agent up to do. */
@@ -74,7 +71,6 @@ export const INDUSTRIES: readonly Industry[] = [
     problem:
       "An unanswered call from somebody in pain is a patient who rings the clinic down the road",
     asks: "What is troubling you, how soon do you need to be seen, and who would you like to see?",
-    result: ["Root canal", "Dr Rao", "This week", "Tuesday 6pm", "Cash"],
     advantage:
       "Your front desk opens the day on people who already said what they need and when they can come in.",
     typical: [
@@ -94,7 +90,6 @@ export const INDUSTRIES: readonly Industry[] = [
     problem:
       "Portal leads arrive in bulk, and most of them are not buying this year",
     asks: "What budget are you working with, which area, how many bedrooms, and when do you want to move?",
-    result: ["80 lakh budget", "Gachibowli", "3BHK", "This month", "Site visit: Sat"],
     advantage:
       "Your salesperson rings a qualified buyer, not an unexplained phone number.",
     typical: [
@@ -115,7 +110,6 @@ export const INDUSTRIES: readonly Industry[] = [
       "Claims and renewal questions arrive while every advisor is with a customer, and a " +
       "worried caller does not ring twice",
     asks: "Which cover are you looking at, for how much, and when is your current policy due?",
-    result: ["Health cover", "10 lakh sum assured", "Renewal in 3 weeks", "Existing: other insurer"],
     advantage:
       "You know which renewals are close, and nobody with a claim meets an engaged line.",
     typical: [
@@ -136,7 +130,6 @@ export const INDUSTRIES: readonly Industry[] = [
       "Admission season is a month of calls in which the same four questions are asked " +
       "several hundred times",
     asks: "Which course, which year is the student in, and would you like to sit in on a class?",
-    result: ["NEET repeater", "Class 12", "Asked about fees", "Wants Friday demo"],
     advantage:
       "Your counsellor spends admission season on parents who have already asked for a demo.",
     typical: [

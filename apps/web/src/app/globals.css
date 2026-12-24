@@ -1513,97 +1513,13 @@ html:has([data-marketing-root]) body {
  * ADDITIVE and SCOPED. Every rule below is under `[data-marketing-root]`, the marker
  * only the marketing homepage renders, so none of it can reach the /c or /admin app
  * shells — the same containment the scrollbar rules above rely on. It defines NO new
- * design token and hardcodes NO ink or surface colour: the decorative grid and
- * ring tints are DERIVED from the brand tokens with `color-mix`, so a rebrand moves
- * them too, and they are declared once per theme so both light and dark stay correct.
+ * design token and hardcodes NO ink or surface colour.
  *
  * All animation here is DECORATIVE and is already neutralised for a reader who asked
  * for reduced motion by the `@media (prefers-reduced-motion: reduce)` reset just above
  * (`html:has([data-marketing-root]) *`), so no keyframe re-checks the preference — the
  * page is complete and good-looking with every animation frozen at rest.
  */
-[data-marketing-root] {
-  /*
-   * THE GRID'S LINE COLOUR IS THE PAGE'S OWN HAIRLINE, THINNED.
-   *
-   * The reference this was adapted from paints the lattice in a literal `#e4e4e7`
-   * (and `#262626` for a dark palette). Those are hardcodes of exactly the colour
-   * `--line` already holds in each palette, so the grid is drawn from
-   * `--line` instead: it is the same rule that draws every border, every divider and
-   * every card edge on this page, and a rebrand or a palette change moves all of them
-   * together. Nothing here may be a literal, and that is enforced rather than asked
-   * for: "the marketing pages' decorative grid" in `publicLanding.test.tsx` reads this
-   * declaration and the rule below back out of this file and fails on a hex.
-   *
-   * 62% rather than the full token because a full-strength `--line` tiled every 40px
-   * over a whole hero stops being a texture and becomes graph paper: it competes with
-   * the real dividers below it, which are the ones that carry meaning.
-   */
-  --mk-grid-line: color-mix(in oklab, var(--line) 62%, transparent);
-}
-
-.dark [data-marketing-root] {
-  /* Lifted against the dark ground. `--line` (#1e293b) sits much closer to `--app`
-     (#020617) than it does to the light paper, so the light palette's 62% leaves a
-     lattice that is present in the pixels and not visible on a screen; 88% is what the
-     dark screenshot of the hero actually showed a grid at. */
-  --mk-grid-line: color-mix(in oklab, var(--line) 88%, transparent);
-}
-
-/*
- * THE GRID. One texture primitive for the whole marketing tree.
- *
- * ⚠ IT REPLACES `.mk-grid-dots`, WHICH IS GONE, AND THAT IS DELIBERATE. The founder
- * asked for a ruled grid and supplied an Aceternity demo for it; adding one beside the
- * dotted field would have left two decorative textures doing one job in one visual
- * system, which is CLAUDE.md's "one way per problem, and migrate rather than
- * accumulate". Both call sites moved in the same change — the homepage hero and
- * `PageIntro`, which every interior page renders — so the site has one ground texture
- * rather than a homepage that disagrees with the seven pages behind it.
- *
- * What was adapted from the reference and what was not:
- *  - KEPT: two `linear-gradient`s crossing at a 40px cell, and a mask so the lattice
- *    dissolves instead of tiling to a hard edge.
- *  - DROPPED: `bg-white dark:bg-black` (the ground is `bg-app`, set by the page, and a
- *    texture that paints its own ground is a fifth ground); the hardcoded line colours
- *    (see `--mk-grid-line` above); and the demo's fixed `h-[50rem]` box — this class
- *    paints whatever element it is given, and the call sites size it with `inset-0`
- *    against real content.
- *
- * `background-size` is a LENGTH, not a palette value, so it is literal here on purpose.
- * So are the mask stops: a mask reads only the ALPHA channel, `#000` means "keep" and
- * `transparent` means "drop", and neither is a colour the reader ever sees.
- *
- * It paints and does not move. A full-viewport background is one composited layer the
- * GPU draws once; animating one (a drifting or breathing lattice) repaints it every
- * frame behind everything else on the page, on the mid-range Android this product is
- * designed for. The page's motion budget is already spent on the reveals.
- */
-[data-marketing-root] .mk-grid-lines {
-  background-image:
-    linear-gradient(to right, var(--mk-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--mk-grid-line) 1px, transparent 1px);
-  background-size: 40px 40px;
-  /* Anchored top-left so the cells stay square and do not slide when the element is
-     re-measured; the mask below is what decides where they are actually visible. */
-  background-position: 0 0;
-  /* Strongest along the top edge, gone well before the bottom — so the grid reads as
-     the page's ground opening up rather than as a panel with an edge. */
-  -webkit-mask-image: radial-gradient(115% 82% at 50% 0%, #000 30%, transparent 78%);
-  mask-image: radial-gradient(115% 82% at 50% 0%, #000 30%, transparent 78%);
-}
-
-/*
- * The reference's own mask: the lattice is absent in the middle and strongest at the
- * corners. Used where the grid sits INSIDE a bounded panel with text across the middle
- * of it, which is the one shape where a top-anchored fade would run the lines straight
- * under a heading.
- */
-[data-marketing-root] .mk-grid-lines--vignette {
-  -webkit-mask-image: radial-gradient(ellipse at center, transparent 12%, #000 82%);
-  mask-image: radial-gradient(ellipse at center, transparent 12%, #000 82%);
-}
-
 @keyframes mk-bar {
   0%, 100% { transform: scaleY(0.3); }
   50% { transform: scaleY(1); }

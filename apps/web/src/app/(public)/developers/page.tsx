@@ -1,15 +1,22 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { ChevronDown } from "lucide-react";
-
+import { Details, type Detail } from "@/components/marketing/details";
 import { StackedName } from "@/components/marketing/estate/stackedName";
-import { FOLD_MARK, FOLD_SUMMARY } from "@/components/marketing/fold";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { ClosingCta, FILL_ROW_2, MarketingPage } from "@/components/marketing/pageShell";
+import { WORDS } from "@/components/marketing/home/frame";
+import { OpenFromHash } from "@/components/marketing/openFromHash";
+import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
+import { ApiScene } from "@/components/marketing/scenes/referenceScenes";
 import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
 import { ScrollRegion } from "@/components/ui";
-import { API_BASE_URL, API_GROUPS, API_VERSION, WEBHOOK_EVENTS } from "@/lib/developers/operations";
+import {
+  API_BASE_URL,
+  API_GROUPS,
+  API_VERSION,
+  WEBHOOK_EVENTS,
+  type ApiGroup,
+} from "@/lib/developers/operations";
 import { HUBS } from "@/lib/marketing/hubs";
 import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
 
@@ -38,8 +45,8 @@ export const metadata: Metadata = publicPageMetadata({
 });
 
 const SECTIONS = [
-  { href: "#start", label: "Start" },
-  { href: "#conventions", label: "Conventions" },
+  { href: "#start", label: "First request" },
+  { href: "#conventions", label: "Every request" },
   { href: "#api", label: "Endpoints" },
   { href: "#webhooks", label: "Webhooks" },
 ] as const;
@@ -67,7 +74,7 @@ function Summary({ text }: { text: string }) {
 function Sample({ label, children }: { label: string; children: string }) {
   return (
     <figure className="min-w-0">
-      <figcaption className="mb-2 text-base font-semibold text-ink">{label}</figcaption>
+      <figcaption className="mb-2 text-base text-ink">{label}</figcaption>
       <ScrollRegion label={label} className="rounded-xl bg-surface-muted">
         <pre className="p-4 text-sm leading-relaxed text-ink sm:p-5">
           <code className={CODE}>{children}</code>
@@ -166,164 +173,197 @@ const CONVENTIONS: readonly { term: string; detail: string }[] = [
   },
 ];
 
+const RULES = CONVENTIONS.map(({ term, detail }): Detail => ({ key: term, name: term, words: <p>{detail}</p> }));
+
+/** One group of requests. On a phone each is a block of its own: the request, what it does, the
+ *  permission. The roles are stated because `display: block` takes a table's away. */
+function Requests({ group }: { group: ApiGroup }) {
+  return (
+    <ScrollRegion label={`${group.title} endpoints`} className="rounded-xl border border-line bg-surface">
+      <table role="table" className="w-full text-left text-base max-sm:block sm:min-w-[40rem]">
+        <caption className="sr-only">{group.title} endpoints</caption>
+        <thead className="bg-app text-sm text-ink-muted max-sm:sr-only">
+          <tr role="row">
+            {["Request", "What it does", "Permission"].map((column) => (
+              <th key={column} role="columnheader" scope="col" className="px-4 py-3 font-normal">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line max-sm:block">{/* a real table's own row lines, taste-skill-ignore */}
+          {group.operations.map((op) => (
+            <tr key={`${op.method} ${op.path}`} role="row" className="max-sm:block max-sm:space-y-2 max-sm:p-4">
+              <th role="rowheader" scope="row" className="text-left align-top font-normal max-sm:block sm:px-4 sm:py-3 lg:whitespace-nowrap">
+                <code className={`text-sm font-semibold wrap-anywhere text-ink ${CODE}`}>
+                  {op.method} {op.path.replace("/api/v1", "")}
+                </code>
+              </th>
+              <Cell className="text-pretty text-ink">
+                <Summary text={op.summary} />
+              </Cell>
+              <Cell>
+                <StackedName>Permission</StackedName>
+                <code className={`text-sm text-ink-muted ${CODE}`}>{op.permission}</code>
+              </Cell>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollRegion>
+  );
+}
+
+/** The events by what they are about. The last takes every other, so a new event has a row. */
+const EVENT_ROWS: readonly { name: string; takes: (event: string) => boolean }[] = [
+  { name: "Events about a call", takes: (event) => event.startsWith("call.") },
+  { name: "Events about a lead", takes: (event) => event.startsWith("lead.") },
+  {
+    name: "Campaign and do-not-call events",
+    takes: (event) => !event.startsWith("call.") && !event.startsWith("lead."),
+  },
+];
+
+const EVENTS: readonly Detail[] = EVENT_ROWS.map(({ name, takes }) => {
+  const events = WEBHOOK_EVENTS.filter((event) => takes(event.name));
+  return {
+    key: name,
+    name,
+    mark: `${events.length} events`,
+    words: (
+      <dl className="space-y-3">
+        {events.map((event) => (
+          <div key={event.name}>
+            <dt>
+              <code className={`text-sm font-semibold text-ink ${CODE}`}>{event.name}</code>
+            </dt>
+            <dd>{event.when}</dd>
+          </div>
+        ))}
+      </dl>
+    ),
+  };
+});
+
+/** What a receiver has to know, in the order it meets them: headers, body, then the check. */
+const RECEIVING: readonly Detail[] = [
+  {
+    key: "headers",
+    name: "The headers on every delivery",
+    words: (
+      <>
+        <Sample label="Headers on every delivery">{HEADERS}</Sample>
+        <p>
+          If your receiver was built before the headers were renamed: the same values also come in
+          the X-Calevate-* headers for now. Move to the X-Whyb-* names.
+        </p>
+      </>
+    ),
+  },
+  {
+    key: "body",
+    name: "The body",
+    words: (
+      <>
+        <p>
+          The body is one JSON object. api_version names the shape it follows; within a version we
+          only add keys, so ignore ones you do not know. A test delivery also carries
+          &quot;test&quot;: true.
+        </p>
+        <Sample label="A delivery body">{ENVELOPE}</Sample>
+      </>
+    ),
+  },
+  {
+    key: "signature",
+    name: "Checking the signature",
+    words: (
+      <>
+        <p>
+          The X-Whyb-Signature header is an HMAC-SHA256 of the timestamp, a dot and the raw body,
+          keyed with the destination’s secret. Verify it on the bytes you received, reject a
+          timestamp more than five minutes off, and compare in constant time.
+        </p>
+        <Sample label="Checking a signature in Python">{VERIFY}</Sample>
+      </>
+    ),
+  },
+  {
+    key: "retries",
+    name: "Retries and repeats",
+    words: (
+      <>
+        <p>
+          Only a 2xx counts as delivered and redirects are not followed. Deduplicate on the
+          envelope’s id, which stays the same across retries. Use event_id when you take the same
+          event at two places, or from the events feed too.
+        </p>
+        <p>
+          If you would rather not run an endpoint, the same events can be pulled from the events
+          feed.
+        </p>
+      </>
+    ),
+  },
+];
+
+/** A table or a code sample in a fold takes the whole column; the sentences keep a readable line. */
+const WIDE = "[&>details>div]:max-w-none [&>details>div>p]:max-w-2xl";
+
 export default function DevelopersPage() {
   return (
     <MarketingPage>
+      <OpenFromHash />
       <PageHero
-        label="Developers"
         title={HUB.heading}
-        lede="Send leads in, place calls, run campaigns and hear what happened, through one API and signed webhooks. Every call it places passes the same checks as one placed by hand."
+        lede="One API and signed webhooks. Every call it places passes the same checks as one placed by hand."
+        scene={<ApiScene />}
         nav={<JumpLinks links={SECTIONS} />}
       />
 
       <Chapter>
-        <Band id="start" eyebrow="Start" title="A key, then one request">
-          <div className={`${HOME.contentGap} grid grid-cols-1 ${HOME.itemGap} lg:grid-cols-2 lg:items-start`}>
-            <div className={`space-y-4 text-pretty text-ink ${HOME.bodySm}`}>
-              <p>
-                The owner of a business account makes a key in the dashboard, under
-                Integrations, API keys. The key is shown once; keep it on your server.
-              </p>
-              <p>
-                Then ask who you are. The answer names the business account and the key, and
-                its headers carry your limits and the API version.
-              </p>
-            </div>
+        <Band id="start" title="A key, then one request">
+          <div className={`${HOME.contentGap} grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2`}>
+            <p className={`max-w-lg ${WORDS}`}>
+              The owner of a business account makes a key in the dashboard, under Integrations, API
+              keys. It is shown once; keep it on your server. Then ask who you are.
+            </p>
             <Sample label="First request">{CURL}</Sample>
           </div>
         </Band>
-      </Chapter>
 
-      <Chapter>
-        <Band id="conventions" eyebrow="Conventions" title="What holds for every endpoint">
-          <dl className={`${HOME.contentGap} grid ${HOME.itemGap} md:grid-cols-2`}>
-            {CONVENTIONS.map(({ term, detail }) => (
-              <div key={term} className={HOME.panel}>
-                <dt className={`${HOME.itemTitle} font-semibold text-ink`}>{term}</dt>
-                <dd className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>{detail}</dd>
-              </div>
-            ))}
-          </dl>
+        <Band id="conventions" title="What holds for every endpoint">
+          <div className="mt-6 grid grid-cols-1 gap-x-10 lg:grid-cols-2 lg:items-start">
+            <Details items={RULES.slice(0, 3)} />
+            <Details items={RULES.slice(3)} className="border-dashed border-ink/20 max-lg:border-t" />
+          </div>
         </Band>
-      </Chapter>
 
-      <Chapter>
         <Band
           id="api"
-          eyebrow="Endpoints"
           title="Everything the API does"
-          lede={`Every path is under ${API_BASE_URL}. The permission is the one the key’s maker must hold.`}
+          lede="Each request is listed with the permission the key’s maker must hold."
         >
-          <div className={`${HOME.contentGap} space-y-10`}>
-            {API_GROUPS.map((group) => (
-              <section key={group.id} aria-labelledby={`api-${group.id}`}>
-                <h3 id={`api-${group.id}`} className={`${HOME.itemTitle} font-semibold text-ink`}>
-                  {group.title}
-                </h3>
-                <ScrollRegion
-                  label={`${group.title} endpoints`}
-                  className="mt-4 rounded-xl border border-line bg-surface"
-                >
-                  {/* On a phone each call is a block of its own: the request, what it does, the
-                      permission. The roles are stated because `display: block` takes a table's away. */}
-                  <table role="table" className="w-full text-left text-base max-sm:block sm:min-w-[40rem]">
-                    <caption className="sr-only">{group.title} endpoints</caption>
-                    <thead className="bg-surface-muted text-sm text-ink-muted max-sm:sr-only">
-                      <tr role="row">
-                        {["Request", "What it does", "Permission"].map((column) => (
-                          <th
-                            key={column}
-                            role="columnheader"
-                            scope="col"
-                            className="px-4 py-3 font-semibold"
-                          >
-                            {column}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line max-sm:block">{/* a real table's own row lines, taste-skill-ignore */}
-                      {group.operations.map((op) => (
-                        <tr
-                          key={`${op.method} ${op.path}`}
-                          role="row"
-                          className="max-sm:block max-sm:space-y-2 max-sm:p-4"
-                        >
-                          <th role="rowheader" scope="row" className="text-left align-top font-normal max-sm:block sm:px-4 sm:py-3 sm:whitespace-nowrap">
-                            <code className={`text-sm font-semibold break-words text-ink ${CODE}`}>
-                              {op.method} {op.path.replace("/api/v1", "")}
-                            </code>
-                          </th>
-                          <Cell className="text-pretty text-ink">
-                            <Summary text={op.summary} />
-                          </Cell>
-                          <Cell>
-                            <StackedName>Permission</StackedName>
-                            <code className={`text-sm text-ink-muted ${CODE}`}>{op.permission}</code>
-                          </Cell>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </ScrollRegion>
-              </section>
-            ))}
-          </div>
+          <p className={`mt-6 wrap-anywhere ${WORDS}`}>
+            Every path is under <code className={`text-ink ${CODE}`}>{API_BASE_URL}</code>
+          </p>
+          <Details
+            className={`mt-3 ${WIDE}`}
+            items={API_GROUPS.map((group) => ({
+              key: group.id,
+              name: group.title,
+              mark: `${group.operations.length} requests`,
+              words: <Requests group={group} />,
+            }))}
+          />
         </Band>
-      </Chapter>
 
-      <Chapter>
         <Band
           id="webhooks"
-          eyebrow="Webhooks"
           title="Hear about it as it happens"
-          lede="Choose the events a destination receives. Each delivery is signed, retried for about 27 hours if your server is down, and can be pulled from the events feed instead if you would rather not run an endpoint."
+          lede="Choose the events a destination receives. Each delivery is signed, and retried for about 27 hours if your server is down."
         >
-          <div className={`${HOME.contentGap} space-y-10`}>
-            <dl className={`grid gap-4 sm:grid-cols-2 ${FILL_ROW_2}`}>
-              {WEBHOOK_EVENTS.map((event) => (
-                <div key={event.name} className="rounded-xl border border-line bg-surface p-4 sm:p-5">
-                  <dt>
-                    <code className="text-sm font-semibold text-ink">{event.name}</code>
-                  </dt>
-                  <dd className={`mt-1 text-pretty text-ink-muted ${HOME.bodySm}`}>{event.when}</dd>
-                </div>
-              ))}
-            </dl>
-            <div className={`min-w-0 space-y-4 text-pretty text-ink ${HOME.bodySm}`}>
-              {/* The words keep a readable line; the samples take the full width, in the order a
-                  receiver meets them: the headers, the body, then the check over both. */}
-              <Sample label="Headers on every delivery">{HEADERS}</Sample>
-              <details className="group/fold">
-                <summary className={`${FOLD_SUMMARY} font-semibold text-ink`}>
-                  If your receiver was built before the headers were renamed
-                  <ChevronDown aria-hidden className={FOLD_MARK} />
-                </summary>
-                <p className="mt-2 max-w-3xl text-ink-muted">
-                  The same values also come in the X-Calevate-* headers for now. Move to the
-                  X-Whyb-* names.
-                </p>
-              </details>
-              <p className="max-w-3xl">
-                The body is one JSON object. api_version names the shape it follows; within a
-                version we only add keys, so ignore ones you do not know. A test delivery also
-                carries &quot;test&quot;: true.
-              </p>
-              <Sample label="A delivery body">{ENVELOPE}</Sample>
-              <p className="max-w-3xl">
-                The X-Whyb-Signature header is an HMAC-SHA256 of the timestamp, a dot and
-                the raw body, keyed with the destination’s secret. Verify it on the bytes you
-                received, reject a timestamp more than five minutes off, and compare in constant
-                time.
-              </p>
-              <Sample label="Checking a signature in Python">{VERIFY}</Sample>
-              <p className="max-w-3xl">
-                Only a 2xx counts as delivered and redirects are not followed. Deduplicate on the
-                envelope’s id, which stays the same across retries. Use event_id when you take
-                the same event at two places, or from the events feed too.
-              </p>
-            </div>
-          </div>
+          <Details className={`mt-6 ${WIDE}`} items={[...EVENTS, ...RECEIVING]} />
         </Band>
       </Chapter>
 

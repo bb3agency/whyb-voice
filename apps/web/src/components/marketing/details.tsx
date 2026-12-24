@@ -29,7 +29,7 @@ export function Details({
   return (
     <div className={`divide-y divide-dashed divide-ink/20 ${className}`}>
       {items.map(({ key, name, mark, words }) => (
-        <details key={key} className="group/fold print:open">
+        <details key={key} className="group/fold">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-4 rounded-sm py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong [&::-webkit-details-marker]:hidden">
             <Name className="min-w-0 flex-1 text-lg leading-6 text-pretty text-ink">{name}</Name>
             {mark ? <span className="shrink-0 text-base text-ink-muted max-sm:hidden">{mark}</span> : null}

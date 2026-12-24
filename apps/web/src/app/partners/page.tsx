@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Details, type Detail } from "@/components/marketing/details";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
-import { JumpLinks, PageHero } from "@/components/marketing/why/pageHero";
+import { ReferScene } from "@/components/marketing/scenes/referenceScenes";
+import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPartnerTerms, type PartnerTerms } from "@/lib/api/partners";
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { publicPageMetadata } from "@/lib/seo/metadata";
@@ -32,22 +34,24 @@ export const metadata: Metadata = publicPageMetadata({
     "link works, what counts, and the programme’s terms.",
 });
 
-const SECTIONS = [
-  { href: "#how", label: "How it works" },
-  { href: "#reward", label: "The reward" },
-  { href: "#terms", label: "Terms" },
-] as const;
-
-function rewardSentence(terms: PartnerTerms | null): string {
+/** The reward: the API's figure with what it is for, or the sentence for when there is none. */
+function Reward({ terms }: { terms: PartnerTerms | null }) {
   if (terms?.reward_inr) {
     return (
-      `${formatPayableINR(terms.reward_inr)} of calling credit on your account for each ` +
-      "business you refer, when it makes its first payment."
+      <p className={`${HOME.contentGap} max-w-lg ${HOME.body} text-pretty text-ink`}>
+        <span className="mb-2 block text-[length:min(3rem,14vw)] leading-none tracking-[-0.03em] tabular-nums sm:text-6xl">
+          {formatPayableINR(terms.reward_inr)}
+        </span>{" "}
+        of calling credit on your account for each business you refer, when it makes its first
+        payment.
+      </p>
     );
   }
   return (
-    "Rewards are being finalised. Referrals made through a link are recorded from today; the " +
-    "amount will be published here before any is credited."
+    <p className={`mt-6 max-w-2xl ${HOME.body} text-pretty text-ink`}>
+      Rewards are being finalised. Referrals made through a link are recorded from today; the
+      amount will be published here before any is credited.
+    </p>
   );
 }
 
@@ -75,57 +79,71 @@ const HOW: readonly { title: string; body: string }[] = [
 export default async function PartnersPage() {
   const terms = await fetchPartnerTerms();
   const minimum = terms ? formatPayableINR(terms.min_first_payment_inr) : null;
-  const TERMS: readonly string[] = [
-    "Anyone with a WHYB Voice business account may take part. The account’s owner makes the link.",
-    "A business counts as referred only if it signs up through your link or gives your code at signup.",
-    minimum
-      ? `The reward is earned once per referred business, on its first payment of at least ${minimum}.`
-      : "The reward is earned once per referred business, on its first payment of at least the smallest top-up.",
-    "Credit we give free, or a business made paid without a payment, does not count as a payment.",
-    "A business cannot refer itself, nor one its signing-up person already belongs to.",
-    "The reward is calling credit on your own account, spent at the list rates. It is not cash, has no cash value and is not refundable, as the refund policy says of credit we grant.",
-    "The reward is the amount published here when it is credited. A change applies to rewards credited after it.",
-    "We may refuse or reverse a reward earned through a payment that was refunded, disputed or made to game the programme.",
+  /** The programme's terms: each sentence is the term itself, folded under what it is about. */
+  const TERMS: readonly { name: string; term: string }[] = [
+    {
+      name: "Who may take part",
+      term: "Anyone with a WHYB Voice business account may take part. The account’s owner makes the link.",
+    },
+    {
+      name: "What counts as a referral",
+      term: "A business counts as referred only if it signs up through your link or gives your code at signup.",
+    },
+    {
+      name: "When the reward is earned",
+      term: minimum
+        ? `The reward is earned once per referred business, on its first payment of at least ${minimum}.`
+        : "The reward is earned once per referred business, on its first payment of at least the smallest top-up.",
+    },
+    {
+      name: "What is not a payment",
+      term: "Credit we give free, or a business made paid without a payment, does not count as a payment.",
+    },
+    {
+      name: "Your own business",
+      term: "A business cannot refer itself, nor one its signing-up person already belongs to.",
+    },
+    {
+      name: "What the reward is",
+      term: "The reward is calling credit on your own account, spent at the list rates. It is not cash, has no cash value and is not refundable, as the refund policy says of credit we grant.",
+    },
+    {
+      name: "If the amount changes",
+      term: "The reward is the amount published here when it is credited. A change applies to rewards credited after it.",
+    },
+    {
+      name: "When we may refuse it",
+      term: "We may refuse or reverse a reward earned through a payment that was refunded, disputed or made to game the programme.",
+    },
   ];
+  const rows = TERMS.map(({ name, term }): Detail => ({ key: name, name, words: <p>{term}</p> }));
 
   return (
     <MarketingPage>
       <PageHero
-        label="Partner programme"
         title="Refer a business, earn calling credit"
-        lede="For agencies, consultants and anyone who sets up phone agents for other businesses. Share your link; when a business you referred first pays, your account is credited."
-        nav={<JumpLinks links={SECTIONS} />}
+        lede="For agencies, consultants and anyone who sets up phone agents for other businesses."
+        scene={<ReferScene />}
       />
 
       <Chapter>
-        <Band id="how" eyebrow="How it works" title="Three steps, all in the product">
-          <ol className={`${HOME.contentGap} grid ${HOME.itemGap} lg:grid-cols-3`}>
-            {HOW.map((step) => (
-              <li key={step.title} className={HOME.panel}>
-                <h3 className={`${HOME.itemTitle} font-semibold text-ink`}>{step.title}</h3>
-                <p className={`mt-2 text-pretty text-ink-muted ${HOME.bodySm}`}>{step.body}</p>
-              </li>
-            ))}
-          </ol>
-        </Band>
-      </Chapter>
-
-      <Chapter>
-        <Band id="reward" eyebrow="The reward" title="Paid as calling credit">
-          <p className={`${HOME.ledeGap} max-w-3xl text-pretty text-ink ${HOME.body}`}>
-            {rewardSentence(terms)}
-          </p>
-        </Band>
-      </Chapter>
-
-      <Chapter>
-        <Band id="terms" eyebrow="Terms" title="The programme’s terms">
-          <ol className={`${HOME.contentGap} max-w-4xl list-decimal space-y-3 pl-6 text-pretty text-ink ${HOME.bodySm}`}>
-            {TERMS.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ol>
-          <p className={`mt-8 max-w-3xl text-pretty text-ink-muted ${HOME.bodySm}`}>
+        <div className="-mx-4 grid grid-cols-1 divide-y divide-line px-4 sm:-mx-8 sm:px-8 lg:grid-cols-2 lg:gap-x-10 lg:divide-y-0">
+          <Band id="reward" title="Paid as calling credit" className="lg:mx-0 lg:px-0">
+            <Reward terms={terms} />
+          </Band>
+          <Band id="how" title="How it works" className="lg:mx-0 lg:px-0">
+            <Details
+              className="mt-6"
+              items={HOW.map(({ title, body }): Detail => ({ key: title, name: title, words: <p>{body}</p> }))}
+            />
+          </Band>
+        </div>
+        <Band id="terms" title="The programme’s terms">
+          <div className="mt-6 grid grid-cols-1 gap-x-10 lg:grid-cols-2 lg:items-start">
+            <Details items={rows.slice(0, 4)} />
+            <Details items={rows.slice(4)} className="border-dashed border-ink/20 max-lg:border-t" />
+          </div>
+          <p className={`mt-6 max-w-3xl text-pretty text-ink-muted ${HOME.bodySm}`}>
             Everything else about your account is in the{" "}
             <Link href="/legal/terms" className={INLINE_LINK}>
               terms of service

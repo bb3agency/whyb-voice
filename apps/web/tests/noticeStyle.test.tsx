@@ -225,15 +225,16 @@ const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../src");
  * `NoticeBox`, `ChecklistRows` or `NOTICE_BASE`.
  */
 const ALLOWED: Record<string, string> = {
-  "app/industries/page.tsx": "marketing page",
   "app/roi/page.tsx": "marketing page",
   "components/marketing/estate/contentPage.tsx": "the agent's side of a written-out call",
   "components/marketing/home/mockups/featureMockups.tsx": "marketing illustration",
+  "components/marketing/scenes/scenes.tsx": "the two sides of a written-out call",
   "components/marketing/home/mockups/heroCall.tsx": "the two sides of a written-out call",
+  "components/marketing/industries/industryCall.tsx": "the two sides of a written-out call",
   "components/marketing/pageShell.tsx": "marketing page",
+  "components/marketing/scenes/referenceScenes.tsx": "the agent's side of a written-out call",
   "components/marketing/pricing/billingMockups.tsx": "marketing illustration",
   "components/marketing/roiCalculator.tsx": "marketing page",
-  "components/marketing/solutions/solutionMockups.tsx": "marketing illustration",
   "lib/legal/document.tsx": "the legal document renderer, hashed content beside it",
   // A SELECTED option in a picker, not a notice: the tint marks the choice.
   "components/voicePicker.tsx": "selected option",

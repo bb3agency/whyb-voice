@@ -133,6 +133,17 @@ describe("the developers page", () => {
     expect(listed).toEqual(expected);
   });
 
+  it("folds the requests and the events by subject and leaves none out", () => {
+    stubApi({});
+    const { container } = render(<DevelopersPage />);
+    const requests = [...container.querySelectorAll("#api tbody th")].map((cell) => cell.textContent);
+    expect(requests).toEqual(
+      API_GROUPS.flatMap((group) => group.operations.map((op) => `${op.method} ${op.path.replace("/api/v1", "")}`)),
+    );
+    const events = [...container.querySelectorAll("#webhooks dt")].map((term) => term.textContent ?? "");
+    expect([...events].sort()).toEqual(WEBHOOK_EVENTS.map((event) => event.name).sort());
+  });
+
   it("names every table cell for a screen reader, and draws no marks from the source", () => {
     stubApi({});
     const { container } = render(<DevelopersPage />);

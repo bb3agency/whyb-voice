@@ -393,6 +393,8 @@ describe("every scroll container can be reached from a keyboard", () => {
       "browser scrolls the focused card into view. The assertion checks for the button.",
     "components/marketing/home/trades.tsx":
       "A phone's row of links, reached the same way. The assertion checks for the link.",
+    "components/marketing/why/pageHero.tsx":
+      "A phone's row of links to the parts of the page. The assertion checks for the link.",
   };
 
   it("is a ScrollRegion, or is focusable in its own right", () => {
@@ -415,8 +417,8 @@ describe("every scroll container can be reached from a keyboard", () => {
         const reachable =
           key === "components/interior/segmented-control.tsx"
             ? /role="radiogroup"/.test(near) && /role="radio"/.test(source.slice(i, i + 30).join(" "))
-            : key.startsWith("components/marketing/home/")
-              ? /<(button|Link)\b/.test(source.slice(i, i + 28).join(" "))
+            : key.startsWith("components/marketing/home/") || key.startsWith("components/marketing/why/")
+              ? /<(button|Link|a)\b/.test(source.slice(i, i + 28).join(" "))
               : /tabIndex=\{0\}/.test(near);
         if (key !== "components/ui.tsx" && !reachable) {
           unreachable.push(`${rel(file)}:${i + 1} — exempted from ScrollRegion but not focusable`);

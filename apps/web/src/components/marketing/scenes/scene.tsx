@@ -64,16 +64,15 @@ export function Scene({
       <div ref={stage} role="img" aria-label={label}>
         {children}
       </div>
-      {reduced ? null : (
-        <button
-          type="button"
-          onClick={again}
-          aria-label="Play again"
-          className="press absolute right-0 -bottom-9 flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-faint before:absolute before:-inset-1.5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong print:hidden"
-        >
-          <RotateCcw aria-hidden className="size-4" />
-        </button>
-      )}
+      {/* Hidden by CSS and not left out: the server cannot know who asked for less motion. */}
+      <button
+        type="button"
+        onClick={again}
+        aria-label="Play again"
+        className="press absolute right-0 -bottom-9 flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-faint before:absolute before:-inset-1.5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong motion-reduce:hidden print:hidden"
+      >
+        <RotateCcw aria-hidden className="size-4" />
+      </button>
     </div>
   );
 }

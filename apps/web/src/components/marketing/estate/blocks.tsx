@@ -107,7 +107,7 @@ export function DialRulesBand({ id = "rules" }: { id?: string }) {
                     {source ? (
                       <>
                         {" "}
-                        <Link href={source.href} className={`${INLINE_LINK} whitespace-nowrap`}>
+                        <Link href={source.href} className={INLINE_LINK}>
                           {source.label}, in full
                         </Link>
                       </>
