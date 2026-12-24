@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -19,6 +19,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL, Job, agent_of_job, job_column
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
+
+#: `Choices.takes` for a stored call, in SQL: is the destination `w` told about the call `c`?
+TAKES_CALL_SQL: Final = (
+    "COALESCE((SELECT d.enabled FROM job_destinations d WHERE d.endpoint_id = w.id "
+    f"AND CASE WHEN {CALL_CAMPAIGN_SQL} IS NULL THEN d.inbound_line_id = c.inbound_line_id "
+    f"ELSE d.campaign_id = {CALL_CAMPAIGN_SQL} END), w.every_call)"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,4 +181,12 @@ async def chosen_by(session: AsyncSession) -> dict[UUID, list[tuple[str, UUID, s
     return out
 
 
-__all__ = ["Choices", "choices", "choose", "chosen_by", "jobs_of", "set_every_call"]
+__all__ = [
+    "TAKES_CALL_SQL",
+    "Choices",
+    "choices",
+    "choose",
+    "chosen_by",
+    "jobs_of",
+    "set_every_call",
+]
