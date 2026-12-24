@@ -962,6 +962,9 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     # For `settle_carrier_event`'s reason: a run that gave up marks the inbox row failed, and
     # the carrier's re-send must be allowed to run.
     settle_carrier_complaint.__name__: 0,
+    # Its id is the service: a kept look refused every other look at that service for an hour, the
+    # one that says what is left once it was paid among them.
+    look_at_service.__name__: 0,
     deliver_outbound_webhook.__name__: OUTBOX_RESULT_WINDOW_S,
     recall_dials_for_dnc.__name__: OUTBOX_RESULT_WINDOW_S,
     notify_account_closed.__name__: OUTBOX_RESULT_WINDOW_S,

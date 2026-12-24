@@ -285,18 +285,23 @@ class Spent:
         return Spent(*(getattr(self, name) + getattr(other, name) for name in self.__slots__))
 
 
-#: One pass over an account's rows. `unit_cost_paid` is our cost for one unit of `qty`.
+#: One pass over an account's rows. `unit_cost_paid` is our cost for one unit of `qty`. A
+#: `late_report` row (`workers/pipeline._meter_what_came_late`) names its unit and, as
+#: "part:company:model", who was paid; "call" is the call's own model and voice.
 _USAGE: Final = text(
-    "SELECT unit_type, "
-    "coalesce(meta->>'backup_model', meta->>'model', meta->>'llm_model', '') AS model, "
+    "SELECT CASE WHEN meta->>'paid_for' = 'call' THEN meta->>'unit' ELSE unit_type END "
+    "AS unit_type, "
+    "coalesce(meta->>'backup_model', meta->>'model', meta->>'llm_model', meta->>'own_model', "
+    "split_part(meta->>'paid_for', ':', 3), '') AS model, "
     "coalesce(meta->>'engine_rate_key', '') AS rate_key, "
     "coalesce(meta->>'engine', '') AS engine, "
-    "coalesce(meta->>'backup_component', '') AS part, "
-    "coalesce(meta->>'backup_provider', '') = 'sarvam' AS by_sarvam, "
+    "coalesce(meta->>'backup_component', split_part(meta->>'paid_for', ':', 1), '') AS part, "
+    "coalesce(meta->>'backup_provider', split_part(meta->>'paid_for', ':', 2), '') = 'sarvam' "
+    "AS by_sarvam, "
     "coalesce(sum(qty), 0) AS qty, coalesce(sum(qty * unit_cost_paid), 0) AS inr, "
     "coalesce(sum(qty * unit_cost_paid) FILTER (WHERE meta->>'kind' = 'web'), 0) AS web_inr "
     "FROM usage_events WHERE occurred_at >= :since AND occurred_at < :until "
-    "AND (meta->>'kind' = 'backup_provider' OR unit_type IN ("
+    "AND (meta->>'kind' IN ('backup_provider', 'late_report') OR unit_type IN ("
     "'llm_ktok_in', 'llm_ktok_out', 'llm_10ktok_cached_in', "
     "'ai_assist_ktok_in', 'ai_assist_ktok_out', 'ai_assist_10ktok_cached_in', 'ai_stt_min', "
     "'tts_kchars', 'platform_min', 'public_lookup')) GROUP BY 1, 2, 3, 4, 5, 6"

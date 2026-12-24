@@ -27,7 +27,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.billing.credit_packs import PACK_CATALOGUE
-from apps.api.billing.display import display_inr
+from apps.api.billing.display import exact_inr
 from apps.api.billing.list_rates import record_card
 from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.db.session import tenant_session, untenanted_session
@@ -126,6 +126,19 @@ def _catalogue_cells(moved_by: str = "0") -> dict[str, dict[VoiceTier, Decimal]]
     }
 
 
+def test_a_new_price_is_announced_to_the_paisa() -> None:
+    """Rounded to a tenth, a price of 4.25 was announced as 4.3."""
+    message = rate_card_notice.compose(
+        starts_on="1 February 2027",
+        prices=(("Clear", Decimal("4.2500")), ("Studio", Decimal("5.5000"))),
+        business="Acme",
+        slug="acme",
+    )
+    for body in (message.text, message.html or ""):
+        assert "4.25, whatever amount you buy" in body
+        assert "5.50, whatever amount you buy" in body
+
+
 def test_the_email_carries_one_price_for_each_voice_by_the_clients_word() -> None:
     """The prices are the card's; the voice NAMES are `rates.voice_tier_label`, never a
     vendor's."""
@@ -155,7 +168,7 @@ def test_the_body_says_the_date_the_rates_and_that_bought_credit_is_untouched() 
     assert "keeps the rates it was bought at" in body
     for label, price in prices:
         assert f"A minute on {label}" in body
-        assert display_inr(price) in body
+        assert exact_inr(price) in body
     assert "/c/clinic/credits" in body
 
 
@@ -278,7 +291,7 @@ async def test_one_client_is_sent_the_scheduled_cards_own_rates(
     for pack in PACK_CATALOGUE:
         for voice in VOICE_TIERS:
             raised = (pack.inr_per_min(voice) + Decimal("0.50")).quantize(Decimal("0.01"))
-            assert display_inr(raised) in body
+            assert exact_inr(raised) in body
     assert _starts_on(CARD_AT) in body
 
 

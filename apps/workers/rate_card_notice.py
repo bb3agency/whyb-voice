@@ -61,7 +61,7 @@ from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.calling_window import IST
 
 from apps.api.billing.client_price import client_price_at
-from apps.api.billing.display import display_inr
+from apps.api.billing.display import exact_inr
 from apps.api.billing.rates import PREPAID_TIERS, VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.billing.service import plan_tier_of, rate_card_at
 from apps.api.core.alerting import alert
@@ -153,7 +153,7 @@ def compose(
             "buy credit at today's rates any time before then.",
         ],
         facts=[
-            (f"A minute on {label}", f"{display_inr(price)}, whatever amount you buy")
+            (f"A minute on {label}", f"{exact_inr(price)}, whatever amount you buy")
             for label, price in prices
         ],
         cta="See your credit",

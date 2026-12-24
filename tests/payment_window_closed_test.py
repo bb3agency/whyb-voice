@@ -170,6 +170,75 @@ async def test_the_same_order_opened_again_is_waited_for_again(
     assert await _shown(tenant_id) == ["settling"]
 
 
+async def _first_try_failed(tenant_id: uuid.UUID, order_id: str) -> None:
+    async with tenant_session(tenant_id) as session:
+        await settle_attempt(
+            session,
+            tenant_id=tenant_id,
+            order_id=order_id,
+            payment_id="pay_declined",
+            status="failed",
+        )
+    assert await _shown(tenant_id) == ["failed"]
+
+
+async def test_a_second_try_still_on_its_way_is_not_called_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The payment window lets a declined card be followed by UPI on the same order. "Nothing was
+    charged. Try again" over that UPI request has the client pay twice."""
+    tenant_id = await _tenant()
+    receipt, order_id = await _started(tenant_id)
+    await _first_try_failed(tenant_id, order_id)
+    provider = Provider([_payment(order_id, "failed"), _payment(order_id, "created")])
+    await _close(monkeypatch, tenant_id, receipt, provider)
+    assert await _shown(tenant_id) == ["settling"]
+    # The bank's own answer still ends the wait.
+    await _first_try_failed(tenant_id, order_id)
+
+
+async def test_a_failure_heard_while_the_provider_was_asked_is_kept() -> None:
+    tenant_id = await _tenant()
+    _, order_id = await _started(tenant_id)
+    await _first_try_failed(tenant_id, order_id)
+    async with tenant_session(tenant_id) as session:
+        await mark_window(
+            session,
+            tenant_id=tenant_id,
+            order_id=order_id,
+            paid_nothing=False,
+            awaited=["pay_declined"],
+        )
+    assert await _shown(tenant_id) == ["failed"]
+
+
+async def test_a_second_try_that_was_paid_is_awaited_from_the_browsers_answer() -> None:
+    tenant_id = await _tenant()
+    _, order_id = await _started(tenant_id)
+    await _first_try_failed(tenant_id, order_id)
+    async with tenant_session(tenant_id) as session:
+        await mark_window(session, tenant_id=tenant_id, order_id=order_id, paid_nothing=False)
+    assert await _shown(tenant_id) == ["settling"]
+
+
+async def test_a_declined_order_asked_for_again_is_awaited_again() -> None:
+    tenant_id = await _tenant()
+    receipt, order_id = await _started(tenant_id)
+    await _first_try_failed(tenant_id, order_id)
+    await _start(tenant_id, receipt, order_id)
+    assert await _shown(tenant_id) == ["settling"]
+
+
+async def test_a_window_closed_on_a_declined_payment_says_it_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = await _tenant()
+    receipt, order_id = await _started(tenant_id)
+    await _first_try_failed(tenant_id, order_id)
+    await _close(monkeypatch, tenant_id, receipt, Provider([_payment(order_id, "failed")]))
+    assert await _shown(tenant_id) == ["failed"]
+
+
 async def test_one_client_cannot_close_anothers_payment(monkeypatch: pytest.MonkeyPatch) -> None:
     mine, theirs = await _tenant(), await _tenant()
     receipt, _ = await _started(theirs)

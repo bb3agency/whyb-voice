@@ -52,7 +52,8 @@ from apps.api.campaigns import new_numbers, number_accounts, number_supply
 from apps.api.campaigns.new_number_papers import refresh_unaccepted
 from apps.api.campaigns.new_numbers import read_application
 from apps.api.campaigns.number_accounts import clients_buy_on
-from apps.api.campaigns.number_catalog import NumberDirection
+from apps.api.campaigns.number_catalog import NumberDirection, assert_can_afford
+from apps.api.campaigns.number_pricing import require_attested_price_inr
 from apps.api.campaigns.provisioning import PURCHASABLE_SERIES
 from apps.api.compliance.kyc import KycRecord, read_kyc
 from apps.api.core.errors import ProblemError
@@ -375,6 +376,8 @@ async def buy_for_client(
                     remediation="Wait for the approval shown on this page.",
                 )
             )
+        if resumed:
+            await _refuse_without_credit(tenant_id)
         offer = await _offer_of(on, e164)
         if offer is None or offer.monthly_price_usd is None or offer.monthly_price_usd <= 0:
             raise NotBoughtError(_gone())
@@ -427,6 +430,17 @@ async def buy_for_client(
                 _refused() if worded_for_us or isinstance(exc, EngineRejectedError) else exc
             ) from exc
     return _bought(bought.number_id, bought.e164, price)
+
+
+async def _refuse_without_credit(tenant_id: UUID) -> None:
+    """A purchase begun earlier that bought nothing is about to buy now: the first month has to be
+    covered by the credit there is today, not by what there was at the first press."""
+    async with tenant_session(tenant_id) as session:
+        price = await require_attested_price_inr(session)
+        try:
+            await assert_can_afford(session, tenant_id=tenant_id, amount=price.inr_per_month)
+        except ProblemError as exc:
+            raise NotBoughtError(exc) from exc
 
 
 async def _buy_sent(tenant_id: UUID, purchase_id: UUID) -> bool:

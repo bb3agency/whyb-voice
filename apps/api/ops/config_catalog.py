@@ -2205,9 +2205,9 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
     "self_serve_inr_per_min": _m(
         "billing",
         "prices",
-        "List price per minute",
-        "The list price per calling minute on a client's first pack.",
-        details="Recording a rate card rewrites it.",
+        "List price before the rate card",
+        "Prices nothing now. What a minute costs is set on the rate card.",
+        details="Saving it only records the rate card in force again.",
     ),
     "wallet_topup_min_inr": _m(
         "billing",
@@ -3793,7 +3793,7 @@ HIGH_RISK: Final[dict[str, str]] = {
     "calls with on our own model, from its next call.",
     "staged_agent_languages_enabled": "Every client can then give an agent the languages you "
     "choose, and callers hear its notices in them.",
-    "self_serve_inr_per_min": "Every client is charged this price.",
+    "self_serve_inr_per_min": "No client's price changes: that is set on the rate card.",
     "platform_fee_enabled": "Decides whether every client is asked for a monthly fee.",
     "platform_fee_inr": "Every client is asked for this amount each month while the fee is on.",
     "ai_overage_block_inr": "Every client who buys extra AI help pays this amount.",
