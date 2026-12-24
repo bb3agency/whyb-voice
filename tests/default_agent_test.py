@@ -80,6 +80,9 @@ async def test_a_set_voice_brings_its_own_gender(monkeypatch: pytest.MonkeyPatch
     async with untenanted_session() as session:
         got = await read_default_agent(session)
     assert got == DefaultAgent(name="Ravi", voice_id="byok:ravi", gender="male")
+    _offering(monkeypatch, replace(ravi, gender=None, gender_tag="male"))
+    async with untenanted_session() as session:
+        assert (await read_default_agent(session)).gender == "male", "an operator's word for it"
 
 
 async def test_a_voice_no_longer_offered_is_not_handed_out(
