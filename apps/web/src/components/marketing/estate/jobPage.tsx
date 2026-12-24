@@ -7,7 +7,6 @@ import { AnswerScene, LeadScene, ListScene, MissedScene, ReminderScene } from "@
 import { KeptWords } from "@/components/marketing/keptWords";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import {
-  DialRulesBand,
   NextReads,
   TeluguBand,
   WorkedMonthBand,
