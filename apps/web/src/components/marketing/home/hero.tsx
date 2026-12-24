@@ -7,28 +7,30 @@ import { Section } from "./frame";
 import { HeroCall } from "./mockups/heroCall";
 
 /**
- * The hero: what it does in five words, one sentence, the door, and a call being answered.
+ * The hero: both halves of the product in one line, what a caller gets, the door, and one call
+ * from the question to the saved lead.
  *
- * The visitor is a shop or clinic owner on a phone, so the page shows a call, it does not
- * describe one. From `lg` the words stand at the foot of the left half and the call fills the
- * right; below it the call follows the button. The headline's two lines are authored: "calls in
- * Telugu" is about 7.3em wide, so 10vw keeps it inside the column from 320px.
+ * The line names answering AND calling out. "Answers your calls" alone, which stood here before,
+ * hid half of what is sold. Its three lines are authored: "and calls your leads" is about 9em
+ * wide, so 9vw keeps it inside the column from 320px and 3.75rem inside the wider half at `lg`.
  *
  * The words carry no entrance: they are the first thing a slow phone paints, and an entrance
  * starts them invisible.
  */
 export function Hero() {
   return (
-    <Section className="grid grid-cols-1 lg:min-h-[41rem] lg:grid-cols-2">
-      <div className="flex flex-col justify-end px-4 pt-10 pb-8 sm:px-8 lg:pb-12">
-        <h1 className="text-[length:clamp(2rem,10vw,3rem)] leading-[1.06] font-normal tracking-[-0.025em] text-ink lg:text-[3.25rem]">
-          AI answers your <br />
-          calls in Telugu
+    <Section className="grid grid-cols-1 lg:grid-cols-[1.15fr_1fr]">
+      <div className="flex flex-col justify-center px-4 pt-10 pb-9 sm:px-8 lg:py-16">
+        <h1 className="text-[length:clamp(1.75rem,9vw,3.5rem)] leading-[1.04] font-normal tracking-[-0.035em] text-ink lg:text-[length:min(5vw,3.75rem)]">
+          An AI agent that <br />
+          answers your phone <br />
+          and calls your leads
         </h1>
-        <p className="mt-4 max-w-md text-lg leading-7 text-pretty text-ink-muted">
-          Hindi and English too. Callers are saved as leads.
+        <p className="mt-5 max-w-lg text-lg leading-7 text-pretty text-ink-muted lg:text-xl lg:leading-8">
+          It speaks Telugu, Hindi and English, answers day and night, books visits, and tells you what each caller
+          wanted.
         </p>
-        <div className="mt-7 flex flex-wrap items-center gap-2">
+        <div className="mt-7 flex flex-wrap items-center gap-2 lg:mt-9">
           <AppHostLink href="/signup" data-hero-door="" className={CTA_PRIMARY}>
             {CTA_LABEL}
           </AppHostLink>
@@ -37,7 +39,7 @@ export function Hero() {
           </Link>
         </div>
       </div>
-      <div className="flex items-center justify-center border-line bg-app px-4 py-9 max-lg:border-t sm:py-12 sm:px-8">
+      <div className="flex items-center justify-center border-line bg-app px-4 py-9 max-lg:border-t sm:px-8 sm:py-12">
         <HeroCall />
       </div>
     </Section>

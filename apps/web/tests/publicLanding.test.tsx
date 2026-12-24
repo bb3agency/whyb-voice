@@ -10,6 +10,7 @@ import RoiPage from "@/app/roi/page";
 import { HOME } from "@/components/marketing/home/band";
 import { formatINRExact } from "@/lib/numberDisplay";
 import { minuteRate, VOICE_TIERS } from "@/lib/api/rateCard";
+import { TRADES } from "@/lib/marketing/content";
 import { INDUSTRIES } from "@/lib/marketing/industries";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
 
@@ -624,9 +625,10 @@ describe("the page's structure asks for one thing, once", () => {
     const words = [...hero!.querySelectorAll("h1, p, li")];
     expect(words.map((el) => el.tagName)).toEqual(["H1", "P"]);
     const said = words.map((el) => el.textContent ?? "").join(" ");
-    expect(said).toMatch(/answers your\s+calls/);
+    // Both halves of the product: it answers, and it calls out.
+    expect(said).toMatch(/answers your\s+phone\s+and calls your\s+leads/);
     for (const language of ["Telugu", "Hindi", "English"]) expect(said).toContain(language);
-    expect(said.split(/\s+/).length, "the hero is filling up with words again").toBeLessThan(26);
+    expect(said.split(/\s+/).length, "the hero is filling up with words again").toBeLessThan(36);
 
     const cta = hero!.querySelector('a[href="/signup"]');
     expect(cta).not.toBeNull();
@@ -641,20 +643,48 @@ describe("the page's structure asks for one thing, once", () => {
   });
 
   /**
-   * SHORT, AND IN THE ORDER AN OWNER ASKS (founder, 24 Dec 2026, of a page sixteen phone screens
-   * long: "a lot of scrolling for a user seeing to making his business productive"). A subject
-   * that needs more than this has a page of its own and is linked to; adding a section here is
-   * a decision to be made against that sentence, not a tidy-up.
+   * COMPLETE, AND IN THE ORDER AN OWNER ASKS. The founder refused both ends on 24 Dec 2026: a page
+   * sixteen phone screens long ("a lot of scrolling"), then one of five that left out how to start,
+   * who it is for and the rules ("very less informative and very small"). Every subject is one
+   * picture and one line, and the long answer has a page of its own; adding or removing a section
+   * is a decision to be made against both sentences, not a tidy-up.
    */
-  it("answers five things in one order, and stops", async () => {
+  it("answers what an owner asks, in one order, and stops", async () => {
     const { container } = render(await Home());
     const sections = [...container.querySelectorAll("main section")].map((section) => section.id);
-    expect(sections).toEqual(["", "", "capabilities", "trades", "leads", "cost", "faq", ""]);
+    expect(sections).toEqual(["", "", "capabilities", "leads", "start", "trades", "cost", "rules", "faq", ""]);
+  });
+
+  it("shows every kind of call at once, each with the page that explains it", async () => {
+    const { container } = render(await Home());
+    const jobs = [...container.querySelectorAll("#capabilities li")];
+    expect(jobs.map((job) => job.querySelector("h3")?.textContent)).toEqual([
+      "Answers your phone",
+      "Calls back missed calls",
+      "Calls new enquiries",
+      "Calls a list",
+      "Sends reminders",
+      "Passes the call to you",
+      "Speaks three languages",
+    ]);
+    for (const job of jobs) {
+      expect(job.querySelector("p")?.textContent).not.toBe("");
+      expect(job.querySelector('h3 a[href^="/"]')).not.toBeNull();
+    }
+  });
+
+  it("says of each trade what its own page says", async () => {
+    const { container } = render(await Home());
+    const trades = [...container.querySelectorAll("#trades li")];
+    expect(trades).toHaveLength(TRADES.length);
+    for (const { slug, answer } of TRADES) {
+      expect(container.querySelector(`#trades a[href="/industries/${slug}"] p`)?.textContent).toBe(answer);
+    }
   });
 
   it("sets every section's title at one size", async () => {
     const { container } = render(await Home());
-    const sizes = [...container.querySelectorAll("main section[id]:not([id='']):not(#trades) h2")].map((title) =>
+    const sizes = [...container.querySelectorAll("main section[id]:not([id='']):not(#rules) h2")].map((title) =>
       title.className.split(/\s+/).filter((token) => /^(?:sm:|lg:)?(?:text-\[|leading-)/.test(token)).sort().join(" "),
     );
     expect(sizes.length).toBeGreaterThan(3);
@@ -933,7 +963,7 @@ describe("the landing page's document structure", () => {
     // no name at all. `marketingPages.test.tsx` holds the seven interior pages to the same
     // rule — this is the homepage's half of it, which nothing asserted before.
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]?.textContent).toBe("AI answers your calls in Telugu");
+    expect(h1s[0]?.textContent).toBe("An AI agent that answers your phone and calls your leads");
   });
 
   it("skips no heading level, anywhere down the page", async () => {

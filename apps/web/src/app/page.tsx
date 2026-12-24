@@ -7,7 +7,9 @@ import { Connects } from "@/components/marketing/home/connects";
 import { Cost } from "@/components/marketing/home/cost";
 import { Hero } from "@/components/marketing/home/hero";
 import { Questions } from "@/components/marketing/home/questions";
+import { Rules } from "@/components/marketing/home/rules";
 import { Screens } from "@/components/marketing/home/screens";
+import { Start } from "@/components/marketing/home/start";
 import { Trades } from "@/components/marketing/home/trades";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { publicPageMetadata } from "@/lib/seo/metadata";
@@ -54,13 +56,13 @@ export const metadata: Metadata = publicPageMetadata({
  *
  * ## The shape of the page
  *
- * SHORT ON PURPOSE. An owner on a phone decides in the first two or three screens, so the page
- * answers five things and stops (founder, 24 Dec 2026): what it does, which calls it takes, what
- * they will see, what it costs, how to begin. Trades, languages, the rules and the comparison
- * with hiring each have a page of their own, and a line here that leads to it. One column
- * between two hairlines (`home/frame.tsx`):
+ * SHOWN, NOT EXPLAINED, AND COMPLETE. The founder refused both ends on 24 Dec 2026: sixteen
+ * phone screens ("a lot of scrolling"), then five that said too little ("very less informative").
+ * So every subject an owner asks about is here as a picture and one line, and the long answer is
+ * on a page of its own. One column between two hairlines (`home/frame.tsx`):
  *
- *   hero → works with → the kinds of call → made for → the console → price → questions → closing
+ *   hero → works with → the kinds of call → the console → how to start → the trades → price →
+ *   the rules → questions → closing
  *
  * ## Motion
  *
@@ -87,9 +89,11 @@ export default async function Home() {
       <Hero />
       <Connects />
       <Capabilities />
-      <Trades />
       <Screens />
+      <Start />
+      <Trades />
       <Cost rateCard={rateCard} />
+      <Rules />
       <Questions />
       <Closing devSlug={process.env.NEXT_PUBLIC_DEV_ORG_SLUG} />
     </MarketingPage>
