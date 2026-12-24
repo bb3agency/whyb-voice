@@ -27,10 +27,11 @@ import {
   CLIENT_SIGN_IN_PATH,
   completeGoogleSignIn,
   takeGoogleInvitation,
+  takeGoogleNext,
 } from "@/lib/authn/clientAuthn";
 import { AUTHN_CODES, codeOf } from "@/lib/authn/problems";
 import { rememberPlace } from "@/lib/authn/lastPlace";
-import { nextFromGoogleState, safeNextPath, withNext } from "@/lib/authn/nextPath";
+import { safeNextPath, withNext } from "@/lib/authn/nextPath";
 import { businessSetupUrl } from "@/lib/authn/wayOnward";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
@@ -57,7 +58,7 @@ export default function GoogleCallbackPage() {
     window.history.replaceState(null, "", url.pathname);
     const invitationToken = takeGoogleInvitation();
     setInvitation(invitationToken);
-    setSetOutFor(nextFromGoogleState(state, CLIENT_CONSOLE_PATH));
+    setSetOutFor(takeGoogleNext());
     if (refused || !code || !state) {
       setView({ kind: "cancelled" });
       return;
@@ -169,7 +170,7 @@ function Finishing() {
 /**
  * On from a Google sign-in that did not happen. "Accept with Google" and "Create your account" end
  * here too, so each has its own way back. Both ways on keep the page they set out for, and with it
- * a partner's code; where Google did not hand that back, the partner's own link is named.
+ * a partner's code; where this tab no longer has that, the partner's own link is named.
  */
 function WaysOn({
   invitation,

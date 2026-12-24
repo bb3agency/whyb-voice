@@ -14,7 +14,7 @@
 import type { components } from "@/lib/api/schema";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
-import { nextFromLocation } from "./nextPath";
+import { nextFromLocation, safeNextPath } from "./nextPath";
 import { createRealmAuthn } from "./realm";
 import { rememberSession } from "./signedOutNotice";
 import { authnRequest } from "./transport";
@@ -154,6 +154,8 @@ export const GOOGLE_CALLBACK_PATH = "/auth/google/callback";
  * again on completion, never put in the URL Google sees.
  */
 const GOOGLE_INVITE_KEY = "whyb.google-invite";
+/** The page this sign-in set out for, for a refusal at Google, when the API is never asked. */
+const GOOGLE_NEXT_KEY = "whyb.google-next";
 
 /**
  * Begin "Continue with Google": the API sets a browser-binding cookie and returns Google's
@@ -170,6 +172,8 @@ export async function startGoogleSignIn(input: {
   try {
     if (input.invitationToken) sessionStorage.setItem(GOOGLE_INVITE_KEY, input.invitationToken);
     else sessionStorage.removeItem(GOOGLE_INVITE_KEY);
+    if (input.next) sessionStorage.setItem(GOOGLE_NEXT_KEY, input.next);
+    else sessionStorage.removeItem(GOOGLE_NEXT_KEY);
   } catch {
     // Storage blocked (private mode): the sign-in still works; the invitation is then
     // accepted from its own link afterwards.
@@ -192,6 +196,17 @@ export function takeGoogleInvitation(): string | null {
     const token = sessionStorage.getItem(GOOGLE_INVITE_KEY);
     sessionStorage.removeItem(GOOGLE_INVITE_KEY);
     return token;
+  } catch {
+    return null;
+  }
+}
+
+/** Where this tab's Google sign-in set out for, with a partner's code if it carried one. Read once. */
+export function takeGoogleNext(): string | null {
+  try {
+    const next = sessionStorage.getItem(GOOGLE_NEXT_KEY);
+    sessionStorage.removeItem(GOOGLE_NEXT_KEY);
+    return safeNextPath(next, CLIENT_CONSOLE_PATH);
   } catch {
     return null;
   }
