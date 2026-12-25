@@ -518,6 +518,49 @@ async def restore_account(
     return _record(tenant_id, row)
 
 
+@dataclass(frozen=True, slots=True)
+class SinceClosed:
+    """What an owner who comes back finds changed, or starting by itself, for the email that says
+    the account is open again."""
+
+    #: Rented numbers given up before their next renewal (D-860): nobody can get them back.
+    numbers: int
+    #: The owner's approval for automatic top-ups was withdrawn (`auto_recharge.
+    #: withdraw_orphaned_mandate`); only the person it debits can give it again.
+    auto_recharge: bool
+    #: Campaigns still marked running: closing refused their calls one by one and paused none, so
+    #: they ring people again within a minute of the reopening.
+    running_campaigns: int
+    #: People in the middle of a live Follow-up: their next message or call goes at once.
+    waiting_follow_ups: int
+
+
+async def since_closed(session: AsyncSession, *, closed_at: datetime) -> SinceClosed:
+    """Read on the tenant's own session, with the instant it was closed."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT (SELECT count(*) FROM phone_numbers "
+                "WHERE engine_owned AND released_at >= :since), "
+                "EXISTS (SELECT 1 FROM auto_recharge_settings WHERE NOT enabled "
+                "AND mandate_status = 'cancelled' AND updated_at >= :since), "
+                "(SELECT count(*) FROM campaigns WHERE status = 'running' "
+                "AND archived_at IS NULL), "
+                "(SELECT count(*) FROM follow_up_runs r JOIN follow_ups f "
+                "ON f.id = r.follow_up_id WHERE f.status = 'live' "
+                "AND r.status IN ('running', 'waiting'))"
+            ),
+            {"since": closed_at},
+        )
+    ).one()
+    return SinceClosed(
+        numbers=int(row[0]),
+        auto_recharge=bool(row[1]),
+        running_campaigns=int(row[2]),
+        waiting_follow_ups=int(row[3]),
+    )
+
+
 async def bring_erasure_forward(
     session: AsyncSession, *, tenant_id: UUID, erase_after: datetime
 ) -> ClosureRecord:
@@ -626,6 +669,7 @@ __all__ = [
     "ERASURE_STUCK_AFTER",
     "GRACE_DAYS",
     "ClosureRecord",
+    "SinceClosed",
     "bring_erasure_forward",
     "close_account",
     "due_erasures",
@@ -633,4 +677,5 @@ __all__ = [
     "record_erasure_attempt",
     "reopen_status",
     "restore_account",
+    "since_closed",
 ]

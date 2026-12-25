@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import date
 from typing import Any, Final
 from uuid import UUID
 
@@ -62,6 +63,7 @@ from apps.api.core.brand import PRODUCT
 from apps.api.core.console_links import CONSOLE_BASE
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_day
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, _domain, get_transport
@@ -131,8 +133,95 @@ ERASED_WALK: Final = "erased_accounts"
 SWEEP_MINUTE: Final = 27
 
 
+def _reopened(
+    *,
+    business: str,
+    slug: str,
+    suspended: bool,
+    numbers_lost: int,
+    auto_recharge_ended: bool,
+    running_campaigns: int,
+    waiting_follow_ups: int,
+) -> Email:
+    """The email that says the account is open again, what the closing ended for good and what
+    starts by itself. Without it an owner looks for a number that is gone, waits for a top-up
+    that will never come, or finds an old campaign ringing people."""
+    lines = [
+        f"The account for {business} is back. Your team can sign in, and your agents can be "
+        "published and take calls again.",
+        "The scheduled erasure is cancelled. Your calls, transcripts and leads were not erased.",
+    ]
+    if suspended:
+        lines.append(
+            "Outgoing calls are still paused, as they were before the account closed. Reply to "
+            "this email and we will tell you what to do."
+        )
+    changed: list[tuple[str, str]] = []
+    if running_campaigns and not suspended:
+        several = running_campaigns > 1
+        changed.append(
+            (
+                "Campaigns",
+                (f"{running_campaigns} campaigns were" if several else "One campaign was")
+                + " running when the account closed and "
+                + ("carry" if several else "carries")
+                + " on calling now. Pause "
+                + ("them" if several else "it")
+                + " on the Campaigns page if you do not want that.",
+            )
+        )
+    if waiting_follow_ups:
+        people = "1 person was" if waiting_follow_ups == 1 else f"{waiting_follow_ups} people were"
+        changed.append(
+            (
+                "Follow-ups",
+                f"{people} in the middle of a Follow-up and will get its next step now. Pause it "
+                "on the Follow-ups page if you do not want that.",
+            )
+        )
+    if numbers_lost:
+        given_up = f"{numbers_lost} numbers were" if numbers_lost > 1 else "Your number was"
+        changed.append(
+            (
+                "Phone number",
+                f"{given_up} given up while the account was closed and cannot be brought back. "
+                "You can get a new one on the Phone numbers page.",
+            )
+        )
+    if auto_recharge_ended:
+        changed.append(
+            (
+                "Automatic top-ups",
+                "Your approval ended when the account closed. Set them up again under Billing if "
+                "you want them.",
+            )
+        )
+    return product_email(
+        subject=f"Your {PRODUCT} account is open again",
+        preheader="The scheduled erasure is cancelled, and your records are still here.",
+        heading="Your account is open again",
+        lines=lines,
+        facts=changed,
+        cta="Open your dashboard",
+        url=f"{CONSOLE_BASE}/c/{slug}",
+        note="If you did not expect this, reply to this email straight away.",
+        reason=account_reason(business),
+    )
+
+
 def _compose(
-    *, event: str, business: str, slug: str, erase_on: str | None, reason: str | None
+    *,
+    event: str,
+    business: str,
+    slug: str,
+    erase_on: str | None,
+    reason: str | None,
+    erase_now: bool = False,
+    suspended: bool = False,
+    numbers_lost: int = 0,
+    auto_recharge_ended: bool = False,
+    running_campaigns: int = 0,
+    waiting_follow_ups: int = 0,
 ) -> Email:
     """The email, in the client's terms and with nothing they cannot act on.
 
@@ -145,8 +234,20 @@ def _compose(
     operator typed, so it never reaches a log line (hard rule 6), but it is the answer to
     the only question this email raises.
 
-    A closed account gets no button: nobody can sign in to it, so a reply is the way back.
+    A closed account gets no button: nobody can sign in to it, so a reply is the way back. One
+    closed with no wait (`erase_now`) is offered no way back at all: its records go within the
+    hour, so "reply before that date" would name a day that is already over.
     """
+    if event == NOTICE_RESTORED:
+        return _reopened(
+            business=business,
+            slug=slug,
+            suspended=suspended,
+            numbers_lost=numbers_lost,
+            auto_recharge_ended=auto_recharge_ended,
+            running_campaigns=running_campaigns,
+            waiting_follow_ups=waiting_follow_ups,
+        )
     if event == NOTICE_ADDRESS_CHANGED:
         # NO ADDRESSES IN THE BODY, neither the old nor the new. This message goes to the
         # address being replaced, so it already knows which one it is; naming the NEW one
@@ -172,22 +273,6 @@ def _compose(
             ),
         )
 
-    if event == NOTICE_RESTORED:
-        return product_email(
-            subject=f"Your {PRODUCT} account is open again",
-            preheader="Nothing was deleted, and the scheduled erasure is cancelled.",
-            heading="Your account is open again",
-            lines=[
-                f"The account for {business} is back. Your team can sign in, and your agents "
-                "can be published and answer your numbers again.",
-                "The scheduled erasure is cancelled. Nothing was deleted.",
-            ],
-            cta="Open your dashboard",
-            url=f"{CONSOLE_BASE}/c/{slug}",
-            note="If you did not expect this, reply to this email straight away.",
-            reason=account_reason(business),
-        )
-
     closed = (
         f"The account for {business} is closed. Nobody can sign in, no outgoing calls or "
         "campaigns run, and your agents no longer take calls."
@@ -197,7 +282,18 @@ def _compose(
         "charged for it. We will email you the date each one will be given up unless the "
         "account is reopened before then."
     )
-    if erase_on:
+    if erase_now:
+        lines = [
+            closed,
+            "Your call records, transcripts and leads are being permanently erased today. This "
+            "cannot be undone.",
+        ]
+        preheader = "Your data is being erased today."
+        numbers = (
+            "A number you rent through us is given up before its next monthly rent. No rent is "
+            "charged for it until then."
+        )
+    elif erase_on:
         lines = [
             closed,
             f"Your call records, transcripts and leads are permanently erased on {erase_on} "
@@ -345,8 +441,14 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             event=event,
             business=business,
             slug=slug,
-            erase_on=str(erase_on) if erase_on else None,
+            erase_on=ist_day(date.fromisoformat(str(erase_on))) if erase_on else None,
             reason=str(reason) if reason else None,
+            erase_now=bool(payload.get("erase_now")),
+            suspended=bool(payload.get("suspended")),
+            numbers_lost=int(payload.get("numbers_lost") or 0),
+            auto_recharge_ended=bool(payload.get("auto_recharge_ended")),
+            running_campaigns=int(payload.get("running_campaigns") or 0),
+            waiting_follow_ups=int(payload.get("waiting_follow_ups") or 0),
         )
         transport = get_transport(
             EmailPurpose.SECURITY if event == NOTICE_ADDRESS_CHANGED else EmailPurpose.NOTIFICATIONS
@@ -552,6 +654,12 @@ async def enqueue_closure_notice(
     event: str,
     erase_on: str | None = None,
     reason: str | None = None,
+    erase_now: bool = False,
+    suspended: bool = False,
+    numbers_lost: int = 0,
+    auto_recharge_ended: bool = False,
+    running_campaigns: int = 0,
+    waiting_follow_ups: int = 0,
 ) -> None:
     """Promise the client's notice, in the caller's transaction.
 
@@ -567,6 +675,10 @@ async def enqueue_closure_notice(
     transaction (BACKEND-PATTERNS §4): a closure with no notice is a client who finds out
     from a caller, and a notice with no closure is a client told their business was shut
     down when it was not.
+
+    `erase_on` is the IST day as `2027-01-24`; `erase_now` is a closing with no wait. The last
+    five belong to a reopening: whether outgoing calls are still stopped, and what changed or
+    starts by itself (`closure.since_closed`), read in the transaction that reopened it.
     """
     await enqueue_outbox(
         session,
@@ -576,6 +688,12 @@ async def enqueue_closure_notice(
             "event": event,
             "erase_on": erase_on,
             "reason": reason,
+            "erase_now": erase_now,
+            "suspended": suspended,
+            "numbers_lost": numbers_lost,
+            "auto_recharge_ended": auto_recharge_ended,
+            "running_campaigns": running_campaigns,
+            "waiting_follow_ups": waiting_follow_ups,
         },
     )
 

@@ -311,6 +311,7 @@ async def close(
                 else None
             ),
             reason=record.reason,
+            erase_now=payload.grace_days == 0,
         )
         # After the CAS, so only a real transition reaches the carrier. See
         # `agents/lifecycle.release_account_numbers` for why detach and not release.
@@ -366,8 +367,18 @@ async def restore(tenant_id: UUID, request: Request, principal: Closer) -> Closu
         # the numbers and write `tenant.closure_reversed`.
         before = await closure.read_closure(scoped, tenant_id=tenant_id, for_update=True)
         record = await closure.restore_account(scoped, tenant_id=tenant_id)
-        if before.is_closed:
-            await enqueue_closure_notice(scoped, tenant_id=tenant_id, event=NOTICE_RESTORED)
+        if before.closed_at is not None:
+            changed = await closure.since_closed(scoped, closed_at=before.closed_at)
+            await enqueue_closure_notice(
+                scoped,
+                tenant_id=tenant_id,
+                event=NOTICE_RESTORED,
+                suspended=record.status == "suspended",
+                numbers_lost=changed.numbers,
+                auto_recharge_ended=changed.auto_recharge,
+                running_campaigns=changed.running_campaigns,
+                waiting_follow_ups=changed.waiting_follow_ups,
+            )
             numbers = await restore_account_numbers(scoped)
             # Nothing is published for a closed account, so its agents may hold older settings,
             # a finished maintenance window's words or a healer's hold.

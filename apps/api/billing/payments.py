@@ -136,11 +136,13 @@ from apps.api.billing.service import (
     to_paise,
 )
 from apps.api.compliance.audit import write_audit
+from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import body_hash
+from apps.api.tenancy.members import account_is_open
 
 log = get_logger(__name__)
 
@@ -1338,6 +1340,21 @@ async def credit_captured_payment(
     await on_payment_credited(
         session, tenant_id=payment.tenant_id, amount_inr=payment.amount_inr, via="wallet_topup"
     )
+    if not await account_is_open(session, payment.tenant_id):
+        # The payment window opened before the account closed. The money buys nothing: nobody can
+        # sign in or call, and the credit goes with the account. Whether it goes back to the
+        # client or the account reopens is a person's decision, and only this line asks for it.
+        alert(
+            "ROUTE_HANDLER",
+            "payment_on_closed_account",
+            detail=(
+                "a client whose account is closed has just paid a top-up. It is on the wallet, "
+                "which nobody can use. Refund it in the Razorpay dashboard, or reopen the "
+                "account if they are coming back."
+            ),
+            tenant_id=str(payment.tenant_id),
+            payment_id=payment.payment_id,
+        )
 
     # The volume bonus, in the SAME transaction as the paid credit, so a wallet can never
     # hold the paid credits of a pack without its bonus (or vice versa). Idempotent on the

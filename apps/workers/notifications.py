@@ -76,7 +76,7 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.notifications import campaign_finished, preferences
 from apps.api.team_alerts import service as team_alerts
-from apps.api.team_alerts.departed import caller_alert_address
+from apps.api.team_alerts.departed import account_alert_address
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
 from apps.api.tenancy.members import account_is_open
 from apps.workers import push_alerts
@@ -171,7 +171,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         # the address — the deep link in the body needs it and a second round trip to
         # fetch one column would be one more thing to fail inside the 2-minute SLO.
         name, phone, status, summary, slug, outcome_label, test_call, business = row
-        to = await caller_alert_address(session, tenant_id=tenant_id)
+        to = await account_alert_address(session, tenant_id=tenant_id)
         words = await caller_words_for(session, tenant_id)
 
         subject = hot_lead_subject(words, outcome_label, test_call=bool(test_call))

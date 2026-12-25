@@ -85,6 +85,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb.insights import insights_for_agent, render_digest
 from apps.api.kb.patterns import CallContentLeakError
 from apps.api.quality.sampling import ist_week_start
+from apps.api.team_alerts.departed import account_alert_address
 from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
@@ -166,12 +167,10 @@ _LIVE_AGENTS_SQL = (
     "ORDER BY tenant_id, agent_id LIMIT :limit"
 )
 
-#: The agent's own name and the tenant's notification address, in one read. `billing_email`
-#: is the address every other client-facing notification in this tree uses
-#: (`workers/notifications.py`); a second address column for a second kind of mail would be
-#: a second answer to "where do we write to this client".
-_RECIPIENT_SQL = (
-    "SELECT a.name, o.billing_email, o.name, o.slug FROM agents a "
+#: What the digest names: the agent, the business and its web address. Where it goes is
+#: `departed.account_alert_address`, as every alert about what callers said.
+_AGENT_SQL = (
+    "SELECT a.name, o.name, o.slug FROM agents a "
     "JOIN organizations o ON o.id = a.tenant_id "
     "WHERE a.id = :aid AND a.status = 'live' AND o.status <> 'churned'"
 )
@@ -339,13 +338,12 @@ async def _digest_one(target: _Target, *, since: datetime, until: datetime) -> s
     """
     try:
         async with tenant_session(target.tenant_id) as session:
-            recipient = (
-                await session.execute(text(_RECIPIENT_SQL), {"aid": target.agent_id})
-            ).first()
-            if recipient is None:
+            agent = (await session.execute(text(_AGENT_SQL), {"aid": target.agent_id})).first()
+            if agent is None:
                 return "skipped"
-            agent_name, billing_email, business, slug = recipient
-            if not billing_email:
+            agent_name, business, slug = agent
+            to = await account_alert_address(session, tenant_id=target.tenant_id)
+            if to is None:
                 return "skipped"
 
             insights = await insights_for_agent(
@@ -369,9 +367,7 @@ async def _digest_one(target: _Target, *, since: datetime, until: datetime) -> s
             # A re-run of this week's tick (arq retries a deploy's cancellation from the
             # top of the ordering) reaching an agent whose digest already went.
             return "skipped"
-        delivered = await _send(
-            str(billing_email), compose_digest(body, business=str(business), slug=str(slug))
-        )
+        delivered = await _send(to, compose_digest(body, business=str(business), slug=str(slug)))
         if not delivered:
             await _release_week(target.agent_id, since)
     except CallContentLeakError:

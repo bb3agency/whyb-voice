@@ -702,6 +702,15 @@ async def _plan_disconnect(
         names = " and ".join(f"“{MESSAGE_NAMES[m]}”" for m in used.caller_messages)
         verb = "stops" if len(used.caller_messages) == 1 else "stop"
         stops.append(f"{names} {verb} going to your callers.")
+    if used is not None and used.sheets:
+        sheet = "your sheet" if used.sheets == 1 else f"{used.sheets} sheets"
+        stops.append(f"Call results stop going to {sheet}.")
+    if used is not None and used.team_numbers:
+        numbers = "1 WhatsApp number" if used.team_numbers == 1 else f"{used.team_numbers} numbers"
+        stops.append(f"Your team's alerts about calls stop on {numbers}.")
+    if used is not None and used.follow_ups:
+        some = "1 Follow-up" if used.follow_ups == 1 else f"{used.follow_ups} Follow-ups"
+        stops.append(f"{some} can no longer send WhatsApp messages.")
     label = strip_invisible(str(found.label))
     return Plan(
         object_id=str(parsed.connection_id),

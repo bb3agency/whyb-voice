@@ -71,6 +71,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import tenant_session
+from apps.api.team_alerts.departed import account_alert_address
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, billing_reason, product_email
 
@@ -210,7 +211,7 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         row = (
             await session.execute(
                 text(
-                    "SELECT billing_email, slug, name FROM organizations WHERE id = :tid "
+                    "SELECT slug, name FROM organizations WHERE id = :tid "
                     "AND deleted_at IS NULL AND status <> 'churned'"
                 ),
                 {"tid": tenant_id},
@@ -229,14 +230,15 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         # answer is the current queue. In the ordinary case they are microseconds apart;
         # when they are not, the client has just topped up and the larger runway is the
         # true one.
+        address = await account_alert_address(session, tenant_id=tenant_id)
         runway = await tier_minutes(session, tenant_id=tenant_id) if row is not None else ()
     if row is None:
         # Closed or erased: credit still lapses on a closed account, and nobody can open the
         # page this email asks them to add credit on.
         return "tenant_missing"
-    billing_email, slug, business = row
+    slug, business = row
 
-    if not billing_email:
+    if address is None:
         # NOT a retry. The row will be just as empty in five minutes, and burning the
         # ladder to discover that hides the real problem — which is that a client whose
         # calling is about to stop has no address on file.
@@ -258,7 +260,7 @@ async def notify_low_balance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     # — including the outbox dispatcher and the campaign tick.
     delivered = await asyncio.to_thread(
         lambda: transport.send(
-            to=str(billing_email),
+            to=address,
             subject=message.subject,
             body=message.text,
             html=message.html,

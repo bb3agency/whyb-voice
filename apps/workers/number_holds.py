@@ -61,6 +61,7 @@ from apps.api.campaigns.number_holds import (
     place_holds,
     release_instant,
     reminder_instant,
+    restate_reason,
     resume_holds,
     stopped_reason,
 )
@@ -211,6 +212,7 @@ async def settle_tenant(tenant_id: UUID) -> tuple[Counter[str], int]:
         reason = await stopped_reason(session, tenant_id=tenant_id, now=now)
         if reason is not None:
             tally["held"] += len(await place_holds(session, tenant_id=tenant_id, reason=reason))
+            tally["restated"] += await restate_reason(session, reason=reason)
         elif resumed := await resume_holds(session):
             await session.execute(text(_OWE_BACK), {"ids": resumed})
         tally["closed_elsewhere"] += await close_holds_of_released_numbers(session)

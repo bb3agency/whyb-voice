@@ -2079,27 +2079,9 @@ async def _deliver_client_notices(tally: Counter[str]) -> None:
         raise NoticeDeliveryError(dict(failures))
 
 
-async def _owner_emails(session: Any, tenant_id: UUID) -> list[str]:
-    rows = (
-        await session.execute(
-            text(
-                "SELECT o.billing_email FROM organizations o WHERE o.id = :tid UNION "
-                "SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id "
-                "WHERE m.tenant_id = :tid AND m.role = 'owner' AND u.deactivated_at IS NULL"
-            ),
-            {"tid": tenant_id},
-        )
-    ).all()
-    seen: dict[str, str] = {}
-    for row in rows:
-        address = str(row[0] or "").strip()
-        if address:
-            seen.setdefault(address.lower(), address)
-    return [seen[key] for key in sorted(seen)]
-
-
 async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) -> int:
     from apps.api.core.transport import EmailPurpose, get_transport
+    from apps.workers.account_closure import account_recipients
     from apps.workers.email_render import account_reason, product_email
     from apps.workers.whatsapp import WhatsAppMessage, get_whatsapp_transport, resolve_destination
 
@@ -2128,7 +2110,7 @@ async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) 
         if not rows:
             return 0
         fallback = await protection.fallback_phone(session)
-        recipients = await _owner_emails(session, tenant_id)
+        recipients = await account_recipients(session, tenant_id=tenant_id)
         destination = await resolve_destination(session, tenant_id)
         has_proposal = bool(await proposals.pending_for_tenant(session, limit=1))
         transport = get_transport(EmailPurpose.NOTIFICATIONS)

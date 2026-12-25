@@ -41,6 +41,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.rbac import SUPERADMIN_ROLE
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.team_alerts.departed import account_alert_address
 from apps.workers.email_render import OPERATOR_REASON, Email, billing_reason, product_email
 
 log = get_logger(__name__)
@@ -210,14 +211,15 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     async with tenant_session(tenant_id) as session:
         org = (
             await session.execute(
-                text("SELECT name, slug, billing_email FROM organizations WHERE id = :tid"),
+                text("SELECT name, slug FROM organizations WHERE id = :tid"),
                 {"tid": tenant_id},
             )
         ).first()
         balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
+        owner_address = await account_alert_address(session, tenant_id=tenant_id)
     if org is None:
         return "no_account"
-    business, slug, billing_email = str(org[0]), str(org[1]), org[2]
+    business, slug = str(org[0]), str(org[1])
     async with untenanted_session() as session:
         actor_row = (
             (
@@ -278,11 +280,11 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     if not supers:
         alert("WORKER_DELIVERY", "comp_notice_no_superadmin_email", tenant_id=str(tenant_id))
 
-    if billing_email:
+    if owner_address:
         message = client_email(
             kind=kind, amount=amount, balance=balance, business=business, slug=slug
         )
-        if not await _send(str(billing_email), message, purpose=EmailPurpose.BILLING):
+        if not await _send(owner_address, message, purpose=EmailPurpose.BILLING):
             if not last_try:
                 _retry(attempt, tenant_id=tenant_id, leg="client")
             undelivered.append("client")
@@ -308,7 +310,7 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             "tenant_id": str(tenant_id),
             "kind": kind,
             "notice_posted": posted,
-            "client_emailed": bool(billing_email),
+            "client_emailed": bool(owner_address),
             "superadmins": len(supers),
         },
     )

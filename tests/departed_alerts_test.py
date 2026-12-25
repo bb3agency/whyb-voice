@@ -228,7 +228,7 @@ async def test_the_accounts_own_alerts_leave_a_removed_owners_address() -> None:
     theirs = await _email_of(founder)
     await _bill_to(t, theirs)
     async with tenant_session(t.tenant_id) as session:
-        assert await departed.caller_alert_address(session, tenant_id=t.tenant_id) == theirs
+        assert await departed.account_alert_address(session, tenant_id=t.tenant_id) == theirs
         remaining = (
             await session.execute(
                 text(
@@ -240,7 +240,7 @@ async def test_the_accounts_own_alerts_leave_a_removed_owners_address() -> None:
         ).scalar_one()
     await _removed_before_this_rule(t, founder)
     async with tenant_session(t.tenant_id) as session:
-        assert await departed.caller_alert_address(session, tenant_id=t.tenant_id) == remaining
+        assert await departed.account_alert_address(session, tenant_id=t.tenant_id) == remaining
         assert theirs not in await account_closure.account_recipients(
             session, tenant_id=t.tenant_id
         )
@@ -256,7 +256,7 @@ async def test_the_accounts_own_alerts_leave_a_removed_owners_address() -> None:
             object_id=str(t.tenant_id),
         )
     async with tenant_session(t.tenant_id) as session:
-        assert await departed.caller_alert_address(session, tenant_id=t.tenant_id) == theirs
+        assert await departed.account_alert_address(session, tenant_id=t.tenant_id) == theirs
 
 
 async def test_a_closed_account_sends_nobody_its_callers(monkeypatch: pytest.MonkeyPatch) -> None:

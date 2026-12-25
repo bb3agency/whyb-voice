@@ -79,6 +79,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, _domain, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.reliability.service import enqueue_outbox_once
+from apps.api.team_alerts.departed import account_alert_address
 from apps.api.tenancy.members import account_is_open
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, billing_reason, product_email
@@ -123,7 +124,7 @@ _WALLET_TENANTS = (
     "ORDER BY id LIMIT :limit"
 )
 
-_ORG = "SELECT billing_email, slug, name FROM organizations WHERE id = :tid"
+_ORG = "SELECT slug, name FROM organizations WHERE id = :tid"
 
 
 def minute_prices(
@@ -288,8 +289,9 @@ async def notify_rate_card_change(ctx: dict[str, Any], payload: dict[str, Any]) 
         )
         if before.cells == cells:
             return "price_unchanged"
-    billing_email, slug, business = row
-    if not billing_email:
+        address = await account_alert_address(session, tenant_id=tenant_id)
+    slug, business = row
+    if address is None:
         # NOT a retry: the row will be just as empty in five minutes, and burning the ladder
         # to discover that hides the real problem — a client whose prices are changing has
         # no address on file (`wallet_alerts` argues the same split).
@@ -304,7 +306,7 @@ async def notify_rate_card_change(ctx: dict[str, Any], payload: dict[str, Any]) 
         business=str(business),
         slug=str(slug),
     )
-    if not await _mail(str(billing_email), message):
+    if not await _mail(address, message):
         # `arq.Retry` and not a plain raise: arq retries a job for `Retry`, `RetryJob` or
         # `CancelledError` and nothing else, so anything else here is terminal on the first
         # attempt and `max_tries` decorative (`outbound_webhooks.py` documents it).
@@ -312,7 +314,7 @@ async def notify_rate_card_change(ctx: dict[str, Any], payload: dict[str, Any]) 
             "rate_card_notice_send_failed",
             extra={
                 "tenant_id": str(tenant_id),
-                "recipient_domain": _domain(str(billing_email)),
+                "recipient_domain": _domain(address),
                 "attempt": attempt,
             },
         )
@@ -399,12 +401,13 @@ async def notify_rate_card_withdrawn(ctx: dict[str, Any], payload: dict[str, Any
         row = (await session.execute(text(_ORG), {"tid": tenant_id})).first()
         if await _changes_that_day(session, tenant_id=tenant_id, at=effective_from):
             return "another_change_that_day"
-    if row is None or not row[0]:
+        address = await account_alert_address(session, tenant_id=tenant_id)
+    if row is None or address is None:
         return "no_billing_email"
     message = compose_withdrawn(
-        starts_on=_starts_on(effective_from), business=str(row[2]), slug=str(row[1])
+        starts_on=_starts_on(effective_from), business=str(row[1]), slug=str(row[0])
     )
-    if await _mail(str(row[0]), message):
+    if await _mail(address, message):
         log.info("rate_card_withdrawal_sent", extra={"tenant_id": str(tenant_id)})
         return "sent"
     if attempt < WORKER_MAX_TRIES:

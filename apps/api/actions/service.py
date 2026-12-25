@@ -1071,7 +1071,8 @@ def to_spec(tool: LoadedTool) -> ActionToolSpec:
 async def agents_using_credential(session: AsyncSession, *, credential_id: UUID) -> list[UUID]:
     """Agents with an action that uses this credential, directly or as a payment link's
     WhatsApp account — the agents whose voice-platform actions must be re-synced when it is
-    rotated or deleted."""
+    rotated or deleted. Agents that tell the team during a call are among them while one of the
+    team's WhatsApp numbers hears through it: that action goes with the last address."""
     rows = (
         await session.execute(
             text(
@@ -1079,7 +1080,10 @@ async def agents_using_credential(session: AsyncSession, *, credential_id: UUID)
                 "OR config -> 'message' ->> 'credential_id' = :cid_text "
                 "UNION SELECT t.agent_id FROM job_actions j JOIN action_tools t "
                 "ON t.id = j.tool_id WHERE j.credential_id = :cid "
-                "OR j.settings -> 'config.message' ->> 'credential_id' = :cid_text"
+                "OR j.settings -> 'config.message' ->> 'credential_id' = :cid_text "
+                "UNION SELECT agent_id FROM team_alert_rules WHERE in_call AND EXISTS ("
+                "SELECT 1 FROM team_alert_contacts WHERE whatsapp_credential_id = :cid "
+                "AND removed_at IS NULL)"
             ),
             {"cid": credential_id, "cid_text": str(credential_id)},
         )
@@ -1124,6 +1128,18 @@ _RECONNECT_SHEETS: Final = (
     "(SELECT 1 FROM integration_credentials c WHERE c.id::text = w.secret_ref)"
 )
 
+#: A team WhatsApp number told of calls ("Tell my team") keeps its template and sender when its
+#: account goes. Taken up only by an account that holds that template and number, so an alert
+#: never goes out in the words of another account.
+_RECONNECT_TEAM_NUMBERS: Final = (
+    "UPDATE team_alert_contacts c SET whatsapp_credential_id = :cid, updated_at = now() "
+    "FROM whatsapp_accounts a JOIN whatsapp_templates t ON t.account_id = a.id "
+    "WHERE a.credential_id = :cid AND c.channel = 'whatsapp' AND c.removed_at IS NULL "
+    "AND c.whatsapp_credential_id IS NULL AND t.name = c.whatsapp_template "
+    "AND t.language = coalesce(c.whatsapp_language, 'en') "
+    "AND coalesce(c.whatsapp_number_id, a.phone_number_id) = a.phone_number_id"
+)
+
 
 @dataclass(frozen=True, slots=True)
 class Reconnected:
@@ -1160,6 +1176,11 @@ async def reconnect_lost(session: AsyncSession, *, kind: str, credential_id: UUI
     agents |= {UUID(str(r[0])) for r in rows}
     rows = await session.execute(text(_RECONNECT_JOB_PAYMENT_LINKS), params)
     agents |= {UUID(str(r[0])) for r in rows}
+    if kind == "meta_cloud" and rowcount_of(
+        await session.execute(text(_RECONNECT_TEAM_NUMBERS), {"cid": credential_id})
+    ):
+        rows = await session.execute(text("SELECT agent_id FROM team_alert_rules WHERE in_call"))
+        agents |= {UUID(str(r[0])) for r in rows}
     sheets = (
         rowcount_of(await session.execute(text(_RECONNECT_SHEETS), params))
         if kind == "google_sheets"
