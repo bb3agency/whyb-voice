@@ -32,6 +32,13 @@ rather than by the parent remembering how far it got.
 that failed — `account_closure.sweep_due_erasures`' shape, for its reason: one bad row must
 not silently swallow the notice for every account behind it.
 
+═══ A CARD WITHDRAWN AFTER THE EMAIL WENT ═══
+
+`notify_rate_card_change` writes `rate_card.notice_sent` for each client it mailed. When the card
+is withdrawn, `fan_out_rate_card_withdrawal` promises exactly those clients one more email: the
+change will not happen. It names no price. A notice in flight while the card is withdrawn queues
+its own correction once it has been sent, so neither order leaves a client with a false date.
+
 ═══ WHO IS EXCLUDED, AND ON WHAT EVIDENCE ═══
 
 MANAGED (invoiced) clients. Their rates are negotiated and live in their `plans` row; the
@@ -57,18 +64,22 @@ from uuid import UUID
 
 from arq import Retry
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.calling_window import IST
 
 from apps.api.billing.display import exact_inr
+from apps.api.billing.list_rates import card_is_withdrawn
 from apps.api.billing.rates import PREPAID_TIERS, VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.billing.service import plan_tier_of, rate_card_at
+from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import job_try
+from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, _domain, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.reliability.service import enqueue_outbox_once
+from apps.api.tenancy.members import account_is_open
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, billing_reason, product_email
 
@@ -80,6 +91,10 @@ log = get_logger(__name__)
 #: The fan-out's own name is `ops/config_routes.RATE_CARD_NOTICE_JOB`, declared beside the
 #: route that enqueues it, exactly as `compliance/tenant_erasure.py` declares its own.
 NOTICE_JOB: Final = "notify_rate_card_change"
+
+#: The per-client half of the correction, and the audit row that says who is owed one.
+WITHDRAWN_NOTICE_JOB: Final = "notify_rate_card_withdrawn"
+NOTICE_SENT_ACTION: Final = "rate_card.notice_sent"
 
 #: How many clients one fan-out tick will enqueue for. Bounded like every sweep in this
 #: fleet. It is a number WE provision — the count of accounts that have signed — not a
@@ -154,6 +169,22 @@ def compose(
         facts=[
             (f"A minute on {label}", f"{exact_inr(price)}, whatever amount you buy")
             for label, price in prices
+        ],
+        cta="See your credit",
+        url=f"{CONSOLE_BASE}/c/{slug}/credits",
+        reason=billing_reason(business),
+    )
+
+
+def compose_withdrawn(*, starts_on: str, business: str, slug: str) -> Email:
+    return product_email(
+        subject=f"Your calling rates will not change on {starts_on}",
+        preheader="The change we wrote to you about is called off.",
+        heading="Your rates are not changing",
+        lines=[
+            f"We wrote to you that your calling rates would change on {starts_on}. That change "
+            "is called off.",
+            "Nothing changes on that date, and you do not have to do anything.",
         ],
         cta="See your credit",
         url=f"{CONSOLE_BASE}/c/{slug}/credits",
@@ -273,18 +304,7 @@ async def notify_rate_card_change(ctx: dict[str, Any], payload: dict[str, Any]) 
         business=str(business),
         slug=str(slug),
     )
-    transport = get_transport(EmailPurpose.BILLING)
-    # OFF THE EVENT LOOP (D-159's class): the SMTP transport is synchronous socket I/O on a
-    # timeout budget, and awaiting it inline stalls every other job on this worker.
-    delivered = await asyncio.to_thread(
-        lambda: transport.send(
-            to=str(billing_email),
-            subject=message.subject,
-            body=message.text,
-            html=message.html,
-        )
-    )
-    if not delivered:
+    if not await _mail(str(billing_email), message):
         # `arq.Retry` and not a plain raise: arq retries a job for `Retry`, `RetryJob` or
         # `CancelledError` and nothing else, so anything else here is terminal on the first
         # attempt and `max_tries` decorative (`outbound_webhooks.py` documents it).
@@ -298,15 +318,104 @@ async def notify_rate_card_change(ctx: dict[str, Any], payload: dict[str, Any]) 
         )
         raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
     log.info("rate_card_notice_sent", extra={"tenant_id": str(tenant_id)})
+    async with untenanted_session() as session:
+        await write_audit(
+            session,
+            action=NOTICE_SENT_ACTION,
+            actor_type="system",
+            tenant_id=tenant_id,
+            object_type="platform_list_rates",
+            object_id=effective_from.isoformat(),
+        )
+        if await card_is_withdrawn(session, effective_from=effective_from):
+            await _owe_correction(session, tenant_id=tenant_id, effective_from=effective_from)
     return "sent"
+
+
+async def _mail(to: str, message: Email) -> bool:
+    transport = get_transport(EmailPurpose.BILLING)
+    # OFF THE EVENT LOOP (D-159's class): the SMTP transport is synchronous socket I/O on a
+    # timeout budget, and awaiting it inline stalls every other job on this worker.
+    return await asyncio.to_thread(
+        lambda: transport.send(to=to, subject=message.subject, body=message.text, html=message.html)
+    )
+
+
+async def _owe_correction(
+    session: AsyncSession, *, tenant_id: UUID, effective_from: datetime
+) -> bool:
+    message = await enqueue_outbox_once(
+        session,
+        job=WITHDRAWN_NOTICE_JOB,
+        payload={"tenant_id": str(tenant_id), "effective_from": effective_from.isoformat()},
+        dedupe_key=f"rate-card-withdrawn:{effective_from.isoformat()}:{tenant_id}",
+    )
+    return message is not None
+
+
+async def fan_out_rate_card_withdrawal(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    """One promise per client who was mailed the card that is now withdrawn."""
+    del ctx
+    effective_from = _aware(str(payload["effective_from"]))
+    async with untenanted_session() as session:
+        told = (
+            await session.execute(
+                text(
+                    "SELECT DISTINCT tenant_id FROM audit_log "
+                    "WHERE action = :action AND object_id = :at AND tenant_id IS NOT NULL"
+                ),
+                {"action": NOTICE_SENT_ACTION, "at": effective_from.isoformat()},
+            )
+        ).scalars()
+        owed = [
+            await _owe_correction(
+                session, tenant_id=UUID(str(tenant_id)), effective_from=effective_from
+            )
+            for tenant_id in told.all()
+        ]
+    log.info("rate_card_withdrawal_fanned_out", extra={"enqueued": sum(owed)})
+    return f"enqueued:{sum(owed)}"
+
+
+async def notify_rate_card_withdrawn(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    """Tell one client that the change they were mailed about will not happen."""
+    tenant_id = UUID(str(payload["tenant_id"]))
+    effective_from = _aware(str(payload["effective_from"]))
+    attempt = job_try(ctx)
+    async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            return "account_closed"
+        row = (await session.execute(text(_ORG), {"tid": tenant_id})).first()
+    if row is None or not row[0]:
+        return "no_billing_email"
+    message = compose_withdrawn(
+        starts_on=_starts_on(effective_from), business=str(row[2]), slug=str(row[1])
+    )
+    if await _mail(str(row[0]), message):
+        log.info("rate_card_withdrawal_sent", extra={"tenant_id": str(tenant_id)})
+        return "sent"
+    if attempt < WORKER_MAX_TRIES:
+        raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
+    alert(
+        "WORKER_DELIVERY",
+        "rate_card_withdrawal_undelivered",
+        detail="a client told of a price change was not told that it is called off",
+        tenant_id=str(tenant_id),
+    )
+    return "undelivered"
 
 
 __all__ = [
     "FANOUT_BUDGET",
     "NOTICE_JOB",
+    "NOTICE_SENT_ACTION",
     "RETRY_BACKOFF_S",
+    "WITHDRAWN_NOTICE_JOB",
     "compose",
+    "compose_withdrawn",
     "fan_out_rate_card_notice",
+    "fan_out_rate_card_withdrawal",
     "minute_prices",
     "notify_rate_card_change",
+    "notify_rate_card_withdrawn",
 ]

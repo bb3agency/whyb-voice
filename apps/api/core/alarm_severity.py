@@ -913,6 +913,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "payment_notice_no_billing_email": "attention",
     "rate_card_notice_fanout_budget_reached": "attention",
     "rate_card_notice_no_billing_email": "attention",
+    "rate_card_withdrawal_undelivered": "attention",
     # D-890: a grant or a conversion that could not be told to everyone it should reach.
     "comp_notice_no_billing_email": "attention",
     "comp_notice_no_superadmin_email": "attention",

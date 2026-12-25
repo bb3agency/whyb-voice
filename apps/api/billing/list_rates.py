@@ -603,6 +603,14 @@ async def cancel_card(
     return written is not None
 
 
+async def card_is_withdrawn(session: AsyncSession, *, effective_from: datetime) -> bool:
+    row = await session.execute(
+        text("SELECT 1 FROM platform_list_rate_cancellations WHERE effective_from = :at"),
+        {"at": effective_from},
+    )
+    return row.first() is not None
+
+
 async def card_is_scheduled(session: AsyncSession, *, effective_from: datetime) -> bool:
     """Is there a card at this exact instant? Asked before withdrawing one.
 
