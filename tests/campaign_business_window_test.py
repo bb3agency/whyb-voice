@@ -294,3 +294,18 @@ async def test_the_call_back_settings_are_saved_and_an_hours_save_keeps_them() -
             "/v1/lead-calling", headers=headers, json={**hours, "callback_grace_minutes": 600}
         )
     assert refused.status_code == 422
+
+
+async def test_a_calling_hour_sent_with_a_zone_is_refused_in_words() -> None:
+    from apps.api.main import app
+    from tests.api_security_test import _make_tenant
+
+    _, slug, token = await _make_tenant("owner")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        for sent in ("10:00+05:30", 0):
+            answer = await http.put(
+                "/v1/lead-calling",
+                headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug},
+                json={"hours_start": sent, "hours_end": "18:00"},
+            )
+            assert answer.status_code == 422, answer.text

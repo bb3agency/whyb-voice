@@ -51,6 +51,7 @@ from apps.api.compliance.kyc_documents import (
     current_documents,
     delete_requested_documents,
     open_document,
+    stored_bytes,
 )
 from apps.api.compliance.kyc_review import (
     decide_kyc_review,
@@ -263,7 +264,6 @@ async def download_kyc_document(
     """Decrypted in memory and returned as an attachment; never via a presigned URL,
     because the stored object is ciphertext and the key is ours. The view is audited on
     the tenant's own session, so a file is never handed out without its audit row."""
-    from apps.workers.storage import read_kb_object
 
     async with tenant_session(tenant_id) as scoped:
         if not await tenant_exists(scoped, tenant_id):
@@ -278,7 +278,7 @@ async def download_kyc_document(
         )
         if row is None or not row.held:
             raise ProblemError.not_found("Document")
-        ciphertext = await read_kb_object(row.object_key)
+        ciphertext = await stored_bytes(row.object_key)
         if ciphertext is None:
             raise ProblemError.not_found("Document")
         plaintext = open_document(

@@ -95,6 +95,7 @@ from apps.api.compliance.kyc_documents import (
     open_document,
     record_document,
     seal_document,
+    stored_bytes,
 )
 from apps.api.compliance.kyc_providers import (
     SIGNATURE_HEADERS,
@@ -787,7 +788,6 @@ async def download_own_certificate(
     transaction that reads the row, so the bytes are never handed out without the audit
     row committed."""
     assert principal.tenant_id is not None
-    from apps.workers.storage import read_kb_object
 
     async with tenant_session(principal.tenant_id) as scoped:
         held = await current_documents(scoped, tenant_id=principal.tenant_id)
@@ -796,7 +796,7 @@ async def download_own_certificate(
         )
         if row is None or not row.held:
             raise ProblemError.not_found("Document")
-        ciphertext = await read_kb_object(row.object_key)
+        ciphertext = await stored_bytes(row.object_key)
         if ciphertext is None:
             raise ProblemError.not_found("Document")
         plaintext = open_document(

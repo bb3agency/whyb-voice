@@ -429,6 +429,23 @@ async def request_owner_id_deletion(
     return PendingDeletion(document_id=row[0], object_key=str(row[1])) if row else None
 
 
+async def stored_bytes(key: str) -> bytes | None:
+    """A document's encrypted bytes, None when there is no such object, or a refusal the person
+    can act on while the store does not answer."""
+    from apps.workers.storage import StorageUnavailableError, read_kb_object
+
+    try:
+        return await read_kb_object(key)
+    except StorageUnavailableError as failure:
+        raise ProblemError(
+            kind="dependency",
+            code="kyc_document_unavailable",
+            title="We cannot open that document right now",
+            detail="Our file storage did not answer. The document is safe.",
+            remediation="Try again in a few minutes.",
+        ) from failure
+
+
 async def delete_requested_documents(tenant_id: UUID, pending: list[PendingDeletion]) -> None:
     """Delete files whose deletion a committed transaction requested, then mark each purged.
 
@@ -475,4 +492,5 @@ __all__ = [
     "record_purge_failure",
     "request_owner_id_deletion",
     "seal_document",
+    "stored_bytes",
 ]

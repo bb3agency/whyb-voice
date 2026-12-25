@@ -208,6 +208,34 @@ async def test_a_certificate_whose_object_is_gone_is_not_found_for_client_and_re
     assert (own.status_code, reviewer.status_code, unknown.status_code) == (404, 404, 404)
 
 
+async def test_a_document_the_store_cannot_give_now_is_a_try_again_not_a_fault(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apps.workers import storage
+
+    async def down(_key: str) -> bytes:
+        raise storage.StorageUnavailableError("down")
+
+    org = await _tenant()
+    headers, admin = await _headers(org), await _admin_headers()
+    async with _client() as http:
+        uploaded = await http.post(
+            f"{KYC}/documents",
+            headers=headers,
+            data={"slot": "business", "kind": "udyam"},
+            files={"file": ("udyam.pdf", PDF_BYTES, "application/pdf")},
+        )
+        document_id = uploaded.json()["id"]
+        monkeypatch.setattr(storage, "read_kb_object", down)
+        own = await http.get(f"{KYC}/documents/{document_id}", headers=headers)
+        reviewer = await http.get(
+            f"/v1/admin/tenants/{org['id']}/kyc/documents/{document_id}", headers=admin
+        )
+    for answer in (own, reviewer):
+        assert answer.status_code == 503, answer.text
+        assert answer.json()["type"].endswith("/kyc_document_unavailable")
+
+
 async def test_a_reviewed_owner_id_is_no_longer_handed_to_the_reviewer(s3: FakeS3) -> None:
     org = await _tenant()
     tenant_id = UUID(str(org["id"]))
