@@ -522,7 +522,9 @@ async def test_the_check_does_nothing_off_plivo_and_counts_what_it_could_not_rea
 
     monkeypatch.setattr(carrier_jobs, "resumed_walk", only_this)
     monkeypatch.setattr(carrier_jobs, "check_carrier_account", unreadable)
-    assert '"failed": 1' in await carrier_jobs.check_carrier_accounts({})
+    with alert_scope() as raised:
+        assert '"failed": 1' in await carrier_jobs.check_carrier_accounts({})
+    assert raised == ["carrier_accounts_unchecked"]
 
 
 async def test_a_missing_one_of_a_closed_account_is_simply_marked_closed(

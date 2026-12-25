@@ -1144,6 +1144,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "carrier_account_disabled": "page",
     "carrier_account_missing": "page",
     "carrier_account_not_created": "attention",
+    "carrier_accounts_unchecked": "attention",
     "carrier_account_still_holds_numbers": "attention",
     # The DigiLocker provider refused or did not answer a client's start or return (D-692).
     # The client sees the refusal and can retry or upload documents instead; nothing is
