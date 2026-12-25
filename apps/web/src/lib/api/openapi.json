@@ -46944,6 +46944,18 @@
         "additionalProperties": false,
         "description": "One published document and where this organisation stands with it.",
         "properties": {
+          "accept_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accept By"
+          },
           "accepted_at": {
             "anyOf": [
               {
@@ -47041,7 +47053,8 @@
           "headline",
           "accepted_version",
           "accepted_at",
-          "accepted_by_name"
+          "accepted_by_name",
+          "accept_by"
         ],
         "title": "LegalDocumentOut",
         "type": "object"

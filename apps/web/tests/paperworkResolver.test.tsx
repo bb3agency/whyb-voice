@@ -48,6 +48,7 @@ const AGREEMENTS_DUE = {
           headline: "Not accepted yet",
           accepted_at: null,
           accepted_by_name: null,
+          accept_by: null,
           accepted_version: null,
         }
       : doc,

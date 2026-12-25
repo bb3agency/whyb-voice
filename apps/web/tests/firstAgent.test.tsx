@@ -217,6 +217,7 @@ const READINESS = {
       blocking: true,
       accepted_at: null,
       accepted_by_name: null,
+      accept_by: null,
       accepted_version: null,
       effective_date: "2026-10-01",
       provisional: false,

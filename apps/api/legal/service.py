@@ -17,11 +17,12 @@ Hard rule 6: no log line here carries a person's name or email. Ids, slugs and v
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -110,6 +111,22 @@ def outstanding_slugs(accepted: dict[str, Acceptance]) -> list[str]:
     ]
 
 
+def stopping_slugs(accepted: dict[str, Acceptance], *, today: date | None = None) -> list[str]:
+    """Which of `outstanding_slugs` stop the account now: not one whose notice still runs
+    (`catalogue.binds_now`, D-1230)."""
+    day = today or datetime.now(IST).date()
+    return [
+        spec.slug
+        for spec in catalogue.DOCUMENTS
+        if spec.blocking
+        and catalogue.binds_now(
+            spec,
+            accepted[spec.slug].document_version if spec.slug in accepted else None,
+            today=day,
+        )
+    ]
+
+
 async def agreements_blocker(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID | None = None
 ) -> tuple[str, str] | None:
@@ -122,21 +139,23 @@ async def agreements_blocker(
     next action is the same whichever document it is, and the screen that lists them by
     name is one click away.
 
+    A new version of a document already accepted stops nothing for the thirty days our Terms give
+    (D-1230): the owner is emailed, and asked when they next open the account.
+
     `campaign_id` names the campaign a call belongs to. One already started finishes its list
-    when we publish a new version (D-1207, founder): the owner agreed before it started, and is
-    asked to accept the new one when they next open the account. Whatever starts afterwards,
-    the next occurrence of a repeating campaign included, waits for that.
+    also after that (D-1207, founder): the owner agreed before it started. Whatever starts
+    afterwards, the next occurrence of a repeating campaign included, waits for the acceptance.
 
     ONE indexed read (`ix_legal_acceptances_current`), on a row set that is at most four
     per tenant; a second, of the campaign, only while something is outstanding.
     """
     accepted = await latest_acceptances(session, tenant_id=tenant_id)
-    outstanding = outstanding_slugs(accepted)
-    if not outstanding:
+    stopping = stopping_slugs(accepted)
+    if not stopping:
         return None
     if (
         campaign_id is not None
-        and all(slug in accepted for slug in outstanding)
+        and all(slug in accepted for slug in stopping)
         and await session.scalar(
             text("SELECT launched_at IS NOT NULL FROM campaigns WHERE id = :cid"),
             {"cid": campaign_id},
@@ -255,7 +274,7 @@ async def record_acceptance(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
         {"key": f"legal-acceptances:{tenant_id}"},
     )
-    was_blocked = bool(outstanding_slugs(await latest_acceptances(session, tenant_id=tenant_id)))
+    was_blocked = bool(stopping_slugs(await latest_acceptances(session, tenant_id=tenant_id)))
     row = (
         await session.execute(
             text(
@@ -286,7 +305,7 @@ async def record_acceptance(
     )
     if (
         was_blocked
-        and not outstanding_slugs(await latest_acceptances(session, tenant_id=tenant_id))
+        and not stopping_slugs(await latest_acceptances(session, tenant_id=tenant_id))
         and await _has_live_agent(session, tenant_id=tenant_id)
     ):
         # A live-apply run refuses this tenant's agents while agreements are outstanding
@@ -320,4 +339,5 @@ __all__ = [
     "latest_acceptances",
     "outstanding_slugs",
     "record_acceptance",
+    "stopping_slugs",
 ]

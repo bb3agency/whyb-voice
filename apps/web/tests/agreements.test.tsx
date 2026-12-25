@@ -45,6 +45,7 @@ function doc(over: Partial<LegalDocumentState> = {}): LegalDocumentState {
     accepted_version: null,
     accepted_at: null,
     accepted_by_name: null,
+    accept_by: null,
     ...over,
   };
 }
@@ -118,6 +119,7 @@ const READY = readiness({
       accepted_version: "1+pre-review",
       accepted_at: "2026-08-20T06:00:00Z",
       accepted_by_name: "Padmavathi Rao",
+      accept_by: null,
     })),
     READABLE,
   ],

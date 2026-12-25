@@ -53,6 +53,7 @@ const ACCEPTED = {
   accepted_version: "1+pre-review",
   accepted_at: "2026-08-20T06:00:00Z",
   accepted_by_name: "Padmavathi Rao",
+  accept_by: null,
 } as const;
 
 /** Every agreement accepted and nothing else in the way — `GET /v1/legal/readiness`. */

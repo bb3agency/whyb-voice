@@ -1081,6 +1081,7 @@ const LEGAL_READINESS = {
       accepted_version: null,
       accepted_at: null,
       accepted_by_name: null,
+      accept_by: null,
     },
     {
       slug: "privacy",
@@ -1095,6 +1096,7 @@ const LEGAL_READINESS = {
       accepted_version: "1+pre-review",
       accepted_at: "2026-08-20T06:00:00Z",
       accepted_by_name: "Priya Nair",
+      accept_by: null,
     },
     {
       slug: "subprocessors",
@@ -1109,6 +1111,7 @@ const LEGAL_READINESS = {
       accepted_version: null,
       accepted_at: null,
       accepted_by_name: null,
+      accept_by: null,
     },
   ],
   blockers: [

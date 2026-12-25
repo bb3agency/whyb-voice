@@ -38,10 +38,12 @@ checked against) so a rename cannot leave a screen explaining a rule that no lon
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, dispute_hold_active
 from apps.api.billing.platform_fee import (
@@ -72,6 +74,8 @@ from apps.api.compliance.service import (
     spend_capped,
 )
 from apps.api.core.loadshed import PlatformStatus
+from apps.api.core.owner_text import ist_day
+from apps.api.legal import catalogue
 from apps.api.legal import service as legal_service
 
 #: Whose move it is: something this client can act on, something WHYB Voice must do, or
@@ -380,6 +384,33 @@ async def readiness_rows(
         )
 
     return rows
+
+
+def agreements_upcoming(accepted: dict[str, legal_service.Acceptance]) -> ReadinessRow | None:
+    """New versions of agreements this account accepted before, to accept before their notice runs
+    out (D-1230). None when there are none, or when one stops the account already."""
+    today = datetime.now(IST).date()
+    if legal_service.stopping_slugs(accepted, today=today):
+        return None
+    days = [
+        by
+        for spec in catalogue.DOCUMENTS
+        if spec.blocking
+        and spec.slug in accepted
+        and (by := catalogue.accept_by(spec, accepted[spec.slug].document_version, today=today))
+    ]
+    if not days:
+        return None
+    return ReadinessRow(
+        rule=legal_service.AGREEMENTS_RULE,
+        title=f"Accept the updated agreements by {ist_day(min(days))}",
+        reason=(
+            "We have updated them. Nothing stops before that day. After it, new outgoing calls "
+            "wait until they are accepted."
+        ),
+        actor="client",
+        next_step="The account owner reads what changed and accepts it on this screen.",
+    )
 
 
 async def a2p_readiness_row(

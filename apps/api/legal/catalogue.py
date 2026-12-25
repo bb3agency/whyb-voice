@@ -84,6 +84,8 @@ vendor change a consent event for every tenant.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Final
 
 #: MIRRORS `apps/web/src/lib/legal/placeholders.ts::PENDING_LEGAL_REVIEW`.
 #:
@@ -99,6 +101,9 @@ PENDING_LEGAL_REVIEW = False
 #: The suffix a pre-review version carries. A separator that cannot occur in a revision
 #: id, so `_split` is unambiguous.
 PRE_REVIEW_SUFFIX = "+pre-review"
+
+#: Thirty whole days between the day the email goes and the day the revision binds.
+NOTICE: Final = timedelta(days=31)
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,6 +121,17 @@ class Revision:
     material: bool
     #: WHY this revision exists, for the reader deciding whether `material` is right.
     note: str
+    #: The IST day the owners are emailed that it changes (`workers/terms_notice`), which starts
+    #: the notice our Terms promise ("we may amend these terms on 30 days' notice by email").
+    #: Every material revision from D-1230 on has one; the older ones, None, bind at once.
+    notified_on: date | None = None
+    #: What changes, in the client's words, for that email. Goes with `notified_on`.
+    summary: str = ""
+
+    @property
+    def binds_from(self) -> date | None:
+        """The first IST day an account that has not accepted it is stopped; None for at once."""
+        return None if self.notified_on is None else self.notified_on + NOTICE
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,6 +181,11 @@ def is_provisional(version: str) -> bool:
     return _split(version)[1]
 
 
+_COPY_ON_REQUEST: Final = (
+    "For 30 days after an account is closed, we send you a copy of your data if you write to us. "
+    "The old text said you could export it yourself, which a closed account does not allow."
+)
+
 # Every published document, in the order `apps/web/src/lib/legal/index.ts` lists them, so
 # the console and the public `/legal` index read the same sequence.
 #
@@ -177,6 +198,10 @@ def is_provisional(version: str) -> bool:
 # A non-material revision still shows the client a banner and still records an
 # acknowledgement row when they dismiss it (see `service.record_acceptance`); it just
 # never stops them operating.
+#
+# A MATERIAL one also takes `notified_on`, the day it is released, and `summary`: every account
+# that accepted the version before is emailed, and goes on under it for the thirty days our Terms
+# promise.
 #
 # THE MIRROR'S ENTRY CARRIES ONE MORE FIELD THAN THIS ONE: a `contentHash` of the words
 # that revision publishes (see the header). Append the revision in both files, and print
@@ -749,6 +774,8 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "Clause 14.3: for thirty days after the account closes we send the client a copy "
                 "of their data when they write to us. It said they could export it themselves, "
                 "and nobody can sign in to a closed account.",
+                notified_on=date(2026, 12, 26),
+                summary=_COPY_ON_REQUEST,
             ),
         ),
         effective_date="2026-12-26",
@@ -1050,6 +1077,8 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "Clause 8: for thirty days after the account closes we send the client a copy "
                 "of their data when they write to us. It said they could export it themselves, "
                 "and nobody can sign in to a closed account.",
+                notified_on=date(2026, 12, 26),
+                summary=_COPY_ON_REQUEST,
             ),
         ),
         effective_date="2026-12-26",
@@ -1573,6 +1602,45 @@ def reacceptance_required(spec: LegalDocumentSpec, accepted_version: str | None)
     return any(rev.material for rev in spec.revisions[index + 1 :])
 
 
+def awaiting_acceptance(spec: LegalDocumentSpec, accepted_version: str | None) -> list[Revision]:
+    """The material revisions published since this account accepted, oldest first; empty when the
+    acceptance names a version we cannot place, which `reacceptance_required` asks for anew."""
+    if accepted_version is None:
+        return []
+    accepted = _split(accepted_version)[0]
+    known = [rev.revision for rev in spec.revisions]
+    if accepted not in known:
+        return []
+    return [rev for rev in spec.revisions[known.index(accepted) + 1 :] if rev.material]
+
+
+def binds_now(spec: LegalDocumentSpec, accepted_version: str | None, *, today: date) -> bool:
+    """Does an acceptance this account still owes stop it today (D-1230)? An account that agreed
+    to the version before goes on under it until the notice of the new one has run out. One that
+    never agreed, or whose acceptance we cannot place, has nothing to go on under."""
+    if not reacceptance_required(spec, accepted_version):
+        return False
+    waiting = awaiting_acceptance(spec, accepted_version)
+    if not waiting or is_provisional(accepted_version or "") != PENDING_LEGAL_REVIEW:
+        return True
+    return any(rev.binds_from is None or rev.binds_from <= today for rev in waiting)
+
+
+def accept_by(spec: LegalDocumentSpec, accepted_version: str | None, *, today: date) -> date | None:
+    """The last IST day to accept before it stops anything; None when nothing is owed, or when it
+    stops already."""
+    if not reacceptance_required(spec, accepted_version) or binds_now(
+        spec, accepted_version, today=today
+    ):
+        return None
+    first = min(
+        rev.binds_from
+        for rev in awaiting_acceptance(spec, accepted_version)
+        if rev.binds_from is not None
+    )
+    return first - timedelta(days=1)
+
+
 def reached_revision(spec: LegalDocumentSpec, accepted_version: str, revision: str) -> bool:
     """Is `accepted_version` `revision` of `spec` or a later one, by position in the history?
 
@@ -1597,10 +1665,14 @@ __all__ = [
     "ACCEPTABLE_SLUGS",
     "BLOCKING_SLUGS",
     "DOCUMENTS",
+    "NOTICE",
     "PENDING_LEGAL_REVIEW",
     "PRE_REVIEW_SUFFIX",
     "LegalDocumentSpec",
     "Revision",
+    "accept_by",
+    "awaiting_acceptance",
+    "binds_now",
     "changed_since",
     "document",
     "is_provisional",

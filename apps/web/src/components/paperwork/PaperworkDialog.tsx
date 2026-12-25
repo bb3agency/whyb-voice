@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { ModalDialog } from "@/components/modalDialog";
-import { Disclosure, NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatPhone } from "@/components/ui";
+import { Disclosure, NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatISTDate, formatPhone } from "@/components/ui";
 import { AGREEMENTS_TICK, AgreementsTick } from "@/app/c/[slug]/agents/first/AgreementsTick";
 import { TICK_LIST, TickRow } from "@/app/c/[slug]/agents/first/shell";
 import { isAcceptanceStale, needsAction, useAcceptAgreement, useAgreementsReadiness } from "@/lib/api/agreements";
@@ -56,6 +56,14 @@ const TITLE: Record<PaperworkKind, string> = {
   pledge: "Take the no-cold-calls pledge first",
   numbers: "Confirm your calling numbers first",
 };
+
+/** Until when to accept a new version. Past its last day it stops new calls (D-1230). */
+function acceptUpdated(docs: readonly { accept_by: string | null }[]): string {
+  const days = docs.flatMap((doc) => (doc.accept_by ? [doc.accept_by] : [])).sort();
+  return days.length === docs.length && days[0]
+    ? `Please accept by ${formatISTDate(days[0])}. Nothing stops before then.`
+    : "Please accept to go on calling. Running campaigns finish.";
+}
 
 /** The numbers a confirmation covers: those already confirmed, then the ones calls need. */
 export function numbersToConfirm(data: CallingNumberDeclaration): string[] {
@@ -257,7 +265,7 @@ export function PaperworkDialog({
         !asksBelow
           ? null
           : updated
-            ? "Please accept the new version. Running campaigns carry on."
+            ? acceptUpdated(docs)
             : retry
               ? "Accept below and we try it again."
               : "Accept below to carry on."

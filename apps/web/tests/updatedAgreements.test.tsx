@@ -14,12 +14,16 @@ import { renderClientPage, type ApiCall } from "./harness";
 
 const TITLE = "We have updated our terms";
 
-function due(state: "reacceptance_required" | "never_accepted", over: Partial<LegalReadiness> = {}) {
+function due(
+  state: "reacceptance_required" | "never_accepted",
+  over: Partial<LegalReadiness> = {},
+  acceptBy: string | null = "2027-01-25",
+) {
   return {
     ...LEGAL_READY,
     may_operate: false,
     outstanding_documents: 1,
-    documents: LEGAL_READY.documents.map((doc, at) => (at === 0 ? { ...doc, state } : doc)),
+    documents: LEGAL_READY.documents.map((doc, at) => (at === 0 ? { ...doc, state, accept_by: acceptBy } : doc)),
     ...over,
   } satisfies LegalReadiness;
 }
@@ -40,12 +44,18 @@ describe("agreements that changed", () => {
   it("asks the owner on opening the account, and accepts in place", async () => {
     const { calls } = await page(due("reacceptance_required"));
     const dialog = await screen.findByRole("dialog", { name: TITLE });
-    expect(dialog.textContent).toContain("Running campaigns carry on.");
+    expect(dialog.textContent).toContain("Please accept by 25 Jan 2027. Nothing stops before then.");
     fireEvent.click(await within(dialog).findByRole("checkbox"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Accept" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const sent = calls.filter((call) => call.method === "POST");
     expect(sent.map((call) => (JSON.parse(call.body ?? "{}") as { slug: string }).slug)).toEqual([LEGAL_READY.documents[0].slug]);
+  });
+
+  it("says what waits once the last day has passed", async () => {
+    await page(due("reacceptance_required", {}, null));
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    expect(dialog.textContent).toContain("Please accept to go on calling. Running campaigns finish.");
   });
 
   it("leaves them alone for this visit after Not now, and asks again on the next", async () => {

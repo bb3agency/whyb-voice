@@ -35297,6 +35297,8 @@ export interface components {
          * @description One published document and where this organisation stands with it.
          */
         LegalDocumentOut: {
+            /** Accept By */
+            accept_by: string | null;
             /** Accepted At */
             accepted_at: string | null;
             /** Accepted By Name */

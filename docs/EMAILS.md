@@ -47,6 +47,7 @@ company's support desk.
 | N2 | Account reopened | a closed account is restored before erasure | billing address + active owners | `workers/account_closure.py` |
 | N1b | Account suspended | an operator suspends an account (Account state) | billing address + active owners | `workers/account_closure.py` |
 | N1c | Suspension lifted | an operator makes a suspended account active | billing address + active owners | `workers/account_closure.py` |
+| N1d | Agreements changed | a material revision of an agreement the client accepted is released, 30 days before it binds (D-1230) | billing address + active owners | `workers/terms_notice.py` |
 | N3 | Trial started | a free trial begins | billing address | `workers/trial_notices.py` |
 | N4 | Trial ending | about a day before the trial ends | billing address | `workers/trial_notices.py` |
 | N5 | Free test minutes used | trial minutes run out before the end date | billing address | `workers/trial_notices.py` |

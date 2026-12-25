@@ -472,6 +472,13 @@ from apps.workers.step_outcomes import SWEEP_MINUTE as STEP_OUTCOMES_SWEEP_MINUT
 from apps.workers.step_outcomes import sweep_step_outcomes, write_step_outcomes
 from apps.workers.teach_questions import draft_teach_question
 from apps.workers.team_alerts import deliver_team_alert, send_team_contact_code
+from apps.workers.terms_notice import (
+    SWEEP_HOUR_IST as TERMS_NOTICE_HOUR_IST,
+)
+from apps.workers.terms_notice import (
+    SWEEP_MINUTE as TERMS_NOTICE_MINUTE,
+)
+from apps.workers.terms_notice import notify_terms_change, sweep_terms_notices
 from apps.workers.tls_expiry import check_tls_expiry
 from apps.workers.topup_settlement import SETTLEMENT_MINUTES, sweep_topup_settlement
 from apps.workers.trial_notices import (
@@ -854,6 +861,8 @@ FUNCTIONS: list[Any] = [
         # The same pair for a card withdrawn after its notices went out.
         fan_out_rate_card_withdrawal,
         notify_rate_card_withdrawn,
+        # One client told that an agreement it accepted has changed (D-1230).
+        notify_terms_change,
         # A key saved in the console, put in Bolna's account (D-1097).
         push_bolna_keys,
         # The call loop's secret, put in its Pipecat Cloud secret set and redeployed; published
@@ -1980,6 +1989,13 @@ CRON_JOBS = [
         walk=fleet_wide("one directory read, then one bulk enqueue per open organization"),
         hour=set(PIP_NOTES_SWEEP_HOURS),
         minute={PIP_NOTES_SWEEP_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(sweep_terms_notices),
+        walk=fleet_wide("one directory read, then one enqueue per open organization"),
+        hour={TERMS_NOTICE_HOUR_IST},
+        minute={TERMS_NOTICE_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     _cron(

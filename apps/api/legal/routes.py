@@ -55,13 +55,14 @@ formation, not consent.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
@@ -69,6 +70,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
+from apps.api.core.owner_text import ist_day
 from apps.api.core.rbac import permission_meta, role_has
 from apps.api.core.schemas import Strict
 from apps.api.legal import catalogue, readiness, statements
@@ -124,6 +126,9 @@ class LegalDocumentOut(Strict):
     #: name, never an email address: the name answers "who", and an address on a screen is
     #: one more copy of a contact detail nothing here needs.
     accepted_by_name: str | None
+    #: A new version's last IST day to accept before it stops anything (D-1230); null when
+    #: nothing is owed, or when it stops already.
+    accept_by: date | None
 
 
 class ReadinessRowOut(Strict):
@@ -191,6 +196,12 @@ def _headline(
         )
     if accepted is None:
         return ("Not accepted yet.", "never_accepted")
+    by = catalogue.accept_by(spec, version, today=datetime.now(IST).date())
+    if by is not None:
+        return (
+            f"This document has changed. Accept it by {ist_day(by)}. Nothing stops before then.",
+            "reacceptance_required",
+        )
     if catalogue.reacceptance_required(spec, version):
         return (
             "This document has changed in a way that needs accepting again.",
@@ -222,6 +233,11 @@ def _document_out(
         accepted_version=accepted.document_version if accepted else None,
         accepted_at=accepted.accepted_at if accepted else None,
         accepted_by_name=accepted.accepted_by_name if accepted else None,
+        accept_by=catalogue.accept_by(
+            spec,
+            accepted.document_version if accepted else None,
+            today=datetime.now(IST).date(),
+        ),
     )
 
 
@@ -268,6 +284,9 @@ async def read_readiness(session: Session, principal: Reader) -> LegalReadinessO
     outstanding = legal_service.outstanding_slugs(accepted)
     due = await readiness.a2p_readiness_row(session, tenant_id=principal.tenant_id)
     upcoming = [due[0]] if due is not None and not due[1] else []
+    changed = readiness.agreements_upcoming(accepted)
+    if changed is not None:
+        upcoming.insert(0, changed)
 
     # WHY THE PERMISSION IS READ OFF THE PRINCIPAL RATHER THAN GUESSED FROM THE ROLE:
     # `role_has` is the same predicate `requires("org:manage")` will apply to the POST, so
