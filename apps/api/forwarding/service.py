@@ -26,6 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
 from whyb_shared.extraction import ascii_digits
 
+from apps.api.agents.models import number_on_hold_sql
+from apps.api.agents.reconciliation import TRUTHFUL_ANSWER_MISSING
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -139,7 +141,7 @@ async def _assert_free_of_handoff(session: AsyncSession, e164: str) -> None:
 class WhybNumber:
     id: UUID
     e164: str
-    #: An agent that answers calls is on it.
+    #: A call to it is taken: the rule `worker/voice_service.answering` takes callers by.
     answering: bool
 
 
@@ -150,14 +152,21 @@ async def whyb_numbers(session: AsyncSession) -> list[WhybNumber]:
     rows = (
         await session.execute(
             text(
-                "SELECT n.id, n.e164, (a.id IS NOT NULL AND a.status = 'live' "
-                "AND a.direction IN ('inbound', 'both') AND a.deleted_at IS NULL) "
-                "FROM phone_numbers n LEFT JOIN agents a ON a.id = n.agent_id "
+                "SELECT n.id, n.e164, COALESCE(a.status = 'live' "
+                "AND a.inbound_silence_reason IS DISTINCT FROM :unsafe AND (l.id IS NOT NULL "
+                "OR (a.engine_agent_ref IS NOT NULL AND a.direction IN ('inbound', 'both'))), "
+                f"false) AND NOT {number_on_hold_sql('n')} "
+                "FROM phone_numbers n LEFT JOIN inbound_lines l ON l.id = n.inbound_line_id "
+                "AND l.archived_at IS NULL AND l.published_at IS NOT NULL "
+                "AND l.engine_agent_ref IS NOT NULL "
+                "LEFT JOIN agents a ON a.id = COALESCE(l.agent_id, n.agent_id) "
+                "AND a.deleted_at IS NULL AND a.archived_at IS NULL "
                 "WHERE n.released_at IS NULL AND n.engine_owned "
                 "ORDER BY (n.provider IS DISTINCT FROM :here), n.created_at LIMIT :limit"
             ),
             {
                 "limit": MAX_WHYB_NUMBERS,
+                "unsafe": TRUTHFUL_ANSWER_MISSING,
                 "here": ENGINE_NUMBER_PROVIDER.get(get_settings().engine),
             },
         )
@@ -376,6 +385,26 @@ async def create_line(
     return await read_line(session, line_id)
 
 
+async def _test_running(session: AsyncSession, line_id: UUID) -> bool:
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM forwarding_tests WHERE line_id = :id "
+                "AND status IN ('placing', 'ringing'))"
+            ),
+            {"id": line_id},
+        )
+    )
+
+
+def _test_is_running() -> ProblemError:
+    return ProblemError.conflict(
+        "forwarding_test_running",
+        "A test call is running on this number.",
+        remediation="Try again in a few minutes, once the test ends.",
+    )
+
+
 async def update_line(
     session: AsyncSession,
     *,
@@ -390,20 +419,31 @@ async def update_line(
     ip: str | None = None,
 ) -> LineView:
     """Change how the number is forwarded. A change of mode or target means the forward the
-    client set may no longer match, so the line reads untested until it is tested again."""
+    client set may no longer match, so the line reads untested until it is tested again: the
+    last test's answer goes with it, and none is changed under a test that is running, whose
+    answer would be about the old one."""
     _check_choice(line_kind, carrier, mode, ring_seconds)
+    # `testing.start_test` writes this row, so a test cannot start between the look and the save.
+    await session.execute(
+        text("SELECT 1 FROM forwarded_lines WHERE id = :id FOR UPDATE"), {"id": line_id}
+    )
     before = await read_line(session, line_id)
-    target = await _resolve_whyb_number(session, whyb_number_id or before.whyb_number_id)
+    # A number given up is no longer a place to forward to; the one held now is.
+    held = before.whyb_number_id if before.whyb_number_e164 is not None else None
+    target = await _resolve_whyb_number(session, whyb_number_id or held)
     changed_forward = (
         before.mode != mode
         or before.ring_seconds != ring_seconds
         or before.whyb_number_id != target
     )
+    if changed_forward and await _test_running(session, line_id):
+        raise _test_is_running()
     await session.execute(
         text(
             "UPDATE forwarded_lines SET line_kind = :kind, carrier = :carrier, mode = :mode, "
             "ring_seconds = :ring, whyb_number_id = :num, "
-            "status = CASE WHEN :reset AND status <> 'testing' THEN 'untested' ELSE status END, "
+            "status = CASE WHEN :reset THEN 'untested' ELSE status END, "
+            "last_test_id = CASE WHEN :reset THEN NULL ELSE last_test_id END, "
             "updated_at = now() WHERE id = :id"
         ),
         {
@@ -464,11 +504,7 @@ async def delete_line(
         ).first()
         if exists is None:
             raise ProblemError.not_found("Forwarded number")
-        raise ProblemError.conflict(
-            "forwarding_test_running",
-            "A test call is running on this number.",
-            remediation="Try again in a few minutes, once the test ends.",
-        )
+        raise _test_is_running()
     remaining = (await session.execute(text("SELECT count(*) FROM forwarded_lines"))).scalar_one()
     if remaining == 0:
         await _queue_prompt_line(session, tenant_id)

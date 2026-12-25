@@ -4,7 +4,8 @@
   decision's transaction): one short email to the account's owners and billing address.
   Approved says so; rejected gives the reviewer's reason and a button to the screen where
   the client fixes it. The record is re-read when the email is sent, so a decision the
-  client has already answered with a new submission is not announced.
+  client has already answered with a new submission is not announced. The same job tells the
+  client an operator asked for a DigiLocker check, while that check is still outstanding.
 - `alarm_overdue_kyc_reviews` (every 30 minutes): `kyc_review_overdue` while any record has
   waited for a reviewer longer than `REVIEW_ALARM_AFTER`. A client waiting on us cannot
   place outbound calls. The alarm system mails a `page` once per episode, and an episode
@@ -23,8 +24,12 @@ from arq import Retry
 from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
-from apps.api.compliance.kyc import read_kyc
-from apps.api.compliance.kyc_review import KYC_DECISION_NOTICE_JOB, waiting_reviews
+from apps.api.compliance.kyc import KycRecord, read_kyc
+from apps.api.compliance.kyc_review import (
+    DIGILOCKER_ASKED,
+    KYC_DECISION_NOTICE_JOB,
+    waiting_reviews,
+)
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
@@ -64,6 +69,20 @@ def compose_decision(decision: str, *, reason: str | None, business: str, slug: 
             url=url,
             reason=account_reason(business),
         )
+    if decision == DIGILOCKER_ASKED:
+        return product_email(
+            subject="One more check for your business",
+            preheader="Your outgoing calls are paused until it is done.",
+            heading="One more check for your business",
+            lines=[
+                "We need to check the business owner's identity through DigiLocker.",
+                "Outgoing calls are paused until this is done. Incoming calls carry on.",
+            ],
+            facts=[("Why we asked", reason or "to confirm who owns the business.")],
+            cta="Do the check",
+            url=url,
+            reason=account_reason(business),
+        )
     return product_email(
         subject="We could not verify your business",
         preheader="Here is what we found, and how to fix it.",
@@ -79,13 +98,18 @@ def compose_decision(decision: str, *, reason: str | None, business: str, slug: 
     )
 
 
+def _still_so(decision: str, record: KycRecord) -> bool:
+    if decision == DIGILOCKER_ASKED:
+        return record.digilocker_outstanding
+    return record.status == _DECISIONS[decision]
+
+
 async def notify_kyc_decision(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     decision = str(payload["decision"])
-    if decision not in _DECISIONS:
+    if decision not in _DECISIONS and decision != DIGILOCKER_ASKED:
         log.warning("kyc_decision_notice_unknown", extra={"decision": decision})
         return "unknown_decision"
-    expected = _DECISIONS[decision]
     async with tenant_session(tenant_id) as session:
         org = (
             await session.execute(
@@ -95,15 +119,18 @@ async def notify_kyc_decision(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         if org is None:
             return "tenant_missing"
         record = await read_kyc(session, tenant_id=tenant_id)
-        if record.status != expected:
+        if not _still_so(decision, record):
             return "superseded"
         recipients = await account_recipients(session, tenant_id=tenant_id)
     if not recipients:
         alert("WORKER_DELIVERY", "kyc_decision_notice_no_address", tenant_id=str(tenant_id))
         return "no_address"
-    message = compose_decision(
-        decision, reason=record.rejection_reason, business=str(org[1]), slug=str(org[0])
+    reason = (
+        record.digilocker_required_reason
+        if decision == DIGILOCKER_ASKED
+        else record.rejection_reason
     )
+    message = compose_decision(decision, reason=reason, business=str(org[1]), slug=str(org[0]))
     transport = get_transport(EmailPurpose.NOTIFICATIONS)
     delivered = 0
     for address in recipients:

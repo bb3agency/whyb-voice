@@ -369,7 +369,7 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
     # BEFORE any tenant is written, and before the body is looked at: an unproved
     # mailbox is a property of the CALLER, not of what they typed, so a caller who has
     # to go and confirm their address should not first be told their slug is taken.
-    await assert_email_verified(user_id)
+    own_address = await assert_email_verified(user_id)
 
     # `custom` is a business that fits none of the templates; it starts with the core lead
     # details only and its own are drafted once from its business details
@@ -413,7 +413,10 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
         name=business_name,
         slug=slug,
         vertical_template=payload.vertical_template,
-        billing_email=str(payload.billing_email) if payload.billing_email else None,
+        # Every trial, credit and invoice email goes to this address, and only an operator can
+        # change it, so an account is never left without one: the owner's, as an operator's
+        # new account does.
+        billing_email=str(payload.billing_email or own_address),
         plan_tier=payload.plan_tier,
         ip=caller_ip,
         referred_by=referred_by,

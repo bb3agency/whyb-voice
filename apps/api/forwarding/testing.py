@@ -80,6 +80,7 @@ from apps.api.forwarding.service import (
     platform_caller_numbers,
     published_numbers,
     read_line,
+    whyb_numbers,
 )
 
 log = get_logger(__name__)
@@ -275,6 +276,14 @@ async def start_test(
             "forwarding_needs_whyb_number",
             "This number does not point at a WHYB Voice number any more.",
             "Choose your WHYB Voice number for it, then test again.",
+        )
+    # An unanswered number leaves no trace of the call, and the test would then blame the
+    # client's forwarding for it.
+    if not any(n.id == line.whyb_number_id and n.answering for n in await whyb_numbers(session)):
+        raise _refuse(
+            "forwarding_nobody_answers",
+            "Nobody answers your WHYB Voice number yet, so a forwarded call has nowhere to go.",
+            "Switch your agent on first, then test the forwarding.",
         )
     await _gate(session, tenant_id=tenant_id, now=now)
     second = get_settings().forwarding_test_second_number

@@ -65,11 +65,14 @@ forever by a soft-deleted shell.
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin import service as admin_service
@@ -84,6 +87,7 @@ from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.core.ratelimit import LimitProfile, address_bucket, bucket_subject, consume
 from apps.api.core.settings import get_settings
+from apps.api.db.session import user_session
 from apps.api.legal import catalogue
 from apps.api.legal.routes import accept_and_audit
 
@@ -203,8 +207,8 @@ def derive_slug(name: str) -> str:
     return admin_service.derive_slug(name)
 
 
-async def assert_email_verified(user_id: UUID) -> None:
-    """A tenant is not created for a mailbox nobody has proved.
+async def assert_email_verified(user_id: UUID) -> str:
+    """A tenant is not created for a mailbox nobody has proved. Answers the proved address.
 
     ═══ WHY THIS WAS MISSING, AND WHY IT IS THE CONTROL THIS MODULE ASKED FOR ═══
 
@@ -247,7 +251,7 @@ async def assert_email_verified(user_id: UUID) -> None:
     """
     subject = await load_subject("client", user_id)
     if subject is not None and subject.email_verified_at is not None:
-        return
+        return subject.email
     log.info("signup_refused_unverified_email", extra={"user_id": str(user_id)})
     raise ProblemError(
         kind="business_rule",
@@ -445,6 +449,52 @@ def assert_terms_complete(terms: SignupTerms) -> None:
     )
 
 
+#: A sign-up sent again within this long, for the same business, is the same sign-up.
+SAME_SIGNUP_WITHIN: Final = timedelta(minutes=15)
+
+
+async def _made_already(
+    *, user_id: UUID, name: str, slug: str, vertical_template: str
+) -> dict[str, Any] | None:
+    """The business this person's own sign-up made a moment ago, when this is that sign-up again.
+
+    The reply can be lost after the business is made (a phone changing network, a second tab).
+    Sent again, the address reads as taken by "another account", and the free one the form offers
+    in its place would make a second business with a second trial. So the same name and type, at
+    the same address or the one offered for it (`admin/service._free_slug_like`), answers with
+    the business already made."""
+    async with user_session(user_id) as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT o.id, o.slug, o.status, o.plan_tier FROM organizations o "
+                    "JOIN memberships m ON m.tenant_id = o.id AND m.user_id = :uid "
+                    "WHERE o.created_by = :uid AND m.role = 'owner' AND o.deleted_at IS NULL "
+                    "AND o.status = 'onboarding' AND o.name = :name "
+                    "AND o.vertical_template = :vertical AND o.created_at > now() - :within "
+                    "ORDER BY o.created_at"
+                ),
+                {
+                    "uid": user_id,
+                    "name": name,
+                    "vertical": vertical_template,
+                    "within": SAME_SIGNUP_WITHIN,
+                },
+            )
+        ).all()
+    for tenant_id, made, status, plan_tier in rows:
+        if slug == made or re.fullmatch(rf"{re.escape(str(made)[:37])}-[2-9]", slug):
+            log.info("self_serve_signup_repeated", extra={"tenant_id": str(tenant_id)})
+            return {
+                "id": UUID(str(tenant_id)),
+                "slug": str(made),
+                "status": str(status),
+                "plan_tier": str(plan_tier),
+                "role": "owner",
+            }
+    return None
+
+
 async def create_self_serve_tenant(
     *,
     user_id: UUID,
@@ -517,19 +567,32 @@ async def create_self_serve_tenant(
             ip=ip,
         )
 
-    created = await admin_service.create_organization(
-        name=name,
-        slug=slug,
-        vertical_template=vertical_template,
-        billing_email=billing_email,
-        # The signing-up user, not an operator. `organizations.created_by` carries no
-        # FK, and "who made this" is more useful than a null on the one motion where
-        # the answer is not "someone in ops".
-        created_by=user_id,
-        plan_tier=plan_tier,
-        owner_user_id=user_id,
-        on_created=_audit,
-    )
+    async def _again() -> dict[str, Any] | None:
+        return await _made_already(
+            user_id=user_id, name=name, slug=slug, vertical_template=vertical_template
+        )
+
+    if (made := await _again()) is not None:
+        return made
+    try:
+        created = await admin_service.create_organization(
+            name=name,
+            slug=slug,
+            vertical_template=vertical_template,
+            billing_email=billing_email,
+            # The signing-up user, not an operator. `organizations.created_by` carries no
+            # FK, and "who made this" is more useful than a null on the one motion where
+            # the answer is not "someone in ops".
+            created_by=user_id,
+            plan_tier=plan_tier,
+            owner_user_id=user_id,
+            on_created=_audit,
+        )
+    except ProblemError as refused:
+        # Two of the same sign-up at once: the first one's business is what holds the address.
+        if refused.code != "slug_taken" or (made := await _again()) is None:
+            raise
+        return made
 
     log.info(
         "self_serve_signup",

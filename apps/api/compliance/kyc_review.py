@@ -31,16 +31,19 @@ from apps.api.compliance.kyc_documents import (
     request_owner_id_deletion,
 )
 from apps.api.core.errors import ProblemError
-from apps.api.reliability.service import enqueue_outbox_once
+from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 
 #: The ARQ name of `workers/kyc_notices.notify_kyc_decision`: the client's email after a
 #: reviewer approves or rejects.
 KYC_DECISION_NOTICE_JOB: Final = "notify_kyc_decision"
+#: That job's `decision` when an operator asks a client for DigiLocker.
+DIGILOCKER_ASKED: Final = "digilocker_asked"
 
 #: The public registry a business certificate is checked against, by certificate kind.
 REGISTRY_KIND: Final[dict[str, str]] = {"gst": "gstin", "incorporation": "cin", "udyam": "udyam"}
 
 KycDecision = Literal["approve", "reject"]
+_RECORDED_DECISIONS: Final[dict[str, KycDecision]] = {"verified": "approve", "rejected": "reject"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +207,34 @@ async def decide_kyc_review(
     return KycReviewOutcome(record=record, held_owner_id=held_owner_id)
 
 
+async def promise_digilocker_notice(scoped: AsyncSession, *, tenant_id: UUID) -> None:
+    """The email to a client an operator asks for DigiLocker: their outgoing calls stop at that
+    moment, and only they can start them again."""
+    await enqueue_outbox(
+        scoped,
+        job=KYC_DECISION_NOTICE_JOB,
+        payload={"tenant_id": str(tenant_id), "decision": DIGILOCKER_ASKED},
+    )
+
+
+async def settle_recorded_decision(
+    scoped: AsyncSession, *, tenant_id: UUID, status: str
+) -> PendingDeletion | None:
+    """What a decision owes the client when an operator records it by hand rather than through
+    the review (`admin/routes.record_kyc_verification`): the owner's ID deleted, as every
+    decision promises, and the email the client's screen says will come. None of either for a
+    status that decides nothing."""
+    decision = _RECORDED_DECISIONS.get(status)
+    if decision is None:
+        return None
+    await enqueue_outbox(
+        scoped,
+        job=KYC_DECISION_NOTICE_JOB,
+        payload={"tenant_id": str(tenant_id), "decision": decision},
+    )
+    return await request_owner_id_deletion(scoped, tenant_id=tenant_id)
+
+
 def review_audit_summary(outcome: KycReviewOutcome, *, decision: KycDecision) -> dict[str, object]:
     """The `kyc.reviewed` row's summary, the same from both doors."""
     return {
@@ -215,6 +246,7 @@ def review_audit_summary(outcome: KycReviewOutcome, *, decision: KycDecision) ->
 
 
 __all__ = [
+    "DIGILOCKER_ASKED",
     "KYC_DECISION_NOTICE_JOB",
     "REGISTRY_KIND",
     "KycDecision",
@@ -222,6 +254,8 @@ __all__ = [
     "WaitingReview",
     "assert_awaiting_review",
     "decide_kyc_review",
+    "promise_digilocker_notice",
     "review_audit_summary",
+    "settle_recorded_decision",
     "waiting_reviews",
 ]

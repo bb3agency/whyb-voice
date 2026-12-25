@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator
+from pydantic import Field, StringConstraints, field_validator
 
 from apps.api.agents.languages import OfferedLanguage
 from apps.api.agents.starters import StarterJob
@@ -22,6 +22,7 @@ from apps.api.tenancy.business_profile import ServiceItem
 
 _HHMM = r"^(?:[01]\d|2[0-3]):[0-5]\d$"
 Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+AgentName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 
 
 class QuestionOut(Strict):
@@ -149,7 +150,7 @@ class FirstRunOut(Strict):
 class AgentIn(Strict):
     """ "Name and voice": the agent made, or renamed before its first call."""
 
-    name: str = Field(min_length=1, max_length=60)
+    name: AgentName
     language_primary: OfferedLanguage
     languages_extra: list[OfferedLanguage] = Field(default_factory=list, max_length=3)
 
@@ -197,7 +198,7 @@ class AnswersIn(Strict):
 
 
 class NameIn(Strict):
-    name: str = Field(min_length=1, max_length=60)
+    name: AgentName
 
 
 class RecordingOut(Strict):
