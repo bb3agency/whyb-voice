@@ -640,8 +640,9 @@ async def _due_tenants() -> list[UUID]:
                     # TWO GLOBAL TABLES, UNIONed, and neither read needs an admin role:
                     # `engine_agent_routes` covers everything a CALL can produce (a call
                     # row only exists for a published agent) and `retention_worklist`
-                    # covers what a tenant can hold without ever publishing — today, a
-                    # knowledge source (D-368, migration b2e6f10c94d7). `UNION` rather
+                    # covers what a tenant can hold without ever publishing: a knowledge
+                    # source (D-368), Pip's memories and chats, a planned campaign, a booked
+                    # call, an uploaded list (`compliance/worklist`). `UNION` rather
                     # than `UNION ALL` because a tenant in both is one tenant; the sweep
                     # is idempotent per tenant, but a doubled worklist would double the
                     # tick's cost and make the "tenants swept" figure lie.

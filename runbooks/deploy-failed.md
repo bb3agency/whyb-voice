@@ -422,6 +422,20 @@ on the console while 0.11.0 ran has to be set again.
 sudo -u postgres psql -d whyb -v ON_ERROR_STOP=1 -c "DELETE FROM platform_settings WHERE starts_with(key, 'thinnest_') RETURNING key, value"
 ```
 
+### 4c. Do not go back past 25 Dec 2026, when clients' webhook secrets were sealed
+
+Migration `e5a1f8c3b742` sealed the secret each client's webhook is signed with, and the database does not
+roll back with the code. A release without `apps/api/integrations/sealed_signing.py` signs with the sealed
+text itself, so **every client's system refuses our deliveries** while the release looks healthy. Check the
+commit you are going to before you roll back; no output means it is too old, so fix forward instead:
+
+```
+git -C /var/www/whyb ls-tree --name-only <previous-sha> apps/api/integrations/sealed_signing.py
+```
+
+If you are already on one that is too old, deploy a newer release again. A delivery refused meanwhile
+(401, 403) is not tried again by itself: it stands as failed, and the client sends it again from its list.
+
 ## 5. Failed at `deploy web` or the nginx steps
 
 Containers are already swapped and healthy; this is the tail of the deploy.

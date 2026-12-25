@@ -64,6 +64,7 @@ from apps.api.callbacks import on_call
 from apps.api.callbacks.models import STATUSES
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.worklist import register_planned_work
 from apps.api.crm.outcomes import unserved_sql
 from apps.api.db.result import rowcount_of
 from apps.api.engine.vendor_http import ENGINE_UNREACHABLE_CODE, LINES_BUSY_CODE
@@ -433,7 +434,10 @@ async def book(
             },
         )
     ).first()
-    return (UUID(str(row[0])), row[1]) if row is not None else None
+    if row is None:
+        return None
+    await register_planned_work(session, tenant_id=tenant_id)
+    return UUID(str(row[0])), row[1]
 
 
 #: A waiting promise made on a call (in it, by its after-call reading, or after a hand-over

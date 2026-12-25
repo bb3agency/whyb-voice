@@ -1141,7 +1141,8 @@ RETENTION_WORKLIST_REASONS = (
     # An account planning its first campaign: an agent holds no engine agent of its own
     # (D-1019), so nothing of it is in `engine_agent_routes` until that start fires, and it
     # is `dispatch_scan()` that has to find it (migration b7d4e9a2c613, a trigger on
-    # `campaigns.schedule`).
+    # `campaigns.schedule`). So does one that booked a call for later or stored somebody to
+    # call (`compliance/worklist.register_planned_work`).
     "planned_campaign",
 )
 

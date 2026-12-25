@@ -61,6 +61,7 @@ from apps.api.compliance.service import (
     credits_exhausted,
     spend_capped,
 )
+from apps.api.compliance.worklist import register_planned_work
 from apps.api.core.errors import InvalidStatusTransitionError, ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
@@ -528,6 +529,8 @@ async def leave_out(
             },
         )
     )
+    if added:
+        await register_planned_work(session, tenant_id=tenant_id)
     return {"left_out": marked + added, "already": already, "malformed": malformed}
 
 
