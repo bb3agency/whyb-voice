@@ -55,6 +55,18 @@ async def give_whyb_number(tenant_id: UUID, agent_id: UUID) -> tuple[UUID, str]:
     return number_id, e164
 
 
+async def switch_on(tenant_id: UUID, agent_id: UUID) -> None:
+    """The client's agent takes the calls of its number."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE agents SET status = 'live', direction = 'inbound', "
+                "engine_agent_ref = :ref WHERE id = :a"
+            ),
+            {"a": agent_id, "ref": f"ag_{uuid.uuid4().hex}"},
+        )
+
+
 def owner(tenant_id: UUID) -> Principal:
     return Principal(realm="client", user_id=uuid.uuid4(), tenant_id=tenant_id, role="owner")
 

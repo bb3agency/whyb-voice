@@ -24,6 +24,7 @@ from tests.forwarding_fixtures import (
     make_client,
     owner,
     rig_fixture,  # noqa: F401  (the `rig` fixture)
+    switch_on,
 )
 
 pytestmark = [pytest.mark.rls]
@@ -32,6 +33,7 @@ pytestmark = [pytest.mark.rls]
 async def _client_with_line(**kwargs: object) -> tuple[UUID, UUID, UUID, str]:
     tenant_id, agent_id, _ = await make_client("verify")
     await give_whyb_number(tenant_id, agent_id)
+    await switch_on(tenant_id, agent_id)
     line = await add_line(tenant_id, **kwargs)  # type: ignore[arg-type]
     return tenant_id, agent_id, line.id, line.e164
 
@@ -216,6 +218,36 @@ async def test_every_leg_refused_leaves_the_test_failed_and_the_line_as_it_was(r
     assert tuple(row) == ("failed", "not_placed", "engine_call_refused")
     assert line_status == "untested"
     assert rig.enqueued == []
+
+
+async def test_a_number_nobody_answers_is_not_tested_as_if_the_forward_were_at_fault(
+    rig: Rig,
+) -> None:
+    """A call to a number whose agent is off leaves no trace to find, so the test would say the
+    client's forwarding is off when their agent is."""
+    tenant_id, agent_id, _ = await make_client("verify")
+    await give_whyb_number(tenant_id, agent_id)
+    line = await add_line(tenant_id)
+    with pytest.raises(ProblemError) as nobody:
+        await _start(tenant_id, line.id)
+    assert nobody.value.code == "forwarding_nobody_answers"
+    assert rig.engine.placed == []
+
+    # An inbound line answers whatever its agent's own direction is, once both are live.
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "WITH made AS (INSERT INTO inbound_lines (id, tenant_id, name, agent_id, "
+                "engine_agent_ref, published_at) VALUES (:l, :t, 'Shop', :a, 'ag_line', now()) "
+                "RETURNING id) UPDATE phone_numbers SET inbound_line_id = :l FROM made"
+            ),
+            {"l": uuid.uuid4(), "t": tenant_id, "a": agent_id},
+        )
+        await session.execute(
+            text("UPDATE agents SET status = 'live', direction = 'outbound' WHERE id = :a"),
+            {"a": agent_id},
+        )
+    assert (await _start(tenant_id, line.id)).status == "ringing"
 
 
 async def _forward_all_calls(tenant_id: UUID, line_id: UUID) -> service.LineView:

@@ -26,6 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
 from whyb_shared.extraction import ascii_digits
 
+from apps.api.agents.models import number_on_hold_sql
+from apps.api.agents.reconciliation import TRUTHFUL_ANSWER_MISSING
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -139,7 +141,7 @@ async def _assert_free_of_handoff(session: AsyncSession, e164: str) -> None:
 class WhybNumber:
     id: UUID
     e164: str
-    #: An agent that answers calls is on it.
+    #: A call to it is taken: the rule `worker/voice_service.answering` takes callers by.
     answering: bool
 
 
@@ -150,14 +152,21 @@ async def whyb_numbers(session: AsyncSession) -> list[WhybNumber]:
     rows = (
         await session.execute(
             text(
-                "SELECT n.id, n.e164, (a.id IS NOT NULL AND a.status = 'live' "
-                "AND a.direction IN ('inbound', 'both') AND a.deleted_at IS NULL) "
-                "FROM phone_numbers n LEFT JOIN agents a ON a.id = n.agent_id "
+                "SELECT n.id, n.e164, COALESCE(a.status = 'live' "
+                "AND a.inbound_silence_reason IS DISTINCT FROM :unsafe AND (l.id IS NOT NULL "
+                "OR (a.engine_agent_ref IS NOT NULL AND a.direction IN ('inbound', 'both'))), "
+                f"false) AND NOT {number_on_hold_sql('n')} "
+                "FROM phone_numbers n LEFT JOIN inbound_lines l ON l.id = n.inbound_line_id "
+                "AND l.archived_at IS NULL AND l.published_at IS NOT NULL "
+                "AND l.engine_agent_ref IS NOT NULL "
+                "LEFT JOIN agents a ON a.id = COALESCE(l.agent_id, n.agent_id) "
+                "AND a.deleted_at IS NULL AND a.archived_at IS NULL "
                 "WHERE n.released_at IS NULL AND n.engine_owned "
                 "ORDER BY (n.provider IS DISTINCT FROM :here), n.created_at LIMIT :limit"
             ),
             {
                 "limit": MAX_WHYB_NUMBERS,
+                "unsafe": TRUTHFUL_ANSWER_MISSING,
                 "here": ENGINE_NUMBER_PROVIDER.get(get_settings().engine),
             },
         )
