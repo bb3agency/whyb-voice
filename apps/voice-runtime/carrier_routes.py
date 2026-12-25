@@ -296,17 +296,12 @@ def _reject(carrier: CarrierName, why: str) -> NoReturn:
     raise ProblemError.unauthorized("This caller is not permitted to post events.")
 
 
-#: What we write into an address of ours. Plivo adds its own names and never one of these.
-_OURS: Final = (
-    CALLBACK_SECRET_PARAM,
-    "ref",
-    "claim",
-    "signature",
-    "transfer",
-    "again",
-    "tried",
-    "application",
-)
+def _twice(request: Request) -> bool:
+    """Whether the address says one of our own names twice. FastAPI gives a handler the last of
+    a name and Plivo's signature is over the first. Plivo adds names of its own, never ours."""
+    ours = {p.alias for p in request.scope["route"].dependant.query_params}
+    said = [name for name, _ in parse_qsl(request.url.query, keep_blank_values=True)]
+    return any(said.count(name) > 1 for name in (CALLBACK_SECRET_PARAM, *ours))
 
 
 def _form(raw: bytes) -> dict[str, str]:
@@ -337,9 +332,7 @@ async def _signed_by_plivo(request: Request) -> bool:
             detail="Calls cannot be taken right now. Try again in a minute.",
             status=503,
         )
-    named = [name for name, _ in parse_qsl(request.url.query, keep_blank_values=True)]
-    if any(named.count(ours) > 1 for ours in _OURS):
-        # The signature is over the first of each name and our handlers read the last.
+    if _twice(request):
         return False
     base = urlsplit(get_settings().webhook_base_url)
     url = urlunsplit(
