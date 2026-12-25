@@ -53,7 +53,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.display import display_inr
-from apps.api.billing.rates import MONEY_Q, ROUNDING
+from apps.api.billing.service import to_paise
 from apps.api.copilot.actions import (
     DOES_IT,
     PROPOSES_ONLY,
@@ -2220,7 +2220,7 @@ def _rupees(raw: str | None, *, field: str) -> Decimal | None:
         value = Decimal(str(raw).replace(",", "").replace("₹", "").strip())
     except InvalidOperation as exc:
         raise WriteRefusedError(f"`{field}` must be rupees in digits, like 2500") from exc
-    if value < 0 or value != value.quantize(MONEY_Q, rounding=ROUNDING):
+    if value < 0 or value != to_paise(value):
         raise WriteRefusedError(f"`{field}` must be a positive amount with at most paise")
     return value
 
@@ -2396,7 +2396,6 @@ async def _execute_auto_recharge(
     """`auto_recharge.save_auto_recharge` — `PUT /v1/billing/auto-recharge`'s call, which
     refuses switching on without a confirmed mandate."""
     from apps.api.billing.auto_recharge import save_auto_recharge
-    from apps.api.billing.service import to_paise
 
     state = await save_auto_recharge(
         session,

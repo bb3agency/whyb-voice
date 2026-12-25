@@ -7,11 +7,14 @@ for a call of that month still being settled. And Pip takes the same amounts the
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 import pytest
 from apps.api.billing.invoice_series import UNSETTLED_WAIT
+from apps.api.copilot.account_actions import _rupees
+from apps.api.copilot.actions import WriteRefusedError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
@@ -127,3 +130,9 @@ async def test_a_statement_waits_for_a_call_of_its_month_being_settled(
             text("UPDATE calls SET status = 'no_answer' WHERE id = :i"), {"i": call_id}
         )
     assert await issue(timedelta(days=1, hours=10)) == 1
+
+
+def test_pip_takes_an_amount_to_the_paisa_as_the_screens_do() -> None:
+    assert _rupees("₹1,499.95", field="cap_spend_inr") == Decimal("1499.95")
+    with pytest.raises(WriteRefusedError):
+        _rupees("1499.9999", field="cap_spend_inr")
