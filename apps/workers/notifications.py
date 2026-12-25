@@ -627,7 +627,8 @@ def compose_digest(titles: list[tuple[str, str]], *, held: int, folded: int, slu
         subject = f"While you were away: {total} {noun}"
         first = f"{total} {noun} waited for your quiet hours to end."
     else:
-        subject = f"{total} more {noun} from today"
+        # Sent once the day they came on is over, so it names no day.
+        subject = f"{total} more {noun} that waited"
         first = f"You reached your daily email limit, so {total} {noun} came together."
     facts = list(titles[:DIGEST_ITEMS])
     more = len(titles) - len(facts)

@@ -1251,8 +1251,11 @@ async def _record_dial_consent_granted(
             "consent_source, captured_at, expires_at, evidence, created_at) VALUES (:id, "
             ":tid, :phone, 'callback', 'granted', 'web_form_optin', "
             "least(now(), CAST(:given AS timestamptz)), "
-            "least(now(), CAST(:given AS timestamptz)) "
-            "+ make_interval(months => :window_months, days => :window_days), "
+            # Months are counted on India's calendar. The session runs in UTC, where a form sent
+            # before 05:30 is a day earlier and three months from it can end a day later.
+            "(least(now(), CAST(:given AS timestamptz)) AT TIME ZONE 'Asia/Kolkata' "
+            "+ make_interval(months => :window_months, days => :window_days)) "
+            "AT TIME ZONE 'Asia/Kolkata', "
             "CAST(:evidence AS jsonb), now())"
         ),
         {

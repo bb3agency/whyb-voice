@@ -7,7 +7,8 @@ queue, and yesterday's record of every call on the account.
 * `sweep_plivo_queued_calls`, every minute. Plivo queues dials over the account's calls a second
   rather than refusing them, so a dial can ring minutes late: after the calling window closed,
   after the person asked not to be called, or after our records gave it up. Each is cancelled.
-* `reconcile_plivo_calls`, each morning. Every call record Plivo holds for yesterday (IST) is
+* `reconcile_plivo_calls`, each morning. Every call record Plivo holds for yesterday (IST), and
+  for the day before when no run finished it, is
   matched to a call of ours. A call on the account that our system did not make is a security
   signal; an answered call of ours Plivo has no record of is a billing one. Plivo keeps records
   for 90 days only, so this cannot wait for somebody to ask.
@@ -624,19 +625,29 @@ def _window(day: date) -> tuple[datetime, datetime]:
 
 async def reconcile_plivo_calls(ctx: dict[str, Any]) -> str:
     """Match yesterday's (IST) Plivo call records to our calls, continuing where the last run
-    of the day stopped."""
+    of the day stopped. With yesterday done, the day before, unless a run finished it: a morning
+    the workers or Plivo were down for would otherwise leave that day unread for good."""
     del ctx
     plivo = _plivo()
     if plivo is None:
         return "skipped"
     now_ist = datetime.now(IST)
-    day = now_ist.date() - timedelta(days=1)
+    for back in (1, 2):
+        day = now_ist.date() - timedelta(days=back)
+        state = await cast(
+            "Awaitable[dict[str, str]]", get_redis().hgetall(_DAY_KEY.format(day=day.isoformat()))
+        )
+        if not state.get("done"):
+            return await _reconcile_day(plivo, day, state, now_ist=now_ist)
+    return "done"
+
+
+async def _reconcile_day(
+    plivo: PlivoCarrier, day: date, state: Mapping[str, str], *, now_ist: datetime
+) -> str:
     key = _DAY_KEY.format(day=day.isoformat())
     matched_key = _DAY_MATCHED_KEY.format(day=day.isoformat())
     redis = get_redis()
-    state = await cast("Awaitable[dict[str, str]]", redis.hgetall(key))
-    if state.get("done"):
-        return "done"
     seen_key = _DAY_SEEN_KEY.format(day=day.isoformat())
     start, end = _window(day)
     ours = await _DayCalls.read(start, end)
@@ -751,8 +762,9 @@ def _incomplete(day: date, why: str) -> None:
     alert(
         "WORKER_DELIVERY",
         "plivo_reconcile_incomplete",
-        detail=f"Plivo's call records for {day.isoformat()} were not all checked: {why}. Plivo "
-        "keeps them for 90 days; run `reconcile_plivo_calls` again.",
+        detail=f"Plivo's call records for {day.isoformat()} were not all checked: {why}. The next "
+        "morning's runs read that day once more; after that, compare Plivo's own call log with "
+        "ours. Plivo keeps it for 90 days.",
         episode="records",
     )
 

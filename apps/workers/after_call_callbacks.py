@@ -102,6 +102,8 @@ log = get_logger(__name__)
 #: A default call-back is not placed in the business's first hour after it opens. With the
 #: default hours (09:00-21:00) and grace (two hours) the bounds are 10:00 to 19:00.
 OPENING_HOUR: Final = timedelta(hours=1)
+#: How long after the call a person who said "later today" and no time is rung.
+LATER_TODAY: Final = timedelta(hours=2)
 #: How far ahead an open day is looked for; the CHECKs keep at least one calling day.
 _SEARCH_DAYS: Final = 400
 
@@ -172,6 +174,17 @@ def default_slot(
     return slot.astimezone(UTC)
 
 
+def _later_today(
+    call_ist: datetime, *, now: datetime, bounds: tuple[time, time]
+) -> datetime | None:
+    """`LATER_TODAY` after the call, inside the business's default bounds; None once what is left
+    of that day is past them."""
+    earliest, latest = (datetime.combine(call_ist.date(), at, tzinfo=IST) for at in bounds)
+    wanted = (call_ist + LATER_TODAY).replace(second=0, microsecond=0)
+    slot = max(min(max(wanted, earliest), latest), now.astimezone(IST) + MIN_LEAD)
+    return slot.astimezone(UTC) if slot <= latest else None
+
+
 def caller_slot(
     extraction: ExtractionOutput,
     call_at: datetime,
@@ -184,7 +197,8 @@ def caller_slot(
     cannot be booked (gone by, more than 30 days out, unreadable).
 
     A time with no day is the next such time after the call; a day with no time is that day
-    at the call's own hour, inside the business's default bounds. A day and time the
+    at the call's own hour, inside the business's default bounds, and for the day of the call
+    itself, when that hour has gone, later the same day (`_later_today`). A day and time the
     caller named are kept as they named them: the business's days off do not move a
     promise the caller asked for.
     """
@@ -192,6 +206,8 @@ def caller_slot(
     if day is None and clock is None:
         return None
     call_ist = call_at.astimezone(IST)
+    if clock is None and day == call_ist.date().isoformat():
+        return _later_today(call_ist, now=now, bounds=default_bounds(plan, policy))
     if clock is None:
         earliest, latest = default_bounds(plan, policy)
         hour = min(max(call_ist.time(), earliest), latest)

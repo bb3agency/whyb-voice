@@ -223,7 +223,7 @@ async def test_the_thirteenth_email_of_a_day_is_folded(monkeypatch: pytest.Monke
         "released"
     )
     assert len(sent.mails) == 1
-    assert sent.mails[0]["subject"] == "2 more alerts from today"
+    assert sent.mails[0]["subject"] == "2 more alerts that waited"
 
 
 async def test_the_release_sweep_reaches_every_due_account_when_more_than_a_tick_holds(

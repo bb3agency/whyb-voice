@@ -428,6 +428,9 @@ def offer_on_day(
     slot = resolve_slot(date_text, clock, now=now, window=window)
     if isinstance(slot, SlotRefusal) and slot.alternative is not None:
         return slot.alternative
+    if isinstance(slot, SlotRefusal) and parse_day(date_text, now) == at.date():
+        # Today, in the first minute of a step: that minute is this one, already gone by.
+        return _soonest(now, window, step)
     return slot
 
 

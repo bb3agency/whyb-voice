@@ -31,6 +31,7 @@ from arq import Retry
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.calling_window import DEFAULT_WINDOW
 
 from apps.api.billing.plans import IST
 from apps.api.core.alerting import alert
@@ -63,6 +64,9 @@ WALK: Final = "phone_alerts"
 SOURCE_LIMIT: Final = 20
 #: Nothing older than this reaches a phone; it is on the bell.
 LOOKBACK: Final = timedelta(hours=24)
+#: When credit that is still low is heard about again, IST. Not at midnight, when the date
+#: changes: quiet hours never hold this alert, so it would wake the owner every night.
+CREDIT_LOW_AGAIN_AT: Final = DEFAULT_WINDOW[0]
 #: Devices one send reaches on one account.
 MAX_DEVICES_PER_SEND: Final = 500
 RETRY_BACKOFF_S: Final[tuple[float, ...]] = (20.0, 60.0)
@@ -98,10 +102,12 @@ _ONE_DEVICE = text(
 
 def dedupe_key(item: AttentionItem, *, now: datetime) -> str:
     """One key per thing worth hearing about once. Low credit is a live state with no id of
-    its own, so it is heard about once per IST day while it lasts; a line that stopped
-    answering is one episode per silence."""
+    its own, so it is heard about once a day while it lasts, each day from
+    `CREDIT_LOW_AGAIN_AT`; a line that stopped answering is one episode per silence."""
     if item.kind == "credit_low":
-        return f"phone:credit_low:{now.astimezone(IST).date().isoformat()}"
+        since_midnight = timedelta(hours=CREDIT_LOW_AGAIN_AT.hour)
+        day = (now.astimezone(IST) - since_midnight).date()
+        return f"phone:credit_low:{day.isoformat()}"
     if item.kind == "inbound_stopped":
         return f"phone:inbound_stopped:{item.id}:{int(item.occurred_at.timestamp())}"
     return f"phone:{item.kind}:{item.id}"

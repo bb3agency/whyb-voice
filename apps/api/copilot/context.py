@@ -86,9 +86,11 @@ from apps.api.copilot.screens import match_route, screens_closed_to, where_is
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import ROLE_PERMISSIONS
-from apps.api.crm.lead_definition import BECAME_LEADS_SQL
-from apps.api.crm.performance import IST_DAY_SQL, IST_TODAY_SQL
+from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
+from apps.api.crm.lens import CALL_AT
+from apps.api.crm.performance import IST_TODAY_SQL, IST_ZONE
 from apps.api.crm.schemas import LeadStatus
+from apps.api.crm.service import DAILY_CALL_CLASSES
 from apps.api.db.session import tenant_session
 from apps.api.legal.readiness import readiness_rows
 
@@ -145,26 +147,21 @@ LIVE_AGENT_STATUSES: Final[tuple[str, ...]] = ("live", "paused", "draft")
 #: `people` counts every person on record; `leads` the ones who became a lead
 #: (`crm/lead_definition`), dated by when they did.
 #:
-#: `calls today` USES THE REPO'S ONE DEFINITION OF AN IST DAY (`IST_DAY_SQL`,
-#: `IST_TODAY_SQL`), imported rather than re-spelled — an Indian business day is 18:30 to
-#: 18:30 UTC and a second spelling of that is a second answer waiting to drift. It
-#: therefore counts calls that STARTED today: a row with no `started_at` never reached the
-#: network and does not appear on the performance tab's day either.
-#:
-#: `last 7 days` is `created_at`-based, which is `performance()`'s window and is the right
-#: instrument for a rolling one: it needs no zone at all.
-#:
-#: Our own ring that checks a forwarded number (`forwarding_test_id`) is nobody's call.
+#: `calls today` and `last 7 days` are the dashboard's own "Calls today" and `calls_7d`
+#: (`crm.service._DAILY_7D_SQL` and `dashboard`), so Pip and the screen beside it say one
+#: number: test calls and our own ring that checks a forwarded number are nobody's business, a
+#: dial that ended before it rang counts on the day it was placed, and one still queued does not.
 #:
 #: Archiving a campaign leaves it `paused`, `draft` or `scheduled`, so the archive is left
 #: out by its own column, as the Campaigns screen leaves it out.
 _COUNTS_SQL: Final = (
-    "SELECT 'calls' AS kind, 'today' AS key, count(*) AS n FROM calls "
-    f"  WHERE started_at IS NOT NULL AND {IST_DAY_SQL} = {IST_TODAY_SQL} "
-    "  AND forwarding_test_id IS NULL "
+    "SELECT 'calls' AS kind, 'today' AS key, count(*) AS n FROM calls c "
+    "  WHERE (c.started_at IS NOT NULL OR NOT c.status = ANY(:in_flight)) "
+    f"  AND ({CALL_AT} AT TIME ZONE '{IST_ZONE}')::date = {IST_TODAY_SQL} "
+    f"  AND {REAL_CALL_SQL} "
     "UNION ALL "
-    "SELECT 'calls', 'week', count(*) FROM calls "
-    "  WHERE created_at >= now() - interval '7 days' AND forwarding_test_id IS NULL "
+    "SELECT 'calls', 'week', count(*) FROM calls c "
+    f"  WHERE c.started_at >= now() - interval '7 days' AND {REAL_CALL_SQL} "
     "UNION ALL "
     "SELECT 'people', 'total', count(*) FROM leads WHERE deleted_at IS NULL "
     "UNION ALL "
@@ -324,6 +321,7 @@ async def _read_counts(session: AsyncSession) -> LiveCounts:
             text(_COUNTS_SQL),
             {
                 "waiting": list(WAITING_STATUSES),
+                "in_flight": list(DAILY_CALL_CLASSES["in_flight"]),
                 "campaign_statuses": list(LIVE_CAMPAIGN_STATUSES),
                 "agent_statuses": list(LIVE_AGENT_STATUSES),
             },

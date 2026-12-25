@@ -745,9 +745,27 @@ async def test_yesterdays_records_are_matched_and_every_mismatch_said(
     matched_key = recon._DAY_MATCHED_KEY.format(day=day)
     matched = await cast("Awaitable[set[str]]", get_redis().smembers(matched_key))
     assert {str(came_in), str(dialled)} <= matched and str(lost) not in matched
+    before = datetime.now(IST).date() - timedelta(days=2)
     with alert_scope() as raised:
+        # Yesterday is not read twice. The day before was never read, so it is now.
+        assert (await recon.reconcile_plivo_calls({})).startswith(f"day={before.isoformat()} ")
         assert await recon.reconcile_plivo_calls({}) == "done"
-    assert raised == []
+    assert "plivo_call_from_nowhere" not in raised
+
+
+async def test_a_day_no_run_finished_is_read_the_next_morning(plivo: Plivo, shop: Business) -> None:
+    """A call our system did not make is a security signal: a morning Plivo or the workers were
+    down for must not leave its day unread."""
+    before = _yesterday() - timedelta(days=1)
+    plivo.records = [
+        _record("c-old", NOWHERE_A, NOWHERE_B, end_time=before.isoformat(sep=" ")),
+    ]
+    with alert_scope() as raised:
+        first = await recon.reconcile_plivo_calls({})
+        assert "foreign=0" in first and "plivo_call_from_nowhere" not in raised
+        second = await recon.reconcile_plivo_calls({})
+    assert f"day={before.date().isoformat()} " in second and "foreign=1" in second
+    assert "plivo_call_from_nowhere" in raised
 
 
 async def test_a_walk_out_of_time_continues_next_run_and_says_so_after_the_last(

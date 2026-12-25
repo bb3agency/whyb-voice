@@ -275,7 +275,7 @@ def render_digest(insights: AgentInsights, *, agent_name: str, limit: int = 5) -
     follow_up = next((p for p in insights.patterns if p.token == "outcome:needs_you"), None)
 
     lines = [
-        f"What your callers asked {agent_name} this week",
+        f"What your callers asked {agent_name} last week",
         "",
         f"Across {insights.calls} completed calls:",
     ]

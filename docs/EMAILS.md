@@ -189,12 +189,12 @@ Footer reason lines:
 | N8a | Calls to your number have stopped | same | Why; the day each number is given up, named by its agent; that it cannot come back; how to keep it. | Add credit (none on a closed account: reply to reopen) |
 | N8b | Your number will be released on {date} | Your number will be released | as N8a, marked as a reminder | as N8a |
 | N8c | We released your phone number | Your number was released | Why, which, that it cannot come back, no more rent. | Open phone numbers (none on a closed account) |
-| N9 | What your callers asked this week | What your callers asked | `render_digest`'s text unchanged: counts only, checked by `assert_text_carries_no_call_content` before it is framed. | Add answers |
+| N9 | What your callers asked last week | What your callers asked | `render_digest`'s text unchanged: counts only, checked by `assert_text_carries_no_call_content` before it is framed. | Add answers |
 | N10 | Your business is verified · We could not verify your business | same | Approved; or the reviewer's reason and to send it again. | See what is next · Fix and send again |
 | N11 | Since yesterday evening: {n} calls answered, {n} new leads (Today: the first time, Yesterday: in the morning). It names what it covers; a later call is in the next one | Your day on the phones | Answered and missed; new leads; call-backs waiting. Facts: spent today, cost per lead, up to three people at the goal stage with the number masked. | Open your dashboard |
 | N12 | We archived your campaign “{campaign}” · We deleted your draft campaign “{campaign}” | without the name | What happened, what was kept, why. | Open campaigns |
 | N13 | Your campaign finished | same | The result in one line. | See the results |
-| N14 | While you were away: {n} alerts · {n} more alerts from today | Alerts that waited | Each one, up to ten, then how many more. | Open your dashboard |
+| N14 | While you were away: {n} alerts · {n} more alerts that waited | Alerts that waited | Each one, up to ten, then how many more. | Open your dashboard |
 | N15 | Sample alert from your AI agent | This is a sample | No call happened and nobody is waiting. | Open your alert settings |
 | N16 | We paused sending to {destination} | same | Since when, that nothing is lost, how to resume. The destination is named by host only. | Open Integrations |
 | N17 | Your business needs a new phone number · One more paper for your phone number · Your new phone number is here · Choose who answers your new number · Your new number is answering | same | The one thing to do now, and our team's note when there is one. | Start · Send it · Confirm it · Choose who answers · Move your callers |
