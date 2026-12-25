@@ -703,8 +703,12 @@ async def _execute_agent_publish(
     return Executed(
         applied=result.changed,
         detail=(
-            "That agent is live. It is now answering the numbers bound to it and can be "
-            "used by a campaign."
+            (
+                "That agent is live. It is now answering the numbers bound to it and can be "
+                "used by a campaign."
+                if result.engine_synced
+                else f"That agent is live. {HOLDER_REFUSED_WORDS}"
+            )
             if result.changed
             else "That agent was already live, so nothing changed."
         ),

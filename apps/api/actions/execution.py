@@ -114,6 +114,9 @@ SEND_DEADLINE_S: Final = 3 * REQUEST_TIMEOUT_S
 MAX_ANSWER_CHARS: Final = 4000
 #: How many free slots a calendar check offers.
 FREE_SLOTS_OFFERED: Final = 3
+#: How far past its start an availability check looks. The end is what the model made of the
+#: caller's words, and walking a window of centuries slot by slot stops every call on the server.
+CHECK_AHEAD: Final = timedelta(days=60)
 
 
 #: Outcomes where the request may have left us and no answer came back: the other side may
@@ -1076,15 +1079,20 @@ async def _run_calendar(
         return _refused("no_end_time")
     minutes = config.duration_min or 30
     start_at = _rfc3339(raw_start)
-    end_at = (
-        _rfc3339(raw_end)
-        if raw_end
-        else (start_at + timedelta(minutes=minutes) if start_at else None)
-    )
+    try:
+        end_at = (
+            _rfc3339(raw_end)
+            if raw_end
+            else (start_at + timedelta(minutes=minutes) if start_at else None)
+        )
+    except OverflowError:  # the last minutes of the year 9999
+        end_at = None
     if start_at is None or end_at is None or end_at <= start_at:
         return _refused("unreadable_time")
     if start_at < datetime.now(UTC) - timedelta(minutes=5):
         return _refused("time_in_past")
+    if config.operation == "check" and end_at - start_at > CHECK_AHEAD:
+        end_at = start_at + CHECK_AHEAD
     # Refused before the calendar is asked: a time the business does not take bookings at
     # is not bookable however free the diary is.
     language = await agent_language(session, tool.agent_id)

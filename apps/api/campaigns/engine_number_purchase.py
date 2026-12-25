@@ -292,13 +292,17 @@ async def purchase_engine_number(
     idempotency_key: str,
     requested_by: Literal["client", "admin"],
     quoted_inr_per_month: Decimal | None = None,
+    on_recorded: own_numbers.OnRecorded | None = None,
 ) -> PurchasedEngineNumber:
     """Buy `number` for the client under its own application, record it, charge the client's
     first month, attach it. Opens its own sessions; holds none across the vendor call.
 
     `quoted_inr_per_month` is the monthly price the buyer was shown. When given, a new
     purchase is refused before anything is rented unless it is still the attested price:
-    a rate an operator changed after the screen loaded is never charged unseen."""
+    a rate an operator changed after the screen loaded is never charged unseen.
+
+    `on_recorded` runs in the transaction that records the number (`own_numbers.buy_for_client`),
+    once per purchase however often Buy is pressed."""
     wanted = digits(number)
     on = clients_buy_on()
     application_read = await refresh_own_application(tenant_id)
@@ -390,6 +394,7 @@ async def purchase_engine_number(
             idempotency_key=idempotency_key,
             requested_by=requested_by,
             quoted_inr_per_month=quoted_inr_per_month,
+            on_recorded=on_recorded,
         )
 
     return await _purchase_there(
@@ -401,6 +406,7 @@ async def purchase_engine_number(
         direction=direction,
         resumed=resumed,
         kyc=kyc,
+        on_recorded=on_recorded,
     )
 
 
@@ -414,6 +420,7 @@ async def _purchase_there(
     direction: NumberDirection,
     resumed: bool,
     kyc: KycRecord,
+    on_recorded: own_numbers.OnRecorded | None,
 ) -> PurchasedEngineNumber:
     """The vendor half (`own_numbers.buy_for_client`): settled as refused when
     nothing was bought, left `renting` for the next press when that is unclear."""
@@ -427,6 +434,7 @@ async def _purchase_there(
             direction=direction,
             resumed=resumed,
             kyc=kyc,
+            on_recorded=on_recorded,
         )
     except own_numbers.NotBoughtError as refused:
         if (done := await _recorded_meanwhile(tenant_id, purchase_id)) is not None:

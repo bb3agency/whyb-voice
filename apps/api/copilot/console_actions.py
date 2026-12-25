@@ -1933,13 +1933,14 @@ async def _apply_agent_settings(
     voice_id: str | None,
     opening_line: str | None = None,
     outbound_opening_line: str | None = None,
-) -> None:
+) -> bool:
     """The console buttons, in one savepoint: `lifecycle.update_agent`, which checks the voice
     against the voice platform's catalogue, then the opening line through
     `PUT .../script/opening-line`'s own function, which refuses a line over the greeting
-    budget (D-846). Each re-publishes a live agent itself."""
+    budget (D-846). Each re-publishes a live agent itself. False when one of the agent's lines
+    or campaigns refused the change and is being tried again."""
     async with session.begin_nested():
-        await _apply_voice_and_opening(
+        return await _apply_voice_and_opening(
             session,
             actor,
             agent_id=agent_id,
@@ -1959,11 +1960,12 @@ async def _apply_voice_and_opening(
     voice_id: str | None,
     opening_line: str | None,
     outbound_opening_line: str | None = None,
-) -> None:
+) -> bool:
     from apps.api.agents.script_builder import replace_opening_line
 
+    took = True
     if language_primary is not None or voice_id is not None:
-        await lifecycle.update_agent(
+        took = await lifecycle.update_agent(
             session,
             tenant_id=actor.tenant_id,
             agent_id=agent_id,
@@ -1988,6 +1990,7 @@ async def _apply_voice_and_opening(
             created_by=actor.user_id,
             placed=True,
         )
+    return took
 
 
 async def _execute_agent_edit(
@@ -2001,7 +2004,7 @@ async def _execute_agent_edit(
             plain="Notices are set for the whole account now.",
         )
     before = await _agent_settings(session, parsed.agent_id)
-    await _apply_agent_settings(
+    took = await _apply_agent_settings(
         session,
         actor,
         agent_id=parsed.agent_id,
@@ -2015,7 +2018,10 @@ async def _execute_agent_edit(
     return Executed(
         applied=bool(changed),
         detail=(
-            "The agent is updated: " + ", ".join(key.replace("_", " ") for key in changed) + "."
+            "The agent is updated: "
+            + ", ".join(key.replace("_", " ") for key in changed)
+            + "."
+            + ("" if took else f" {HOLDER_REFUSED_WORDS}")
             if changed
             else "The agent already had those settings, so nothing changed."
         ),

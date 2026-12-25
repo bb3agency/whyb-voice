@@ -90,8 +90,12 @@ async def check_call(
         unconfirmed += 1
         already = (
             await session.execute(
-                text("SELECT 1 FROM audit_log WHERE action = :a AND object_id = :o LIMIT 1"),
-                {"a": UNCONFIRMED_ACTION, "o": str(consent_id)},
+                # By tenant, which is indexed: the log is never pruned and holds every client.
+                text(
+                    "SELECT 1 FROM audit_log WHERE tenant_id = :tid AND action = :a "
+                    "AND object_id = :o LIMIT 1"
+                ),
+                {"tid": tenant_id, "a": UNCONFIRMED_ACTION, "o": str(consent_id)},
             )
         ).first()
         if already is not None:
