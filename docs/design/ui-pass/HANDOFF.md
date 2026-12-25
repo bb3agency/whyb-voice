@@ -3,11 +3,12 @@
 For any other session that works on this repository. Written by the cloud session "UI pass over every WHYB Voice screen", branch `ui/all-screens`.
 
 ## Where things stand
-- Live since 24 December 2026: `main` = `production` = `8649aa2f7`: the page error on the home and pricing pages, the home page's left edge, price line and tool names, the footer in
+- Live since 25 December 2026 (IST): `main` = `production` = `b45bb6c63`: the other session's legal pages in ordinary letters, public pictures and new sign-in pages, on this branch's `dac961425` (two words in normal letters).
+- Before it, `8649aa2f7`: the page error on the home and pricing pages, the home page's left edge, price line and tool names, the footer in
   large text, and the empty-credit guard. It stands on the other session's `d64632f1c` (D-1188 to D-1190, the new home page and public pages). Before that, `984239696` and, on 23 December: `207126309` (the pass and its 3,209 rows), `46735e4fe` (a password never lands in the address), `8b0736b2b` (audit waves 1 and 2),
   `0fd0b5c6f` (audit wave 3), each on the founder's yes, and the other session's D-1184 to D-1187.
 - `984239696` holds the last small leftovers: text at 200% on phones, plainer words on admin screens, the do-not-call list's Add and Remove, one OAuth sign-in per account across tabs.
-- Rollback: run the Deploy workflow with the full `commit_sha`: `d64632f1c54ffdcc3a2a6f463ade4add75f5fb02` is the version before the live one. The live one brought no migration.
+- Rollback: run the Deploy workflow with the full `commit_sha`: `dac9614254cb7a0bcc4ca8e30778aa3c91d505eb` is this branch's release before the live one. Nothing since has brought a migration.
 - `patches/next@15.5.28.patch` is React's own fix for a page error (#418) that Next.js 15.5 does not carry. `tests/hydrationReplay.test.ts` fails without it. Drop both, and the entry in
   `pnpm-workspace.yaml`, when Next.js moves to a version that has the fix (16.5.3 has it, 15.5.31 does not).
 - Beside the web app these releases changed small server parts the founder asked for (call-back names, the undo of a dismissed question, the forwarding sentence, page names in messages) and one
@@ -39,4 +40,6 @@ For any other session that works on this repository. Written by the cloud sessio
 
 ## Tests
 - On `8649aa2f7`: web 8,172 of 8,172, release build, types, eslint, browser accessibility 71 of 71, and the server coverage ratchet: OK.
+- On `b45bb6c63`: the server suite passed but for `test_one_unreachable_phone_company_does_not_stop_the_sweep`, which met a call another test had left and asked the real Plivo address about it. `FakeCarrier` now
+  answers its own call lists. Four shards can outlast a two-hour job limit; six took 70 minutes.
 - `next build` fails on lint errors: run eslint over `src` and `tests` before a round. 58 server tests read the web pages: grep `tests/` and `apps/` for a sentence before you reword it.

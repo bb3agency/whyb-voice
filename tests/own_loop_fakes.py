@@ -132,6 +132,13 @@ class FakeCarrier(carriers.PlivoCarrier):
     async def call(self, carrier_call_id: str) -> carriers.CarrierEvent | None:
         return self.said.get(carrier_call_id)
 
+    async def request(self, method: str, path: str, *, route: str, **kwargs: Any) -> Any:
+        """Its call lists are empty. A sweep reads every open call in the database, so one that
+        another test left would otherwise be looked for at the real address."""
+        if (method, path) == ("GET", "/Call/"):
+            return {"calls": [], "objects": []}
+        return await super().request(method, path, route=route, **kwargs)
+
     async def ping(self) -> None:
         if self.refuse is not None:
             raise self.refuse
