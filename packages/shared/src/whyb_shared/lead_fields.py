@@ -118,7 +118,12 @@ OUTPUT_KEYS: Final[frozenset[str]] = frozenset(
         "refusal_reason",
         "unlisted",
     }
-)
+) | {
+    # Asked for so that the answer is worked out well, and not kept as part of it.
+    "next_step_why",
+    "evidence",
+    "moments",
+}
 
 # `NEED_KEY` (imported above) is the core field a screen shows as "what they want": the one
 # the leads table and the call's captured panel lead with. It is defined beside the

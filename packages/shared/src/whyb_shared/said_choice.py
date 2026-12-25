@@ -155,6 +155,12 @@ def _key(text: str) -> str:
     return _folded("".join(romanised(part) for part in text.split()))
 
 
+def _figures(text: str) -> list[tuple[int, str]]:
+    """The figures in `text`, in any script's digits, each with the "+" that opens it upwards
+    ("4BHK+" is not "4BHK")."""
+    return [(int(run), more) for run, more in re.findall(r"(\d+)[^\W\d]*(\+?)", text)]
+
+
 def sounds_like(said: str, label: str) -> bool:
     """Is `said` (one word, or the words of a multi-word label) the choice `label`, in any
     script or spelling? A catch-all label is never matched this way."""
@@ -163,9 +169,13 @@ def sounds_like(said: str, label: str) -> bool:
     heard, listed = _key(said), _key(label)
     if not heard or not listed:
         return False
+    # `_key` leaves digits out, and they are what tells "2 BHK" from "3BHK".
+    figures = _figures(label)
+    if _figures(said) != figures:
+        return False
     if heard == listed:
         return True
-    if any(ch.isdigit() for ch in label):
+    if figures:
         return False
     if _alike(heard, listed):
         return True

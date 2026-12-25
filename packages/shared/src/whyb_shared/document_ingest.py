@@ -380,6 +380,11 @@ _FIELD_JOIN: Final = ": "
 _COLUMN_JOIN: Final = "; "
 
 
+def _one_line(value: object) -> str:
+    """A cell as one line: a break typed inside it would part the row from its own name."""
+    return " ".join(str(value).split())
+
+
 def serialise_row(headers: Sequence[str], values: Iterable[object]) -> str:
     """One table row as ONE self-describing line: `Idli: 40; Category: Tiffins`.
 
@@ -418,9 +423,9 @@ def serialise_row(headers: Sequence[str], values: Iterable[object]) -> str:
     """
     parts: list[str] = []
     for index, value in enumerate(values):
-        rendered = "" if value is None else str(value).strip()
+        rendered = "" if value is None else _one_line(value)
         if not rendered:
             continue
-        header = headers[index].strip() if index < len(headers) else ""
+        header = _one_line(headers[index]) if index < len(headers) else ""
         parts.append(f"{header}{_FIELD_JOIN}{rendered}" if header else rendered)
     return _COLUMN_JOIN.join(parts)

@@ -393,7 +393,10 @@ def _names_after(lead: str, body: str | None) -> list[tuple[str, str]]:
         (ln.strip() for ln in (body or "").splitlines() if ln.strip().startswith(lead)),
         "",
     )
-    pairs = line.removeprefix(lead).split("; ") if line else []
+    # `_quote` closes each way of saying one, so a way may hold "; " itself.
+    pairs = (
+        re.split(r'(?<="); ' if ' as "' in line else "; ", line.removeprefix(lead)) if line else []
+    )
     out: list[tuple[str, str]] = []
     for pair in pairs:
         # `_quote` opens every way of saying one, so a name or its way may hold " as " itself.
@@ -405,6 +408,17 @@ def _names_after(lead: str, body: str | None) -> list[tuple[str, str]]:
         if word.strip():
             out.append((word.strip(), said.strip().strip('"')))
     return out
+
+
+def _held(text: str) -> str:
+    """`text` for a section of the compiled body. A line of it that starts with "[" would read as
+    the next section's header to every reader of the body, so a fact's second line stayed in the
+    script after the fact was removed and an opening that starts with a bracket was never said.
+    A space in front keeps the words and is no header."""
+    lines = text.splitlines()
+    if not any(line.startswith("[") for line in lines):
+        return text
+    return "\n".join(f" {line}" if line.startswith("[") else line for line in lines)
 
 
 def _section_of(body: str | None, header: str) -> str:
@@ -450,7 +464,7 @@ class ScriptVariable(BaseModel):
     @field_validator("key")
     @classmethod
     def _key_is_a_liquid_identifier(cls, value: str) -> str:
-        if not _VARIABLE_KEY_PATTERN.match(value):
+        if not _VARIABLE_KEY_PATTERN.fullmatch(value):
             raise ValueError(
                 "a variable key must be lower snake_case starting with a letter "
                 "(e.g. lead_name), so it is a valid merge field in both the script and the "
@@ -540,6 +554,7 @@ MAX_SCRIPT_OBJECTIONS: Final = 30
 MAX_SAMPLE_PHRASES: Final = 20
 MAX_PRONUNCIATIONS: Final = 50
 MAX_EXAMPLE_TURNS: Final = 20
+ENDING_MAX: Final = 1000
 
 #: The section headers v2 compiles to.
 BUSINESS_HEADER: Final = "[BUSINESS]"
@@ -560,10 +575,9 @@ def quick_fact_lines(facts: Sequence[tuple[str, str]]) -> str:
     for question, answer in facts:
         if not answer.strip():
             continue
+        said = _held(answer.strip())
         lines.append(
-            f"Q: {question.strip()}\nA: {answer.strip()}"
-            if question.strip()
-            else f"- {answer.strip()}"
+            f"Q: {' '.join(question.split())}\nA: {said}" if question.strip() else f"- {said}"
         )
     return "\n".join(lines)
 
@@ -1067,7 +1081,7 @@ class CallScript(BaseModel):
     end_positions: dict[str, CanvasPosition] = Field(default_factory=dict)
     objections: list[Objection] = Field(default_factory=list, max_length=MAX_SCRIPT_OBJECTIONS)
     policies: ScriptPolicies = Field(default_factory=ScriptPolicies)
-    ending: str = Field(default="", max_length=1000)
+    ending: str = Field(default="", max_length=ENDING_MAX)
     example_exchange: list[ExampleLine] = Field(default_factory=list, max_length=MAX_EXAMPLE_TURNS)
     #: The example was drafted by AI (a starter or the script assistant) and no native
     #: speaker has read it yet. The builder says so; editing the example clears it.
@@ -1966,7 +1980,7 @@ def _compile_v2(
     def add(header: str, body: str) -> None:
         body = body.strip()
         if body:
-            sections.append(f"{header}\n{body}")
+            sections.append(f"{header}\n{_held(body)}")
 
     add(BUSINESS_HEADER, script.business_line)
     add("[IDENTITY]", script.identity)
@@ -1997,7 +2011,9 @@ def _compile_v2(
     if style.code_mix != "natural":
         style_lines.append(CODE_MIX_SENTENCES[style.code_mix])
     if style.pronunciations:
-        said = "; ".join(f"{p.word.strip()} as {_quote(p.say_as)}" for p in style.pronunciations)
+        said = "; ".join(
+            f"{' '.join(p.word.split())} as {_quote(p.say_as)}" for p in style.pronunciations
+        )
         style_lines.append(f"{PRONOUNCE_LEAD}{said}")
     add(STYLE_HEADER, "\n".join(style_lines))
 
@@ -2323,19 +2339,26 @@ def upgrade_to_v2(script: CallScript) -> CallScript:
     Steps become stages, the FAQ becomes quick facts and the extra end-call rules become the
     ending. The v1 "don't know" sentence and the built-in end-call and guardrail lines are
     dropped: the platform now says each of those once (`engine.compose_engine_prompt`).
+    The placed-call opening and the words of each opening that say a notice go along with it.
     A raw script stays raw, and a v2 script is returned as it is.
     """
     if script.is_raw or script.schema_version == SCRIPT_SCHEMA_VERSION:
         return script
-    if len(script.steps) > MAX_SCRIPT_STAGES or any(
-        len(step.instruction) > STAGE_DETAIL_MAX for step in script.steps
+    ending = " ".join(script.end_call_extra_rules)
+    if (
+        len(script.steps) > MAX_SCRIPT_STAGES
+        or any(len(step.instruction) > STAGE_DETAIL_MAX for step in script.steps)
+        or len(ending) > ENDING_MAX
     ):
-        # More or longer steps than a stage holds: converting would drop words the author
-        # wrote, so the script stays in its own format.
+        # More or longer steps than a stage holds, or more end-call rules than an ending: words
+        # the author wrote would be dropped, so the script stays in its own format.
         return script
     return CallScript(
         schema_version=SCRIPT_SCHEMA_VERSION,
         opening_line=script.opening_line,
+        outbound_opening_line=script.outbound_opening_line,
+        opening_notices=script.opening_notices,
+        outbound_opening_notices=script.outbound_opening_notices,
         stages=[
             ConversationStage(id=f"s{i}", name=f"Step {i}", instruction=step.instruction)
             for i, step in enumerate(script.steps[:MAX_SCRIPT_STAGES], 1)
@@ -2343,7 +2366,7 @@ def upgrade_to_v2(script: CallScript) -> CallScript:
         ],
         faqs=script.faqs,
         variables=script.variables,
-        ending=" ".join(script.end_call_extra_rules)[:1000],
+        ending=ending,
     )
 
 
@@ -2442,10 +2465,10 @@ def compile_call_script(
 
     opening = script.opening_line.strip()
     if opening:
-        sections.append(f"{OPENING_HEADER}\n{opening}")
+        sections.append(f"{OPENING_HEADER}\n{_held(opening)}")
     placed = script.outbound_opening_line.strip()
     if placed:
-        sections.append(f"{OUTBOUND_OPENING_HEADER}\n{placed}")
+        sections.append(f"{OUTBOUND_OPENING_HEADER}\n{_held(placed)}")
     if (said := _notices_section(script)) is not None:
         sections.append(said)
 
@@ -2454,7 +2477,8 @@ def compile_call_script(
         numbered = "\n".join(f"{i}. {instruction}" for i, instruction in enumerate(steps, 1))
         sections.append(
             "[TASK FLOW] Follow these as a loose outline, one thing at a time. They are "
-            "hints, not a rigid script — adapt to what the caller actually says.\n" + numbered
+            "hints, not a rigid script — adapt to what the caller actually says.\n"
+            + _held(numbered)
         )
 
     faqs = [
@@ -2468,7 +2492,7 @@ def compile_call_script(
         dont_know = f'say: "{own}"' if own and own != RETIRED_FAQ_FALLBACK else _FAQ_DONT_KNOW
         sections.append(
             "[FAQ] Answer these questions ONLY from the answers written here. If the caller "
-            f"asks something these do not cover, do not guess: {dont_know}\n{pairs}"
+            f"asks something these do not cover, do not guess: {dont_know}\n{_held(pairs)}"
         )
 
     # The built-in rule is always first; client extra rules follow. `_rules_are_one_per_line`

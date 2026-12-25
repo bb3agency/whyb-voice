@@ -11,12 +11,14 @@ the generated client. Three copies of "what a field is" would be three ways to d
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime, time
+from decimal import Decimal
 from difflib import SequenceMatcher
-from typing import Any, Final, Literal, cast
+from typing import Any, Final, Literal, TypeGuard, cast
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -25,6 +27,12 @@ from whyb_shared.business_outcomes import BusinessOutcome
 from whyb_shared.calling_window import DEFAULT_PARTS_OF_DAY, ist_wall_clock, today_in_india
 from whyb_shared.indian_mobile import INDIA_E164_PREFIX, is_indian_mobile, is_indian_mobile_e164
 from whyb_shared.languages import Language, code_mix, find_language
+from whyb_shared.number_reading import (
+    ReadNumber,
+    read_number,
+    scale_named_in,
+    upper_of_range,
+)
 from whyb_shared.said_choice import catch_all, consonants, matching_choice
 
 FieldType = Literal["text", "number", "bool", "enum", "date"]
@@ -332,6 +340,12 @@ class MomentCandidate(BaseModel):
     importance: int = Field(default=2, ge=1, le=3)
 
 
+def _finite(value: Any) -> TypeGuard[int | float]:
+    """A number a model wrote. Python reads `NaN` and `1e999` out of JSON, and neither has a
+    whole part."""
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def clean_moment_candidates(
     raw: Any, spec: ExtractionSchemaSpec, *, withheld: Collection[str] = ()
 ) -> list[MomentCandidate]:
@@ -351,9 +365,9 @@ def clean_moment_candidates(
             continue
         kind = item.get("kind")
         line = item.get("line")
-        if kind not in MODEL_MOMENT_KINDS or kind in withheld:
+        if not isinstance(kind, str) or kind not in MODEL_MOMENT_KINDS or kind in withheld:
             continue
-        if isinstance(line, bool) or not isinstance(line, int | float) or int(line) < 1:
+        if not _finite(line) or int(line) < 1:
             continue
         field_key = item.get("field")
         if kind == "field_captured":
@@ -370,11 +384,7 @@ def clean_moment_candidates(
         if len(label_text) > MOMENT_LABEL_MAX:
             label_text = label_text[: MOMENT_LABEL_MAX - 1].rsplit(" ", 1)[0] + "…"
         importance = item.get("importance")
-        weight = (
-            int(importance)
-            if isinstance(importance, int | float) and not isinstance(importance, bool)
-            else 2
-        )
+        weight = int(importance) if _finite(importance) else 2
         out.append(
             MomentCandidate(
                 line=int(line),
@@ -470,7 +480,7 @@ def clean_unlisted(spec: ExtractionSchemaSpec, raw: Any, data: dict[str, Any]) -
     for key, value in raw.items():
         if key not in choice_keys or data.get(key) is not None or not isinstance(value, str):
             continue
-        words = " ".join(_SPEAKER_PREFIX_RE.sub("", value).split())
+        words = " ".join(_SPEAKER_PREFIX_RE.sub("", value.replace("\x00", "")).split())
         bare = words.lower().strip(" .-?")
         if not bare or bare in _NULL_PLACEHOLDERS() or bare in SPEAKER_LABELS:
             continue
@@ -582,6 +592,57 @@ def captured_phone(value: str) -> str:
     return mobiles.pop() if len(mobiles) == 1 else whole
 
 
+#: The unit a detail's own instruction asks for: "Cover amount in LAKHS of rupees".
+_ASKED_IN_RE: Final = re.compile(r"\bin\s+(?P<unit>[A-Za-z]+)\b(?!\s*(?:or\b|/))", re.IGNORECASE)
+#: How an instruction says that a range is its upper end (D-881).
+_UPPER_FIGURE: Final = "upper figure"
+
+
+def _unit_of(field: ExtractionField) -> Decimal | None:
+    """The thousand, lakh or crore a detail is counted in, by its key, its label, then its
+    instruction; None for one counted in ones."""
+    named = scale_named_in(f"{field.key.replace('_', ' ')} {field.label}")
+    if named is not None:
+        return named
+    asked = _ASKED_IN_RE.search(field.reason)
+    return scale_named_in(asked["unit"]) if asked else None
+
+
+def _stated_number(field: ExtractionField, raw: Any) -> int | float | None:
+    """The number an answer states, in the unit its field is counted in; None when it states
+    none, or none that is sure (`number_reading`). An answer with a scale of its own ("45 lakhs",
+    "1.2 crore") is turned into the field's unit: 45 and 120 for
+    "Budget (lakhs)"."""
+    if isinstance(raw, int | float):
+        if not _finite(raw):
+            return None
+        read = ReadNumber(Decimal(str(raw)), scaled=False)
+    else:
+        found = read_number(str(raw))
+        if found is None and _UPPER_FIGURE in field.reason.lower():
+            found = upper_of_range(str(raw))
+        if found is None:
+            return None
+        read = found
+    value, unit = read.value, _unit_of(field)
+    # "₹45,00,000" says its own unit; "₹45" beside "Budget (lakhs)" does not.
+    if unit is not None and (read.scaled or (read.rupees and value >= unit)):
+        value /= unit
+    elif isinstance(raw, int | float):
+        return raw
+    return int(value) if value == value.to_integral_value() else float(value)
+
+
+#: A date with a clock time after it has a phone number's ten digits and is not one.
+_DATED_TIME_RE: Final = re.compile(
+    r"\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{4})(?=[T\s]+\d{1,2}:\d{2})"
+)
+
+
+def _phone_shaped(value: str) -> bool:
+    return _PHONE_SHAPED_RE.search(_DATED_TIME_RE.sub("/", value)) is not None
+
+
 def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
     """Coerce one model-produced value to the field's type. Returns (value, error).
 
@@ -610,7 +671,8 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
     if isinstance(raw, str):
         # Strip the transcript's own speaker prefix: "caller: Kiran" is the right answer
         # with the formatting stuck to it, and filing it raw shows `caller: Kiran`.
-        stripped = _SPEAKER_PREFIX_RE.sub("", raw).strip()
+        # PostgreSQL stores no NUL character, and one in a value would lose the whole call's save.
+        stripped = _SPEAKER_PREFIX_RE.sub("", raw.replace("\x00", "")).strip()
         bare = stripped.lower().strip(" .-?")
         if stripped.lower() in _NULL_PLACEHOLDERS() or bare in _NULL_PLACEHOLDERS() or not bare:
             # The model saying "absent" in prose. That is null, not a validation
@@ -625,7 +687,8 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
         if field.type == "number" and is_phone_field(field) and not isinstance(raw, bool):
             # A phone number is not a quantity, whatever type the field was given: read as
             # a number it lost its +91 and any leading 0 and was flagged as not a mobile.
-            spoken = str(raw).strip()
+            whole = isinstance(raw, float) and raw.is_integer()
+            spoken = str(int(raw) if whole else raw).strip()
             if _PHONE_SHAPED_RE.search(spoken):
                 return captured_phone(spoken), None
         if field.type == "text":
@@ -636,7 +699,7 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
                 return None, (
                     f"{field.label}: {len(value)} characters is a transcript, not a value"
                 )
-            if not is_phone_field(field) and _PHONE_SHAPED_RE.search(value):
+            if not is_phone_field(field) and _phone_shaped(value):
                 # Right value, wrong column: a phone number in the name field is PII
                 # nobody redacts and a name nobody has.
                 return None, f"{field.label} does not hold phone numbers"
@@ -650,15 +713,14 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
         if field.type == "number":
             if isinstance(raw, bool):
                 return None, "expected a number, got a boolean"
-            cleaned = str(raw).replace(",", "").strip()
-            digits = "".join(c for c in cleaned if c.isdigit() or c in ".-")
-            if not digits or digits in ("-", "."):
+            number = _stated_number(field, raw)
+            if number is None:
                 return None, f"could not read a number from {field.label}"
-            return float(digits) if "." in digits else int(digits), None
+            return number, None
         if field.type == "bool":
             if isinstance(raw, bool):
                 return raw, None
-            token = str(raw).strip().lower()
+            token = str(raw).strip().lower().rstrip(" .!।")
             if token in call_words.words("extraction.yes_words"):
                 return True, None
             if token in call_words.words("extraction.no_words"):
@@ -1431,8 +1493,8 @@ def spell_business_name(text: str, business_name: str | None) -> str:
     from the call's language, and the spoken name is transliterated by ear, sometimes with
     scholarly marks. Only Latin-letter names of five or more letters are matched, compared
     without marks: word count for word count, or a many-word name run together into one
-    word ("Raitukhata"), as Telugu and Hindi script write it. A short or common word is
-    never rewritten.
+    word ("Raitukhata"), as Telugu and Hindi script write it. A single word in small letters is
+    an ordinary word and not a name heard wrong ("medical" beside a business called Medicare).
     """
     name = " ".join((business_name or "").split())
     target = name.split()
@@ -1452,7 +1514,11 @@ def spell_business_name(text: str, business_name: str | None) -> str:
             run = words[i : i + width]
             start, end = run[0].start(), run[-1].end()
             joined = " ".join(m.group(0) for m in run)
-            if " ".join(text[start:end].split()) != joined or joined == name:
+            if " ".join(text[start:end].split()) != joined:
+                continue
+            if joined.endswith("'s"):
+                joined, end = joined[:-2], end - 2
+            if joined == name or (width == 1 and joined.islower() and joined != name.lower()):
                 continue
             if _names_alike(_plain_letters(joined), name if width == len(target) else run_together):
                 out.append(text[cursor:start])
@@ -1517,7 +1583,10 @@ def genders_a_person(text: str) -> bool:
 _FEELING_RE: Final = call_words.LivePattern(
     lambda: call_words.say("extraction._FEELING_RE"), re.IGNORECASE
 )
-_SENTENCE_RE: Final = re.compile(r"[^.!?]+(?:[.!?]+|$)")
+#: A sentence, whole: the dot of "2.5 acres", "Rs. 500" or "Dr. Rao" does not end one.
+_SENTENCE_RE: Final = re.compile(
+    r"(?:[^.!?]|[.!?](?![\s.!?]|$)|(?:(?<=\bRs)|(?<=\b[DM]r)|(?<=\bMrs))\.(?=\s))+(?:[.!?]+|$)"
+)
 
 
 def asserts_feeling(text: str) -> bool:
@@ -1561,7 +1630,8 @@ def without_feelings(text: str, *, said: str = "") -> str:
     is nothing but a feeling or a verdict on the call is dropped whole."""
     heard = {word.lower() for word in re.findall(r"[A-Za-z]+", said)}
     kept: list[str] = []
-    for sentence in (s.strip() for s in _SENTENCE_RE.findall(text)):
+    # Runs of spaces are joined first: the clause pattern takes seconds over a long one.
+    for sentence in (s.strip() for s in _SENTENCE_RE.findall(" ".join(text.split()))):
         if not sentence:
             continue
         words = {m.group(0).lower() for m in _FEELING_RE.finditer(sentence)}
