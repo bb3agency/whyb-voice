@@ -166,8 +166,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         route="/c/{slug}/agents",
         name="Agents",
         group=None,
-        summary="The AI voice agents and whether each is live; one agent's page has the rows "
-        "below.",
+        summary="The AI voice agents and whether each is live.",
         aliases=(
             "bots",
             "ai agents",
@@ -540,8 +539,15 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         route="/c/{slug}/breach-playbook",
         name="If data leaks",
         group=SETTINGS,
-        summary="Steps if customer data leaks.",
+        summary="What to do.",
         aliases=("data breach",),
+    ),
+    Screen(
+        route="/c/{slug}/settings/close-account",
+        name="Close this account",
+        group=SETTINGS,
+        summary="Leave for good.",
+        aliases=("delete account",),
     ),
     Screen(
         route="/c/{slug}/assistant",
@@ -569,7 +575,7 @@ class AgentTab:
 #: because Pip once sent an owner to "the Training tab" for the script, which was on Script.
 #: `holds` is what `AgentWorkspace.tsx` renders in each row (D-1205).
 AGENT_PAGE_TABS: Final[tuple[AgentTab, ...]] = (
-    AgentTab("Opening", "call notices, first words of each line and campaign"),
+    AgentTab("Opening", "call notices, first words"),
     AgentTab("Voice", "its voice and languages"),
     AgentTab("What it knows", "questions, mistakes, try it, facts, tests"),
     AgentTab("Actions", "what it does during a call"),
@@ -582,7 +588,7 @@ AGENT_PAGE_TABS: Final[tuple[AgentTab, ...]] = (
 def render_agent_tabs() -> str:
     """The agent page's rows as one line of the static directory."""
     tabs = "; ".join(f"{tab.name} ({tab.holds})" for tab in AGENT_PAGE_TABS)
-    return f"An agent's page lists its lines and campaigns, then rows that open: {tabs}."
+    return f"An agent's page has its jobs, then these rows: {tabs}."
 
 
 #: Pip's own page is opened from Ask Pip in the bar, and is no entry of the full sidebar.
