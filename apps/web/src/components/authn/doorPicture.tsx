@@ -2,6 +2,7 @@
 import { CalendarCheck, PhoneForwarded, PhoneIncoming, PhoneOutgoing, type LucideIcon } from "lucide-react";
 
 import { VoiceWave } from "@/components/illustration/voiceWave";
+import { LightField } from "@/components/light/lightField";
 
 /**
  * The picture beside every public door: our own light, with the voice field moving over it. On a
@@ -24,8 +25,6 @@ const TOOLS: readonly { name: string; mark: string }[] = [
   { name: "Zoho CRM", mark: "zoho.ico" },
 ];
 
-const LIGHT = "/brand/home/voice.webp";
-
 export function DoorPicture({ about }: { about: boolean }) {
   return (
     <aside
@@ -34,10 +33,7 @@ export function DoorPicture({ about }: { about: boolean }) {
       className="order-first p-2 max-lg:[@media(max-height:30rem)]:hidden lg:sticky lg:top-0 lg:h-dvh lg:p-3"
     >
       <div className="relative isolate flex h-20 items-center justify-center overflow-hidden rounded-3xl bg-brand-soft sm:h-32 lg:h-full lg:p-8">
-        <picture>
-          <source media="(max-width: 1023px)" srcSet="/brand/home/voice-small.webp" width={400} height={400} />
-          <img src={LIGHT} alt="" width={720} height={720} className="absolute inset-0 z-below size-full object-cover" />
-        </picture>
+        <LightField light={about ? "sea" : "green"} className="z-below" />
         <VoiceWave className="text-white" />
         {about ? (
           <div className="relative hidden w-full max-w-md rounded-3xl bg-surface p-8 lg:block xl:p-10">

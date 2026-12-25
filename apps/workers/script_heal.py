@@ -252,6 +252,12 @@ async def _run(tenant_id: UUID, kind: HolderKind, holder_id: UUID, previous: str
     if previous == holder.digest:
         await _finish(tenant_id, kind, holder_id, "done")
         return "unchanged"
+    async with tenant_session(tenant_id) as session:
+        put_back = await script_history.put_back_by_owner(session, kind, holder_id)
+    if put_back:
+        # Repairing it would undo the owner's own button within the minute (D-1195).
+        await _finish(tenant_id, kind, holder_id, "done", checked=holder.digest)
+        return "put_back"
     # Checked as the healer's VERIFY checks (`script_heal.holder_lint_context`); written from
     # the one writing context (`workers/script_context`): language, details, sources, plan.
     async with tenant_session(tenant_id) as session:

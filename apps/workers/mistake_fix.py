@@ -53,6 +53,7 @@ from apps.api.agents.call_mistakes import WINDOW_DAYS
 from apps.api.agents.mistake_fixes import Holder, HolderScript, MistakeFix, holder_table
 from apps.api.agents.script_checks import mistake_findings
 from apps.api.billing.ai_quota import read_ai_quota
+from apps.api.campaigns import script_history
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
@@ -425,8 +426,8 @@ async def _faulted(
 
 async def _request_repair(incident: Incident, fix: MistakeFix, target: HolderScript) -> None:
     """Ask for the repair of the holder's lines the mistake's own check names, or settle why
-    not: an open draft or the allowance used up (wait), no line causes it or Pip is off
-    (close), only the opening does (our team's)."""
+    not: an open draft or the allowance used up (wait), no line causes it, Pip is off or the
+    owner put this script back (close), only the opening does (our team's)."""
     tenant_id = fix.tenant_id
     assert target.script is not None
     if target.proposal is not None and target.proposal.status in ("drafting", "ready"):
@@ -439,6 +440,9 @@ async def _request_repair(incident: Incident, fix: MistakeFix, target: HolderScr
         findings, repairable = await _faulted(session, fix, target)
         quota = await read_ai_quota(session, tenant_id=tenant_id)
         pip_on = await account_content_may_reach_models(session, tenant_id=tenant_id)
+        put_back = await script_history.put_back_by_owner(
+            session, script_heal.holder_kind(target.holder.kind), target.holder.id
+        )
     paths = mistake_fixes.fix_paths(repairable)
     if not findings:
         await _hand_on(incident, fix, ended="no_script_cause", why=NOT_IN_SCRIPT)
@@ -449,6 +453,15 @@ async def _request_repair(incident: Incident, fix: MistakeFix, target: HolderScr
             fix,
             ended="no_script_cause",
             why="only the opening or its notices cause it, which the healer never edits",
+        )
+        return
+    if put_back:
+        # The repair pass leaves this script alone, so asking for one would only wait for it.
+        await _close(
+            incident,
+            fix,
+            "by_person",
+            why="the owner put this script back, and Pip changes it only when they ask",
         )
         return
     if not pip_on:

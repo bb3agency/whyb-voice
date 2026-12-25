@@ -6,6 +6,10 @@ import { createPortal } from "react-dom";
 import { ArrowLeft } from "lucide-react";
 
 import { BrandWordmark } from "@/components/brand";
+import { LightField } from "@/components/light/lightField";
+import type { LightName } from "@/lib/light/palettes";
+
+import { StageLight } from "./stageLight";
 
 /** Where a step puts its own card on the light (`StageSide`). */
 const SideSlot = createContext<HTMLElement | null>(null);
@@ -43,6 +47,7 @@ export const STAGE_PRIMARY = "min-h-12 px-7! text-base! max-sm:w-full";
 export function OnboardingStage({
   title,
   home = false,
+  light,
   way,
   side = null,
   narrow = null,
@@ -54,6 +59,8 @@ export function OnboardingStage({
   title?: string;
   /** The logo leads to the website. Not inside an account, where it would leave the console. */
   home?: boolean;
+  /** The colours of this step's light; from one step to the next they melt into each other. */
+  light: LightName;
   /** The way out, at the right of the logo. */
   way?: ReactNode;
   /** The card on the light, unless the step brings its own (`StageSide`). */
@@ -71,6 +78,7 @@ export function OnboardingStage({
   const Column = home ? "main" : "div";
   const logo = <BrandWordmark height={44} className="-ml-3 lg:h-12 lg:w-36" />;
   return (
+    <StageLight.Provider value={light}>
     <div
       data-onboarding=""
       data-stage-scroll=""
@@ -92,10 +100,7 @@ export function OnboardingStage({
       </Head>
       <aside aria-label={sideLabel} className="shrink-0 px-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:min-h-0 lg:p-3">
         <div className="relative isolate overflow-hidden rounded-2xl bg-brand-soft lg:h-full lg:rounded-3xl">
-          <picture>
-            <source media="(max-width: 1023px)" srcSet="/brand/home/voice-small.webp" width={400} height={400} />
-            <img src="/brand/home/voice.webp" alt="" width={720} height={720} className="absolute inset-0 z-below size-full object-cover" />
-          </picture>
+          <LightField light={light} className="z-below" />
           <div className="flex lg:h-full lg:overflow-y-auto">
             <div className={`m-auto flex w-full min-w-0 flex-col items-center px-3 py-4 lg:p-8 ${narrow ? "" : "has-[[data-stage-card]]:max-lg:py-7"}`}>
               {narrow ? (
@@ -120,6 +125,7 @@ export function OnboardingStage({
         <SideSlot.Provider value={slot}>{children}</SideSlot.Provider>
       </Column>
     </div>
+    </StageLight.Provider>
   );
 }
 

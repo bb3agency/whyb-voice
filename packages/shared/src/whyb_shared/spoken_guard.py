@@ -173,7 +173,7 @@ def latin_words(text: str, tag: str | None, *, names: Sequence[str] = ()) -> lis
     # is spoken, so its key is never heard; the person's name it holds is a name like `names`.
     text = substitute_variables(text, {})
     for name in sorted((n.strip() for n in names if n.strip()), key=len, reverse=True):
-        text = re.sub(re.escape(name), " ", text, flags=re.IGNORECASE)
+        text = _name(name).sub(" ", text)
     return list(dict.fromkeys(_LATIN_WORD.findall(text)))
 
 
@@ -428,10 +428,17 @@ def without_greeting(text: str) -> str:
     return _GREETING_HEAD.sub("", text.strip(), count=1).strip()
 
 
+def _name(name: str) -> re.Pattern[str]:
+    """`name` where it stands as a name: "Anu" is not in "manual". An Indian language joins a
+    suffix straight onto a name in English letters, so only an English letter goes on with it."""
+    joined = r"(?<![A-Za-z])" if name.strip()[:1].isascii() else ""
+    after = r"(?![A-Za-z])" if name.strip()[-1:].isascii() else ""
+    return re.compile(joined + re.escape(name.strip()) + after, re.IGNORECASE)
+
+
 def names_used(text: str, names: Sequence[str]) -> list[str]:
     """Which of `names` (a business's, an agent's) `text` says, ignoring case."""
-    folded = text.casefold()
-    return [name.strip() for name in names if name.strip() and name.strip().casefold() in folded]
+    return [name.strip() for name in names if name.strip() and _name(name).search(text)]
 
 
 def introduced_opening_problem(where: str, text: str, *, names: Sequence[str] = ()) -> str | None:

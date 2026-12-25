@@ -54,6 +54,7 @@ export function SetupFrame({ children }: { children: ReactNode }) {
       <OfflineBanner />
       <OnboardingStage
         home
+        light="sunrise"
         sideLabel="Your business"
         side={<PlateCard plate={plate} />}
         narrow={plate.madeBy === null ? <PlateLine plate={plate} /> : null}

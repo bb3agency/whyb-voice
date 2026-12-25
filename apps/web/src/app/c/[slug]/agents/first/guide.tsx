@@ -186,6 +186,7 @@ export function GuideOpening({ label = "Getting your agent ready…" }: { label?
   return (
     <OnboardingStage
       title="Meet your agent"
+      light="festival"
       sideLabel={name}
       side={
         <CallCard name={name} status={status} strip={<VoiceBars flat bars={60} className="h-10" />}>
