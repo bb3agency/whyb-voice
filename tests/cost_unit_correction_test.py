@@ -93,7 +93,11 @@ async def _published_tenant() -> tuple[uuid.UUID, uuid.UUID]:
 
 
 async def _metered_call(
-    tenant_id: uuid.UUID, agent_id: uuid.UUID, *, source_currency: str
+    tenant_id: uuid.UUID,
+    agent_id: uuid.UUID,
+    *,
+    source_currency: str,
+    rate_key: str | None = None,
 ) -> uuid.UUID:
     """One completed call with the rows `pipeline._meter` writes, meta and all."""
     call_id = uuid7()
@@ -105,6 +109,7 @@ async def _metered_call(
             "fx_rate": "1",
             "tts_tier": "value",
             "tts_tier_source": "agent_config",
+            **({"engine_rate_key": rate_key} if rate_key is not None else {}),
         }
     )
     async with tenant_session(tenant_id) as session:
@@ -407,6 +412,42 @@ async def test_rows_metered_in_another_currency_are_left_alone() -> None:
 
     assert counted == 0
     assert await _our_cost(tenant_id) == _METERED
+
+
+async def test_a_call_priced_at_our_own_minute_rate_is_left_alone() -> None:
+    """Its row says INR like a vendor's rupee figure, and no divisor ever priced it."""
+    tenant_id, agent_id = await _published_tenant()
+    await _metered_call(tenant_id, agent_id, source_currency="INR", rate_key="own:clear")
+
+    counted = await correct_cost_unit.run(
+        currency="INR",
+        from_divisor=Decimal(100),
+        to_divisor=Decimal(1),
+        apply=True,
+        only_tenant=tenant_id,
+    )
+
+    assert counted == 0
+    assert await _our_cost(tenant_id) == _METERED
+
+
+async def test_the_dry_run_after_an_apply_reports_nothing_left() -> None:
+    """`runbooks/vendor-cost-unit.md` step 3 confirms the repair by exactly this."""
+    tenant_id, agent_id = await _published_tenant()
+    await _metered_call(tenant_id, agent_id, source_currency="INR")
+
+    counts = [
+        await correct_cost_unit.run(
+            currency="INR",
+            from_divisor=Decimal(100),
+            to_divisor=Decimal(1),
+            apply=apply,
+            only_tenant=tenant_id,
+        )
+        for apply in (True, False)
+    ]
+
+    assert counts == [1, 0]
 
 
 # --- 3. idempotency -----------------------------------------------------------

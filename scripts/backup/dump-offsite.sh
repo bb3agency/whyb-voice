@@ -54,8 +54,14 @@ stamp=$(date -u +%Y%m%dT%H%M%SZ)
 day=$(date -u +%Y/%m/%d)
 mkdir -p "$STAGING"
 # The staging file is an unencrypted copy of every phone number and transcript in the
-# platform. It exists for seconds and is removed on every exit path, success or not.
-trap 'rm -f "$STAGING"/*.dump "$STAGING"/*.rdb' EXIT
+# platform. It exists for seconds and is removed on every exit path, success or not. So are the
+# encrypted copy and its evidence file: this directory is on Postgres's own volume, and one full
+# dump left behind by each failed night ends with a database that cannot write.
+clean_staging() {
+  rm -f "$STAGING"/whyb-*.dump "$STAGING"/whyb-*.dump.age "$STAGING"/whyb-*.evidence.json \
+    "$STAGING"/redis-*.rdb "$STAGING"/redis-*.rdb.age
+}
+trap clean_staging EXIT
 chmod 700 "$STAGING"
 
 dump="$STAGING/whyb-$stamp.dump"
@@ -133,7 +139,7 @@ rclone copy "$evidence" "$OFFSITE_REMOTE/postgres/$day/" --checksum \
 # what is in the bucket is what we made, and at these sizes it is cheap — B2 egress is free
 # up to 3x stored volume, and a Hetzner Storage Box has no traffic charge at all.
 verify_dir=$(mktemp -d)
-trap 'rm -f "$STAGING"/*.dump "$STAGING"/*.rdb; rm -rf "$verify_dir"' EXIT
+trap 'clean_staging; rm -rf "$verify_dir"' EXIT
 if ! rclone copyto "$OFFSITE_REMOTE/postgres/$day/whyb-$stamp.dump.age" "$verify_dir/roundtrip.age"; then
   fail offsite_readback_failed "the dump uploaded but could not be read back; treat it as absent"
 fi

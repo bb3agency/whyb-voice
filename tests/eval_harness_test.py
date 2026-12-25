@@ -9,9 +9,11 @@ still parse into a valid schema.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
+from scripts import eval as harness
 from scripts.eval import (
     FIXTURES,
     SCENARIO_LABELS,
@@ -152,3 +154,14 @@ async def test_compliance_and_redaction_cases_pass_regardless_of_model() -> None
     pii = next(r for r in results if r.case_id == "pii_spoken_number")
     assert compliance.passed, compliance.failures
     assert pii.passed, pii.failures
+
+
+async def test_a_suite_with_no_cases_is_not_a_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No case failed because no case ran, and the CI gate reads only the exit status."""
+    emptied = json.loads(harness.FIXTURES.read_text(encoding="utf-8")) | {"cases": []}
+    fixtures = tmp_path / "cases.json"
+    fixtures.write_text(json.dumps(emptied), encoding="utf-8")
+    monkeypatch.setattr(harness, "FIXTURES", fixtures)
+    assert await harness.main_async("ci", None, False) == harness.CANNOT_RUN
