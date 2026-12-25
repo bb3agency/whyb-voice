@@ -47,6 +47,9 @@ from apps.api.db.result import rowcount_of
 log = get_logger(__name__)
 
 IDEMPOTENCY_TTL = timedelta(hours=24)
+#: The longest key a caller may send, a UUID several times over. The key is part of a unique
+#: index, and Postgres refuses an index row of a few kilobytes as an error of ours.
+IDEMPOTENCY_KEY_MAX = 255
 OUTBOX_MAX_ATTEMPTS = 5
 OUTBOX_BATCH = 50
 
@@ -132,6 +135,21 @@ def body_hash(payload: Any) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+def sized_idempotency_key(key: str) -> str:
+    """The key a caller sent, refused as 400 `idempotency_key_too_long` past
+    `IDEMPOTENCY_KEY_MAX`. Refused and not cut: two keys alike to that length would be one."""
+    if len(key) > IDEMPOTENCY_KEY_MAX:
+        raise ProblemError(
+            kind="validation",
+            status=400,
+            code="idempotency_key_too_long",
+            title="The Idempotency-Key header is too long",
+            detail="Nothing was done, because the key is too long to keep.",
+            remediation=f"Send a key of at most {IDEMPOTENCY_KEY_MAX} characters, such as a UUID.",
+        )
+    return key
+
+
 def require_idempotency_key(key: str | None, *, title: str, detail: str) -> str:
     """The `Idempotency-Key` a route that cannot be undone (a phone rung, a message sent,
     money spent) requires rather than merely honours: an optional key dedupes only the
@@ -146,7 +164,7 @@ def require_idempotency_key(key: str | None, *, title: str, detail: str) -> str:
             detail=detail,
             remediation="Send an `Idempotency-Key` header — one fresh value per attempt.",
         )
-    return key
+    return sized_idempotency_key(key)
 
 
 def scope_key(*, tenant_id: UUID | None, user_id: UUID | None) -> str:

@@ -223,6 +223,18 @@ async def test_a_silent_person_hears_the_opening_at_the_longest_quiet_allowed(
     assert report["answered_by"] == "person"
 
 
+async def test_whoever_picked_up_hears_why_a_failing_call_ends(stand: Stand) -> None:
+    """The last line waits for the mailbox check, which nobody's silence decides by itself."""
+    key, call = stand.call(**PLACED)
+    call.refuse_hearing = True
+    phone = await stand.phone(key)
+    await phone.until_agent_speaks(limit_s=8)
+    await asyncio.wait_for(phone.closed.wait(), 12)
+    report = await report_of(call)
+    assert (report["end_reason"], report["failed_provider"]) == ("provider_failed", "hearing")
+    assert phone.heard_seconds > 0.3
+
+
 async def test_a_greeting_that_pauses_is_not_spoken_over(stand: Stand) -> None:
     """The verdict comes in the pause; the message waits for the greeting's real end."""
     message = "I called about your order. Goodbye."

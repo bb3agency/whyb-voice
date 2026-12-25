@@ -17,6 +17,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.engine.opening_sound import make
 from apps.api.engine.vendor_http import EngineRejectedError
+from apps.workers.engine_outage import engine_unavailable
 
 log = get_logger(__name__)
 
@@ -27,11 +28,13 @@ async def make_opening_sound(ctx: dict[str, Any], payload: dict[str, Any]) -> st
     ref = str(payload["ref"])
     try:
         return await make(ref)
-    except EngineRejectedError as exc:
-        # The agent has gone, or the voice refuses these words: asking again changes neither.
-        log.warning("opening_sound_refused", extra={"engine_agent_ref": ref, "reason": exc.code})
-        return "refused"
     except ProblemError as exc:
+        if isinstance(exc, EngineRejectedError) and not engine_unavailable(exc):
+            # The agent has gone, or the voice refuses these words: asking again changes neither.
+            log.warning(
+                "opening_sound_refused", extra={"engine_agent_ref": ref, "reason": exc.code}
+            )
+            return "refused"
         attempt = job_try(ctx)
         if attempt < WORKER_MAX_TRIES:
             raise Retry(defer=ladder_delay_s(_RETRY_AFTER_S, attempt)) from exc

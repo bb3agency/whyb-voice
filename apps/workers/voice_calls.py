@@ -43,6 +43,7 @@ from apps.api.db.session import dialled_number_session, tenant_session, untenant
 from apps.api.engine import plivo_calls
 from apps.api.engine import voice_records as records
 from apps.api.engine.carriers import (
+    Carrier,
     CarrierEvent,
     PlivoCarrier,
     carrier,
@@ -641,9 +642,22 @@ async def _look_for(row: CallRow, now: datetime) -> CarrierEvent | str:
     )
 
 
+async def _account_of(row: CallRow) -> Carrier:
+    """The account `row` is on: a call on a client's number is its own sub-account's (D-1126), read
+    and ended as that. One that does not answer raises, and the next sweep asks again: our main
+    account holds no such call, and one nobody holds is closed without its minutes. Ours is asked
+    only for a number that is no longer rented."""
+    line = carrier(row.carrier)
+    try:
+        return await line_of_number(line, row.facts().ours, strict=True)
+    except EngineRejectedError as exc:
+        if exc.object_absent:
+            return line
+        raise
+
+
 async def _settle_silent(row: CallRow, now: datetime) -> str:
-    # A call on a client's number is its own sub-account's (D-1126), read and ended as that.
-    line = await line_of_number(carrier(row.carrier), row.facts().ours)
+    line = await _account_of(row)
     stated = await line.call(row.carrier_call_id) if row.carrier_call_id else None
     if stated is not None and not stated.terminal:
         if row.opened_at is not None and row.handed_over_at is None and row.carrier_call_id:
@@ -689,6 +703,9 @@ async def _settle_silent(row: CallRow, now: datetime) -> str:
             return "closed" if held.reported_at is not None else "unreported"
         ended = stated.ended_at if stated is not None else None
         ended = ended or held.carrier_over_at
+        if ended is None and (told := held.report()) is not None:
+            # The phone company holds no such call: it lasted at least as long as our loop said.
+            ended = told.ended_at
         if not seconds and ended is not None and held.answered_at is not None:
             seconds = max(0, round((ended - held.answered_at).total_seconds()))
         seconds = seconds or held.carrier_s or 0

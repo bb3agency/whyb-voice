@@ -385,6 +385,27 @@ def a_conductor(clock: list[float], ledger: CallLedger, **session: Any) -> Condu
     )
 
 
+async def test_a_closing_call_that_met_a_mailbox_is_closed_at_once() -> None:
+    """Its last line was held with the rest and is dropped, so nothing keeps the line open."""
+
+    class Mailbox:
+        async def nothing_said(self) -> None:
+            """Told that nobody has spoken."""
+
+    class Queue:
+        async def queue_frame(self, _frame: Any) -> None:
+            """Taken."""
+
+    conductor = a_conductor([0.0], a_ledger(), manners={"voicemail_message": True})
+    conductor.connect(voice=Queue(), model=Queue(), speaker=Queue())
+    conductor.check_for_machine(cast("Any", Mailbox()), every_s=1)
+    await conductor.finish("shut_down", "trouble")
+    assert not conductor._hung_up
+    conductor.machine_answered()
+    await asyncio.sleep(0.01)
+    assert conductor._hung_up and conductor.end_reason == "shut_down"
+
+
 async def test_speech_whose_end_never_came_does_not_hold_the_line_open() -> None:
     clock, ledger = [0.0], a_ledger()
     conductor = a_conductor(clock, ledger, manners={"end_after_silence_s": 10})
@@ -484,6 +505,57 @@ async def test_a_last_line_the_stand_in_said_is_counted_as_the_stand_ins(
     # A Sarvam agent's own voice saying it is no stand-in.
     clear = await providers.last_words(cfg, a_session("te-IN", "sarvam"), line)
     assert clear is not None and not clear.stand_in
+
+
+@pytest.mark.parametrize(
+    "nonsense",
+    [
+        httpx.Response(200, json={"audios": None}),
+        httpx.Response(200, json=["audios"]),
+        httpx.Response(200, json={"audios": [""]}),
+    ],
+    ids=["no-sounds", "another-shape", "an-empty-sound"],
+)
+async def test_an_answer_without_sound_is_no_last_line(
+    nonsense: httpx.Response, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next way is asked: played, an empty sound would leave the caller in silence until the
+    line's own limit closed it."""
+    import base64
+
+    said = base64.b64encode(b"\0\0" * 80).decode()
+    answers = [nonsense, httpx.Response(200, json={"audios": [said]})]
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        providers.httpx,
+        "AsyncClient",
+        lambda **_: real(transport=httpx.MockTransport(lambda _: answers.pop(0))),
+    )
+    cfg, session = worker_settings("http://voices"), a_session("te-IN", "sarvam")
+    heard = await providers.last_words(cfg, session, voice_lines.said("trouble", "te-IN").text)
+    assert heard is not None and len(heard.sound) == 160
+    assert not answers
+
+
+async def test_a_studio_voice_that_answers_with_no_sound_is_stood_in_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import base64
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "cartesia" in request.url.path:
+            return httpx.Response(200, content=b"")
+        return httpx.Response(200, json={"audios": [base64.b64encode(b"\0\0" * 80).decode()]})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        providers.httpx,
+        "AsyncClient",
+        lambda **_: real(transport=httpx.MockTransport(answer)),
+    )
+    cfg, session = worker_settings("http://voices"), a_session("te-IN", "cartesia")
+    heard = await providers.last_words(cfg, session, voice_lines.said("trouble", "te-IN").text)
+    assert heard is not None and heard.stand_in
 
 
 @pytest.mark.parametrize("provider", ["sarvam", "cartesia"])

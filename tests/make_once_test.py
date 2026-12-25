@@ -7,12 +7,15 @@ row, the first answer again.
 from __future__ import annotations
 
 import asyncio
+import secrets
 import uuid
 from typing import Any
 
 import pytest
+from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
+from apps.api.reliability.service import IDEMPOTENCY_KEY_MAX, require_idempotency_key
 from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from tests.campaign_controls_test import Account, _account, _campaign
@@ -50,6 +53,30 @@ async def _audited(account: Account, action: str) -> int:
 
 def _new_campaign(account: Account, name: str = "Diwali list") -> dict[str, Any]:
     return {"agent_id": str(account.agent_id), "name": name, "classification": "service"}
+
+
+async def test_a_key_too_long_to_keep_is_refused_and_nothing_is_made() -> None:
+    """Random, because Postgres compresses a repeated letter back to a size it can hold."""
+    account = await _account()
+    longest = secrets.token_hex(IDEMPOTENCY_KEY_MAX)[:IDEMPOTENCY_KEY_MAX]
+    refused = await _post(account, "/v1/campaigns", _new_campaign(account), secrets.token_hex(6000))
+    assert refused.status_code == 400, refused.text
+    assert refused.json()["type"].endswith("/idempotency_key_too_long")
+    assert str(IDEMPOTENCY_KEY_MAX) in refused.json()["remediation"]
+    assert await _count(account, "campaigns") == 0
+    over = await _post(account, "/v1/campaigns", _new_campaign(account), f"{longest}0")
+    assert over.status_code == 400
+    taken = await _post(account, "/v1/campaigns", _new_campaign(account), longest)
+    assert taken.status_code == 201, taken.text
+
+
+def test_a_key_a_route_requires_has_the_same_limit() -> None:
+    ask = {"title": "A call needs a key", "detail": "A repeat rings twice."}
+    longest = "k" * IDEMPOTENCY_KEY_MAX
+    assert require_idempotency_key(longest, **ask) == longest
+    with pytest.raises(ProblemError) as refused:
+        require_idempotency_key(f"{longest}k", **ask)
+    assert (refused.value.status, refused.value.code) == (400, "idempotency_key_too_long")
 
 
 async def test_a_campaign_draft_is_made_once_per_key() -> None:

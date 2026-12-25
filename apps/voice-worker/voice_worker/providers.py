@@ -1413,9 +1413,14 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> L
         ways = (stand_in, own) if speaking.provider in LINKED else (own, stand_in)
         for way in ways:
             try:
-                return await way()
-            except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+                said = await way()
+            except (httpx.HTTPError, LookupError, TypeError, ValueError) as exc:
                 logger.bind(error=type(exc).__name__).warning("last_words_failed")
+                continue
+            if said.sound:
+                return said
+            # Played, no sound would leave the caller in silence until the line's own limit.
+            logger.bind(error="no_sound").warning("last_words_failed")
     logger.error("last_words_not_said")
     return None
 

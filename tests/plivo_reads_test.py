@@ -17,6 +17,7 @@ from apps.api.billing.cost_attestations import attest_cost
 from apps.api.billing.engine_minutes import attest_engine_minute_price
 from apps.api.campaigns import line_types
 from apps.api.compliance.audit import write_audit
+from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.core.vendor_money import VendorAmount
@@ -29,6 +30,7 @@ from apps.api.main import app
 from apps.api.ops import carrier_list_price, carrier_recordings_routes
 from apps.api.ops.carrier_recordings_routes import delete_confirmation
 from apps.workers import plivo_reads as jobs
+from arq import Retry
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -260,6 +262,12 @@ async def test_lookup_refuses_a_refusal_or_an_answer_without_a_line_type(
 ) -> None:
     with pytest.raises(LookupRefusedError):
         await _lookup(lambda _r: response, []).line_type("+919876500011")
+
+
+async def test_a_server_error_is_no_refusal_of_the_lookup() -> None:
+    down = _lookup(lambda _r: httpx.Response(500, json={"error": "try later"}), [])
+    with pytest.raises(EngineRejectedError):
+        await down.line_type("+919876500011")
 
 
 async def test_lookup_without_keys_is_refused_and_builds_its_own_client(
@@ -757,6 +765,26 @@ async def test_a_refusal_stands_the_lookup_down_and_alarms_once(
     await get_redis().set(line_types.STOOD_DOWN_KEY, "-1")
     async with untenanted_session() as session:
         assert await line_types.lookup_switched_on(session) is True
+
+
+async def test_a_moment_without_an_answer_is_asked_again_and_stands_nothing_down(
+    monkeypatch: pytest.MonkeyPatch, switched_on: None, raised: list[Any]
+) -> None:
+    account = await _account()
+    campaign_id = await _campaign(account, contacts=2)
+    sent: list[httpx.Request] = []
+    down = _lookup(lambda _r: httpx.Response(500, json={"error": "try later"}), sent)
+    monkeypatch.setattr(jobs, "lookup", lambda: down)
+    payload = {"tenant_id": str(account.tenant_id), "campaign_id": str(campaign_id)}
+    with pytest.raises(Retry):
+        await jobs.look_up_campaign_lines({"job_try": 1}, payload)
+    last = {"job_try": WORKER_MAX_TRIES}
+    assert await jobs.look_up_campaign_lines(last, payload) == "unanswered"
+    async with untenanted_session() as session:
+        assert await line_types.lookup_switched_on(session) is True
+    assert raised == []
+    monkeypatch.setattr(jobs, "lookup", lambda: _Lookup({}))
+    assert await jobs.look_up_campaign_lines({"job_try": 2}, payload) == "done"
 
 
 async def test_the_lookup_is_off_while_the_switch_is(

@@ -57,16 +57,26 @@ class Gateway:
         default_factory=lambda: [{"event": "awake", "ours": True}, {"event": "api", "said": "ok"}]
     )
     closes: tuple[int, str] | None = None
+    #: How many of the first knocks are told no more than the first message, and closed or not.
+    cut_short: int = 0
+    hangs_up: bool = True
     knocks: int = 0
     together: int = 0
     _now: int = 0
 
     async def __call__(self, socket: ServerConnection) -> None:
         self.knocks += 1
+        cut_short = self.knocks <= self.cut_short
         self._now += 1
         self.together = max(self.together, self._now)
         try:
             await asyncio.sleep(self.starts_in_s)
+            if cut_short:
+                await socket.send(json.dumps(self.says[0]))
+                if self.hangs_up:
+                    await socket.close()
+                await socket.wait_closed()
+                return
             for message in self.says:
                 await socket.send(json.dumps(message))
             if self.closes is not None:
@@ -211,6 +221,18 @@ async def test_people_rung_together_each_have_a_copy(hosted: Cloud, gateway: Gat
     gateway.starts_in_s = 0.2
     await loop_wake.before_a_dial(_waits(20), _cold(free=2), "three")
     assert (gateway.knocks, gateway.together) == (3, 3)
+
+
+@pytest.mark.parametrize("hangs_up", [True, False])
+async def test_a_copy_that_says_only_that_it_is_awake_holds_up_no_other(
+    hosted: Cloud, gateway: Gateway, monkeypatch: pytest.MonkeyPatch, hangs_up: bool
+) -> None:
+    monkeypatch.setattr(loop_wake, "_API_ANSWER_S", 0.3)
+    gateway.cut_short, gateway.hangs_up = 1, hangs_up
+    async with asyncio.timeout(5):
+        assert (await loop_wake._wake(get_settings(), 2, 0)).takes_a_call
+    kept = await loop_awake.kept_awake()
+    assert kept is not None and kept.copies == 2
 
 
 async def test_no_more_copies_are_asked_for_than_the_pool_may_hold(

@@ -1120,7 +1120,7 @@ async def record_report(ref: str, report: CallReport) -> None:
         if row.dial_sealed is None:
             # The person was erased after this call was settled without its report, and with the
             # facts gone nothing filed now would be found by `refile_erasure_for_late_records`.
-            report = report.model_copy(update={"turns": []})
+            report = report.model_copy(update={"turns": [], "tool_runs": []})
         before = earlier_report(facts.parts)
         recorded = (
             report.recorded or (before is not None and before.recorded) or await was_uploaded(row)
