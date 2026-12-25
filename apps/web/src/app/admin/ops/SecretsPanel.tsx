@@ -775,7 +775,8 @@ export function KeyManagementPanel({
               >
                 <p className="mt-1">
                   The previous master key (<MonoValue>PLATFORM_KEK_RETIRED</MonoValue>) can be
-                  removed at the next deploy.
+                  removed at the next deploy. After that, people who have not signed in since
+                  the change will have to choose a new password.
                 </p>
               </NoticeBox>
             )}

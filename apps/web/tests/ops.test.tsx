@@ -3074,6 +3074,18 @@ describe("the key-management panel", () => {
     );
   });
 
+  it("says who loses their password when the previous master key goes", async () => {
+    // A password is hashed under the master key and moves to the new one only at a sign-in.
+    renderAdminPage(
+      <OpsConfigPage />,
+      configRoutes(SUPERADMIN, { [`${OPS_SECRETS_PATH}/kek`]: kekState({ has_retired_kek: true }) }),
+    );
+    await screen.findByText("Every stored key is locked with the current master key");
+    expect(
+      screen.getByText(/people who have not signed in since the change will have to choose a new password/),
+    ).toBeTruthy();
+  });
+
   it("counts clients' saved credentials as pending too, not only the platform's keys", async () => {
     // The platform store is fully moved; one client's integration credential is not.
     // Showing "every stored key is locked with the current master key" here is the
