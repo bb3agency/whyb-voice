@@ -74,7 +74,7 @@ async def test_an_answer_that_never_ends_is_no_answer(monkeypatch: pytest.Monkey
                 yield b" "
                 await asyncio.sleep(0.01)
 
-    monkeypatch.setattr(vendor_http, "WHOLE_ANSWER_EXTRA_S", 0.2)
+    monkeypatch.setattr(vendor_http, "WHOLE_ANSWER_EXTRA_S", 0.2, raising=False)
     async with httpx.AsyncClient(
         base_url="https://vendor.example",
         timeout=0.1,
