@@ -34,8 +34,9 @@ MAINTENANCE_DEFER_S: Final = 600.0
 
 async def recompile_pinned_facts(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Every agent is tried, whatever happened to the ones before it. A refusal that may pass (the
-    platform not answering, a maintenance window, a lock) is tried again: nothing else brings
-    these facts to an agent that missed them. An agent that has them is left alone."""
+    platform not answering, a maintenance window, a lock) is tried again: an agent that missed
+    them would otherwise go without until the facts change again. One that has them is left
+    alone."""
     attempt = job_try(ctx)
     tenant_id = UUID(str(payload["tenant_id"]))
     async with tenant_session(tenant_id) as session:
