@@ -81,6 +81,35 @@ async def test_a_busy_line_gone_quiet_opens_one_episode_and_a_call_closes_it(
     assert "forwarded_line_quiet" not in queue["counts"]
 
 
+async def test_a_working_test_ends_the_episode_until_three_more_silent_days(
+    alarms: list[tuple[str, str]],
+) -> None:
+    tenant_id, agent_id, _ = await make_client("retested")
+    await give_whyb_number(tenant_id, agent_id)
+    line_id = await _working_line(tenant_id)
+    now = datetime.now(UTC)
+    await _calls(
+        tenant_id,
+        agent_id,
+        [now - timedelta(days=d, hours=h) for d in (4, 5, 6, 7) for h in (1, 2)],
+    )
+    async with tenant_session(tenant_id) as session:
+        assert await quiet.sweep_tenant(session, tenant_id=tenant_id, now=now) == "quiet"
+        # What `testing.settle_test` writes when the test arrives.
+        await session.execute(
+            text(
+                "UPDATE forwarded_lines SET status = 'working', last_tested_at = :at, "
+                "quiet_since = NULL, quiet_alerted_at = NULL"
+            ),
+            {"at": now},
+        )
+        later = now + timedelta(hours=1)
+        assert await quiet.sweep_tenant(session, tenant_id=tenant_id, now=later) == "steady"
+        still = now + timedelta(days=3, minutes=1)
+        assert await quiet.sweep_tenant(session, tenant_id=tenant_id, now=still) == "quiet"
+    assert alarms == [("raise", str(line_id))] * 2
+
+
 async def test_a_business_that_rarely_gets_calls_is_not_alerted(
     alarms: list[tuple[str, str]],
 ) -> None:
