@@ -744,15 +744,20 @@ async def start_new_account_trial(
 async def restart_for_first_owner(session: AsyncSession, *, tenant_id: UUID) -> TrialState | None:
     """Give an account WE made its whole trial from the moment its owner joins (D-1206): opened
     when we made it, an owner who answered the invitation a week later found it over. None when
-    there is nothing to restart: a sign-up (its maker is its owner), a second owner, a paid
-    account (its trial is our gift, on dates we chose), or a trial a sale or a person ended.
+    there is nothing to restart: a sign-up (its maker is its owner), an account that has or had an
+    owner before this one, invited as one or made one since, a paid account (its trial is our
+    gift, on dates we chose), or a trial a sale or a person ended.
 
     A new row on the same terms, not the old one's dates moved: a test call we placed before the
     owner joined is still settled as free by the trial it was placed in (`trial_covers`)."""
+    # Before the look, so of two owners joining at once the second sees the first.
+    await lock_tenant_trial(session, tenant_id)
     first = await session.scalar(
         text(
             "SELECT o.first_paid_at IS NULL "
             "AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = o.created_by) "
+            "AND (SELECT count(*) FROM memberships m WHERE m.tenant_id = o.id "
+            "     AND m.role = 'owner') = 1 "
             "AND (SELECT count(*) FROM invitations i WHERE i.tenant_id = o.id "
             "     AND i.role = 'owner' AND i.used_at IS NOT NULL) = 1 "
             "FROM organizations o WHERE o.id = :tid"
@@ -761,7 +766,6 @@ async def restart_for_first_owner(session: AsyncSession, *, tenant_id: UUID) -> 
     )
     if not first:
         return None
-    await lock_tenant_trial(session, tenant_id)
     held = await read_trial(session, tenant_id=tenant_id)
     if (
         held is None
