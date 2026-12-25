@@ -92,6 +92,7 @@ import json
 import smtplib
 import ssl
 from collections.abc import Mapping
+from contextvars import ContextVar, Token
 from email.message import EmailMessage
 from email.utils import formataddr, parseaddr
 from types import MappingProxyType
@@ -222,6 +223,22 @@ def _message_id(decoded: Any) -> str | None:
 #: Room left in Resend's 256-character key for the payload digest and its separator.
 _IDEMPOTENCY_SCOPE_MAX: Final = 200
 
+#: The queued job an email is sent from, which a retry of the job shares. An answer lost after the
+#: provider took the email makes the job send it again, and without a key the person gets it twice.
+#: `asyncio.to_thread` carries it to the thread the send runs on.
+_JOB_SCOPE: ContextVar[str | None] = ContextVar("email_job_scope", default=None)
+
+
+def email_job_scope(job_id: str | None) -> Token[str | None]:
+    """Emails sent from here on are this job's. Its id is digested: some name what they are for."""
+    return _JOB_SCOPE.set(
+        f"job/{hashlib.sha256(job_id.encode()).hexdigest()[:32]}" if job_id else None
+    )
+
+
+def end_email_job_scope(token: Token[str | None]) -> None:
+    _JOB_SCOPE.reset(token)
+
 
 def resend_idempotency_key(scope: str, payload: Mapping[str, Any]) -> str:
     """The caller's name for the email plus a digest of what is sent.
@@ -327,8 +344,8 @@ class ResendTransport:
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
-        if idempotency_key:
-            headers["Idempotency-Key"] = resend_idempotency_key(idempotency_key, payload)
+        if scope := idempotency_key or _JOB_SCOPE.get():
+            headers["Idempotency-Key"] = resend_idempotency_key(scope, payload)
         timeout = httpx.Timeout(
             connect=RESEND_CONNECT_TIMEOUT_S,
             write=RESEND_WRITE_TIMEOUT_S,
@@ -759,6 +776,8 @@ __all__ = [
     "ResendTransport",
     "SmtpTransport",
     "Transport",
+    "email_job_scope",
+    "end_email_job_scope",
     "get_transport",
     "resend_idempotency_key",
 ]

@@ -673,3 +673,30 @@ def test_a_keyed_send_carries_an_idempotency_key_and_an_unkeyed_one_does_not(
     assert first == again, "a retry of the same email is the same key"
     assert changed != first, "a changed email is a new key, never Resend's 409"
     assert first.startswith("hot-lead/x") and 1 <= len(first) <= 256
+
+
+async def test_a_job_that_sends_its_email_again_after_a_lost_answer_uses_the_same_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The person got it twice: only two of the emails we send named a key of their own."""
+    import asyncio
+
+    from apps.workers.settings import on_job_end, on_job_start
+
+    calls = _install(monkeypatch, _Response(200, {"id": "x"}))
+    transport = ResendTransport(api_key="re_k", sender="support@whybvoice.com")
+
+    async def run(job_id: str) -> None:
+        ctx: dict[str, Any] = {"job_id": job_id}
+        await on_job_start(ctx)
+        try:
+            await asyncio.to_thread(transport.send, to=RECIPIENT, subject="s", body="b")
+        finally:
+            await on_job_end(ctx)
+
+    for job_id in ("send_payment_notice:1", "send_payment_notice:1", "send_payment_notice:2"):
+        await run(job_id)
+    transport.send(to=RECIPIENT, subject="s", body="b")
+    first, again, other = (call["headers"].get("Idempotency-Key") for call in calls[:3])
+    assert first and first == again != other
+    assert "Idempotency-Key" not in calls[3]["headers"], "outside a job nothing is retried for it"
