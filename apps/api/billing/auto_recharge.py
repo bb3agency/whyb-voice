@@ -1168,7 +1168,12 @@ async def _credit_late_capture(tenant_id: UUID, payment: ProviderPayment, *, ord
     with `settle_charge` and is idempotent on the payment id."""
     from apps.api.billing.payment_events import apply_captured
     from apps.api.billing.payment_objects import route_for
-    from apps.api.billing.payments import SUPPORTED_CURRENCY, CapturedPayment, paise_to_inr
+    from apps.api.billing.payments import (
+        SUPPORTED_CURRENCY,
+        CapturedPayment,
+        paid_at_of,
+        paise_to_inr,
+    )
 
     route = await route_for(order_id)
     await apply_captured(
@@ -1184,6 +1189,7 @@ async def _credit_late_capture(tenant_id: UUID, payment: ProviderPayment, *, ord
             order_id=order_id,
             international=payment.international,
             token_id=payment.token_id,
+            paid_at=paid_at_of(payment.created_at),
         ),
         route=route,
     )
