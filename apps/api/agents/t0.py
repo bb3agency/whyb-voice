@@ -36,6 +36,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.models import is_published
 from apps.api.agents.prompts import insert_prompt_version
 from apps.api.agents.service import publish_agent
@@ -46,6 +47,7 @@ from apps.api.agents.t0_block import (
     intake_lines,
     splice_t0_block,
 )
+from apps.api.agents.write_guard import lock_agent_row
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.tenancy.business_profile import profile_fact_lines
@@ -85,6 +87,7 @@ async def _agent_state(session: AsyncSession, agent_id: UUID) -> _AgentState:
     Under a tenant-scoped session RLS is the isolation, so another tenant's agent is a
     clean 404 rather than a write that lands nowhere.
     """
+    await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(
@@ -188,6 +191,7 @@ async def recompile_t0(
     ):
         if facts_changed and is_published(agent.status):
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+            await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
         log.info("t0_unchanged", extra={"agent_id": str(agent_id)})
         return None
 
@@ -240,6 +244,7 @@ async def recompile_t0(
     if live:
         # Where the agent is: what it knows changed, not its engine (D-1097).
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
 
     # Ids and counts only: the block is the client's own prices, staff names and FAQ
     # answers (hard rule 6).

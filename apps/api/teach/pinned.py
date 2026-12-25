@@ -70,8 +70,20 @@ async def list_pinned(session: AsyncSession) -> list[PinnedFact]:
     return [PinnedFact(id=r[0], question=r[1], answer=r[2]) for r in rows]
 
 
+def _within_section(answer: str) -> str:
+    """`answer` with no line of its own starting with `[`, which every splicer reads as the
+    next section: "[Mon-Fri] 9 to 6" on its second line would cut the facts short on an
+    agent's lines and be left behind in its instructions once the fact was changed."""
+    first, *rest = answer.splitlines() or [""]
+    if not any(line.startswith("[") for line in rest):
+        return answer
+    return "\n".join([first, *(f" {line}" if line.startswith("[") else line for line in rest)])
+
+
 def pairs_of(facts: Sequence[PinnedFact]) -> list[tuple[str, str]]:
-    return [(fact.question or "", fact.answer) for fact in facts]
+    return [
+        (" ".join((fact.question or "").split()), _within_section(fact.answer)) for fact in facts
+    ]
 
 
 def section_chars(pairs: Sequence[tuple[str, str]]) -> int:
@@ -237,7 +249,7 @@ async def pin_pairs(
     have = {(q.casefold(), a.casefold()) for q, a in pinned}
     added = 0
     for question, answer in pairs:
-        key = (question.casefold(), answer.casefold())
+        key = (" ".join(question.split()).casefold(), _within_section(answer).casefold())
         if key in have:
             continue
         if within_room and section_chars([*pinned, (question, answer)]) > MAX_PINNED_CHARS:
@@ -290,10 +302,13 @@ async def recompile_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: U
     and campaigns take the facts they carry from that body (`t0_block.with_knowledge_of`).
     """
     # Local imports: `agents/` imports `teach/` (script saves splice through here).
+    from apps.api.agents.live_apply import retry_refused_holders
     from apps.api.agents.models import is_published
     from apps.api.agents.prompts import insert_prompt_version
     from apps.api.agents.service import publish_agent
+    from apps.api.agents.write_guard import lock_agent_row
 
+    await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(
@@ -336,6 +351,7 @@ async def recompile_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: U
     )
     if is_published(row[0]) and not staged:
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     log.info(
         "pinned_facts_recompiled",
         extra={"agent_id": str(agent_id), "prompt_version": version, "staged": staged},

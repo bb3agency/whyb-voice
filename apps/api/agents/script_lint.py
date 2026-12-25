@@ -37,7 +37,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
 from functools import cache
 from typing import Final, Literal
@@ -1389,6 +1389,18 @@ def collected_label(entry: str) -> str:
     return entry.partition(":")[0].strip()
 
 
+def named_detail(entry: str, labels: Collection[str]) -> str | None:
+    """Which of `labels` (casefolded) a step's `collect` entry names, or None: the longest that
+    fits, since an owner's own label may hold a colon ("Plan: monthly or yearly") and
+    `collected_label` would cut it to a detail nobody notes."""
+    parts = entry.split(":")
+    for size in range(len(parts), 0, -1):
+        label = " ".join(":".join(parts[:size]).split()).casefold()
+        if label in labels:
+            return label
+    return None
+
+
 def unasked_problems(
     script: CallScript, collect: tuple[str, ...], call_back: tuple[str, ...] = ()
 ) -> list[str]:
@@ -1413,9 +1425,10 @@ def unasked_details(
     word forms meet). A label with no English-letter word cannot be compared with English
     instructions and is never reported. The details a call back takes (`call_back`) are asked
     on the call-back path, so a script with a way out to the call back asks them there."""
+    labels = {label.casefold() for label in collect}
     steps = [
         (
-            {collected_label(c).casefold() for c in stage.collect},
+            {named_detail(c, labels) for c in stage.collect},
             _stems(" ".join([stage.name, stage.instruction, *(p.action for p in stage.procedure)])),
         )
         for stage in script.stages
@@ -2836,6 +2849,7 @@ __all__ = [
     "multi_action_line_problems",
     "multi_question_line_problems",
     "name_segment_problem",
+    "named_detail",
     "named_labels",
     "names_caller_action",
     "next_steps",

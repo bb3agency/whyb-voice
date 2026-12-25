@@ -106,6 +106,20 @@ async def assert_agent_writable(
         raise archived_refusal(verb)
 
 
+async def lock_agent_row(session: AsyncSession, agent_id: UUID) -> None:
+    """Lock the agent's row, before a read of it beside the rows it points at (its prompt
+    version, its lead details).
+
+    A statement of its own, because `FOR UPDATE OF a` on that joined read is not enough: when
+    it waits for a save that moved the pointer, Postgres re-reads the agent and not the row
+    joined to it, so the agent comes back with no script and a recompile writes one over the
+    script just saved. A statement started once the lock is held sees both."""
+    await session.execute(
+        text("SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"),
+        {"aid": agent_id},
+    )
+
+
 async def guard_agent_write(request: Request, *, tenant_id: UUID | None) -> None:
     """The hook `core/auth.requires()` calls on every authorised mutating request.
 
@@ -189,4 +203,5 @@ __all__ = [
     "archived_refusal",
     "assert_agent_writable",
     "guard_agent_write",
+    "lock_agent_row",
 ]
