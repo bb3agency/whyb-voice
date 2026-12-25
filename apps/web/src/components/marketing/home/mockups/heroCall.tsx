@@ -1,15 +1,16 @@
 import { CALL_TURNS, type CallTurn } from "./callCards";
 import { HeroWave } from "./heroWave";
+import { StatusPill } from "./kit";
 import { MockStage } from "./stage";
 
 /**
- * The hero's picture: our logo's speech bubble, alive, and one exchange of a Telugu call under
- * it that ends in a saved lead.
+ * The hero's picture: one exchange of a Telugu call on our light. The call's own row is above it
+ * and the lead it leaves is below, all on the same two edges, so it reads as one call.
  *
- * The bubble's light is our own drawing (`public/brand/home/voice.webp`), turning slowly behind
- * the wave. The spoken lines are the founder's (`demoCall.json`). The caller's question is
- * painted at once; the answer and the lead follow (`mk-sim-step`), once. Every end frame is the
- * resting state, so a reduced-motion reader gets the finished picture.
+ * The light (`public/brand/home/light.webp`) turns slowly. It is a square wider than the tile's
+ * diagonal, so no corner shows as it turns. The spoken lines are the founder's (`demoCall.json`).
+ * The caller's question is painted at once; the answer and the lead follow (`mk-sim-step`), once.
+ * Every end frame is the resting state, so a reduced-motion reader gets the finished picture.
  */
 function Said({ turn, className = "" }: { turn: CallTurn; className?: string }) {
   const agent = turn.who === "Agent";
@@ -20,45 +21,47 @@ function Said({ turn, className = "" }: { turn: CallTurn; className?: string }) 
           agent ? "rounded-br-sm bg-brand-soft" : "rounded-bl-sm border border-line bg-surface"
         }`}
       >
-        <span lang="te" className="text-base leading-normal text-ink">
+        <span lang="te" className="text-base leading-normal text-balance text-ink">
           {turn.te}
         </span>
-        <span className="text-sm leading-snug text-ink-muted">{turn.en}</span>
+        <span className="text-sm leading-snug text-pretty text-ink-muted">{turn.en}</span>
       </span>
     </span>
   );
 }
 
+/** What the console shows of the call: its row while it runs, and the lead after. */
+const ROW = "flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3";
+
 export function HeroCall() {
   return (
     <MockStage
       label="Example: a caller asks a coaching centre about a batch and its fees in Telugu. The AI agent answers in Telugu and offers a demo class, and a new lead is saved."
-      className="relative w-full max-sm:overflow-hidden max-sm:rounded-2xl max-sm:p-4 max-sm:pb-5 sm:max-w-sm"
+      className="relative flex w-full flex-col justify-center overflow-hidden rounded-2xl p-4 sm:px-8 sm:py-12"
     >
-      {/* A phone has no room for the bubble and the call, so the light is the whole tile there and
-          the call stands on it. From `sm` it is the bubble again. */}
-      <span className="block overflow-hidden max-sm:absolute max-sm:inset-0 sm:relative sm:mx-auto sm:aspect-square sm:w-60 sm:rounded-[34%] sm:rounded-br-none">
-        <picture>
-          <source media="(max-width: 639px)" srcSet="/brand/home/voice-small.webp" width={400} height={400} />
-          <img
-            src="/brand/home/voice.webp"
-            alt=""
-            width={720}
-            height={720}
-            className="mk-drift absolute max-w-none max-sm:top-1/2 max-sm:left-1/2 max-sm:-mt-[max(75vw,20rem)] max-sm:-ml-[max(75vw,20rem)] max-sm:size-[max(150vw,40rem)] sm:-inset-1/4 sm:size-[150%]"
-          />
-        </picture>
-        <HeroWave className="absolute inset-0 m-auto w-[54%] max-sm:hidden" />
-      </span>
-      <HeroWave className="relative mx-auto my-9 block w-36 sm:hidden" />
-      <span className="relative flex flex-col gap-2 sm:mt-10">
+      <img
+        src="/brand/home/light.webp"
+        alt=""
+        width={560}
+        height={560}
+        className="mk-drift absolute top-1/2 left-1/2 -mt-[max(75vw,20rem)] -ml-[max(75vw,20rem)] size-[max(150vw,40rem)] max-w-none lg:-mt-[31rem] lg:-ml-[31rem] lg:size-[62rem]"
+      />
+      <span className="relative mx-auto flex w-full max-w-[25rem] flex-col gap-2.5">
+        <span className={ROW}>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base leading-6 font-emphasis text-ink">Front desk</span>
+            <span className="block text-sm leading-5 text-ink-muted">On the line</span>
+          </span>
+          <HeroWave className="h-9 w-auto shrink-0 fill-brand" />
+        </span>
         <Said turn={CALL_TURNS[1]!} />
         <Said turn={CALL_TURNS[2]!} className="mk-sim-step mk-d3" />
-        <span className="mk-sim-step mk-d5 mt-1 flex justify-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface py-1.5 pr-4 pl-3 text-sm font-emphasis text-ink">
-            <span className="size-2 rounded-full bg-brand" />
-            New lead saved
+        <span className={`${ROW} mk-sim-step mk-d5`}>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base leading-6 font-emphasis text-ink">New lead saved</span>
+            <span className="block text-sm leading-5 text-ink-muted">EAMCET long-term batch</span>
           </span>
+          <StatusPill status="new" />
         </span>
       </span>
     </MockStage>

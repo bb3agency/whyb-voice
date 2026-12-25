@@ -11,7 +11,7 @@ const TOOLS: readonly { name: string; mark: string }[] = [
   { name: "Zoho CRM", mark: "zoho.ico" },
 ];
 
-/** The sixth, which makes two even rows of three on a phone. A computer's single row holds five. */
+/** The sixth, which makes two even rows of three on a phone. Between a phone and a wide window five fill the row. */
 const SIXTH = { name: "Razorpay", mark: "razorpay.png" };
 
 /** The strip under the hero. These are tools it works with, never customers. */
@@ -28,7 +28,7 @@ export function Connects() {
       </h2>
       <ul className="grid w-full grid-cols-1 gap-y-6 min-[18rem]:grid-cols-3 sm:contents">
         {[...TOOLS, SIXTH].map(({ name, mark }) => (
-          <li key={name} className={`flex min-w-0 items-center wrap-anywhere gap-2.5 text-base font-emphasis text-ink max-sm:flex-col max-sm:px-1 max-sm:text-center max-sm:leading-5 ${name === SIXTH.name ? "sm:hidden" : ""}`}>
+          <li key={name} className={`flex min-w-0 items-center wrap-anywhere gap-2.5 text-base font-emphasis text-ink max-sm:flex-col max-sm:px-1 max-sm:text-center max-sm:leading-5 ${name === SIXTH.name ? "sm:max-xl:hidden" : ""}`}>
             <img
               src={`/brand/services/${mark}`}
               alt=""

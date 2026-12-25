@@ -16,7 +16,7 @@ export function VoiceBubble({ className = "size-14" }: { className?: string }) {
   return (
     <span className={`relative block shrink-0 overflow-hidden rounded-[34%] rounded-br-none ${className}`}>
       <img src="/brand/home/voice-small.webp" alt="" width={400} height={400} className="mk-drift absolute -inset-1/4 size-[150%] max-w-none" />
-      <HeroWave className="absolute inset-0 m-auto w-[56%]" />
+      <HeroWave className="absolute inset-0 m-auto w-[56%] fill-white" />
     </span>
   );
 }

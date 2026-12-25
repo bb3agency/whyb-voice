@@ -37,32 +37,29 @@ export function Screens() {
   return (
     <Section id="leads">
       <Head title="Every call, written down">You get a summary as soon as a call ends.</Head>
-      {/* A phone chooses above the picture and reads one line; a computer has a column each below it. */}
-      <div className="flex flex-col">
-        <ul className="max-lg:-order-1 max-lg:mx-1.5 max-lg:mb-1.5 max-lg:grid max-lg:grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] max-lg:gap-1 max-lg:rounded-[1.75rem] max-lg:border max-lg:border-line max-lg:bg-app max-lg:p-1 sm:max-lg:mx-8 lg:order-1 lg:grid lg:grid-cols-3 lg:gap-x-10 lg:px-8 lg:pt-5 lg:pb-16">
-          {SCREENS.map(({ name, short, words }, i) => {
-            const on = i === chosen;
-            return (
-              <li key={name} className={`lg:border-t-2 lg:pt-3 lg:pb-3 ${on ? "lg:border-action" : "lg:border-line"}`}>
-                <h3 className={NAME}>
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => setChosen(i)}
-                    className={`w-full cursor-pointer rounded-sm text-left transition-colors duration-(--duration-fast) ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 max-lg:min-h-11 max-lg:rounded-full max-lg:border max-lg:text-center max-lg:text-base ${
-                      on ? "text-ink max-lg:border-line max-lg:bg-surface" : "text-ink-muted hover:text-ink max-lg:border-transparent"
-                    }`}
-                  >
-                    <span className="max-lg:hidden">{name}</span>
-                    <span className="lg:hidden">{short}</span>
-                  </button>
-                </h3>
-                <p className={`${WORDS} mt-1 max-lg:hidden`}>{words}</p>
-              </li>
-            );
-          })}
+      {/* The switch stands above the picture. Its one line is under the picture on a phone and
+          beside the switch on a computer; all three share a cell, so nothing moves. */}
+      <div className="grid grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)]">
+        <ul className="mx-1.5 mb-1.5 grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-1 rounded-[1.75rem] border border-line bg-app p-1 sm:mx-8 sm:mb-3 lg:mr-0 lg:mb-4 lg:ml-3 lg:flex">
+          {SCREENS.map(({ name, short }, i) => (
+            <li key={name}>
+              <h3 className={NAME}>
+                <button
+                  type="button"
+                  aria-pressed={i === chosen}
+                  onClick={() => setChosen(i)}
+                  className={`min-h-11 w-full cursor-pointer rounded-full border text-center text-base transition-colors duration-(--duration-fast) ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong lg:px-6 ${
+                    i === chosen ? "border-line bg-surface text-ink" : "border-transparent text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  <span className="max-lg:hidden">{name}</span>
+                  <span className="lg:hidden">{short}</span>
+                </button>
+              </h3>
+            </li>
+          ))}
         </ul>
-        <div className={`${TRAY_EDGE} lg:px-3`}>
+        <div className={`${TRAY_EDGE} lg:col-span-2 lg:row-start-2 lg:px-3 lg:pb-3`}>
           <div className={`${TRAY} relative h-[26rem] sm:h-[24rem] lg:h-[34rem]`}>
             {SCREENS.map(({ name, file, alt }, i) => (
               <picture key={name}>
@@ -81,7 +78,13 @@ export function Screens() {
             ))}
           </div>
         </div>
-        <p className={`${WORDS} px-4 pt-4 pb-10 sm:px-8 lg:hidden`}>{SCREENS[chosen]!.words}</p>
+        <div className="grid px-4 pt-4 pb-10 sm:px-8 lg:mb-4 lg:items-center lg:justify-items-end lg:py-0">
+          {SCREENS.map(({ name, words }, i) => (
+            <p key={name} className={`${WORDS} [grid-area:1/1] ${i === chosen ? "" : "invisible"}`}>
+              {words}
+            </p>
+          ))}
+        </div>
       </div>
     </Section>
   );

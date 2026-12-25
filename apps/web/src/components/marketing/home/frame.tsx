@@ -31,14 +31,14 @@ export const TRAY = "overflow-hidden rounded-2xl border border-line bg-app";
 export const TRAY_EDGE = "px-1.5 sm:px-8";
 export const THUMB_ROW = "max-sm:-mx-[13px] max-sm:px-[19px] max-sm:scroll-px-[19px] sm:max-lg:scroll-px-8";
 
-/** A card of a thumb row: the picture, then its words, on one tray. */
-export const THUMB_CARD = "max-lg:w-[min(20rem,84vw)] max-lg:overflow-hidden max-lg:rounded-2xl max-lg:border max-lg:border-line max-lg:bg-app";
+/** The width of one card in a row moved with a thumb: the next one always shows. */
+export const THUMB_WIDTH = "max-lg:w-[min(20rem,84vw)]";
 
 /**
- * The light of the hero, behind a card's picture on a phone, a different part of it on each card.
- * The small file is the one the phone hero has already fetched.
+ * The light of the hero, behind a card's picture, a different part of it on each card. It is our
+ * voice drawing without its grain, which turns to blotches when a phone enlarges it.
  */
-export const LIGHT = "max-lg:bg-[url(/brand/home/voice-small.webp)] max-lg:bg-[length:190%_auto]";
+export const LIGHT = "bg-[url(/brand/home/light.webp)] bg-[length:190%_auto]";
 const PARTS = ["0% 30%", "55% 100%", "100% 45%", "30% 0%", "100% 100%", "10% 80%", "70% 20%"] as const;
 export const lightPart = (i: number) => ({ backgroundPosition: PARTS[i % PARTS.length] });
 

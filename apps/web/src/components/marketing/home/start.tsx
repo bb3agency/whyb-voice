@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { ScrollRegion } from "@/components/ui";
 
-import { Head, NAME, Section, LIGHT, lightPart, THUMB_CARD, TRAY, WORDS } from "./frame";
+import { Head, NAME, Section, LIGHT, lightPart, THUMB_WIDTH, TRAY, WORDS } from "./frame";
 import { LivePicture, TellPicture, TestPicture } from "./mockups/jobPictures";
 import { MockStage } from "./mockups/stage";
 
@@ -25,13 +25,13 @@ export function Start() {
       <ScrollRegion
         label="The three steps"
         edgeCue={false}
-        className="snap-x snap-mandatory scroll-px-4 pb-1.5 max-sm:-mx-[13px] max-sm:scroll-px-[19px] [scrollbar-width:none] sm:scroll-px-8 lg:pb-16 [&::-webkit-scrollbar]:hidden"
+        className="snap-x snap-mandatory scroll-px-4 pb-1.5 sm:pb-3 max-sm:-mx-[13px] max-sm:scroll-px-[19px] [scrollbar-width:none] sm:scroll-px-8 [&::-webkit-scrollbar]:hidden"
       >
-        <ol className="flex w-max gap-2 px-4 max-sm:px-[19px] sm:px-8 lg:gap-3 lg:grid lg:w-auto lg:grid-cols-3 lg:px-3">
+        <ol className="flex w-max gap-2 px-4 max-sm:px-[19px] sm:px-8 lg:grid lg:w-auto lg:grid-cols-3 lg:px-3">
           {STEPS.map(({ name, words, picture }, i) => (
-            <li key={name} className={`flex shrink-0 snap-start flex-col ${THUMB_CARD} lg:w-auto`}>
-              <MockStage style={lightPart(i + 3)} className={`${TRAY} ${LIGHT} flex items-center min-h-52 justify-center p-4 max-lg:rounded-none max-lg:border-0 lg:px-6`}>{picture}</MockStage>
-              <div className="max-lg:px-4 max-lg:pt-4 max-lg:pb-5 lg:mt-4 lg:px-5">
+            <li key={name} className={`flex shrink-0 snap-start flex-col ${TRAY} ${THUMB_WIDTH}`}>
+              <MockStage style={lightPart(i + 3)} className={`${LIGHT} flex min-h-52 items-center justify-center p-4 lg:min-h-64 lg:px-5`}>{picture}</MockStage>
+              <div className="px-4 pt-4 pb-5 lg:px-5 lg:pb-6">
                 <h3 className={NAME}>
                   {i + 1}. {name}
                 </h3>

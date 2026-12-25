@@ -16,7 +16,7 @@ function Bubble({ who, says }: { who: "Customer" | "Agent"; says: string }) {
   const agent = who === "Agent";
   return (
     <div className={`max-w-[92%] min-w-0 wrap-anywhere rounded-2xl px-4 py-2.5 ${agent ? AGENT_SIDE : CUSTOMER_SIDE}`}>
-      <p className="text-base leading-6 text-ink-muted max-lg:text-[13px] max-lg:leading-5">{who}</p>
+      <p className="text-[13px] leading-5 text-ink-muted">{who}</p>
       <p className="text-base leading-6 text-pretty text-ink">{says}</p>
     </div>
   );
@@ -59,9 +59,8 @@ export function Trades() {
   const [chosen, setChosen] = useState(PICKER_TRADES[0]?.slug);
   return (
     <Section id="trades">
-      <div className="flex flex-col gap-3 px-4 pt-6 pb-4 max-lg:gap-5 max-lg:pt-16 max-lg:pb-5 sm:px-8 lg:flex-row lg:items-center lg:gap-8">
-        {/* A label beside its row on a computer; on a phone it stands alone, so it is a title there. */}
-        <h2 className={`shrink-0 ${TITLE} lg:text-base lg:leading-normal lg:tracking-normal lg:text-ink-muted`}>Made for</h2>
+      <div className="flex flex-col gap-5 px-4 pt-16 pb-5 sm:px-8 sm:pt-20 lg:gap-7 lg:pt-28 lg:pb-7">
+        <h2 className={TITLE}>Made for</h2>
         {/* On a phone, one row moved with a thumb. */}
         <ul className="-mx-4 flex gap-1.5 overflow-x-auto px-4 max-sm:-mx-[29px] max-sm:px-[29px] [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
           {PICKER_TRADES.map(({ slug, label }) => (
@@ -70,7 +69,7 @@ export function Trades() {
                 type="button"
                 aria-pressed={slug === chosen}
                 onClick={() => setChosen(slug)}
-                className={`press inline-flex min-h-9 cursor-pointer items-center whitespace-nowrap rounded-full border px-3.5 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 ${
+                className={`press inline-flex min-h-9 cursor-pointer items-center whitespace-nowrap rounded-full border px-3.5 text-base text-ink lg:px-3 lg:text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:min-h-11 ${
                   slug === chosen ? "border-action bg-brand-soft" : "border-line bg-surface hover:border-ink/40"
                 }`}
               >

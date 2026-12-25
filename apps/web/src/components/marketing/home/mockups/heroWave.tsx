@@ -1,5 +1,5 @@
 /**
- * The wave of our logo, at the size of the hero. Heights are a fixed literal so the server and
+ * The wave of our logo. Heights are a fixed literal so the server and
  * the browser draw the same bars. Bars breathe with `mk-eq`; at rest each stands at its full
  * drawn height, which is what reduced motion shows. Ornament: hidden from assistive technology.
  */
@@ -14,7 +14,7 @@ export function HeroWave({ className = "" }: { className?: string }) {
     <svg
       aria-hidden
       viewBox={`0 0 ${BARS.length * STEP - (STEP - BAR)} ${HEIGHT}`}
-      className={`fill-white ${className}`}
+      className={className}
     >
       {BARS.map((height, i) => (
         <rect

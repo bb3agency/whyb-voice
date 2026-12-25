@@ -10,7 +10,7 @@ import { TryLine } from "./tryLine";
 
 /**
  * The hero: both halves of the product in one line, one sentence, the door with what starting
- * costs, and a call being answered.
+ * costs, and a call being answered on our own light.
  *
  * The visitor is a shop or clinic owner on a phone, so the page shows a call, it does not
  * describe one. From `lg` the words stand in the middle of the left half, level with the call that
@@ -43,7 +43,7 @@ export function Hero({ open, rateCard }: { open: boolean; rateCard: PublicRateCa
         </div>
         <TryLine open={open} rateCard={rateCard} className="mt-4" />
       </div>
-      <div className="flex items-center justify-center border-line px-1.5 pb-1.5 sm:border-t sm:bg-app sm:px-8 sm:py-12 lg:border-t-0">
+      <div className="flex px-1.5 pb-1.5 sm:px-3 sm:pb-3 lg:pt-3 lg:pl-0">
         <HeroCall />
       </div>
     </Section>

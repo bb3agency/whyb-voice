@@ -12,9 +12,10 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   an example call for your kind of business, what it does while it is still talking, the real
   screens, how to start, and what a minute costs (D-1188, D-1192).
 - **The website is easier on a phone.** Links are a thumb tall, small labels are larger, every picture
-  lines up with the text, and the home page fetches less before it can be read. The home page has a
-  layout of its own there: the call fills the first screen, each kind of call is one card to swipe,
-  and the screens change from a switch above them.
+  lines up with the text, and the home page fetches less before it can be read. On the home page
+  each kind of call is one card to swipe.
+- **The home page's pictures stand on our green light, on a phone and a computer.** The first one
+  reads as one call from top to bottom, and a switch above our screens changes them.
 - **New sign-in, sign-up and password pages.** The form stands on plain white under our mark, with
   round buttons and few words. Beside it, our own picture moves and says what an agent does.
 - **The website's pictures are even and speak the right language.** A call in Hindi is written in
