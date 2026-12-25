@@ -97,6 +97,52 @@ _NOTICE_RETRY_AFTER_S: Final = (60.0, 300.0)
 _DIRECTORY: Final = "SELECT id FROM organizations ORDER BY id"
 
 
+#: A number whose hold ended because its client pays again is owed back to its agent until the
+#: platform took it. `detached_at` on that ended hold is the debt: set with the ending (a detach
+#: may have reached the platform without being recorded) and cleared once the number answers.
+_OWE_BACK: Final = (
+    "UPDATE phone_number_holds SET detached_at = COALESCE(detached_at, now()) "
+    "WHERE end_reason = 'resumed' AND ended_at = now() AND number_id = ANY(:ids)"
+)
+_OWED_BACK: Final = (
+    "SELECT DISTINCT n.id, n.provider FROM phone_number_holds h "
+    "JOIN phone_numbers n ON n.id = h.number_id "
+    "WHERE h.end_reason = 'resumed' AND h.detached_at IS NOT NULL AND n.released_at IS NULL "
+    "AND NOT EXISTS (SELECT 1 FROM phone_number_holds o "
+    "WHERE o.number_id = n.id AND o.ended_at IS NULL)"
+)
+_GIVEN_BACK: Final = (
+    "UPDATE phone_number_holds SET detached_at = NULL, updated_at = now() "
+    "WHERE number_id = :nid AND end_reason = 'resumed' AND detached_at IS NOT NULL"
+)
+
+
+async def _give_back(tenant_id: UUID, tally: Counter[str]) -> int:
+    """Put each number owed back on its agent. Returns how many could not be: the debt stays, so
+    the next pass tries again."""
+    async with tenant_session(tenant_id) as session:
+        owed = (await session.execute(text(_OWED_BACK))).all()
+    failed = 0
+    for number_id, provider in owed:
+        try:
+            async with tenant_session(tenant_id) as session:
+                if (
+                    number_holder_in_reach(provider)
+                    and (await route_number(session, number_id=number_id)).failed
+                ):
+                    failed += 1
+                    continue
+                await session.execute(text(_GIVEN_BACK), {"nid": number_id})
+            tally["resumed"] += 1
+        except Exception as exc:
+            failed += 1
+            log.error(
+                "number_hold_reattach_failed",
+                extra={"number_id": str(number_id), "error": exc.__class__.__name__},
+            )
+    return failed
+
+
 async def _route(session: AsyncSession, hold: OpenHold) -> bool:
     """Make the platform agree with our record of who answers this number, which while it is
     held is nobody. True when it does."""
@@ -165,24 +211,12 @@ async def settle_tenant(tenant_id: UUID) -> tuple[Counter[str], int]:
         reason = await stopped_reason(session, tenant_id=tenant_id, now=now)
         if reason is not None:
             tally["held"] += len(await place_holds(session, tenant_id=tenant_id, reason=reason))
-            resumed: list[UUID] = []
-        else:
-            resumed = await resume_holds(session)
+        elif resumed := await resume_holds(session):
+            await session.execute(text(_OWE_BACK), {"ids": resumed})
         tally["closed_elsewhere"] += await close_holds_of_released_numbers(session)
         holds = await open_holds(session)
         erased = (await read_closure(session, tenant_id=tenant_id)).is_erased
-    failed = 0
-    for number_id in resumed:
-        try:
-            async with tenant_session(tenant_id) as session:
-                await route_number(session, number_id=number_id)
-            tally["resumed"] += 1
-        except Exception as exc:
-            # The hold has ended either way; the error line is what an operator acts on.
-            log.error(
-                "number_hold_reattach_failed",
-                extra={"number_id": str(number_id), "error": exc.__class__.__name__},
-            )
+    failed = await _give_back(tenant_id, tally)
     for hold in holds:
         try:
             await _settle_hold(tenant_id, hold, now, tally)
@@ -226,7 +260,8 @@ def _alarm_unsettled(failed: int, attempt: int, *, tenant_id: UUID | None = None
         "number_hold_unsettled",
         detail=(
             f"{failed} held phone number(s) could not be settled after {attempt} attempt(s): "
-            "a release date not set, a number not detached, or a release that failed. A held "
+            "a release date not set, a number not detached or not given back to its agent, or "
+            "a release that failed. A held "
             "number not released before its monthly renewal is charged to us for a client "
             "who is paying nothing. The hourly sweep tries again."
         ),
