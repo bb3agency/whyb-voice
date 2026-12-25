@@ -12,9 +12,11 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import httpx
 import jwt
 import pytest
 import pytest_asyncio
+from apps.api.actions import oauth
 from apps.api.authn import google, registration
 from apps.api.authn.service import has_password
 from apps.api.authn.sessions import verify_session
@@ -750,3 +752,25 @@ async def test_a_stale_invitation_is_refused_before_google_opens_an_account(
     assert done.status_code == 422, done.text
     assert done.json()["type"].endswith("/invitation_invalid")
     assert await resolve_by_email("client", stranger) is None
+
+
+async def test_google_refusing_our_own_app_tells_us_and_offers_the_password(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every sign-in with Google fails until its secret is mended; the person can still use
+    their password, and somebody here must know."""
+    raised: list[tuple[str, str | None]] = []
+    monkeypatch.setattr(
+        oauth, "alert", lambda _stage, code, *, detail, episode: raised.append((code, episode))
+    )
+
+    def refuses(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, json={"error": "invalid_client"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(refuses)) as http:
+        with pytest.raises(ProblemError) as caught:
+            await google._exchange("code", "nonce", http)
+
+    assert caught.value.code == "google_sign_in_unavailable"
+    assert "password" in (caught.value.remediation or "")
+    assert raised == [("oauth_app_refused", "Google")]

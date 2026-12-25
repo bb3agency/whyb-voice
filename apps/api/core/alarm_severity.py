@@ -574,6 +574,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "service_not_answering": "page",
     # A message that did not prove its sender: the balances are read on schedule all the same.
     "service_webhook_rejected": "attention",
+    # Google, Zoho or HubSpot does not know our own app: every client's connection stops at once.
+    "oauth_app_refused": "page",
     "service_webhook_not_configured": "attention",
     "service_hook_deferred": "attention",
     # An operator asked for these words and the card says when they do not come.

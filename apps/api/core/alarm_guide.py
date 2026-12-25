@@ -60,6 +60,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Every client: calls, agent publishes and call reconciliation can all fail until it "
         "recovers.",
     ),
+    "oauth_app_refused": _s(
+        "Google, Zoho or HubSpot does not accept our own app",
+        "Every client connected to it: calendar bookings, sheets and CRM updates wait, and "
+        "nobody can connect it. For Google, signing in with Google stops too.",
+    ),
     "engine_dial_hold": _s(
         "Outbound calls are held: the voice platform is not answering",
         "Every client: no campaign, call-back or new-lead call is placed until it answers "

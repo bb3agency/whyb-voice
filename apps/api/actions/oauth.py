@@ -64,6 +64,7 @@ from uuid import UUID
 import jwt
 
 from apps.api.actions.schema import PreparedRequest
+from apps.api.core.alerting import alert
 from apps.api.core.console_links import client_console_redirect
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -484,28 +485,70 @@ def refresh_request(
     )
 
 
-RefreshOutcome = Literal["ok", "busy", "refused"]
+RefreshOutcome = Literal["ok", "busy", "refused", "our_app"]
+
+#: The `error` values that say the provider does not know US: our app's own id or secret is wrong,
+#: replaced or switched off (RFC 6749 §5.2). No client can mend that by connecting again.
+_OUR_APP_REFUSED: Final = frozenset({"invalid_client", "unauthorized_client"})
 
 #: The `error` values of a 200 token answer that mean the grant itself is gone: the
 #: RFC 6749 §5.2 codes, and Zoho's `invalid_code` for a revoked or unknown refresh token.
-_GRANT_GONE: Final = frozenset(
-    {"invalid_code", "invalid_grant", "invalid_client", "unauthorized_client", "invalid_token"}
-)
+_GRANT_GONE: Final = frozenset({"invalid_code", "invalid_grant", "invalid_token"})
+
+
+def _error(body: object) -> str:
+    return str(body.get("error") or "").strip().lower() if isinstance(body, dict) else ""
+
+
+def our_app_refused(body: object) -> bool:
+    return _error(body) in _OUR_APP_REFUSED
+
+
+def tell_us_our_app_is_refused(kind: OAuthKind | Literal["google_sign_in"]) -> None:
+    """One alarm for each provider, however many clients meet it: Calendar, Sheets and Google
+    sign-in all run on our one Google app."""
+    provider = {"zoho_crm": "Zoho", "hubspot": "HubSpot"}.get(kind, "Google")
+    alert(
+        "CORE_LOGIC",
+        "oauth_app_refused",
+        detail=(
+            f"{provider} does not accept our own app's id and secret, so nobody can connect it and "
+            "no connected account works. Save the ones it shows for our app now in Platform "
+            "configuration. Clients have nothing to do and need not connect again."
+        ),
+        episode=provider,
+    )
+
+
+def our_app_refused_problem(kind: OAuthKind) -> ProblemError:
+    """What an owner who is connecting an account reads, once we have been told. Not a
+    `dependency`: that kind raises an alarm of its own, and this one is raised already."""
+    tell_us_our_app_is_refused(kind)
+    return ProblemError(
+        kind="business_rule",
+        code="oauth_app_refused",
+        title=f"Connecting {label(kind)} is not working at the moment",
+        detail="The fault is on our side and we have been told. Nothing of yours was changed.",
+        remediation="There is nothing for you to fix. Try again later today.",
+    )
 
 
 def refresh_outcome(status_code: int, body: object) -> RefreshOutcome:
     """What a token endpoint's answer says about the connection.
 
-    `busy` (429, 5xx, or a 200 whose `error` is not one that ends the grant, which is how
+    `our_app` is a fault of ours, with every client's connection intact. `busy` (429, 5xx, or a
+    200 whose `error` is not one that ends the grant, which is how
     Zoho is reported to answer a refresh over its rate) is retried and never sends the
     client to reconnect; `refused` is the grant gone, and the client must reconnect."""
     if status_code == 429 or status_code >= 500:
         return "busy"
+    if our_app_refused(body):
+        return "our_app"
     if status_code != 200 or not isinstance(body, dict):
         return "refused"
     if body.get("access_token"):
         return "ok"
-    error = str(body.get("error") or "").strip().lower()
+    error = _error(body)
     return "busy" if error and error not in _GRANT_GONE else "refused"
 
 
@@ -593,6 +636,8 @@ __all__ = [
     "mint_purpose_state",
     "mint_state",
     "missing_google_scopes",
+    "our_app_refused",
+    "our_app_refused_problem",
     "refresh_outcome",
     "refresh_request",
     "require_configured",
@@ -600,6 +645,7 @@ __all__ = [
     "spend_purpose_state",
     "spend_state",
     "state_refused",
+    "tell_us_our_app_is_refused",
     "unavailable",
     "verify_purpose_state",
     "verify_state",
