@@ -583,11 +583,9 @@ async def dispatch_blockers(
     with nothing having re-read the paperwork.
     """
     facts = await _campaign_facts(session, campaign_id)
-    # The agreements, for the reason everything else in this list is re-asked: a MATERIAL
-    # new version of the Terms or the DPA falls due while a campaign is mid-flight, and a
-    # campaign that keeps dialling to the end of its list under a superseded agreement is
-    # the same failure as one dialling on a lapsed registration.
-    unaccepted = await agreements_blocker(session, tenant_id=tenant_id)
+    # Only for an account that never accepted: a new version published while a campaign runs does
+    # not stop it (D-1207).
+    unaccepted = await agreements_blocker(session, tenant_id=tenant_id, campaign_id=campaign_id)
     # The national DND scrub is the one rule here with a deadline we can predict to the
     # second: a provider's scrub is valid only to 23:59:59 IST of the day it was run, so
     # a campaign that launched on a valid scrub is dialling an unscrubbed list by
@@ -837,7 +835,9 @@ async def not_calling_reasons(
         found.append(LaunchBlocker(*regulated))
     found.extend(
         LaunchBlocker(*b)
-        for b in await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
+        for b in await account_dial_blockers(
+            session, tenant_id=tenant_id, trial_call=False, running_campaign_id=campaign_id
+        )
     )
     refused_agent = dial_refusal_for_agent_status(agent_status)
     if refused_agent is not None:
@@ -1547,8 +1547,8 @@ async def account_outbound_blockers(
     # what makes us their processor for those callers' personal data, and the AUP is the
     # document the rest of this gate enforces against them. Asked here AND in
     # `dispatch_blockers` AND in `check_dispatch`, under one rule name from one
-    # implementation (`legal.service.agreements_blocker`), for the reason the entity
-    # blockers give: a re-acceptance can fall due while a campaign RUNS.
+    # implementation (`legal.service.agreements_blocker`), which lets a campaign that is
+    # already running finish when only a new version is waiting to be accepted (D-1207).
     unaccepted = await agreements_blocker(session, tenant_id=tenant_id)
     if unaccepted is not None:
         found.append(unaccepted)

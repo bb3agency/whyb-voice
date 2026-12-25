@@ -1346,6 +1346,7 @@ async def _dispatch_for_campaign(
                 halt_read_by_caller=True,
                 campaign_id=campaign_id if via is not None else None,
                 number_id=number_id,
+                running_campaign_id=campaign_id,
             )
             if not decision.allowed:
                 await _refuse_contact(
