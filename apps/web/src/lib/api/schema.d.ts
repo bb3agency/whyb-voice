@@ -12984,7 +12984,7 @@ export interface paths {
         put?: never;
         /**
          * Resume a paused endpoint and send what it missed, oldest first
-         * @description An endpoint whose every delivery failed for three days is paused, not deactivated: what it would have been sent is kept (`status: held`). Resume sends every held delivery and every delivery that failed since the failures began, oldest first, each under its own envelope `id`. Idempotent: an endpoint that is not paused answers `resumed: false`. 422 `endpoint_inactive` for a deactivated endpoint.
+         * @description An endpoint whose every delivery failed for three days, or whose API key's maker left the team, is paused, not deactivated: what it would have been sent is kept (`status: held`). Resume sends every held delivery and every delivery that failed since the failures began, oldest first, each under its own envelope `id`. Idempotent: an endpoint that is not paused answers `resumed: false`. 422 `endpoint_inactive` for a deactivated endpoint.
          */
         post: operations["resume_endpoint_v1_integrations_endpoints__endpoint_id__resume_post"];
         delete?: never;
@@ -29517,6 +29517,8 @@ export interface components {
             managed_by_api_key: boolean;
             /** Name */
             name?: string | null;
+            /** Pause Reason */
+            pause_reason?: "key_maker_left" | null;
             /** Paused At */
             paused_at?: string | null;
             /** Previous Secret Expires At */
@@ -36149,6 +36151,8 @@ export interface components {
             name?: string | null;
             /** Role */
             role: string;
+            /** Takes Calls As */
+            takes_calls_as: string | null;
         };
         /**
          * MemberOut
@@ -36182,11 +36186,15 @@ export interface components {
             leads_still_assigned: number;
             /** Previous Role */
             previous_role: string;
+            /** Takes Calls As */
+            takes_calls_as: string | null;
             /**
              * User Id
              * Format: uuid
              */
             user_id: string;
+            /** Webhooks Stopped */
+            webhooks_stopped: number;
         };
         /** MemberRoleIn */
         MemberRoleIn: {
@@ -45579,11 +45587,15 @@ export interface components {
             leads_still_assigned: number;
             /** Previous Role */
             previous_role: string;
+            /** Takes Calls As */
+            takes_calls_as: string | null;
             /**
              * User Id
              * Format: uuid
              */
             user_id: string;
+            /** Webhooks Stopped */
+            webhooks_stopped: number;
         };
         /** TeamMemberRoleIn */
         TeamMemberRoleIn: {

@@ -881,6 +881,8 @@ outbound_webhooks(id, tenant_id, kind ENUM[webhook,google_sheets], url TEXT,
                                             -- rotation replaced, still signing until then
   every_call BOOL DEFAULT true,             -- false (D-1178): only the campaigns and lines
                                             -- that chose it, in `job_destinations`
+  paused_at, failing_since TIMESTAMPTZ NULL, -- held, not sent, until Resume (D-1049)
+  pause_reason NULL IN (key_maker_left),    -- NULL = three days of failures; read while paused
   mapping JSONB, active BOOL)               -- us → client's tools (D-23); table ships in M1,
                                             -- delivery starts M2; HMAC-signed, our envelope;
                                             -- deliveries logged in webhook_deliveries(direction=out)

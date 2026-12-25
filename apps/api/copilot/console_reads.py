@@ -870,6 +870,9 @@ async def _integrations_status(
                 if not e.active
                 else "on"
                 if e.paused_at is None
+                else "PAUSED because the person whose program set it up left the team; what it "
+                "missed is kept, and an owner presses Resume on the Integrations screen"
+                if e.pause_reason == "key_maker_left"
                 else "PAUSED after days of failed sends; what it missed is kept, and the person "
                 "presses Resume on the Integrations screen"
             )

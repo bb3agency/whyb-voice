@@ -334,6 +334,9 @@ class MemberContactOut(BaseModel):
     role: str
     #: When they joined THIS account (the membership row), not when the person signed up.
     joined_at: datetime
+    #: The name their phone is under on the list of people callers are handed to, if it is
+    #: there, so removing them can say so first. Never the number.
+    takes_calls_as: str | None
 
 
 @router.get(
@@ -359,7 +362,8 @@ async def list_team_members(
     rows = (
         await session.execute(
             text(
-                "SELECT m.user_id, u.name, u.email, m.role, m.created_at FROM memberships m "
+                "SELECT m.user_id, u.name, u.email, m.role, m.created_at, "
+                f"{members_service.TAKES_CALLS_AS_SQL} FROM memberships m "
                 "JOIN users u ON u.id = m.user_id "
                 "WHERE u.deactivated_at IS NULL "
                 "ORDER BY u.name NULLS LAST, m.created_at LIMIT :limit"
@@ -368,7 +372,14 @@ async def list_team_members(
         )
     ).all()
     return [
-        MemberContactOut(id=row[0], name=row[1], email=row[2], role=row[3], joined_at=row[4])
+        MemberContactOut(
+            id=row[0],
+            name=row[1],
+            email=row[2],
+            role=row[3],
+            joined_at=row[4],
+            takes_calls_as=row[5],
+        )
         for row in rows
     ]
 
@@ -413,6 +424,12 @@ class MemberRemovedOut(BaseModel):
     leads_still_assigned: int
     #: Their emails and numbers that were told about callers ("Tell my team") and are not now.
     alerts_stopped: int
+    #: Destinations their programs had set up with their API keys: paused, and sent nothing,
+    #: until an owner presses Resume on Integrations.
+    webhooks_stopped: int
+    #: The name their phone is under on the business's list of people callers are handed to, if
+    #: it is there. It STAYS there: taking it off could leave callers with nobody to talk to.
+    takes_calls_as: str | None
 
 
 class InvitationIn(BaseModel):

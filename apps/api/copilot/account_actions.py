@@ -822,7 +822,9 @@ async def _plan_member_remove(
         summary=(
             f"{name} loses access to this account at once, and invitations they sent that "
             "nobody has used stop working. Alerts about callers to their own email or WhatsApp "
-            "number stop too. Leads they own keep their name."
+            "number stop too, and so does what we send to programs they set up. If their phone "
+            "is on the list of people who take calls, it stays there. Leads they own keep their "
+            "name."
         ),
         current=held,
         proposed="Removed",
@@ -843,6 +845,16 @@ async def _execute_member_remove(
     detail = "They are removed."
     if done.alerts_stopped:
         detail += " Alerts about callers no longer go to them."
+    if done.webhooks_stopped:
+        detail += (
+            " Sending to what their programs set up is paused; an owner can resume it on "
+            "Integrations."
+        )
+    if done.takes_calls_as is not None:
+        detail += (
+            f" Their phone is still on the list of people who take calls, as "
+            f"{done.takes_calls_as}. An owner takes it off on Business profile."
+        )
     if done.leads_still_assigned:
         detail += f" {done.leads_still_assigned} lead(s) still name them; reassign them on Leads."
     return Executed(

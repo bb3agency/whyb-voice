@@ -30556,6 +30556,18 @@
             ],
             "title": "Name"
           },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "const": "key_maker_left",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason"
+          },
           "paused_at": {
             "anyOf": [
               {
@@ -49498,13 +49510,25 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "takes_calls_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Calls As"
           }
         },
         "required": [
           "id",
           "email",
           "role",
-          "joined_at"
+          "joined_at",
+          "takes_calls_as"
         ],
         "title": "MemberContactOut",
         "type": "object"
@@ -49556,17 +49580,34 @@
             "title": "Previous Role",
             "type": "string"
           },
+          "takes_calls_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Calls As"
+          },
           "user_id": {
             "format": "uuid",
             "title": "User Id",
             "type": "string"
+          },
+          "webhooks_stopped": {
+            "title": "Webhooks Stopped",
+            "type": "integer"
           }
         },
         "required": [
           "user_id",
           "previous_role",
           "leads_still_assigned",
-          "alerts_stopped"
+          "alerts_stopped",
+          "webhooks_stopped",
+          "takes_calls_as"
         ],
         "title": "MemberRemovedOut",
         "type": "object"
@@ -76000,17 +76041,34 @@
             "title": "Previous Role",
             "type": "string"
           },
+          "takes_calls_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Calls As"
+          },
           "user_id": {
             "format": "uuid",
             "title": "User Id",
             "type": "string"
+          },
+          "webhooks_stopped": {
+            "title": "Webhooks Stopped",
+            "type": "integer"
           }
         },
         "required": [
           "user_id",
           "previous_role",
           "leads_still_assigned",
-          "alerts_stopped"
+          "alerts_stopped",
+          "webhooks_stopped",
+          "takes_calls_as"
         ],
         "title": "TeamMemberRemovedOut",
         "type": "object"
@@ -124746,7 +124804,7 @@
     },
     "/v1/integrations/endpoints/{endpoint_id}/resume": {
       "post": {
-        "description": "An endpoint whose every delivery failed for three days is paused, not deactivated: what it would have been sent is kept (`status: held`). Resume sends every held delivery and every delivery that failed since the failures began, oldest first, each under its own envelope `id`. Idempotent: an endpoint that is not paused answers `resumed: false`. 422 `endpoint_inactive` for a deactivated endpoint.",
+        "description": "An endpoint whose every delivery failed for three days, or whose API key's maker left the team, is paused, not deactivated: what it would have been sent is kept (`status: held`). Resume sends every held delivery and every delivery that failed since the failures began, oldest first, each under its own envelope `id`. Idempotent: an endpoint that is not paused answers `resumed: false`. 422 `endpoint_inactive` for a deactivated endpoint.",
         "operationId": "resume_endpoint_v1_integrations_endpoints__endpoint_id__resume_post",
         "parameters": [
           {

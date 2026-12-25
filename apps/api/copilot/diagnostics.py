@@ -850,8 +850,13 @@ async def diagnose_delivery(
             return problem(
                 "connected",
                 label,
-                f"Sending to {where} is paused because every send failed for days. What it "
-                "missed is kept.",
+                f"Sending to {where} is paused because "
+                + (
+                    "the person whose program set it up left the team."
+                    if any(e.pause_reason == "key_maker_left" for e in live)
+                    else "every send failed for days."
+                )
+                + " What it missed is kept.",
                 *[f"endpoint_id {e.id}" for e in live],
                 fix=screen_fix("Resume it", "Integrations"),
             )

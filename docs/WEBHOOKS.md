@@ -310,6 +310,10 @@ Four rules that matter:
   sends every held delivery, and every delivery that failed since `failing_since`, oldest
   first, each under its own envelope `id`; it answers `{"resumed", "replayed"}` and is
   idempotent. Test deliveries never count toward a pause.
+- **Paused when the person whose API key made it leaves the team.** Removing somebody from the
+  account revokes their keys, and pauses every endpoint a program of theirs added through
+  `/api/v1/webhooks` with any of them (`pause_reason: "key_maker_left"`). Nothing is sent to it,
+  what waits is kept as `held`, and an owner's Resume, above, starts it again.
 - **Test delivery.** `POST /v1/integrations/endpoints/{id}/test` with an optional
   `{"event": "lead.created"}` (default: the endpoint's first subscription) answers `202`
   with a `delivery_id` and sends one signed delivery in that event's `data` shape with
