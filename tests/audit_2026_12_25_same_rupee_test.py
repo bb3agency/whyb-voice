@@ -13,18 +13,153 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
-from apps.api.billing.service import get_balance, record_entry
+from apps.api.billing import credit_routes
+from apps.api.billing.credit_routes import AdjustmentIn, credit_adjustment_confirmation
+from apps.api.billing.disputes import DisputeFacts, apply_dispute_event
+from apps.api.billing.payments import (
+    CapturedPayment,
+    RefundEvent,
+    credit_captured_payment,
+    credit_refund,
+    hold_dashboard_refund,
+)
+from apps.api.billing.service import find_topup, get_balance, record_entry
+from apps.api.core.errors import ProblemError
+from apps.api.core.stepup import StepUp
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
 from tests.money_walk_test import _tenant
+from tests.payment_operations_test import _admin, _request
 
 pytestmark = [pytest.mark.rls]
+
+
+async def _pay(tenant_id: UUID, amount: str) -> str:
+    payment_id = f"pay_{uuid4().hex[:14]}"
+    async with tenant_session(tenant_id) as session:
+        await credit_captured_payment(
+            session,
+            payment=CapturedPayment(
+                payment_id=payment_id,
+                tenant_id=tenant_id,
+                amount_inr=Decimal(amount),
+                currency="INR",
+            ),
+        )
+    return payment_id
 
 
 async def _balance(tenant_id: UUID) -> Decimal:
     async with tenant_session(tenant_id) as session:
         return (await get_balance(session, tenant_id=tenant_id)).amount_inr
+
+
+# --- money the bank or the client takes back ---------------------------------------------------
+
+
+async def _dispute(tenant_id: UUID, payment_id: str, dispute_id: str, status: str) -> None:
+    async with tenant_session(tenant_id) as session:
+        await apply_dispute_event(
+            session,
+            tenant_id=tenant_id,
+            event=f"payment.dispute.{status}",
+            dispute=DisputeFacts(
+                dispute_id=dispute_id,
+                payment_id=payment_id,
+                amount_inr=Decimal("400.00"),
+                status=status,
+                phase="chargeback",
+                reason_code=None,
+                respond_by=None,
+            ),
+        )
+
+
+async def _take_back(tenant_id: UUID, entry_id: UUID, amount: str) -> Decimal:
+    out = await credit_routes.record_adjustment(
+        tenant_id=tenant_id,
+        payload=AdjustmentIn(
+            corrects_entry_id=entry_id, amount_inr=Decimal(amount), reason="recorded by mistake"
+        ),
+        request=_request(),
+        principal=_admin(),
+        step_up=StepUp(present=False, verified_at=None),
+        x_confirm_action=credit_adjustment_confirmation(entry_id),
+    )
+    return out.balance_inr
+
+
+def _refund(tenant_id: UUID, payment_id: str, amount: str) -> RefundEvent:
+    return RefundEvent(
+        refund_id=f"rfnd_{uuid4().hex[:12]}",
+        payment_id=payment_id,
+        tenant_id=tenant_id,
+        amount_inr=Decimal(amount),
+        currency="INR",
+    )
+
+
+async def _topup_entry(tenant_id: UUID, payment_id: str) -> UUID:
+    async with tenant_session(tenant_id) as session:
+        entry = await find_topup(session, tenant_id=tenant_id, ref=payment_id)
+    assert entry is not None
+    return entry.entry_id
+
+
+async def test_a_refunded_payment_cannot_be_taken_back_a_second_time() -> None:
+    """₹600 of ₹1,000 went back to the client's card; by hand only the other ₹400 can go."""
+    tenant_id, _agent = await _tenant()
+    await _pay(tenant_id, "5000.00")
+    payment_id = await _pay(tenant_id, "1000.00")
+    entry_id = await _topup_entry(tenant_id, payment_id)
+    async with tenant_session(tenant_id) as session:
+        await credit_refund(session, refund=_refund(tenant_id, payment_id, "600.00"))
+
+    with pytest.raises(ProblemError) as refused:
+        await _take_back(tenant_id, entry_id, "1000.00")
+    assert refused.value.code == "adjustment_exceeds_entry"
+    assert "400.00" in str(refused.value.detail)
+    assert await _balance(tenant_id) == Decimal("5400.00")
+    assert await _take_back(tenant_id, entry_id, "400.00") == Decimal("5000.00")
+
+
+@pytest.mark.parametrize("by", ["refund", "dispute"])
+async def test_a_payment_already_set_aside_cannot_be_taken_back(by: str) -> None:
+    tenant_id, _agent = await _tenant()
+    await _pay(tenant_id, "5000.00")
+    payment_id = await _pay(tenant_id, "400.00")
+    entry_id = await _topup_entry(tenant_id, payment_id)
+    dispute_id = f"disp_{uuid4().hex[:12]}"
+    if by == "dispute":
+        await _dispute(tenant_id, payment_id, dispute_id, "open")
+    else:
+        async with tenant_session(tenant_id) as session:
+            await hold_dashboard_refund(
+                session,
+                refund=_refund(tenant_id, payment_id, "400.00"),
+                paid_entry_id=entry_id,
+            )
+    with pytest.raises(ProblemError) as refused:
+        await _take_back(tenant_id, entry_id, "400.00")
+    assert refused.value.code == "adjustment_exceeds_entry"
+    assert await _balance(tenant_id) == Decimal("5000.00")
+    if by == "dispute":
+        # The bank gave it back, so the payment can be corrected like any other again.
+        await _dispute(tenant_id, payment_id, dispute_id, "won")
+        assert await _take_back(tenant_id, entry_id, "400.00") == Decimal("5000.00")
+
+
+async def test_the_credits_page_offers_only_what_can_still_be_taken_back() -> None:
+    tenant_id, _agent = await _tenant()
+    payment_id = await _pay(tenant_id, "1000.00")
+    async with tenant_session(tenant_id) as session:
+        await credit_refund(session, refund=_refund(tenant_id, payment_id, "600.00"))
+    page = await credit_routes.read_credits(
+        tenant_id=tenant_id, principal=_admin(), request=_request(), limit=50
+    )
+    topup = next(entry for entry in page.entries if entry.reason == "topup")
+    assert topup.reversible_inr == Decimal("400.00")
 
 
 # --- the ledger itself ------------------------------------------------------------------------

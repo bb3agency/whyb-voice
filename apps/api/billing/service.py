@@ -840,6 +840,9 @@ class CorrectableEntry:
     reversed_inr: Decimal
     #: The entry's `meta.kind`, which says what an `adjustment` row is.
     kind: str | None = None
+    #: For a payment's entry, what of the payment is still ours to take back
+    #: (`payments_left_inr`); None for any other entry.
+    payment_left_inr: Decimal | None = None
 
     @property
     def settles_itself(self) -> bool:
@@ -873,7 +876,10 @@ class CorrectableEntry:
         """
         if self.settles_itself:
             return Decimal("0")
-        return max(Decimal("0"), abs(self.delta) - self.reversed_inr)
+        left = abs(self.delta) - self.reversed_inr
+        if self.payment_left_inr is not None:
+            left = min(left, self.payment_left_inr)
+        return max(Decimal("0"), left)
 
     def compensating_delta(self, amount_inr: Decimal) -> Decimal:
         """The signed delta that takes `amount_inr` of this entry back.
@@ -916,6 +922,51 @@ async def reversed_amounts(
     return {UUID(str(row[0])): Decimal(str(row[1])) for row in rows}
 
 
+async def payments_left_inr(
+    session: AsyncSession, *, tenant_id: UUID, payment_refs: Sequence[str]
+) -> dict[str, Decimal]:
+    """What of each payment an operator can still take back by hand: what it credited, less what
+    was refunded or charged back or is set aside for either, less what corrections of its entries
+    took. Without the middle term a refunded payment could be taken back a second time, out of the
+    client's other credit.
+
+    `lock_tenant_credits` must be held when a write depends on it."""
+    if not payment_refs:
+        return {}
+    binds = {"tid": tenant_id, "refs": list(payment_refs)}
+    entries = (
+        await session.execute(
+            text(
+                f"SELECT {PAYMENT_REF_SQL}, id, delta FROM credit_ledger "
+                "WHERE tenant_id = :tid AND reason = 'topup' "
+                f"AND {PAYMENT_REF_SQL} = ANY(CAST(:refs AS text[]))"
+            ),
+            binds,
+        )
+    ).all()
+    returned = (
+        await session.execute(
+            text(
+                "SELECT meta->>'payment_ref', -SUM(delta) FROM credit_ledger "
+                "WHERE tenant_id = :tid AND reason IN ('refund', 'adjustment') "
+                "AND meta->>'payment_ref' = ANY(CAST(:refs AS text[])) GROUP BY 1"
+            ),
+            binds,
+        )
+    ).all()
+    corrected = await reversed_amounts(
+        session, tenant_id=tenant_id, entry_ids=[UUID(str(entry[1])) for entry in entries]
+    )
+    left: dict[str, Decimal] = {}
+    for ref, entry_id, delta in entries:
+        still = Decimal(str(delta)) - corrected.get(UUID(str(entry_id)), Decimal("0"))
+        left[str(ref)] = left.get(str(ref), Decimal("0")) + still
+    for ref, amount in returned:
+        if str(ref) in left:
+            left[str(ref)] -= Decimal(str(amount))
+    return left
+
+
 async def read_correctable_entry(
     session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
 ) -> CorrectableEntry | None:
@@ -940,12 +991,17 @@ async def read_correctable_entry(
     if row is None:
         return None
     already = await reversed_amounts(session, tenant_id=tenant_id, entry_ids=[entry_id])
+    payment_ref = None if row[4] is None else str(row[4])
+    left = await payments_left_inr(
+        session, tenant_id=tenant_id, payment_refs=[payment_ref] if payment_ref else []
+    )
     return CorrectableEntry(
         entry_id=UUID(str(row[0])),
         delta=Decimal(str(row[1])),
         reason=str(row[2]),
         reversed_inr=already.get(entry_id, Decimal("0")),
         kind=None if row[3] is None else str(row[3]),
+        payment_left_inr=left.get(payment_ref) if payment_ref else None,
     )
 
 
@@ -4399,6 +4455,7 @@ __all__ = [
     "margin_pct",
     "month_charges_inr",
     "overage_rungs",
+    "payments_left_inr",
     "plan_tier_of",
     "platform_low_balance_line",
     "prepaid_call_statement_lines",
