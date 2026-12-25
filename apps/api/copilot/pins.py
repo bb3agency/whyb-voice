@@ -31,6 +31,7 @@ from apps.api.copilot.pin_models import MAX_PIN_TITLE
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
+from apps.api.db.session import session_tenant
 
 PinRealm = Literal["client", "admin"]
 
@@ -131,12 +132,10 @@ async def find_by_title(session: AsyncSession, realm: PinRealm, title: str) -> P
 
 async def _hold_home(session: AsyncSession, realm: PinRealm) -> None:
     """One change of a home's cards at a time, so a count holds until the card it let in."""
+    home = str(await session_tenant(session)) if realm == "client" else "platform"
     await session.execute(
-        text(
-            "SELECT pg_advisory_xact_lock(hashtextextended(CAST(:table AS text) || ':' || "
-            "coalesce(nullif(current_setting('app.tenant_id', true), ''), 'platform'), 0))"
-        ),
-        {"table": _TABLE[realm]},
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:home, 0))"),
+        {"home": f"{_TABLE[realm]}:{home}"},
     )
 
 

@@ -56,6 +56,10 @@ class _Clock:
         return self.now
 
 
+async def _not_paused(_session: Any) -> None:
+    """The platform's monthly ceiling on AI is not reached."""
+
+
 async def test_scanned_pages_stop_at_the_reading_budget(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = _Clock()
     asked: list[int] = []
@@ -74,6 +78,7 @@ async def test_scanned_pages_stop_at_the_reading_budget(monkeypatch: pytest.Monk
 
     monkeypatch.setattr(kb_read, "_clock", clock)
     monkeypatch.setattr(document_ocr, "ocr_images", _slow_page)
+    monkeypatch.setattr(kb_read, "reading_paused", _not_paused)
     scans = [(n, b"x", "image/png") for n in range(1, 21)]
     reading = await kb_read._read_scans(
         None,  # type: ignore[arg-type]  # nothing is metered: the fake reports no model

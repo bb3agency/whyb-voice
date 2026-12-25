@@ -1549,15 +1549,18 @@ WHERE id IN (
 """
 
 
-_EXTRACTION_SQL = f"""
+_EXTRACTION_SQL = (
+    """
 UPDATE call_extractions
-   SET data = '{{}}'::jsonb, moments = NULL, errors = NULL, needs_review = NULL,
+   SET data = '{}'::jsonb, moments = NULL, errors = NULL, needs_review = NULL,
        unlisted = NULL, scrubbed_at = now(), updated_at = now()
-WHERE id IN (
+"""
+    + f"""WHERE id IN (
   SELECT e.id FROM call_extractions e WHERE (e.updated_at < :cutoff
     OR {_READING_OF_THE_ERASED}) AND {_reading_holds_words("e.")}
   ORDER BY e.updated_at LIMIT :batch)
 """
+)
 
 
 # THE TWO TABLES THAT HAD NO RETENTION CLOCK AT ALL, and the reason they are two
