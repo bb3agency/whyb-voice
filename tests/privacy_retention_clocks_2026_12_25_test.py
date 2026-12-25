@@ -309,4 +309,9 @@ async def test_alerts_and_failed_jobs_about_a_person_run_out_with_the_lead() -> 
             ),
             {"t": str(tenant_id)},
         )
+        # Every suite shares this table, and a row left in it is counted by the others.
+        await session.execute(
+            text("DELETE FROM outbox_messages WHERE payload->>'tenant_id' = :t"),
+            {"t": str(tenant_id)},
+        )
     assert left == 1, "one inside the period is still the operator's to send again"

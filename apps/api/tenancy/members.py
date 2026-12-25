@@ -62,6 +62,7 @@ from apps.api.team_alerts.departed import stop_alerts_to_address, stop_alerts_to
 # `ck_memberships_role_enum` CHECK; imported from there rather than retyped so the two
 # cannot drift.
 from apps.api.tenancy.models import MEMBER_ROLES
+from apps.api.tenancy.signup_blocks import assert_may_be_made_owner
 
 if TYPE_CHECKING:
     from apps.api.admin.service import ResentInvitation
@@ -386,6 +387,8 @@ async def assign_member_role(
     if current == "owner":
         _assert_an_owner_remains(owner_ids, target_user_id)
     _assert_actor_still_owns(owner_ids, actor_user_id)
+    if new_role == "owner":
+        await assert_may_be_made_owner(session, user_id=target_user_id)
 
     changed = await session.execute(
         text(

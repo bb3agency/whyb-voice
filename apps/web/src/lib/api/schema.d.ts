@@ -8827,10 +8827,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Answer a question the agent could not: a note in What your agents know, picked
-         * @description The answer goes into What your agents know, so every agent can give it, and the
+         * Answer a question the agent could not: a note in Knowledge, picked
+         * @description The answer goes into Knowledge, so every agent can give it, and the
          *     campaign picks it, so the next script Pip writes works it in; the owner updates the
-         *     script to put it on calls. The question leaves What your agents know's own list too.
+         *     script to put it on calls. The question leaves Knowledge's own list too.
          */
         post: operations["answer_question_v1_campaigns__campaign_id__questions_answer_post"];
         delete?: never;
@@ -9331,7 +9331,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Choose the sources from What your agents know that Pip writes the campaign from */
+        /** Choose the sources from Knowledge that Pip writes the campaign from */
         put: operations["set_sources_v1_campaigns__campaign_id__sources_put"];
         post?: never;
         delete?: never;
@@ -9350,7 +9350,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add a web page to What your agents know and pick it for the campaign
+         * Add a web page to Knowledge and pick it for the campaign
          * @description The link goes into the client's knowledge exactly as `POST /v1/kb/links` puts it.
          */
         post: operations["add_link_v1_campaigns__campaign_id__sources_link_post"];
@@ -9369,7 +9369,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Write a note into What your agents know and pick it for the campaign */
+        /** Write a note into Knowledge and pick it for the campaign */
         post: operations["add_note_v1_campaigns__campaign_id__sources_note_post"];
         delete?: never;
         options?: never;
@@ -9387,7 +9387,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload a file into What your agents know and pick it; a copy there is reused
+         * Upload a file into Knowledge and pick it; a copy there is reused
          * @description The file goes into the client's knowledge exactly as `POST /v1/kb/uploads` puts it,
          *     unless these exact bytes are already live there: then that upload is attached instead of
          *     being refused as a duplicate, because the campaign only needs to pick it.
@@ -10174,7 +10174,7 @@ export interface paths {
         put?: never;
         /**
          * Forget one caller: file a DPDP erasure for the person on this call
-         * @description Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person, which is everything an agent is told of them.
+         * @description Files the same erasure as Data requests for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person, which is everything an agent is told of them.
          */
         post: operations["forget_caller_v1_compliance_remembered_callers__call_id__forget_post"];
         delete?: never;
@@ -12646,7 +12646,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Choose the sources from What your agents know that Pip writes this line from */
+        /** Choose the sources from Knowledge that Pip writes this line from */
         put: operations["set_sources_v1_inbound_lines__line_id__sources_put"];
         post?: never;
         delete?: never;
@@ -22178,7 +22178,7 @@ export interface components {
         };
         /**
          * BusinessHoursOut
-         * @description The business's calling hours (IST) and days from Lead sources & hours: what a campaign that
+         * @description The business's calling hours (IST) and days from Sources and hours: what a campaign that
          *     set none of its own calls inside.
          */
         BusinessHoursOut: {

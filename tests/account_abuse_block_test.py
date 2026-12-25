@@ -17,6 +17,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import credential_session, tenant_session, untenanted_session
 from apps.api.tenancy import signup_blocks
+from apps.api.tenancy.members import assign_member_role
 from apps.workers import account_closure
 from apps.workers.retention import execute_tenant_erasure
 from sqlalchemy import text
@@ -182,6 +183,17 @@ async def test_they_can_be_staff_of_somebody_else_but_not_its_owner() -> None:
         token=await _invite(staff_of, address, "staff"), password=PASSWORD, name=None, ip=None
     )
     assert (joined.tenant_id, joined.role) == (staff_of, "staff")
+    async with tenant_session(staff_of) as session:
+        member = await session.scalar(text("SELECT user_id FROM memberships"))
+        with pytest.raises(ProblemError) as kept_staff:
+            await assign_member_role(
+                session,
+                target_user_id=UUID(str(member)),
+                actor_user_id=None,
+                expected_role="staff",
+                new_role="owner",
+            )
+    assert kept_staff.value.code == "owner_not_allowed"
 
 
 async def test_nobody_else_is_stopped_and_an_ordinary_closing_stops_nobody(

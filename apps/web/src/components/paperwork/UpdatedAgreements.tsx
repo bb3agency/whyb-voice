@@ -38,9 +38,11 @@ export function UpdatedAgreements() {
   const readiness = useAgreementsReadiness(session);
   const [closed, setClosed] = useState(false);
 
-  const due = (readiness.data?.documents ?? []).filter((doc) => doc.blocking && doc.state === "reacceptance_required");
+  // Unread, there is nothing to ask yet: the Agreements page is what says that it did not load.
+  if (!readiness.data) return null;
+  const due = readiness.data.documents.filter((doc) => doc.blocking && doc.state === "reacceptance_required");
   const versions = due.map((doc) => `${doc.slug}@${doc.version}`).join(" ");
-  const mayAccept = readiness.data?.can_accept === true && !session.impersonateOrg;
+  const mayAccept = readiness.data.can_accept === true && !session.impersonateOrg;
   if (due.length === 0 || !mayAccept || closed || path?.endsWith("/agreements")) return null;
   if (askedAlready(session.orgSlug, versions)) return null;
 

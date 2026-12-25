@@ -3,8 +3,8 @@
 An operator ticks it on the closing, or on the client's closing page later (an owner who sees a
 closing coming can close the account themselves first). From then on opening a business is refused
 to that login and to that email address, whichever way they come: the emailed code, Google, a
-sign-in they already had, or an invitation to be an owner. Being staff in somebody else's business
-is not opening one, and is left alone.
+sign-in they already had, an invitation to be an owner, or being made one where they are staff.
+Being staff in somebody else's business is not opening one, and is left alone.
 
 **WHAT IS KEPT IS NOT THE ADDRESS.** `signup_blocks.subject_ref` is an HMAC of the login's id or
 the address, under a key derived from `PLATFORM_KEK`, which this database does not hold: the
@@ -151,6 +151,25 @@ async def assert_may_open_account(*, email: str, user_id: UUID | None = None) ->
     )
 
 
+async def assert_may_be_made_owner(session: AsyncSession, *, user_id: UUID) -> None:
+    """Refuse to make this member an owner. The owner of the business reads it, so it names no
+    other account and no reason. On the tenant's own session."""
+    email = await session.scalar(
+        text(
+            "SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id "
+            "WHERE m.user_id = :u"
+        ),
+        {"u": user_id},
+    )
+    if email is None or await _blocked_by(str(email), user_id) is None:
+        return
+    raise ProblemError.conflict(
+        "owner_not_allowed",
+        "This person cannot be made an owner.",
+        remediation="Leave them as they are, or contact us.",
+    )
+
+
 async def assert_may_be_invited_as_owner(email: str) -> None:
     """The same refusal for the operator who would send the invitation, naming the account."""
     tenant_id = await _blocked_by(email)
@@ -175,6 +194,7 @@ async def assert_may_be_invited_as_owner(email: str) -> None:
 
 __all__ = [
     "assert_may_be_invited_as_owner",
+    "assert_may_be_made_owner",
     "assert_may_open_account",
     "block_owners",
     "in_force",

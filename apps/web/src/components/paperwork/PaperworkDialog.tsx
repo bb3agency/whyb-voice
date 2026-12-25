@@ -257,7 +257,7 @@ export function PaperworkDialog({
         !asksBelow
           ? null
           : updated
-            ? "Please read and accept the new version. A campaign that is already running carries on."
+            ? "Please accept the new version. Running campaigns carry on."
             : retry
               ? "Accept below and we try it again."
               : "Accept below to carry on."

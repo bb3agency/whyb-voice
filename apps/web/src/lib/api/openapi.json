@@ -10002,7 +10002,7 @@
       },
       "BusinessHoursOut": {
         "additionalProperties": false,
-        "description": "The business's calling hours (IST) and days from Lead sources & hours: what a campaign that\nset none of its own calls inside.",
+        "description": "The business's calling hours (IST) and days from Sources and hours: what a campaign that\nset none of its own calls inside.",
         "properties": {
           "days": {
             "items": {
@@ -114648,7 +114648,7 @@
     },
     "/v1/campaigns/{campaign_id}/questions/answer": {
       "post": {
-        "description": "The answer goes into What your agents know, so every agent can give it, and the\ncampaign picks it, so the next script Pip writes works it in; the owner updates the\nscript to put it on calls. The question leaves What your agents know's own list too.",
+        "description": "The answer goes into Knowledge, so every agent can give it, and the\ncampaign picks it, so the next script Pip writes works it in; the owner updates the\nscript to put it on calls. The question leaves Knowledge's own list too.",
         "operationId": "answer_question_v1_campaigns__campaign_id__questions_answer_post",
         "parameters": [
           {
@@ -114690,7 +114690,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Answer a question the agent could not: a note in What your agents know, picked",
+        "summary": "Answer a question the agent could not: a note in Knowledge, picked",
         "tags": [
           "campaigns"
         ],
@@ -115916,7 +115916,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Choose the sources from What your agents know that Pip writes the campaign from",
+        "summary": "Choose the sources from Knowledge that Pip writes the campaign from",
         "tags": [
           "campaigns"
         ],
@@ -115967,7 +115967,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Add a web page to What your agents know and pick it for the campaign",
+        "summary": "Add a web page to Knowledge and pick it for the campaign",
         "tags": [
           "campaigns"
         ],
@@ -116017,7 +116017,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Write a note into What your agents know and pick it for the campaign",
+        "summary": "Write a note into Knowledge and pick it for the campaign",
         "tags": [
           "campaigns"
         ],
@@ -116068,7 +116068,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Upload a file into What your agents know and pick it; a copy there is reused",
+        "summary": "Upload a file into Knowledge and pick it; a copy there is reused",
         "tags": [
           "campaigns"
         ],
@@ -117788,7 +117788,7 @@
     },
     "/v1/compliance/remembered-callers/{call_id}/forget": {
       "post": {
-        "description": "Files the same erasure as Data rights for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person, which is everything an agent is told of them.",
+        "description": "Files the same erasure as Data requests for the other party of this call, by the call's id so no number is sent. It erases this account's records of the person, which is everything an agent is told of them.",
         "operationId": "forget_caller_v1_compliance_remembered_callers__call_id__forget_post",
         "parameters": [
           {
@@ -123985,7 +123985,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Choose the sources from What your agents know that Pip writes this line from",
+        "summary": "Choose the sources from Knowledge that Pip writes this line from",
         "tags": [
           "inbound"
         ],
