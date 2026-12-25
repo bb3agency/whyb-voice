@@ -367,6 +367,12 @@ async def test_a_shop_owner_gets_from_the_sign_up_page_to_an_agent_that_answers(
         sections = {field["field"] for field in unready["fields"]}
         profile = _ok(await browser.get("/v1/business-profile"))
         assert sections == {f"setup.{step}" for step in profile["required_steps"]}
+        for blank_answer in (
+            {"branches": [{"label": "Main", "address": "   "}]},
+            {"services": [{"name": "  "}]},
+        ):
+            unsaid = await browser.patch("/v1/business-profile", json=blank_answer)
+            assert unsaid.status_code == 422, "spaces are not an answer"
         _ok(
             await browser.patch(
                 "/v1/business-profile",
