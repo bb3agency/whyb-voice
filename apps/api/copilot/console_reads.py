@@ -429,11 +429,11 @@ async def _callbacks_list(
             + (f" · {row['name']}" if row["name"] else "")
             + f" · due {ist_stamp(row['requested_at'])} · {row['attempts']} attempt(s)"
             + (
-                # D-914: held while its campaign is paused, called off when it stopped.
+                # D-914: held while its campaign is paused, called off when it ended.
                 f" · {callbacks_service.CAMPAIGN_PAUSED_REASON}"
                 if row["held"]
                 else f" · {row['last_refusal_reason']}"
-                if row["last_refusal_rule"] == callbacks_service.CAMPAIGN_STOPPED_RULE
+                if row["last_refusal_rule"] in callbacks_service.CAMPAIGN_ENDED_RULES
                 else f" · last refused: {owner_labels.words_of(row['last_refusal_rule'])}"
                 if row["last_refusal_rule"]
                 else ""

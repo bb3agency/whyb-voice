@@ -460,8 +460,11 @@ lives at real addresses: `/c/{slug}/campaigns` (paged list, status filter, searc
   (`scheduled_callbacks.grace_from`); the dial gate still checks DNC, credit and the halt.
   Stopping the campaign calls its waiting call-backs off in the same transaction
   (`controls.stop_campaign`, "Its campaign was stopped.", audit `callbacks.called_off`), and
-  the tick does the same for a campaign cancelled by any other path. Call-backs outside any
-  campaign are untouched; the Call-backs page shows "On hold".
+  the tick does the same for a campaign cancelled by any other path. Archiving it, whatever
+  its status, calls them off the same way (`archive.archive_campaign`, "Its campaign was
+  archived.", D-1218): `call_backs_waiting` on the campaign and Pip's card say how many before
+  the owner confirms, and Restore does not bring them back. Call-backs outside any campaign are
+  untouched, and so is one a person booked for a lead; the Call-backs page shows "On hold".
 - **Retries.** 1–5 tries per person and the gap before each, chosen per campaign.
 - **Automatic pauses say why.** A paused campaign carries `pause_reason`: a person,
   maintenance, the healer, a complaint spike, out of credit, or the spending cap. The

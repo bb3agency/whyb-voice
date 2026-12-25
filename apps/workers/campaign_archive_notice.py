@@ -87,7 +87,14 @@ def subject(event: str, campaign: str, *, draft: bool = True) -> str:
 
 
 def compose(
-    *, event: str, business: str, campaign: str, reason: str, slug: str, draft: bool = True
+    *,
+    event: str,
+    business: str,
+    campaign: str,
+    reason: str,
+    slug: str,
+    draft: bool = True,
+    call_backs: int = 0,
 ) -> Email:
     """The email, in the client's terms: what happened, why, what it did NOT touch, and what
     they can do. The operator's reason is quoted as written: it is the answer to the one
@@ -100,6 +107,11 @@ def compose(
             "Its calls, leads and charges are all kept. You can see it under Archived on your "
             "Campaigns page, and Restore brings it back.",
         ]
+        if call_backs:
+            lines.append(
+                f"{call_backs_words(call_backs)} called off, and Restore does not bring "
+                f"{'it' if call_backs == 1 else 'them'} back."
+            )
     elif not draft:
         heading = "We deleted your campaign"
         lines = [
@@ -126,6 +138,14 @@ def compose(
     )
 
 
+def call_backs_words(count: int) -> str:
+    return (
+        "The call-back it had promised was"
+        if count == 1
+        else f"The {count:,} call-backs it had promised were"
+    )
+
+
 def _campaigns_path(event: str, slug: str) -> str:
     return f"/c/{slug}/campaigns" + ("?archived=1" if event == EVENT_ARCHIVED else "")
 
@@ -149,6 +169,7 @@ async def enqueue_campaign_notice(
     reason: str,
     slug: str,
     draft: bool = True,
+    call_backs: int = 0,
 ) -> None:
     """Promise the client's notice in the caller's transaction (the operator's act and the
     promise to tell commit together). The campaign's NAME rides in the payload because a
@@ -163,6 +184,7 @@ async def enqueue_campaign_notice(
             "reason": reason,
             "slug": slug,
             "draft": draft,
+            "call_backs": call_backs,
         },
     )
 
@@ -232,6 +254,7 @@ async def notify_campaign_archived(ctx: dict[str, Any], payload: dict[str, Any])
             reason=reason,
             slug=str(org[1]),
             draft=bool(payload.get("draft", True)),
+            call_backs=int(payload.get("call_backs") or 0),
         )
         transport = get_transport(EmailPurpose.NOTIFICATIONS)
         delivered = [

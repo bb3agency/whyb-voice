@@ -295,7 +295,11 @@ async def test_a_campaign_from_its_first_name_to_its_last_call() -> None:
         assert await _stalled(account) == []
 
         archived = await client.post(f"{campaign}/archive")
-        assert archived.json() == {"changed": True, "status": "completed"}
+        assert archived.json() == {
+            "changed": True,
+            "status": "completed",
+            "call_backs_called_off": 0,
+        }
         assert (await client.get("/v1/campaigns/page")).json()["items"] == []
     row = await _one(
         account.tenant_id, "SELECT engine_agent_ref FROM campaigns WHERE id = :c", c=campaign_id
@@ -581,7 +585,7 @@ async def test_a_message_about_consent_points_to_a_step_that_works() -> None:
         started,
         "consent_source = 'existing_customer', consent_collected_at = now() - interval '2 years'",
     )
-    assert "make a copy of this campaign" in await reason()
+    assert "confirm it on this campaign with the new date" in await reason()
 
 
 # --- what pauses it, and the way back -----------------------------------------------------------

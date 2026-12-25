@@ -367,8 +367,9 @@ The rule names, from `launch_blockers` (`apps/api/campaigns/service.py`):
 | `pe_registration_missing` | This business has no DLT PE row at all | client files with the registrar; ops records it |
 | `pe_registration_not_active` | Filed, not active | the registrar |
 | `tm_link_not_active` | The PE has not authorised WHYB Voice as its telemarketer | client, at the registrar — a **different desk** from the line above |
-| `consent_provenance_missing` | Nobody has declared where this list came from | client: `POST /v1/campaigns/{id}/consent-provenance` (`leads:dispatch`, audited, **draft campaigns only**) |
+| `consent_provenance_missing` | Nobody has declared where this list came from | client: `POST /v1/campaigns/{id}/consent-provenance` (`leads:dispatch`, audited, **before the campaign starts**) |
 | `consent_source_refused` | The declared source is `purchased_list` — the only member of `REFUSED_CONSENT_SOURCES` | not clearable by re-declaring: the list itself is the problem |
+| `consent_too_old` | The consent on record is older than `campaign_consent_max_age_days` | client: asks the people again, then the same route with the new date, before or after the start (D-1219) |
 | `agent_not_live` / `agent_missing` / `agent_inbound_only` / `disclosure_missing` | The agent may not place calls | client publishes / fixes the agent |
 | `spend_cap` / `no_credits` | Steps 2 and 3 | see above |
 | `dlt_template_missing` / `_not_approved` / `_mismatch` | The registered voice template | registrar; recording approval is an audited admin action |

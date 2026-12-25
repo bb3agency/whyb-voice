@@ -154,9 +154,14 @@ describe("admin campaigns", () => {
   });
 
   it("says nothing changed when the campaign was already archived", () => {
-    expect(actOutcome("archive", { changed: false, status: "paused", client_notified: false })).toBe(
-      "Already archived. Nothing changed.",
-    );
+    expect(
+      actOutcome("archive", {
+        changed: false,
+        status: "paused",
+        client_notified: false,
+        call_backs_called_off: 0,
+      }),
+    ).toBe("Already archived. Nothing changed.");
   });
 });
 

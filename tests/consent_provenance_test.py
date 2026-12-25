@@ -320,7 +320,7 @@ async def test_a_campaign_predating_the_columns_is_blocked_not_silently_consente
 
 async def test_provenance_cannot_be_rewritten_once_the_campaign_is_running() -> None:
     """Otherwise the declaration is worth nothing: dial first, pick a lawful-sounding
-    source afterwards."""
+    source afterwards. The one change allowed then is `consent_again`'s (D-1219)."""
     tenant_id, agent_id = await _tenant()
     async with tenant_session(tenant_id) as session:
         await _register_pe(session, tenant_id)

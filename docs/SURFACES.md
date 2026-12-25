@@ -671,10 +671,11 @@ Compliance API (client realm)
   (`complaint_review_required`, `no_credits`, `spend_cap`). `GET /v1/calls?campaign_id=`
   lists one campaign's calls.
 - **Consent provenance for a campaign list**:
-  `POST /v1/campaigns/{campaign_id}/consent-provenance` (`leads:dispatch`, drafts only,
-  audited) — SEC-COMP §3's fourth bullet, and the answer path for a draft created before
-  the columns existed. It refuses on a non-draft campaign, so a declaration cannot be
-  back-filled after the dialling it was supposed to authorise.
+  `POST /v1/campaigns/{campaign_id}/consent-provenance` (`leads:dispatch`, audited) — SEC-COMP
+  §3's fourth bullet, and the answer path for a draft created before the columns existed. On a
+  campaign that has started it refuses a first record, so a declaration cannot be back-filled
+  after the dialling it was supposed to authorise, and takes the record it holds confirmed
+  again with a newer date (D-1219). `consent_step` on `GET /v1/campaigns/{id}` says which.
 
 Self-serve + payments (D-34/D-39) — **read the caveat, this is not a working checkout**
 - **Signup**: `POST /v1/auth/signup` (201). Under `rbac.PUBLIC_PREFIXES`, which is the

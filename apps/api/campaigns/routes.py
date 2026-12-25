@@ -29,6 +29,7 @@ from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTE
 from whyb_shared.extraction import GoalVerdict
 
 from apps.api.agents.service import outbound_number_provider
+from apps.api.callbacks.service import waiting_of_campaign
 from apps.api.campaigns import archive as campaign_archive
 from apps.api.campaigns import (
     brief,
@@ -45,6 +46,7 @@ from apps.api.campaigns import (
 )
 from apps.api.campaigns import engine_agent as campaign_engine_agent
 from apps.api.campaigns import workspace as campaign_workspace
+from apps.api.campaigns.consent_again import ConsentStep, consent_step, record_consent
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.pacing import RECENT_SKIP_MAX_DAYS, RECENT_SKIP_MIN_DAYS
 from apps.api.core.auth import client_request_ip, requires
@@ -251,6 +253,9 @@ class ArchiveCampaignOut(Strict):
     #: The status it holds now: a running campaign is paused when archived, never left
     #: running, and nothing restores to running.
     status: str
+    #: How many promised call-backs the archive called off (D-1218); 0 on a restore, which
+    #: does not bring them back.
+    call_backs_called_off: int = 0
 
 
 class DuplicateCampaignIn(Strict):
@@ -729,6 +734,12 @@ class ProgressOut(Strict):
     holiday_today: bool = False
     #: The business's coming holidays from Lead sources & hours, soonest first, at most ten.
     holidays_ahead: list[date] = Field(default_factory=list)
+    #: Call-backs promised on this campaign's calls that still wait: what Stop and Archive call
+    #: off for good (D-1218), said before the owner confirms either.
+    call_backs_waiting: int = 0
+    #: What the owner may do about the list's consent now (D-1219): `record` any source and
+    #: date, `confirm_again` with a newer date than `consent_collected_at`, or None.
+    consent_step: ConsentStep | None = None
 
 
 class CampaignSummaryOut(Strict):
@@ -1108,7 +1119,14 @@ async def create_campaign(
     "/{campaign_id}/consent-provenance",
     status_code=204,
     openapi_extra=permission_meta("leads:dispatch"),
-    summary="Where this list's consent came from (SEC-COMP §3) — before the campaign starts",
+    summary="Where this list's consent came from (SEC-COMP §3), or confirmed again once started",
+    description=(
+        "Before the campaign starts: any source and date. Once it has started, the consent on "
+        "record may be confirmed again with a newer date (`consent_not_newer` otherwise); a "
+        "bought list is refused (`consent_source_refused`) and so is a first record "
+        "(`campaign_not_draft`). `consent_step` on the campaign says which applies. A running "
+        "campaign held only by old consent goes on by itself; a paused one waits for Resume."
+    ),
 )
 async def declare_consent_provenance(
     campaign_id: UUID,
@@ -1117,7 +1135,8 @@ async def declare_consent_provenance(
     request: Request,
     principal: Principal = Depends(requires("leads:dispatch")),
 ) -> None:
-    """The answer path for a draft created before the provenance columns existed.
+    """The answer path for a draft made without a record, and the owner's way to confirm the
+    consent again on a campaign that has started (`campaigns/consent_again`, D-1219).
 
     Audited: a client's assertion about where five thousand phone numbers came from is
     exactly the kind of statement that has to be attributable later — it is the record
@@ -1135,7 +1154,7 @@ async def declare_consent_provenance(
     client and to the redaction guardrail alike.
     """
     assert principal.tenant_id is not None
-    await service.declare_consent_provenance(
+    replaced = await record_consent(
         session,
         tenant_id=principal.tenant_id,
         campaign_id=campaign_id,
@@ -1150,7 +1169,11 @@ async def declare_consent_provenance(
         object_type="campaign",
         object_id=str(campaign_id),
         ip=client_request_ip(request),
-        summary={"source": payload.source, "collected_at": payload.collected_at.isoformat()},
+        summary={
+            "source": payload.source,
+            "collected_at": payload.collected_at.isoformat(),
+            "confirmed_again": replaced is not None,
+        },
     )
 
 
@@ -1723,7 +1746,9 @@ async def delete_campaign(
     description=(
         "Archives any campaign. A running one is paused first (a call already ringing "
         "finishes) and a scheduled one goes back to draft, so nothing it was going to do "
-        "happens. Its calls, leads and charges are kept, and Restore brings it back. "
+        "happens. The call-backs it promised are called off (`call_backs_waiting` on the "
+        "campaign says how many before you ask; the answer says how many were). Its calls, "
+        "leads and charges are kept, and Restore brings it back, without those call-backs. "
         "Idempotent: archiving an archived campaign changes nothing."
     ),
 )
@@ -1753,7 +1778,11 @@ async def archive(
             ip=client_request_ip(request),
             summary={"from": result.status_before, "to": result.status_after, "by": "client"},
         )
-    return ArchiveCampaignOut(changed=result.changed, status=result.status_after)
+    return ArchiveCampaignOut(
+        changed=result.changed,
+        status=result.status_after,
+        call_backs_called_off=result.call_backs_called_off,
+    )
 
 
 @router.post(
@@ -2421,7 +2450,16 @@ async def progress(
     _: Principal = Depends(requires("leads:read")),
 ) -> ProgressOut:
     result: dict[str, Any] = await service.campaign_progress(session, campaign_id)
-    return ProgressOut.model_validate(result)
+    waiting = await waiting_of_campaign(session, campaign_id)
+    step = consent_step(
+        result["status"],
+        launched=result["launched_at"] is not None,
+        archived=result["archived_at"] is not None,
+        source=result["consent_source"],
+    )
+    return ProgressOut.model_validate(
+        {**result, "call_backs_waiting": waiting, "consent_step": step}
+    )
 
 
 __all__ = ["router"]
