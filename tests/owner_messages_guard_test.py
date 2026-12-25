@@ -357,14 +357,47 @@ def test_platform_fee_mail(notice: str) -> None:
         "auto_recharge_disabled",
         "mandate_confirmed",
         "mandate_ended",
+        "recharge_limit_reached",
     ],
 )
 def test_payment_notices(kind: str) -> None:
     for amount in ("500.00", None):
-        email = razorpay_jobs.compose(
-            kind, amount_inr=amount, reason=None, business="Acme Homes", slug="acme"
+        for out_of_credit in (False, True):
+            email = razorpay_jobs.compose(
+                kind,
+                amount_inr=amount,
+                reason=None,
+                business="Acme Homes",
+                slug="acme",
+                out_of_credit=out_of_credit,
+            )
+            assert_clean(*_email(email))
+
+
+def test_notices_that_outgoing_calls_stopped() -> None:
+    for out_of_credit in (False, True):
+        assert_clean(
+            *_email(
+                razorpay_jobs.compose_dispute_opened(
+                    amount_inr="1000.00",
+                    held_inr="400.00",
+                    out_of_credit=out_of_credit,
+                    business="Acme Homes",
+                    slug="acme",
+                )
+            )
         )
-        assert_clean(*_email(email))
+        for own in (False, True):
+            assert_clean(
+                *_email(
+                    razorpay_jobs.compose_spend_limit(
+                        razorpay_jobs.ReachedLimit("₹5,000", own=own, until="1 Jan 2027"),
+                        out_of_credit=out_of_credit,
+                        business="Acme Homes",
+                        slug="acme",
+                    )
+                )
+            )
 
 
 def test_credit_kyc_and_campaign_notices() -> None:
