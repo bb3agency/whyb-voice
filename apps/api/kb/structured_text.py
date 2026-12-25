@@ -135,9 +135,15 @@ def without_title(section: str | None, content: str) -> str:
 
 _SIGNALS: Final = (
     re.compile(r"^#{1,6}\s+\S", re.MULTILINE),
-    re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$", re.MULTILINE),
+    # One way to read each space and each bracket: a file of nothing but either would otherwise
+    # be read again from every one of them, for minutes, with the worker held.
+    re.compile(
+        r"^[^\S\n]*(?:\|[^\S\n]*)?:?-{3,}:?[^\S\n]*"
+        r"(?:\|[^\S\n]*:?-{3,}:?[^\S\n]*)+(?:\|[^\S\n]*)?$",
+        re.MULTILINE,
+    ),
     re.compile(r"\*\*[^*\n]+\*\*"),
-    re.compile(r"\[[^\]\n]+\]\(\S+\)"),
+    re.compile(r"\[[^\[\]\n]+\]\([^\s)]"),
 )
 
 

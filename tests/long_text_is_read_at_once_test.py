@@ -12,6 +12,7 @@ from collections.abc import Callable
 
 import pytest
 from apps.api.core.logging import _mask
+from apps.api.kb.structured_text import looks_like_markdown
 from apps.api.public_lookup.words import cleaned
 from apps.workers.redaction import redact
 from whyb_shared.engine import neutralise_markers
@@ -26,6 +27,28 @@ def test_a_long_run_is_read_at_once(read: Callable[[str], object], run: str) -> 
     began = time.perf_counter()
     read(text)
     assert time.perf_counter() - began < 2
+
+
+@pytest.mark.parametrize("run", ["[", "![", "[a](", " ", " |", "|-", "--- |", "#", "**", "- a\n  "])
+def test_a_long_file_is_told_from_markdown_at_once(run: str) -> None:
+    text = f"a\n{run * (200_000 // len(run))}b"
+    began = time.perf_counter()
+    looks_like_markdown(text)
+    assert time.perf_counter() - began < 2
+
+
+@pytest.mark.parametrize(
+    ("text", "is_markdown"),
+    [
+        ("# Prices\n\n| Item | Rate |\n|:---|---:|\n| Rice | 40 |", True),
+        ("## Hours\n\nSee [our page](https://shop.example/a_(b)).", True),
+        ("  | --- | --- |  \n**Open** daily", True),
+        ("Rice: 40\n---\nDal: 90", False),
+        ("Call [the shop] (after ten).", False),
+    ],
+)
+def test_markdown_is_still_known_by_two_of_its_signs(text: str, is_markdown: bool) -> None:
+    assert looks_like_markdown(text) is is_markdown
 
 
 @pytest.mark.parametrize(
