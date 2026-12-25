@@ -393,8 +393,7 @@ export function TeamScreen() {
           )}
           {removed.takesCallsAs ? (
             <span className="block">
-              Callers can still be handed to their phone: it is on your list of people who take calls, as{" "}
-              {removed.takesCallsAs}.{" "}
+              Their phone stays on your list of people who take calls, as {removed.takesCallsAs}.{" "}
               <Link href={href(`/c/${session.orgSlug}/settings/business`)} className={TEXT_ACTION}>
                 Take it off
               </Link>

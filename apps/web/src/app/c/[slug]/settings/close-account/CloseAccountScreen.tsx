@@ -67,11 +67,11 @@ export function CloseAccountScreen() {
   if (close.data) return <Closed closed={close.data} />;
   return (
     <PageStack>
-      <PageTop title={TITLE} summary="Stop using it for good. You can change your mind for 30 days." />
+      <PageTop title={TITLE} summary="Stop using it for good. You have 30 days to come back." />
       <RestrictionNote
         reason={
           viewing
-            ? "Only an owner closes their account here. Close it for them from the operator console."
+            ? "Close it for them from the operator console."
             : write.reason
         }
       />
@@ -139,7 +139,7 @@ function CloseForm({
           </p>
         </NoticeBox>
         <p className="text-body text-ink-muted">
-          <WithContactLink text={`Changed your mind, or need a copy of your data? contact us before ${eraseOn} and we open it again.`} />
+          <WithContactLink text={`To come back, or get your data, contact us before ${eraseOn}.`} />
         </p>
         <TypedConfirmation
           phrase={preview.business_name}
@@ -175,9 +175,11 @@ function Closed({ closed }: { closed: OwnAccountClosed }) {
       <PageTop title="Your account is closed" />
       <Panel className="space-y-4">
         <div role="status" className="max-w-prose space-y-2 text-body text-ink">
-          <p>Your agents have stopped and nobody can sign in. We have emailed every owner.</p>
+          <p>Your agents have stopped and nobody can sign in.</p>
+          <p>We have emailed every owner.</p>
           <p>
-            <WithContactLink text={`Everything is erased on ${day}. To open it again before then, contact us.`} />
+            Everything is erased on <b className="font-semibold">{day}</b>.{" "}
+            <WithContactLink text="To open it again before then, contact us." />
           </p>
         </div>
         <ActionButton

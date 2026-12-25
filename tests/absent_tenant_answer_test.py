@@ -174,6 +174,8 @@ BODIES: dict[str, dict[str, Any] | None] = {
     "POST /v1/admin/tenants/{tenant_id}/closure": {"reason": "Census"},
     "DELETE /v1/admin/tenants/{tenant_id}/closure": None,
     "GET /v1/admin/tenants/{tenant_id}/closure": None,
+    "POST /v1/admin/tenants/{tenant_id}/closure/signup-block": None,
+    "DELETE /v1/admin/tenants/{tenant_id}/closure/signup-block": None,
     # D-546. A GET takes no body, and an absent tenant must 404 here like every
     # other tenant-path read: the profile carries a client's billing email, so a
     # softer answer would let an operator probe which tenant ids exist.

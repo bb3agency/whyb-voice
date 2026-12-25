@@ -66,7 +66,7 @@ describe("closing your own account", () => {
     await waitFor(() => expect(button.disabled).toBe(false));
     fireEvent.click(button);
     fireEvent.click(button);
-    expect(await screen.findByText(/nobody can sign in\. We have emailed every owner/)).toBeTruthy();
+    expect(await screen.findByText("We have emailed every owner.")).toBeTruthy();
     const sent = calls.filter((call) => call.method === "POST" && call.path === PATH);
     expect(sent).toHaveLength(1);
     expect(sent[0]?.headers["X-Confirm-Action"]).toBe("close_own_account:acme");

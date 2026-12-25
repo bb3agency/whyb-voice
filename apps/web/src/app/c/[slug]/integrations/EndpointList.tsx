@@ -138,8 +138,8 @@ export function EndpointList({
             <Connection endpoint={endpoint} />
             {endpoint.active && endpoint.pause_reason === "key_maker_left" ? (
               <p className="text-meta font-normal text-ink-muted">
-                The person whose program set this up left your team, so nothing is sent. To send
-                again, press Resume under Recent deliveries.
+                <span className="block">Set up by somebody who left your team. Nothing is sent.</span>
+                <span className="block">To send again, press Resume in Recent deliveries.</span>
               </p>
             ) : null}
             {saved?.id === endpoint.id ? <SavedTick at={saved.at} /> : null}
