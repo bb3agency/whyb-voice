@@ -121,6 +121,27 @@ async def test_the_ring_time_must_fit_the_mode(mode: str, seconds: int) -> None:
     assert refused.value.code == "forwarding_ring_time_invalid"
 
 
+async def test_a_line_whose_whyb_number_was_given_up_moves_to_the_one_held_now() -> None:
+    tenant_id, agent_id, _number, _slug = await _ready()
+    line = await add_line(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE phone_numbers SET released_at = now()"))
+    new_id, new_number = await give_whyb_number(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        moved = await service.update_line(
+            session,
+            principal=owner(tenant_id),
+            tenant_id=tenant_id,
+            line_id=line.id,
+            line_kind=line.line_kind,
+            carrier=line.carrier,
+            mode=line.mode,
+            ring_seconds=line.ring_seconds,
+            whyb_number_id=None,
+        )
+    assert (moved.whyb_number_id, moved.whyb_number_e164) == (new_id, new_number)
+
+
 async def test_all_calls_is_a_ring_time_of_zero() -> None:
     tenant_id, *_ = await _ready()
     line = await add_line(tenant_id, mode="all_calls", ring_seconds=0)

@@ -13,7 +13,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.forwarding_probe import ForwardingLegReport
-from apps.api.forwarding import testing
+from apps.api.forwarding import service, testing
 from sqlalchemy import text
 from tests.forwarding_fixtures import (
     SECOND_NUMBER,
@@ -216,6 +216,46 @@ async def test_every_leg_refused_leaves_the_test_failed_and_the_line_as_it_was(r
     assert tuple(row) == ("failed", "not_placed", "engine_call_refused")
     assert line_status == "untested"
     assert rig.enqueued == []
+
+
+async def _forward_all_calls(tenant_id: UUID, line_id: UUID) -> service.LineView:
+    async with tenant_session(tenant_id) as session:
+        return await service.update_line(
+            session,
+            principal=owner(tenant_id),
+            tenant_id=tenant_id,
+            line_id=line_id,
+            line_kind="mobile",
+            carrier="jio",
+            mode="all_calls",
+            ring_seconds=0,
+            whyb_number_id=None,
+        )
+
+
+async def test_a_changed_forward_is_not_working_until_a_test_of_it_arrives(rig: Rig) -> None:
+    """The old forward's good test says nothing of the new one, so a test of the new one that
+    could not be placed leaves the line untested, never "working"."""
+    tenant_id, agent_id, line_id, _ = await _client_with_line()
+    test = await _start(tenant_id, line_id)
+    call_id = await _inbound_call(tenant_id, agent_id, TRIAL_NUMBER)
+    await _claim(tenant_id, call_id, TRIAL_NUMBER)
+    await _close_window(tenant_id, test.id)
+    assert await testing.settle_test(tenant_id, test.id) == "arrived"
+    changed = await _forward_all_calls(tenant_id, line_id)
+    assert (changed.status, changed.last_test_outcome) == ("untested", None)
+    rig.engine.refuse_all = True
+    await _start(tenant_id, line_id)
+    async with tenant_session(tenant_id) as session:
+        assert (await service.read_line(session, line_id)).status == "untested"
+
+
+async def test_a_forward_is_not_changed_under_a_test_that_is_ringing(rig: Rig) -> None:
+    tenant_id, _agent, line_id, _ = await _client_with_line()
+    await _start(tenant_id, line_id)
+    with pytest.raises(ProblemError) as busy:
+        await _forward_all_calls(tenant_id, line_id)
+    assert busy.value.code == "forwarding_test_running"
 
 
 async def test_one_test_at_a_time_and_a_daily_cap(
