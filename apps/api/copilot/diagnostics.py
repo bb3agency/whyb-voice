@@ -736,10 +736,13 @@ async def diagnose_campaign(session: AsyncSession, tenant_id: UUID, campaign_id:
         label = "It is inside calling hours"
         if status != "running":
             return unknown("hours", label, "Only checked while it runs.", evidence)
+        if progress["holiday_today"]:
+            return problem(
+                "hours", label, "Today is one of the business's holidays, so it waits.", evidence
+            )
         if progress["waiting_for_calling_hours"]:
-            window = progress["calling_hours"]
-            span = f"{window['start']}-{window['end']} IST" if window else "09:00-21:00 IST"
-            return problem("hours", label, f"It is outside its calling hours ({span}).", evidence)
+            when = campaigns_service.calling_window_words(progress)
+            return problem("hours", label, f"It is outside its calling hours ({when}).", evidence)
         return ok("hours", label, "Yes.", evidence)
 
     async def contacts() -> Check:
@@ -747,6 +750,16 @@ async def diagnose_campaign(session: AsyncSession, tenant_id: UUID, campaign_id:
         counts: Mapping[str, int] = progress["contacts"]
         pending = int(counts.get("pending", 0))
         retrying = int(progress.get("retries_waiting") or 0)
+        held = int(progress["recently_called_waiting"])
+        if status == "running" and pending and held >= pending:
+            days = progress["skip_recent_days"]
+            return problem(
+                "contacts",
+                label,
+                f"Everyone left was called by you in the last {days} days, and {name} skips "
+                "them until then. This can be changed under How it calls.",
+                evidence,
+            )
         if pending or retrying:
             return ok("contacts", label, f"{pending} waiting, {retrying} to try again.", evidence)
         if not progress["total"]:

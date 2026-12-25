@@ -253,6 +253,7 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
                     number_id=via.number_id,
                     line=via.line,
                     unassigned=via.unassigned,
+                    running_campaign_id=origin.campaign_id,
                 )
             if not decision.allowed:
                 rule = decision.rule or "unknown"

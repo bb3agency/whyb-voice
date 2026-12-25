@@ -1180,6 +1180,43 @@ async def test_without_a_price_the_number_is_the_operators_to_give(
 # --- the search --------------------------------------------------------------------------------
 
 
+async def test_a_client_approved_before_numbers_were_on_sale_is_told_when_they_are(
+    phones: Phones, store: dict[str, bytes], mailbox: Mailbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its page says "Not on sale yet. We will tell you", and nothing of its own changes when
+    the price is attested, so the quarter-hourly walk is what tells it."""
+    real_walk = jobs.resumed_walk
+    monkeypatch.setattr(get_settings(), "number_resale_authorization", None)
+    tenant_id = await _ready(phones, store)
+    await _run_owed(tenant_id)
+    monkeypatch.setattr(
+        jobs,
+        "resumed_walk",
+        lambda name, tenants, budget: real_walk(
+            name, [t for t in tenants if t == tenant_id], budget
+        ),
+    )
+    await jobs.check_number_applications({})
+    assert await _run_owed(tenant_id) == [] and mailbox.sent == []
+
+    await attested_price()
+    monkeypatch.setattr(get_settings(), "number_resale_authorization", "Reseller letter, test")
+    for _ in range(2):
+        await jobs.check_number_applications({})
+    assert await _run_owed(tenant_id) == ["notify_new_number=sent"], "once"
+    assert mailbox.sent[-1]["subject"] == "Choose your phone number"
+
+    # One that has had a number, and gave it up, is not written to about a first one.
+    bought = await _buy(tenant_id, phones.on_sale("MUMBAI"))
+    async with tenant_session(tenant_id) as session:
+        await release_engine_number(
+            session, tenant_id=tenant_id, number_id=bought.number_id, knowingly=True
+        )
+        await session.execute(text("UPDATE new_number_tasks SET told_step = 'line'"))
+    await jobs.check_number_applications({})
+    assert await _run_owed(tenant_id) == []
+
+
 async def test_the_search_reads_every_page_and_finds_digits_by_prefix(phones: Phones) -> None:
     for _ in range(45):
         phones.sell("80", "BENGALURU")

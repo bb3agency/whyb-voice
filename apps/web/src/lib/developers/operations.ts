@@ -109,7 +109,7 @@ export const API_GROUPS: readonly ApiGroup[] = [
 export const WEBHOOK_EVENTS: readonly { readonly name: string; readonly when: string }[] = [
   { name: "lead.created", when: "A lead arrives from your systems, or a call reaches a number that was not yet a lead." },
   { name: "call.completed", when: "A call finished and its summary and captured details are ready." },
-  { name: "call.updated", when: "A call you were told about was read again and its outcome changed." },
+  { name: "call.updated", when: "A call you were told about was read again: its outcome changed, or its summary and details are now known." },
   { name: "call.recording_ready", when: "Our copy of a call's recording is stored, for endpoints that asked for the link." },
   { name: "lead.updated", when: "A lead's status, name or owner changed." },
   { name: "campaign.completed", when: "A campaign has nobody left to call." },

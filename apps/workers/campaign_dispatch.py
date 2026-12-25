@@ -126,6 +126,7 @@ from apps.api.campaigns.scheduling import (
     release_unstarted_slot,
 )
 from apps.api.campaigns.service import (
+    ON_THE_LIST_SQL,
     campaign_dialable_now,
     campaign_hours_open,
     dispatch_blockers,
@@ -322,15 +323,16 @@ async def _tenants_with_work() -> list[TenantWork]:
     are the same, the answers are the same; what is gone is a connection checkout per
     tenant, which the measurement said was two thirds of the bill.
 
-    `engine_agent_routes` remains a proven SUPERSET of what a tick needs, on both counts:
+    `engine_agent_routes` and `retention_worklist` together are a SUPERSET of what a tick
+    needs:
 
-    - a campaign cannot launch unless its agent is `live` (`launch_blockers`'
-      `agent_not_live`), and `publish_agent` writes the route row in the SAME
-      transaction that sets `status = 'live'` — so every tenant with a running campaign
-      has a route;
-    - an outbound `calls` row is only ever created for a published agent, so every
-      tenant that can occupy a line has a route too, and the platform-wide active count
-      (rules 1+2) stays complete.
+    - a campaign's start, and an inbound line's publish, write a route row before anything
+      can ring, so every tenant with a running campaign or an outbound `calls` row has one,
+      and the platform-wide active count (rules 1+2) stays complete;
+    - a campaign PLANNED on an account that never had either has no route, because an agent
+      holds no engine agent of its own (D-1019) and the campaign's is made when its start
+      fires (D-1010). A trigger puts such an account on the worklist when the schedule is
+      written (migration b7d4e9a2c613), or its start would never be read.
 
     Unfiltered on `active`, like `dispatcher.py`: an agent unpublished mid-campaign
     still leaves live calls to count. Ordered by tenant id inside the function, so the
@@ -363,12 +365,13 @@ async def _tenants_with_work() -> list[TenantWork]:
 
 
 #: Campaigns not running that still hold a `dialing` contact: the call Pause or Stop let finish,
-#: or Call again on one that had ended or waits for its next run (D-1149).
+#: or Call again on one that had ended or waits for its next run (D-1149), which is a draft once
+#: its repeat is stopped in that moment.
 #: `_settle_out_of_hours` settles them like a running campaign's, and its completion step is a
 #: CAS off `running`, so none is completed or resumed by it.
 _STOPPED_DIALING_SQL = text(
     "SELECT c.id, c.retry_policy FROM campaigns c "
-    "WHERE c.status IN ('paused', 'cancelled', 'completed', 'scheduled') AND EXISTS ("
+    "WHERE c.status IN ('paused', 'cancelled', 'completed', 'scheduled', 'draft') AND EXISTS ("
     "  SELECT 1 FROM campaign_contacts cc WHERE cc.campaign_id = c.id AND cc.status = 'dialing')"
 )
 
@@ -1346,6 +1349,7 @@ async def _dispatch_for_campaign(
                 halt_read_by_caller=True,
                 campaign_id=campaign_id if via is not None else None,
                 number_id=number_id,
+                running_campaign_id=campaign_id,
             )
             if not decision.allowed:
                 await _refuse_contact(
@@ -1621,7 +1625,7 @@ async def _settle_finished_campaign(
 # stamped a second time from the clock — two stamps for one event is two answers to
 # "when did it finish".
 _CAMPAIGN_COMPLETED_SQL = text(
-    "SELECT c.name, c.updated_at, count(cc.id) AS total, "
+    f"SELECT c.name, c.updated_at, count(cc.id) FILTER (WHERE {ON_THE_LIST_SQL}) AS total, "
     "  count(cc.id) FILTER (WHERE cc.status = 'connected') AS reached "
     "FROM campaigns c LEFT JOIN campaign_contacts cc ON cc.campaign_id = c.id "
     "WHERE c.id = :cid GROUP BY c.id, c.name, c.updated_at"

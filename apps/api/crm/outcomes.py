@@ -163,6 +163,16 @@ def said_no_sql(alias: str) -> str:
     return f"(COALESCE({alias}.refusal_reason, '') IN {_SAID_NO_SQL})"
 
 
+def unserved_sql(alias: str) -> str:
+    """`whyb_shared.events.CallEnding.unserved` for the `calls` row `alias`: a fault of ours ended
+    it before the agent had said a word. True or false, never NULL."""
+    return (
+        f"(COALESCE({alias}.ending ->> 'agent_spoke', '') = 'false' "
+        f"AND (COALESCE({alias}.ending ->> 'how', '') = 'provider_failed' "
+        f"OR COALESCE({alias}.ending ->> 'cut_short', '') = 'true'))"
+    )
+
+
 def normalise(stored: str | None) -> OutcomeTag | None:
     """A stored `calls.outcome_tag` as the current vocabulary. Unknown values read as None."""
     if stored is None:
@@ -198,4 +208,5 @@ __all__ = [
     "hint_of",
     "normalise",
     "said_no_sql",
+    "unserved_sql",
 ]

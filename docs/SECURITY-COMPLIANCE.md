@@ -179,7 +179,9 @@ feature. Nothing here is optional; items marked [GATE] block launch of the relev
 >   both paths;
 > - **no outstanding admin "require DigiLocker"** (`kyc_digilocker_required`): an operator
 >   may require a fresh DigiLocker run even after a manual approval, and outbound stays
->   blocked until one completes after the requirement was set;
+>   blocked until one completes after the requirement was set. The client is mailed why and
+>   what is paused; the requirement is refused while no provider is configured, since
+>   nobody could complete one;
 > - **an accepted, current no-cold-calls pledge** (`outbound_pledge_missing`,
 >   `outbound_pledge_outdated`): the client calls only people who deal with it or asked to
 >   be called, never purchased or scraped lists. Versioned; every acceptance records who,

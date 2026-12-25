@@ -29,7 +29,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -65,7 +65,9 @@ from apps.api.campaigns import service as campaigns_service
 from apps.api.campaigns.number_catalog import NumberDirection
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.call_backs import call_backs_off, republish_if_changed
-from apps.api.compliance.kyc import record_kyc
+from apps.api.compliance.kyc import lock_kyc, read_kyc, record_kyc
+from apps.api.compliance.kyc_documents import delete_requested_documents
+from apps.api.compliance.kyc_review import settle_recorded_decision
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
 from apps.api.core.context import IMPERSONATE_HEADER, IMPERSONATION_GRANT_HEADER, Principal
 from apps.api.core.deps import admin_db, db, global_db
@@ -1267,6 +1269,17 @@ async def resend_tenant_invitation(
                 "attestation": payload.attestation,
             },
         )
+        if resent.notices_moved:
+            await write_audit(
+                scoped,
+                action="organization.billing_email_changed",
+                actor=principal,
+                tenant_id=tenant_id,
+                object_type="organization",
+                object_id=str(tenant_id),
+                ip=client_request_ip(request),
+                summary={"with": "invitation_readdressed"},
+            )
     return ResendInviteOut(
         id=resent.id,
         email=resent.email,
@@ -2673,6 +2686,7 @@ async def record_kyc_verification(
     payload: KycRecordIn,
     session: AdminSession,
     request: Request,
+    tasks: BackgroundTasks,
     step_up: StepUpGate,
     principal: Principal = Depends(requires("admin:tenants", realm="admin")),
     x_confirm_action: str | None = Header(default=None),
@@ -2722,6 +2736,8 @@ async def record_kyc_verification(
         # the only one they copy rather than type.
         if not await service.tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
+        await lock_kyc(scoped, tenant_id=tenant_id)
+        before = await read_kyc(scoped, tenant_id=tenant_id)
         await record_kyc(
             scoped,
             tenant_id=tenant_id,
@@ -2733,6 +2749,11 @@ async def record_kyc_verification(
             evidence_ref=payload.evidence_ref,
             rejection_reason=payload.rejection_reason,
             verified_by_admin_id=principal.user_id,
+        )
+        held_owner_id = (
+            await settle_recorded_decision(scoped, tenant_id=tenant_id, status=payload.status)
+            if payload.status != before.status
+            else None
         )
         await write_audit(
             scoped,
@@ -2753,6 +2774,8 @@ async def record_kyc_verification(
                 "document_ref": payload.document_ref,
             },
         )
+    if held_owner_id is not None:
+        tasks.add_task(delete_requested_documents, tenant_id, [held_owner_id])
     return KycRecordOut(
         tenant_id=tenant_id,
         status=payload.status,

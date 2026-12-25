@@ -876,7 +876,7 @@ async def assert_resumable(session: AsyncSession, *, tenant_id: UUID, campaign_i
     if reason == "complaint_spike" and reviewed_at is None:
         raise ProblemError.business_rule(
             "complaint_review_required",
-            "Too many people on this campaign asked not to be called. Review what they said "
+            "Too many people you called asked not to be called again. Review what they said "
             "and confirm before the calls continue.",
             remediation="Open the opt-outs on this campaign, read them, then confirm.",
         )

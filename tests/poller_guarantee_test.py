@@ -588,7 +588,12 @@ async def test_the_unfinished_pipeline_log_line_carries_no_payload(
         ).scalar()
     assert phone and phone not in rendered, "a phone number reached the log line"
     assert set(unfinished[0]) == {"message", "execution_id", "missing"}, unfinished[0]
-    assert set(unfinished[0]["missing"].split(",")) <= {"transcript", "usage", "extraction"}
+    assert set(unfinished[0]["missing"].split(",")) <= {
+        "transcript",
+        "usage",
+        "extraction",
+        "finish",
+    }
 
 
 # ============================================================ 6. an unmappable execution

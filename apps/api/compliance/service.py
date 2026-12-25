@@ -838,7 +838,11 @@ async def latest_call_consent(
 
 
 async def account_dial_blockers(
-    session: AsyncSession, *, tenant_id: UUID, trial_call: bool
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    trial_call: bool,
+    running_campaign_id: UUID | None = None,
 ) -> list[tuple[str, str]]:
     """Every ACCOUNT-level refusal of an outbound call, as `(rule, reason)`, in the order the
     dial gate asks them.
@@ -848,7 +852,8 @@ async def account_dial_blockers(
     account is actually allowed to place (a test call on a trial, a live call otherwise) and
     cannot report a refusal the dial would not make. The account's lifecycle state is not
     here: `check_dispatch` asks it before the agent, and `account_stopped_blocker` answers
-    it for anyone else.
+    it for anyone else. `running_campaign_id` is the campaign the call belongs to, which a new
+    version of the agreements does not stop (D-1207).
     """
     found: list[tuple[str, str]] = []
     # A FREE-TRIAL ACCOUNT PLACES TEST CALLS AND NOTHING ELSE (D-697), and only it does.
@@ -884,7 +889,9 @@ async def account_dial_blockers(
     # cannot: the D-21 "call this lead" button, the instant requested-callback webhook and
     # the WhatsApp escalation all pass through `check_dispatch` and never through
     # `launch_blockers`.
-    unaccepted = await agreements_blocker(session, tenant_id=tenant_id)
+    unaccepted = await agreements_blocker(
+        session, tenant_id=tenant_id, campaign_id=running_campaign_id
+    )
     if unaccepted is not None:
         found.append(unaccepted)
 
@@ -906,13 +913,13 @@ async def account_dial_blockers(
     return found
 
 
-async def person_level_refusal(
+async def number_never_dialled(
     session: AsyncSession, *, tenant_id: UUID, phone_e164: str
 ) -> DispatchDecision | None:
-    """The gate's questions about the PERSON at this number, in the gate's order, or None
-    when none refuses. `check_dispatch` asks them after the account and agent questions;
-    a caller that books a dial for later (the swipe's call-back, D-869) asks them now,
-    because no wait lifts them (`PERSON_LEVEL_REFUSALS`)."""
+    """Why this account may ring this number at no hour and for no reason, or None. The part of
+    `person_level_refusal` that not even the person's own yes lifts, so a call back they ask for
+    on a call is refused by it while they can still be told, and not at the time they were
+    promised."""
     # The India-only freeze, enforced at the destination. A non-+91 number is out of
     # scope for this product (LEGAL-OPS-PLAYBOOK §14/§18) and must never be dialled, on
     # any path — the campaign dispatch tick and the single-lead/callback paths all reach
@@ -956,7 +963,19 @@ async def person_level_refusal(
             rule="dnc",
             reason="This number is on the do-not-call list.",
         )
+    return None
 
+
+async def person_level_refusal(
+    session: AsyncSession, *, tenant_id: UUID, phone_e164: str
+) -> DispatchDecision | None:
+    """The gate's questions about the PERSON at this number, in the gate's order, or None
+    when none refuses. `check_dispatch` asks them after the account and agent questions;
+    a caller that books a dial for later (the swipe's call-back, D-869) asks them now,
+    because no wait lifts them (`PERSON_LEVEL_REFUSALS`)."""
+    never = await number_never_dialled(session, tenant_id=tenant_id, phone_e164=phone_e164)
+    if never is not None:
+        return never
     # Beside the DNC list because it is the same KIND of fact — this person, not this
     # account — and different in what it records: DNC is "stop calling me", this is
     # "never agreed to be called at all" (D-117).
@@ -1165,6 +1184,7 @@ async def check_dispatch(
     line: LineDial | None = None,
     unassigned: bool = False,
     through_test_copy: bool = False,
+    running_campaign_id: UUID | None = None,
 ) -> DispatchDecision:
     """Returns a decision rather than raising, so callers can render *why* a button is
     disabled — SURFACES §2b asks for blocked features to be visibly explained instead
@@ -1197,6 +1217,9 @@ async def check_dispatch(
     `campaign_id` is a call rung through that campaign's own engine agent (D-1003): the
     first words checked are the campaign's own opening (`_campaign_opening_body`), and the
     truthful-answer verdict read is that engine agent's (`truthful_answer_drift_blocker`).
+
+    `running_campaign_id` is the campaign this call was planned by, whichever engine agent rings:
+    one already started is not stopped by a new version of the agreements (D-1207).
 
     `number_id` is the number the dial will present when the caller chose one (a campaign's
     calling number), so the declaration is asked of that number rather than of the agent's.
@@ -1390,7 +1413,10 @@ async def check_dispatch(
     # The account's paperwork and money, in the order `account_dial_blockers` asks them.
     # After the agent checks, so a test call still meets hard rule 5.
     account_refusals = await account_dial_blockers(
-        session, tenant_id=tenant_id, trial_call=trial_call
+        session,
+        tenant_id=tenant_id,
+        trial_call=trial_call,
+        running_campaign_id=running_campaign_id,
     )
     if account_refusals:
         rule, reason = account_refusals[0]

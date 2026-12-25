@@ -474,7 +474,7 @@ export function BusinessForm({
             <Field
               id={FIELD_IDS.billing_email}
               label="Billing email (optional)"
-              hint="Where invoices go."
+              hint="Where invoices and trial notices go. Left empty, we use the email you sign in with."
               error={valid.message("billing_email") ?? fieldMessage(fields, "billing_email")}
             >
               {(props) => (

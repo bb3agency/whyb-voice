@@ -519,9 +519,8 @@ async def test_the_dial_gate_refuses_a_client_who_has_agreed_to_nothing() -> Non
 
 
 async def test_both_campaign_gates_name_the_agreements_under_one_rule() -> None:
-    """Launch is a photograph; a campaign runs for days. A MATERIAL new version falling
-    due mid-flight must stop the dispatch tick as well as the launch button, which is why
-    `agreements_blocker` is asked in both and why they must agree on the name."""
+    """An account that never accepted neither starts a campaign nor dials one, and both gates
+    name it the same way."""
     org = await _org("campaign")
     user_id, _ = await _member(org["tenant_id"])
     async with tenant_session(org["tenant_id"]) as session:
@@ -568,6 +567,59 @@ async def test_both_campaign_gates_name_the_agreements_under_one_rule() -> None:
     launch, dispatch = await _rules()
     assert legal_service.AGREEMENTS_RULE not in launch, launch
     assert legal_service.AGREEMENTS_RULE not in dispatch, dispatch
+
+
+async def test_a_new_version_lets_a_started_campaign_finish_and_holds_everything_else(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-1207 (founder): publishing new terms does not stop a campaign that is running. Any other
+    call, and the start of another campaign, wait until the owner has accepted them."""
+    org = await _org("finish")
+    tenant_id, agent_id = org["tenant_id"], org["agent_id"]
+    user_id, _ = await _member(tenant_id)
+    await accept_agreements(tenant_id, user_id)
+    async with tenant_session(tenant_id) as session:
+        started, waiting = [
+            await campaigns_service.create_campaign(
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                name=name,
+                classification="service",
+                number_id=None,
+                dlt_template_id=None,
+                concurrency=1,
+            )
+            for name in ("Running", "Not started")
+        ]
+        await session.execute(
+            text("UPDATE campaigns SET status = 'running', launched_at = now() WHERE id = :c"),
+            {"c": started},
+        )
+
+    terms = _spec("terms")
+    newer = replace(terms, revisions=(*terms.revisions, catalogue.Revision("999", True, "New.")))
+    documents = tuple(newer if doc.slug == "terms" else doc for doc in catalogue.DOCUMENTS)
+    monkeypatch.setattr(catalogue, "DOCUMENTS", documents)
+
+    async with tenant_session(tenant_id) as session:
+        for campaign_id, held in ((started, False), (waiting, True)):
+            dispatch = await campaigns_service.dispatch_blockers(
+                session, tenant_id=tenant_id, campaign_id=campaign_id
+            )
+            dial = await compliance_service.account_dial_blockers(
+                session, tenant_id=tenant_id, trial_call=False, running_campaign_id=campaign_id
+            )
+            assert (legal_service.AGREEMENTS_RULE in {b.rule for b in dispatch}) is held
+            assert (legal_service.AGREEMENTS_RULE in {rule for rule, _ in dial}) is held
+        launch = await campaigns_service.launch_blockers(
+            session, tenant_id=tenant_id, campaign_id=started
+        )
+        assert legal_service.AGREEMENTS_RULE in {b.rule for b in launch}, "its next occurrence"
+        other = await compliance_service.account_dial_blockers(
+            session, tenant_id=tenant_id, trial_call=False
+        )
+        assert legal_service.AGREEMENTS_RULE in {rule for rule, _ in other}
 
 
 async def test_a_partial_acceptance_still_blocks() -> None:

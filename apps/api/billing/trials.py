@@ -741,6 +741,60 @@ async def start_new_account_trial(
     return trial
 
 
+async def restart_for_first_owner(session: AsyncSession, *, tenant_id: UUID) -> TrialState | None:
+    """Give an account WE made its whole trial from the moment its owner joins (D-1206): opened
+    when we made it, an owner who answered the invitation a week later found it over. None when
+    there is nothing to restart: a sign-up (its maker is its owner), a second owner, or a trial
+    that a sale or a person ended.
+
+    A new row on the same terms, not the old one's dates moved: a test call we placed before the
+    owner joined is still settled as free by the trial it was placed in (`trial_covers`)."""
+    first = await session.scalar(
+        text(
+            "SELECT NOT EXISTS (SELECT 1 FROM users u WHERE u.id = o.created_by) "
+            "AND (SELECT count(*) FROM invitations i WHERE i.tenant_id = o.id "
+            "     AND i.role = 'owner' AND i.used_at IS NOT NULL) = 1 "
+            "FROM organizations o WHERE o.id = :tid"
+        ),
+        {"tid": tenant_id},
+    )
+    if not first:
+        return None
+    await lock_tenant_trial(session, tenant_id)
+    held = await read_trial(session, tenant_id=tenant_id)
+    if (
+        held is None
+        or held.status not in (TRIAL_ACTIVE, TRIAL_EXPIRED)
+        or held.erasure_filed_at is not None
+    ):
+        return None
+    grace = (
+        DEFAULT_ERASURE_GRACE_DAYS
+        if held.erase_after is None
+        else (held.erase_after - (held.ended_at or held.ends_at)).days
+    )
+    await replace_open_trial(session, tenant_id=tenant_id)
+    trial = await start_trial(
+        session,
+        tenant_id=tenant_id,
+        days=held.days,
+        actor_user_id=held.started_by,
+        erasure_grace_days=grace,
+        free_minutes=held.free_minutes,
+        origin=held.origin,
+    )
+    await write_audit(
+        session,
+        action="trial.started",
+        actor_type="user",
+        tenant_id=tenant_id,
+        object_type="tenant_trials",
+        object_id=str(trial.id),
+        summary={"days": str(held.days), "reason": "the owner joined"},
+    )
+    return trial
+
+
 #: The `ended_reason` of a trial an operator's own trial replaced (D-853).
 REPLACED_REASON: Final = "Replaced by the trial WHYB Voice set for this account."
 
@@ -1009,6 +1063,7 @@ __all__ = [
     "read_trial",
     "replace_open_trial",
     "reset_client_counters",
+    "restart_for_first_owner",
     "start_new_account_trial",
     "start_trial",
     "trial_billing_active",

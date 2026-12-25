@@ -35,9 +35,10 @@ What it does NOT do:
   is `caller`), or when the caller's own words say they will ring us (`caller_will_call`):
   they said they would call, not that they want to be called;
 - move a call back a person or a later change has touched since the call ended;
-- book for an account that can ring nobody back (`compliance/call_backs`), on a call whose
-  caller opted out, or where a call back of this call already exists in any state (a
-  cancelled one is the caller's own "don't ring me back");
+- book for an account that can ring nobody back (`compliance/call_backs`), to a number that may
+  never be rung (`compliance.service.number_never_dialled`), on a call whose caller opted out,
+  or where a call back of this call already exists in any state (a cancelled one is the caller's
+  own "don't ring me back");
 - write a consent row. The in-call booking writes one because the caller confirmed a time
   read back to them (`record_callback_request_consent`); this is a model's reading of the
   conversation, so the dial gate decides on what is already on file when the time comes.
@@ -82,6 +83,7 @@ from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.campaigns.scheduling import first_dial_not_before
 from apps.api.compliance.call_backs import call_backs_off
 from apps.api.compliance.optout import detect_opt_out
+from apps.api.compliance.service import number_never_dialled
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -489,6 +491,10 @@ async def book_requested_callback(
     if phone_e164 is None:
         return None
     if await call_backs_off(session, tenant_id=tenant_id) is not None:
+        return None
+    if await number_never_dialled(session, tenant_id=tenant_id, phone_e164=phone_e164) is not None:
+        # Promised, it would be refused at its time and the call would read as dealt with. Not
+        # promised, the owner sees that they asked, and may ring them from their own phone.
         return None
     moment = now or datetime.now(UTC)
     if await _already_has_one(session, call_id, engine_call_id):

@@ -68,9 +68,15 @@ class DayHours(_Strict):
     closed: bool = False
 
 
+#: What callers are told is never spaces alone: a blank one counted as answered, so an agent
+#: could go live saying "Address (Main): ".
+Said80 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Said120 = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
 class Branch(_Strict):
-    label: str = Field(min_length=1, max_length=80)
-    address: str = Field(min_length=1, max_length=400)
+    label: Said80
+    address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
 
 
 class ServiceItem(_Strict):
@@ -78,21 +84,25 @@ class ServiceItem(_Strict):
     what the client typed, which a float cannot promise. Optional, because "ask at
     reception" is a real answer."""
 
-    name: str = Field(min_length=1, max_length=120)
+    name: Said120
     price_inr: str | None = Field(default=None, max_length=20, pattern=r"^[0-9]+(\.[0-9]{1,2})?$")
     notes: str | None = Field(default=None, max_length=200)
 
 
 class Faq(_Strict):
-    question: str = Field(min_length=1, max_length=FAQ_QUESTION_MAX)
-    answer: str = Field(min_length=1, max_length=FAQ_ANSWER_MAX)
+    question: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=FAQ_QUESTION_MAX)
+    ]
+    answer: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=FAQ_ANSWER_MAX)
+    ]
 
 
 class StaffMember(_Strict):
     """`pronunciation` is how the agent should SAY the name (PROMPT-GUIDE §3): a
     mispronounced name is the first thing a caller notices."""
 
-    name: str = Field(min_length=1, max_length=120)
+    name: Said120
     pronunciation: str | None = Field(default=None, max_length=120)
     role: str | None = Field(default=None, max_length=80)
 

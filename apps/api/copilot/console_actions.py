@@ -62,6 +62,7 @@ from apps.api.agents.languages import BUILT_LANGUAGES, LANGUAGE_LABELS, OfferedL
 from apps.api.agents.publishing import ApplyResult
 from apps.api.billing.plans import IST
 from apps.api.callbacks.service import MAX_NOTE as CALLBACK_NOTE_MAX
+from apps.api.campaigns import archive as campaign_archive
 from apps.api.campaigns import controls as campaign_controls
 from apps.api.campaigns import service as campaigns_service
 from apps.api.campaigns.engine_agent import check_before_schedule
@@ -1108,7 +1109,7 @@ async def _refuse_a_taken_campaign_name(session: AsyncSession, name: str) -> Non
         await session.execute(
             text(
                 "SELECT count(*) FROM campaigns WHERE lower(name) = lower(:n) "
-                "AND status <> 'cancelled'"
+                "AND status <> 'cancelled' AND archived_at IS NULL"
             ),
             {"n": name},
         )
@@ -1210,17 +1211,21 @@ async def _capture_campaign(
 async def _invert_campaign_create(
     session: AsyncSession, actor: ToolActor, record: UndoRecord
 ) -> str:
-    """Cancel the draft — `set_campaign_status` from `draft`, the primitive the pause and
-    resume buttons use — only while it is the untouched, empty draft the assistant made."""
-    del actor
+    """Put the draft away — `campaigns.archive`, the campaign screen's own Archive — only while
+    it is the empty draft the assistant made. Archived rather than deleted, because a script may
+    have been written on it since; and not stopped, which left an empty "Stopped" campaign on the
+    list that the person had just been told was removed."""
     campaign_id = UUID(record.object_id)
     row = (
         await session.execute(
-            text("SELECT name, status FROM campaigns WHERE id = :cid FOR UPDATE"),
+            text(
+                "SELECT name, status, archived_at IS NOT NULL FROM campaigns "
+                "WHERE id = :cid FOR UPDATE"
+            ),
             {"cid": campaign_id},
         )
     ).first()
-    if row is None or str(row[1]) == "cancelled":
+    if row is None or row[2]:
         raise UndoRefusedError("that campaign has already been removed")
     contacts = (
         await session.execute(
@@ -1232,10 +1237,10 @@ async def _invert_campaign_create(
         raise UndoRefusedError(
             "that campaign has been changed or given contacts since it was created, so it was kept"
         )
-    await campaigns_service.set_campaign_status(
-        session, campaign_id=campaign_id, to_status="cancelled", from_statuses=("draft",)
+    await campaign_archive.archive_campaign(
+        session, campaign_id=campaign_id, by=actor.user_id, realm="client"
     )
-    return "The draft campaign has been removed."
+    return "The draft campaign is off your list. It is under Archived if you want it back."
 
 
 # `run_immediate` asks the capture about the object a create PRODUCED under
@@ -1546,11 +1551,14 @@ async def _plan_campaign_unschedule(
     del actor
     parsed = parse_args(_CampaignIdArgs, args)
     name, status = await _campaign_name_status(session, parsed.campaign_id)
-    # Keyed on the schedule, as `unschedule_campaign` is: a RUNNING campaign that repeats
-    # has a start to cancel too (its next one), and the campaign screen offers that stop.
+    # As `unschedule_campaign` asks it: a RUNNING campaign that repeats has a start to cancel
+    # too (its next one), and one whose single start has fired has none.
     scheduled = (
         await session.execute(
-            text("SELECT schedule IS NOT NULL FROM campaigns WHERE id = :cid"),
+            text(
+                "SELECT schedule IS NOT NULL AND (status = 'scheduled' "
+                "OR schedule->>'kind' <> 'one_time') FROM campaigns WHERE id = :cid"
+            ),
             {"cid": parsed.campaign_id},
         )
     ).scalar()
@@ -1648,20 +1656,12 @@ async def _plan_campaign_resume(
     await campaign_controls.assert_resumable(
         session, tenant_id=actor.tenant_id, campaign_id=parsed.campaign_id
     )
-    pending = (
-        await session.execute(
-            text(
-                "SELECT count(*) FROM campaign_contacts WHERE campaign_id = :cid "
-                "AND status = 'pending'"
-            ),
-            {"cid": parsed.campaign_id},
-        )
-    ).scalar()
+    pending = await campaigns_service.people_to_call(session, campaign_id=parsed.campaign_id)
     return Plan(
         object_id=str(parsed.campaign_id),
         title="Resume calling on this campaign",
         summary=(
-            f"Start dialling “{name}” again; {int(pending or 0)} contact(s) are still waiting. "
+            f"Start dialling “{name}” again; {pending} contact(s) are still waiting. "
             "Every call is still checked against do-not-call, calling hours and credit."
         ),
         current="paused",

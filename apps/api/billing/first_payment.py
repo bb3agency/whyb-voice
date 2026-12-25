@@ -16,7 +16,8 @@ stated correctly). On the first such payment at or above the minimum top-up it, 
    the account's own sub-account there (`campaigns/carrier_accounts`, D-1126) and, if it is
    verified already, its papers filed for it (`campaigns/papers_by_itself`, D-1134);
 4. owes the partner who referred the account its reward, through the outbox
-   (`referrals.owe_referral_reward`, D-1055).
+   (`referrals.owe_referral_reward`, D-1055). For an account one of the two doors below made
+   paid, the first payment that follows owes it.
 
 An operator converting the trial of an account invoiced outside the wallet
 (`trial_routes.close_trial`) is the same fact by another door: `on_operator_conversion` stamps
@@ -108,6 +109,14 @@ async def _claim(session: AsyncSession, *, tenant_id: UUID, via: str, at: dateti
     return claimed is not None
 
 
+async def _made_paid_by_us(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Did a super admin make this account paid, so no payment has been its first yet?"""
+    via = await session.scalar(
+        text("SELECT first_paid_via FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+    )
+    return via in (COMPLIMENTARY, OPERATOR_CONVERSION)
+
+
 async def _owe_go_live_guide(session: AsyncSession, *, tenant_id: UUID, at: datetime) -> None:
     """The owner is guided through going live from now (D-859), and its own sub-account at the
     phone company is made for its papers and numbers (D-1126). Once per account."""
@@ -144,6 +153,9 @@ async def on_payment_credited(
         return False
     now = at or datetime.now(UTC)
     if not await _claim(session, tenant_id=tenant_id, via=via, at=now):
+        if await _made_paid_by_us(session, tenant_id=tenant_id):
+            # The money its partner was promised a reward for, whenever it comes.
+            await owe_referral_reward(session, tenant_id=tenant_id)
         return False
 
     converting = await _unlock(session, tenant_id=tenant_id, now=now, trial_reason=PAID_REASON)

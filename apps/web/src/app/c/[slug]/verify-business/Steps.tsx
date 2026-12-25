@@ -897,6 +897,10 @@ function DigiLockerPath({
   const start = useStartDigiLocker(session);
   const startFeedback = useActionFeedback(start, { errorDisplay: "inline" });
   const [document, setDocument] = useState<"aadhaar" | "pan">("aadhaar");
+  // A business verified before we asked how it is registered has none on file, and its details
+  // are locked by then, so it is asked here.
+  const [chosenType, setChosenType] = useState("");
+  const entityType = record.entity_type || chosenType;
   if (!record.self_verification_available) {
     // We asked for DigiLocker on this account, and only a DigiLocker run clears that
     // request (`kyc.KycState.digilocker_outstanding`): an uploaded ID cannot, so pointing
@@ -935,6 +939,19 @@ function DigiLockerPath({
         value={document}
         onChange={(value) => setDocument(value === "pan" ? "pan" : "aadhaar")}
       />
+      {!record.entity_type && (
+        <label className="block">
+          <span className={FIELD_LABEL}>How the business is registered</span>
+          <select className={FIELD} value={chosenType} disabled={!access.allowed} onChange={(event) => setChosenType(event.target.value)}>
+            <option value="">Choose…</option>
+            {Object.entries(ENTITY_TYPES).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <ProblemNotice error={start.error} />
       <WithReason>
       <ActionButton
@@ -943,13 +960,13 @@ function DigiLockerPath({
         status={startFeedback.status}
         disabled={!access.allowed}
         title={access.reason ?? undefined}
-        waitingFor={access.allowed && !record.entity_type ? "Save your business details first." : null}
+        waitingFor={access.allowed && !entityType ? "Choose how your business is registered." : null}
         className={PHONE_WIDE}
         pendingLabel="Opening DigiLocker…"
         successLabel="Opening DigiLocker…"
         onClick={() =>
           start.mutate(
-            { entity_type: record.entity_type ?? "", id_document: document },
+            { entity_type: entityType, id_document: document },
             {
               onSuccess: (run) => {
                 rememberPendingRun(session.orgSlug, run.provider_ref);

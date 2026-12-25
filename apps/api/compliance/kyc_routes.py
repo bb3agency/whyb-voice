@@ -422,7 +422,11 @@ async def start_verification(
         )
     # The business certificate and details are needed on this path too (D-692): DigiLocker
     # proves the owner, never the business.
-    await _assert_business_on_file(session, tenant_id=principal.tenant_id, record=record)
+    # A verified business is asked again only for its owner's identity. Its details and
+    # certificate are locked, so asking for one an operator verified without would leave the
+    # client nothing they could do.
+    if not record.is_verified:
+        await _assert_business_on_file(session, tenant_id=principal.tenant_id, record=record)
 
     provider = capability.provider
     start = await provider.start(

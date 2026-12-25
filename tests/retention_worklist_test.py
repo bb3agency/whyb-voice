@@ -452,7 +452,12 @@ async def test_the_table_holds_a_tenant_a_reason_and_an_instant_and_nothing_else
     # THE COLUMN ASSERTION ABOVE IS WHAT KEEPS THIS SAFE AS THE LIST GROWS: every row here
     # is readable from a session with no tenant GUC, and what a second reason adds is one
     # more tenant_id — never a word of client content.
-    assert RETENTION_WORKLIST_REASONS == (_REASON, "copilot_memory"), (
+    assert RETENTION_WORKLIST_REASONS == (
+        _REASON,
+        "copilot_memory",
+        "copilot_transcript",
+        "planned_campaign",
+    ), (
         "a new reason is a new feeder and a new CHECK value — update the model, the "
         "migration and then this pin"
     )

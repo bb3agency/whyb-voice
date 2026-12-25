@@ -60,8 +60,10 @@ from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.business_profile import (
     DAYS,
     FAQ_ANSWER_MAX,
+    MAX_BRANCHES,
     MAX_FACTS,
     MAX_FAQS,
+    MAX_SERVICES,
     Branch,
     BusinessFact,
     DayHours,
@@ -609,14 +611,20 @@ class Answers:
     slots: tuple[tuple[str, str], ...] = ()
 
 
+def _fact_name(label: str) -> str:
+    """A fact's name as the profile compares it (`profile_service._distinct_facts`)."""
+    return " ".join(label.split()).casefold()
+
+
 def _merged_facts(
     existing: list[BusinessFact], slots: Sequence[FactSlot], added: tuple[tuple[str, str], ...]
 ) -> list[BusinessFact]:
     """The profile's facts with the slots answered, each under its type's own label; one on
-    file for the same slot takes the new answer."""
+    file for the same slot, or typed by the owner under the same name, takes the new answer."""
     labels = {slot.key: slot.label for slot in slots}
     new = {key: value for key, value in added if key in labels}
-    kept = [fact for fact in existing if fact.slot not in new]
+    named = {_fact_name(labels[key]) for key in new}
+    kept = [f for f in existing if f.slot not in new and _fact_name(f.label) not in named]
     room = MAX_FACTS - len(kept)
     return [
         *kept,
@@ -647,13 +655,14 @@ def _merged_services(
     existing: list[ServiceItem], added: tuple[ServiceItem, ...]
 ) -> list[ServiceItem]:
     """The profile's services with the answers added: one per name, a new price replacing an
-    old one, nothing the owner had removed brought back."""
+    old one, nothing the owner had removed brought back. A full list takes no more."""
     out = list(existing)
     for item in added:
         name = item.name.strip()
         index = next((i for i, s in enumerate(out) if s.name.casefold() == name.casefold()), None)
         if index is None:
-            out.append(item)
+            if len(out) < MAX_SERVICES:
+                out.append(item)
         elif item.price_inr is not None:
             out[index] = out[index].model_copy(update={"price_inr": item.price_inr})
     return out
@@ -666,7 +675,7 @@ def _with_main_branch(existing: list[Branch], address: str) -> list[Branch]:
     pressed again after a refused build, or the questions answered again after going back. So
     an existing main branch takes the new address rather than a second one being appended,
     and an address already on file is left alone; either way the agent never reads the same
-    place out twice."""
+    place out twice. A full list of branches takes no more."""
     if any(branch.address.casefold() == address.casefold() for branch in existing):
         return list(existing)
     main = next((i for i, b in enumerate(existing) if b.label == MAIN_BRANCH_LABEL), None)
@@ -675,6 +684,8 @@ def _with_main_branch(existing: list[Branch], address: str) -> list[Branch]:
             b.model_copy(update={"address": address}) if i == main else b
             for i, b in enumerate(existing)
         ]
+    if len(existing) >= MAX_BRANCHES:
+        return list(existing)
     return [*existing, Branch(label=MAIN_BRANCH_LABEL, address=address)]
 
 

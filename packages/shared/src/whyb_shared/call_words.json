@@ -697,6 +697,7 @@
       "unda",
       "undha"
     ],
+    "call_language._ABBREVIATIONS": ["dr", "mr", "mrs", "ms", "prof", "sri", "shri", "smt", "rs", "vs", "approx"],
     "call_language._ROMANISED_WORDS": [
       "ani",
       "annaru",
@@ -3322,6 +3323,7 @@
     "carrier_routes._LEG_OVER": "The call statuses our phone carrier sends when one leg of a warm hand-over is over (Plivo's CallStatus, both spellings of a cancel), compared in lower case (apps/voice-runtime/carrier_routes.py). When the person's leg ends before they join, the caller's room is closed rather than left waiting. Emptying it leaves the caller on hold until the hand-over's deadline.",
     "call_clock._ASKS_TIME": "A caller speaking of the time. An agent that tells the time unasked is stopped; when the caller's last words hold one of these it was asked. Emptying it stops an agent ever telling the time.",
     "call_clock._MINUTES": "Minutes, after a figure, in a caller's words for when to call back (\"10 minutes\"). What they said is worked out by our own clock. Emptying it leaves it to the agent. NEEDS NATIVE REVIEW.",
-    "call_clock._HOURS": "Hours as a wait (\"in 2 hours\"), never as a time of day: the Telugu for \"at 2 o'clock\" must not match. NEEDS NATIVE REVIEW."
+    "call_clock._HOURS": "Hours as a wait (\"in 2 hours\"), never as a time of day: the Telugu for \"at 2 o'clock\" must not match. NEEDS NATIVE REVIEW.",
+    "call_language._ABBREVIATIONS": "Short forms whose full stop ends no sentence, as English summaries of Indian calls write them (\"Dr. Rao called\"). A missing one cuts a call's headline after it."
   }
 }

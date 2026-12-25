@@ -872,8 +872,9 @@ export const TERMS_OF_SERVICE: LegalDocument = {
             {
               kind: "para",
               text:
-                "For {{DATA_RETURN_WINDOW_DAYS}} days after termination you may export " +
-                "your leads, calls and transcripts through the product. After that window " +
+                "For {{DATA_RETURN_WINDOW_DAYS}} days after termination, write to " +
+                "{{SUPPORT_EMAIL}} and we will send you a copy of your leads, calls and " +
+                "transcripts. After that window " +
                 "we will erase your data on your written instruction, and we will do it on " +
                 "our own initiative if you give no instruction.",
             },

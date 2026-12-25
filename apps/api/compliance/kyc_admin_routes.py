@@ -53,8 +53,10 @@ from apps.api.compliance.kyc_documents import (
     open_document,
     stored_bytes,
 )
+from apps.api.compliance.kyc_providers.registry import available_provider
 from apps.api.compliance.kyc_review import (
     decide_kyc_review,
+    promise_digilocker_notice,
     review_audit_summary,
     waiting_reviews,
 )
@@ -416,6 +418,13 @@ async def set_tenant_digilocker_requirement(
     async with tenant_session(tenant_id) as scoped:
         if not await tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
+        if body.required and not available_provider().available:
+            # Only a completed run lifts the pause, and nobody could start one.
+            raise ProblemError.business_rule(
+                "kyc_digilocker_not_set_up",
+                "DigiLocker is not set up here yet, so this client could never finish it.",
+                remediation="Review the owner's documents instead, or set DigiLocker up first.",
+            )
         await set_digilocker_requirement(
             scoped,
             tenant_id=tenant_id,
@@ -433,6 +442,8 @@ async def set_tenant_digilocker_requirement(
             ip=client_request_ip(request),
             summary={"required": body.required},
         )
+        if body.required:
+            await promise_digilocker_notice(scoped, tenant_id=tenant_id)
     return await _load(tenant_id, session)
 
 

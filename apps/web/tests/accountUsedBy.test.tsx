@@ -20,6 +20,8 @@ const use = (over: Partial<CredentialUsage> = {}): CredentialUsage => ({
   actions: ["send_whatsapp_message"],
   sheets: 0,
   caller_messages: [],
+  team_numbers: 0,
+  follow_ups: 0,
   ...over,
 });
 

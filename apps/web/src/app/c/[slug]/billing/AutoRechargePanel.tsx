@@ -431,7 +431,7 @@ export function AutoRechargePanel({
         <Why label="How this works">
           <p>
             Your bank or UPI app tells you at least a day before each debit, so the credit
-            arrives one to two days later; calls keep running meanwhile. Switch it off or
+            arrives one to two days later. Calls run while you have credit. Switch it off or
             withdraw the approval at any time.
           </p>
         </Why>

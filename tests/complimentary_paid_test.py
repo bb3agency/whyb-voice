@@ -475,3 +475,82 @@ async def test_an_operator_conversion_leaves_an_account_already_made_paid_as_it_
         tenant_id, "SELECT first_paid_via FROM organizations WHERE id = :t", t=tenant_id
     )
     assert via == "complimentary"
+
+
+# --- the other door: a trial ended as converted ----------------------------------------------
+
+
+async def test_a_trial_ended_as_converted_is_told_like_any_account_made_paid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-890 has every super admin told of an account made paid without a payment, whichever
+    button did it."""
+    superadmin = await _admin("superadmin", email=f"boss-{uuid.uuid4().hex[:6]}@example.com")
+    tenant_id = await _tenant()
+    await _trial(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET billing_email = 'owner@example.com' WHERE id = :t"),
+            {"t": tenant_id},
+        )
+    ended = await _post(
+        f"/v1/admin/tenants/{tenant_id}/trial/end",
+        superadmin,
+        {"outcome": "converted", "reason": "signed offline"},
+        f"end_trial:{tenant_id}:converted",
+    )
+    assert ended.status_code == 200, ended.text
+    (owed,) = await _notices(tenant_id)
+    assert owed["kind"] == "converted" and owed["reason"] == "signed offline"
+
+    mailbox = _Mailbox()
+    monkeypatch.setattr(comp_notices, "get_transport", lambda _purpose=None: mailbox)
+    assert await comp_notices.notify_comp({}, owed) == "sent"
+    assert any("its trial ended as converted" in m["body"] for m in mailbox.sent)
+    client_mail = next(m for m in mailbox.sent if m["to"] == "owner@example.com")
+    assert "is now on a paid account" in client_mail["body"]
+    assert "No payment was taken" not in client_mail["body"], "it may have paid us another way"
+    assert "you have none yet. Add some to start." in client_mail["body"]
+    assert "/billing?tab=credits" in client_mail["body"]
+
+
+async def test_a_gift_trial_ended_on_a_paid_account_tells_nobody() -> None:
+    superadmin = await _admin("superadmin")
+    tenant_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE organizations SET first_paid_at = now(), first_paid_via = 'wallet_topup' "
+                "WHERE id = :t"
+            ),
+            {"t": tenant_id},
+        )
+    await _trial(tenant_id)
+    ended = await _post(
+        f"/v1/admin/tenants/{tenant_id}/trial/end",
+        superadmin,
+        {"outcome": "converted", "reason": "done early"},
+        f"end_trial:{tenant_id}:converted",
+    )
+    assert ended.status_code == 200, ended.text
+    assert await _notices(tenant_id) == []
+
+
+async def test_a_closed_accounts_trial_is_not_ended_as_converted() -> None:
+    from apps.api.tenancy.closure import close_account
+
+    superadmin = await _admin("superadmin")
+    tenant_id = await _tenant()
+    await _trial(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await close_account(session, tenant_id=tenant_id, reason="client left", closed_by=None)
+    path = f"/v1/admin/tenants/{tenant_id}/trial/end"
+    refused = await _post(
+        path,
+        superadmin,
+        {"outcome": "converted", "reason": "deal"},
+        f"end_trial:{tenant_id}:converted",
+    )
+    assert refused.status_code == 409 and refused.json()["type"].endswith("/account_closed")
+    sql = "SELECT first_paid_at FROM organizations WHERE id = :t"
+    assert await _scalar(tenant_id, sql) is None

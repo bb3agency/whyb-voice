@@ -110,7 +110,7 @@ from apps.api.reliability.carrier_signing import plivo_tokens
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.reliability.untaken_callers import note_refused, note_untaken
 from apps.api.reliability.warm_hand_over import warm_for
-from apps.api.worker import hearing_rest, voice_places
+from apps.api.worker import hearing_rest, unheard, voice_places
 
 log = get_logger(__name__)
 
@@ -1197,6 +1197,7 @@ async def record_report(ref: str, report: CallReport) -> None:
         await voice_places.give_back(MAYNA, ref)
         await voice_places.note_stand_in(MAYNA, report)
         await hearing_rest.note(ref, report)
+    await unheard.note(ref, report if before is None else one_report([before, report]))
     log.info(
         "voice_call_reported",
         extra={**ids, "end_reason": report.end_reason, "turns": len(report.turns)},

@@ -64,6 +64,7 @@ from apps.api.callbacks import on_call
 from apps.api.callbacks.models import STATUSES
 from apps.api.campaigns.business_window import effective_hours_sql
 from apps.api.compliance.audit import write_audit
+from apps.api.crm.outcomes import unserved_sql
 from apps.api.db.result import rowcount_of
 from apps.api.engine.vendor_http import ENGINE_UNREACHABLE_CODE, LINES_BUSY_CODE
 from apps.workers.caller_name import is_own_name
@@ -116,6 +117,11 @@ DIAL_LOST_REASON: Final = "The phone system was not answering, so nobody was run
 #: And on one the phone system took and then would not place.
 DIAL_REFUSED_RULE: Final = "engine_rejected"
 DIAL_REFUSED_REASON: Final = "This call could not be started, so nobody was rung; trying again."
+#: And on one they picked up while a fault of ours kept the agent from saying a word.
+NOBODY_THERE_REASON: Final = (
+    "They picked up, but a fault on our side ended the call before your agent spoke. "
+    "Please call them back."
+)
 #: And on one held back, or dropped unrung, because every line was in use.
 LINES_BUSY_REASON: Final = "All our phone lines were busy; we will try again shortly."
 
@@ -663,7 +669,9 @@ async def settle_dialled(
     **RANGING IS THE PROMISE, NOT ANSWERING.** `no_answer`, `busy` and `voicemail` settle
     `completed`: we called them at the time they asked. Only `failed` — the dial the
     vendor never placed — is a `failed` callback, and the call row is on the client's
-    screen either way with its own outcome on it.
+    screen either way with its own outcome on it. So is one a fault of ours ended before the
+    agent said a word: they picked up and nobody was there. A campaign's is on its own list of
+    people we cut short (`campaigns/cut_short`), so it is not named here a second time.
 
     The last arm is the backstop `campaign_dispatch._reap_stuck_dialing` has: a `dialing`
     callback whose call never reached a terminal status at all, past the longest a call may
@@ -748,13 +756,17 @@ async def settle_dialled(
     settled = await session.execute(
         text(
             "UPDATE scheduled_callbacks s SET "
-            "  status = CASE WHEN c.status = 'failed' THEN 'failed' ELSE 'completed' END, "
+            "  status = CASE WHEN c.status = 'failed' OR (c.campaign_id IS NULL "
+            f"    AND {unserved_sql('c')}) THEN 'failed' ELSE 'completed' END, "
+            f"  last_refusal_reason = CASE WHEN c.status <> 'failed' AND c.campaign_id IS NULL "
+            f"    AND {unserved_sql('c')} THEN :nobody_there ELSE s.last_refusal_reason END, "
             "  settled_at = now(), updated_at = now() "
             "FROM calls c "
             "WHERE c.id = s.last_call_id AND s.status = 'dialing' "
             "  AND c.status IN ('completed', 'failed', 'no_answer', 'busy', 'voicemail') "
             "RETURNING s.id, s.status"
-        )
+        ),
+        {"nobody_there": NOBODY_THERE_REASON},
     )
     stuck = await session.execute(
         text(

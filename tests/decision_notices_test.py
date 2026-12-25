@@ -12,15 +12,23 @@ from uuid import UUID
 
 import pytest
 from apps.api.billing import payments
-from apps.api.compliance.kyc import save_business_details, submit_for_manual_review
+from apps.api.compliance.kyc import (
+    save_business_details,
+    set_digilocker_requirement,
+    submit_for_manual_review,
+)
 from apps.api.compliance.kyc_review import (
+    DIGILOCKER_ASKED,
     KYC_DECISION_NOTICE_JOB,
     WaitingReview,
     decide_kyc_review,
     waiting_reviews,
 )
+from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.main import app
 from apps.workers import kyc_notices, razorpay_jobs
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
@@ -205,6 +213,42 @@ async def test_a_rejection_emails_the_reason_and_the_screen_to_fix_it(
     await _submitted(tenant_id)
     assert await kyc_notices.notify_kyc_decision({}, payload) == "superseded"
     assert len(mailbox.sent) == 2
+
+
+async def test_a_client_asked_for_digilocker_is_told_why_and_what_stops(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, slug = await _tenant()
+    settings = get_settings()
+    monkeypatch.setattr(settings, "kyc_verification_provider", None)
+    route = f"/v1/admin/tenants/{tenant_id}/kyc/digilocker-requirement"
+    asked = {"required": True, "reason": "The certificate names another owner."}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        headers = {"Authorization": f"Bearer dev:admin:{await _admin_id()}"}
+        # Nobody could finish a check that is not set up, and only finishing it lifts the pause.
+        impossible = await http.post(route, headers=headers, json=asked)
+        assert impossible.json()["type"].endswith("/kyc_digilocker_not_set_up"), impossible.text
+        assert await _decision_notices(tenant_id) == []
+
+        monkeypatch.setattr(settings, "kyc_verification_provider", "fake")
+        monkeypatch.setattr(settings, "kyc_verification_webhook_secret", "a-secret-for-tests")
+        done = await http.post(route, headers=headers, json=asked)
+    assert done.status_code == 200, done.text
+    assert await _decision_notices(tenant_id) == [DIGILOCKER_ASKED]
+
+    mailbox = Mailbox()
+    monkeypatch.setattr(kyc_notices, "get_transport", lambda _purpose=None: mailbox)
+    payload = {"tenant_id": str(tenant_id), "decision": DIGILOCKER_ASKED}
+    assert await kyc_notices.notify_kyc_decision({}, payload) == "sent"
+    body = mailbox.sent[0]["body"]
+    assert "Outgoing calls are paused" in body and "names another owner" in body
+    assert f"/c/{slug}/verify-business" in body
+
+    async with tenant_session(tenant_id) as session:
+        await set_digilocker_requirement(
+            session, tenant_id=tenant_id, required=False, reason=None, admin_id=None
+        )
+    assert await kyc_notices.notify_kyc_decision({}, payload) == "superseded"
 
 
 def test_an_approval_email_is_short_and_links_the_screen() -> None:

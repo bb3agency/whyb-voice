@@ -110,7 +110,9 @@ def outstanding_slugs(accepted: dict[str, Acceptance]) -> list[str]:
     ]
 
 
-async def agreements_blocker(session: AsyncSession, *, tenant_id: UUID) -> tuple[str, str] | None:
+async def agreements_blocker(
+    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID | None = None
+) -> tuple[str, str] | None:
     """`(rule, reason)` if unaccepted agreements stop this organisation's outbound, else None.
 
     Returns the PAIR rather than a bool for the reason `kyc_blocker`
@@ -120,11 +122,26 @@ async def agreements_blocker(session: AsyncSession, *, tenant_id: UUID) -> tuple
     next action is the same whichever document it is, and the screen that lists them by
     name is one click away.
 
+    `campaign_id` names the campaign a call belongs to. One already started finishes its list
+    when we publish a new version (D-1207, founder): the owner agreed before it started, and is
+    asked to accept the new one when they next open the account. Whatever starts afterwards,
+    the next occurrence of a repeating campaign included, waits for that.
+
     ONE indexed read (`ix_legal_acceptances_current`), on a row set that is at most four
-    per tenant.
+    per tenant; a second, of the campaign, only while something is outstanding.
     """
     accepted = await latest_acceptances(session, tenant_id=tenant_id)
-    if not outstanding_slugs(accepted):
+    outstanding = outstanding_slugs(accepted)
+    if not outstanding:
+        return None
+    if (
+        campaign_id is not None
+        and all(slug in accepted for slug in outstanding)
+        and await session.scalar(
+            text("SELECT launched_at IS NOT NULL FROM campaigns WHERE id = :cid"),
+            {"cid": campaign_id},
+        )
+    ):
         return None
     return (AGREEMENTS_RULE, AGREEMENTS_REASON)
 

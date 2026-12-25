@@ -33,11 +33,20 @@ from apps.api.first_run import names, questions
 from apps.api.first_run import service as first_run
 from apps.api.first_run.questions import ONE_THING
 from apps.api.main import app
-from apps.api.tenancy.business_profile import load_profile
+from apps.api.tenancy.business_profile import (
+    MAX_BRANCHES,
+    MAX_SERVICES,
+    Branch,
+    BusinessFact,
+    ServiceItem,
+    load_profile,
+)
+from apps.api.tenancy.profile_service import ProfilePatch
 from apps.workers import first_run as worker
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.conftest import FakeS3
+from whyb_shared.verticals import FactSlot
 
 LONG_BRIEF = (
     "We sell apartments and villas in Kondapur. Callers want prices and a site visit; "
@@ -620,6 +629,26 @@ async def test_the_answers_land_in_the_business_profile_merged() -> None:
         "closes": "19:00",
     }
     assert profile.booking_rules == "We confirm site visits on WhatsApp within an hour."
+
+
+def test_an_answer_onto_a_full_profile_adds_nothing_the_profile_would_refuse() -> None:
+    """The merged lists go through the profile's own save, which refuses a list past its limit
+    or two facts of one name: that refusal would be a fault here, not a message."""
+    services = [ServiceItem(name=f"Item {n}") for n in range(MAX_SERVICES)]
+    priced = first_run._merged_services(
+        services, (ServiceItem(name="Item 1", price_inr="20"), ServiceItem(name="One more"))
+    )
+    assert len(priced) == MAX_SERVICES and priced[1].price_inr == "20"
+    branches = [Branch(label=f"Shop {n}", address=f"Street {n}") for n in range(MAX_BRANCHES)]
+    assert first_run._with_main_branch(branches, "Temple Street") == branches
+    typed = [BusinessFact(label="  parking ", value="In the lane")]
+    facts = first_run._merged_facts(
+        typed,
+        [FactSlot("parking", "Parking", "", "Is there parking?", None)],
+        (("parking", "Behind"),),
+    )
+    assert [(f.slot, f.label, f.value) for f in facts] == [("parking", "Parking", "Behind")]
+    ProfilePatch(services=priced, branches=branches, facts=facts)
 
 
 async def test_a_facts_answer_becomes_one_faq_however_often_it_is_sent() -> None:

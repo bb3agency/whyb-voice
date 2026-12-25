@@ -106,6 +106,7 @@ from apps.api.billing.credit_packs import (
     CreditPack,
     pack_paid_for,
 )
+from apps.api.billing.display import display_inr
 from apps.api.billing.dispute_hold import OPEN_STATES
 from apps.api.billing.first_payment import alert_payment_reversed, on_payment_credited
 from apps.api.billing.lots import split_meta
@@ -2454,6 +2455,16 @@ async def credit_refund(
     clawed_back = await _claw_back_pack_bonus(session, refund=refund, ip=ip)
     if clawed_back > 0:
         balance = await get_balance(session, tenant_id=refund.tenant_id)
+    # `auto_recharge` imports this module.
+    from apps.api.billing.auto_recharge import stop_rather_than_charge_again
+
+    await stop_rather_than_charge_again(
+        session,
+        tenant_id=refund.tenant_id,
+        given_back_inr=refund.amount_inr + clawed_back,
+        because=f"We refunded {display_inr(refund.amount_inr)} to you, so auto-recharge is off. "
+        "Otherwise it would have charged you again straight away.",
+    )
     return TopUpResult(
         entry_id=written.entry_id,
         balance=balance,

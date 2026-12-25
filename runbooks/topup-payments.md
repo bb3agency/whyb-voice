@@ -283,6 +283,11 @@ their OUTBOUND calling pauses; inbound is untouched; the client's screens say wh
   payment: nothing is counted or mailed, the next sweep tries again, and
   `auto_recharge_sweep_crashed` is raised.
 - A suspended or closed account is never charged, nor one with a payment in dispute.
+- Money given back is not charged again. While a refund on its way is what holds the wallet under
+  its level, no recharge starts; when a refund lands, or a dispute is lost, and that is what took
+  the wallet under it, auto-recharge goes off and the client is emailed why. It may turn it on
+  again.
+- At its own monthly limit it stops until the month turns, and the client is emailed once.
 - After `auto_recharge_max_failures` (default 3) failures in a row it switches off and the
   client is emailed (`auto_recharge_disabled`, attention).
 - A mandate the client pauses or cancels in their UPI app arrives as `token.paused` /

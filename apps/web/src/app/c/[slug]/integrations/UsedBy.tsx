@@ -17,7 +17,14 @@ function together(usage: readonly CredentialUsage[], ids: readonly string[]) {
   // `?? []`: during a release this page can be served beside the API of the one before.
   const sent = new Set(mine.flatMap((u) => u.caller_messages ?? []));
   const messages = [...sent].map((m) => `“${lookup(PURPOSE_LABELS, m) ?? m}”`);
-  return { agents: [...agents.values()], sheets: mine.reduce((n, u) => n + u.sheets, 0), messages };
+  const count = (of: "sheets" | "team_numbers" | "follow_ups") => mine.reduce((n, u) => n + (u[of] ?? 0), 0);
+  return {
+    agents: [...agents.values()],
+    sheets: count("sheets"),
+    messages,
+    team: count("team_numbers"),
+    followUps: count("follow_ups"),
+  };
 }
 
 /** "Used by Varsha and Kiran". Nothing until it is known. */
@@ -30,11 +37,13 @@ export function UsedBy({
   ids: readonly string[];
 }) {
   if (!usage || ids.length === 0) return null;
-  const { agents, sheets, messages } = together(usage, ids);
+  const { agents, sheets, messages, team, followUps } = together(usage, ids);
   const users = [
     ...(agents.length > 2 ? [`${agents[0]} and ${agents.length - 1} more`] : agents.length ? [namesOf(agents)] : []),
     ...(sheets ? [sheetsOf(sheets)] : []),
     ...(messages.length ? [`your ${messages.join(" and ")} ${messages.length === 1 ? "message" : "messages"}`] : []),
+    ...(team ? ["your team's alerts"] : []),
+    ...(followUps ? [followUps === 1 ? "a Follow-up" : `${followUps} Follow-ups`] : []),
   ];
   return (
     <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
@@ -53,14 +62,18 @@ export function WhatStops({
   id: string | null;
 }) {
   if (!usage || !id) return <p>What uses it stops on your agents now.</p>;
-  const { agents, sheets, messages } = together(usage, [id]);
-  if (!agents.length && !sheets && !messages.length) return <p>No agent uses it.</p>;
+  const { agents, sheets, messages, team, followUps } = together(usage, [id]);
+  if (!agents.length && !sheets && !messages.length && !team && !followUps) return <p>No agent uses it.</p>;
   const all = agents.length > 1 ? `${agents.slice(0, -1).join(", ")} and ${agents[agents.length - 1]}` : agents[0];
   return (
     <>
       {all ? <p>{`${all} ${agents.length === 1 ? "stops" : "stop"} using it on calls now.`}</p> : null}
       {sheets ? <p>{`Call results stop going to ${sheets === 1 ? "a sheet" : `${sheets} sheets`}.`}</p> : null}
       {messages.length ? <p>{`${messages.join(" and ")} ${messages.length === 1 ? "stops" : "stop"} going to your callers.`}</p> : null}
+      {team ? <p>{`Alerts about calls stop on ${team === 1 ? "one of your team's phones" : `${team} of your team's phones`}.`}</p> : null}
+      {followUps ? (
+        <p>{`${followUps === 1 ? "A Follow-up" : `${followUps} Follow-ups`} can no longer send WhatsApp messages.`}</p>
+      ) : null}
     </>
   );
 }

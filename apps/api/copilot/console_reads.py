@@ -988,6 +988,22 @@ async def _campaign_detail(
     if progress["calling_hours"]:
         hours = progress["calling_hours"]
         lines.append(f"Calls only between {hours['start']} and {hours['end']} IST.")
+    if progress["status"] == "running":
+        if progress["holiday_today"]:
+            lines.append("Calling nobody today: it is one of the business's holidays.")
+        elif progress["waiting_for_calling_hours"]:
+            lines.append(
+                "Waiting for its calling hours: "
+                f"{campaigns_service.calling_window_words(progress)}."
+            )
+    if progress["recently_called_waiting"]:
+        lines.append(
+            f"{progress['recently_called_waiting']} people wait because a call reached them in "
+            f"the last {progress['skip_recent_days']} days."
+        )
+    never = progress["switched_off"] + progress["left_out"]
+    if never:
+        lines.append(f"{never} people are switched off or left out, so it does not call them.")
     if progress["pause_reason"]:
         lines.append(f"Paused because: {progress['pause_reason']}.")
         if progress["complaint_review_required"]:

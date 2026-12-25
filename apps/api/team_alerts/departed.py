@@ -146,12 +146,13 @@ async def departed_billing_address(session: AsyncSession, *, tenant_id: UUID) ->
 
 async def account_alert_address(session: AsyncSession, *, tenant_id: UUID) -> str | None:
     """Where an email for one reader of the account goes: its billing address, or its first owner's
-    while that address belongs to somebody taken off the account. Callers' details must not reach
-    them, and a warning that credit is running out or top-ups have ended would reach nobody who
-    can act on it. The address printed on an invoice is `organizations.billing_email` itself."""
+    while there is none (sign-ups once left it empty) or it belongs to somebody taken off the
+    account. Callers' details must not reach them, and a warning that credit is running out or
+    top-ups have ended would reach nobody who can act on it. The address printed on an invoice is
+    `organizations.billing_email` itself."""
     address, departed = await _billing_address(session, tenant_id)
-    if not departed:
-        return address or None
+    if address and not departed:
+        return address
     owner = (await session.execute(_FIRST_OWNER, {"tid": tenant_id})).scalar_one_or_none()
     return str(owner) if owner else None
 

@@ -27,6 +27,7 @@ from apps.api.agents.trial_calls import (
 from apps.api.compliance.outbound_pledge import pledge_blocker
 from apps.api.compliance.trial_access import TRIAL_REFUSALS, read_trial_access
 from apps.api.core.settings import get_settings
+from apps.api.legal.service import agreements_blocker
 
 
 class TrialPanelOut(BaseModel):
@@ -84,13 +85,15 @@ async def read_trial_panel(session: AsyncSession, *, tenant_id: UUID) -> TrialPa
     if access is None:
         return await _paid_panel(session, tenant_id=tenant_id, at=now)
     unpledged = await pledge_blocker(session, tenant_id=tenant_id)
+    unaccepted = await agreements_blocker(session, tenant_id=tenant_id)
     blocker: tuple[str, str] | None = None
     if not trial_calling_ready():
         blocker = (NOT_READY_RULE, NOT_READY_REASON)
     elif access.blocker is not None:
         blocker = access.blocker
-    elif unpledged is not None:
-        blocker = unpledged
+    else:
+        # In the dial gate's own order (`compliance.service.account_dial_blockers`).
+        blocker = unpledged or unaccepted
     return TrialPanelOut(
         on_trial=True,
         status=access.trial.status,
@@ -127,6 +130,7 @@ async def _paid_panel(session: AsyncSession, *, tenant_id: UUID, at: datetime) -
     if paid is None or not own_number_calls_placeable():
         return TrialPanelOut(on_trial=False)
     unpledged = await pledge_blocker(session, tenant_id=tenant_id)
+    unaccepted = await agreements_blocker(session, tenant_id=tenant_id)
     shared = shared_test_line_ready()
     has_number = bool((await session.execute(text(_CALLS_OUT_FROM_SQL))).scalar())
     needs_number = not shared and not has_number
@@ -135,8 +139,9 @@ async def _paid_panel(session: AsyncSession, *, tenant_id: UUID, at: datetime) -
         blocker = paid.blocker
     elif needs_number:
         blocker = (NEEDS_NUMBER_RULE, NEEDS_NUMBER_REASON)
-    elif unpledged is not None:
-        blocker = unpledged
+    else:
+        # In the dial gate's own order (`compliance.service.account_dial_blockers`).
+        blocker = unpledged or unaccepted
     return TrialPanelOut(
         on_trial=False,
         paid_test_calls=True,

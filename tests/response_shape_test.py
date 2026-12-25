@@ -43,7 +43,7 @@ from apps.api.analytics.service import today_ist
 from apps.api.billing import service as billing
 from apps.api.billing.attribution import month_trial_cost_inr, paid_margin
 from apps.api.billing.gst import GST_STATUS_SENTENCE
-from apps.api.billing.invoice import build_invoice
+from apps.api.billing.invoice import CALLING_STATED_KEY, build_invoice
 from apps.api.billing.plans import IST, ist_month_window
 from apps.api.billing.routes import AdminInvoiceOut, InvoiceOut
 from apps.api.billing.trials import trial_overlaps
@@ -976,6 +976,8 @@ async def test_the_invoice_matches_what_build_invoice_produced() -> None:
 
     async with tenant_session(tenant_id) as session:
         built = await build_invoice(session, tenant_id=tenant_id)
+    # Our own memory of the calling it stated, kept with the document and never sent.
+    built.pop(CALLING_STATED_KEY)
     expected = InvoiceOut.model_validate({k: _stringify(v) for k, v in built.items()})
 
     async with _client() as http:

@@ -560,21 +560,6 @@ class _IdArgs(BaseModel):
     campaign_id: UUID
 
 
-async def _waiting(session: AsyncSession, campaign_id: UUID) -> int:
-    return int(
-        (
-            await session.execute(
-                text(
-                    "SELECT count(*) FROM campaign_contacts WHERE campaign_id = :cid "
-                    "AND status = 'pending'"
-                ),
-                {"cid": campaign_id},
-            )
-        ).scalar()
-        or 0
-    )
-
-
 async def _plan_stop(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
     del actor
     parsed = parse_args(_IdArgs, args)
@@ -590,18 +575,21 @@ async def _plan_stop(session: AsyncSession, actor: ToolActor, args: Mapping[str,
                 else "That campaign has already stopped."
             ),
         )
-    left = await _waiting(session, parsed.campaign_id)
+    left = await campaigns_service.people_to_call(session, campaign_id=parsed.campaign_id)
     return Plan(
         object_id=str(parsed.campaign_id),
-        title="Stop this campaign for good",
+        title="Stop this campaign",
         summary=(
-            f"End “{name}”: the {left} people not yet called are never called by it, and any "
-            "repeat ends. A call already ringing finishes."
+            f"End “{name}”: the {left} people not yet called will not be, its repeat ends and "
+            "the call-backs it promised are called off. A call already ringing finishes."
         ),
         current=status,
         proposed="stopped",
         cost=None,
-        reversal="This cannot be undone. Copy the campaign to call the same people later.",
+        reversal=(
+            "It calls nobody until you start it again, and then goes on with whoever is left. "
+            "The repeat and the call-backs do not come back."
+        ),
         args={"campaign_id": str(parsed.campaign_id)},
     )
 
@@ -630,8 +618,8 @@ CAMPAIGN_STOP: Final = ActionTool(
     where="on the campaign's own screen",
     schema=action_schema(
         "campaign_stop",
-        "Propose ending a running, paused or scheduled campaign for good. To stop for now: "
-        "`campaign_pause`." + PROPOSES_ONLY,
+        "Propose ending a running, paused or scheduled campaign: its repeat and call-backs are "
+        "called off. To stop for now: `campaign_pause`." + PROPOSES_ONLY,
         {"campaign_id": _ID},
     ),
     plan=_plan_stop,
@@ -1168,7 +1156,11 @@ async def _plan_consent(session: AsyncSession, actor: ToolActor, args: Mapping[s
     del actor
     parsed = parse_args(_ConsentArgs, args)
     name, status = await _campaign(session, parsed.campaign_id)
-    if status not in ("draft", "scheduled"):
+    started = await session.scalar(
+        text("SELECT launched_at IS NOT NULL FROM campaigns WHERE id = :cid"),
+        {"cid": parsed.campaign_id},
+    )
+    if not campaigns_service.consent_recordable(status, launched=bool(started)):
         raise WriteRefusedError(
             f"“{name}” is {status}; where a list's permission came from is said before it starts",
             plain="Where a list came from can be recorded only before the campaign starts.",

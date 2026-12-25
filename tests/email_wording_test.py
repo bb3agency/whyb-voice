@@ -129,6 +129,25 @@ EMAILS: Final[dict[str, tuple[Email, str | None]]] = {
     "released": (_hold("released", "wallet_negative"), "/c/acme/phone-number"),
     "dispute won": (_dispute("dispute_won", still_paused=False), "/c/acme/billing"),
     "dispute lost": (_dispute("dispute_lost", still_paused=True), "/c/acme/billing"),
+    "dispute opened": (
+        razorpay_jobs.compose_dispute_opened(
+            amount_inr="1000.00",
+            held_inr="1000.00",
+            out_of_credit=False,
+            business=BUSINESS,
+            slug="acme",
+        ),
+        "/c/acme/billing",
+    ),
+    "monthly limit": (
+        razorpay_jobs.compose_spend_limit(
+            razorpay_jobs.ReachedLimit("300 minutes", own=True, until="1 Jan 2027"),
+            out_of_credit=False,
+            business=BUSINESS,
+            slug="acme",
+        ),
+        "/c/acme/billing?tab=usage",
+    ),
     "wallet empty": (_wallet(WALLET_LEVEL_EMPTY), "/c/acme/credits"),
     "wallet low": (_wallet(WALLET_LEVEL_LOW), "/c/acme/credits"),
     "credit lapsing": (
