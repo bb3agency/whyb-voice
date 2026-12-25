@@ -1055,7 +1055,9 @@ def _cron(coroutine: Any, *, walk: WalkShape, **kwargs: Any) -> CronJob:
     that hole in the months after it was written. Registering without declaring a shape is
     now a `TypeError` at import.
     """
-    job = cron(alert_unreported_failure(coroutine), **kwargs)
+    # `cron()` runs a job once where no `max_tries` is given.
+    tries = kwargs.get("max_tries") or 1
+    job = cron(alert_unreported_failure(coroutine, tries=tries), **kwargs)
     WALK_SHAPES[job.name] = walk
     return job
 
