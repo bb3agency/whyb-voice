@@ -711,6 +711,7 @@ async def _dial(
     consent-age check reads this one date for the whole list, so one fresh lead must not
     make a list of old ones pass it."""
     from apps.api.campaigns import service as campaigns_service
+    from apps.api.campaigns.engine_agent import check_before_schedule
     from apps.api.compliance.audit import write_audit
 
     parsed = _DialChange.model_validate(change)
@@ -743,6 +744,11 @@ async def _dial(
     result = await campaigns_service.launch_campaign(
         session, tenant_id=actor.tenant_id, campaign_id=campaign_id
     )
+    # The launch gate does not ask what only the publish refuses (a language not offered, a
+    # script over the engine's limits). The dispatcher publishes on the first dial, so left to
+    # it the campaign would say "running" and call nobody. Asked after the gate, which lists
+    # all its reasons at once; a refusal here rolls the launch back with everything above.
+    await check_before_schedule(session, tenant_id=actor.tenant_id, campaign_id=campaign_id)
     # The plan worker launches it, after the person's click: nobody is at a keyboard here,
     # so the row is the system's and names who approved. The approval itself is audited
     # with that person's address by the approve route (`copilot.plan_approved`).

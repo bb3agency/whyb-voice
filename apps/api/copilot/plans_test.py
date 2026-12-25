@@ -18,7 +18,9 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
+from whyb_shared.languages import staged_language_tags
 
+from apps.api.agents.languages import every_client_language_tags
 from apps.api.copilot import plans, set_actions, write_tools
 from apps.api.copilot.write_tools_test import _actor, _confirm, _user_of
 from apps.api.core.errors import ProblemError
@@ -596,6 +598,61 @@ async def test_a_dial_plan_whose_launch_is_refused_places_no_call_and_says_why(
             await session.execute(text("SELECT count(*) FROM campaigns WHERE kind = 'pip'"))
         ).scalar()
     assert pip == 0
+
+
+async def test_a_dial_plan_whose_agent_could_not_be_published_places_no_call_and_says_why(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The launch gate does not ask what only the publish refuses. FAILS IF: a campaign whose
+    engine agent can never be made is launched, and says "running" while it calls nobody."""
+    tenant_id, _slug, token = await _make_tenant()
+    user_id = _user_of(token)
+    ids = await _leads(tenant_id, 1)
+
+    async def no_blockers(*_: Any, **__: Any) -> list[Any]:
+        return []
+
+    unoffered = next(t for t in staged_language_tags() if t not in every_client_language_tags())
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET direction = 'outbound', language_primary = :lang"),
+            {"lang": unoffered},
+        )
+    monkeypatch.setattr("apps.api.compliance.service.account_dial_blockers", no_blockers)
+    # Everything the gate asks is satisfied: what is left is what it does not ask.
+    monkeypatch.setattr("apps.api.campaigns.service.launch_blockers", no_blockers)
+    async with tenant_session(tenant_id) as session:
+        plan = await plans.build_plan(
+            session,
+            _actor(tenant_id, user_id),
+            tool="calls_place_bulk",
+            action=set_actions.DIAL_LEADS,
+            args={
+                "lead_ids": [str(ids[0])],
+                "agent_id": str(await _agent(tenant_id)),
+                "classification": "service",
+                "consent_source": "inbound_enquiry",
+            },
+            origin="pip",
+        )
+        await plans.approve(
+            session, _actor(tenant_id, user_id), plan_id=plan.id, expected_hash=plan.plan_hash
+        )
+    assert await _run(tenant_id, plan.id) == "refused"
+    finished = await _plan(tenant_id, plan.id)
+    assert finished.status == "done" and finished.campaign_id is None
+    assert finished.result is not None and finished.result.endswith("No calls were placed.")
+    async with tenant_session(tenant_id) as session:
+        why = (
+            await session.execute(
+                text("SELECT reason FROM copilot_plan_targets WHERE plan_id = :p"), {"p": plan.id}
+            )
+        ).scalar()
+        made = (
+            await session.execute(text("SELECT count(*) FROM campaigns WHERE kind = 'pip'"))
+        ).scalar()
+    assert why and "not offered yet" in why
+    assert made == 0
 
 
 async def test_a_dial_plan_dates_the_list_by_its_oldest_lead(
