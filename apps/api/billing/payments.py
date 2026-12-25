@@ -859,6 +859,17 @@ class RazorpayOrders:
             # No payload, no vendor prose, and NO RECEIPT either: the receipt is derived
             # from the tenant and the amount, and hard rule 6's habit is to log ids.
             log.warning("razorpay_order_rejected", extra={"status": response.status_code})
+            if response.status_code == 429 or response.status_code >= 500:
+                # Trouble of the provider's, said as that: an order nobody paid is harmless, so
+                # the client may simply ask again.
+                raise ProblemError(
+                    kind="dependency",
+                    code="payment_provider_server_error",
+                    title="Payments are not working just now",
+                    detail="We could not start a payment. Nothing was charged.",
+                    remediation="Try again in a few minutes, or contact us to pay by bank "
+                    "transfer.",
+                )
             raise ProblemError(
                 kind="dependency",
                 code="payment_provider_rejected",
@@ -964,12 +975,17 @@ class RazorpayOrders:
                 "razorpay_refund_rejected",
                 extra={"status": response.status_code, "payment_id": payment_id},
             )
+            busy = response.status_code == 429
             raise ProblemError(
                 kind="dependency",
                 code=REFUND_REJECTED_CODE,
-                title="The payment provider refused this refund",
+                title="The payment provider is busy"
+                if busy
+                else "The payment provider refused this refund",
                 detail="We could not refund that payment.",
-                remediation="Check the payment is refundable, or reconcile with the provider.",
+                remediation="Nothing was refunded. Try again in a few minutes."
+                if busy
+                else "Check the payment is refundable, or reconcile with the provider.",
             )
 
         try:
@@ -1017,6 +1033,8 @@ class RazorpayOrders:
 #: The provider's own 4xx refusal of a refund request: the one answer to an idempotency key
 #: that proves no refund was made under it.
 REFUND_REJECTED_CODE: Final = "refund_rejected"
+#: A 429: the provider did nothing, and refused nothing about the request.
+PROVIDER_BUSY_CODE: Final = "payment_provider_busy"
 
 REFUND_MAY_HAVE_MOVED_CODES: Final[frozenset[str]] = frozenset(
     {"refund_unreadable", "refund_amount_mismatch", "refund_in_progress", "refund_outcome_unknown"}
@@ -2628,6 +2646,7 @@ __all__ = [
     "PAYMENTS_PATH",
     "PAYMENT_FAILED_EVENT",
     "PROVIDER",
+    "PROVIDER_BUSY_CODE",
     "PROVIDER_CREATES_ORDERS",
     "PROVIDER_NOT_IMPLEMENTED_REASON",
     "RECEIPT_MAX_LEN",

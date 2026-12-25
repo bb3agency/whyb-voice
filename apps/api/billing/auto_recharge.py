@@ -58,6 +58,7 @@ from apps.api.billing.dispute_hold import dispute_hold_active
 from apps.api.billing.payment_objects import AUTO_RECHARGE, MANDATE, record_route
 from apps.api.billing.payments import (
     NOTES_TENANT_KEY,
+    PROVIDER_BUSY_CODE,
     inr_to_paise,
     verify_checkout_signature,
 )
@@ -880,6 +881,19 @@ async def _drop_claim(tenant_id: UUID, claim_id: UUID) -> None:
         )
 
 
+async def _drop_unasked(tenant_id: UUID, charge_id: UUID) -> None:
+    """Take a charge back whose order nobody was asked to pay, for the next sweep to start again.
+    Never one a payment was named for."""
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "DELETE FROM auto_recharge_charges WHERE id = :id AND status = 'pending' "
+                "AND payment_id IS NULL"
+            ),
+            {"id": charge_id},
+        )
+
+
 async def _drop_abandoned_claims(tenant_id: UUID, *, now: datetime) -> None:
     """Free the pending slot a stopped sweep left behind. No order was opened, so no bank was
     asked: it is not the client's failure and nobody is told."""
@@ -1017,6 +1031,10 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
                 notes=notes,
             )
         except ProblemError as exc:
+            if exc.code == PROVIDER_BUSY_CODE:
+                # The bank was not asked, so this is not the client's failure either.
+                await _drop_unasked(tenant_id, claim_id)
+                raise RechargeNotOpenedError(exc.code) from exc
             if exc.code not in CHARGE_MAY_HAVE_MOVED_CODES:
                 raise
             log.warning(

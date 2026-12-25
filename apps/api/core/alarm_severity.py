@@ -260,6 +260,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "payment_provider_unreachable": "attention",
     "payment_provider_rejected": "attention",
     "payment_provider_server_error": "attention",
+    "payment_provider_busy": "attention",
     "payment_order_unreadable": "attention",
     "payment_provider_unreadable": "attention",
     "refund_rejected": "attention",

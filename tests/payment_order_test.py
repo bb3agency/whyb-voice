@@ -299,8 +299,19 @@ async def test_the_body_carries_no_float_anywhere() -> None:
     assert "250010.0" not in raw and "2500.1" not in raw
 
 
-@pytest.mark.parametrize("status", [400, 401, 429, 500, 502])
-async def test_a_refusal_becomes_our_problem_code_and_never_vendor_prose(status: int) -> None:
+@pytest.mark.parametrize(
+    ("status", "code"),
+    [
+        (400, "payment_provider_rejected"),
+        (401, "payment_provider_rejected"),
+        (429, "payment_provider_server_error"),
+        (500, "payment_provider_server_error"),
+        (502, "payment_provider_server_error"),
+    ],
+)
+async def test_a_refusal_becomes_our_problem_code_and_never_vendor_prose(
+    status: int, code: str
+) -> None:
     """Errors are part of the interface. The client gets a code they can act on; the
     vendor's description of their own internals never crosses into our response."""
     recorder = _Recorder(
@@ -310,8 +321,10 @@ async def test_a_refusal_becomes_our_problem_code_and_never_vendor_prose(status:
         await recorder.orders().create_order(
             amount_inr=Decimal("500.00"), receipt="whv_x", notes={}
         )
-    assert raised.value.code == "payment_provider_rejected"
+    assert raised.value.code == code
     assert "vendor prose" not in raised.value.detail
+    # Only a real refusal is told as one: an outage is asked about again.
+    assert ("refused" in raised.value.title) is (code == "payment_provider_rejected")
 
 
 async def test_an_unreachable_provider_is_a_dependency_failure_not_a_fabricated_order() -> None:
@@ -405,7 +418,7 @@ class _SelfBuiltClients:
     ("responder", "expected_code"),
     [
         (_ok("order_OWNED0001"), None),
-        (lambda _r: httpx.Response(500, json={}), "payment_provider_rejected"),
+        (lambda _r: httpx.Response(400, json={}), "payment_provider_rejected"),
         (_boom, "payment_provider_unreachable"),
     ],
     ids=["success", "rejected", "unreachable"],
@@ -822,7 +835,7 @@ async def test_a_failed_order_leaves_the_key_free_for_the_clients_own_retry(
 
     with pytest.raises(ProblemError) as raised:
         await create_topup_intent(TopUpIntentIn(amount_inr=Decimal("1500.00")), principal)
-    assert raised.value.code == "payment_provider_rejected"
+    assert raised.value.code == "payment_provider_server_error"
 
     retry = await create_topup_intent(TopUpIntentIn(amount_inr=Decimal("1500.00")), principal)
     assert retry.provider_order_id == "order_RETRY001"
