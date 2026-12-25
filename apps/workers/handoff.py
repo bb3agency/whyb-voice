@@ -24,6 +24,7 @@ from whyb_shared.engine import ExecutionSnapshot
 
 from apps.api.callbacks import service as callbacks
 from apps.api.compliance.call_backs import call_backs_off
+from apps.api.compliance.service import number_never_dialled
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.workers.after_call_callbacks import number_to_ring
@@ -173,6 +174,9 @@ async def _book_callback_for(
         return False
     # None is promised for an account that can ring nobody back.
     if await call_backs_off(session, tenant_id=tenant_id) is not None:
+        return False
+    # Nor to a number that may never be rung: the call then reads "Needs you" for the owner.
+    if await number_never_dialled(session, tenant_id=tenant_id, phone_e164=phone) is not None:
         return False
     existing = (
         await session.execute(
