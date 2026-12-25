@@ -590,6 +590,10 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "A platform fee was paid twice",
         "One client has paid money that is not recorded anywhere.",
     ),
+    "payment_on_closed_account": _s(
+        "A client paid after their account was closed",
+        "One client has paid for credit they cannot use. Refund it, or reopen the account.",
+    ),
     "platform_fee_payment_unmatched": _s(
         "A platform fee payment was not matched",
         "One client has paid and their outbound pause, if any, has not lifted.",
