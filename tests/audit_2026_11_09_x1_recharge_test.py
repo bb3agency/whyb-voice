@@ -22,7 +22,7 @@ from apps.api.billing import auto_recharge
 from apps.api.billing.razorpay_api import ProviderPayment
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
-from tests.auto_recharge_flow_test import _id, _mandate, _member, _pending_charge, _tenant
+from tests.auto_recharge_flow_test import _id, _mandate, _member, _notices, _pending_charge, _tenant
 
 pytestmark = [pytest.mark.rls]
 
@@ -245,22 +245,49 @@ async def test_an_old_charge_found_captured_on_a_recharge_route_is_closed_by_the
     assert await _topups(tenant_id, captured.payment_id) == [Decimal("2000.0000")]
 
 
-async def test_a_charge_still_holding_its_claim_is_failed_without_asking_razorpay(
+async def test_a_recharge_stopped_before_its_order_frees_the_slot_and_blames_nobody(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A charge whose order was never created still carries its `claim:` placeholder: there
-    is no order to read, so three days on it is failed as unanswered."""
+    """A deployment between the claim and Razorpay's order left the claim holding the one
+    pending slot: no recharge for three days, then a "could not collect" email and a strike
+    against the client, whose bank was never asked."""
     tenant_id, fake = await _recharging_tenant(monkeypatch)
-    charge_id = await _pending_charge_with_order(
-        tenant_id, order_id=f"claim:{_id('x')}", age=timedelta(days=3, hours=1)
+    young = await _pending_charge_with_order(
+        tenant_id, order_id=f"claim:{_id('x')}", age=timedelta(minutes=10)
     )
 
     async def _never(order_id: str) -> list[ProviderPayment]:
         raise AssertionError("a claim placeholder is not a Razorpay order")
 
     monkeypatch.setattr(fake, "order_payments", _never)
-    assert await auto_recharge.expire_unanswered(tenant_id) == 1
-    assert await _status(tenant_id, charge_id) == ("failed", "no_answer")
+    assert await auto_recharge.expire_unanswered(tenant_id) == 0
+    assert await _status(tenant_id, young) == ("pending", None), "a sweep may still be at work"
+
+    later = datetime.now(UTC) + timedelta(minutes=30)
+    assert await auto_recharge.expire_unanswered(tenant_id, now=later) == 0
+    async with tenant_session(tenant_id) as session:
+        state = await auto_recharge.read_auto_recharge(session, tenant_id=tenant_id)
+    assert (state.enabled, state.consecutive_failures) == (True, 0)
+    assert state.pending_charge_inr is None
+    assert await _notices(tenant_id, "recharge_failed") == 0
+    assert await auto_recharge.maybe_start_recharge(tenant_id) == "started"
+
+
+async def test_a_claim_given_up_while_razorpay_answered_never_reaches_the_bank(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The slot may belong to another recharge by then, so asking the bank could debit twice."""
+    tenant_id, fake = await _recharging_tenant(monkeypatch)
+
+    async def _slow(**_: Any) -> str:
+        await auto_recharge.expire_unanswered(tenant_id, now=datetime.now(UTC) + timedelta(hours=1))
+        return _id("order")
+
+    monkeypatch.setattr(fake, "create_charge_order", _slow)
+    with pytest.raises(auto_recharge.RechargeNotOpenedError):
+        await auto_recharge.maybe_start_recharge(tenant_id)
+    assert fake.recurring == []
+    assert await _notices(tenant_id, "recharge_started") == 0
 
 
 async def test_a_capture_that_cannot_be_credited_stays_pending_and_alarms(

@@ -115,6 +115,11 @@ LATE_AUTHORISATION_WINDOW: Final = timedelta(days=3)
 #: `auto_recharge_charges.order_id` holds this placeholder until Razorpay returns an order.
 _CLAIM_ORDER_PREFIX: Final = "claim:"
 
+#: A claim still without an order after this long belongs to a sweep that was stopped before it
+#: asked Razorpay for one (a deployment, a restart). Well past the longest a worker job may run
+#: (`core.queue.WORKER_JOB_TIMEOUT_S`), so a sweep still at work never loses its claim.
+CLAIM_ABANDONED_AFTER: Final = timedelta(minutes=30)
+
 #: The recurring-payment call's refusals that do not prove nothing was asked of the bank: a
 #: timeout after the request left us, a 5xx (the provider may have created the payment
 #: before failing), or a 2xx we could not read. The charge stays pending
@@ -875,6 +880,28 @@ async def _drop_claim(tenant_id: UUID, claim_id: UUID) -> None:
         )
 
 
+async def _drop_abandoned_claims(tenant_id: UUID, *, now: datetime) -> None:
+    """Free the pending slot a stopped sweep left behind. No order was opened, so no bank was
+    asked: it is not the client's failure and nobody is told."""
+    async with tenant_session(tenant_id) as session:
+        dropped = (
+            await session.execute(
+                text(
+                    "DELETE FROM auto_recharge_charges WHERE tenant_id = :tid "
+                    "AND status = 'pending' AND starts_with(order_id, :prefix) "
+                    "AND created_at < :cutoff RETURNING id"
+                ),
+                {
+                    "tid": tenant_id,
+                    "prefix": _CLAIM_ORDER_PREFIX,
+                    "cutoff": now - CLAIM_ABANDONED_AFTER,
+                },
+            )
+        ).all()
+    if dropped:
+        log.warning("auto_recharge_claim_abandoned", extra={"tenant_id": str(tenant_id)})
+
+
 async def maybe_start_recharge(tenant_id: UUID) -> str:
     """Start one recharge if this wallet is below its threshold. Returns the outcome.
 
@@ -952,13 +979,19 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
                 purpose=AUTO_RECHARGE,
                 amount_inr=amount,
             )
-            await session.execute(
-                text(
-                    "UPDATE auto_recharge_charges SET order_id = :oid, updated_at = now() "
-                    "WHERE id = :id"
-                ),
-                {"oid": order_id, "id": claim_id},
-            )
+            held = (
+                await session.execute(
+                    text(
+                        "UPDATE auto_recharge_charges SET order_id = :oid, updated_at = now() "
+                        "WHERE id = :id AND status = 'pending' RETURNING id"
+                    ),
+                    {"oid": order_id, "id": claim_id},
+                )
+            ).first()
+            if held is None:
+                # The claim was given up while we asked, so another sweep may hold the slot:
+                # asking the bank now could debit the client twice.
+                raise RechargeNotOpenedError("claim_lost")
             await _notice(session, tenant_id, "recharge_started", amount_inr=amount)
             await write_audit(
                 session,
@@ -1216,6 +1249,7 @@ async def expire_unanswered(tenant_id: UUID, *, now: datetime | None = None) -> 
     `charge_verdict`'s `failed`. A provider that cannot be read leaves the charge as it is.
     """
     at = now or datetime.now(UTC)
+    await _drop_abandoned_claims(tenant_id, now=at)
     async with tenant_session(tenant_id) as session:
         rows = (
             await session.execute(
@@ -1228,20 +1262,18 @@ async def expire_unanswered(tenant_id: UUID, *, now: datetime | None = None) -> 
         ).all()
     failed = 0
     for charge_id, order_id, failure_code in rows:
-        payments: list[ProviderPayment] = []
-        if not str(order_id).startswith(_CLAIM_ORDER_PREFIX):
-            try:
-                payments = await razorpay_api().order_payments(str(order_id))
-            except ProblemError as exc:
-                log.warning(
-                    "auto_recharge_charge_unreadable",
-                    extra={
-                        "tenant_id": str(tenant_id),
-                        "charge_id": str(charge_id),
-                        "code": exc.code,
-                    },
-                )
-                continue
+        try:
+            payments = await razorpay_api().order_payments(str(order_id))
+        except ProblemError as exc:
+            log.warning(
+                "auto_recharge_charge_unreadable",
+                extra={
+                    "tenant_id": str(tenant_id),
+                    "charge_id": str(charge_id),
+                    "code": exc.code,
+                },
+            )
+            continue
         verdict = charge_verdict(payments, now=at)
         if verdict == "captured":
             taken = next(p for p in payments if p.took_money)
