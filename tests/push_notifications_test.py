@@ -448,6 +448,29 @@ async def test_a_gone_subscription_is_deleted_and_a_removed_person_hears_nothing
     )
 
 
+@pytest.mark.parametrize("status", [401, 403])
+async def test_a_key_the_push_service_refuses_is_told_to_us(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    """After a changed key every registered device hears nothing, while its screen says it is on.
+    The device stays: putting the earlier key back makes it work again."""
+    _configure(monkeypatch)
+    raised: list[str] = []
+    monkeypatch.setattr(push_alerts, "alert", lambda _stage, code, **_kw: raised.append(code))
+    tenant_id, _slug, _token = await _make_tenant()
+    device = await _subscribe(tenant_id, _Browser())
+    service = _PushService(status=status)
+    monkeypatch.setattr(push, "push_client", service.client)
+    test = {"tenant_id": str(tenant_id), "test_device_id": str(device.id)}
+
+    assert await push_alerts.send_push({"job_try": 1}, test) == "refused=1"
+
+    assert raised == ["push_key_refused"]
+    async with tenant_session(tenant_id) as session:
+        kept = await session.execute(text("SELECT count(*) FROM push_subscriptions"))
+    assert kept.scalar_one() == 1
+
+
 async def test_one_device_with_broken_keys_does_not_stop_the_others(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
