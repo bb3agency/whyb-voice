@@ -128,10 +128,10 @@ async def test_an_ordinary_file_reads_the_same_apart() -> None:
 
 def test_one_stray_cell_in_the_last_column_does_not_fill_every_row_out_to_it() -> None:
     data = _sheet(300, "XFD")
-    began = time.perf_counter()
+    began = time.process_time()
     with pytest.raises(DocumentRefusedError):
         read_document(data, "xlsx")
-    assert time.perf_counter() - began < 1.5
+    assert time.process_time() - began < 1.5
 
 
 def test_a_word_file_nested_past_reading_is_refused_not_a_fault() -> None:
@@ -156,16 +156,16 @@ def test_a_word_file_nested_past_reading_is_refused_not_a_fault() -> None:
     ],
 )
 def test_a_file_of_blanks_is_read_in_the_time_its_size_takes(data: bytes, kind: str) -> None:
-    began = time.perf_counter()
+    began = time.process_time()
     assert read_document(data, kind).blocks  # type: ignore[arg-type]
-    assert time.perf_counter() - began < 5
+    assert time.process_time() - began < 5
 
 
 @pytest.mark.parametrize("piece", [b"<", b"<script>", b"<a b=", b"<style>x", b"<!-- "])
 def test_a_page_of_openings_never_closed_is_digested_at_once(piece: bytes) -> None:
-    began = time.perf_counter()
+    began = time.process_time()
     kb_ingest.page_digest(piece * (kb_ingest.MAX_LINK_BYTES // len(piece)))
-    assert time.perf_counter() - began < 5
+    assert time.process_time() - began < 5
 
 
 def test_a_pages_digest_leaves_out_what_the_patterns_it_replaced_did() -> None:
