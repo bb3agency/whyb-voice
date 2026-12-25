@@ -298,8 +298,14 @@ def interrupted_problem(failure: BaseException, *, changed: bool = False) -> Pro
 
 def _acted(event: CopilotEvent) -> bool:
     """Something happened that a second run of the question would do again or, on the standby,
-    deny: a change made, a change left for approval, a background task started."""
-    return event.action is not None or event.approval is not None or event.job is not None
+    deny: a change made, a change left for approval, a background task started, a screen
+    opened."""
+    return (
+        event.action is not None
+        or event.approval is not None
+        or event.job is not None
+        or event.navigate is not None
+    )
 
 
 def _standby_timeout(remaining_s: float) -> float:
