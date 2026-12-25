@@ -34,7 +34,8 @@ const STATUS = "flex flex-wrap items-center gap-2";
 /** The size of a page's name, for a name that is edited in place too. */
 // `!` because the bare `h1` rule in `globals.css` sets the headings' weight outside every layer.
 export const PAGE_NAME = "text-page font-medium! max-sm:text-[1.5rem]";
-const TITLE = `min-w-0 ${PAGE_NAME} text-ink [overflow-wrap:anywhere]`;
+// One size for every page's name, on a phone too: beside a neighbour tab a smaller one looked like a mistake.
+const TITLE = "min-w-0 text-page font-medium! text-ink [overflow-wrap:anywhere]";
 const SUMMARY = "mt-1 max-w-[80ch] text-body text-ink-muted [text-wrap:pretty] [&_b]:whitespace-nowrap [&_b]:font-semibold [&_b]:text-ink [&_strong]:font-semibold [&_strong]:text-ink";
 // On a phone the actions go under the sentence at full width, where the thumb is. `flex-auto`, so a
 // button that does not fit beside its neighbour takes the next line rather than breaking its words.

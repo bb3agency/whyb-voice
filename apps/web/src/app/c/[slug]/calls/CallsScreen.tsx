@@ -98,15 +98,11 @@ import { callColumns, liveOf } from "./callColumns";
 import { CallsPhoneList } from "./CallsPhoneList";
 import { callSource, sourcePath } from "./callSource";
 import { endedReads, liveIds, withLive } from "./liveRows";
-import { pageMemory } from "@/lib/pageMemory";
 import { wordsFor } from "@/lib/plainWords";
 
 /** Below `sm` the log is a swipeable list, not a table (different markup, so a query). */
 const PHONE = "(max-width: 639px)";
 
-const SWIPED_KEY = "whyb:calls-swiped";
-const readSwiped = (): boolean => pageMemory.getItem(SWIPED_KEY) === "1";
-const keepSwiped = (): void => pageMemory.setItem(SWIPED_KEY, "1");
 
 /** The assistant's "When" words, as the span of days they mean. */
 function rangeDays(value: string, today: string): DateRange | null {
@@ -324,13 +320,6 @@ export function CallsScreen({ slug }: { slug: string }) {
   const panelId = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [order, setOrder] = useState("");
-  // The hint about swiping goes for good once this browser has swiped a call.
-  const [swiped, setSwiped] = useState(true);
-  useEffect(() => setSwiped(readSwiped()), []);
-  const markSwiped = () => {
-    setSwiped(true);
-    keepSwiped();
-  };
 
   /* SAVED VIEWS (D-893 L2): every filter on this screen, under a name only this person
      sees. Saving and applying are exact inverses, so a view puts back what it held and
@@ -959,7 +948,6 @@ export function CallsScreen({ slug }: { slug: string }) {
             {order && calls.hasNextPage ? (
               <p className="text-meta text-ink-muted">{`Sorted within the ${formatCount(rows.length)} calls loaded.`}</p>
             ) : null}
-            {phone && rows.length > 0 && !swiped ? <p className="text-meta text-ink-muted">Swipe a call for quick actions.</p> : null}
           </div>
         )}
         {live.isError || calls.error ? (
@@ -995,7 +983,6 @@ export function CallsScreen({ slug }: { slug: string }) {
         ) : rows.length && phone ? (
           <CallsPhoneList
             rows={shownRows}
-            onSwiped={markSwiped}
             callHref={(id) => href(`/c/${slug}/calls/${id}`)}
             readAhead={readAhead}
             actions={followUp}

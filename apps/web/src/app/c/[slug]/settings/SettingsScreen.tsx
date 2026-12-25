@@ -29,6 +29,7 @@ const PARTS: readonly { heading: string; rows: readonly string[] }[] = [
   { heading: "Business", rows: ["business", "team", "alerts"] },
   { heading: "Calls", rows: ["call-notices", "models", "do-not-call", "messaging-consent"] },
   { heading: "Papers", rows: ["agreements", "verify-business", "data-rights", "caller-notice", "breach-playbook"] },
+  { heading: "Account", rows: ["close-account"] },
 ];
 export const SETTINGS_ROWS = PARTS.flatMap((part) => part.rows);
 
@@ -128,5 +129,6 @@ function useNow(): Record<string, Now> {
       : {},
     "caller-notice": { value: "For you to give your callers" },
     "breach-playbook": { value: "What to do, in order" },
+    "close-account": { value: "Stop using it for good" },
   };
 }

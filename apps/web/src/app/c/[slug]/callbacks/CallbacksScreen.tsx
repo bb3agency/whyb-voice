@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, CircleAlert, Clock, Pause, PhoneOff, ShieldCheck } from "lucide-react";
+import { ArrowDownUp, CalendarClock, CircleAlert, Clock, ExternalLink, Pause, PhoneOff, PhoneOutgoing, ShieldCheck } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SelectionBar } from "@/components/arc/filter-toolbar";
-import { RowMenu } from "@/components/arc/menu";
+import { Menu, RowMenu } from "@/components/arc/menu";
+import type { SwipeAction } from "@/components/arc/swipe-actions";
 import { CancelCallbackDialog, MoveCallbackDialog } from "@/components/calls/callbackDialogs";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
@@ -50,6 +52,7 @@ import { wordsFor } from "@/lib/plainWords";
 import { callbackFamily } from "@/lib/resultTone";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { windowWords } from "../campaigns/callingWindow";
+import { CallbacksPhoneList, type CallbackFact } from "./CallbacksPhoneList";
 
 /**
  * THE CALL-BACKS PROMISED TO CALLERS AND LEADS (D-514, D-893).
@@ -140,6 +143,13 @@ const VIEWS = [
   { value: "open", label: "Upcoming" },
   { value: "all", label: "All" },
 ];
+
+/** The orders a phone offers, whose rows have no headings to press. */
+const PHONE_ORDERS = [
+  { id: "", label: "As listed" },
+  { id: "asc", label: "Oldest first" },
+  { id: "desc", label: "Newest first" },
+] as const;
 
 /** What is being moved: one row from its own button, or the ticked ones. */
 type Moving = { ids: string[]; one: ScheduledCallback | null };
@@ -305,6 +315,9 @@ export function CallbacksScreen() {
   // the status, and the agent under the number.
   const underStatus = useMediaQuery("(min-width: 640px) and (max-width: 1279px)");
   const phone = useMediaQuery("(max-width: 639px)");
+  const router = useRouter();
+  const [phoneOrder, setPhoneOrder] = useState<(typeof PHONE_ORDERS)[number]["id"]>("");
+  const [choosing, setChoosing] = useState(false);
   const agentOf = (row: ScheduledCallback) => {
     const agent = agents?.find((each) => each.id === row.agent_id);
     return agent ? (
@@ -335,8 +348,7 @@ export function CallbacksScreen() {
   // `dialing` is not stoppable: that phone may be ringing as this renders.
   const actionsFor = (row: ScheduledCallback) =>
     movable(row) ? (
-        // Two equal buttons, side by side and full width on a phone (44px targets).
-        <div className="grid flex-1 grid-cols-2 gap-2 sm:flex sm:flex-none">
+        <div className="flex gap-2">
           <ActionButton
             variant="secondary-sm"
             // Not while this call-back is being cancelled: there may be nothing left to move.
@@ -346,7 +358,7 @@ export function CallbacksScreen() {
               setMoving({ ids: [row.id], one: row });
             }}
             aria-label={`Move the call-back to ${whoFor(row)}`}
-            className="whitespace-nowrap max-sm:min-h-11"
+            className="whitespace-nowrap"
           >
             <CalendarClock aria-hidden className="h-3.5 w-3.5" />
             Move
@@ -357,7 +369,7 @@ export function CallbacksScreen() {
             pendingLabel="Cancelling…"
             onClick={() => setStopping(row)}
             aria-label={`Cancel the call-back to ${whoFor(row)}`}
-            className="whitespace-nowrap max-sm:min-h-11"
+            className="whitespace-nowrap"
           >
             <PhoneOff aria-hidden className="h-3.5 w-3.5" />
             Cancel
@@ -367,18 +379,89 @@ export function CallbacksScreen() {
         <span className="text-meta text-ink-faint">Too late to stop</span>
       ) : null;
 
-  const columns: DataColumn<ScheduledCallback>[] = [
-    {
+  /** What a phone's row does: ring them now, and move or cancel one still waiting; else the ways on from it. */
+  const phoneActions = (row: ScheduledCallback) => {
+    const links = linksOf(row);
+    const go = (link: (typeof links)[number], icon: SwipeAction["icon"]): SwipeAction => ({
+      id: link.id,
+      label: link.label,
+      icon,
+      onSelect: () => router.push(link.href),
+    });
+    const ways = links.filter((link) => link.id !== "call-now");
+    const now = links.find((link) => link.id === "call-now");
+    return {
+      primary: now && go(now, <PhoneOutgoing className="size-4.5" />),
+      secondary: movable(row)
+        ? ([
+            {
+              id: "move",
+              label: "Move",
+              icon: <CalendarClock className="size-4.5" />,
+              disabled: cancel.isPending && cancel.variables === row.id,
+              onSelect: () => {
+                move.reset();
+                setMoving({ ids: [row.id], one: row });
+              },
+            },
+            {
+              id: "cancel",
+              label: "Cancel",
+              tone: "danger",
+              icon: <PhoneOff className="size-4.5" />,
+              status: cancel.isPending && cancel.variables === row.id ? "pending" : "idle",
+              onSelect: () => setStopping(row),
+            },
+          ] satisfies SwipeAction[])
+        : ways.map((link) => go(link, <ExternalLink className="size-4.5" />)),
+      links: ways,
+    };
+  };
+
+  const phoneFacts = (row: ScheduledCallback): CallbackFact[] => {
+    const agent = agentOf(row);
+    return [
+      {
+        label: "Status",
+        value: (
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Status row={row} />
+            <DueMark row={row} now={now} />
+            {row.settled_at && row.status !== "scheduled" && row.status !== "dialing" ? formatIST(row.settled_at) : null}
+            {row.status === "dialing" ? "Too late to stop" : null}
+          </span>
+        ),
+      },
+      ...(row.name?.trim()
+        ? [{ label: "Number", value: <MonoValue className="tabular-nums">{formatPhone(row.phone_e164)}</MonoValue> }]
+        : []),
+      ...(agent ? [{ label: "Agent", value: agent }] : []),
+      ...(row.explanation && !dueSoon(row, now)?.overdue ? [{ label: "What happens", value: row.explanation }] : []),
+      ...(row.note ? [{ label: "Note", value: row.note }] : []),
+      ...(row.follow_up
+        ? [
+            {
+              label: "Follow-up",
+              value: (
+                <Link
+                  href={href(`/c/${session.orgSlug}/follow-ups/${row.follow_up.id}`)}
+                  className="rounded-sm font-semibold text-brand-strong underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                >
+                  {row.follow_up.name}
+                </Link>
+              ),
+            },
+          ]
+        : []),
+    ];
+  };
+
+  const columns: DataColumn<ScheduledCallback>[] = [    {
       id: "who",
       header: "Who",
       cell: (row) => (
-        <div className="min-w-0 sm:min-w-40 xl:min-w-52">
+        <div className="min-w-40 xl:min-w-52">
           <Person row={row} />
-          {/* Below `sm` the time column is dropped, so it rides under the number. */}
-          <p className="flex flex-wrap items-center gap-x-2 text-meta text-ink-muted sm:hidden">
-            {formatIST(row.requested_at)}
-            <DueMark row={row} now={now} />
-          </p>
           {underStatus ? <p className="mt-1 text-meta">{agentOf(row)}</p> : null}
         </div>
       ),
@@ -387,7 +470,6 @@ export function CallbacksScreen() {
       id: "when",
       header: "Asked for",
       sort: { value: (row) => row.requested_at, kind: "time" },
-      hideBelow: "sm", card: "none",
       cell: (row) => (
         <span className="flex flex-col items-start">
           <span className="whitespace-nowrap text-ink">{formatIST(row.requested_at)}</span>
@@ -399,13 +481,11 @@ export function CallbacksScreen() {
       id: "agent",
       header: "Agent",
       hideBelow: "xl",
-      card: "block",
       cell: (row) => agentOf(row),
     },
     {
       id: "status",
       header: "Status",
-      card: "block",
       width: "grow",
       flash: (row) => row.status,
       cell: (row) => (
@@ -441,38 +521,29 @@ export function CallbacksScreen() {
       pin: "right-0",
       header: "Action",
       align: "right",
-      card: "block",
       width: "fit",
       cell: (row) => (
-        <div className="flex items-center gap-2 max-sm:pt-1 sm:ml-auto sm:w-max">
-        {underStatus ? null : actionsFor(row)}
-        {linksOf(row).length === 0 ? null : phone && !movable(row) ? (
-          // A finished row has nothing else at its foot, so its links stand there themselves.
-          <span className="flex flex-wrap gap-x-4">
-            {linksOf(row).map((link) => (
-              <Link key={link.id} href={link.href} className={TEXT_ACTION}>
-                {link.label}
-              </Link>
-            ))}
-          </span>
-        ) : (
-          <span className="ml-auto">
-            <RowMenu label={`the call-back to ${whoFor(row)}`} items={linksOf(row)} />
-          </span>
-        )}
+        <div className="ml-auto flex w-max items-center gap-2">
+          {underStatus ? null : actionsFor(row)}
+          {linksOf(row).length > 0 ? <RowMenu label={`the call-back to ${whoFor(row)}`} items={linksOf(row)} /> : null}
         </div>
       ),
     },
   ];
 
   const waiting = (rows ?? []).filter(canChange);
+  const phoneRows = phoneOrder
+    ? [...(rows ?? [])].sort((a, b) => (Date.parse(a.requested_at) - Date.parse(b.requested_at)) * (phoneOrder === "asc" ? 1 : -1))
+    : (rows ?? []);
   const overdue = waiting.filter((row) => dueSoon(row, now)?.overdue).length;
   // The read stops at its page size, so a full page is "at least this many".
   const atLeast = rows && rows.length >= CALLBACK_LIST_LIMIT ? "+" : "";
 
   return (
     <PageStack>
-      {/* The checks every call-back passes qualify a compliance control, so they stay on the page. */}
+      {/* The checks every call-back passes qualify a compliance control, so they stay on the page: on a phone
+          in one line at the list's foot, as under Leads. */}
+      {phone ? null : (
         <ul aria-label="Checked before each call-back" className="flex min-h-7 flex-wrap items-center gap-1.5 text-meta text-ink-muted">
           <li className="inline-flex items-center gap-1">
             <ShieldCheck aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
@@ -484,6 +555,7 @@ export function CallbacksScreen() {
             </li>
           ))}
         </ul>
+      )}
 
       <div className="empty:hidden">
         <RestrictionNote reason={write.reason} />
@@ -497,6 +569,45 @@ export function CallbacksScreen() {
       <Panel className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl label="Which call-backs" options={VIEWS} value={view} onValueChange={setView} />
+          {phone && rows && rows.length > 1 ? (
+            <span className="flex items-center gap-1">
+              {write.allowed && waiting.length > 0 ? (
+                <button
+                  type="button"
+                  className={`${TEXT_ACTION} px-2`}
+                  onClick={() => {
+                    if (choosing) setSelected(new Set());
+                    setChoosing(!choosing);
+                  }}
+                >
+                  {choosing ? "Done" : "Choose"}
+                </button>
+              ) : null}
+              <Menu
+                label="Order"
+                items={PHONE_ORDERS.map((order) => ({
+                  id: order.id || "listed",
+                  label: order.label,
+                  hint: order.id === phoneOrder ? "Now" : undefined,
+                  onSelect: () => setPhoneOrder(order.id),
+                }))}
+                trigger={
+                  <button
+                    type="button"
+                    aria-label={`Order: ${PHONE_ORDERS.find((order) => order.id === phoneOrder)?.label}`}
+                    className={`${SECONDARY_BUTTON_SM} w-9 px-0! touch:w-11`}
+                  >
+                    <ArrowDownUp aria-hidden className="size-4" />
+                  </button>
+                }
+              />
+            </span>
+          ) : null}
+          {phone && choosing && waiting.length > 0 ? (
+            <button type="button" className={TEXT_ACTION} onClick={() => setSelected(new Set(waiting.map((row) => row.id)))}>
+              Choose every waiting call-back
+            </button>
+          ) : null}
           {rows && (
             <p className="text-meta text-ink-muted">
               <span className="font-semibold tabular-nums text-ink">
@@ -531,7 +642,34 @@ export function CallbacksScreen() {
         )}
         {callbacks.isLoading ? (
           <Skeleton rows={5} label="Loading your call-backs" />
-        ) : !rows ? null : rows.length ? (
+        ) : !rows ? null : rows.length && phone ? (
+          // From edge to edge of the panel, as the rows of Calls and Leads are.
+          <div className="-mx-(--panel-x) -mb-(--panel-y) overflow-hidden rounded-b-[inherit]">
+            <CallbacksPhoneList
+              label={openOnly ? "Call-backs waiting" : "Every call-back"}
+              rows={phoneRows}
+              whoFor={whoFor}
+              standing={(row) => {
+                const due = dueSoon(row, now);
+                return due ? { words: due.words, late: due.overdue } : { words: row.held ? "On hold" : wordsFor(HEADINGS, row.status), late: false };
+              }}
+              factsOf={phoneFacts}
+              actionsOf={phoneActions}
+              choosing={choosing && write.allowed}
+              selected={selected}
+              canSelect={canChange}
+              onToggle={(row) => {
+                const next = new Set(selected);
+                if (!next.delete(row.id)) next.add(row.id);
+                setSelected(next);
+              }}
+            />
+            <p className="flex items-center gap-1.5 border-t border-line px-(--panel-x) py-3 text-meta text-ink-muted">
+              <ShieldCheck aria-hidden className="size-3.5 shrink-0 text-brand-strong" />
+              Checked first: do-not-call, calling hours, credit.
+            </p>
+          </div>
+        ) : rows.length ? (
           <DataTable
             label={openOnly ? "Call-backs waiting" : "Every call-back"}
             rows={rows}
