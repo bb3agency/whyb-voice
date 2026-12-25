@@ -38,10 +38,14 @@ export function CampaignReceipt({
     settings: CALL_SETTINGS_SECTION,
   };
   return (
-    <aside aria-labelledby={`${bodyId}-title`} className="rounded-card border border-line bg-surface p-4 shadow-card xl:sticky xl:top-24">
-      <div className="flex items-start justify-between gap-2">
+    // Headed like the sections beside it, in the campaigns' own colour.
+    <aside aria-labelledby={`${bodyId}-title`} className="rounded-card border border-line bg-surface">
+      <div
+        data-place="rose"
+        className={`flex items-start justify-between gap-2 bg-(--place-tint) px-4 py-3 ${shown ? "rounded-t-[11px]" : "rounded-[11px] xl:rounded-b-none"}`}
+      >
         <div>
-          <h2 id={`${bodyId}-title`} className="text-body font-semibold text-ink">
+          <h2 id={`${bodyId}-title`} className="text-heading text-ink">
             Before it dials
           </h2>
           <p className="text-meta text-ink-muted">Nothing is dialled until you start.</p>
@@ -57,7 +61,7 @@ export function CampaignReceipt({
           <ChevronDown aria-hidden className={`h-4 w-4 transition-transform ${shown ? "rotate-180" : ""}`} />
         </button>
       </div>
-      <div id={bodyId} className={`${shown ? "block" : "hidden"} mt-3 border-t border-line pt-3 xl:block`}>
+      <div id={bodyId} className={`${shown ? "block" : "hidden"} px-4 py-3.5 xl:block`}>
         <dl className="space-y-2.5">
           {receiptLines(progress, startRefused).map((line) => (
             <div key={line.key}>

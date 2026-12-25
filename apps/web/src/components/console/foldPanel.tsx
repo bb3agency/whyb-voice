@@ -3,8 +3,8 @@
 /**
  * PANELS THAT FOLD, for a converted page that is many sections long (Knowledge, a line).
  *
- * Not campaigns' `FoldSection`: that one gives every section its own colour and edge, stays as
- * the founder has it, and must not change when this does. The two keep the same memory (the
+ * Not campaigns' `FoldSection`: that one gives every section its own colour, which the founder asked
+ * for where a page is one long set-up. The two keep the same memory (the
  * same storage key), so a page that moves from one to the other opens as its reader left it.
  */
 

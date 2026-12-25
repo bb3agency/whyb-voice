@@ -18,7 +18,7 @@ export function LookMarker({
 }: {
   /**
    * For a page that can stand at any address (not found, a failed render): the look wherever
-   * it stands, except where campaigns are left alone.
+   * it stands.
    */
   anywhere?: boolean;
 }) {

@@ -20,6 +20,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
 
 import { CallDetailScreen } from "../calls/[callId]/CallDetailScreen";
+import { CallResult } from "../calls/callColumns";
 
 import { matchesWords } from "./matchWords";
 import type { CallSummary } from "@/lib/api/client";
@@ -80,7 +81,9 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
                 </p>
               </div>
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-meta tabular-nums text-ink-muted page-lg:flex-none page-lg:flex-nowrap">
-                <span className="[overflow-wrap:anywhere] page-lg:w-32">{ending(call)}</span>
+                <span className="page-lg:w-40">
+                  <CallResult call={call} />
+                </span>
                 <span className="page-lg:w-12 page-lg:text-right">{formatDuration(call.duration_s || null)}</span>
                 <span className="whitespace-nowrap text-ink-faint page-lg:w-30">{formatIST(call.started_at ?? call.created_at)}</span>
               </div>
@@ -89,7 +92,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
                 aria-expanded={openId === call.id}
                 aria-controls={`campaign-call-${call.id}`}
                 aria-label={`${openId === call.id ? "Fold" : call.duration_s ? "Listen to" : "Open"} the call with ${call.lead_name || "an unknown caller"}`}
-                className={`${SECONDARY_BUTTON_SM} min-w-20 shrink-0 justify-center`}
+                className={`${SECONDARY_BUTTON_SM} min-w-22 shrink-0 justify-center`}
                 onClick={() => setOpenId((id) => (id === call.id ? null : call.id))}
               >
                 {openId === call.id ? (
@@ -111,7 +114,7 @@ export function CampaignCalls({ slug, campaignId }: { slug: string; campaignId: 
             {openId === call.id && (
               <div
                 id={`campaign-call-${call.id}`}
-                className="mb-4 rounded-card border border-line border-l-4 border-l-series-2 bg-surface-muted/40 p-4"
+                className="mb-4 rounded-lg bg-app p-4"
               >
                 <CallDetailScreen slug={slug} callId={call.id} embedded />
                 <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">

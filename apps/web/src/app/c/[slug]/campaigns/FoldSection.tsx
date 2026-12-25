@@ -1,11 +1,11 @@
 "use client";
 
 /**
- * A FOLDABLE SECTION (founder, 25 Nov 2026, in the deal screen's style): a white card with a
- * coloured left edge, and a header row of chevron, tinted icon, the name in the section's
- * colour and its one-line description beside it. Pressing the row folds the card to that
- * row. Each section has its own colour so the eye finds it again; the name and icon go with
- * it, so colour is never the only signal.
+ * A FOLDABLE SECTION: a white card whose head stands on the section's own colour, with a chevron,
+ * its icon on white, its name and its one-line description. Pressing the head folds the card to
+ * it. Each section has its own colour so the eye finds it again (founder, 15 Nov 2026); the name and
+ * icon go with it, so colour is never the only signal. The colour fills the head, as it does the
+ * open row of the menu, and is not a stripe down the card's side.
  *
  * `FoldGroup` adds Collapse all / Expand all for every section inside it. A command is a
  * counter rather than a boolean so pressing the same one twice still reaches sections a
@@ -34,9 +34,10 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { useLook } from "@/lib/look";
 import { InfoTip } from "@/components/console/infoTip";
+import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { keepInView } from "@/lib/keepInView";
+import type { Place } from "@/lib/places";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -75,24 +76,22 @@ export type FoldTone =
   | "results"
   | "details";
 
-/** One colour and icon per section, none of them a status colour except compliance's amber
- *  warning. Full class names, so the build keeps them. */
-const TONE: Record<FoldTone, { edge: string; title: string; chip: string; icon: LucideIcon }> = {
-  // The stamp, not brand: green is kept for done, live and money (Khata ledger palette).
-  task: { edge: "border-l-accent-stamp", title: "text-accent-stamp", chip: "bg-accent-stamp-soft text-accent-stamp", icon: Target },
-  materials: { edge: "border-l-info", title: "text-info", chip: "bg-info-soft text-info", icon: FileText },
-  generate: { edge: "border-l-series-5", title: "text-series-5-strong", chip: "bg-series-5/10 text-series-5-strong", icon: Sparkles },
-  script: { edge: "border-l-series-2", title: "text-series-2", chip: "bg-series-2/10 text-series-2", icon: ScrollText },
-  agent: { edge: "border-l-series-3", title: "text-series-3", chip: "bg-series-3/10 text-series-3", icon: Bot },
-  test: { edge: "border-l-series-6", title: "text-series-6", chip: "bg-series-6/10 text-series-6", icon: PhoneCall },
-  compliance: { edge: "border-l-warn", title: "text-warn", chip: "bg-warn-soft text-warn", icon: ShieldCheck },
-  add: { edge: "border-l-series-1", title: "text-brand-strong", chip: "bg-series-1/10 text-series-1", icon: UserPlus },
-  people: { edge: "border-l-series-4", title: "text-series-4", chip: "bg-series-4/10 text-series-4", icon: Users },
-  settings: { edge: "border-l-ink", title: "text-ink", chip: "bg-ink/[0.07] text-ink", icon: SlidersHorizontal },
+/** One colour (`app/places.css`) and icon per section, so that no two that stand together share one. */
+const TONE: Record<FoldTone, { place: Place; icon: LucideIcon }> = {
+  task: { place: "sunrise", icon: Target },
+  materials: { place: "sea", icon: FileText },
+  generate: { place: "festival", icon: Sparkles },
+  script: { place: "evening", icon: ScrollText },
+  agent: { place: "garden", icon: Bot },
+  test: { place: "rose", icon: PhoneCall },
+  compliance: { place: "festival", icon: ShieldCheck },
+  add: { place: "garden", icon: UserPlus },
+  people: { place: "sea", icon: Users },
+  settings: { place: "green", icon: SlidersHorizontal },
   // A running campaign's page.
-  progress: { edge: "border-l-brand-deep", title: "text-brand-deep", chip: "bg-brand-soft text-brand-deep", icon: Activity },
-  results: { edge: "border-l-series-2", title: "text-series-2", chip: "bg-series-2/10 text-series-2", icon: BarChart3 },
-  details: { edge: "border-l-series-4", title: "text-series-4", chip: "bg-series-4/10 text-series-4", icon: Info },
+  progress: { place: "green", icon: Activity },
+  results: { place: "evening", icon: BarChart3 },
+  details: { place: "festival", icon: Info },
 };
 
 export function FoldGroup({
@@ -119,7 +118,7 @@ export function FoldGroup({
           {actions}
           <button
             type="button"
-            className="rounded-full border border-line bg-surface px-3 py-1.5 text-meta font-emphasis text-ink hover:bg-surface-muted touch:min-h-11"
+            className={SECONDARY_BUTTON_SM}
             onClick={(e) => {
               keepInView(e.currentTarget);
               press(false);
@@ -129,7 +128,7 @@ export function FoldGroup({
           </button>
           <button
             type="button"
-            className="rounded-full border border-line bg-surface px-3 py-1.5 text-meta font-emphasis text-ink hover:bg-surface-muted touch:min-h-11"
+            className={SECONDARY_BUTTON_SM}
             onClick={(e) => {
               keepInView(e.currentTarget);
               press(true);
@@ -206,9 +205,6 @@ export function FoldSection({
     lastCommand.current = command;
   }, [command, setOpen]);
   const look = TONE[tone];
-  const converted = useLook();
-  // One kind of name outside a campaign; the edge and the icon keep the section's colour.
-  const titleColour = converted ? "text-ink" : look.title;
   const Icon = icon ?? look.icon;
   // On a phone the status goes under the name: beside it, even a short name broke over two lines.
   const stacked = aside != null;
@@ -216,7 +212,7 @@ export function FoldSection({
     <section
       ref={sectionRef}
       id={id}
-      className={`scroll-mt-24 rounded-card border border-line border-l-4 bg-surface shadow-card ${look.edge}`}
+      className="scroll-mt-24 rounded-card border border-line bg-surface"
     >
       {/* The button holds only the name, and its ::after stretches over the whole row so
           pressing anywhere on it folds. The hint sits beside the button rather than inside it:
@@ -224,8 +220,11 @@ export function FoldSection({
           was a control nested in a control. The hint lets presses through to the row; its
           links and the (i) sit above the stretched target. */}
       {/* On a phone the hint takes the full width under the row, whatever stands beside the name. */}
-      <div className="relative flex items-start gap-x-2 pr-4 max-sm:flex-wrap max-sm:pb-3 sm:pr-5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-3 pl-5 max-sm:contents">
+      <div
+        data-place={look.place}
+        className={`relative flex items-start gap-x-2 bg-(--place-tint) pr-4 max-sm:flex-wrap max-sm:pb-3 sm:pr-5 ${open ? "rounded-t-[11px]" : "rounded-[11px]"}`}
+      >
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-2.5 pl-(--panel-x) max-sm:contents">
           <h2
             className={`min-w-0 max-sm:flex-1 max-sm:pl-4 max-sm:pt-3 ${stacked ? (info ? "max-sm:basis-[calc(100%-3.5rem)]" : "max-sm:basis-full") : ""}`}
           >
@@ -237,16 +236,16 @@ export function FoldSection({
                 keepInView(e.currentTarget);
                 setOpen(!open);
               }}
-              className="flex min-w-0 items-center gap-3 rounded-sm text-left after:absolute after:inset-0 after:rounded-card after:transition-colors after:duration-(--duration-fast) after:content-[''] hover:after:bg-ink/[0.05] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand touch:min-h-11"
+              className="flex min-w-0 items-center gap-3 rounded-sm text-left after:absolute after:inset-0 after:rounded-[11px] after:transition-colors after:duration-(--duration-fast) after:content-[''] hover:after:bg-ink/[0.05] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand touch:min-h-11"
             >
               <ChevronDown
                 aria-hidden
                 className={`h-4 w-4 shrink-0 text-ink-muted transition-transform ${open ? "" : "-rotate-90"}`}
               />
-              <span aria-hidden className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${look.chip}`}>
+              <span aria-hidden className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface text-(--place)">
                 <Icon className="h-4 w-4" />
               </span>
-              <span className={`text-body font-semibold ${titleColour}`}>{title}</span>
+              <span className="text-heading text-ink">{title}</span>
             </button>
           </h2>
           {hint ? (
@@ -256,20 +255,20 @@ export function FoldSection({
           ) : null}
         </div>
         {info ? (
-          <span className={`relative mt-3 flex h-7 shrink-0 items-center touch:h-11 ${converted ? "" : "touch:-mr-2.5"}`}>
+          <span className="relative mt-2.5 flex h-7 shrink-0 items-center touch:h-11">
             <InfoTip label={title.toLowerCase()} align="end">
               {info}
             </InfoTip>
           </span>
         ) : null}
         {aside ? (
-          <span className={`${stacked ? "max-sm:mt-0 max-sm:ml-21 max-sm:h-auto!" : ""} mt-3 flex h-7 shrink-0 items-center touch:h-11`}>
-            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-meta">{aside}</span>
+          <span className={`${stacked ? "max-sm:mt-0 max-sm:ml-21 max-sm:h-auto!" : ""} mt-2.5 flex h-7 shrink-0 items-center touch:h-11`}>
+            <span className="rounded-[7px] bg-surface px-2 py-0.5 text-meta font-semibold text-ink">{aside}</span>
           </span>
         ) : null}
       </div>
       {/* Hidden rather than unmounted, so a half-filled form survives a fold. */}
-      <div id={bodyId} hidden={!open} className="mx-4 border-t border-line pb-5 pt-4 sm:mx-5">
+      <div id={bodyId} hidden={!open} className="px-(--panel-x) py-(--panel-y)">
         {children}
       </div>
     </section>

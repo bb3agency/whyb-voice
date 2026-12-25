@@ -241,7 +241,7 @@ describe("a repeat the screen could not read", () => {
     // HELD, not raced: the progress read never answers, so the in-flight frame is a state
     // this test owns. That the repeat appears once it lands is the first test in this file.
     const { container } = await openCampaign(stillLoading());
-    expect(container.querySelector(".animate-pulse")).not.toBeNull();
+    expect(container.querySelector("[data-loading-shape]")).not.toBeNull();
     expect(container.textContent).not.toContain("Repeats");
     expect(container.textContent).not.toContain("Next:");
   });

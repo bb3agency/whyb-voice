@@ -198,7 +198,7 @@ export type TabsProps = {
 
 /**
  * PLAIN UNDERLINE TABS (REDESIGN-2): a row of words on a hairline, the selected one in the
- * selected green (in ink on the campaign screens) with a brand underline. No card around them, no filled strip, no sliding plateau: the
+ * selected green with a brand underline. No card around them, no filled strip, no sliding plateau: the
  * founder asked for almost no motion, and a tab switch is a state change the underline
  * already shows. The panel takes its spacing from the caller (`panelClassName`), so a tab
  * row, a form and a list on one screen share one left edge.
@@ -246,11 +246,11 @@ export function Tabs({
                 <button
                   key={item.value}
                   {...tabProps}
-                  className={`flex h-9 shrink-0 items-center rounded-full border px-4 text-body outline-none transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
+                  className={`flex h-9 shrink-0 items-center rounded-lg border px-4 text-body outline-none transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
                     item.disabled
                       ? "cursor-default border-line text-ink-faint"
                       : selected
-                        ? `border-transparent font-semibold shadow-card ${item.accent ?? "bg-brand-strong text-surface"}`
+                        ? `border-transparent font-semibold ${item.accent ?? "bg-brand-soft text-brand-strong"}`
                         : "border-line bg-surface text-ink-muted hover:border-ink-faint hover:text-ink"
                   }`}
                 >

@@ -93,6 +93,7 @@ function shapeOf(words: readonly string[]): Shape {
 /** The record a list opens: the words of its page's own way back, and its page's shape. */
 const RECORDS = {
   agents: { back: "All agents", opening: "Opening the agent…", shape: "columns" },
+  campaigns: { back: "All campaigns", opening: "Opening the campaign…", shape: "page" },
   calls: { back: "All calls", opening: "Opening the call…", shape: "columns" },
   "follow-ups": { back: "All Follow-ups", opening: "Opening the Follow-up…", shape: "page" },
   inbound: { back: "All Inbound lines", opening: "Opening the line…", shape: "page" },

@@ -2,8 +2,8 @@
  * THE WHYB LOOK (D-1129): its colours, sizes and the few rules that differ from the khata look.
  *
  * A SEPARATE FILE, and every rule is scoped to `:root:has([data-look="whyb"])`
- * (`components/lookMarker.tsx`). `globals.css` `:root` keeps the khata values, which campaigns,
- * the website, printed documents and emails still read. `tests/lookScope.test.ts` refuses a rule
+ * (`components/lookMarker.tsx`). `globals.css` `:root` keeps the khata values, which
+ * printed documents, emails and an unmarked page still read. `tests/lookScope.test.ts` refuses a rule
  * here that could reach an unmarked page.
  *
  * Ratios are WCAG 2.x. White / canvas / well are `--surface` / `--app` / `--surface-muted`;
@@ -570,8 +570,7 @@
 }
 
 /*
- * PIP. Rules rather than markup, because the panel also opens over campaign pages, which have no
- * look marker and so keep it as it was. What waits for a decision is a card under an amber
+ * PIP. Rules rather than markup, so the panel is one component wherever it opens. What waits for a decision is a card under an amber
  * label; a receipt stays a plain line.
  */
 :root:has([data-look="whyb"]) [data-pip="you"] {

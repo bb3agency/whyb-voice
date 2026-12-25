@@ -18,14 +18,12 @@ describe("the WHYB look", () => {
     `/c/acme/campaigns/${ID}/edit`,
     "/c/campaigns/campaigns",
     `/admin/tenants/${ID}/campaigns`,
-  ])("never reaches campaigns, whatever is converted: %s", (path) => {
-    expect(lookIn(EVERYTHING, path)).toBeUndefined();
-    expect(lookFor(path)).toBeUndefined();
+  ])("reaches every campaign screen, the client's and ours (D-1199): %s", (path) => {
+    expect(lookFor(path)).toBe("whyb");
   });
 
-  it("reads segments, so a word that merely looks like campaigns is not left out", () => {
+  it("reads segments, never a part of a word", () => {
     expect(lookIn(EVERYTHING, "/c/campaigns")).toBe("whyb");
-    expect(lookIn(EVERYTHING, "/c/campaigns/calls")).toBe("whyb");
     expect(lookIn([{ path: "/jobs" }], "/jobs/campaigns")).toBe("whyb");
     expect(lookIn([{ path: "/c/*/calls" }], "/c/acme/calls-old")).toBeUndefined();
   });

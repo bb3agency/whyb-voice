@@ -16,7 +16,6 @@ import { Panel } from "@/components/console/panel";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useHolderDiagnosis, type Holder, type HolderDiagnosis } from "@/lib/api/improve";
 import { useClientRealm } from "@/lib/api/session";
-import { useLook } from "@/lib/look";
 
 export type ImproveCardProps = {
   slug: string;
@@ -51,25 +50,14 @@ export function ImproveCard({
       ) : null}
     </div>
   );
-  // Campaigns draw this card too and keep the frame below.
-  if (useLook()) {
-    return (
-      // The panel fills the section, so two cards side by side in a grid end on one line.
-      <section aria-label={title} className="flex flex-col *:flex-1">
-        <Panel>
-          {heading(headingLevel === 2 ? "text-heading" : "text-body font-semibold")}
-          <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>
-          <div className="mt-3">{children}</div>
-        </Panel>
-      </section>
-    );
-  }
   return (
-    <section className="rounded-card border border-line p-4 sm:p-5" aria-label={title}>
-      {/* The tip's 44px target hangs over its sides, as the rest of the product's does (`look.css`). */}
-      <div className="touch:[&_[data-slot=info-tip]]:-mx-2.5">{heading("text-body font-semibold")}</div>
-      <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>
-      <div className="mt-3">{children}</div>
+    // The panel fills the section, so two cards side by side in a grid end on one line.
+    <section aria-label={title} className="flex flex-col *:flex-1">
+      <Panel>
+        {heading(headingLevel === 2 ? "text-heading" : "text-body font-semibold")}
+        <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>
+        <div className="mt-3">{children}</div>
+      </Panel>
     </section>
   );
 }

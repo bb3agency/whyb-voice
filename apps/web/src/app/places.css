@@ -4,7 +4,7 @@
  * `--place-tint` for the ground under it. The ink is 4.8:1 or better on its own tint, and our muted
  * words 6:1 (`tests/places.test.ts`).
  *
- * Not in `look.css`: the menu stands beside the campaign screens too, which keep their own look.
+ * Not in `look.css`: every value there also has a khata one in `globals.css`, and these have none.
  */
 [data-place="sunrise"] {
   --place: #bb3d1a;

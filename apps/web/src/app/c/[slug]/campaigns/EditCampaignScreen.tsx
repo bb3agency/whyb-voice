@@ -3,7 +3,9 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack } from "@/components/console/panel";
+import { Section } from "@/components/console/section";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
@@ -124,24 +126,24 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
 
   if (progress.isLoading || (data && !loaded)) {
     return (
-      <div className="max-w-4xl space-y-5 pb-12">
-        <PageHeader back={back} title="Edit campaign" />
+      <div className="space-y-5 pb-12">
+        <PageTop back={back} title="Edit campaign" />
         <Skeleton rows={4} />
       </div>
     );
   }
   if (!data) {
     return (
-      <div className="max-w-4xl space-y-5 pb-12">
-        <PageHeader back={back} title="Edit campaign" />
+      <div className="space-y-5 pb-12">
+        <PageTop back={back} title="Edit campaign" />
         <ProblemNotice what="This campaign did not load." error={progress.error ?? new Error("This campaign did not load.")} onRetry={() => progress.refetch()} />
       </div>
     );
   }
   if (data.status !== "draft") {
     return (
-      <div className="max-w-4xl space-y-5 pb-12">
-        <PageHeader back={back} title="Edit campaign" />
+      <div className="space-y-5 pb-12">
+        <PageTop back={back} title="Edit campaign" />
         <p className="text-body text-ink">Only a draft can be changed.</p>
         {duplicate.error != null && <ProblemNotice error={duplicate.error} />}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -209,14 +211,14 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
   };
 
   return (
-    <div className="max-w-4xl space-y-5 pb-12">
-      <PageHeader back={back} title="Edit campaign" description="Changes apply to this draft. Who to call is changed on its page." />
+    <PageStack>
+      <PageTop back={back} title="Edit campaign" summary="Changes apply to this draft. Who to call is changed on its page." />
       <RestrictionNote reason={write.reason} />
       <form
         ref={formRef}
         noValidate
         aria-label="Edit campaign"
-        className="max-w-3xl space-y-6"
+        className="flex flex-col gap-(--panel-gap)"
         onSubmit={(event) => {
           event.preventDefault();
           if (write.allowed) save();
@@ -241,7 +243,7 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
           <PaceFields form={form} cap={cap} capUnknown={Boolean(callLines.error)} />
         </EditPanel>
         {/* Save stays in reach on a long form: the bar sticks to the bottom of the view. */}
-        <div className="sticky -bottom-4 z-sticky -mx-4 space-y-3 border-t border-line bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:mx-0 sm:px-0 lg:-bottom-8">
+        <div className="sticky -bottom-4 z-sticky space-y-3 rounded-card border border-line bg-surface px-(--panel-x) pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] lg:-bottom-8">
           {problem && (
             <p role="alert" className="text-meta text-danger">
               {problem}
@@ -265,16 +267,15 @@ export function EditCampaignScreen({ slug, campaignId }: { slug: string; campaig
           </div>
         </div>
       </form>
-    </div>
+    </PageStack>
   );
 }
 
 /** One part of the draft in its own panel, matching the create flow's step panels. */
 function EditPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-6 border-t border-line pt-6">
-      <h3 className="text-heading text-ink">{title}</h3>
-      {children}
-    </section>
+    <Section panel title={title}>
+      <div className="max-w-3xl space-y-6">{children}</div>
+    </Section>
   );
 }

@@ -177,12 +177,12 @@ describe("ProblemNotice given nothing but the error", () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   });
 
-  it("leaves campaign screens as they are", async () => {
+  it("reads again on a campaign's screen too", async () => {
     window.history.replaceState({}, "", "/c/acme/campaigns");
     read.mockRejectedValueOnce(FAILED);
     page(<Screen />);
     await screen.findByRole("alert");
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
     window.history.replaceState({}, "", "/");
   });
 });

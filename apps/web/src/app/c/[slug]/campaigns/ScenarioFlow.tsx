@@ -116,7 +116,7 @@ import {
 } from "./flowLayout";
 
 /** A coloured block of the scenario editor: each kind of content keeps its own colour. */
-const SECTION = "rounded-card border border-line border-l-4 p-3";
+const SECTION = "rounded-lg p-3.5";
 
 /** The editor's "What can happen next" list, which "Pick where it goes next" lands on. */
 export function nextListId(sectionId: string): string {
@@ -676,7 +676,7 @@ export function ScenarioFlow({
           {(editor || items.length > 0) && (
             <aside
               aria-label={selected === OPENING_KEY ? "Edit the first thing it says" : "Edit the chosen reply"}
-              className="min-w-0 scroll-mt-4 rounded-card border border-series-2/40 bg-surface"
+              className="min-w-0 scroll-mt-4 rounded-card border border-line bg-surface"
             >
               {editor ?? (
                 <p className="px-4 py-6 text-center text-meta text-ink-muted">
@@ -1048,7 +1048,7 @@ function Columns({
                 onContextMenu={(e) => onMenu(e, p.section.id, p.step)}
               >
                 <span className="flex w-full items-center gap-2">
-                  <span className="inline-flex h-5 min-w-8 items-center justify-center rounded-full bg-series-2-strong px-1.5 text-[0.6875rem] font-semibold tabular-nums text-white">
+                  <span data-place="evening" className="inline-flex h-5 min-w-8 items-center justify-center rounded-md bg-(--place-tint) px-1.5 text-[0.75rem] font-semibold tabular-nums text-(--place)">
                     {p.label}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-body font-semibold text-ink">
@@ -1243,7 +1243,7 @@ function OpeningNode({
         onClick={() => onSelect(on ? null : OPENING_KEY)}
       >
         <span className="flex w-full items-center gap-2">
-          <span className="inline-flex h-5 items-center justify-center rounded-full bg-brand-strong px-2 text-[0.6875rem] font-semibold text-white">
+          <span className="inline-flex h-5 items-center justify-center rounded-md bg-brand-soft px-1.5 text-[0.75rem] font-semibold text-brand-strong">
             {opening.placed ? "First thing it says when it calls" : "First thing it says"}
           </span>
         </span>
@@ -1305,7 +1305,7 @@ function Stacked({
   const openingOn = selected === OPENING_KEY;
   return (
     <div className="space-y-5">
-      <section aria-label="First thing it says" className="border-l-4 border-series-1 pl-3">
+      <section aria-label="First thing it says">
         <div className="rounded-card border border-line bg-surface">
           {/* Chosen like a scenario card: the opening's editor opens under it. */}
           <button
@@ -1336,7 +1336,7 @@ function Stacked({
         <section
           key={step}
           aria-label={`Step ${step}`}
-          className="border-l-4 border-series-2 pl-3"
+          className="border-t border-line pt-4"
         >
           <div className="flex items-center justify-between">
             <h4 className="text-body font-semibold text-ink">Step {step}</h4>
@@ -1380,7 +1380,7 @@ function Stacked({
                     onContextMenu={(e) => onMenu(e, p.section.id, p.step)}
                   >
                     <span className="flex items-center gap-2">
-                      <span className="rounded-full bg-series-2-strong px-1.5 text-[0.6875rem] font-semibold text-white">
+                      <span data-place="evening" className="rounded-md bg-(--place-tint) px-1.5 text-[0.75rem] font-semibold text-(--place)">
                         {p.label}
                       </span>
                       <span className="font-semibold text-ink">
@@ -1514,7 +1514,7 @@ function OpeningEditor({
       <span className="inline-flex rounded-full bg-brand-strong px-2 py-0.5 text-meta font-semibold text-white">
         {placedCall ? "First thing it says when it calls" : "First thing it says"}
       </span>
-      <div className={`${SECTION} border-l-series-1 bg-series-1/5`}>
+      <div data-place="green" className={`${SECTION} bg-(--place-tint)/60`}>
         <label htmlFor={id} className="block text-meta font-emphasis text-ink">
           {label}
         </label>
@@ -1711,7 +1711,7 @@ function ScenarioEditor({
         idBase={`sc-${id}-warn`}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <span className="rounded-full bg-series-2-strong px-2 py-0.5 text-meta font-semibold tabular-nums text-white">
+        <span className="rounded-md bg-brand-soft px-2 py-0.5 text-meta font-semibold tabular-nums text-brand-strong">
           Reply {item.label}
         </span>
         <div className="min-w-0 flex-1">
@@ -1745,7 +1745,7 @@ function ScenarioEditor({
       >
         {/* English and the local language, side by side. */}
         <div className="min-w-0 space-y-5">
-          <div className={`${SECTION} border-l-series-2 bg-series-2/5`}>
+          <div data-place="evening" className={`${SECTION} bg-(--place-tint)/60`}>
             <label className={label()} htmlFor={`sc-name-${id}`}>
               What the caller might say
             </label>
@@ -1794,7 +1794,7 @@ function ScenarioEditor({
             </div>
           </div>
 
-          <div className={`${SECTION} border-l-series-6 bg-series-6/5`}>
+          <div data-place="rose" className={`${SECTION} bg-(--place-tint)/60`}>
             {scriptTags.length > 1 ? (
               <div className="mb-3">
                 <SegmentedControl
@@ -1870,7 +1870,8 @@ function ScenarioEditor({
           </ToggleSwitch>
 
           <fieldset
-            className={`min-w-0 ${SECTION} border-l-series-5 bg-series-5/5`}
+            data-place="festival"
+            className={`min-w-0 ${SECTION} bg-(--place-tint)/60`}
           >
             <legend className={`${label()} float-left w-full`}>
               Caller and agent responses
@@ -2006,7 +2007,8 @@ function ScenarioEditor({
         {/* Right: where the call goes next. */}
         <fieldset
           id={nextListId(id)}
-          className={`min-w-0 self-start ${SECTION} border-l-series-4 bg-series-4/5`}
+          data-place="sea"
+          className={`min-w-0 self-start ${SECTION} bg-(--place-tint)/60`}
         >
           <legend className={`${label()} float-left w-full`}>
             What can happen next
@@ -2022,7 +2024,7 @@ function ScenarioEditor({
               if (choices.length === 0) return null;
               return (
                 <div key={step}>
-                  <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-faint">
+                  <p className="text-meta font-semibold text-ink-muted">
                     Step {step}
                   </p>
                   {choices.map((p) =>
@@ -2040,7 +2042,7 @@ function ScenarioEditor({
               );
             })}
             <div>
-              <p className="text-[0.6875rem] font-semibold uppercase tracking-wide text-ink-faint">
+              <p className="text-meta font-semibold text-ink-muted">
                 End points
               </p>
               {SPECIAL_TARGETS.map((t) => nextChoice(t, END_NAMES[t]))}

@@ -127,7 +127,7 @@ export function CampaignWorkspace({
     );
   }
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <MainTask campaignId={campaignId} space={space.data} canWrite={canWrite} refusal={refusal} />
       <Sources campaignId={campaignId} space={space.data} canWrite={canWrite} refusal={refusal} />
       <ScriptSection campaignId={campaignId} space={space.data} canWrite={canWrite} refusal={refusal} />

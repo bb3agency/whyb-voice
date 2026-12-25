@@ -69,7 +69,7 @@ export function CampaignTimeline({ campaignId, launchedAt }: { campaignId: strin
   }
 
   return (
-    <div className="space-y-3">
+    <div data-place="rose" className="space-y-3">
       <SegmentedControl
         label="Show per day"
         value={measure}
@@ -77,6 +77,8 @@ export function CampaignTimeline({ campaignId, launchedAt }: { campaignId: strin
         options={MEASURES.map((m) => ({ value: m.value, label: m.label }))}
       />
       <BrushChart
+        // In the campaigns' own colour, as Performance is in its own.
+        className="[--series-1:var(--place)]"
         // The window is read once on mount, so the chart starts again when the days arrive.
         key={buckets.length}
         title={`${chosen.series} per day`}

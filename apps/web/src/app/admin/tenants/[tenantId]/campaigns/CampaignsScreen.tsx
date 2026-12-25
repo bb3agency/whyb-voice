@@ -13,7 +13,8 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   FIELD,
@@ -118,11 +119,9 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
   };
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <PageHeader
-        title="Campaigns"
-        description="Archive a campaign, restore it, or delete a draft that never called. The client is told why."
-      />
+    <PageStack>
+      <PageTop summary="Archive a campaign, restore it, or delete a draft that never called. The client is told why." />
+      <Panel className="space-y-4">
       <RestrictionNote reason={write.reason} />
 
       <SegmentedControl
@@ -203,6 +202,8 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
         </ul>
       )}
 
+      </Panel>
+
       {confirming && (
         <ConfirmDialog
           title={
@@ -238,6 +239,6 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
           </label>
         </ConfirmDialog>
       )}
-    </div>
+    </PageStack>
   );
 }

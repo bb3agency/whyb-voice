@@ -11,7 +11,8 @@ import { SearchField } from "@/components/arc/search-field";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { HowItWorks } from "@/components/console/howItWorks";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { FlashValue } from "@/components/console/valueFlash";
 import { Pagination } from "@/components/interior/pagination";
@@ -194,13 +195,13 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
   );
 
   return (
-    <div className="max-w-5xl space-y-5 pb-12">
-      <PageHeader
-        description="Your agent calls a list of people for you."
-        actions={firstRun ? undefined : newButton}
-      />
-      <CallingOutNotice />
-      <RestrictionNote reason={write.reason} />
+    <PageStack>
+      <PageTop summary="Your agent calls a list of people for you." actions={firstRun ? undefined : newButton} />
+      <Panel className="space-y-3 empty:hidden">
+        <CallingOutNotice />
+        <RestrictionNote reason={write.reason} />
+      </Panel>
+      <Panel className="space-y-4">
 
       {/* A failed first read leaves nothing to filter; a filter in use stays, so it can be let go. */}
       {!firstRun && (data !== undefined || campaigns.isLoading || filtered) && (
@@ -265,7 +266,7 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
           <ul
             aria-label="Your campaigns"
             aria-busy={campaigns.isPlaceholderData || undefined}
-            className={`divide-y divide-line border-y border-line transition-opacity duration-(--duration-fast) motion-reduce:transition-none ${
+            className={`divide-y divide-line border-t border-line transition-opacity duration-(--duration-fast) motion-reduce:transition-none ${
               campaigns.isPlaceholderData ? "opacity-60" : ""
             }`}
           >
@@ -283,7 +284,8 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
           {pages > 1 && <Pagination count={pages} page={page} onPageChange={setPage} label="Campaign pages" />}
         </div>
       )}
-    </div>
+      </Panel>
+    </PageStack>
   );
 }
 
@@ -315,10 +317,16 @@ function CampaignRow({
   return (
     <li
       data-status={campaign.status}
-      className="relative grid grid-cols-1 gap-x-6 gap-y-3 py-4 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none xl:grid-cols-[minmax(0,1fr)_14rem_21rem] xl:items-center"
+      className="relative grid grid-cols-1 gap-x-6 gap-y-3 py-4 last:pb-1 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none xl:grid-cols-[minmax(0,1fr)_14rem_21rem] xl:items-center"
     >
       <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <Link
+            href={href}
+            className="min-w-0 rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            {campaign.name}
+          </Link>
           <FlashValue value={`${campaign.status}:${campaign.pause_reason ?? ""}`}>
             <CampaignStatusPill
               status={campaign.status}
@@ -326,17 +334,12 @@ function CampaignRow({
               phoneServiceDown={phoneServiceDown}
             />
           </FlashValue>
-          <span className="text-meta text-ink-faint">
-            {started ? `Started ${formatIST(started)}` : `Created ${formatIST(campaign.created_at)}`}
-          </span>
         </div>
-        <Link
-          href={href}
-          className="block rounded-sm text-[0.9375rem] font-semibold leading-snug text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          {campaign.name}
-        </Link>
-        <p className="text-meta text-ink-muted">{callKindWord(campaign.classification)}</p>
+        <p className="text-meta text-ink-muted">
+          {callKindWord(campaign.classification)}
+          {" · "}
+          {started ? `Started ${formatIST(started)}` : `Created ${formatIST(campaign.created_at)}`}
+        </p>
         {note && (
           <StatusPill tone={note.tone} wrap>
             {note.badge}
@@ -420,7 +423,7 @@ function FirstRun({ canWrite, newHref }: { canWrite: boolean; newHref: string })
   return (
     <section
       aria-labelledby="campaigns-first-run"
-      className="border-t border-line py-10"
+      className="py-6"
     >
       <div className="mx-auto flex max-w-md flex-col items-center text-center">
         <div className="w-full max-w-60">
@@ -470,7 +473,7 @@ function RowsSkeleton() {
   return (
     <div role="status" aria-live="polite">
       <span className="sr-only">Loading your campaigns…</span>
-      <div aria-hidden className="divide-y divide-line border-y border-line">
+      <div aria-hidden className="divide-y divide-line border-t border-line">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="grid grid-cols-1 gap-x-6 gap-y-3 py-4 xl:grid-cols-[minmax(0,1fr)_14rem_21rem] xl:items-center">
             <div className="space-y-2">
