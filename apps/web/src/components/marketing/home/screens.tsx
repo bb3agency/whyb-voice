@@ -40,7 +40,7 @@ export function Screens() {
       {/* The switch stands above the picture. Its one line is under the picture on a phone and
           beside the switch on a computer; all three share a cell, so nothing moves. */}
       <div className="grid grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)]">
-        <ul className="mx-1.5 mb-1.5 grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-1 rounded-[1.75rem] border border-line bg-app p-1 sm:mx-8 sm:mb-3 lg:mr-0 lg:mb-4 lg:ml-3 lg:flex">
+        <ul className="mx-1.5 mb-1.5 grid grid-cols-1 gap-1 min-[16rem]:grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] rounded-[1.75rem] border border-line bg-app p-1 sm:mx-8 sm:mb-3 lg:mr-0 lg:mb-4 lg:ml-3 lg:flex">
           {SCREENS.map(({ name, short }, i) => (
             <li key={name}>
               <h3 className={NAME}>
