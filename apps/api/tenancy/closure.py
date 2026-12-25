@@ -518,6 +518,33 @@ async def restore_account(
     return _record(tenant_id, row)
 
 
+@dataclass(frozen=True, slots=True)
+class LostWhileClosed:
+    """What closing an account ended for good, for the email that says it is open again."""
+
+    #: Rented numbers given up before their next renewal (D-860): nobody can get them back.
+    numbers: int
+    #: The owner's approval for automatic top-ups was withdrawn (`auto_recharge.
+    #: withdraw_orphaned_mandate`); only the person it debits can give it again.
+    auto_recharge: bool
+
+
+async def lost_while_closed(session: AsyncSession, *, closed_at: datetime) -> LostWhileClosed:
+    """Read on the tenant's own session, with the instant it was closed."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT (SELECT count(*) FROM phone_numbers "
+                "WHERE engine_owned AND released_at >= :since), "
+                "EXISTS (SELECT 1 FROM auto_recharge_settings WHERE NOT enabled "
+                "AND mandate_status = 'cancelled' AND updated_at >= :since)"
+            ),
+            {"since": closed_at},
+        )
+    ).one()
+    return LostWhileClosed(numbers=int(row[0]), auto_recharge=bool(row[1]))
+
+
 async def bring_erasure_forward(
     session: AsyncSession, *, tenant_id: UUID, erase_after: datetime
 ) -> ClosureRecord:
@@ -626,9 +653,11 @@ __all__ = [
     "ERASURE_STUCK_AFTER",
     "GRACE_DAYS",
     "ClosureRecord",
+    "LostWhileClosed",
     "bring_erasure_forward",
     "close_account",
     "due_erasures",
+    "lost_while_closed",
     "read_closure",
     "record_erasure_attempt",
     "reopen_status",
