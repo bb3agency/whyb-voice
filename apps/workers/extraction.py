@@ -336,11 +336,8 @@ def _first_json_object(text: str) -> dict[str, Any]:
     empty or unreadable object and tries the next one, so a `{}` in prose before the answer
     is not taken for it. An inner object is never tried on its own: the scan steps over a
     whole balanced object, and an unbalanced (truncated) one ends it with `{}`."""
-    try:
-        whole = json.loads(text)
-    except json.JSONDecodeError:
-        whole = None
-    if isinstance(whole, dict):
+    whole = _object_or_empty(text)
+    if whole:
         return whole
     fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
     if fenced:
@@ -372,12 +369,36 @@ def _balanced_end(text: str, start: int) -> int | None:
     return None
 
 
+#: An escape for a NUL or for half of a surrogate pair. JSON allows both; Postgres stores
+#: neither, in text or in jsonb, so one of them in a summary would fail the write of the whole
+#: call, on every try.
+_UNSTORABLE_ESCAPE: Final = re.compile(r"\\u(?:0000|[dD][89a-fA-F])")
+_UNSTORABLE: Final = re.compile("[\x00\ud800-\udfff]")
+
+
+def _storable(value: Any) -> Any:
+    """`value` without the characters `_UNSTORABLE_ESCAPE` describes. A whole surrogate pair
+    is one ordinary character by the time JSON is parsed, so an emoji is kept."""
+    if isinstance(value, str):
+        return _UNSTORABLE.sub("", value)
+    if isinstance(value, list):
+        return [_storable(item) for item in value]
+    if isinstance(value, dict):
+        return {_UNSTORABLE.sub("", key): _storable(item) for key, item in value.items()}
+    return value
+
+
 def _object_or_empty(candidate: str) -> dict[str, Any]:
+    """`candidate` as an object we can store, or empty. `NaN` and `Infinity`, which Python
+    reads and jsonb refuses, become null."""
     try:
-        parsed = json.loads(candidate)
+        parsed = json.loads(candidate, parse_constant=lambda _constant: None)
     except json.JSONDecodeError:
         return {}
-    return parsed if isinstance(parsed, dict) else {}
+    if not isinstance(parsed, dict):
+        return {}
+    clean = _storable(parsed) if _UNSTORABLE_ESCAPE.search(candidate) else parsed
+    return cast(dict[str, Any], clean)
 
 
 #: Which `reasoning_effort` the Sarvam extraction pass sends. Sarvam thinks by default at
@@ -2512,6 +2533,14 @@ def _caller_lines(transcript: str) -> list[str]:
     ]
 
 
+def _named_moments(raw: object) -> list[Any]:
+    """The moments whose kind is a word. A leg that fell back to plain `json_object` may answer
+    a list or an object there, which `clean_moment_candidates` cannot look up: that raises, and
+    outside the model-error guard, so one odd moment would cost the call its whole reading."""
+    rows = raw if isinstance(raw, list) else []
+    return [row for row in rows if isinstance(row, dict) and isinstance(row.get("kind"), str)]
+
+
 def _said_yes(value: object) -> bool:
     """A yes-or-no answer. On the `json_object` fallback nothing holds the model to a JSON
     boolean, and `bool("false")` is a call back the caller never asked for."""
@@ -2818,7 +2847,9 @@ async def extract_call(
         errors=outcome.errors,
         needs_review=outcome.needs_review,
         moments=(
-            clean_moment_candidates(raw.get("moments"), spec, withheld=moments.withheld_kinds)
+            clean_moment_candidates(
+                _named_moments(raw.get("moments")), spec, withheld=moments.withheld_kinds
+            )
             if moments is not None
             else []
         ),
