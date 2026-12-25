@@ -92,8 +92,8 @@ export default async function PartnersPage() {
     {
       name: "When the reward is earned",
       term: minimum
-        ? `The reward is earned once per referred business, on its first payment of at least ${minimum}.`
-        : "The reward is earned once per referred business, on its first payment of at least the smallest top-up.",
+        ? `The reward is earned once per referred business, once it has paid at least ${minimum}, in one payment or several.`
+        : "The reward is earned once per referred business, once it has paid at least the smallest top-up, in one payment or several.",
     },
     {
       name: "What is not a payment",

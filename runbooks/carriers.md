@@ -114,7 +114,7 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
     reseller is one sub-account per client: the client's papers are filed for it and its numbers bought
     into it, always with our main Auth ID and token (plivo.com/docs/numbers/rent-india-numbers,
     "Using the API with subaccounts", read 11 Dec 2026). Nothing is made by hand:
-    - It is made when the account first pays (a top-up or recorded bank transfer of at least the minimum,
+    - It is made when the account first pays (top-ups or recorded bank transfers that reach the minimum, together or in one,
       an operator's conversion, or a super admin's convert-to-paid; a goodwill grant does not count),
       and again before the client's first filing if that failed (`carrier_account_not_created`). A free
       trial never gets one: its test calls ring from our own shared number on the main account.

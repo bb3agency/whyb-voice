@@ -8,6 +8,9 @@ another month for it:
   been below zero for `number_hold_after_negative_days` (console setting, default 7; the 7 was
   proposed to the founder and not confirmed). A wallet below zero during an active trial
   stops nothing (D-536), so it holds nothing either.
+  Nor does one that is below zero only for credit a payment dispute took, while the client's bank
+  has not decided it (D-1220): the number is kept and we pay its rent. When the dispute is lost
+  the days are counted from then; when it is won the credit is back.
 * **Held**: nobody answers the number and nobody calls out on it (our attachment record
   treats a held number as answering nothing, `engine_numbers.wanted_attachment`), and the
   renewal job charges nothing for it (`workers/number_rental._RENEWING`).
@@ -34,6 +37,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 from typing import Final
 from uuid import UUID
 
@@ -42,9 +46,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
 
 from apps.api.agents.models import NumberHoldReason, number_on_hold_sql
+from apps.api.billing.dispute_hold import read_disputed_credit
 from apps.api.billing.number_rental import add_months, is_prepaid
 from apps.api.billing.plans import IST
-from apps.api.billing.service import get_balance
+from apps.api.billing.service import CREDIT_EXPIRY_RESTATED_META_KIND, get_balance
 from apps.api.billing.trials import trial_billing_active
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -148,28 +153,111 @@ def reminder_instant(*, held_at: datetime, release_at: datetime) -> datetime | N
 
 # --- whether a tenant is stopped -------------------------------------------------------
 
+#: What a ledger entry left on the wallet, `c`, had the credit of the disputes undecided at that
+#: moment not been taken from it.
+_WORTH: Final = (
+    "c.balance_after + COALESCE((SELECT sum(d.amount) FROM unnest(CAST(:held AS timestamptz[]), "
+    "CAST(:until AS timestamptz[]), CAST(:amounts AS numeric[])) AS d(held, until, amount) "
+    "WHERE d.held <= c.occurred_at AND (d.until IS NULL OR c.occurred_at < d.until)), 0)"
+)
+
 #: When the wallet last went below zero and has stayed there: the first entry after the
 #: newest one that left it at zero or more. Ordered as `billing/service._newest_balance`
-#: orders the ledger.
-_NEGATIVE_SINCE: Final = """
+#: orders the ledger. The first half of a pair (credit an expiry took, given back so that a
+#: reversal can take it again) is passed over: it left the wallet nothing.
+_NEGATIVE_SINCE: Final = f"""
 WITH last_ok AS (
-    SELECT occurred_at, id FROM credit_ledger
-     WHERE tenant_id = :tid AND balance_after >= 0
-     ORDER BY occurred_at DESC, id DESC LIMIT 1
+    SELECT c.occurred_at, c.id FROM credit_ledger c
+     WHERE c.tenant_id = :tid AND {_WORTH} >= 0
+       AND COALESCE(c.meta->>'kind', '') <> '{CREDIT_EXPIRY_RESTATED_META_KIND}'
+     ORDER BY c.occurred_at DESC, c.id DESC LIMIT 1
 )
 SELECT min(c.occurred_at) FROM credit_ledger c
  WHERE c.tenant_id = :tid
    AND (NOT EXISTS (SELECT 1 FROM last_ok)
         OR (c.occurred_at, c.id) > (SELECT occurred_at, id FROM last_ok))
 """
+_BALANCE_AT: Final = (
+    "SELECT balance_after FROM credit_ledger WHERE tenant_id = :tid AND occurred_at <= :at "
+    "ORDER BY occurred_at DESC, id DESC LIMIT 1"
+)
+
+
+async def dispute_holds_it_down(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Is this wallet below zero only because of credit a dispute took, while the client's bank
+    has not decided it (D-1220)?"""
+    balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
+    if balance >= 0:
+        return False
+    taken = await read_disputed_credit(session, tenant_id=tenant_id)
+    return balance + sum((d.amount_inr for d in taken if d.until is None), Decimal("0")) >= 0
 
 
 async def negative_since(session: AsyncSession, *, tenant_id: UUID) -> datetime | None:
-    """Since when this wallet has been below zero, or None when it is at zero or more."""
+    """Since when this wallet has been below zero, or None when it is at zero or more, or below
+    it only for a dispute still undecided. Credit a dispute took counts against the client from
+    the day the bank decided it, not from the day it was set aside (D-1220)."""
     if (await get_balance(session, tenant_id=tenant_id)).amount_inr >= 0:
         return None
-    since = (await session.execute(text(_NEGATIVE_SINCE), {"tid": tenant_id})).scalar()
+    if await dispute_holds_it_down(session, tenant_id=tenant_id):
+        return None
+    taken = await read_disputed_credit(session, tenant_id=tenant_id)
+    since = await session.scalar(
+        text(_NEGATIVE_SINCE),
+        {
+            "tid": tenant_id,
+            "held": [d.held_at for d in taken],
+            "until": [d.until for d in taken],
+            "amounts": [d.amount_inr for d in taken],
+        },
+    )
+    # A dispute that is lost writes nothing on the ledger, so the day it was lost is asked for
+    # beside it: the wallet was sound until then if the dispute was all that held it down.
+    for lost in taken:
+        if lost.until is None or (since is not None and lost.until <= since):
+            continue
+        at = lost.until
+        left = Decimal(str(await session.scalar(text(_BALANCE_AT), {"tid": tenant_id, "at": at})))
+        undecided = sum(
+            (d.amount_inr for d in taken if d.held_at <= at and (d.until is None or d.until >= at)),
+            Decimal("0"),
+        )
+        if left < 0 <= left + undecided:
+            since = at
     return since if isinstance(since, datetime) else None
+
+
+async def keeps_for_dispute(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> bool:
+    """Are this client's numbers kept, at our cost, until its bank decides a dispute (D-1220)?
+    Not for a closed account, whose numbers go by D-860 whatever the bank says, nor in a trial,
+    which charges no rent."""
+    if not await dispute_holds_it_down(session, tenant_id=tenant_id):
+        return False
+    closure = await read_closure(session, tenant_id=tenant_id)
+    if closure.is_closed or closure.is_erased:
+        return False
+    return await is_prepaid(session, tenant_id=tenant_id) and not await trial_billing_active(
+        session, tenant_id=tenant_id, at=now
+    )
+
+
+async def rents_numbers(session: AsyncSession) -> int:
+    """How many numbers this client rents through us now, in its tenant session."""
+    return int(
+        await session.scalar(
+            text("SELECT count(*) FROM phone_numbers WHERE engine_owned AND released_at IS NULL")
+        )
+        or 0
+    )
+
+
+async def held_from(session: AsyncSession, *, tenant_id: UUID) -> datetime | None:
+    """When this wallet, left as it is, has its numbers held; None while it would not."""
+    if not await is_prepaid(session, tenant_id=tenant_id):
+        return None
+    since = await negative_since(session, tenant_id=tenant_id)
+    days = timedelta(days=get_settings().number_hold_after_negative_days)
+    return None if since is None else since + days
 
 
 async def stopped_reason(
@@ -444,7 +532,10 @@ __all__ = [
     "claim_notices",
     "claim_release",
     "close_holds_of_released_numbers",
+    "dispute_holds_it_down",
+    "held_from",
     "held_numbers",
+    "keeps_for_dispute",
     "mark_detached",
     "negative_since",
     "next_renewal_start",
@@ -454,6 +545,7 @@ __all__ = [
     "release_instant",
     "reminder_instant",
     "renewal_days",
+    "rents_numbers",
     "restate_reason",
     "resume_holds",
     "stopped_reason",

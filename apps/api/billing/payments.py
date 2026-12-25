@@ -108,7 +108,11 @@ from apps.api.billing.credit_packs import (
 )
 from apps.api.billing.display import display_inr
 from apps.api.billing.dispute_hold import OPEN_STATES
-from apps.api.billing.first_payment import alert_payment_reversed, on_payment_credited
+from apps.api.billing.first_payment import (
+    alert_payment_reversed,
+    count_payments_again,
+    on_payment_credited,
+)
 from apps.api.billing.lots import split_meta
 from apps.api.billing.rates import MONEY_Q, ROUNDING
 from apps.api.billing.refund_hold import (
@@ -2035,6 +2039,7 @@ async def release_refund_claim(
             payment_id=str(failed),
             source=PROVIDER,
         )
+        await count_payments_again(session, tenant_id=tenant_id)
     log.info(
         "razorpay_refund_claim_released",
         extra={"tenant_id": str(tenant_id)},
@@ -2528,7 +2533,7 @@ async def release_dashboard_refund_hold(session: AsyncSession, *, refund: Refund
         session, tenant_id=refund.tenant_id, reason="refund", ref=refund.refund_id
     ):
         return False
-    return await release_refund_hold(
+    released = await release_refund_hold(
         session,
         tenant_id=refund.tenant_id,
         key=dashboard_hold_key(refund.refund_id),
@@ -2536,6 +2541,8 @@ async def release_dashboard_refund_hold(session: AsyncSession, *, refund: Refund
         source=PROVIDER,
         mark_unheld=True,
     )
+    await count_payments_again(session, tenant_id=refund.tenant_id)
+    return released
 
 
 async def issue_refund(

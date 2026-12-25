@@ -48,7 +48,7 @@ class PartnerTermsOut(Strict):
     finalised and shows no figure."""
 
     reward_inr: str | None
-    #: The smallest top-up there is; a first payment of at least this earns the reward.
+    #: The smallest top-up there is; payments that reach it, in one or together, earn the reward.
     min_first_payment_inr: str
 
 

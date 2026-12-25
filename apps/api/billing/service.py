@@ -969,6 +969,26 @@ async def payments_left_inr(
     return left
 
 
+async def payments_kept_inr(session: AsyncSession, *, tenant_id: UUID) -> Decimal:
+    """What this account has paid us and we still hold: every payment credited, less what of it was
+    refunded, is disputed or was taken back as a wrong entry. A payment more than returned counts
+    nothing rather than against the others. Never a grant or a bonus. For a write that depends on
+    it, `lock_tenant_credits` must be held."""
+    refs = (
+        await session.execute(
+            text(
+                f"SELECT DISTINCT {PAYMENT_REF_SQL} FROM credit_ledger "
+                f"WHERE tenant_id = :tid AND reason = 'topup' AND {PAYMENT_REF_SQL} IS NOT NULL"
+            ),
+            {"tid": tenant_id},
+        )
+    ).scalars()
+    left = await payments_left_inr(
+        session, tenant_id=tenant_id, payment_refs=[str(ref) for ref in refs]
+    )
+    return sum((max(kept, Decimal("0")) for kept in left.values()), Decimal("0"))
+
+
 async def read_correctable_entry(
     session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
 ) -> CorrectableEntry | None:
@@ -4470,6 +4490,7 @@ __all__ = [
     "margin_pct",
     "month_charges_inr",
     "overage_rungs",
+    "payments_kept_inr",
     "payments_left_inr",
     "plan_tier_of",
     "platform_low_balance_line",

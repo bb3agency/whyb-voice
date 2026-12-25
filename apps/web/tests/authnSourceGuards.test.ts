@@ -395,7 +395,7 @@ describe("the refusal vocabulary is pinned to the API that raises it", () => {
   }
 
   /**
-   * The two codes the browser must handle that `apps/api/authn/` does not spell itself.
+   * The codes the browser must handle that `apps/api/authn/` does not spell itself.
    *
    * Named here rather than allowed by a loose rule, because "the frontend may know codes
    * the auth module does not raise" is the hole this test exists to close. Each is asserted
@@ -407,6 +407,9 @@ describe("the refusal vocabulary is pinned to the API that raises it", () => {
     [AUTHN_CODES.unauthorized, join("apps", "api", "core", "errors.py")],
     // The rate-limit middleware's own 429, which any route can meet.
     [AUTHN_CODES.rateLimited, join("apps", "api", "core", "middleware.py")],
+    // `invitation_unusable()`, the one answer for a link used, expired or never made. The
+    // invitation is the operator's module; `authn/` raises what it returns.
+    [AUTHN_CODES.invitationInvalid, join("apps", "api", "admin", "service.py")],
   ];
 
   /**

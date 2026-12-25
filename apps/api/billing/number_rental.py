@@ -64,7 +64,10 @@ screen, the daily spend series, the ledger and the statement tell it from a call
   That lasts only while the client is not stopped (D-860): once the account is closed, or
   the wallet has been below zero for `number_hold_after_negative_days`, the number is held
   (`campaigns/number_holds.py`), the renewal job skips it, and it is released before the
-  next renewal unless the hold ends first.
+  next renewal unless the hold ends first. While the wallet is below zero only for credit an
+  undecided payment dispute took, the client is charged no rent and we pay it (D-1220):
+  `rental_charged_from` moves to the renewal after each period that begins or falls due then, so
+  no such period is charged later, whoever wins.
 
 WHO PAYS WHICH PERIOD (founder, 3 Oct 2026) — `collect_number_rental` is the one place
 it is decided, for the purchase and the daily renewal alike:
@@ -502,6 +505,22 @@ _COLLECTED_SQL: Final = (
 )
 
 
+async def rental_collected(
+    session: AsyncSession, *, tenant_id: UUID, number_id: UUID, period_start: date
+) -> bool:
+    """Did the client pay this period of this number, from its wallet or on an invoice?"""
+    return bool(
+        await session.scalar(
+            text(_COLLECTED_SQL),
+            {
+                "tid": tenant_id,
+                "ref": rental_ref(number_id, billing_month_of_ist_date(period_start)),
+                "kind": INVOICED_RENTAL_KIND,
+            },
+        )
+    )
+
+
 async def covered_by_old_number(
     session: AsyncSession, *, number_id: UUID, period_start: date
 ) -> bool:
@@ -706,6 +725,7 @@ __all__ = [
     "ist_date",
     "record_engine_number_rental",
     "record_number_rental",
+    "rental_collected",
     "rental_inr",
     "rental_period_start",
     "rental_ref",

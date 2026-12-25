@@ -5,7 +5,8 @@ that credits the money, after the ledger row is written: the gateway top-up
 (`payments.credit_captured_payment`), the bank transfer an operator credits to the wallet
 (`credit_routes.record_topup`) and its restatement (`credit_routes.record_restatement`, which
 passes the restated total, so a transfer first recorded short of the minimum counts once it is
-stated correctly). On the first such payment at or above the minimum top-up it, once:
+stated correctly). When what the account has paid reaches the minimum top-up, in one payment or
+in several together (D-1214), it, once:
 
 1. stamps `organizations.first_paid_at` / `first_paid_via` (`WHERE first_paid_at IS NULL`,
    so a replay or a second payment changes nothing);
@@ -51,6 +52,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.referrals import owe_referral_reward
+from apps.api.billing.service import lock_tenant_credits, payments_kept_inr, to_paise
 from apps.api.billing.topup_band import topup_min_inr
 from apps.api.billing.trials import (
     PAID_REASON,
@@ -109,14 +111,6 @@ async def _claim(session: AsyncSession, *, tenant_id: UUID, via: str, at: dateti
     return claimed is not None
 
 
-async def _made_paid_by_us(session: AsyncSession, *, tenant_id: UUID) -> bool:
-    """Did a super admin make this account paid, so no payment has been its first yet?"""
-    via = await session.scalar(
-        text("SELECT first_paid_via FROM organizations WHERE id = :tid"), {"tid": tenant_id}
-    )
-    return via in (COMPLIMENTARY, OPERATOR_CONVERSION)
-
-
 async def _owe_go_live_guide(session: AsyncSession, *, tenant_id: UUID, at: datetime) -> None:
     """The owner is guided through going live from now (D-859), and its own sub-account at the
     phone company is made for its papers and numbers (D-1126). Once per account."""
@@ -148,14 +142,24 @@ async def on_payment_credited(
     Call it in the crediting transaction, after the `topup` ledger row is written, for every
     positive payment credit; it decides itself whether this one is the first. Never for a
     grant, a bonus, an adjustment or a refund. Does not commit.
+
+    Payments count TOGETHER (D-1214): one of the minimum, or several that reach it, less any
+    money refunded, disputed or taken back as a wrong entry (`service.payments_kept_inr`).
     """
-    if amount_inr < _minimum_top_up():
+    # Two payments credited at once take turns here, so the second counts the first.
+    await lock_tenant_credits(session, tenant_id)
+    paid_via = await session.scalar(
+        text("SELECT first_paid_via FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+    )
+    if paid_via is not None and paid_via not in (COMPLIMENTARY, OPERATOR_CONVERSION):
+        return False
+    counted = max(amount_inr, await payments_kept_inr(session, tenant_id=tenant_id))
+    if counted < _minimum_top_up():
         return False
     now = at or datetime.now(UTC)
     if not await _claim(session, tenant_id=tenant_id, via=via, at=now):
-        if await _made_paid_by_us(session, tenant_id=tenant_id):
-            # The money its partner was promised a reward for, whenever it comes.
-            await owe_referral_reward(session, tenant_id=tenant_id)
+        # Made paid by us: the money its partner was promised a reward for, whenever it comes.
+        await owe_referral_reward(session, tenant_id=tenant_id)
         return False
 
     converting = await _unlock(session, tenant_id=tenant_id, now=now, trial_reason=PAID_REASON)
@@ -172,6 +176,7 @@ async def on_payment_credited(
         summary={
             "via": via,
             "amount_inr": str(amount_inr),
+            "counted_inr": str(to_paise(counted)),
             "trial_converted": str(converting),
             "referral_reward_owed": str(referral_owed),
         },
@@ -181,6 +186,23 @@ async def on_payment_credited(
         extra={"tenant_id": str(tenant_id), "via": via, "trial_converted": converting},
     )
     return True
+
+
+async def still_to_pay_inr(session: AsyncSession, *, tenant_id: UUID) -> Decimal:
+    """What more this account has to pay to be a paid one; zero once it is."""
+    if await has_paid(session, tenant_id=tenant_id):
+        return Decimal("0")
+    kept = await payments_kept_inr(session, tenant_id=tenant_id)
+    return max(_minimum_top_up() - kept, Decimal("0"))
+
+
+async def count_payments_again(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Money that did not count counts again: a dispute was decided for us, or a refund failed.
+    With the account's other payments it may now reach the minimum. Call it in the transaction
+    that gave the credit back."""
+    return await on_payment_credited(
+        session, tenant_id=tenant_id, amount_inr=Decimal("0"), via="wallet_topup"
+    )
 
 
 async def _unlock(
@@ -308,7 +330,9 @@ __all__ = [
     "PaymentVia",
     "ReversalKind",
     "alert_payment_reversed",
+    "count_payments_again",
     "has_paid",
     "on_operator_conversion",
     "on_payment_credited",
+    "still_to_pay_inr",
 ]

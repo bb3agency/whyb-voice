@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
@@ -45,10 +46,12 @@ from apps.api.billing.auto_recharge import (
 from apps.api.billing.caps import read_caps, read_spend_counters
 from apps.api.billing.display import display_inr, exact_inr
 from apps.api.billing.dispute_hold import dispute_hold_active
+from apps.api.billing.first_payment import still_to_pay_inr
 from apps.api.billing.payments import payment_capability
 from apps.api.billing.plans import ist_month_window
 from apps.api.billing.reconciliation import reconcile, settle_open_refunds
 from apps.api.billing.service import current_billing_month, get_balance, to_paise
+from apps.api.campaigns.number_holds import held_from, keeps_for_dispute, rents_numbers
 from apps.api.compliance.service import (
     account_dial_blockers,
     account_stopped_blocker,
@@ -260,6 +263,10 @@ def _incoming_sentence(*, out_of_credit: bool) -> str:
     )
 
 
+def _numbers(count: int) -> str:
+    return "numbers" if count > 1 else "number"
+
+
 def _calls_after(*, still_paused: bool, out_of_credit: bool, also_stopped: str | None) -> str:
     """What the account's calls do once this dispute is decided. Its own pause is lifted, and
     nothing else is."""
@@ -288,9 +295,12 @@ def compose_dispute(
     slug: str,
     out_of_credit: bool = False,
     also_stopped: str | None = None,
+    numbers: int = 0,
+    keep_until: str | None = None,
 ) -> Email:
     """A dispute's outcome, in the client's words: what happened to the payment, what it
-    did to their credit, and whether outbound calling is back."""
+    did to their credit, and whether outbound calling is back. `keep_until`: the day its rented
+    numbers are held unless the credit is back by then (D-860, D-1220)."""
     held = Decimal(amount_inr) if amount_inr else Decimal(0)
     balance = f"Your balance is now {display_inr(balance_inr)}."
     heading = "Your payment dispute is resolved"
@@ -318,6 +328,13 @@ def compose_dispute(
                 still_paused=still_paused, out_of_credit=out_of_credit, also_stopped=also_stopped
             ),
         ],
+        note=(
+            f"To keep your phone {_numbers(numbers)}, bring your balance back to zero or more by "
+            f"{keep_until}. After that we email you the day we would give "
+            f"{'them' if numbers > 1 else 'it'} up."
+            if numbers and keep_until is not None
+            else None
+        ),
         cta="See your credit",
         url=f"{CONSOLE_BASE}/c/{slug}/billing",
         reason=account_reason(business),
@@ -325,9 +342,16 @@ def compose_dispute(
 
 
 def compose_dispute_opened(
-    *, amount_inr: str, held_inr: str, out_of_credit: bool, business: str, slug: str
+    *,
+    amount_inr: str,
+    held_inr: str,
+    out_of_credit: bool,
+    business: str,
+    slug: str,
+    kept_numbers: int = 0,
 ) -> Email:
-    """A payment is disputed with the client's bank, which pauses its outbound calls."""
+    """A payment is disputed with the client's bank, which pauses its outbound calls.
+    `kept_numbers`: its rented numbers, where only this keeps the wallet below zero (D-1220)."""
     amount, held = display_inr(amount_inr), Decimal(held_inr)
     kept = (
         f"{display_inr(held)} is held out of your calling credit until then. " if held > 0 else ""
@@ -339,7 +363,14 @@ def compose_dispute_opened(
         lines=[
             f"Your bank told us that a payment of {amount} to us is disputed. Outgoing calls are "
             "paused until it decides.",
-            kept + _incoming_sentence(out_of_credit=out_of_credit),
+            kept
+            + _incoming_sentence(out_of_credit=out_of_credit)
+            + (
+                f" We keep your phone {_numbers(kept_numbers)} for you until then, and you pay no "
+                "rent meanwhile."
+                if kept_numbers
+                else ""
+            ),
             "If nobody at your business disputed it, tell your bank, and reply to this email.",
         ],
         facts=[("Payment", amount)],
@@ -413,9 +444,11 @@ def compose(
     out_of_credit: bool = False,
     closed: bool = False,
     going_live: bool = False,
+    still_to_pay: str | None = None,
 ) -> Email:
     """The email for one payment or automatic top-up notice, in the client's words. `going_live`:
-    the steps of the go-live guide its first payment opened are not done yet."""
+    the steps of the go-live guide its first payment opened are not done yet. `still_to_pay`: its
+    payments do not reach the smallest top-up together yet, so the account is not open."""
     known = display_inr(amount_inr) if amount_inr else None
     amount = known or "the recharge amount"
     cta, path = "Open billing", "/billing"
@@ -443,7 +476,13 @@ def compose(
             f"We added {amount} to your calling credit.",
             "The receipt is on your billing page.",
         ]
-        if out_of_credit:
+        if still_to_pay is not None:
+            lines.append(
+                f"Add {display_inr(still_to_pay)} more to open calling, your own phone number and "
+                "campaigns."
+            )
+            cta = "Add credit"
+        elif out_of_credit:
             lines.append(
                 "That went to what was already owed, so your calls stay stopped until you add more "
                 "credit."
@@ -542,6 +581,11 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         out_of_credit = await credits_exhausted(session, tenant_id=tenant_id)
         closed = (await read_closure(session, tenant_id=tenant_id)).is_closed
         going_live = kind == "payment_received" and await _going_live(session, tenant_id=tenant_id)
+        short = (
+            await still_to_pay_inr(session, tenant_id=tenant_id)
+            if kind == "payment_received"
+            else Decimal("0")
+        )
     if row is None:
         return "tenant_missing"
     slug, business = row
@@ -557,6 +601,7 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         out_of_credit=out_of_credit,
         closed=closed,
         going_live=going_live,
+        still_to_pay=str(short) if short > 0 else None,
     )
     transport = get_transport(EmailPurpose.BILLING)
     delivered = await asyncio.to_thread(
@@ -595,13 +640,17 @@ async def _owner_email(
             reached, out_of_credit=out_of_credit, business=business, slug=slug
         )
     still_paused = await dispute_hold_active(session, tenant_id=tenant_id)
+    numbers = await rents_numbers(session)
+    now = datetime.now(UTC)
     if kind == "dispute_opened":
         if not still_paused:
             return None
+        keeps = await keeps_for_dispute(session, tenant_id=tenant_id, now=now)
         return compose_dispute_opened(
             amount_inr=str(payload["amount_inr"]),
             held_inr=str(payload["held_inr"]),
             out_of_credit=out_of_credit,
+            kept_numbers=numbers if keeps else 0,
             business=business,
             slug=slug,
         )
@@ -609,6 +658,7 @@ async def _owner_email(
     others = await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
     also = stopped or next(((r, why) for r, why in others if r in _ALSO_STOPS), None)
     balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
+    held_at = None if stopped else await held_from(session, tenant_id=tenant_id)
     return compose_dispute(
         kind,
         amount_inr=payload.get("amount_inr"),
@@ -616,6 +666,8 @@ async def _owner_email(
         still_paused=still_paused,
         out_of_credit=out_of_credit,
         also_stopped=None if also is None else also[1],
+        numbers=numbers,
+        keep_until=ist_day(held_at) if held_at is not None and held_at > now else None,
         business=business,
         slug=slug,
     )

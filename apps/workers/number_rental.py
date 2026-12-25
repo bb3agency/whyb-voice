@@ -64,7 +64,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -86,11 +86,17 @@ from apps.api.billing.number_rental import (
     ist_date,
     record_engine_number_rental,
     record_number_rental,
+    rental_collected,
     rental_period_start,
     today_ist,
 )
 from apps.api.billing.service import current_billing_month
-from apps.api.campaigns.engine_numbers import is_platform_line, price_recorded_number
+from apps.api.campaigns.engine_numbers import (
+    is_platform_line,
+    next_renewal_date,
+    price_recorded_number,
+)
+from apps.api.campaigns.number_holds import keeps_for_dispute
 from apps.api.campaigns.provisioning import PURCHASABLE_SERIES
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
@@ -424,6 +430,52 @@ async def _tenant_renewing(tenant_id: UUID) -> list[Any]:
         return list((await scoped.execute(text(_RENEWING))).all())
 
 
+async def _rent_we_pay(tenant_id: UUID, numbers: list[Any], *, today: date) -> int | None:
+    """How many of these numbers are renewed at our cost, because only a dispute its bank has not
+    decided keeps the client's wallet below zero (D-1220); None when that is not so and the client
+    is charged. A period it had paid already is not ours. One it had not is ours for good, so
+    `rental_charged_from` moves past it: otherwise the first tick after the dispute would charge
+    it."""
+    async with tenant_session(tenant_id) as scoped:
+        if not await keeps_for_dispute(scoped, tenant_id=tenant_id, now=datetime.now(UTC)):
+            return None
+        ours = 0
+        for number_id, created_at, *_rest in numbers:
+            anchor = ist_date(created_at)
+            if await rental_collected(
+                scoped,
+                tenant_id=tenant_id,
+                number_id=UUID(str(number_id)),
+                period_start=rental_period_start(anchor, today),
+            ):
+                continue
+            ours += 1
+            await scoped.execute(
+                text(
+                    "UPDATE phone_numbers SET rental_charged_from = :starts, updated_at = now() "
+                    "WHERE id = :id AND rental_charged_from IS DISTINCT FROM :starts"
+                ),
+                {"starts": next_renewal_date(anchor, today), "id": number_id},
+            )
+        return ours
+
+
+def _say_we_pay(tenant_id: UUID, numbers: int) -> None:
+    """The renewal runs daily, so this stands in the admin alerts for as long as it is true."""
+    alert(
+        "CORE_LOGIC",
+        "number_rent_paid_by_us",
+        detail=(
+            f"a client's bank is deciding a payment dispute, and only the credit held for it "
+            f"keeps the wallet below zero. Its {numbers} phone number(s) are kept and we pay "
+            "this month's rent, not the client. It ends when the dispute is decided: "
+            "/admin/payments/disputes."
+        ),
+        tenant_id=str(tenant_id),
+        numbers=str(numbers),
+    )
+
+
 async def renew_number_rentals(ctx: dict[str, Any]) -> str:
     """Daily. Collect each live client-priced number's CURRENT rental period, if not yet.
 
@@ -436,9 +488,10 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
     debited, an invoiced one gets a statement line, and a closed account, a period that
     began in a trial and a period before `rental_charged_from` are collected from nobody.
     The directory excludes erased tenants (`_ALL_TENANTS`); a released or held number
-    (D-860) drops out of `_RENEWING`. Each number is collected in its own transaction, so
-    one failure costs nobody else theirs. Failures retry the whole tick (free, by the key),
-    then alarm.
+    (D-860) drops out of `_RENEWING`, and the numbers of a client whose wallet only an
+    undecided dispute keeps below zero are ours to pay for (D-1220). Each number is
+    collected in its own transaction, so one failure costs nobody else theirs. Failures retry
+    the whole tick (free, by the key), then alarm.
     """
     attempt = job_try(ctx)
     today = today_ist()
@@ -453,6 +506,7 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
         probed += 1
         try:
             numbers = await _tenant_renewing(tenant_id)
+            ours = await _rent_we_pay(tenant_id, numbers, today=today) if numbers else None
         except Exception as exc:
             # Counted like a number that failed, so the tick retries and then alarms; raised,
             # it ended the walk and every account after this one went uncharged.
@@ -461,6 +515,11 @@ async def renew_number_rentals(ctx: dict[str, Any]) -> str:
                 "number_rental_renewal_failed",
                 extra={"tenant_id": str(tenant_id), "error": exc.__class__.__name__},
             )
+            continue
+        if ours is not None:
+            if ours:
+                counts["paid_by_us"] += ours
+                _say_we_pay(tenant_id, ours)
             continue
         for number_id, created_at, inr_per_month, charged_from, provider in numbers:
             if not number_holder_in_reach(provider):

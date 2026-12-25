@@ -714,7 +714,9 @@ ported per client wish.
   emailed at the hold, three days before the release when the hold is at least five days
   long, and at the release. A top-up back to zero or more, or the account reopened, ends
   the hold and the number answers on the agent it was on. There is no cool-off after the
-  release. The hold job is `workers/number_holds.py` (outbox per
+  release. While credit held for a payment dispute the client's bank has not decided is all
+  that keeps the wallet below zero, the client is not stopped: the number is kept, we pay
+  its rent, and a lost dispute starts the days from the decision (D-1220). The hold job is `workers/number_holds.py` (outbox per
   tenant, hourly sweep); runbook `runbooks/number-holds.md`.
 
 - **The countdown really does keep running.** `apply_retention` is deliberately
@@ -1105,8 +1107,9 @@ Owner surfaces: client — Pip's panel, `/c/<slug>/knowledge`, `/c/<slug>/settin
 
 ## 14. After the First Payment: the Owner Goes Live (D-859)
 
-1. **The first payment** (a top-up, a bank transfer credited or restated to at least
-   `MIN_TOPUP_INR`, or an operator converting an invoiced account's trial) stamps
+1. **The first payment** (top-ups and bank transfers that reach the smallest top-up, in one or
+   together, less what was refunded, is disputed or was a wrong entry, D-1214; or an operator
+   converting an invoiced account's trial) stamps
    `organizations.first_paid_at`, ends the trial as `converted` and owes the owner the go-live
    guide (`go_live_guides`, `billing/first_payment.py`). The agents stay where they are: every
    client's agents run in our one account on the engine, so nothing moves.

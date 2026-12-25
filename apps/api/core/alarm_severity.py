@@ -497,6 +497,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "engine_agent_retire_failed": "attention",
     # Nothing is lost while the agent stands; its call has not reached us.
     "engine_agent_calls_not_kept": "attention",
+    # A cost of ours that stands until a bank decides (D-1220): to be seen, nothing to repair.
+    "number_rent_paid_by_us": "attention",
     # Money taken back from an account that has paid: a human decision, made in the day.
     "paid_account_payment_reversed": "attention",
     # An authenticated in-call action from an address the engine did not name (D-743): served,
