@@ -685,6 +685,33 @@ async def test_a_script_save_moves_its_quick_facts_into_pinned_facts_and_splices
         )
 
 
+async def test_a_pinned_fact_carries_no_character_nobody_can_see() -> None:
+    """Pinned facts go into the instructions as they are, so they are held to what every other
+    fact is: refused where somebody typed it, removed where a script or a brief brought it."""
+    from apps.api.teach import pinned as pinned_store
+
+    tenant_id, _ = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        with pytest.raises(ProblemError) as refused:
+            await pinned_store.add_pinned(
+                session,
+                tenant_id=tenant_id,
+                question="Refunds?",
+                answer="Refunds are \u202enever\u202c given.",
+                origin="taught",
+                created_by=None,
+            )
+        assert refused.value.code == "kb_invisible_characters"
+        await pinned_store.pin_pairs(
+            session,
+            tenant_id=tenant_id,
+            pairs=[("Ho\u200burs?", "9 to 9\U000e0041"), ("", "\u200b")],
+            created_by=None,
+        )
+        found = [(p.question, p.answer) for p in await pinned_store.list_pinned(session)]
+        assert found == [("Hours?", "9 to 9")]
+
+
 async def test_pinned_facts_have_a_ceiling_and_reorder_names_every_fact() -> None:
     from apps.api.teach import pinned as pinned_store
 

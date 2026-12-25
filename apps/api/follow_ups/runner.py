@@ -1255,14 +1255,18 @@ async def _lead_date(session: AsyncSession, lead_id: UUID | None, key: str) -> d
 
 async def _wait(session: AsyncSession, run: Run, step: d.WaitStep, now: datetime) -> StepResult:
     started = await record(session, run, step_id=step.id, kind="waiting", result="waiting")
-    if not started:
-        return StepResult.go("next", "waited")
     if step.until_field is not None:
+        # Read again when the run wakes: a visit moved to a later day while it slept would
+        # otherwise be spoken of as the old day's.
         day = await _lead_date(session, run.lead_id, step.until_field)
         if day is None:
             return StepResult.go("next", "no_date")
         until = at_ist(day + timedelta(days=step.offset_days), step.at or "10:00")
-        return StepResult.wait_until(until) if until > now else StepResult.go("next", "date_passed")
+        if until > now:
+            return StepResult.wait_until(until)
+        return StepResult.go("next", "date_passed" if started else "waited")
+    if not started:
+        return StepResult.go("next", "waited")
     minutes = (step.minutes or 0) + (step.hours or 0) * 60 + (step.days or 0) * 1440
     return StepResult.wait_until(now + timedelta(minutes=minutes))
 

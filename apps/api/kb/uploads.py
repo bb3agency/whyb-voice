@@ -709,12 +709,13 @@ def _name_from_url(url: str) -> str:
     escapes are noise on a review screen — and an empty one would fail `safe_name`, so the
     host is always in it.
     """
-    without_scheme = url.split("://", 1)[-1]
+    # The query and fragment first: `https://shop.example?token=...` has no path to cut them at,
+    # and a query can hold a slash of its own.
+    without_scheme = re.split(r"[?#]", url.split("://", 1)[-1], maxsplit=1)[0]
     # Without any `user:password@` userinfo: the name is a label on two screens and the
     # title the voice platform files the page under, and a credential is neither.
     host = without_scheme.split("/", 1)[0].rsplit("@", 1)[-1]
     tail = without_scheme.rstrip("/").rsplit("/", 1)[-1] if "/" in without_scheme else ""
-    tail = tail.split("?", 1)[0].split("#", 1)[0]
     return f"{host} {tail}".strip() if tail and tail != host else host
 
 

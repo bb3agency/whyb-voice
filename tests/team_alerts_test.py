@@ -1047,3 +1047,26 @@ async def test_two_adds_of_one_address_at_once_add_one_and_neither_is_a_500() ->
             )
         ).scalar_one()
     assert count == 1
+
+
+async def test_an_address_taken_off_and_added_again_waits_for_its_next_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    t = await _tenant()
+
+    async def add_and_remove(address: str) -> None:
+        async with tenant_session(t.tenant_id) as session:
+            added = await service.add_contact(session, tenant_id=t.tenant_id, address=address)
+            await service.remove_contact(session, contact_id=added.id)
+
+    await add_and_remove("desk@example.com")
+    with pytest.raises(ProblemError) as refused:
+        await add_and_remove("desk@example.com")
+    assert refused.value.code == "team_code_just_sent"
+
+    monkeypatch.setattr(service, "MAX_ADDED_PER_HOUR", 3)
+    for name in ("a", "b"):
+        await add_and_remove(f"{name}@example.com")
+    with pytest.raises(ProblemError) as many:
+        await add_and_remove("c@example.com")
+    assert many.value.code == "team_addresses_too_fast"

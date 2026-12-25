@@ -282,3 +282,45 @@ def test_a_name_of_blanks_is_refused_by_the_request() -> None:
     with pytest.raises(ValidationError):
         FollowUpEditIn.model_validate({"name": " "})
     assert FollowUpCreateIn.model_validate({"name": " Win back ", **body}).name == "Win back"
+
+
+async def test_a_visit_moved_later_while_the_run_sleeps_is_waited_for_again() -> None:
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await publish(
+        tenant_id,
+        steps=[
+            {
+                "id": "s1",
+                "kind": "wait",
+                "until_field": "visit_date",
+                "offset_days": -1,
+                "at": "09:30",
+                "next": None,
+            }
+        ],
+    )
+    visit = (datetime.now(UTC) + timedelta(days=5)).date()
+    lead_id, _p = await _lead(tenant_id, agent_id, data={"visit_date": visit.isoformat()})
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+
+    async def moved_to(day: str) -> None:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "UPDATE leads SET data = jsonb_set(data, '{visit_date}', "
+                    "to_jsonb(CAST(:d AS text))) WHERE id = :l"
+                ),
+                {"d": day, "l": lead_id},
+            )
+        await _due_now(tenant_id, run_id)
+        await runner.drive(tenant_id, run_id)
+
+    later = visit + timedelta(days=4)
+    await moved_to(later.isoformat())
+    run = await _run(tenant_id, follow_up_id)
+    assert (run["status"], run["step_id"]) == ("waiting", "s1")
+    assert run["wake_at"] == runner.at_ist(later - timedelta(days=1), "09:30")
+    # Its day came: the run goes on.
+    await moved_to(datetime.now(UTC).date().isoformat())
+    assert (await _run(tenant_id, follow_up_id))["status"] == "done"
