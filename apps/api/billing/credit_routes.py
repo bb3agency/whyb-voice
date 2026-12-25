@@ -1244,6 +1244,17 @@ async def record_adjustment(
                 stops_dialling=await credits_exhausted(scoped, tenant_id=tenant_id),
             )
 
+        if target.settles_itself:
+            raise ProblemError.business_rule(
+                "entry_is_set_aside",
+                "This credit is set aside for a refund or a payment dispute, which gives it "
+                "back or keeps it when it is decided.",
+                remediation=(
+                    "To give this client credit now, use Grant credit instead. Correcting "
+                    "this entry could give the same money back twice."
+                ),
+            )
+
         if amount > target.reversible_inr:
             # A correction that takes back more than the entry put in is not a
             # correction of that entry — it is a second mistake wearing the first one's
@@ -1897,7 +1908,7 @@ async def read_credits(
                     # `restated:<payment_ref>:<total>`, so pairing it with its payment by
                     # string surgery in this file would be a second definition waiting to
                     # drift from the first.
-                    f"{PAYMENT_REF_SQL} "
+                    f"{PAYMENT_REF_SQL}, meta->>'kind' "
                     "FROM credit_ledger WHERE tenant_id = :tid "
                     "ORDER BY occurred_at DESC, id DESC LIMIT :limit"
                 ),
@@ -1958,6 +1969,7 @@ async def read_credits(
                         delta=Decimal(str(row[1])),
                         reason=str(row[2]),
                         reversed_inr=reversed_by_entry.get(UUID(str(row[0])), Decimal("0")),
+                        kind=None if row[7] is None else str(row[7]),
                     ).reversible_inr
                 ),
             )

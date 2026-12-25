@@ -35,9 +35,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.credit_hold import hold_credit, release_credit_hold
-from apps.api.billing.service import find_entry_by_ref, record_entry, to_paise
+from apps.api.billing.service import (
+    REFUND_HOLD_KIND,
+    find_entry_by_ref,
+    record_entry,
+    to_paise,
+)
 
-REFUND_HOLD_KIND: Final = "refund_hold"
 #: The hold given back because the refund processed and the `refund` row took it again.
 REFUND_HOLD_SETTLED_KIND: Final = "refund_hold_settled"
 #: The hold given back because the refund failed.
