@@ -217,6 +217,13 @@ async def read_secrets(session: AsyncSession) -> list[SecretRecord]:
     ]
 
 
+#: A secret an operator makes up and types at the vendor too, so nothing else stops a short one.
+#: Whoever guesses it can report a payment nobody made. Asked when one is saved, never of the one
+#: in use: refusing that would stop payments that work.
+CHOSEN_BY_US_MIN_CHARS: Final = 16
+_CHOSEN_BY_US: Final = frozenset({"razorpay_webhook_secret"})
+
+
 async def set_secret(
     session: AsyncSession, *, key: str, value: str, actor_id: uuid.UUID
 ) -> SecretRecord:
@@ -244,6 +251,15 @@ async def set_secret(
                 "To stop using a credential, remove it from the environment and leave "
                 "this unset — an empty row would read as installed."
             ),
+        )
+    if key in _CHOSEN_BY_US and len(value) < CHOSEN_BY_US_MIN_CHARS:
+        raise ProblemError(
+            kind="validation",
+            code="secret_too_short",
+            title="This secret is too easy to guess",
+            detail=f"It must have at least {CHOSEN_BY_US_MIN_CHARS} characters. Nothing was saved.",
+            remediation="Make a long random one with a password manager, and save the same one "
+            "in Razorpay's webhook settings and here.",
         )
     # AND AGAINST THE FIELD'S OWN DEFINITION, which this path did not do and the rest of
     # the system assumed it did. `core/settings._current_settings` installs the override
