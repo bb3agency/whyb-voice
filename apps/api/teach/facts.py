@@ -247,7 +247,8 @@ async def update_fact(
 
     Pinning moves it out of the searched source into every agent's instructions; unpinning
     moves it back. A pinned fact keeps a question and may run to the old quick-fact length;
-    a searched fact is one short line.
+    a searched fact is one short line, so an unpinned one carries its question in front of
+    its answer: "Yes, till 9" answers nothing without it.
     """
     await lock_facts(session, tenant_id)
     current = await _fact(session, fact_id)
@@ -258,7 +259,7 @@ async def update_fact(
         q, a = pinned_store.clean_pinned(asked, answer)
         await pinned_store.assert_room(session, adding=[(q or "", a)], replacing=fact_id)
     else:
-        q, a = None, clean_fact(answer)
+        q, a = None, clean_fact(f"{asked} {answer}" if asked else answer)
     position_sql = ""
     if to_pinned and not current.pinned:
         position_sql = (

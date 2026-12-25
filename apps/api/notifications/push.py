@@ -78,6 +78,11 @@ VAPID_TOKEN_SECONDS: Final = 12 * 60 * 60
 #: the header takes 86 and the tag and delimiter 17.
 RECORD_SIZE: Final = 4096
 MAX_PLAINTEXT: Final = 3000
+AUTH_SECRET_BYTES: Final = 16
+#: What a phone shows of a title and a body. Each character is at most four octets, so the two
+#: stay inside `MAX_PLAINTEXT` with the link and the tag beside them.
+MAX_TITLE_CHARS: Final = 160
+MAX_BODY_CHARS: Final = 400
 SEND_TIMEOUT_S: Final = 10.0
 
 #: Push services this server will POST to: exact hosts, and dot-bounded suffixes.
@@ -194,6 +199,16 @@ def endpoint_allowed(endpoint: str) -> bool:
     )
 
 
+def keys_usable(p256dh: str, auth: str) -> bool:
+    """Can a message be encrypted for these keys? A P-256 point and 16 octets of secret
+    (RFC 8291 §3.1, §3.2). Anything else can never be sent to."""
+    try:
+        ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), b64url_decode(p256dh))
+        return len(b64url_decode(auth)) == AUTH_SECRET_BYTES
+    except ValueError:
+        return False
+
+
 def validated_endpoint(endpoint: str) -> str:
     if not endpoint_allowed(endpoint):
         raise ProblemError(
@@ -209,6 +224,10 @@ def validated_endpoint(endpoint: str) -> str:
 # --- one message ------------------------------------------------------------------------
 
 
+def _clipped(value: str, limit: int) -> str:
+    return value if len(value) <= limit else f"{value[: limit - 1].rstrip()}…"
+
+
 @dataclass(frozen=True, slots=True)
 class PushMessage:
     title: str
@@ -221,7 +240,12 @@ class PushMessage:
 
     def payload(self) -> bytes:
         return json.dumps(
-            {"title": self.title, "body": self.body, "url": self.url, "tag": self.tag},
+            {
+                "title": _clipped(self.title, MAX_TITLE_CHARS),
+                "body": _clipped(self.body, MAX_BODY_CHARS),
+                "url": self.url,
+                "tag": self.tag,
+            },
             ensure_ascii=False,
         ).encode()
 
@@ -243,10 +267,14 @@ async def send(
     vapid: Vapid,
     now: datetime | None = None,
 ) -> tuple[SendOutcome, int | None]:
-    """POST one message. `gone` (404/410) means the subscription is dead and must be deleted;
+    """POST one message. `gone` (404/410, or keys nothing can be encrypted for) means the
+    subscription is dead and must be deleted;
     `retry` is a timeout, 429 or 5xx; `refused` is anything else the push service rejected."""
     if not endpoint_allowed(endpoint):
         return "refused", None
+    if not keys_usable(p256dh, auth):
+        # Raised instead, one bad device stopped the alert for every device after it.
+        return "gone", None
     body = encrypt(message.payload(), p256dh=p256dh, auth=auth)
     headers = {
         "Authorization": vapid_authorization(endpoint, vapid, now=now or datetime.now(UTC)),
@@ -384,6 +412,14 @@ async def save_device(
     """Add this browser, or move it to this person if somebody else on the account had it.
     The keys are replaced: a browser that subscribed again holds new ones."""
     endpoint = validated_endpoint(payload.endpoint)
+    if not keys_usable(payload.keys.p256dh, payload.keys.auth):
+        raise ProblemError(
+            kind="validation",
+            code="push_keys_unusable",
+            title="This browser did not give usable alert keys",
+            detail="Nothing could be sent to this device, so it was not added.",
+            remediation="Turn phone alerts off and on again in this browser.",
+        )
     row = (
         await session.execute(
             text(
@@ -480,6 +516,7 @@ __all__ = [
     "devices",
     "encrypt",
     "endpoint_allowed",
+    "keys_usable",
     "own_device",
     "pause_device",
     "pause_until",

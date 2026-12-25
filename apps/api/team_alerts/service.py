@@ -94,6 +94,8 @@ def owner_dedupe_key(*, lead_id: UUID, call_id: UUID) -> str:
 
 
 MAX_CONTACTS: Final = 10
+#: Enough to replace a full list twice; each one mails or messages a stranger until confirmed.
+MAX_ADDED_PER_HOUR: Final = 2 * MAX_CONTACTS
 CODE_TTL: Final = timedelta(minutes=30)
 CODE_MAX_ATTEMPTS: Final = 5
 RESEND_WAIT: Final = timedelta(seconds=60)
@@ -391,6 +393,7 @@ async def add_contact(
             f"You can keep up to {MAX_CONTACTS} team addresses.",
             remediation="Remove one you no longer use, then add this one.",
         )
+    await _assert_code_may_go(session, address=cleaned, channel=channel)
     contact_id = uuid7()
     await session.execute(
         text(
@@ -415,16 +418,49 @@ async def add_contact(
     return await _live_contact(session, contact_id)
 
 
+async def _assert_code_may_go(session: AsyncSession, *, address: str, channel: str) -> None:
+    """Every new address is sent a code, whoever owns it, so taking one off and adding it again
+    waits as `resend_code` does, and an account adds `MAX_ADDED_PER_HOUR` at most."""
+    now = datetime.now(UTC)
+    row = (
+        await session.execute(
+            text(
+                "SELECT count(*) FILTER (WHERE created_at > :hour_ago), coalesce(bool_or("
+                "address = :address AND channel = :channel AND code_sent_at > :just_now), false) "
+                "FROM team_alert_contacts"
+            ),
+            {
+                "hour_ago": now - timedelta(hours=1),
+                "just_now": now - RESEND_WAIT,
+                "address": address,
+                "channel": channel,
+            },
+        )
+    ).one()
+    if row[1]:
+        raise _code_just_sent()
+    if int(row[0]) >= MAX_ADDED_PER_HOUR:
+        raise ProblemError.conflict(
+            "team_addresses_too_fast",
+            "You have added many addresses in the last hour.",
+            remediation="Wait an hour, then add this one.",
+        )
+
+
+def _code_just_sent() -> ProblemError:
+    return ProblemError.conflict(
+        "team_code_just_sent",
+        "A code was sent to this address a moment ago.",
+        remediation="Wait a minute, check spam, then ask for another.",
+    )
+
+
 async def resend_code(session: AsyncSession, *, tenant_id: UUID, contact_id: UUID) -> Contact:
     contact = await _live_contact(session, contact_id, lock=True)
     if contact.verified:
         return contact
     if contact.code_sent_at is not None and datetime.now(UTC) - contact.code_sent_at < RESEND_WAIT:
-        raise ProblemError.conflict(
-            "team_code_just_sent",
-            "A code was sent to this address a moment ago.",
-            remediation="Wait a minute, check spam, then ask for another.",
-        )
+        raise _code_just_sent()
     await _issue_code(session, tenant_id=tenant_id, contact_id=contact_id)
     return await _live_contact(session, contact_id)
 

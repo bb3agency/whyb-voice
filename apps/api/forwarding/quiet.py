@@ -71,7 +71,8 @@ async def sweep_tenant(
     lines = (
         await session.execute(
             text(
-                "SELECT id, quiet_since FROM forwarded_lines WHERE status = 'working' "
+                "SELECT id, quiet_since, last_tested_at FROM forwarded_lines "
+                "WHERE status = 'working' "
                 "OR quiet_since IS NOT NULL"
             )
         )
@@ -80,7 +81,7 @@ async def sweep_tenant(
         return "no_lines"
     last = await last_inbound_at(session)
     outcome = "steady"
-    for line_id, quiet_since in lines:
+    for line_id, quiet_since, tested_at in lines:
         if quiet_since is not None:
             if last is not None and last > quiet_since:
                 await session.execute(
@@ -93,10 +94,14 @@ async def sweep_tenant(
                 resolve_alert("CORE_LOGIC", ALARM, episode=str(line_id))
                 outcome = "recovered"
             continue
-        silent_since = last
-        if silent_since is None or now - silent_since < QUIET_AFTER:
+        if last is None:
             continue
-        if not await normally_gets_calls(session, before=silent_since):
+        # A test that found the forward working ended the silence before it as a call does;
+        # counted from the last call alone, the next sweep would say again what it disproved.
+        silent_since = max(last, tested_at) if tested_at is not None else last
+        if now - silent_since < QUIET_AFTER:
+            continue
+        if not await normally_gets_calls(session, before=last):
             continue
         claimed = (
             await session.execute(

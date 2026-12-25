@@ -29,6 +29,7 @@ import httpx
 import jwt
 import pytest
 from apps.api.billing.plans import IST
+from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.crm.attention import AttentionItem
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
@@ -445,6 +446,61 @@ async def test_a_gone_subscription_is_deleted_and_a_removed_person_hears_nothing
         )
         == "no_device"
     )
+
+
+async def test_one_device_with_broken_keys_does_not_stop_the_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keys nothing can be encrypted for raised in the middle of the send, so every device
+    after that one heard nothing, on every retry."""
+    _configure(monkeypatch)
+    tenant_id, _slug, _token = await _make_tenant()
+    broken = _Browser()
+    broken.public = b"\x04" + b"\x01" * 64
+    with pytest.raises(ProblemError) as refused:
+        await _subscribe(tenant_id, broken)
+    assert refused.value.code == "push_keys_unusable"
+    user = await _owner(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        # One saved before the check, ahead of a good one.
+        await session.execute(
+            text(
+                "INSERT INTO push_subscriptions (id, tenant_id, user_id, endpoint, p256dh, auth, "
+                "created_at, updated_at) VALUES (gen_random_uuid(), :t, :u, :e, :p, :a, "
+                "now() - interval '1 day', now())"
+            ),
+            {
+                "t": tenant_id,
+                "u": user,
+                "e": f"{ENDPOINT}-broken",
+                "p": push.b64url(broken.public),
+                "a": push.b64url(broken.auth),
+            },
+        )
+    good = _Browser()
+    await _subscribe(tenant_id, good)
+    item = _item(at=datetime.now(UTC) + timedelta(seconds=1))
+
+    async def found(_session: Any, *, since: datetime) -> list[AttentionItem]:
+        return [item]
+
+    monkeypatch.setattr(push_alerts, "candidates", found)
+    now = datetime.now(UTC)
+    await push_alerts.sweep_one(tenant_id, first_subscribed_at=now - timedelta(days=1), now=now)
+    service = _PushService()
+    monkeypatch.setattr(push, "push_client", service.client)
+    (queued,) = await _queued_sends(tenant_id)
+    assert await push_alerts.send_push({"job_try": 1}, queued) == "sent=1 gone=1"
+    assert good.read(service.requests[0].content)["title"] == item.title
+
+
+def test_the_longest_alert_still_fits_one_push_record() -> None:
+    long = push.PushMessage(title="క" * 900, body="క" * 3000, url="/c/x/calls/1", tag="phone:x:1")
+    browser = _Browser()
+    sent = push.encrypt(
+        long.payload(), p256dh=push.b64url(browser.public), auth=push.b64url(browser.auth)
+    )
+    assert browser.read(sent)["body"].endswith("…")
 
 
 async def test_a_switched_off_phone_cell_stops_that_persons_device(

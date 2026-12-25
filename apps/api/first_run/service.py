@@ -510,6 +510,20 @@ async def remove_document(session: AsyncSession, *, tenant_id: UUID, upload_id: 
 # ---------------------------------------------------------------------- the spoken brief
 
 
+async def assert_recording_room(session: AsyncSession, *, tenant_id: UUID) -> Any:
+    """The run, locked, with room for one more spoken piece; refused past `MAX_RECORDINGS`.
+    The route asks before it stores the audio, which a refusal afterwards would leave in the
+    object store with no row naming it."""
+    row = await _ensure(session, tenant_id=tenant_id)
+    if await _recordings_used(session, row.id) >= MAX_RECORDINGS:
+        raise ProblemError.business_rule(
+            "first_run_recordings_used",
+            f"You have recorded {MAX_RECORDINGS} pieces, which is the most we take.",
+            remediation="Type the rest into the box, or change the words you already have.",
+        )
+    return row
+
+
 async def start_recording(
     session: AsyncSession,
     *,
@@ -520,13 +534,7 @@ async def start_recording(
     content_type: str,
 ) -> UUID:
     """Record one spoken piece and queue it to be heard, refusing a fourth."""
-    row = await _ensure(session, tenant_id=tenant_id)
-    if await _recordings_used(session, row.id) >= MAX_RECORDINGS:
-        raise ProblemError.business_rule(
-            "first_run_recordings_used",
-            f"You have recorded {MAX_RECORDINGS} pieces, which is the most we take.",
-            remediation="Type the rest into the box, or change the words you already have.",
-        )
+    row = await assert_recording_room(session, tenant_id=tenant_id)
     await session.execute(
         text(
             "INSERT INTO first_run_recordings (id, tenant_id, first_run_id, status, language, "
@@ -953,6 +961,7 @@ __all__ = [
     "add_document",
     "answer_questions",
     "answers_for_script",
+    "assert_recording_room",
     "brief_hash",
     "due_for",
     "ensure_run",

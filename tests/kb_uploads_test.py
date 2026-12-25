@@ -549,6 +549,19 @@ def test_a_links_default_name_never_carries_its_userinfo() -> None:
     assert "hunter2" not in name
 
 
+@pytest.mark.parametrize(
+    ("url", "name"),
+    [
+        ("https://menu.example?key=abc123", "menu.example"),
+        ("https://menu.example/today?next=/abc123", "menu.example today"),
+        ("https://menu.example/today#/abc123", "menu.example today"),
+        ("https://menu.example/", "menu.example"),
+    ],
+)
+def test_a_links_default_name_never_carries_its_query(url: str, name: str) -> None:
+    assert uploads._name_from_url(url) == name
+
+
 async def _run_object_deletion(upload_id: object) -> None:
     """Run the object deletion `remove_upload` queued, as the outbox relay would."""
     async with untenanted_session() as session:

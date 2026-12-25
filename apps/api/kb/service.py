@@ -160,7 +160,7 @@ _FORBIDDEN_CODEPOINTS: frozenset[int] = (
 ) - {0x09, 0x0A, 0x0D}
 
 
-def _reject_invisible_characters(value: str, *, field: str) -> None:
+def reject_invisible_characters(value: str, *, field: str) -> None:
     """Refuse text carrying a character the reviewer cannot see. See `_FORBIDDEN_CODEPOINTS`.
 
     REFUSED RATHER THAN STRIPPED, which is this repository's doctrine for a guard on
@@ -644,8 +644,8 @@ async def submit_source(
 
     # BEFORE anything is written and before the lock, because it is a property of the
     # SUBMISSION rather than of a version: nothing here needs a database to decide it.
-    _reject_invisible_characters(name, field="source name")
-    _reject_invisible_characters(body, field="wording")
+    reject_invisible_characters(name, field="source name")
+    reject_invisible_characters(body, field="wording")
     if not facts_source:
         refuse_reserved_name(name)
 
@@ -746,7 +746,7 @@ async def store_document_text(
     this one fills a version that was minted at upload time, once the conversion lane has
     read the file (`apps/workers/kb_ingest.py`). The chunking, the ceilings and the
     invisible-character refusal are the SAME code — `chunk_text` and
-    `_reject_invisible_characters` — because a reviewer approving a scanned menu and a
+    `reject_invisible_characters` — because a reviewer approving a scanned menu and a
     reviewer approving a pasted one must be looking at text that passed the same gate.
     That gate is not cosmetic here: a bidi override reorders a sentence VISUALLY while
     leaving the stored order untouched, so the reviewer reads one price and the agent says
@@ -761,7 +761,7 @@ async def store_document_text(
     to specific words; rewriting them underneath that yes is the one thing this function
     must never do, and the retry that could have done it is exactly the caller.
     """
-    _reject_invisible_characters(body, field="document text")
+    reject_invisible_characters(body, field="document text")
     instructions: list[dict[str, str | None]] = []
     if structured:
         reading = read_markdown(body)
@@ -832,7 +832,7 @@ async def store_document_text(
 def without_invisible_characters(value: str) -> str:
     """`value` with every `_FORBIDDEN_CODEPOINTS` character removed.
 
-    For text WE read out of a client's PDF or web page, where `_reject_invisible_characters`
+    For text WE read out of a client's PDF or web page, where `reject_invisible_characters`
     would be the wrong answer: zero-width spaces and stray controls are routine in exported
     PDFs, and refusing the whole document over one would leave the client with no copy at
     all. Removing them closes the same hole — a tag-block sentence is made only of those
@@ -1715,6 +1715,7 @@ __all__ = [
     "publish_unless_superseded",
     "refresh_projection_keys",
     "refuse_reserved_name",
+    "reject_invisible_characters",
     "reject_source",
     "request_index",
     "store_read_copy",

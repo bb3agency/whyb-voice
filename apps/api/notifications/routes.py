@@ -285,7 +285,7 @@ _ACCOUNT_ADDRESSES = text(
     "UNION SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id "
     "WHERE m.tenant_id = :tid AND m.role = 'owner' AND u.deactivated_at IS NULL "
     "UNION SELECT c.address FROM team_alert_contacts c WHERE c.tenant_id = :tid "
-    "AND c.channel = 'email' AND c.verified_at IS NOT NULL "
+    "AND c.channel = 'email' AND c.verified_at IS NOT NULL AND c.removed_at IS NULL "
     "UNION SELECT u.email FROM users u WHERE u.id = :uid "
     f"LIMIT {MAX_EMAIL_HEALTH_ADDRESSES}"
 )

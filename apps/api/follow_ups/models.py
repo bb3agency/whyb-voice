@@ -48,6 +48,10 @@ STARTER_KEYS = (
     "campaign_whatsapp",
 )
 MAX_NAME_CHARS = 80
+#: The platform outcome of a call that never connected (`crm/outcomes`, rule 1), and the
+#: ready-made Follow-up that rings such a caller back.
+MISSED = "missed"
+MISSED_CALL_STARTER = "missed_call_callback"
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -261,6 +265,8 @@ __all__ = [
     "FOLLOW_UP_STATUSES",
     "LIVE_RUN_STATUSES",
     "MAX_NAME_CHARS",
+    "MISSED",
+    "MISSED_CALL_STARTER",
     "RUN_STATUSES",
     "STARTER_KEYS",
     "FollowUp",

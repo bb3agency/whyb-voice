@@ -35,6 +35,7 @@ from whyb_shared.call_script import (
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
+from apps.api.kb.service import reject_invisible_characters, without_invisible_characters
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.teach.models import MAX_PINNED_ANSWER_CHARS, MAX_PINNED_QUESTION_CHARS
 
@@ -104,6 +105,9 @@ def clean_pinned(question: str | None, answer: str) -> tuple[str | None, str]:
     a = answer.strip()
     if not a:
         raise ProblemError.business_rule("fact_empty", "Write the fact before saving it.")
+    # Pinned facts reach the instructions without passing `kb.submit_source`, where every other
+    # fact is refused a character nobody can see.
+    reject_invisible_characters(f"{q or ''} {a}", field="fact")
     if len(a) > MAX_PINNED_ANSWER_CHARS or (q and len(q) > MAX_PINNED_QUESTION_CHARS):
         raise ProblemError.business_rule(
             "fact_too_long",
@@ -219,7 +223,13 @@ async def pin_pairs(
     how many were new. A question may be "" for a statement. `within_room`: stop before the
     section would pass `MAX_PINNED_CHARS`, for facts read from the owner's words rather than
     typed as facts, which must never crowd out what they pin themselves."""
-    pairs = [(q.strip(), a.strip()) for q, a in pairs if a.strip()]
+    # Removed rather than refused: these came with a script or were read from the owner's words,
+    # and one stray character must not cost the whole save.
+    pairs = [
+        (without_invisible_characters(q).strip(), without_invisible_characters(a).strip())
+        for q, a in pairs
+    ]
+    pairs = [(q, a) for q, a in pairs if a]
     if not pairs:
         return 0
     await _lock(session, tenant_id)

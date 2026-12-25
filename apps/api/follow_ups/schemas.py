@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from apps.api.core.schemas import Strict as _Strict
 from apps.api.crm.schemas import LeadLensIn
@@ -137,8 +137,14 @@ class FollowUpListOut(_Strict):
     items: list[FollowUpSummaryOut]
 
 
+#: Blanks alone are no name, and the table's own check would refuse them as a server error.
+FollowUpName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME_CHARS)
+]
+
+
 class FollowUpCreateIn(_Strict):
-    name: str = Field(min_length=1, max_length=MAX_NAME_CHARS)
+    name: FollowUpName
     trigger: d.Trigger
     steps: list[d.Step] = Field(min_length=1, max_length=d.MAX_STEPS)
     settings: d.Settings | None = None
@@ -166,7 +172,7 @@ class StepEditIn(_Strict):
 
 
 class FollowUpEditIn(_Strict):
-    name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_CHARS)
+    name: FollowUpName | None = None
     step_edits: list[StepEditIn] | None = Field(default=None, max_length=d.MAX_STEPS)
     settings: d.Settings | None = None
 

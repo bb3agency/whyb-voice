@@ -664,6 +664,42 @@ async def test_the_worker_stores_a_grounded_draft_and_the_list_offers_it(
     assert again == "stale"
 
 
+async def test_a_long_list_of_facts_never_crowds_out_the_file_that_answers() -> None:
+    tenant_id, _agent_id, _token = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await fact_store.add_facts(
+            session,
+            tenant_id=tenant_id,
+            texts=[f"Course number {n} runs in the evening." for n in range(60)]
+            + ["The refund window is seven days."],
+            origin="taught",
+            teaching_id=None,
+            created_by=None,
+            auto_approve=True,
+        )
+        source_id = uuid.uuid4()
+        await session.execute(
+            text(
+                "INSERT INTO kb_sources (id, tenant_id, name, kind, status, is_active, "
+                "published_at, version) VALUES (:id, :t, 'Policy', 'text', 'approved', true, "
+                "now(), 1)"
+            ),
+            {"id": source_id, "t": tenant_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO kb_documents (id, tenant_id, source_id, idx, title, content) "
+                "VALUES (:id, :t, :s, 0, 'Policy', 'Refunds and returns: give us the bill.')"
+            ),
+            {"id": uuid.uuid4(), "t": tenant_id, "s": source_id},
+        )
+        question = questions._asked("refund", "Refunds", "practice")
+        found = await questions.draft_sources(session, tenant_id=tenant_id, question=question)
+    assert len(found) <= questions.MAX_SOURCES
+    assert [s.label for s in found if s.kind == "file"] == ["Policy"]
+    assert any("refund window" in s.text for s in found if s.kind == "fact")
+
+
 async def test_no_draft_without_sources_and_no_model_call(monkeypatch: pytest.MonkeyPatch) -> None:
     # Nothing on file at all: an answered type fact would itself be a source.
     tenant_id, _agent_id, _ = await _tenant(type_facts_answered=False)

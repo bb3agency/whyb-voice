@@ -33,8 +33,8 @@ from apps.api.core.settings import get_settings
 from apps.api.kb import uploads
 from apps.api.kb.models import READ_COPY_KINDS, READ_FAILED, READ_READING
 from apps.api.kb.service import (
-    _reject_invisible_characters,
     publish_source,
+    reject_invisible_characters,
     upload_reaches_agents,
     withdraw_source,
 )
@@ -766,7 +766,7 @@ async def rename_source(
         raise ProblemError.business_rule(
             "kb_name_length", f"A name is 2 to {MAX_NAME_CHARS} characters."
         )
-    _reject_invisible_characters(cleaned, field="name")
+    reject_invisible_characters(cleaned, field="name")
     current = (
         await session.execute(
             text("SELECT name FROM kb_sources WHERE id = :sid"), {"sid": source_id}

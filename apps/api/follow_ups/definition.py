@@ -392,6 +392,37 @@ def _day_problems(trigger: AnyTrigger, steps: list[AnyStep], settings: Settings)
     return problems
 
 
+def _never_reached(steps: list[AnyStep], settings: Settings) -> list[Problem]:
+    """A step whose waits before it already pass `max_days` never happens: the run is ended
+    first (`runner.end_overdue`). Exits only point forward, so one pass over the list finds the
+    soonest each step can be reached; a wait for a lead's date and a call's retries count as
+    no time, because neither is known."""
+    soonest: dict[str, int] = {steps[0].id: 0}
+    for step in steps:
+        at = soonest.get(step.id)
+        if at is None:
+            continue
+        if at >= settings.max_days * 1440:
+            days = "a day" if settings.max_days == 1 else f"{settings.max_days} days"
+            return [
+                Problem(
+                    step.id,
+                    "never_reached",
+                    f"This follow-up ends after {days}, before this step. Shorten the waits, or "
+                    "ask Pip to let it run longer.",
+                )
+            ]
+        took = 0
+        if isinstance(step, WaitStep):
+            took = (step.minutes or 0) + (step.hours or 0) * 60 + (step.days or 0) * 1440
+        elif isinstance(step, CallStep):
+            took = step.wait_s // 60
+        for target in exits_of(step).values():
+            if target is not None:
+                soonest[target] = min(at + took, soonest.get(target, at + took))
+    return []
+
+
 def shape_problems(trigger: AnyTrigger, steps: list[AnyStep], settings: Settings) -> list[Problem]:
     """What is wrong with a definition before any database is asked."""
     problems: list[Problem] = []
@@ -452,6 +483,10 @@ def shape_problems(trigger: AnyTrigger, steps: list[AnyStep], settings: Settings
                     )
         if isinstance(step, DecideStep) and not step.on:
             problems.append(Problem(step.id, "decide_empty", "Say which call outcomes lead where."))
+    # Asked only of steps that read as a path, and not twice of a wait already too long.
+    unread = {"step_missing", "step_goes_back", "step_id_repeated", "too_many_days"}
+    if not any(p.code in unread for p in problems):
+        problems.extend(_never_reached(steps, settings))
     if settings.goal is not None and not any(
         settings.goal in step.on for step in steps if isinstance(step, DecideStep)
     ):
