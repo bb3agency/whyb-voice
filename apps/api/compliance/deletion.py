@@ -188,6 +188,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.caller_ref import ANONYMIZED_PREFIX
 from apps.api.compliance.export import subject_ref
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -1260,6 +1261,28 @@ async def refile_erasure_for_late_records(
     return record.id
 
 
+#: Whether a call or a lead has been emptied, for a job about to keep a file made from it. The
+#: row is locked, so an erasure that is running is waited for. The account's own erasure empties
+#: both and is asked for too.
+_EMPTIED_SQL: Final[dict[str, str]] = {
+    "call": (
+        "SELECT c.erased_subject_ref IS NOT NULL OR EXISTS (SELECT 1 FROM "
+        "tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id) "
+        "FROM calls c WHERE c.id = CAST(:id AS uuid) FOR SHARE OF c"
+    ),
+    "lead": (
+        "SELECT left(l.phone_e164, length(:anon)) = :anon "
+        "FROM leads l WHERE l.id = CAST(:id AS uuid) FOR SHARE OF l"
+    ),
+}
+
+
+async def was_emptied(session: AsyncSession, *, kind: str, record_id: str) -> bool:
+    """True when the call or lead this file would be kept for has been emptied."""
+    params = {"id": record_id} | ({"anon": ANONYMIZED_PREFIX} if kind == "lead" else {})
+    return bool(await session.scalar(text(_EMPTIED_SQL[kind]), params))
+
+
 async def get_request(session: AsyncSession, *, request_id: UUID) -> DeletionRequestRecord:
     """The status of one request, including the proof certificate once it exists.
 
@@ -1372,4 +1395,5 @@ __all__ = [
     "refile_erasure_for_late_records",
     "refuse_own_business_number",
     "request_erasure",
+    "was_emptied",
 ]

@@ -9,11 +9,21 @@ from typing import Any
 import pytest
 from apps.api.compliance.deletion import refile_erasure_for_late_records, request_erasure
 from apps.api.db.session import tenant_session
-from apps.workers import retention
+from apps.api.engine.document import engine_document
+from apps.api.integrations import service
+from apps.workers import pipeline, retention, storage
 from apps.workers.retention import execute_deletion_request
 from sqlalchemy import text
 from tests.campaigns_test import _ready_campaign
-from tests.erasure_late_arrival_test import _call_in_flight, _open_requests
+from tests.conftest import FakeS3
+from tests.delivery_body_retention_test import (
+    _erasure_fixture,
+    _payload_ref,
+    _receiver,
+    _run_delivery,
+    _tenant_with_endpoint,
+)
+from tests.erasure_late_arrival_test import _call_in_flight, _open_requests, _snapshot
 
 
 def _phone() -> str:
@@ -81,3 +91,91 @@ async def test_a_lead_written_while_the_erasure_runs_is_erased_too(
             text("SELECT count(*) FROM leads WHERE phone_e164 = :p OR name = 'Ravi'"), {"p": phone}
         )
     assert left == 0
+
+
+async def test_a_body_delivered_while_the_erasure_ran_is_not_kept(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The post to the client's own system is on its way when the person is erased. The copy we
+    keep of it is stored afterwards, past the one listing the erasure makes."""
+    tenant_id, endpoint_id = await _tenant_with_endpoint()
+    lead_id, _call, request_id = await _erasure_fixture(tenant_id, _phone())
+    _receiver(monkeypatch)
+    real = service.deliver
+
+    async def _erased_meanwhile(**kwargs: Any) -> service.DeliveryResult:
+        answer = await real(**kwargs)
+        await execute_deletion_request(
+            {}, {"tenant_id": str(tenant_id), "request_id": str(request_id)}
+        )
+        return answer
+
+    monkeypatch.setattr(service, "deliver", _erased_meanwhile)
+    delivery_id, outcome = await _run_delivery(
+        tenant_id, endpoint_id, data={"lead_id": str(lead_id), "name": "Priya"}
+    )
+    assert outcome == "delivered 200"
+    assert s3.objects == {}, "the erased person's details are on file again"
+    assert await _payload_ref(tenant_id, delivery_id) is None
+
+
+async def test_a_store_that_refuses_leaves_the_late_body_findable(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id, endpoint_id = await _tenant_with_endpoint()
+    lead_id, _call, request_id = await _erasure_fixture(tenant_id, _phone())
+    await execute_deletion_request({}, {"tenant_id": str(tenant_id), "request_id": str(request_id)})
+    _receiver(monkeypatch)
+
+    async def _refuses(_keys: Any) -> int:
+        raise storage.StorageUnavailableError("down")
+
+    monkeypatch.setattr(storage, "delete_objects", _refuses)
+    delivery_id, _outcome = await _run_delivery(
+        tenant_id, endpoint_id, data={"lead_id": str(lead_id), "name": "Priya"}
+    )
+    kept = await _payload_ref(tenant_id, delivery_id)
+    assert kept is not None and set(s3.objects) == {kept}
+
+
+@pytest.mark.parametrize("store_refuses", [False, True])
+async def test_a_call_document_that_lands_after_the_erasure_does_not_stay(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch, store_refuses: bool
+) -> None:
+    """The after-call job runs twice for one call; the second time, the erasure passes between
+    the note on the call and the file itself."""
+    tenant_id, agent_id, _campaign = await _ready_campaign(phones=("9000000004",))
+    phone = _phone()
+    execution_id = f"exec_{uuid.uuid4().hex[:12]}"
+    call_id = await _call_in_flight(tenant_id, agent_id, execution_id=execution_id, phone=phone)
+    real = pipeline.archive_payload
+
+    async def _erase() -> None:
+        async with tenant_session(tenant_id) as session:
+            made = await request_erasure(session, tenant_id=tenant_id, phone_e164=phone)
+        await execute_deletion_request(
+            {}, {"tenant_id": str(tenant_id), "request_id": str(made.id)}
+        )
+
+    async def _erased_first(**kwargs: Any) -> str | None:
+        await _erase()
+        return await real(**kwargs)
+
+    async def _refuses(_keys: Any) -> int:
+        raise storage.StorageUnavailableError("down")
+
+    snapshot = _snapshot(execution_id, "agent", phone).model_copy(
+        update={"raw_document": engine_document({"to": phone}, engine="fake")}
+    )
+    archive = (tenant_id, call_id, execution_id, snapshot)
+    assert await pipeline._archive_engine_document(*archive) == "archived"
+
+    monkeypatch.setattr(pipeline, "archive_payload", _erased_first)
+    if store_refuses:
+        monkeypatch.setattr(pipeline, "delete_objects", _refuses)
+    assert await pipeline._archive_engine_document(*archive) == "erased_meanwhile"
+    if store_refuses:
+        # Still named by the call, so the next erasure or the nightly sweep finds it.
+        assert len(s3.objects) == 1
+        await _erase()
+    assert s3.objects == {}

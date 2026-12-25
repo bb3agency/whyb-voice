@@ -3354,7 +3354,11 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         leads = (
             (
                 await session.execute(
-                    text("SELECT id FROM leads WHERE phone_e164 = :phone"), {"phone": phone}
+                    text(
+                        "SELECT id FROM leads WHERE phone_e164 = :phone ORDER BY id "
+                        "FOR NO KEY UPDATE"
+                    ),
+                    {"phone": phone},
                 )
             )
             .scalars()
