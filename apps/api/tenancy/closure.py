@@ -519,17 +519,21 @@ async def restore_account(
 
 
 @dataclass(frozen=True, slots=True)
-class LostWhileClosed:
-    """What closing an account ended for good, for the email that says it is open again."""
+class SinceClosed:
+    """What an owner who comes back finds changed, or starting by itself, for the email that says
+    the account is open again."""
 
     #: Rented numbers given up before their next renewal (D-860): nobody can get them back.
     numbers: int
     #: The owner's approval for automatic top-ups was withdrawn (`auto_recharge.
     #: withdraw_orphaned_mandate`); only the person it debits can give it again.
     auto_recharge: bool
+    #: Campaigns still marked running: closing refused their calls one by one and paused none, so
+    #: they ring people again within a minute of the reopening.
+    running_campaigns: int
 
 
-async def lost_while_closed(session: AsyncSession, *, closed_at: datetime) -> LostWhileClosed:
+async def since_closed(session: AsyncSession, *, closed_at: datetime) -> SinceClosed:
     """Read on the tenant's own session, with the instant it was closed."""
     row = (
         await session.execute(
@@ -537,12 +541,16 @@ async def lost_while_closed(session: AsyncSession, *, closed_at: datetime) -> Lo
                 "SELECT (SELECT count(*) FROM phone_numbers "
                 "WHERE engine_owned AND released_at >= :since), "
                 "EXISTS (SELECT 1 FROM auto_recharge_settings WHERE NOT enabled "
-                "AND mandate_status = 'cancelled' AND updated_at >= :since)"
+                "AND mandate_status = 'cancelled' AND updated_at >= :since), "
+                "(SELECT count(*) FROM campaigns WHERE status = 'running' "
+                "AND archived_at IS NULL)"
             ),
             {"since": closed_at},
         )
     ).one()
-    return LostWhileClosed(numbers=int(row[0]), auto_recharge=bool(row[1]))
+    return SinceClosed(
+        numbers=int(row[0]), auto_recharge=bool(row[1]), running_campaigns=int(row[2])
+    )
 
 
 async def bring_erasure_forward(
@@ -653,13 +661,13 @@ __all__ = [
     "ERASURE_STUCK_AFTER",
     "GRACE_DAYS",
     "ClosureRecord",
-    "LostWhileClosed",
+    "SinceClosed",
     "bring_erasure_forward",
     "close_account",
     "due_erasures",
-    "lost_while_closed",
     "read_closure",
     "record_erasure_attempt",
     "reopen_status",
     "restore_account",
+    "since_closed",
 ]

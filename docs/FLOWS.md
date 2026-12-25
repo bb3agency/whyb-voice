@@ -707,14 +707,16 @@ ported per client wish.
   "skip dead tenants" optimisation would stop the sweep for the one account whose data
   MUST expire; both halves are pinned (`tests/tenant_birth_test.py` through the real
   `churned` transition, `tests/pipeline_audit_test.py` for the soft-deleted case).
-- **`churned` is terminal and reversal is a new agreement**, not a button:
-  `core/auth.py` already excludes a churned org from every membership resolution, the
-  dial gate refuses it as `account_closed`, and the lifecycle route's `from_statuses` has
-  no exit. A soft-deleted client is a 404 on that route rather than a 409 — it is not a
-  client any more, and the directory route has always said so.
+- **A closing can be undone until the erasure has run (D-538).** `core/auth.py` excludes a
+  churned org from every membership resolution, the dial gate refuses it as `account_closed`,
+  and the status switch has no way out of `churned`; the one door back is the undo on the
+  client's Closure page (`tenancy/closure.restore_account`). It cannot bring back a number given
+  up meanwhile or the approval for automatic top-ups, and the email that says the account is
+  open again names both. An erased client is a 404 on the status switch rather than a 409: it is
+  not a client any more, and coming back is a new account.
 - **A closed account stops answering (D-671).** The close detaches every number from its
-  agent (`agents/lifecycle.release_account_numbers`) and the undo re-attaches them; the
-  numbers are not released, which stays the client's choice above. A detach that fails
+  agent (`agents/lifecycle.release_account_numbers`) and the undo re-attaches
+  the ones not yet given up (D-860, above). A detach that fails
   alarms per number (`engine_inbound_binding_failed`) and does not undo the close.
 - **`organizations.deleted_at` is written by the tenant erasure, and by nothing else**
   (D-122). `POST /v1/admin/tenants/{id}/erasure` — admin realm, superadmin, step-up
