@@ -41,8 +41,10 @@ from apps.api.copilot.actions import (
     WriteRefusedError,
     account_code,
     action_schema,
+    on_card,
     parse_args,
 )
+from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.crm import export_tickets, saved_views
 from apps.api.crm import lens as crm_lens
@@ -85,12 +87,14 @@ _GROUND_WORDS: Final = {
 }
 
 
-async def _restorable_entry(session: AsyncSession, actor: ToolActor, lead_id: UUID) -> UUID:
+async def _restorable_entry(
+    session: AsyncSession, actor: ToolActor, lead_id: UUID
+) -> tuple[UUID, str]:
     """The opt-out entry suppressing this lead's number, found from the lead so the model is
     never told the number, or a refusal naming which kind of entry it is."""
     from apps.api.compliance import dnc
 
-    phone, _name = await crm_service.lead_phone(session, lead_id)
+    phone, name = await crm_service.lead_phone(session, lead_id)
     row = (
         await session.execute(
             text(
@@ -113,7 +117,7 @@ async def _restorable_entry(session: AsyncSession, actor: ToolActor, lead_id: UU
             "that number is on the list by a regulator or the platform-wide list and cannot "
             "come off here; tell the person support can look at a genuine mistake"
         )
-    return UUID(str(row[0]))
+    return UUID(str(row[0])), on_card(name, phone)
 
 
 async def _plan_dnc_restore(
@@ -124,12 +128,12 @@ async def _plan_dnc_restore(
     from apps.api.compliance import dnc
 
     parsed = parse_args(_DncRestoreArgs, args)
-    note = " ".join((parsed.note or "").split()) or None
+    note = " ".join(strip_invisible(parsed.note or "").split()) or None
     if parsed.ground == "asked_to_be_called" and (note is None or len(note) < dnc.RESTORE_NOTE_MIN):
         raise WriteRefusedError(
             "say how and when they asked to be called, in the person's words, as `note`"
         )
-    entry_id = await _restorable_entry(session, actor, parsed.lead_id)
+    entry_id, who = await _restorable_entry(session, actor, parsed.lead_id)
     evidence = await dnc.optout_evidence(session, entry_id=entry_id)
     newest = evidence.records[0] if evidence.records else None
     on_record = (
@@ -146,7 +150,8 @@ async def _plan_dnc_restore(
             f"{_GROUND_WORDS[parsed.ground]}. {on_record} You are confirming this is true."
         ),
         current="Opted out",
-        proposed="Callable",
+        # The note is kept as the evidence for this restore, so the person confirming sees it.
+        proposed=f"{who} can be called" + (f". On record: “{note}”" if note else ""),
         cost=None,
         reversal="You can add the number back to the do-not-call list at any time.",
         args={

@@ -1693,6 +1693,37 @@ async def test_asking_to_be_taken_to_billing_opens_calling_credit(
     assert [event.text for event in events if event.text] == ["Opening Credits & billing for you."]
 
 
+async def test_an_answer_that_dies_after_opening_a_screen_is_not_answered_again(
+    azure_only: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The standby has no tools and no record of the run: asked again, it said the screen
+    could not be opened beside a screen that had just opened."""
+    monkeypatch.setattr(get_settings(), "sarvam_api_key", "sk-test", raising=False)
+    turns = iter([_tool_turn(("open_screen", '{"screen": "billing"}'))])
+
+    def _stream(*_a: Any, **_k: Any) -> Any:
+        async def _frames() -> Any:
+            frames = next(turns, None)
+            if frames is None:
+                raise httpx.ReadError("cut")
+            for frame in frames:
+                yield frame
+
+        return _frames()
+
+    asked: list[str] = []
+
+    async def _complete(*_a: Any, **_k: Any) -> chat.ChatOutcome:
+        asked.append("standby")
+        return chat.ChatOutcome(content="I can't open it.", finish_reason="stop")
+
+    monkeypatch.setattr(chat, "stream", _stream)
+    monkeypatch.setattr(chat, "complete", _complete)
+    with pytest.raises(httpx.ReadError):
+        await _drain_with_tools()
+    assert asked == []
+
+
 async def test_a_screen_the_person_cannot_open_is_refused_and_the_model_is_told_why(
     azure_only: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

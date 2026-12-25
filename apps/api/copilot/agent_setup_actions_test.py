@@ -16,7 +16,9 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
+from tests.call_handling_test import _runs
 from tests.conftest import accept_agreements, business_contact
+from tests.refused_holder_retried_test import _agent_with_line
 from whyb_shared.call_script import CALL_BACK, CallScript, ConversationStage, StageBranch
 
 from apps.api.agents import script_builder
@@ -686,3 +688,27 @@ async def test_an_agent_live_already_is_sent_to_the_phone_system_again(
         await _confirm(tenant_id, _user_of(token), card.token)
     assert refused.value.detail == "That agent was switched off since this was shown."
     assert sent == [agent_id]
+
+
+@pytest.mark.parametrize("refuse", [True, False])
+async def test_a_line_that_refused_the_change_is_owed_it_and_the_card_says_so(
+    monkeypatch: pytest.MonkeyPatch, refuse: bool
+) -> None:
+    """Both cards that publish an agent: "Put it live again" and the agent's settings."""
+    tenant_id, agent_id = await _agent_with_line(monkeypatch, refuse=refuse)
+    user_id = (
+        await _one(tenant_id, "SELECT user_id FROM memberships WHERE role = 'owner' LIMIT 1")
+    )[0]
+    actor = write_tools.actor_for(_principal(tenant_id, user_id))
+    for name, args in (
+        ("agent_publish", {"agent_id": str(agent_id)}),
+        ("agent_settings_set", _settings(agent_id, longest_call_minutes="5")),
+    ):
+        card = await write_tools.plan_write(name, json.dumps(args), actor=actor)
+        done = await _confirm(tenant_id, user_id, card.token)
+        assert done.applied is True
+        assert ("trying that one again" in done.detail) is refuse, name
+        owed = [run for run in await _runs(tenant_id) if "holder_refused" in run[2]]
+        assert bool(owed) is refuse, name
+        async with tenant_session(tenant_id) as session:
+            await session.execute(text("DELETE FROM live_apply_runs"))

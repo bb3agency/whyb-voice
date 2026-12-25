@@ -55,6 +55,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import lifecycle
 from apps.api.agents.languages import BUILT_LANGUAGES, LANGUAGE_LABELS, OfferedLanguage
+from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.models import AGENT_DIRECTIONS, AgentDirection
 from apps.api.agents.service import publish_agent
 from apps.api.agents.starters import JOB_DIRECTION, STARTER_JOBS, StarterJob
@@ -587,6 +588,13 @@ AGENT_RENAME: Final = ActionTool(
 )
 
 
+#: What a card says when the phone system refused one of the agent's lines or campaigns, which
+#: then keeps its earlier settings until `live_apply.retry_refused_holders`'s run succeeds.
+HOLDER_REFUSED_WORDS: Final = (
+    "One of its Inbound lines or campaigns has not taken it yet, so we are trying that one again."
+)
+
+
 # --- tool 7: agent_publish (TIER 2) -----------------------------------------------------
 
 
@@ -676,9 +684,16 @@ async def _execute_agent_publish(
                 plain="That agent was switched off since this was shown.",
             )
         await publish_agent(session, tenant_id=actor.tenant_id, agent_id=parsed.agent_id)
+        took = await retry_refused_holders(
+            session, tenant_id=actor.tenant_id, agent_id=parsed.agent_id
+        )
         return Executed(
             applied=True,
-            detail="That agent was sent to the phone system again, and it took it.",
+            detail=(
+                "That agent was sent to the phone system again, and it took it."
+                if took
+                else f"That agent was sent to the phone system again. {HOLDER_REFUSED_WORDS}"
+            ),
             audit_summary={"agent_id": str(parsed.agent_id), "status": "live", "again": True},
             audit_action="agent.published",
         )

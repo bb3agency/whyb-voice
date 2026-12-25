@@ -52,6 +52,7 @@ from apps.api.copilot.actions import (
     UndoRefusedError,
     WriteRefusedError,
     action_schema,
+    on_card,
     parse_args,
 )
 from apps.api.copilot.sanitize import strip_invisible
@@ -678,11 +679,18 @@ async def _execute_delete(
     """`campaigns.archive.delete_campaign`, the one delete every door calls (F-10)."""
     del actor
     parsed = parse_args(_IdArgs, args)
-    await campaign_archive.delete_campaign(session, campaign_id=parsed.campaign_id)
+    deleted = await campaign_archive.delete_campaign(session, campaign_id=parsed.campaign_id)
+    if deleted.status_before != "draft":
+        # The person said yes to a draft that called nobody. One launched, ended and archived
+        # since then holds results, and the refusal rolls the delete back.
+        raise WriteRefusedError(
+            f"that campaign is {deleted.status_before} now, no longer the draft that was shown",
+            plain="That campaign has started since this was shown, so it was not deleted.",
+        )
     return Executed(
         applied=True,
         detail="The draft is deleted.",
-        audit_summary={"outcome": "deleted", "from": "draft"},
+        audit_summary={"outcome": "deleted", "from": deleted.status_before},
     )
 
 
@@ -934,7 +942,11 @@ async def _plan_add(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
             + _CALLED_WHEN.get(status, "")
         ),
         current=None,
-        proposed=f"{len(usable)} people added",
+        # Every number in full: Pip copied them out of the person's list, and one digit
+        # read wrong rings a stranger.
+        proposed="\n".join(
+            f"{strip_invisible(c.name or 'unnamed')}: {normalize_phone(c.phone)}" for c in usable
+        ),
         cost=None,
         reversal="You can take off anyone not yet called; a call already placed stays.",
         args={
@@ -1035,7 +1047,7 @@ class _RemoveArgs(BaseModel):
 
 
 _UNTRIED: Final = (
-    "SELECT id, name FROM campaign_contacts WHERE campaign_id = :cid "
+    "SELECT id, name, phone_e164 FROM campaign_contacts WHERE campaign_id = :cid "
     "AND attempts = 0 AND status = 'pending' AND ({match}) ORDER BY created_at, id LIMIT :cap"
 )
 
@@ -1075,7 +1087,7 @@ async def _plan_remove(session: AsyncSession, actor: ToolActor, args: Mapping[st
         title=f"Take {len(rows)} people off “{name}”",
         summary=f"Take {shown}{more} off “{name}” before it calls them.",
         current=None,
-        proposed=f"{len(rows)} people removed",
+        proposed="Taken off:\n" + "\n".join(on_card(r[1], r[2]) for r in rows),
         cost=None,
         reversal="Add them again from the list or the leads.",
         args={"campaign_id": str(parsed.campaign_id), "contact_ids": [str(r[0]) for r in rows]},

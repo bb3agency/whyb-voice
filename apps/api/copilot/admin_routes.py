@@ -412,6 +412,8 @@ async def ask_admin_copilot(
     proposed: str | None = None
     #: The proposal card as one line, for the transcript when the answer had no text.
     proposal_line = ""
+    #: Whether this answer opened a screen, so a later failure does not say nothing changed.
+    opened = False
     acted: list[str] = []
     answer_parts: list[str] = []
 
@@ -701,6 +703,7 @@ async def ask_admin_copilot(
                 # THE ADMIN REALM CAN OPEN ITS OWN SCREENS (D-694). The route is a constant
                 # from `admin_screens.ADMIN_SCREENS`; the browser checks it against its own
                 # sidebar list before it moves.
+                opened = True
                 yield ServerSentEvent(event="navigate", data=event.navigate)
             if event.chart is not None:
                 # A chart or table drawn in the panel (D-934): data, never markup.
@@ -744,7 +747,7 @@ async def ask_admin_copilot(
             extra={"admin_user_id": str(principal.user_id), "ref": ref},
         )
         await _record()
-        yield _error_event(service.interrupted_problem(failure))
+        yield _error_event(service.interrupted_problem(failure, changed=opened))
         return
     finally:
         # THE OPERATOR CLOSED THE TAB. `sse-starlette` `aclose()`s this generator and every

@@ -59,6 +59,7 @@ from whyb_shared.spoken_guard import textbook_problem
 
 from apps.api.agents import lifecycle
 from apps.api.agents.languages import BUILT_LANGUAGES, LANGUAGE_LABELS, OfferedLanguage
+from apps.api.agents.publishing import ApplyResult
 from apps.api.billing.plans import IST
 from apps.api.callbacks.service import MAX_NOTE as CALLBACK_NOTE_MAX
 from apps.api.campaigns import controls as campaign_controls
@@ -78,11 +79,13 @@ from apps.api.copilot.actions import (
     WriteRefusedError,
     action_schema,
     language_refusal_in,
+    on_card,
     parse_args,
 )
 from apps.api.copilot.actions import (
     principal_of as _principal_of,
 )
+from apps.api.copilot.agent_actions import HOLDER_REFUSED_WORDS
 from apps.api.copilot.campaign_actions import (
     BRIEF_SCHEMA,
     brief_line,
@@ -370,12 +373,14 @@ class _DncRemoveArgs(BaseModel):
     lead_id: UUID
 
 
-async def _dnc_entry_for(session: AsyncSession, actor: ToolActor, lead_id: UUID) -> UUID:
+async def _dnc_entry_for(
+    session: AsyncSession, actor: ToolActor, lead_id: UUID
+) -> tuple[UUID, str]:
     """The do-not-call entry suppressing this lead's number — found by the server from the
     lead, so the model is never told a number — or a refusal that says which kind it is."""
     from apps.api.compliance import dnc
 
-    phone, _name = await crm_service.lead_phone(session, lead_id)
+    phone, name = await crm_service.lead_phone(session, lead_id)
     row = (
         await session.execute(
             text(
@@ -397,14 +402,14 @@ async def _dnc_entry_for(session: AsyncSession, actor: ToolActor, lead_id: UUID)
             "regulator or the platform-wide list, and that cannot be undone here — tell the "
             "person so, and that support can look at a genuine mistake"
         )
-    return UUID(str(row[0]))
+    return UUID(str(row[0])), on_card(name, phone)
 
 
 async def _plan_dnc_remove(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
     parsed = parse_args(_DncRemoveArgs, args)
-    entry_id = await _dnc_entry_for(session, actor, parsed.lead_id)
+    entry_id, who = await _dnc_entry_for(session, actor, parsed.lead_id)
     return Plan(
         object_id=str(entry_id),
         title="Allow calls to this lead again",
@@ -413,7 +418,7 @@ async def _plan_dnc_remove(
             "Campaigns and call-backs may call it again afterwards."
         ),
         current="On your do-not-call list",
-        proposed="Callable",
+        proposed=f"{who} can be called",
         cost=None,
         reversal="You can add the number back to the do-not-call list at any time.",
         args={"lead_id": str(parsed.lead_id), "entry_id": str(entry_id)},
@@ -494,15 +499,19 @@ async def _plan_call_place(
         raise WriteRefusedError("name the person by lead_id or by phone, exactly one of them")
     agent_name, _status = await _agent_name_status(session, parsed.agent_id)
     if parsed.lead_id is not None:
-        phone, _name = await crm_service.lead_phone(session, parsed.lead_id)
-        who = "this lead"
+        phone, name = await crm_service.lead_phone(session, parsed.lead_id)
+        who, reached = "this lead", on_card(name, phone)
     else:
         assert parsed.phone is not None
         try:
             phone = normalised_phone(parsed.phone)
         except ProblemError as bad:
             raise WriteRefusedError(f"{bad.detail} Ask the person for the number again") from bad
-        who = (strip_invisible(parsed.name.strip()) if parsed.name else "") or "this number"
+        given = strip_invisible(parsed.name.strip()) if parsed.name else ""
+        who = given or "this number"
+        # The whole number, as it will be dialled: Pip read it out of the person's words, and
+        # a digit read wrong rings a stranger.
+        reached = f"{given} on {phone}" if given else phone
     from apps.api.agents.dial_through import dial_through
 
     # The assignment the call would go through (D-1019), as `lead_dial.place_lead_call` finds.
@@ -532,7 +541,7 @@ async def _plan_call_place(
         title=f"Call {who} now",
         summary=f"“{agent_name}” calls {who} now. Their phone rings as soon as you confirm.",
         current=None,
-        proposed="A call now",
+        proposed=f"A call to {reached} now" + (f", about “{note}”" if note else ""),
         cost=_BILLED_PER_MINUTE,
         reversal="A call cannot be taken back once it has started ringing.",
         args={
@@ -677,7 +686,7 @@ async def _plan_callback_book(
     parsed = parse_args(_CallbackBookArgs, args)
     when = _callback_time(parsed.at, field="at")
     agent_name, _status = await _agent_name_status(session, parsed.agent_id)
-    phone, _name = await crm_service.lead_phone(session, parsed.lead_id)
+    phone, name = await crm_service.lead_phone(session, parsed.lead_id)
     await _refuse_standing(session, actor, agent_id=parsed.agent_id, phone=phone)
     note = None if parsed.note is None else (strip_invisible(parsed.note.strip()) or None)
     # Booking moves the lead's waiting call-back rather than adding a second one
@@ -698,7 +707,8 @@ async def _plan_callback_book(
             f"allows it.{moves}"
         ),
         current=waiting,
-        proposed=_ist_words(when),
+        proposed=f"A call to {on_card(name, phone)}, {_ist_words(when)}"
+        + (f", about “{note}”" if note else ""),
         cost=_BILLED_PER_MINUTE,
         reversal="You can cancel or move it from the Call-backs screen until it is placed.",
         args={
@@ -910,7 +920,7 @@ async def _plan_callback_reschedule(
         object_id=str(parsed.callback_id),
         title="Move this call-back",
         summary=f"Move the call-back from {current} to {_ist_words(when)}.",
-        current=current,
+        current=f"{on_card(row['name'], str(row['phone_e164']))}, {current}",
         proposed=_ist_words(when),
         cost=_BILLED_PER_MINUTE,
         reversal="You can move or cancel it again until it is placed.",
@@ -1037,7 +1047,7 @@ async def _plan_callback_cancel(
         object_id=str(parsed.callback_id),
         title="Cancel this call-back",
         summary=f"Cancel the call-back due {when}. The caller will not be called.",
-        current=f"Due {when}",
+        current=f"{on_card(row['name'], str(row['phone_e164']))}, due {when}",
         proposed="Cancelled",
         cost=None,
         reversal="A cancelled call-back cannot be restored; book a new one instead.",
@@ -2418,6 +2428,22 @@ class _AgentApplySigned(_AgentIdArgs):
     expected_version: int
 
 
+async def _applied_words(session: AsyncSession, agent_id: UUID, result: ApplyResult) -> str:
+    """What applying did for callers: only a live agent whose every line and campaign took the
+    script is on it now."""
+    if not result.applied:
+        return "Nothing was waiting to go live."
+    if result.engine_synced:
+        return f"Script version {result.live_version} is live."
+    _name, status = await _agent_name_status(session, agent_id)
+    if status == "live":
+        return f"Script version {result.live_version} is put live. {HOLDER_REFUSED_WORDS}"
+    return (
+        f"Script version {result.live_version} is ready. No caller hears it until the agent "
+        "is put on the phone."
+    )
+
+
 async def _execute_agent_changes_apply(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
@@ -2425,7 +2451,6 @@ async def _execute_agent_changes_apply(
     version the card showed as its CAS."""
     from apps.api.agents.publishing import apply_to_live
 
-    del session
     parsed = parse_args(_AgentApplySigned, args)
     result = await apply_to_live(
         tenant_id=actor.tenant_id,
@@ -2434,11 +2459,7 @@ async def _execute_agent_changes_apply(
     )
     return Executed(
         applied=result.applied,
-        detail=(
-            f"Script version {result.live_version} is live."
-            if result.applied
-            else "Nothing was waiting to go live."
-        ),
+        detail=await _applied_words(session, parsed.agent_id, result),
         audit_summary={"live_version": result.live_version, "engine_synced": result.engine_synced},
     )
 
@@ -2673,14 +2694,13 @@ async def _capture_hours(
 
 async def _invert_hours(session: AsyncSession, actor: ToolActor, record: UndoRecord) -> str:
     """The earlier hours, through `save_profile` again, while the hours are still the ones
-    this change set (the profile row is locked first)."""
+    this change set (read under the lock every profile save takes; the profile row first would
+    close a cycle with a save that holds the lock and waits for the row)."""
+    from apps.api.kb.service import lock_tenant_knowledge
     from apps.api.tenancy.business_profile import hours_line, load_profile
     from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 
-    await session.execute(
-        text("SELECT 1 FROM business_profiles WHERE tenant_id = :t FOR UPDATE"),
-        {"t": actor.tenant_id},
-    )
+    await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     profile = await load_profile(session, tenant_id=actor.tenant_id)
     if dict(profile.hours) != record.result_state.get("hours"):
         raise UndoRefusedError("the hours have been changed since, so they were left as they are")
@@ -2775,6 +2795,52 @@ _ENTRY_NAME: Final[dict[str, str]] = {
 }
 
 
+#: Each section as the card names it.
+_SECTION_WORDS: Final[dict[str, str]] = {
+    "branches": "branches",
+    "services": "services",
+    "faqs": "common questions",
+    "staff": "staff",
+    "booking_rules": "booking rules",
+    "facts": "facts",
+    "languages": "languages",
+}
+
+
+def _entry_words(section: str, entry: Any) -> str:
+    if section == "branches":
+        said = f"{entry.label}: {entry.address}"
+    elif section == "services":
+        price = f"₹{entry.price_inr}" if entry.price_inr else "no price"
+        said = ", ".join(part for part in (entry.name, price, entry.notes) if part)
+    elif section == "faqs":
+        said = f"{entry.question} — {entry.answer}"
+    elif section == "staff":
+        spoken = f"said “{entry.pronunciation}”" if entry.pronunciation else None
+        said = ", ".join(part for part in (entry.name, entry.role, spoken) if part)
+    else:
+        said = f"{entry.label}: {entry.value}"
+    return strip_invisible(said)
+
+
+def _section_card(section: str, shown: Any, beside: Any) -> str:
+    """One side of a replaced section on the card: the entries that differ from the other side
+    in full, because every agent will say them, and how many are the same on both."""
+    name = _SECTION_WORDS[section]
+    title = name[:1].upper() + name[1:]
+    if section not in _ENTRY_NAME:
+        held = shown if isinstance(shown, str) else ", ".join(shown or ())
+        return f"{title}: {strip_invisible(held).strip() or 'none'}"
+    others = {_entry_words(section, entry) for entry in beside or ()}
+    said = [_entry_words(section, entry) for entry in shown or ()]
+    differ = [entry for entry in said if entry not in others]
+    same = len(said) - len(differ)
+    lines = [f"- {entry}" for entry in differ]
+    if same:
+        lines.append(f"- {same} that {'stays' if same == 1 else 'stay'} the same")
+    return f"{title}:\n" + ("\n".join(lines) or "- none")
+
+
 def _profile_digest(profile: Any, sections: Iterable[str]) -> str:
     """What the named sections held, so a replacement never lands on a list that has moved."""
     held = {
@@ -2837,15 +2903,13 @@ async def _plan_business_profile(
             + " (prices are digits only, like 1500 or 1500.50)"
         ) from exc
     profile = await load_profile(session, tenant_id=actor.tenant_id)
-
-    def _size(section: str, value: Any) -> str:
-        if section == "booking_rules":
-            return "set" if value else "empty"
-        return f"{len(value or [])} item(s)"
-
     names = sorted(sent)
-    current = "; ".join(f"{name} {_size(name, getattr(profile, name))}" for name in names)
-    proposed = "; ".join(f"{name} {_size(name, getattr(patch, name))}" for name in names)
+    current = "\n".join(
+        _section_card(name, getattr(profile, name), getattr(patch, name)) for name in names
+    )
+    proposed = "\n".join(
+        _section_card(name, getattr(patch, name), getattr(profile, name)) for name in names
+    )
     gone = _taken_out(profile, patch, names)
     dropped = ""
     if gone:
@@ -2855,7 +2919,9 @@ async def _plan_business_profile(
         object_id=str(actor.tenant_id),
         title="Change your business profile",
         summary=(
-            "Replace " + ", ".join(names) + " in your business profile. Every agent answers "
+            "Replace the "
+            + ", ".join(_SECTION_WORDS[name] for name in names)
+            + " in your business profile. Every agent answers "
             "from it, and live agents are updated straight away." + dropped
         ),
         current=current,
@@ -2875,10 +2941,13 @@ async def _execute_business_profile(
     """`profile_service.save_profile` — `PATCH /v1/business-profile`'s call (D-695). It
     takes the knowledge lock and brings every agent's facts up to date itself; nothing here
     writes an agent's facts directly."""
+    from apps.api.kb.service import lock_tenant_knowledge
     from apps.api.tenancy.business_profile import load_profile
     from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 
     sections = {key: value for key, value in args.items() if key != "was"}
+    # Before the comparison, so a save still being written is waited for, not overwritten.
+    await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     now = await load_profile(session, tenant_id=actor.tenant_id)
     if args.get("was") != _profile_digest(now, sections):
         raise WriteRefusedError(
@@ -3028,7 +3097,7 @@ async def _plan_knowledge_link(
             + ", and the page is re-read when it changes."
         ),
         current=None,
-        proposed=name or parts.hostname,
+        proposed=f"{name}: {url}" if name else url,
         cost=None,
         reversal="You can remove it from the What your agents know screen.",
         args={"name": name, "url": url},
@@ -3207,7 +3276,7 @@ async def _plan_test_call(session: AsyncSession, actor: ToolActor, args: Mapping
 
     parsed = parse_args(_TestCallArgs, args)
     agent_name, _status = await _agent_name_status(session, parsed.agent_id)
-    phone, _name = await crm_service.lead_phone(session, parsed.lead_id)
+    phone, name = await crm_service.lead_phone(session, parsed.lead_id)
     if not trial_calling_ready():
         raise WriteRefusedError(f"no test call was proposed — {NOT_READY_REASON}")
     decision = await check_dispatch(
@@ -3230,7 +3299,7 @@ async def _plan_test_call(session: AsyncSession, actor: ToolActor, args: Mapping
             f"“{agent_name}” calls this lead now as a test call from WHYB Voice's trial number."
         ),
         current=None,
-        proposed="A test call now",
+        proposed=f"A test call to {on_card(name, phone)} now",
         cost="It uses your trial's free minutes.",
         reversal="A call cannot be taken back once it has started ringing.",
         args={

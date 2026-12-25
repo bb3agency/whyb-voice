@@ -909,7 +909,10 @@ async def ask_copilot(
         log.exception("copilot_stream_failed", extra={"tenant_id": str(tenant_id)})
         await _record()
         yield _error_event(
-            service.interrupted_problem(failure, changed=bool(acted) or started_job is not None)
+            service.interrupted_problem(
+                failure,
+                changed=bool(acted) or started_job is not None or navigated is not None,
+            )
         )
         return
     finally:

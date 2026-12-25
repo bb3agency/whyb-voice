@@ -77,13 +77,15 @@ async def _lead(tenant_id: uuid.UUID, agent_id: uuid.UUID, *, status: str) -> No
         )
 
 
-async def _campaign(tenant_id: uuid.UUID, agent_id: uuid.UUID, *, status: str) -> None:
+async def _campaign(
+    tenant_id: uuid.UUID, agent_id: uuid.UUID, *, status: str, archived: bool = False
+) -> None:
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
                 "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, "
-                "status, concurrency, created_at, updated_at) VALUES (:i, :t, :a, :n, "
-                "'service', :s, 3, now(), now())"
+                "status, concurrency, archived_at, created_at, updated_at) VALUES (:i, :t, "
+                ":a, :n, 'service', :s, 3, CASE WHEN :archived THEN now() END, now(), now())"
             ),
             {
                 "i": uuid7(),
@@ -92,6 +94,7 @@ async def _campaign(tenant_id: uuid.UUID, agent_id: uuid.UUID, *, status: str) -
                 # A campaign NAME, deliberately distinctive: the block must not carry it.
                 "n": f"Kondapur reminders {uuid.uuid4().hex[:6]}",
                 "s": status,
+                "archived": archived,
             },
         )
 
@@ -110,6 +113,10 @@ async def test_the_block_reports_what_the_tenant_actually_has() -> None:
     await _campaign(tenant_id, agent_id, status="running")
     await _campaign(tenant_id, agent_id, status="draft")
     await _campaign(tenant_id, agent_id, status="completed")
+    # Put away: archiving leaves the status behind (`paused`, `draft`), and the Campaigns
+    # screen no longer lists either.
+    await _campaign(tenant_id, agent_id, status="paused", archived=True)
+    await _campaign(tenant_id, agent_id, status="draft", archived=True)
 
     async with tenant_session(tenant_id) as session:
         state = await context.read_live_state(session, tenant_id=tenant_id)

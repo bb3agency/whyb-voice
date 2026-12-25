@@ -155,6 +155,9 @@ LIVE_AGENT_STATUSES: Final[tuple[str, ...]] = ("live", "paused", "draft")
 #: instrument for a rolling one: it needs no zone at all.
 #:
 #: Our own ring that checks a forwarded number (`forwarding_test_id`) is nobody's call.
+#:
+#: Archiving a campaign leaves it `paused`, `draft` or `scheduled`, so the archive is left
+#: out by its own column, as the Campaigns screen leaves it out.
 _COUNTS_SQL: Final = (
     "SELECT 'calls' AS kind, 'today' AS key, count(*) AS n FROM calls "
     f"  WHERE started_at IS NOT NULL AND {IST_DAY_SQL} = {IST_TODAY_SQL} "
@@ -177,7 +180,7 @@ _COUNTS_SQL: Final = (
     "  WHERE deleted_at IS NULL AND status = ANY(:waiting) GROUP BY status "
     "UNION ALL "
     "SELECT 'campaigns', status, count(*) FROM campaigns "
-    "  WHERE status = ANY(:campaign_statuses) GROUP BY status "
+    "  WHERE archived_at IS NULL AND status = ANY(:campaign_statuses) GROUP BY status "
     "UNION ALL "
     "SELECT 'agents', status, count(*) FROM agents "
     "  WHERE deleted_at IS NULL AND status = ANY(:agent_statuses) GROUP BY status"

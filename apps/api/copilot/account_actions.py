@@ -43,7 +43,7 @@ owner, and creating a webhook endpoint.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date, time
+from datetime import time
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID, uuid4
@@ -68,6 +68,7 @@ from apps.api.copilot.actions import (
     account_code,
     action_schema,
     agent_name,
+    on_card,
     parse_args,
 )
 from apps.api.copilot.actions import (
@@ -1571,7 +1572,6 @@ async def _plan_calling_rules(
             "hours_start": proposed.hours_start.strftime("%H:%M"),
             "hours_end": proposed.hours_end.strftime("%H:%M"),
             "days": list(proposed.days),
-            "holidays": [day.isoformat() for day in proposed.holidays],
             "after_hours": proposed.after_hours,
             "detect_machines": proposed.detect_machines,
         },
@@ -1581,14 +1581,16 @@ async def _plan_calling_rules(
 async def _execute_calling_rules(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`lead_policy.save_and_apply` — `PUT /v1/lead-calling`'s call."""
+    """`lead_policy.save_and_apply` — `PUT /v1/lead-calling`'s call. Everything the card showed
+    is written as shown; the holidays, which this action never changes, stay as they are now."""
     from apps.api.ingest import lead_policy
 
+    held = await lead_policy.load_plan(session)
     plan = lead_policy.LeadCallPlan(
         hours_start=time.fromisoformat(str(args["hours_start"])),
         hours_end=time.fromisoformat(str(args["hours_end"])),
         days=tuple(str(day) for day in args["days"]),
-        holidays=tuple(date.fromisoformat(str(day)) for day in args["holidays"]),
+        holidays=held.holidays,
         after_hours=str(args["after_hours"]),
         detect_machines=bool(args["detect_machines"]),
     )
@@ -1670,7 +1672,8 @@ async def _plan_held(session: AsyncSession, actor: ToolActor, args: Mapping[str,
     rows = (
         await session.execute(
             text(
-                "SELECT h.id, a.name FROM lead_call_holds h JOIN leads l ON l.id = h.lead_id "
+                "SELECT h.id, a.name, l.name, l.phone_e164 FROM lead_call_holds h "
+                "JOIN leads l ON l.id = h.lead_id "
                 "LEFT JOIN agents a ON a.id = h.agent_id "
                 "WHERE (h.id = :hid OR h.lead_id = :hid) AND h.status = 'held' "
                 "AND l.deleted_at IS NULL ORDER BY h.id = :hid DESC LIMIT 2"
@@ -1708,7 +1711,7 @@ async def _plan_held(session: AsyncSession, actor: ToolActor, args: Mapping[str,
             if call
             else "This lead leaves the waiting list and is not called; the lead is kept."
         ),
-        current="waiting",
+        current=f"{on_card(rows[0][2], str(rows[0][3]))}, waiting",
         proposed="to be called" if call else "not called",
         cost="Calls are billed per minute at your plan's rate." if call else None,
         reversal="A call cannot be taken back once it has started ringing."
