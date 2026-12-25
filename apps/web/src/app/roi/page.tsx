@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Details, type Detail } from "@/components/marketing/details";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { TRAY } from "@/components/marketing/home/frame";
+import { LightTray } from "@/components/marketing/lightStage";
 import { ClosingCta, INLINE_LINK, LONE_LINK, MarketingPage } from "@/components/marketing/pageShell";
 import { RoiConsoleMock } from "@/components/marketing/roi/consoleMockups";
 import { RoiCalculator } from "@/components/marketing/roiCalculator";
@@ -112,9 +112,9 @@ export default async function RoiPage() {
           title="Track the real cost"
           lede="Your dashboard counts every billed minute, beside the leads from those calls."
         >
-          <div className={`${TRAY} ${HOME.contentGap} p-3 sm:p-8`}>
+          <LightTray light="evening" className={`${HOME.contentGap} p-3 sm:p-8`}>
             <RoiConsoleMock voiceLabel={offeredVoice} />
-          </div>
+          </LightTray>
         </Band>
       </Chapter>
 

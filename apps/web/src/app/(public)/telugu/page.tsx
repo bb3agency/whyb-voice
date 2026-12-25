@@ -6,7 +6,7 @@ import { NextReads, TeluguBand, WorkedMonthBand, type TeluguCopy } from "@/compo
 import { CALL_RULES } from "@/components/marketing/estate/callRules";
 import { ExampleCall } from "@/components/marketing/estate/contentPage";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { TRAY } from "@/components/marketing/home/frame";
+import { LightTray } from "@/components/marketing/lightStage";
 import { CALL_TURNS } from "@/components/marketing/home/mockups/callCards";
 import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
 import { LanguageScene } from "@/components/marketing/scenes/referenceScenes";
@@ -144,6 +144,7 @@ export default async function TeluguPage() {
         title={HUB.heading}
         lede="It switches to Hindi or English when the caller does."
         scene={<TalkScene />}
+        light="festival"
       />
 
       <Chapter>
@@ -153,9 +154,9 @@ export default async function TeluguPage() {
           lede="It changes when the caller asks, or speaks two full sentences in another language."
         >
           <div className={`${HOME.contentGap} grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
-            <div className={`${TRAY} flex justify-center px-4 pt-8 pb-14 lg:order-last`}>
+            <LightTray light="evening" className="flex justify-center px-4 pt-8 pb-14 lg:order-last">
               <LanguageScene lines={CHANGING_PICTURE} />
-            </div>
+            </LightTray>
             <Details items={ROWS} />
           </div>
         </Band>

@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Details, type Detail } from "@/components/marketing/details";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { TRAY } from "@/components/marketing/home/frame";
+import { LightTray } from "@/components/marketing/lightStage";
 import { MockStage } from "@/components/marketing/home/mockups/stage";
 import { ClosingCta, INLINE_LINK, MarketingPage, PILL_LINK } from "@/components/marketing/pageShell";
 import { PrivateScene, RulesScene } from "@/components/marketing/scenes/scenes";
@@ -164,19 +164,20 @@ export default function SecurityPage() {
         title="How we protect your data"
         lede="Phone numbers are hidden in transcripts. You choose who on your team sees the rest."
         scene={<PrivateScene />}
+        light="sea"
       />
 
       <Chapter>
         <Band id="access" title="Who can see what">
           <div className={BESIDE}>
-            <div className={`${TRAY} flex justify-center p-4 sm:p-8 lg:order-last`}>
+            <LightTray light="evening" className="flex justify-center p-4 sm:p-8 lg:order-last">
               <MockStage
                 label="Illustration of the team screen: one owner and two staff, with what each role may do."
                 className="w-full max-w-md"
               >
                 <RolesMock />
               </MockStage>
-            </div>
+            </LightTray>
             <Details items={ACCESS} />
           </div>
         </Band>
@@ -185,9 +186,9 @@ export default function SecurityPage() {
       <Chapter>
         <Band id="every-dial" title="Rules on every call">
           <div className={BESIDE}>
-            <div className={`${TRAY} flex justify-center px-4 pt-8 pb-14`}>
+            <LightTray light="garden" className="flex justify-center px-4 pt-8 pb-14">
               <RulesScene />
-            </div>
+            </LightTray>
             <Details items={EVERY_DIAL} />
           </div>
         </Band>

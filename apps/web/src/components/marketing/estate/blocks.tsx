@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { KeptWords } from "@/components/marketing/keptWords";
 import { Details } from "@/components/marketing/details";
-import { TRAY } from "@/components/marketing/home/frame";
+import { LightTray } from "@/components/marketing/lightStage";
 import { INLINE_LINK, PILL_LINK } from "@/components/marketing/pageShell";
 import { RulesScene } from "@/components/marketing/scenes/scenes";
 import { tierLabel, headlineVoice, type PublicRateCard } from "@/lib/api/rateCard";
@@ -86,9 +86,9 @@ export function DialRulesBand({ id = "rules" }: { id?: string }) {
     <Chapter>
       <Band id={id} title="Rules on every call">
         <div className={`${HOME.contentGap} grid gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
-          <div className={`${TRAY} flex justify-center px-4 pt-8 pb-14 lg:order-last`}>
+          <LightTray light="green" part={2} className="flex justify-center px-4 pt-8 pb-14 lg:order-last">
             <RulesScene />
-          </div>
+          </LightTray>
           <Details
             items={COMPLIANCE_INVARIANTS.map(({ title, body }) => {
               const source = lookup(RULE_SOURCES, title);

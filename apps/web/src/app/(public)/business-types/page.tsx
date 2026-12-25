@@ -78,6 +78,7 @@ export default async function BusinessTypesPage() {
         title={HUB.heading}
         lede="It sets the first questions your agent asks."
         scene={<ChooseTypeScene />}
+        light="garden"
       />
 
       <Chapter>

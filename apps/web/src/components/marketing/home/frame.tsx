@@ -38,7 +38,7 @@ export const THUMB_WIDTH = "max-lg:w-[min(20rem,84vw)]";
 
 /** Our light behind a card's picture, still, a different part of it on each card. */
 const PARTS = ["0% 30%", "55% 100%", "100% 45%", "30% 0%", "100% 100%", "10% 80%", "70% 20%"] as const;
-export const lightTray = (light: LightName, part = 0) => lightGround(light, PARTS[part % PARTS.length], "160% auto");
+export const lightTray = (light: LightName, part = 0, size = "160% auto") => lightGround(light, PARTS[part % PARTS.length], size);
 
 /** A section: its lines and its name. `id` is on the `<section>` so a link lands on the title. */
 export function Section({

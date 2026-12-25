@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
+import { lightStill } from "@/lib/light/palettes";
 import { HeroWave } from "@/components/marketing/home/mockups/heroWave";
 
 /** The beats a part can enter on, spelled out because Tailwind and the stylesheet read literals. */
@@ -11,11 +12,14 @@ export function enters(beat: Beat, how: "sc-in" | "sc-pop" | "sc-draw" = "sc-in"
   return beat === 0 ? "" : `${how} sc-${beat}`;
 }
 
-/** The agent: our logo's bubble with its voice. */
+/** The agent: our logo's bubble with its voice, in the light its picture stands on (`lightStage.tsx`). */
 export function VoiceBubble({ className = "size-14" }: { className?: string }) {
   return (
     <span className={`relative block shrink-0 overflow-hidden rounded-[34%] rounded-br-none ${className}`}>
-      <img src="/brand/home/voice-small.webp" alt="" width={400} height={400} className="mk-drift absolute -inset-1/4 size-[150%] max-w-none" />
+      <span
+        className="mk-drift absolute -inset-1/4 bg-cover bg-center"
+        style={{ backgroundImage: `var(--bubble, url(${lightStill("green")}))` }}
+      />
       <HeroWave className="absolute inset-0 m-auto w-[56%] fill-white" />
     </span>
   );
@@ -69,8 +73,8 @@ export function Step({
 export function Then({ beat, words }: { beat: Beat; words?: string }) {
   return (
     <span className="flex h-9 items-center gap-3 pl-8">
-      <span className={`h-full w-px bg-ink/25 ${enters(beat, "sc-draw")}`} />
-      {words ? <span className={`text-sm text-ink-muted ${enters(beat)}`}>{words}</span> : null}
+      <span className={`h-full w-px bg-ink/40 ${enters(beat, "sc-draw")}`} />
+      {words ? <span className={`rounded-full bg-surface px-3 py-1 text-sm text-ink-muted ${enters(beat)}`}>{words}</span> : null}
     </span>
   );
 }

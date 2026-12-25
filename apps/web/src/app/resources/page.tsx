@@ -278,6 +278,7 @@ export default async function ResourcesPage() {
         title={HUB.heading}
         lede="Start here, or look up a word."
         scene={<WordsScene />}
+        light="sea"
       />
 
       <Chapter>

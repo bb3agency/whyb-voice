@@ -4,6 +4,7 @@ import { Chapter } from "@/components/marketing/home/band";
 import { TITLE } from "@/components/marketing/home/frame";
 import { KeptList, WorkedMonthBand, type Kept } from "@/components/marketing/estate/blocks";
 import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
+import { AnswerScene } from "@/components/marketing/scenes/scenes";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { fetchPublicRateCard } from "@/lib/api/rateCard";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
@@ -151,6 +152,8 @@ export default async function AtAGlancePage() {
       <PageHero
         title="WHYB Voice at a glance"
         lede="Everything here works today."
+        scene={<AnswerScene />}
+        light="sunrise"
       />
       <Chapter>
         <div className={`grid grid-cols-1 gap-x-10 gap-y-12 py-12 sm:py-16 lg:grid-cols-2 lg:gap-y-16 lg:py-20 print:grid-cols-2 print:gap-x-8 print:gap-y-5 print:py-5 ${SHEET}`}>
