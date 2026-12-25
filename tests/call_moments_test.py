@@ -599,7 +599,8 @@ def test_every_statement_that_empties_an_extraction_also_clears_its_markers() ->
         "added, and it needs the same audit this test performs"
     )
     for statement in statements:
-        flat = " ".join(statement.split()).replace('" "', "")
+        # An f-string writes `{}` as `{{}}`.
+        flat = " ".join(statement.split()).replace('" "', "").replace("{{}}", "{}")
         assert "data = '{}'::jsonb" in flat, flat
         assert "moments = NULL" in flat, (
             f"an erasure empties the extraction and leaves its key moments behind: {flat}"
