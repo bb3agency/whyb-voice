@@ -1069,7 +1069,11 @@ async def test_business_profile_sections_go_through_the_profile_service() -> Non
             "booking_rules": "Bookings a day ahead.",
         },
     )
-    assert proposal.proposed == "booking_rules set; services 1 item(s)"
+    # The words every agent will say, not how many there are.
+    assert proposal.proposed == (
+        "Booking rules: Bookings a day ahead.\nServices:\n- Cleaning, ₹1500"
+    )
+    assert proposal.current == "Booking rules: none\nServices:\n- none"
     await _confirm(tenant_id, _user_of(token), proposal.token)
     row = await _one(tenant_id, "SELECT services, booking_rules FROM business_profiles")
     assert row[0][0]["name"] == "Cleaning" and row[1] == "Bookings a day ahead."
@@ -1083,6 +1087,15 @@ async def test_business_profile_sections_go_through_the_profile_service() -> Non
     }
     replacing = await _propose(tenant_id, token, "business_profile_set", only_repairs)
     assert "This takes out: Cleaning." in replacing.summary
+    # A price changed inside a list of the same length is on the card, old and new.
+    dearer = await _propose(
+        tenant_id,
+        token,
+        "business_profile_set",
+        {**empty, "services": [{"name": "Cleaning", "price_inr": "15000", "notes": None}]},
+    )
+    assert dearer.current == "Services:\n- Cleaning, ₹1500"
+    assert dearer.proposed == "Services:\n- Cleaning, ₹15000"
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
@@ -1095,6 +1108,47 @@ async def test_business_profile_sections_go_through_the_profile_service() -> Non
     assert outdated.value.code == "copilot_change_outdated"
     kept = await _one(tenant_id, "SELECT services FROM business_profiles")
     assert [entry["name"] for entry in kept[0]] == ["Cleaning", "Polishing"]
+
+
+async def test_a_profile_change_waits_for_a_save_still_being_written() -> None:
+    """A save holds the account's knowledge lock while it brings every agent up to date.
+    FAILS IF: Pip's confirm reads the profile before that save commits, so what the save
+    added is written over by a list that never held it."""
+    import asyncio
+
+    from apps.api.tenancy.profile_service import ProfilePatch, save_profile
+
+    tenant_id, _slug, token = await _make_tenant()
+    services = {
+        "branches": None,
+        "services": [{"name": "Repairs", "price_inr": None, "notes": None}],
+        "faqs": None,
+        "staff": None,
+        "booking_rules": None,
+        "languages": None,
+    }
+    question = {"faqs": [{"question": "Is there parking?", "answer": "Yes, it is free."}]}
+    replacing = await _propose(tenant_id, token, "business_profile_set", services)
+    adding = await _propose(tenant_id, token, "business_faqs_add", question)
+    screen = ProfilePatch.model_validate(
+        {
+            "services": [{"name": "Polishing"}],
+            "faqs": [{"question": "Do you deliver?", "answer": "Yes, in the city."}],
+        }
+    )
+    async with tenant_session(tenant_id) as session:
+        await save_profile(session, tenant_id=tenant_id, patch=screen, user_id=None)
+        clicks = [
+            asyncio.create_task(_confirm(tenant_id, _user_of(token), card.token))
+            for card in (replacing, adding)
+        ]
+        await asyncio.sleep(1)
+    outdated, added = await asyncio.gather(*clicks, return_exceptions=True)
+    assert isinstance(outdated, ProblemError) and outdated.code == "copilot_change_outdated"
+    assert not isinstance(added, BaseException) and added.applied
+    row = await _one(tenant_id, "SELECT services, faqs FROM business_profiles")
+    assert [entry["name"] for entry in row[0]] == ["Polishing"]
+    assert [entry["question"] for entry in row[1]] == ["Do you deliver?", "Is there parking?"]
 
 
 async def test_what_pip_does_to_a_call_back_shows_on_the_call_it_was_booked_on() -> None:

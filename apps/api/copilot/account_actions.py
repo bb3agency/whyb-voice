@@ -43,7 +43,7 @@ owner, and creating a webhook endpoint.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date, time
+from datetime import time
 from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID, uuid4
@@ -1572,7 +1572,6 @@ async def _plan_calling_rules(
             "hours_start": proposed.hours_start.strftime("%H:%M"),
             "hours_end": proposed.hours_end.strftime("%H:%M"),
             "days": list(proposed.days),
-            "holidays": [day.isoformat() for day in proposed.holidays],
             "after_hours": proposed.after_hours,
             "detect_machines": proposed.detect_machines,
         },
@@ -1582,14 +1581,16 @@ async def _plan_calling_rules(
 async def _execute_calling_rules(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`lead_policy.save_and_apply` — `PUT /v1/lead-calling`'s call."""
+    """`lead_policy.save_and_apply` — `PUT /v1/lead-calling`'s call. Everything the card showed
+    is written as shown; the holidays, which this action never changes, stay as they are now."""
     from apps.api.ingest import lead_policy
 
+    held = await lead_policy.load_plan(session)
     plan = lead_policy.LeadCallPlan(
         hours_start=time.fromisoformat(str(args["hours_start"])),
         hours_end=time.fromisoformat(str(args["hours_end"])),
         days=tuple(str(day) for day in args["days"]),
-        holidays=tuple(date.fromisoformat(str(day)) for day in args["holidays"]),
+        holidays=held.holidays,
         after_hours=str(args["after_hours"]),
         detect_machines=bool(args["detect_machines"]),
     )

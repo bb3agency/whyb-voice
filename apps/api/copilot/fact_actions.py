@@ -129,10 +129,14 @@ async def _plan_add(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
 async def _execute_add(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
+    from apps.api.kb.service import lock_tenant_knowledge
     from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 
+    # The lock `save_profile` takes, before the read: the section is replaced whole, so an
+    # answer another save is still writing would be left out of the new list.
+    await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     # Checked again against the profile as it is now: another save may have landed since
-    # the card was drawn, and the section is replaced whole.
+    # the card was drawn.
     adding = await _checked(session, actor, args)
     current = (await load_profile(session, tenant_id=actor.tenant_id)).faqs
     _steps, updated = await save_profile(

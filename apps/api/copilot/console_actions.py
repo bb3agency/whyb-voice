@@ -2694,14 +2694,13 @@ async def _capture_hours(
 
 async def _invert_hours(session: AsyncSession, actor: ToolActor, record: UndoRecord) -> str:
     """The earlier hours, through `save_profile` again, while the hours are still the ones
-    this change set (the profile row is locked first)."""
+    this change set (read under the lock every profile save takes; the profile row first would
+    close a cycle with a save that holds the lock and waits for the row)."""
+    from apps.api.kb.service import lock_tenant_knowledge
     from apps.api.tenancy.business_profile import hours_line, load_profile
     from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 
-    await session.execute(
-        text("SELECT 1 FROM business_profiles WHERE tenant_id = :t FOR UPDATE"),
-        {"t": actor.tenant_id},
-    )
+    await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     profile = await load_profile(session, tenant_id=actor.tenant_id)
     if dict(profile.hours) != record.result_state.get("hours"):
         raise UndoRefusedError("the hours have been changed since, so they were left as they are")
@@ -2796,6 +2795,52 @@ _ENTRY_NAME: Final[dict[str, str]] = {
 }
 
 
+#: Each section as the card names it.
+_SECTION_WORDS: Final[dict[str, str]] = {
+    "branches": "branches",
+    "services": "services",
+    "faqs": "common questions",
+    "staff": "staff",
+    "booking_rules": "booking rules",
+    "facts": "facts",
+    "languages": "languages",
+}
+
+
+def _entry_words(section: str, entry: Any) -> str:
+    if section == "branches":
+        said = f"{entry.label}: {entry.address}"
+    elif section == "services":
+        price = f"₹{entry.price_inr}" if entry.price_inr else "no price"
+        said = ", ".join(part for part in (entry.name, price, entry.notes) if part)
+    elif section == "faqs":
+        said = f"{entry.question} — {entry.answer}"
+    elif section == "staff":
+        spoken = f"said “{entry.pronunciation}”" if entry.pronunciation else None
+        said = ", ".join(part for part in (entry.name, entry.role, spoken) if part)
+    else:
+        said = f"{entry.label}: {entry.value}"
+    return strip_invisible(said)
+
+
+def _section_card(section: str, shown: Any, beside: Any) -> str:
+    """One side of a replaced section on the card: the entries that differ from the other side
+    in full, because every agent will say them, and how many are the same on both."""
+    name = _SECTION_WORDS[section]
+    title = name[:1].upper() + name[1:]
+    if section not in _ENTRY_NAME:
+        held = shown if isinstance(shown, str) else ", ".join(shown or ())
+        return f"{title}: {strip_invisible(held).strip() or 'none'}"
+    others = {_entry_words(section, entry) for entry in beside or ()}
+    said = [_entry_words(section, entry) for entry in shown or ()]
+    differ = [entry for entry in said if entry not in others]
+    same = len(said) - len(differ)
+    lines = [f"- {entry}" for entry in differ]
+    if same:
+        lines.append(f"- {same} that {'stays' if same == 1 else 'stay'} the same")
+    return f"{title}:\n" + ("\n".join(lines) or "- none")
+
+
 def _profile_digest(profile: Any, sections: Iterable[str]) -> str:
     """What the named sections held, so a replacement never lands on a list that has moved."""
     held = {
@@ -2858,15 +2903,13 @@ async def _plan_business_profile(
             + " (prices are digits only, like 1500 or 1500.50)"
         ) from exc
     profile = await load_profile(session, tenant_id=actor.tenant_id)
-
-    def _size(section: str, value: Any) -> str:
-        if section == "booking_rules":
-            return "set" if value else "empty"
-        return f"{len(value or [])} item(s)"
-
     names = sorted(sent)
-    current = "; ".join(f"{name} {_size(name, getattr(profile, name))}" for name in names)
-    proposed = "; ".join(f"{name} {_size(name, getattr(patch, name))}" for name in names)
+    current = "\n".join(
+        _section_card(name, getattr(profile, name), getattr(patch, name)) for name in names
+    )
+    proposed = "\n".join(
+        _section_card(name, getattr(patch, name), getattr(profile, name)) for name in names
+    )
     gone = _taken_out(profile, patch, names)
     dropped = ""
     if gone:
@@ -2876,7 +2919,9 @@ async def _plan_business_profile(
         object_id=str(actor.tenant_id),
         title="Change your business profile",
         summary=(
-            "Replace " + ", ".join(names) + " in your business profile. Every agent answers "
+            "Replace the "
+            + ", ".join(_SECTION_WORDS[name] for name in names)
+            + " in your business profile. Every agent answers "
             "from it, and live agents are updated straight away." + dropped
         ),
         current=current,
@@ -2896,10 +2941,13 @@ async def _execute_business_profile(
     """`profile_service.save_profile` — `PATCH /v1/business-profile`'s call (D-695). It
     takes the knowledge lock and brings every agent's facts up to date itself; nothing here
     writes an agent's facts directly."""
+    from apps.api.kb.service import lock_tenant_knowledge
     from apps.api.tenancy.business_profile import load_profile
     from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 
     sections = {key: value for key, value in args.items() if key != "was"}
+    # Before the comparison, so a save still being written is waited for, not overwritten.
+    await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     now = await load_profile(session, tenant_id=actor.tenant_id)
     if args.get("was") != _profile_digest(now, sections):
         raise WriteRefusedError(

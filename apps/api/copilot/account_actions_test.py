@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import uuid
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -534,6 +536,16 @@ async def test_the_calling_rules_merge_with_the_plan_and_held_leads_are_decided(
     assert planned.args["hours_start"] == "10:00"
     assert planned.args["hours_end"] == "21:00"
     proposal = await _propose(tenant_id, token, "lead_calling_rules", rules)
+    # A holiday somebody adds while the card is open is not on the card, so it is kept.
+    holiday = datetime.now(UTC).date() + timedelta(days=30)
+    async with tenant_session(tenant_id) as session:
+        held = await lead_policy.load_plan(session)
+        await lead_policy.save_plan(
+            session,
+            tenant_id=tenant_id,
+            plan=replace(held, holidays=(holiday,)),
+            user_id=_user_of(token),
+        )
     await _confirm(tenant_id, _user_of(token), proposal.token)
     async with tenant_session(tenant_id) as session:
         plan = await lead_policy.load_plan(session)
@@ -546,6 +558,7 @@ async def test_the_calling_rules_merge_with_the_plan_and_held_leads_are_decided(
             source="website_form",
         )
     assert (plan.hours_start.hour, plan.after_hours) == (10, "hold")
+    assert plan.holidays == (holiday,)
     status = await _read("integrations_status", tenant_id)
     assert f"[hold_id {hold_id}]" in status
     await _do(tenant_id, token, "held_lead_decide", {"hold_id": str(hold_id), "decision": "drop"})
