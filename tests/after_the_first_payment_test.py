@@ -382,3 +382,18 @@ def test_a_payment_after_going_live_leads_to_billing() -> None:
         "payment_received", amount_inr="500", reason=None, business="Acme", slug="acme"
     )
     assert "/c/acme/billing" in email.text and "Next:" not in email.text
+
+
+async def test_a_payment_smaller_than_what_is_owed_does_not_sound_like_calls_are_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id = await _tenant()
+    await _paid(tenant_id, "500")
+    await _spent(tenant_id, "1500")
+    await _paid(tenant_id, "600")
+    async with tenant_session(tenant_id) as session:
+        await auto_recharge.owe_payment_received_notice(
+            session, tenant_id=tenant_id, amount_inr=Decimal("600")
+        )
+    body = await _read(monkeypatch, tenant_id, "payment_received")
+    assert "your calls stay stopped until you add more credit" in body

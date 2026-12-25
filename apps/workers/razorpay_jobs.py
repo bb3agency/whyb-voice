@@ -442,7 +442,13 @@ def compose(
             f"We added {amount} to your calling credit.",
             "The receipt is on your billing page.",
         ]
-        if going_live:
+        if out_of_credit:
+            lines.append(
+                "That went to what was already owed, so your calls stay stopped until you add more "
+                "credit."
+            )
+            cta = "Add credit"
+        elif going_live:
             lines.append(
                 "Next: verify your business, get your phone number and switch your agent on."
             )
