@@ -128,6 +128,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "If calls need it, every client: no call is placed, and callers get the business's own "
         "phone where one is set. Calls start again by themselves once it is paid.",
     ),
+    "callers_not_heard": _s(
+        "Callers speak and our agents hear nothing",
+        "Every client on our own call service: the agent asks if they are there, and the call "
+        "ends.",
+    ),
     "voice_call_broke": _s(
         "Our own call service could not run a call",
         "The caller heard silence, then their business's phone or a sorry line. If every call "
