@@ -759,6 +759,12 @@ _REPORTED_TIER: Final[dict[str, ServiceTier]] = {
 }
 
 
+def ended_by_itself(finish_reason: str | None) -> bool:
+    """Did the model finish? A token limit, a content filter and a copied-text block all end the
+    answer where it stands. None is a provider that did not say."""
+    return finish_reason is None or finish_reason.lower() == "stop"
+
+
 def _served_tier(body: Mapping[str, Any], asked: ServiceTier) -> ServiceTier:
     """The tier the response reports, else the one asked for.
 
@@ -995,6 +1001,7 @@ __all__ = [
     "TokenUsage",
     "ToolCall",
     "complete",
+    "ended_by_itself",
     "pooled_client",
     "provider_of",
     "refused_this_input",

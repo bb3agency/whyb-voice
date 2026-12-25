@@ -417,12 +417,13 @@ class _Model:
         #: Answers given in turn before `content`, for a first answer that fails its check.
         self.first: list[str] = []
         self.prompts: list[str] = []
+        self.finish = "stop"
 
     async def complete(self, leg: Any, messages: Any, **kwargs: Any) -> chat.ChatOutcome:
         self.prompts.append("\n".join(str(m.get("content", "")) for m in messages))
         return chat.ChatOutcome(
             content=self.first.pop(0) if self.first else self.content,
-            finish_reason="stop",
+            finish_reason=self.finish,
             usage=chat.TokenUsage(prompt_tokens=300, output_tokens=60),
         )
 
@@ -515,6 +516,19 @@ async def test_a_paragraph_with_a_number_not_in_the_figures_gets_one_repair(
     assert "60" in model.prompts[1] and "not in the facts" in model.prompts[1]
     assert (await _stored(tenant_id)).summary == FAITHFUL
     assert await _metered(tenant_id) == 2
+
+
+async def test_a_paragraph_cut_off_before_its_end_is_not_kept(model: _Model) -> None:
+    """It names every figure asked for, so nothing else sees that its last words are missing."""
+    tenant_id, agent_id = await _tenant()
+    moment = await _last_week_calls(tenant_id, agent_id)
+    model.finish = "length"
+    leg = background_leg(("res", "key", "dep"), call="weekly_summary")
+    assert leg is not None
+
+    assert await worker.summarise_tenant(tenant_id, leg=leg, moment=moment) == "composed"
+    assert "stopped before its end" in model.prompts[1]
+    assert (await _stored(tenant_id)).summary != FAITHFUL
 
 
 async def test_a_paragraph_still_wrong_after_its_repair_is_replaced_by_our_own(

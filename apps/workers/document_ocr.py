@@ -692,19 +692,13 @@ def _split_answer(
     out: list[PictureText] = []
     for number, image in enumerate(batch, start=1):
         if number not in sections:
-            missing = "not_answered" if ended_by_itself(finish_reason) else "truncated"
+            missing = "not_answered" if chat.ended_by_itself(finish_reason) else "truncated"
             out.append(PictureText(image.position, "", missing))
             continue
-        cut = number == last and not ended_by_itself(finish_reason)
+        cut = number == last and not chat.ended_by_itself(finish_reason)
         reason = _legibility_reason(sections[number], finish_reason=finish_reason if cut else None)
         out.append(PictureText(image.position, "" if reason else sections[number], reason))
     return out
-
-
-def ended_by_itself(finish_reason: str | None) -> bool:
-    """Did the model finish? A token limit, a content filter and a copied-text block all end the
-    answer where it stands. None is a provider that did not say."""
-    return finish_reason is None or finish_reason.lower() == "stop"
 
 
 def _legibility_reason(text: str, *, finish_reason: str | None) -> str | None:
@@ -719,7 +713,7 @@ def _legibility_reason(text: str, *, finish_reason: str | None) -> str | None:
 
     THE FOUR, and the failure each is the only defence against:
 
-    1. **Truncated** (not `ended_by_itself`). The dangerous one, and the reason it is first: a
+    1. **Truncated** (not `chat.ended_by_itself`). The dangerous one, and the reason it is first: a
        transcription cut off, at the token ceiling or by a filter, is a document silently missing
        its second half, and it looks completely normal — fluent text, no error, no gap.
        Half a price list is worse than none, because the agent answers confidently about
@@ -733,7 +727,7 @@ def _legibility_reason(text: str, *, finish_reason: str | None) -> str | None:
        knowledge gate three steps later (`kb/service._FORBIDDEN_CODEPOINTS`), so catching
        them here turns an unexplainable late refusal into "we could not read that photo".
     """
-    if not ended_by_itself(finish_reason):
+    if not chat.ended_by_itself(finish_reason):
         return "truncated"
     if not text or text.strip().upper() == NO_TEXT_SENTINEL:
         return "no_text"
