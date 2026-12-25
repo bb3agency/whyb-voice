@@ -253,7 +253,7 @@ export function listBlockerNote(
     return LIST_PROVENANCE_COPY.consent_source_refused;
   const count = campaign.launch_blockers ?? 0;
   if (count > 0)
-    return { badge: count === 1 ? "Cannot launch yet: 1 thing to fix" : `Cannot launch yet: ${count} things to fix`, tone: "warn" };
+    return { badge: `${count} to fix`, tone: "warn" };
   return lookup(LIST_PROVENANCE_COPY, campaign.consent_provenance_blocker ?? null);
 }
 

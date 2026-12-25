@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Pencil } from "lucide-react";
 
 import { TEXT_ACTION } from "@/components/console/section";
-import { FIELD, ProblemNotice, formatCount, formatPhone } from "@/components/ui";
+import { FIELD, ProblemNotice, formatCount, formatIST, formatPhone } from "@/components/ui";
 import { useMyCallLines, type MyCallLines } from "@/lib/api/callLines";
 import { useUpdateCampaign, type CampaignProgress } from "@/lib/api/campaigns";
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -55,6 +55,7 @@ export function CampaignSettings({
           <Fact label="Goal" value={progress.goal ?? "Not said"} />
           <Fact label="Kind of call" value={callKindWord(progress.classification)} />
           <Fact label="Agent" value={progress.agent_name} />
+          {progress.launched_at ? <Fact label="Started" value={formatIST(progress.launched_at)} /> : null}
         </Group>
         <Group title="Dialling" beside={layout === "wide"}>
           <Fact

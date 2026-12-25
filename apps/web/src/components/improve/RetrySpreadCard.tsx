@@ -44,7 +44,7 @@ export function RetrySpreadCard({
     >
       {retries < 1 ? (
         <p className="text-meta text-ink-muted">
-          This campaign tries each person once. Add tries in How it calls.
+          This campaign tries each person once. Add tries in Settings.
         </p>
       ) : (
         <p className="mb-2 text-meta text-ink">

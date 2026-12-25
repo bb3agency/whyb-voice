@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -13,7 +14,7 @@ import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { Tabs, type TabItem } from "@/components/interior/tabs";
-import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton, formatCount, formatIST, formatPhone } from "@/components/ui";
+import { NoticeBox, ProblemNotice, RestrictionNote, Skeleton, formatCount, formatIST } from "@/components/ui";
 import {
   useCampaignProgress,
   useCampaignResults,
@@ -59,7 +60,9 @@ import {
   type CampaignTab,
 } from "./campaignSections";
 import { AfterCutShort } from "./CutShortPeople";
+import { CampaignTop } from "./CampaignTop";
 import { FoldGroup, FoldSection } from "./FoldSection";
+import { settingsLine } from "./campaignSummary";
 import { JobAlerts } from "./JobAlerts";
 import { JobIntegrations } from "./JobIntegrations";
 import { FROM_LIST, jobBack } from "./jobBack";
@@ -80,7 +83,8 @@ import { CampaignStatusPill } from "./campaignStatus";
  */
 const panelLoading = () => <Skeleton rows={4} />;
 const CampaignRun = dynamic(() => import("./CampaignRun").then((m) => m.CampaignRun), { loading: panelLoading });
-const CampaignTimeline = dynamic(() => import("./CampaignTimeline").then((m) => m.CampaignTimeline), {
+const RunSteps = dynamic(() => import("./CampaignRun").then((m) => m.RunSteps));
+const CampaignDays = dynamic(() => import("./CampaignTimeline").then((m) => m.CampaignDays), {
   loading: panelLoading,
 });
 const CampaignCalls = dynamic(() => import("./CampaignCalls").then((m) => m.CampaignCalls), { loading: panelLoading });
@@ -102,13 +106,13 @@ function tabLabel(tab: CampaignTab, checksLeft: number | null, questions: number
     case "settings":
       return "Settings";
     case "checks":
-      return checksLeft ? `Checks (${formatCount(checksLeft)} left)` : "Checks";
+      return checksLeft ? `Checks ${formatCount(checksLeft)}` : "Checks";
     case "progress":
       return "Progress";
     case "calls":
       return "Calls";
     case "improve":
-      return questions ? `Improve (${formatCount(questions)})` : "Improve";
+      return questions ? `Improve ${formatCount(questions)}` : "Improve";
   }
 }
 
@@ -147,6 +151,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     successDescription: (_out, action) => (action === "pause" ? "Start it again whenever you like." : undefined),
   });
   // Start's dialog and the button in Checks share one launch; its state shows where it was pressed.
+  const [renaming, setRenaming] = useState(0);
   const [launchedFrom, setLaunchedFrom] = useState<"checks" | "dialog">("dialog");
   // The armed schedule shows in its own card, so its arrival is said.
   const scheduleFeedback = useActionFeedback(schedule, {
@@ -328,7 +333,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       onAddPeople={() => selectAndMark("people", peopleSectionId(campaignId))}
     />
   );
-  const startButton = (showLeft: boolean) => (
+  const startButton = () => (
     <StartCampaign
       campaignId={campaignId}
       status={status}
@@ -344,7 +349,6 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       resume={setStatusFeedback}
       canWrite={write.allowed}
       refusal={refusal}
-      showLeft={showLeft}
       quiet={data.archived_at != null}
     />
   );
@@ -355,8 +359,8 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
 
   const panels: Record<CampaignTab, () => ReactNode> = {
     script: () => (
-      <FoldGroup className="space-y-5">
-        <CampaignWorkspace campaignId={campaignId} canWrite={write.allowed} refusal={refusal} />
+      <FoldGroup rows>
+        <CampaignWorkspace campaignId={campaignId} canWrite={write.allowed} refusal={refusal} judgedBy={data.goal} />
         <AgentSection
           campaignId={campaignId}
           agentId={data.agent_id}
@@ -385,7 +389,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     // People to call: an Excel or CSV file, pasted rows, or one name and number at a time,
     // until it stops (founder, 16 Nov 2026: people may join mid-campaign).
     people: () => (
-      <FoldGroup className="space-y-5">
+      <FoldGroup rows>
         <DraftPeople
           stopped={stopped}
           live={live}
@@ -399,7 +403,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       </FoldGroup>
     ),
     settings: () => (
-      <FoldGroup className="space-y-5">
+      <FoldGroup rows>
         <ScheduleCards
           campaignId={campaignId}
           status={status}
@@ -446,47 +450,40 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       </FoldGroup>
     ),
     checks: () => (
-      <FoldGroup className="space-y-5">
+      <FoldGroup rows>
         {launchGate}
         <AnswersBeforeStart slug={slug} />
-        <div className="flex justify-end">{startButton(false)}</div>
       </FoldGroup>
     ),
     progress: () => (
-      <FoldGroup className="space-y-5">
+      <FoldGroup rows>
         <AfterCutShort slug={slug} campaignId={campaignId}>
-        <FoldSection title="Where it stands" tone="progress">
+          {/* How far it has got and what came of it stand open; what explains them is folded. */}
           <CampaignRun progress={data} campaignId={campaignId} />
-        </FoldSection>
-        <FoldSection title="Results" tone="results">
           <ResultFigures results={results} />
-          <div className="mt-6 space-y-8">
-            <CampaignResults
-              slug={slug}
-              campaignId={campaignId}
-              results={results}
-              action={
-                <AskAssistant
-                  label={`Ask ${ASSISTANT_NAME} about this campaign`}
-                  prompt={`Tell me about the campaign "${data.name}": why calls did not connect, what callers asked about, and who I should follow up.`}
-                />
-              }
-            />
-            <Section title="Day by day" headingLevel={3}>
-              <CampaignTimeline campaignId={campaignId} launchedAt={data.launched_at} />
-            </Section>
-          </div>
-        </FoldSection>
-        <FoldSection title="How it calls" tone="details">
-          <CampaignSettings slug={slug} campaignId={campaignId} progress={data} />
-        </FoldSection>
+          <CampaignResults
+            slug={slug}
+            campaignId={campaignId}
+            results={results}
+            steps={<RunSteps progress={data} />}
+            action={
+              <AskAssistant
+                label={`Ask ${ASSISTANT_NAME} about this campaign`}
+                prompt={`Tell me about the campaign "${data.name}": why calls did not connect, what callers asked about, and who I should follow up.`}
+              />
+            }
+          />
+          <CampaignDays campaignId={campaignId} launchedAt={data.launched_at} />
+          <FoldSection title="Settings" tone="settings" value={settingsLine(data)}>
+            <CampaignSettings slug={slug} campaignId={campaignId} progress={data} />
+          </FoldSection>
         </AfterCutShort>
       </FoldGroup>
     ),
     // The calls and their recordings; who was called, person by person, is on People.
     calls: () => (
-      <FoldGroup>
-        <FoldSection title="Calls" tone="people">
+      <FoldGroup rows>
+        <FoldSection title="Calls" tone="people" defaultOpen>
           {campaignRun(data).called === 0 ? (
             <p className="text-body text-ink-muted">No calls yet. They show here once it calls.</p>
           ) : (
@@ -530,6 +527,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
   return (
     <CampaignSectionsProvider campaignId={campaignId} launched={launched} selectTab={selectTab}>
       <PageStack>
+          <CampaignTop />
           <PageTop
             back={back}
             title={renamed ?? data.name}
@@ -537,13 +535,15 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
               <InlineEdit
                 value={renamed ?? data.name}
                 label="Campaign name"
-                textClassName="text-title sm:text-page"
+                textClassName="text-title sm:text-[1.75rem] sm:leading-9 font-medium"
                 maxLength={120}
                 wrap
                 validate={(next) => (next.length < 2 ? "Use at least 2 characters." : null)}
                 status={renameFeedback.status}
                 errorMessage={problemToast(rename.error, "Could not save that name").description}
                 disabled={!write.allowed}
+                quiet
+                begin={renaming}
                 onSave={(name) => renameFeedback.run({ name })}
               />
             }
@@ -560,17 +560,17 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             }
             summary={
               <>
-                <AgentName id={data.agent_id} name={data.agent_name} className="text-ink" /> calls from{" "}
-                {data.number_e164 ? formatPhone(data.number_e164) : "the agent's own number"}
-                {data.goal ? <span className="block [overflow-wrap:anywhere]">Goal: {data.goal}</span> : null}
+                <Link href={href(`/c/${slug}/agents/${data.agent_id}`)} className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <AgentName id={data.agent_id} name={data.agent_name} />
+                </Link>
               </>
             }
-            // Start (the one filled button) and Stop are in reach on every tab.
+            // The one thing to do now is a button, on every tab: Start, or Stop while it calls. The rest
+            // is in the menu beside it.
             actions={
               <>
-                {startButton(!launched)}
-                <CampaignHeaderActions {...actionProps} />
-                <CampaignHeaderActions {...actionProps} show="duplicate" />
+                {status === "running" ? null : startButton()}
+                <CampaignHeaderActions {...actionProps} onRename={() => setRenaming((n) => n + 1)} />
               </>
             }
           />
@@ -634,7 +634,9 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
               variant="pills"
               items={items}
               keepMounted={SET_UP_TABS}
-              panelClassName="pt-4"
+              panelClassName="pt-3.5"
+              // Open all stands at the end of the tabs, inside the open one (`FoldGroup rows`).
+              listClassName="sm:mr-32"
               renderPanel={(tab) => panels[tab as CampaignTab]()}
             />
           </div>

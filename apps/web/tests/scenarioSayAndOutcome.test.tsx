@@ -14,6 +14,7 @@ import {
   scriptVersionsFixture,
   settingsFixture,
   workspaceFixture,
+  openRows,
 } from "./campaignFixtures";
 import { noReply, renderClientPage, type ApiCall, type Routes } from "./harness";
 
@@ -62,8 +63,13 @@ const routes = (script: CallScript): Routes => ({
   [`PUT ${base}/script`]: workspaceFixture({ script }),
 });
 
-const render = (script: CallScript = SCRIPT) =>
-  renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(script));
+/** On the whole picture, where each reply shows its marks and each step its "Done when…". */
+const render = async (script: CallScript = SCRIPT) => {
+  const rendered = await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(script));
+  await openRows();
+  fireEvent.click(await screen.findByRole("button", { name: "Full screen" }));
+  return rendered;
+};
 
 const savedScript = (calls: ApiCall[]): CallScript => {
   const put = calls.filter((c) => c.method === "PUT" && c.path === `${base}/script`);

@@ -17408,6 +17408,18 @@
             ],
             "title": "Pause Reason"
           },
+          "scheduled_start_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Start At"
+          },
           "status": {
             "title": "Status",
             "type": "string"

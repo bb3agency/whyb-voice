@@ -17,10 +17,14 @@
  */
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Pencil, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
+import { RowMenu, type MenuItem } from "@/components/arc/menu";
+import { useToast } from "@/components/arc/toast";
+import { copyText } from "@/components/interior/copy-button";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ScriptDraftLive } from "@/components/scriptDraft/ScriptDraftLive";
 import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
@@ -45,6 +49,7 @@ import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVer
 import { useClientRealm } from "@/lib/api/session";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 
+import { sectionsOf } from "../agents/[agentId]/script/scriptModel";
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { ShowPart } from "../agents/[agentId]/script/ScriptPartsEditor";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
@@ -60,17 +65,17 @@ import {
 } from "@/lib/api/scriptChecks";
 
 import { AddSourceForm, SOURCES_HINT, SOURCES_INFO } from "./AddSource";
-import { GENERATE_LABEL, PipGenerateBand } from "./PipGenerateBand";
+import { GENERATE_LABEL } from "./PipGenerateBand";
 import { MAIN_TASK_SECTION, MATERIALS_SECTION, SCRIPT_SECTION } from "./campaignSections";
 import { CopyScript } from "./CopyScript";
-import { NoSourcesHint, PipNote, TonePick, type Tone } from "./PipScriptAsk";
+import { PipNote, TonePick, type Tone } from "./PipScriptAsk";
 import { PipAskRefused, PipFailed, PipWriting, retryable } from "./PipScriptStatus";
 import { FoldSection } from "./FoldSection";
 import { useTaskBox } from "./taskBox";
-import { SourcePicker, useChosenCount } from "./SourcePicker";
+import { SourcePicker, useChosenNames } from "./SourcePicker";
 import { CampaignFlow, FLOW_PART } from "./CampaignFlow";
 import { restoredToast } from "./ScriptVersions";
-import { openingOf } from "./scenarioModel";
+import { openingOf, placed } from "./scenarioModel";
 import { ScriptLanguagePick, languageName } from "./ScriptLanguages";
 import { mainTaskPlaceholder } from "./NewCampaignSteps";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
@@ -102,17 +107,20 @@ const SCRIPT_LOCKED = "You cannot change this campaign's script.";
 export const SCRIPT_INFO =
   "Pip writes it from what this campaign is for and its files and notes; change anything, any time. Only this campaign's calls say it; your agent's own script stays as it is.";
 /** The first section's name, in the owner's words (redesign plan §6). */
-export const PURPOSE_TITLE = "What this campaign is for";
-export const MATERIALS_TITLE = "Files and notes it can use";
+export const PURPOSE_TITLE = "Goal";
+export const MATERIALS_TITLE = "Files";
 
 export function CampaignWorkspace({
   campaignId,
   canWrite,
   refusal,
+  judgedBy,
 }: {
   campaignId: string;
   canWrite: boolean;
   refusal?: string;
+  /** The one-line goal each call is judged by, where the campaign has one (Edit campaign). */
+  judgedBy?: string | null;
 }) {
   const { session } = useClientRealm();
   const space = useCampaignWorkspace(session, campaignId);
@@ -127,11 +135,11 @@ export function CampaignWorkspace({
     );
   }
   return (
-    <div className="space-y-5">
-      <MainTask campaignId={campaignId} space={space.data} canWrite={canWrite} refusal={refusal} />
+    <>
+      <MainTask campaignId={campaignId} space={space.data} canWrite={canWrite} refusal={refusal} judgedBy={judgedBy} />
       <Sources campaignId={campaignId} space={space.data} canWrite={canWrite} refusal={refusal} />
       <ScriptSection campaignId={campaignId} space={space.data} canWrite={canWrite} refusal={refusal} />
-    </div>
+    </>
   );
 }
 
@@ -150,7 +158,7 @@ export function scriptAsk(asking: Asking): ScriptAsk | undefined {
 
 type ScriptRequest = ReturnType<typeof useRequestCampaignScript>;
 
-/** Generate: Pip writes (or rewrites) the script from the main task and sources. */
+/** Pip writes (or rewrites) the script from the goal and files, in the language and tone chosen beside it. */
 function GenerateScript({
   campaignId,
   space,
@@ -160,64 +168,67 @@ function GenerateScript({
   onAsking,
   ask,
   onAsk,
-  notice,
 }: Props & {
   asking: Asking;
   onAsking: (next: Asking) => void;
   /** The section's one request to Pip, so Generate waits on a part rewrite and the reverse. */
   ask: ScriptRequest;
   onAsk: (asked: ScriptAsk | undefined) => void;
-  /** What came of the last ask, straight under the band that sent it. */
-  notice?: ReactNode;
 }) {
   const [savingLanguage, setSavingLanguage] = useState(false);
-  const hasTask = space.main_task.trim() !== "";
+  const held = !canWrite || ask.isPending;
   // A failed draft is replaced by the next request, so it does not hold this one.
   const failed = space.proposal?.status === "failed";
-  const reason = !hasTask
-    ? "Save what this campaign is for first."
-    : space.proposal?.status === "ready"
-      ? "Review Pip's script below first."
-      : undefined;
-  const held = !canWrite || ask.isPending;
+  const again = failed && retryable(space.proposal?.reason);
+  const reason = generateWaits(space);
   return (
-    <div className="space-y-2">
-      <PipGenerateBand
-        onGenerate={() => onAsk(scriptAsk(asking))}
-        busy={ask.isPending}
-        beside={
-          <>
-            <ScriptLanguagePick
-              campaignId={campaignId}
-              agentId={space.agent_id}
-              canWrite={canWrite}
-              refusal={refusal}
-              onSaving={setSavingLanguage}
-            />
-            <TonePick
-              value={asking.tone}
-              disabled={held}
-              title={refusal}
-              onChange={(tone) => onAsking({ ...asking, tone })}
-            />
-          </>
-        }
-        disabled={!canWrite || savingLanguage || !hasTask || (space.proposal != null && !(failed && retryable(space.proposal.reason)))}
-        reason={reason}
+    <>
+      <span className="flex gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
+      <ScriptLanguagePick
+        campaignId={campaignId}
+        agentId={space.agent_id}
+        canWrite={canWrite}
         refusal={refusal}
-        label={space.script != null ? "Write it again" : GENERATE_LABEL}
-        inline
-        // The notice under it holds the one Try again.
-        again={failed && retryable(space.proposal?.reason)}
+        onSaving={setSavingLanguage}
       />
-      {notice}
-      {hasTask && <PipNote value={asking.note} disabled={held} onChange={(note) => onAsking({ ...asking, note })} />}
-      {hasTask && space.source_ids.length === 0 && <NoSourcesHint />}
-    </div>
+      <TonePick
+        value={asking.tone}
+        disabled={held}
+        title={refusal}
+        onChange={(tone) => onAsking({ ...asking, tone })}
+      />
+      </span>
+      <ActionButton
+        // The notice under it holds the one Try again.
+        variant={again ? "secondary-sm" : "primary-sm"}
+        className="h-9 touch:h-11"
+        status={ask.isPending ? "pending" : "idle"}
+        pendingLabel="Writing…"
+        disabled={!canWrite || savingLanguage || reason !== undefined || (space.proposal != null && !again)}
+        title={reason ?? refusal}
+        onClick={() => onAsk(scriptAsk(asking))}
+      >
+        <Sparkles aria-hidden className="h-4 w-4" />
+        {space.script == null ? (
+          GENERATE_LABEL
+        ) : (
+          <>
+            <span className="sm:hidden">Rewrite</span>
+            <span className="max-sm:hidden">Write it again</span>
+          </>
+        )}
+      </ActionButton>
+    </>
   );
 }
 
-function MainTask({ campaignId, space, canWrite, refusal }: Props) {
+/** What Pip waits for before it can write, in the owner's words. */
+function generateWaits(space: Workspace): string | undefined {
+  if (space.main_task.trim() === "") return "Save the goal first.";
+  return space.proposal?.status === "ready" ? "Review Pip's script below first." : undefined;
+}
+
+function MainTask({ campaignId, space, canWrite, refusal, judgedBy }: Props & { judgedBy?: string | null }) {
   const { session } = useClientRealm();
   const { editing, setEditing, text, setText, reset } = useTaskBox(space.main_task);
   const save = useSaveMainTask(session, campaignId);
@@ -246,7 +257,17 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
     });
 
   return (
-    <FoldSection id={MAIN_TASK_SECTION} title={PURPOSE_TITLE} tone="task" hint={MAIN_TASK_HINT} info={MAIN_TASK_INFO}>
+    <FoldSection
+      id={MAIN_TASK_SECTION}
+      title={PURPOSE_TITLE}
+      tone="task"
+      hint={MAIN_TASK_HINT}
+      info={MAIN_TASK_INFO}
+      value={space.main_task.trim() || "Not said yet"}
+      done={space.main_task.trim() !== ""}
+      // The first thing a new campaign needs.
+      defaultOpen={space.main_task.trim() === ""}
+    >
       {editing ? (
         <>
           <label htmlFor={`${campaignId}-main-task`} className="sr-only">
@@ -297,6 +318,11 @@ function MainTask({ campaignId, space, canWrite, refusal }: Props) {
           >
             {space.main_task}
           </ExpandableText>
+          {judgedBy ? (
+            <p className="mt-3 text-body text-ink-muted [overflow-wrap:anywhere]">
+              Reached when: <span className="text-ink">{judgedBy}</span>
+            </p>
+          ) : null}
           <button
             ref={editButton}
             type="button"
@@ -319,7 +345,7 @@ function Sources({ campaignId, space, canWrite, refusal }: Props) {
   const add = useAddCampaignSource(session, campaignId);
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Files and notes saved" });
   useActionFeedback(add, { errorDisplay: "inline", successToast: "Added and picked" });
-  const count = useChosenCount(space.source_ids);
+  const names = useChosenNames(space.source_ids);
 
   return (
     <FoldSection
@@ -328,7 +354,8 @@ function Sources({ campaignId, space, canWrite, refusal }: Props) {
       tone="materials"
       hint={SOURCES_HINT}
       info={SOURCES_INFO}
-      aside={count > 0 ? `${count} chosen` : undefined}
+      value={names === null ? undefined : names.length > 0 ? names.join(", ") : "None picked"}
+      done={names !== null && names.length > 0}
     >
       <div className="space-y-4">
         <SourcePicker
@@ -384,6 +411,15 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   const [flowDirty, setFlowDirty] = useState(false);
   const [editorDirty, setEditorDirty] = useState(false);
   const [asking, setAsking] = useState<Asking>({ tone: "", note: "" });
+  const [noting, setNoting] = useState(false);
+  const [copying, setCopying] = useState<"copy" | "paste" | null>(null);
+  // Where the bar is drawn whoever draws it, so the steps can put their own actions in its menu.
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
+  const toasts = useToast();
+  const copyThis = async () => {
+    const copied = await copyText(JSON.stringify(space.script));
+    toasts.toast(copied ? { kind: "success", title: "Script copied" } : { kind: "error", title: "The script was not copied" });
+  };
   //: The draft the owner chose to review part by part instead of in the live view.
   const [reviewing, setReviewing] = useState<string | null>(null);
   const proposal = space.proposal;
@@ -398,10 +434,6 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   // Edit script on it.
   const [reveal, setReveal] = useState(0);
   const [showing, setShowing] = useState<ShowPart | null>(null);
-  const openPart = (part: PartKey) => {
-    openEditor();
-    setShowing({ stageId: null, part });
-  };
   useEffect(() => {
     const show = (event: Event) => {
       const request = showRequestOf(event);
@@ -414,6 +446,12 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     window.addEventListener(SHOW_FINDING_EVENT, show);
     return () => window.removeEventListener(SHOW_FINDING_EVENT, show);
   }, [script, space.script_digest]);
+  // Pip can write from its own panel while this row is folded: the draft opens it.
+  const lastProposal = useRef(proposal?.id);
+  useEffect(() => {
+    if (proposal?.id && proposal.id !== lastProposal.current) setReveal((n) => n + 1);
+    lastProposal.current = proposal?.id;
+  }, [proposal?.id]);
   const hasTask = space.main_task.trim() !== "";
   // Pip rewrites one part in a chosen language; the draft then comes back for review here.
   const settings = useCampaignSettings(session, campaignId, space.agent_id).data;
@@ -548,33 +586,125 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     </>
   );
 
-  return (
-    <FoldSection id={SCRIPT_SECTION} title="Script" tone="script" hint={SCRIPT_HINT} info={SCRIPT_INFO} reveal={reveal}>
-      {/* Generate sits in the Script section (founder, 15 Nov 2026): one place to get a script and read it. */}
-      <div className="mb-4 space-y-3 empty:hidden">
-        {/* While Pip writes, its progress stands here instead. */}
-        {space.proposal?.status !== "drafting" && (
-          <GenerateScript
-            campaignId={campaignId}
-            space={space}
-            canWrite={canWrite}
-            refusal={refusal}
-            asking={asking}
-            onAsking={setAsking}
-            ask={ask}
-            onAsk={(asked) => askFeedback.run(asked)}
-            notice={asked}
+  const steps = script ? Math.max(0, ...placed(sectionsOf(script)).map((reply) => reply.step)) : 0;
+  const writing = proposal?.status === "drafting";
+  const withFlow = script != null && (flowDirty || (!undecided && !editing));
+  const waits = generateWaits(space);
+  const copyHeld = !canWrite || undecided;
+  const bar = (flowActions: MenuItem[]) => {
+    const menu: MenuItem[] = [
+      ...(hasTask && !noting && !undecided
+        ? [{ id: "note", label: "Add a note for Pip", disabled: !canWrite || ask.isPending, hint: refusal, onSelect: () => setNoting(true) }]
+        : []),
+      ...flowActions,
+      {
+        id: "copy",
+        label: "Start from another script",
+        separated: true,
+        disabled: copyHeld,
+        hint: undecided ? "Keep or discard the draft first." : refusal,
+        onSelect: () => setCopying("copy"),
+      },
+      {
+        id: "paste",
+        label: "Paste a script",
+        disabled: copyHeld,
+        hint: undecided ? "Keep or discard the draft first." : refusal,
+        onSelect: () => setCopying("paste"),
+      },
+      ...(script ? [{ id: "copy-this", label: "Copy this script", onSelect: () => void copyThis() }] : []),
+    ];
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* While Pip writes, its progress stands under this instead. */}
+          {writing ? null : (
+            <GenerateScript
+              campaignId={campaignId}
+              space={space}
+              canWrite={canWrite}
+              refusal={refusal}
+              asking={asking}
+              onAsking={setAsking}
+              ask={ask}
+              onAsk={(asked) => askFeedback.run(asked)}
+            />
+          )}
+          <span className="flex items-center gap-2 max-sm:contents sm:ml-auto">
+            {script && !undecided && !editing ? (
+              <>
+                <button
+                  ref={editButton}
+                  type="button"
+                  className={SECONDARY_BUTTON_SM}
+                  disabled={!canWrite}
+                  title={refusal}
+                  aria-label="Edit script"
+                  onClick={openEditor}
+                >
+                  <Pencil aria-hidden className="h-3.5 w-3.5" />
+                  Edit
+                </button>
+                <RehearseDock
+                  session={session}
+                  holder={{ kind: "campaign", id: campaignId }}
+                  script={script}
+                  canWrite={canWrite}
+                  refusal={refusal}
+                  onFix={(instruction) => askFeedback.run({ instruction })}
+                  menu={menu}
+                />
+              </>
+            ) : (
+              <RowMenu
+                label="the script"
+                items={menu}
+                className="mr-0! size-8.5! border border-line bg-surface touch:size-11!"
+              />
+            )}
+          </span>
+        </div>
+        {waits && !writing ? <p className="text-meta text-ink-muted">{waits}</p> : null}
+        {asked}
+        {noting && !writing ? (
+          <PipNote
+            value={asking.note}
+            disabled={!canWrite || ask.isPending}
+            onChange={(note) => setAsking({ ...asking, note })}
+            onRemove={() => {
+              setAsking({ ...asking, note: "" });
+              setNoting(false);
+            }}
           />
-        )}
-        {space.proposal?.status === "drafting" && asked}
-        <CopyScript
-          campaignId={campaignId}
-          script={script}
-          canWrite={canWrite}
-          refusal={refusal}
-          busy={undecided}
-        />
+        ) : null}
       </div>
+    );
+  };
+  return (
+    <FoldSection
+      id={SCRIPT_SECTION}
+      title="Script"
+      tone="script"
+      hint={SCRIPT_HINT}
+      info={SCRIPT_INFO}
+      reveal={reveal}
+      value={
+        writing
+          ? "Pip is writing…"
+          : script
+            ? [main ? languageName(main) : null, `${steps} ${steps === 1 ? "step" : "steps"}`].filter(Boolean).join(", ")
+            : "Not written yet"
+      }
+      aside={undecided && !writing ? "Draft to check" : undefined}
+      done={script != null && proposal == null}
+      // What comes after the goal; and a draft of Pip's is never left behind a fold.
+      defaultOpen={(hasTask && script == null) || proposal != null}
+    >
+      {/* Generate sits in the Script section (founder, 15 Nov 2026): one place to get a script and
+          read it. The steps draw this bar while they are on the page, with their own actions in its menu. */}
+      <div ref={setBarSlot} />
+      {withFlow ? null : bar([])}
+      <CopyScript campaignId={campaignId} open={copying} onClose={() => setCopying(null)} />
 
       {saveRefusal && !editing && !readyReview && <div className="mb-3">{saveRefusal}</div>}
 
@@ -633,42 +763,8 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
         </div>
       )}
 
-      {!undecided && !editing && (script || (hasTask && !proposal)) && (
-        <div>
-          {script ? (
-            <>
-              {/* A campaign only places calls, and they open on `opening_line` (`openingOf`). */}
-              <ScriptSummary script={script} direction="outbound" onOpen={canWrite ? openPart : undefined} />
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <button
-                  ref={editButton}
-                  type="button"
-                  className={SECONDARY_BUTTON_SM}
-                  disabled={!canWrite}
-                  title={refusal}
-                  onClick={openEditor}
-                >
-                  Edit script
-                </button>
-                <RehearseDock
-                  session={session}
-                  holder={{ kind: "campaign", id: campaignId }}
-                  script={script}
-                  canWrite={canWrite}
-                  refusal={refusal}
-                  onFix={(instruction) => askFeedback.run({ instruction })}
-                />
-              </div>
-            </>
-          ) : hasTask ? (
-            // Before it has a purpose, the band above already says what comes first.
-            <p className="text-body text-ink-muted">{`No script yet. Press ${GENERATE_LABEL} above.`}</p>
-          ) : null}
-        </div>
-      )}
-
       {/* Steps changed and not saved stay here while Edit script is open or a draft waits above. */}
-      {script && (flowDirty || (!undecided && !editing)) && (
+      {withFlow && script && (
         <CampaignFlow
           key={flowKey}
           onDirty={setFlowDirty}
@@ -701,7 +797,10 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           onWriteExamples={(part, language, instruction) =>
             askFeedback.run({ part, language, instruction, ...(asking.tone ? { tone: asking.tone } : {}) })
           }
-        />
+          bar={barSlot}
+        >
+          {bar}
+        </CampaignFlow>
       )}
     </FoldSection>
   );

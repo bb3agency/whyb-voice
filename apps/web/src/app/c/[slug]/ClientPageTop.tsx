@@ -215,7 +215,7 @@ function FoldBars() {
 }
 
 function Opening({ label, shape }: { label: string; shape: Shape }) {
-  // Campaign screens keep the look they had, and the shape that goes with it.
+  // A page outside the look (a printed document) keeps the plain shape.
   if (useLook() === undefined) return <RouteLoading label={label} />;
   return (
     <div role="status" aria-live="polite">

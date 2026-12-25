@@ -74,7 +74,6 @@ describe("the campaign's own page", () => {
     });
     const rows = within(await screen.findByRole("list", { name: "People to call again" })).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
-    expect(screen.getByText("61 people")).toBeTruthy();
     expect(screen.getByText("Showing the latest 3 of 61.")).toBeTruthy();
     expect(within(rows[0]).getByRole("link", { name: "Priya" }).getAttribute("href")).toBe("/c/acme/calls/call-1");
     expect(within(rows[0]).getByText(/They said last: “How much is the yearly plan”/)).toBeTruthy();

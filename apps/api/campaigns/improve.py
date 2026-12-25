@@ -165,7 +165,7 @@ async def undo_best_hours(session: AsyncSession, campaign_id: UUID) -> None:
         raise ProblemError.business_rule(
             "campaign_best_hours_nothing_to_undo",
             "The calling hours have changed since, so there is nothing to put back here.",
-            remediation="Change the hours in How it calls.",
+            remediation="Change the hours in Settings.",
         )
     await session.execute(
         text(

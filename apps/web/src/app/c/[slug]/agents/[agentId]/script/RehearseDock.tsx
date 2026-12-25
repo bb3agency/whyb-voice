@@ -1,5 +1,6 @@
 "use client";
 
+import { Headphones } from "lucide-react";
 import { useState } from "react";
 
 import { RowMenu, type MenuItem } from "@/components/arc/menu";
@@ -27,6 +28,7 @@ export function RehearseDock({
   refusal,
   onFix,
   phoneMenu,
+  menu,
 }: {
   session: Session;
   holder: ScriptHolder;
@@ -37,6 +39,8 @@ export function RehearseDock({
   onFix?: (instruction: string) => void;
   /** On a phone only Rehearse stays out: What it is told goes behind a ⋯, with these after it. */
   phoneMenu?: MenuItem[];
+  /** The same at every width: Rehearse and one ⋯ holding What it is told and these. */
+  menu?: MenuItem[];
 }) {
   const [open, setOpen] = useState<"rehearse" | "told" | null>(null);
   const [rehearsal, setRehearsal] = useState<Rehearsal>(EMPTY_REHEARSAL);
@@ -44,15 +48,24 @@ export function RehearseDock({
   return (
     <>
       <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen("rehearse")}>
+        {menu ? <Headphones aria-hidden className="h-3.5 w-3.5" /> : null}
         Rehearse
       </button>
-      <button
-        type="button"
-        className={`${SECONDARY_BUTTON_SM} ${phoneMenu ? "max-sm:hidden" : ""}`}
-        onClick={() => setOpen("told")}
-      >
-        What it is told
-      </button>
+      {menu ? (
+        <RowMenu
+          label="the script"
+          className="mr-0! size-8.5! border border-line bg-surface touch:size-11!"
+          items={[{ id: "told", label: "What it is told", onSelect: () => setOpen("told") }, ...menu]}
+        />
+      ) : (
+        <button
+          type="button"
+          className={`${SECONDARY_BUTTON_SM} ${phoneMenu ? "max-sm:hidden" : ""}`}
+          onClick={() => setOpen("told")}
+        >
+          What it is told
+        </button>
+      )}
       {phoneMenu ? (
         <RowMenu
           label="the script"

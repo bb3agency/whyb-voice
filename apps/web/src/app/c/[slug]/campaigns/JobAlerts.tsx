@@ -10,6 +10,7 @@
  * messaging the team during a call is the agent's own switch.
  */
 
+import { Bell } from "lucide-react";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -19,18 +20,23 @@ import { useClientRealm } from "@/lib/api/session";
 import { useJobTeamAlert, useSaveJobTeamAlert, type AlertJobKind, type JobTeamAlert } from "@/lib/api/teamAlerts";
 
 import { Group, Tick, WhoHears, jobAlertsAnchor } from "../agents/panels/teamAlerts";
-import { FoldSection } from "./FoldSection";
+import { FoldSection, NOT_LOADED } from "./FoldSection";
 
 const NOUN: Record<AlertJobKind, string> = { campaign: "campaign", line: "line" };
 
 export function JobAlerts({ kind, jobId }: { kind: AlertJobKind; jobId: string }) {
+  const read = useJobTeamAlert(useClientRealm().session, kind, jobId);
+  const rule = read.data;
+  const chosen = rule && rule.on_outcomes.length + rule.on_fields.reduce((n, field) => n + field.values.length, 0);
   return (
     <FoldSection
       id={jobAlertsAnchor(kind)}
       title="Alerts"
-      tone="settings"
+      tone="materials"
+      icon={Bell}
       hint="Which calls you and your team hear about."
       info={`Only this ${NOUN[kind]}'s calls. Who hears is set once, on Settings, Alerts.`}
+      value={chosen === undefined ? (read.error ? NOT_LOADED : undefined) : chosen > 0 ? `${chosen} on` : "None on"}
     >
       <JobAlertsBody kind={kind} jobId={jobId} />
     </FoldSection>

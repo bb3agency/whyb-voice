@@ -15,13 +15,21 @@
  * 16 Nov 2026), until its own pill or Collapse all / Expand all changes it. Browser storage
  * is right for this: it is one person's view, not shared data, and losing it only reopens
  * the section.
+ *
+ * `FoldGroup rows` draws the sections as rows of one card, folded until opened (founder, 26 Dec
+ * 2026: "everything simple and minimal in terms of displayed textual content"). A folded row says
+ * what the section holds now (`value`) in place of what it is for; its colour stands behind its
+ * icon, and fills the head once it is open. What it is for waits behind the (i) of the open row.
  */
 
 import {
   Activity,
   BarChart3,
   Bot,
+  Check,
   ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
   FileText,
   Info,
   PhoneCall,
@@ -39,10 +47,23 @@ import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { keepInView } from "@/lib/keepInView";
 import type { Place } from "@/lib/places";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 type Command = { open: boolean; seq: number };
 const FoldCommand = createContext<Command | null>(null);
+
+/** Set inside `FoldGroup rows`: each row says whether it is open, for the one button over them. */
+const FoldRows = createContext<((id: string, open: boolean | null) => void) | null>(null);
+
+/** A folded row whose read failed: the reason and Try again are inside. */
+export const NOT_LOADED = "Did not load";
+
+const OPEN_SECTION_EVENT = "whyb:open-section";
+
+/** Opens the folded section with this element id: something is about to be shown inside it. */
+export function openFold(id: string): void {
+  window.dispatchEvent(new CustomEvent(OPEN_SECTION_EVENT, { detail: id }));
+}
 
 function readFold(key: string): boolean | null {
   try {
@@ -98,8 +119,11 @@ export function FoldGroup({
   header,
   actions,
   children,
+  rows = false,
   className = "",
 }: {
+  /** One card of rows, folded at first, with one Open all / Close all level with the tabs over it. */
+  rows?: boolean;
   /** Shown left of the buttons, such as the step's own heading. */
   header?: ReactNode;
   /** More buttons beside Collapse all / Expand all, such as Start campaign. */
@@ -110,6 +134,42 @@ export function FoldGroup({
 }) {
   const [command, setCommand] = useState<Command | null>(null);
   const press = (open: boolean) => setCommand((c) => ({ open, seq: (c?.seq ?? 0) + 1 }));
+  const [states, setStates] = useState<Readonly<Record<string, boolean>>>({});
+  const report = useCallback((id: string, open: boolean | null) => {
+    setStates((now) => {
+      if (open === null) return Object.fromEntries(Object.entries(now).filter(([key]) => key !== id));
+      return now[id] === open ? now : { ...now, [id]: open };
+    });
+  }, []);
+  if (rows) {
+    const each = Object.values(states);
+    const allOpen = each.length > 0 && each.every(Boolean);
+    const Icon = allOpen ? ChevronsDownUp : ChevronsUpDown;
+    return (
+      <FoldCommand.Provider value={command}>
+        <FoldRows.Provider value={report}>
+          {/* Level with the tabs, whose row leaves it room; under the rows on a phone, where the tabs
+              take the width. One section has nothing to open or close together. */}
+          <div className="relative flex flex-col">
+            {each.length > 1 ? (
+              <button
+                type="button"
+                className={`${SECONDARY_BUTTON_SM} max-sm:order-last max-sm:mt-3 max-sm:self-end sm:absolute sm:right-0 sm:-top-12`}
+                onClick={(e) => {
+                  keepInView(e.currentTarget);
+                  press(!allOpen);
+                }}
+              >
+                <Icon aria-hidden className="h-3.5 w-3.5" />
+                {allOpen ? "Close all" : "Open all"}
+              </button>
+            ) : null}
+            <div className={`fold-rows min-w-0 ${className}`}>{children}</div>
+          </div>
+        </FoldRows.Provider>
+      </FoldCommand.Provider>
+    );
+  }
   return (
     <FoldCommand.Provider value={command}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -149,7 +209,10 @@ export function FoldSection({
   aside,
   hint,
   info,
-  defaultOpen = true,
+  value,
+  done = false,
+  action,
+  defaultOpen,
   id,
   icon,
   reveal = 0,
@@ -165,6 +228,13 @@ export function FoldSection({
   info?: ReactNode;
   /** A short status beside the name, such as "2 checks to answer". */
   aside?: ReactNode;
+  /** In rows: what the section holds now, on its one line. */
+  value?: ReactNode;
+  /** In rows: nothing is left to do in it. */
+  done?: boolean;
+  /** In rows: the section's one button, in reach while it is folded. */
+  action?: ReactNode;
+  /** Open where nobody has folded it yet; a row starts folded unless this says otherwise. */
   defaultOpen?: boolean;
   /** The card's element id, for a link or a scroll to land on. */
   id?: string;
@@ -172,7 +242,9 @@ export function FoldSection({
   icon?: LucideIcon;
   children: ReactNode;
 }) {
-  const [open, setOpenState] = useState(defaultOpen);
+  const report = useContext(FoldRows);
+  const row = report !== null;
+  const [open, setOpenState] = useState(defaultOpen ?? !row);
   const command = useContext(FoldCommand);
   const bodyId = useId();
   const storageKey = `whyb:fold:${usePathname()}:${id ?? title}`;
@@ -199,6 +271,18 @@ export function FoldSection({
   useEffect(() => {
     if (reveal > 0) setOpen(true);
   }, [reveal, setOpen]);
+  useEffect(() => {
+    if (id == null) return;
+    const show = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === id) setOpen(true);
+    };
+    window.addEventListener(OPEN_SECTION_EVENT, show);
+    return () => window.removeEventListener(OPEN_SECTION_EVENT, show);
+  }, [id, setOpen]);
+  useEffect(() => {
+    report?.(bodyId, open);
+  }, [report, bodyId, open]);
+  useEffect(() => () => report?.(bodyId, null), [report, bodyId]);
   const lastCommand = useRef<Command | null>(command);
   useEffect(() => {
     if (command && command !== lastCommand.current) setOpen(command.open);
@@ -206,6 +290,78 @@ export function FoldSection({
   }, [command, setOpen]);
   const look = TONE[tone];
   const Icon = icon ?? look.icon;
+  const about = useMemo(
+    () =>
+      hint && info ? (
+        <>
+          <p>{hint}</p>
+          <div>{info}</div>
+        </>
+      ) : (
+        (info ?? hint)
+      ),
+    [hint, info],
+  );
+  if (row) {
+    return (
+      <section ref={sectionRef} id={id} data-fold-row className="scroll-mt-24 border-line bg-surface">
+        <div
+          data-place={look.place}
+          className={`relative flex min-h-14.5 items-center gap-x-3 rounded-[inherit] px-(--panel-x) py-2.5 ${open ? "rounded-b-none bg-(--place-tint)" : ""}`}
+        >
+          <h2 className="min-w-33 shrink-0 sm:min-w-36.5">
+            {/* As in the card below: the button holds the name alone and its ::after is the whole row. */}
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              onClick={(e) => {
+                keepInView(e.currentTarget);
+                setOpen(!open);
+              }}
+              className="flex items-center gap-3 rounded-sm text-left after:absolute after:inset-0 after:rounded-[inherit] after:transition-colors after:duration-(--duration-fast) after:content-[''] hover:after:bg-ink/[0.03] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand touch:min-h-11"
+            >
+              <span
+                aria-hidden
+                className={`inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] text-(--place) ${open ? "bg-surface" : "bg-(--place-tint)"}`}
+              >
+                <Icon className="h-4.25 w-4.25" />
+              </span>
+              <span className="text-body font-semibold text-ink">{title}</span>
+            </button>
+          </h2>
+          <div className="pointer-events-none min-w-0 flex-1 truncate text-body text-ink-muted">{value}</div>
+          {aside ? (
+            <span
+              data-place="festival"
+              className="pointer-events-none shrink-0 rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place) max-sm:hidden"
+            >
+              {aside}
+            </span>
+          ) : null}
+          {action ? <span className="relative shrink-0">{action}</span> : null}
+          {about && open ? (
+            <span className="relative flex shrink-0">
+              <InfoTip label={title.toLowerCase()} align="end">
+                {about}
+              </InfoTip>
+            </span>
+          ) : null}
+          {done ? (
+            // On a phone the open row's (i) takes its place: what is done is on screen under it.
+            <Check role="img" aria-label="Done" className={`pointer-events-none h-4 w-4 shrink-0 text-brand ${open && about ? "max-sm:hidden" : ""}`} />
+          ) : null}
+          <ChevronDown
+            aria-hidden
+            className={`pointer-events-none h-4 w-4 shrink-0 text-ink-muted transition-transform ${open ? "rotate-180" : ""}`}
+          />
+        </div>
+        <div id={bodyId} hidden={!open} className="px-(--panel-x) py-(--panel-y)">
+          {children}
+        </div>
+      </section>
+    );
+  }
   // On a phone the status goes under the name: beside it, even a short name broke over two lines.
   const stacked = aside != null;
   return (

@@ -23,7 +23,6 @@ import { useEffect, useState } from "react";
 
 import { type ActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { TEXT_ACTION } from "@/components/console/section";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON, formatCount } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { useCostEstimate, type useCampaignProgress, type useLaunchCheck } from "@/lib/api/campaigns";
@@ -32,7 +31,6 @@ import { lookup } from "@/lib/lookup";
 
 import { useAnswersOnly } from "../CallingOutNotice";
 import { ANSWERS_ONLY_RULE, BLOCKER_COPY, blockerNote, isOurs } from "./blockerCopy";
-import { useChecksLeft } from "./LaunchGate";
 import {
   SCRIPT_SECTION,
   agentSectionId,
@@ -61,52 +59,6 @@ const GATE = "launch_check";
 const fixable = (problems: readonly Problem[]) => problems.filter((p) => !isOurs(p.rule) && p.rule !== GATE);
 const told = (problems: readonly Problem[]) => problems.filter((p) => isOurs(p.rule) || p.rule === GATE);
 
-/** On a narrow desktop the line stands over the buttons: beside them it pushed the last one down alone. */
-const BESIDE_START = "sm:max-xl:basis-full sm:max-xl:justify-end sm:max-xl:text-right";
-
-/**
- * The one line beside Start: the checks left (the same count as the Checks tab and the
- * card), else the first other thing in the way, each opening the section that fixes it.
- */
-function LeftLine({
-  problems,
-  check,
-  campaignId,
-}: {
-  problems: readonly Problem[];
-  check: ReturnType<typeof useLaunchCheck>;
-  campaignId: string;
-}) {
-  const openSection = useOpenCampaignSection();
-  const checksLeft = useChecksLeft(check);
-  // No check answered here would let this business call out, so none is asked for.
-  const never = problems.find((p) => p.rule === ANSWERS_ONLY_RULE);
-  if (never) return <p className={`${BESIDE_START} text-meta text-ink-muted`}>{never.text}</p>;
-  // The box Start opens lists every problem, so the line counts the ones that are not checks too.
-  const others = Math.max(0, problems.length - (checksLeft ?? 0));
-  const left =
-    checksLeft != null && checksLeft > 0
-      ? {
-          text: `${checksLeft === 1 ? "1 check" : `${formatCount(checksLeft)} checks`}${
-            others > 0 ? ` and ${others === 1 ? "1 other thing" : `${formatCount(others)} other things`}` : ""
-          } left. Open Checks`,
-          section: complianceCardId(campaignId),
-        }
-      : problems[0]
-        ? { text: problems[0].text, section: sectionFor(problems[0].rule, campaignId) }
-        : null;
-  if (!left) return null;
-  return (
-    <button
-      type="button"
-      className={`${TEXT_ACTION} ${BESIDE_START} text-meta`}
-      onClick={() => openSection(left.section)}
-    >
-      {left.text}
-    </button>
-  );
-}
-
 export function StartCampaign({
   campaignId,
   status,
@@ -116,7 +68,6 @@ export function StartCampaign({
   resume,
   canWrite,
   refusal,
-  showLeft = false,
   quiet = false,
 }: {
   campaignId: string;
@@ -128,8 +79,6 @@ export function StartCampaign({
   resume: ActionFeedback<"pause" | "resume">;
   canWrite: boolean;
   refusal: string | undefined;
-  /** Say beside the button what is left before it can start, as a link to it. */
-  showLeft?: boolean;
   /** Not the page's main act: an archived campaign is restored first. */
   quiet?: boolean;
 }) {
@@ -213,13 +162,8 @@ export function StartCampaign({
     if (toFix.length > 0) openSection(toFix.map((p) => sectionFor(p.rule, campaignId)), "problem");
   };
 
-  // What is left, in words beside the button, so no tab has to be opened to learn why it
-  // would not start. Only once the check has answered: a guess would be wrong half the time.
-  const showsLeft = showLeft && !resuming && check.data != null && !check.data.ready;
-
   return (
     <>
-      {showsLeft && <LeftLine problems={problems} check={check} campaignId={campaignId} />}
       <button type="button" className={quiet ? SECONDARY_BUTTON : PRIMARY_BUTTON} title={refusal} disabled={!canWrite} onClick={open}>
         <PhoneOutgoing aria-hidden className="h-4 w-4" />
         Start campaign

@@ -51,7 +51,7 @@ import {
 import { namesOf } from "../agents/actions/sharing";
 import { useSwitchOnWithheld } from "../agents/actions/viewAsWithheld";
 import { SEND_RESULTS } from "../integrations/anchors";
-import { FoldSection } from "./FoldSection";
+import { FoldSection, NOT_LOADED } from "./FoldSection";
 import { JobSheetDrawer } from "./JobSheetDrawer";
 
 /** The fold's element id, for a link to land on. */
@@ -73,6 +73,7 @@ export function JobIntegrations({ kind, jobId, jobName }: { kind: JobRef["kind"]
       tone="generate"
       hint="What it uses on calls, and where its results go."
       info={`Changes here are for this ${kind === "campaign" ? "campaign" : "line"} alone.`}
+      value={page.data ? inUse(page.data) : page.error ? NOT_LOADED : undefined}
     >
       {page.data ? (
         <div className="space-y-8">
@@ -87,6 +88,12 @@ export function JobIntegrations({ kind, jobId, jobName }: { kind: JobRef["kind"]
       )}
     </FoldSection>
   );
+}
+
+/** What is switched on here, by name; one tool's halves share a name and are said once. */
+function inUse(page: Page): string {
+  const names = page.actions.filter((action) => action.allowed && action.enabled).map((action) => action.name);
+  return [...new Set(names)].join(", ") || "None on";
 }
 
 interface PartProps {

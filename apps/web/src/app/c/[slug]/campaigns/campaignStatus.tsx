@@ -1,4 +1,4 @@
-import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
+import { StatusPill } from "@/components/console/statusPill";
 import { type NoticeTone } from "@/components/ui";
 import type { PauseReason } from "@/lib/api/campaigns";
 import { lookup } from "@/lib/lookup";
@@ -22,9 +22,6 @@ const TONE: Record<string, NoticeTone> = {
   cancelled: "neutral",
 };
 
-/** A draft still needs you and a scheduled campaign will start by itself: two dots, not one grey. */
-const DOT: Record<string, string> = { draft: STATE_DOT.draft, scheduled: STATE_DOT.waiting };
-
 /** The words a status is shown in: the list's own filters say the same. `cancelled` is what Stop does. */
 const WORDS: Record<string, string> = { cancelled: "Stopped", completed: "Finished" };
 
@@ -37,11 +34,14 @@ const WORDS: Record<string, string> = { cancelled: "Stopped", completed: "Finish
 export function CampaignStatusPill({
   status,
   pauseReason,
+  startsAt,
   notCalling = false,
   phoneServiceDown = false,
 }: {
   status: string;
   pauseReason?: PauseReason | null;
+  /** When a scheduled one starts, said in place of the word. */
+  startsAt?: string | null;
   notCalling?: boolean;
   /** The phone service is not answering (`usePhoneServiceDown`): a running campaign waits,
    *  which is not the owner's pause and needs nothing from them. */
@@ -55,10 +55,25 @@ export function CampaignStatusPill({
     return <StatusPill tone="warn">{lookup(PAUSE_COPY, pauseReason)?.title ?? "Paused"}</StatusPill>;
   }
   return (
-    <StatusPill tone={lookup(TONE, status) ?? "neutral"} dot={lookup(DOT, status)}>
-      {campaignStatusWord(status)}
+    <StatusPill tone={lookup(TONE, status) ?? "neutral"}>
+      {status === "scheduled" && startsAt ? startsWords(startsAt) : campaignStatusWord(status)}
     </StatusPill>
   );
+}
+
+/** "14 Dec, 9 am": the day and time a scheduled campaign starts, in India. */
+function startsWords(at: string): string {
+  const parts = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(new Date(at));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  const minutes = part("minute") === "00" ? "" : `:${part("minute")}`;
+  return `${part("day")} ${part("month")}, ${part("hour")}${minutes} ${part("dayPeriod").toLowerCase()}`;
 }
 
 /** The kind of call a campaign or message template is filed under, in an owner's words. */

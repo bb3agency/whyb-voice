@@ -52,7 +52,15 @@ export function DraftPeople({
   const add = useWriteAccess(session, "leads:dispatch", "add people");
   return (
     <>
-    <FoldSection title="Add people" tone="add" id={peopleSectionId(campaignId)}>
+    <FoldSection
+      title="People"
+      tone="add"
+      id={peopleSectionId(campaignId)}
+      value={total > 0 ? `${formatCount(total)} on the list` : "Nobody yet"}
+      done={total > 0}
+      // The tab's own work, so it stands open.
+      defaultOpen
+    >
         {/* The same panel in every state (founder, 16 Nov 2026), saving people to a stopped
             campaign too; it never dials again, which the note says. */}
         {stopped && <p className="mb-3 text-meta text-ink-muted">{STOPPED}</p>}

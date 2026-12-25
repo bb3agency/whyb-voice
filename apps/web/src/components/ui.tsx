@@ -1052,7 +1052,7 @@ export function sameSentence(a: string, b: string): boolean {
 /**
  * Asks again for the reads on this screen that ended in this very error, or nothing where none did:
  * a refused save is not repeated from its notice. It means a screen that only passes the error on
- * still offers a way forward. Campaign screens keep the notice they have.
+ * still offers a way forward.
  */
 function useReadAgain(error: unknown): (() => void) | undefined {
   const client = useContext(QueryClientContext);

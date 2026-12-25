@@ -24,6 +24,7 @@ import {
   progressFixture,
   resultsFixture,
   workspaceFixture,
+  openRows,
 } from "./campaignFixtures";
 import { noContent, problem, renderClientPage, stillLoading, type Routes } from "./harness";
 
@@ -270,6 +271,7 @@ describe("choosing which agent makes the calls (D-440)", () => {
         ],
       }),
     );
+    await openRows();
     const agents = await screen.findByRole("group", { name: "Which agent makes these calls" });
     const options = within(agents)
       .getAllByRole("radio")
@@ -287,6 +289,7 @@ describe("choosing which agent makes the calls (D-440)", () => {
         "/v1/agents": [agentIn({ id: "a-draft", name: "Half built", status: "draft", published: false })],
       }),
     );
+    await openRows();
     const agents = await screen.findByRole("group", { name: "Which agent makes these calls" });
     expect(within(agents).getByRole("radio", { name: /Half built/ }).closest("label")?.textContent).toContain(
       "Not calling yet",
@@ -487,11 +490,12 @@ describe("adding a pasted list", () => {
 describe("one campaign's page", () => {
   it("offers Edit and Delete on a draft, and Delete restates what it does before it acts", async () => {
     const rendered = await renderClientPage(campaignPage(), detail(progressFixture()));
-    expect((await screen.findByRole("link", { name: "Edit" })).getAttribute("href")).toBe(
+    // The group draws a phone menu and a desktop one; CSS shows one, jsdom has both.
+    const more = (await screen.findAllByRole("button", { name: "More actions for Diwali offer" }))[1]!;
+    fireEvent.click(more);
+    expect((await screen.findByRole("menuitem", { name: "Edit" })).getAttribute("href")).toBe(
       `/c/acme/campaigns/${CAMPAIGN_ID}/edit`,
     );
-    // The group draws a phone menu and a desktop one; CSS shows one, jsdom has both.
-    fireEvent.click(screen.getAllByRole("button", { name: "More actions for Diwali offer" })[1]);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete draft…" }));
     expect(screen.getByText("Delete this draft?")).toBeTruthy();
     expect(rendered.calls.some((c) => c.method === "DELETE")).toBe(false);
@@ -501,10 +505,11 @@ describe("one campaign's page", () => {
     window.history.replaceState(null, "", "/?from=list");
     try {
       await renderClientPage(campaignPage(), detail(progressFixture()));
-      expect((await screen.findByRole("link", { name: "Edit" })).getAttribute("href")).toBe(
+      expect(screen.getByRole("link", { name: "All campaigns" })).toBeTruthy();
+      fireEvent.click((await screen.findAllByRole("button", { name: "More actions for Diwali offer" }))[1]!);
+      expect((await screen.findByRole("menuitem", { name: "Edit" })).getAttribute("href")).toBe(
         `/c/acme/campaigns/${CAMPAIGN_ID}/edit?from=list`,
       );
-      expect(screen.getByRole("link", { name: "All campaigns" })).toBeTruthy();
     } finally {
       window.history.replaceState(null, "", "/");
     }
@@ -608,7 +613,7 @@ describe("one campaign's page", () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Stop campaign" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Stop campaign" }));
     expect(await screen.findByText("Campaign stopped")).toBeTruthy();
     expect(screen.getByText("Start it again whenever you like.")).toBeTruthy();
@@ -881,6 +886,8 @@ describe("the saved test numbers", () => {
       }),
     );
     const section = (await screen.findByRole("button", { name: "Test call" })).closest("section") as HTMLElement;
+    expect(await within(section).findByText("Did not load")).toBeTruthy();
+    await openRows();
     expect((await within(section).findByRole("alert")).textContent).toContain("Service unavailable");
     fireEvent.change(within(section).getByLabelText("Your number"), { target: { value: "98765 43210" } });
     const save = within(section).getByRole("button", { name: "Save" }) as HTMLButtonElement;
@@ -952,7 +959,8 @@ describe("Pip on the campaign pages", () => {
       campaignPage(),
       detail(progressFixture({ id: CAMPAIGN_ID, status: "draft" })),
     );
-    await screen.findByRole("heading", { name: "Let Pip, our AI agent, write the script" });
+    // The next thing to do stands open: there is a goal and no script yet.
+    await screen.findByRole("button", { name: "Let Pip write it" });
     expect(rendered.calls.filter((c) => c.method !== "GET")).toEqual([]);
   });
 

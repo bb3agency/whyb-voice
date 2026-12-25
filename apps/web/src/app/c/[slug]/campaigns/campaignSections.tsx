@@ -15,6 +15,8 @@ import { createContext, useCallback, useContext, type ReactNode } from "react";
 import { CAMPAIGN_TEST_ANCHOR } from "@/lib/api/agentJobs";
 import { lookup } from "@/lib/lookup";
 
+import { openFold } from "./FoldSection";
+
 export type CampaignTab = "script" | "people" | "settings" | "checks" | "progress" | "calls" | "improve";
 
 /** A draft or scheduled campaign: get it ready. Checks is last because Start follows it. */
@@ -84,13 +86,14 @@ export type SectionMark = "problem" | "focus";
 
 const OUTLINE_MS = 12_000;
 
-/** Outline the sections, scroll to the first, and clear the outline once the owner is there. */
+/** Open and outline the sections, scroll to the first, and clear the outline once the owner is there. */
 export function markSections(ids: readonly string[], mark: SectionMark): void {
   const found = [...new Set(ids)]
     .map((id) => document.getElementById(id))
     .filter((el): el is HTMLElement => el != null);
   const colour = mark === "problem" ? "var(--danger)" : "var(--brand-strong)";
   for (const el of found) {
+    openFold(el.id);
     el.style.outline = `3px solid ${colour}`;
     el.style.outlineOffset = "6px";
     window.setTimeout(() => {

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FoldGroup, FoldSection, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
+import { FoldGroup, FoldSection, openFold, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
 import { PLACES } from "@/lib/places";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/c/acme/campaigns/one" }));
@@ -64,5 +64,49 @@ describe("a campaign's section", () => {
     expect(shut()).toEqual([true, true]);
     act(() => screen.getByRole("button", { name: "Expand all" }).click());
     expect(shut()).toEqual([false, false]);
+  });
+});
+
+describe("a campaign's sections as rows (D-1202)", () => {
+  beforeEach(() => window.localStorage.clear());
+  const rows = (
+    <FoldGroup rows>
+      <FoldSection id="script" title="Script" tone="script" value="Telugu, 3 steps" hint="What it says." done><input aria-label="Opening" /></FoldSection>
+      <FoldSection id="agent" title="Agent" tone="agent" value="Ravi">b</FoldSection>
+    </FoldGroup>
+  );
+
+  it("start folded, say what they hold, and keep their colour", () => {
+    render(rows);
+    expect([body("Script").hidden, body("Agent").hidden]).toEqual([true, true]);
+    expect(head("Script").textContent).toContain("Telugu, 3 steps");
+    expect(head("Script").getAttribute("data-place")).toBe("evening");
+    expect(screen.getByRole("img", { name: "Done" })).toBeTruthy();
+    // What it is for waits until the row is open.
+    expect(screen.queryByRole("button", { name: "About script" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Script" }));
+    expect(screen.getByRole("button", { name: "About script" })).toBeTruthy();
+  });
+
+  it("open and close together with one button, which says what it will do", () => {
+    render(rows);
+    act(() => screen.getByRole("button", { name: "Open all" }).click());
+    expect([body("Script").hidden, body("Agent").hidden]).toEqual([false, false]);
+    act(() => screen.getByRole("button", { name: "Close all" }).click());
+    expect([body("Script").hidden, body("Agent").hidden]).toEqual([true, true]);
+    fireEvent.click(screen.getByRole("button", { name: "Agent" }));
+    expect(screen.getByRole("button", { name: "Open all" })).toBeTruthy();
+  });
+
+  it("open for whatever is about to be shown inside them", () => {
+    render(rows);
+    act(() => openFold("agent"));
+    expect([body("Script").hidden, body("Agent").hidden]).toEqual([true, false]);
+  });
+
+  it("offer no Open all over a single row", () => {
+    render(<FoldGroup rows><FoldSection title="Calls" tone="people" defaultOpen>x</FoldSection></FoldGroup>);
+    expect(body("Calls").hidden).toBe(false);
+    expect(screen.queryByRole("button", { name: /all$/ })).toBeNull();
   });
 });

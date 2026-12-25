@@ -31,10 +31,14 @@ const SEARCH_FROM = 7;
  * saved id counts.
  */
 export function useChosenCount(saved: string[]): number {
+  return useChosenNames(saved)?.length ?? saved.length;
+}
+
+/** The names of those, as `useChosenCount` counts them. Null until the list has loaded. */
+export function useChosenNames(saved: string[]): string[] | null {
   const { choices, ready } = useSourceChoices();
-  if (!ready) return saved.length;
-  const listed = new Set(choices.map((choice) => choice.id));
-  return saved.filter((id) => listed.has(id)).length;
+  if (!ready) return null;
+  return choices.filter((choice) => saved.includes(choice.id)).map((choice) => choice.name);
 }
 
 /** The account's knowledge as a pick list: typed notes and uploads, each by its source id. */

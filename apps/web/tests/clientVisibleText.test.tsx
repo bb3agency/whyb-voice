@@ -176,7 +176,7 @@ describe("client screens with values this build has no words for", () => {
     expectPlain(container.textContent ?? "");
   });
 
-  it("the campaign list says the kind of call in words", async () => {
+  it("the campaign list says a state it has no word for in words", async () => {
     // Off the wire on purpose: a status this build's union does not name.
     const campaign = {
       id: "0192f0aa-2222-7000-8000-000000000010",
@@ -192,7 +192,7 @@ describe("client screens with values this build has no words for", () => {
     };
     const { container } = await renderClientPage(listPage(), { "/v1/me": ME, [LIST_PATH]: pageFixture([campaign]) });
     await screen.findByRole("link", { name: campaign.name });
-    expect(container.textContent).toContain("Service calls");
+    expect(container.textContent).toContain("Awaiting window");
     expectPlain(container.textContent ?? "");
   });
 });

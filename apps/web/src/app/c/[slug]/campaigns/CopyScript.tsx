@@ -3,12 +3,10 @@
 import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { FIELD, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
-import { CopyButton } from "@/components/interior/copy-button";
+import { FIELD, ProblemNotice, Skeleton } from "@/components/ui";
 import { ModalDialog } from "@/components/modalDialog";
 
 import { useCopyScript, usePasteScript, useScriptCopySources, type ScriptCopySource } from "@/lib/api/campaignWorkspace";
-import type { CallScript } from "@/lib/api/script";
 import { useClientRealm } from "@/lib/api/session";
 
 const KIND_WORDS: Record<ScriptCopySource["kind"], string> = { campaign: "Campaign", inbound_line: "Line" };
@@ -21,48 +19,17 @@ const KIND_WORDS: Record<ScriptCopySource["kind"], string> = { campaign: "Campai
  */
 export function CopyScript({
   campaignId,
-  script,
-  canWrite,
-  refusal,
-  busy,
+  open,
+  onClose,
 }: {
   campaignId: string;
-  /** This campaign's script, which Copy this script gives as text. */
-  script: CallScript | null;
-  canWrite: boolean;
-  refusal: string | undefined;
-  /** A draft is being written or waits for review: a copy would replace it. */
-  busy: boolean;
+  /** Which way in is open: another campaign's or line's script, or pasted text. */
+  open: "copy" | "paste" | null;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState<"copy" | "paste" | null>(null);
-  const disabled = !canWrite || busy;
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        className={SECONDARY_BUTTON_SM}
-        disabled={disabled}
-        title={busy ? "Keep or discard the draft first." : refusal}
-        aria-haspopup="dialog"
-        onClick={() => setOpen("copy")}
-      >
-        Start from another script
-      </button>
-      <button
-        type="button"
-        className={SECONDARY_BUTTON_SM}
-        disabled={disabled}
-        title={busy ? "Keep or discard the draft first." : refusal}
-        aria-haspopup="dialog"
-        onClick={() => setOpen("paste")}
-      >
-        Paste a script
-      </button>
-      {script && <CopyButton variant="text" label="Copy this script" value={JSON.stringify(script)} />}
-      {open === "copy" && <PickSource campaignId={campaignId} onClose={() => setOpen(null)} />}
-      {open === "paste" && <PasteDialog campaignId={campaignId} onClose={() => setOpen(null)} />}
-    </div>
-  );
+  if (open === "copy") return <PickSource campaignId={campaignId} onClose={onClose} />;
+  if (open === "paste") return <PasteDialog campaignId={campaignId} onClose={onClose} />;
+  return null;
 }
 
 function PickSource({ campaignId, onClose }: { campaignId: string; onClose: () => void }) {

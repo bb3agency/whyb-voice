@@ -112,7 +112,7 @@ describe("a running campaign's page", () => {
     expect(current?.textContent).toContain("Calling everyone once");
     const headings = Array.from(container.querySelectorAll("h2")).map((h) => h.textContent);
     expect(headings.indexOf("Right now")).toBeGreaterThanOrEqual(0);
-    expect(headings.indexOf("Right now")).toBeLessThan(headings.indexOf("Results"));
-    expect(container.textContent).toContain("of 100 people called");
+    expect(headings.indexOf("Right now")).toBeLessThan(headings.indexOf("How it went"));
+    expect(container.textContent).toContain("of 100 called");
   });
 });

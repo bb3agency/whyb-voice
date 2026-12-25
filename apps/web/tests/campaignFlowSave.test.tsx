@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { CampaignWorkspace } from "@/app/c/[slug]/campaigns/CampaignWorkspace";
 import { ToastProvider } from "@/components/arc/toast";
@@ -13,6 +14,7 @@ import {
   scriptVersionsFixture,
   settingsFixture,
   workspaceFixture,
+  openRows,
 } from "./campaignFixtures";
 import { noReply, problem, renderClientPage, type Routes } from "./harness";
 
@@ -62,7 +64,14 @@ const routes = (put: unknown): Routes => ({
   [`PUT ${base}/script`]: put,
 });
 
+/** Each step's "Done when…" is on the whole picture; the page shows the steps as one row. */
+const showAll = async () => {
+  await openRows();
+  fireEvent.click(await screen.findByRole("button", { name: "Full screen" }));
+};
+
 const editOutcome = async () => {
+  await showAll();
   const box = (await screen.findByLabelText("Done when…, step 1")) as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: "The person is logged in." } });
 };
@@ -148,8 +157,10 @@ describe("steps changed and not saved", () => {
   it("stay on the page while Edit script is open", async () => {
     await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(noReply()));
     await editOutcome();
+    fireEvent.click(screen.getByRole("button", { name: "Close full screen" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
     expect(await screen.findByText("Edit your script")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
     expect((screen.getByLabelText("Done when…, step 1") as HTMLTextAreaElement).value).toBe("The person is logged in.");
     expect(screen.getByRole("button", { name: "Save flow" })).toBeTruthy();
     expect(hasOpenDrafts()).toBe(true);
@@ -157,14 +168,16 @@ describe("steps changed and not saved", () => {
 
   it("give way to Edit script when nothing in them is changed", async () => {
     await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(noReply()));
-    await screen.findByLabelText("Done when…, step 1");
-    fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
+    await openRows();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit script" }));
     expect(await screen.findByText("Edit your script")).toBeTruthy();
-    expect(screen.queryByLabelText("Done when…, step 1")).toBeNull();
+    expect(screen.queryByRole("region", { name: "The steps of the call" })).toBeNull();
   });
 });
 
 describe("Show me on the compliance check's script line (C13-a)", () => {
+  beforeEach(() => window.localStorage.clear());
+
   const opening = {
     check: "opening_missing",
     path: "opening_line",
@@ -179,7 +192,9 @@ describe("Show me on the compliance check's script line (C13-a)", () => {
     renderClientPage(
       <ToastProvider>
         <ScriptNeedsFix holder={{ kind: "campaign", id: FIXTURE_CAMPAIGN_ID }} canWrite />
-        <CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />
+        <FoldGroup rows>
+          <CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />
+        </FoldGroup>
       </ToastProvider>,
       {
         ...routes(workspaceFixture({ script: SCRIPT })),
@@ -190,23 +205,20 @@ describe("Show me on the compliance check's script line (C13-a)", () => {
   it("opens the folded Script section on the opening the line is about", async () => {
     await render(opening);
     const fold = await screen.findByRole("button", { name: "Script" });
-    fireEvent.click(fold);
     expect(fold.getAttribute("aria-expanded")).toBe("false");
     const show = await screen.findByRole("button", { name: "Show me" });
     await waitFor(() => expect((show as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(show);
     expect(fold.getAttribute("aria-expanded")).toBe("true");
-    await waitFor(() =>
-      expect(
-        within(screen.getByRole("region", { name: "First thing it says" })).getByRole("button", { expanded: true }),
-      ).toBeTruthy(),
-    );
+    expect((await screen.findByRole("button", { name: /^Opening:/ })).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("complementary", { name: "Edit the first thing it says" })).toBeTruthy();
   });
 
   it("opens Edit script on a part the flow does not hold", async () => {
     await render({ ...opening, check: "textbook_words", path: "faqs.0.answer", message: "Uses a textbook word." });
     const show = await screen.findByRole("button", { name: "Show me" });
     await waitFor(() => expect((show as HTMLButtonElement).disabled).toBe(false));
+    await openRows();
     expect(screen.getByRole("button", { name: "Edit script" })).toBeTruthy();
     fireEvent.click(show);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Edit script" })).toBeNull());

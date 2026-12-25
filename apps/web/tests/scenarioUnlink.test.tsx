@@ -272,7 +272,10 @@ describe("undo after an unlink", () => {
           versions={undefined}
           restore={restore}
           onRestore={async () => {}}
-        />
+          bar={null}
+        >
+          {() => null}
+        </CampaignFlow>
       </ToastProvider>,
       // None of these answers changes what the flow draws: the script's limits default,
       // hearing a line is not under test, and the checks find nothing.
@@ -284,6 +287,8 @@ describe("undo after an unlink", () => {
     );
     const chipsOf = () =>
       Array.from(document.querySelectorAll<HTMLElement>("[data-next-chip]")).map((c) => c.dataset.nextChip);
+    // Links are drawn on the whole picture, which the page's row of steps opens.
+    fireEvent.click(await screen.findByRole("button", { name: "Full screen" }));
     expect(chipsOf()).toEqual(["b", "end"]);
     fireEvent.click(await screen.findByRole("button", { name: REMOVE_A_B }));
     expect(chipsOf()).toEqual(["end"]);

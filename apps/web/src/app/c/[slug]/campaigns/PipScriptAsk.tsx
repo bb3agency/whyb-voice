@@ -9,14 +9,12 @@
  * The tone and note go with this one request; nothing is saved on the campaign.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
-import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { INSTRUCTION_MAX, type ScriptAsk } from "@/lib/api/campaignWorkspace";
 
 import { RoomCounter } from "../agents/panels/openingLineFix";
-import { MATERIALS_SECTION, useOpenCampaignSection } from "./campaignSections";
 
 export type Tone = NonNullable<ScriptAsk["tone"]>;
 
@@ -40,10 +38,10 @@ export function TonePick({
   title?: string;
 }) {
   return (
-    <label className="flex shrink-0 items-center gap-2 text-meta font-emphasis text-ink max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
-      Tone
+    <label className="block shrink-0">
+      <span className="sr-only">Tone</span>
       <select
-        className={`${FIELD} sm:mt-0 sm:w-auto`}
+        className={`${FIELD} mt-0! sm:w-auto! sm:min-w-31`}
         value={value}
         disabled={disabled}
         title={title}
@@ -59,45 +57,28 @@ export function TonePick({
   );
 }
 
-/** "Add a note for Pip": what the owner wants this script to follow, in their own words. */
+/** The note for Pip: what the owner wants this script to follow, in their own words. Opened from the
+ *  script's menu, so it takes the keyboard. */
 export function PipNote({
   value,
   onChange,
+  onRemove,
   disabled,
 }: {
   value: string;
   onChange: (note: string) => void;
+  onRemove: () => void;
   disabled?: boolean;
 }) {
-  const [open, setOpen] = useState(value !== "");
   const box = useRef<HTMLTextAreaElement>(null);
-  // Focused when the owner opens it, never when the page loads with a note already there.
-  const mounted = useRef(false);
-  useEffect(() => {
-    if (open && mounted.current) box.current?.focus();
-    mounted.current = true;
-  }, [open]);
-  if (!open) {
-    return (
-      <button type="button" className={`${TEXT_ACTION} text-meta`} disabled={disabled} onClick={() => setOpen(true)}>
-        Add a note for Pip
-      </button>
-    );
-  }
+  useEffect(() => box.current?.focus(), []);
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
         <label htmlFor="pip-script-note" className="text-meta font-emphasis text-ink">
           Note for Pip
         </label>
-        <button
-          type="button"
-          className={SECONDARY_BUTTON_SM}
-          onClick={() => {
-            onChange("");
-            setOpen(false);
-          }}
-        >
+        <button type="button" className={SECONDARY_BUTTON_SM} onClick={onRemove}>
           Remove
         </button>
       </div>
@@ -116,26 +97,6 @@ export function PipNote({
         onChange={(e) => onChange(e.target.value)}
       />
       <RoomCounter id="pip-script-note-room" text={value} room={INSTRUCTION_MAX} />
-    </div>
-  );
-}
-
-/** No files or notes picked: Pip writes from what the campaign is for alone; one button to pick some. */
-export function NoSourcesHint() {
-  const openSection = useOpenCampaignSection();
-  const pick = () => {
-    openSection(MATERIALS_SECTION);
-    document
-      .getElementById(MATERIALS_SECTION)
-      ?.querySelector<HTMLElement>("input, button")
-      ?.focus({ preventScroll: true });
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p className="text-meta text-ink-muted">No files or notes picked. Pip uses only what it is for.</p>
-      <button type="button" className={`${TEXT_ACTION} text-meta`} onClick={pick}>
-        Pick files and notes
-      </button>
     </div>
   );
 }

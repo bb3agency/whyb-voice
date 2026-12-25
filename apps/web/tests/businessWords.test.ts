@@ -81,7 +81,7 @@ describe("the business's own words (E-HOT, founder 5 Nov 2026)", () => {
 
   it("gives a campaign row the gate's own count, and a bought list its own refusal (L3-07)", () => {
     expect(listBlockerNote({ consent_provenance_blocker: null, launch_blockers: 5 })?.badge).toBe(
-      "Cannot launch yet: 5 things to fix",
+      "5 to fix",
     );
     expect(listBlockerNote({ consent_provenance_blocker: null, launch_blockers: 0 })).toBeUndefined();
     expect(listBlockerNote({ consent_provenance_blocker: "consent_source_refused", launch_blockers: 3 })?.badge).toBe(

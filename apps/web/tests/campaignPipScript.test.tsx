@@ -1,3 +1,4 @@
+import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -12,6 +13,9 @@ import {
   scriptVersionsFixture,
   settingsFixture,
   workspaceFixture,
+  chooseIn,
+  openRows,
+  SCRIPT_MENU,
 } from "./campaignFixtures";
 import { noReply, problem, renderClientPage, type ApiCall, type Routes } from "./harness";
 
@@ -62,8 +66,16 @@ const routes = (extra: Routes = {}): Routes => ({
   ...extra,
 });
 
-const render = (extra: Routes = {}) =>
-  renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(extra));
+const render = async (extra: Routes = {}) => {
+  const rendered = await renderClientPage(
+    <FoldGroup rows>
+      <CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />
+    </FoldGroup>,
+    routes(extra),
+  );
+  await openRows();
+  return rendered;
+};
 
 const posted = (calls: ApiCall[]) =>
   calls.filter((c) => c.method === "POST" && c.path === `${base}/script/proposal`).map((c) => JSON.parse(c.body ?? "null") as unknown);
@@ -79,7 +91,7 @@ describe("Pip writing a campaign's script", () => {
       [`${base}/workspace`]: workspaceFixture({ main_task: "" }),
       [`PUT ${base}/main-task`]: workspaceFixture({ main_task: "Remind people of their visit." }),
     });
-    const box = await screen.findByRole("textbox", { name: "What this campaign is for" });
+    const box = await screen.findByRole("textbox", { name: "Goal" });
     fireEvent.change(box, { target: { value: "Remind people of their visit." } });
     fireEvent.click(within(box.closest("section")!).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Edit"));
@@ -125,14 +137,14 @@ describe("Pip writing a campaign's script", () => {
       [`${base}/workspace`]: workspaceFixture({ source_ids: [SOURCE_ID], script: SCRIPT }),
       [`/v1/agents/${FIXTURE_AGENT_ID}/script`]: noReply(),
     });
-    expect(await screen.findByRole("button", { name: "Write it again" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Write it again/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Let Pip write it" })).toBeNull();
   });
 
   it("sends the tone and the note with Generate", async () => {
     const rendered = await render({ [`POST ${base}/script/proposal`]: ready({ status: "drafting", script: null }) });
     fireEvent.change(await screen.findByLabelText("Tone"), { target: { value: "respectful" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add a note for Pip" }));
+    await chooseIn(SCRIPT_MENU, "Add a note for Pip");
     fireEvent.change(screen.getByLabelText("Note for Pip"), { target: { value: "Say the price only when asked." } });
     fireEvent.click(screen.getByRole("button", { name: "Let Pip write it" }));
     await waitFor(() =>
@@ -142,7 +154,7 @@ describe("Pip writing a campaign's script", () => {
 
   it("takes a long note in a box that grows, counts what is left, and sends it whole", async () => {
     const rendered = await render({ [`POST ${base}/script/proposal`]: ready({ status: "drafting", script: null }) });
-    fireEvent.click(await screen.findByRole("button", { name: "Add a note for Pip" }));
+    await chooseIn(SCRIPT_MENU, "Add a note for Pip");
     const box = screen.getByLabelText("Note for Pip");
     expect(box.tagName).toBe("TEXTAREA");
     expect(box.getAttribute("maxLength")).toBe(String(INSTRUCTION_MAX));
@@ -168,10 +180,9 @@ describe("Pip writing a campaign's script", () => {
     await waitFor(() => expect(posted(rendered.calls)).toHaveLength(1));
   });
 
-  it("says when no sources are picked, with a button to pick them", async () => {
+  it("says on the folded row that no files are picked", async () => {
     await render({ [`${base}/workspace`]: workspaceFixture() });
-    expect(await screen.findByText("No files or notes picked. Pip uses only what it is for.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Pick files and notes" })).toBeTruthy();
+    expect(await screen.findByText("None picked")).toBeTruthy();
   });
 
   it("points a used-up allowance to the AI usage page", async () => {

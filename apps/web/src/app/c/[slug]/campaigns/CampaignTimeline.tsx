@@ -1,5 +1,6 @@
 "use client";
 
+import { ChartLine } from "lucide-react";
 import { useState } from "react";
 
 import { BrushChart } from "@/components/arc/brush-chart";
@@ -8,6 +9,8 @@ import { SegmentedControl } from "@/components/interior/segmented-control";
 import { formatCount, istDateStamp, istDateToInstant } from "@/components/ui";
 import { useCampaignTimelines } from "@/lib/api/analytics";
 import { useClientSession } from "@/lib/api/session";
+
+import { FoldSection, NOT_LOADED } from "./FoldSection";
 
 type Measure = "dials" | "connected" | "leads";
 
@@ -107,5 +110,23 @@ export function CampaignTimeline({ campaignId, launchedAt }: { campaignId: strin
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** The same read in its folded row: today's calls while there are some, else all of them. */
+export function CampaignDays({ campaignId, launchedAt }: { campaignId: string; launchedAt: string | null | undefined }) {
+  const timelines = useCampaignTimelines(useClientSession(), { campaignId, days: MAX_DAYS });
+  const days = timelines.data?.campaigns.find((c) => c.campaign_id === campaignId)?.days ?? [];
+  const today = days.find((day) => day.ist_date === istDateStamp(new Date()))?.dials ?? 0;
+  const calls = today || days.reduce((total, day) => total + day.dials, 0);
+  return (
+    <FoldSection
+      title="By day"
+      tone="test"
+      icon={ChartLine}
+      value={timelines.data ? `${formatCount(calls)} ${calls === 1 ? "call" : "calls"} ${today ? "today" : "in all"}` : timelines.error ? NOT_LOADED : undefined}
+    >
+      <CampaignTimeline campaignId={campaignId} launchedAt={launchedAt} />
+    </FoldSection>
   );
 }

@@ -125,7 +125,7 @@ describe("the live panel of a running campaign", () => {
     );
     await openTab("Progress");
     await screen.findByText("Next try");
-    expect(container.textContent).toContain("2 waiting to be tried again");
+    expect(container.textContent).toContain("2 waiting");
     expect(container.textContent).not.toContain("On a call now");
   });
 

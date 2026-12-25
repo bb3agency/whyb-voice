@@ -41,6 +41,7 @@ import {
   UserRound,
   X,
   type LucideIcon,
+  ChevronRight,
 } from "lucide-react";
 import {
   Fragment,
@@ -57,7 +58,7 @@ import {
 import { TextShimmer } from "@/components/arc/text-shimmer";
 import { useToast } from "@/components/arc/toast";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { FIELD, SECONDARY_BUTTON_SM, ToggleSwitch } from "@/components/ui";
+import { FIELD, SECONDARY_BUTTON_SM, ToggleSwitch, ScrollRegion } from "@/components/ui";
 import type { AgentDirection } from "@/lib/api/agents";
 import type { WriteAccess } from "@/lib/api/hooks";
 import { OPENING_LINE_MAX, STEP_OUTCOME_MAX, type CallScript } from "@/lib/api/script";
@@ -358,7 +359,13 @@ export function ScenarioFlow({
   rewriteOpening,
   writeExamples,
   warnings = [],
+  overview = false,
+  onAll,
 }: {
+  /** The opening and the steps as one row of cards, for the page; the whole picture is full screen. */
+  overview?: boolean;
+  /** Shows the whole picture. */
+  onAll?: () => void;
   /** "Let Pip write examples" for one scenario in one language; absent where Pip cannot. */
   writeExamples?: (item: Placed, language: string) => ExamplesAsk;
   /** Pip rewrites the opening line alone, as Edit script's part does; absent where Pip cannot.
@@ -660,6 +667,30 @@ export function ScenarioFlow({
       />
     );
 
+  if (overview)
+    return (
+      <>
+        <StepRow
+          items={items}
+          steps={steps}
+          opening={opening}
+          selected={selected}
+          onSelect={onSelect}
+          onMenu={openMenu}
+          onAll={onAll}
+        />
+        {editor ? (
+          <aside
+            aria-label={selected === OPENING_KEY ? "Edit the first thing it says" : "Edit the chosen reply"}
+            className="mt-3.5 min-w-0 scroll-mt-4 rounded-card border border-line bg-surface"
+          >
+            {editor}
+          </aside>
+        ) : null}
+        {menu && <ContextMenu menu={menu} items={menuItems(menu)} onClose={() => setMenu(null)} />}
+      </>
+    );
+
   return (
     <>
       {wide ? (
@@ -703,6 +734,104 @@ export function ScenarioFlow({
         />
       )}
     </>
+  );
+}
+
+/** How many replies a step's card names before it counts the rest. */
+const NAMED_REPLIES = 3;
+
+/**
+ * THE CALL AT A GLANCE: what it says first, then each step by its replies' names, in the order the
+ * call takes them. Pressing one opens its editor under the row. Side by side from `sm`, sliding where
+ * there are more than fit; one under another on a phone.
+ */
+function StepRow({
+  items,
+  steps,
+  opening,
+  selected,
+  onSelect,
+  onMenu,
+  onAll,
+}: {
+  items: Placed[];
+  steps: number;
+  opening: FlowOpening;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+  onMenu: (e: ReactMouseEvent, id: string | null, step: number) => void;
+  onAll?: () => void;
+}) {
+  const card = (on: boolean) =>
+    `relative flex min-w-0 flex-1 gap-3 rounded-card border bg-surface px-3.5 py-3 text-left max-sm:items-start sm:min-w-34 sm:flex-col sm:gap-2 ${on ? "border-brand ring-1 ring-brand" : "border-line"}`;
+  const press =
+    "block w-full rounded-sm text-left text-body text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
+  // A card of one reply is that reply's button, edge to edge.
+  const whole = "after:absolute after:inset-0 after:rounded-[11px]";
+  const chip = "inline-flex shrink-0 items-center self-start rounded-[7px] px-2 text-meta font-semibold leading-5.5";
+  return (
+    <ScrollRegion label="The steps of the call" edgeCue="fade" className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ol className="flex p-px max-sm:flex-col">
+        <li className="flex min-w-0 max-sm:flex-col sm:flex-1 sm:basis-0">
+          <div className={card(selected === OPENING_KEY)}>
+            <span className={`${chip} bg-brand-soft text-brand-strong`}>Opening</span>
+            <button
+              type="button"
+              aria-pressed={selected === OPENING_KEY}
+              aria-label={`Opening: ${opening.line || "not written yet"}`}
+              className={`${press} ${whole}`}
+              onClick={() => onSelect(selected === OPENING_KEY ? null : OPENING_KEY)}
+            >
+              <span className="line-clamp-3">{opening.line || "Not written yet"}</span>
+            </button>
+          </div>
+        </li>
+        {Array.from({ length: steps }, (_, i) => i + 1).map((step) => {
+          const replies = items.filter((p) => p.step === step);
+          return (
+            <li key={step} className="flex max-sm:flex-col sm:flex-[1_0_auto] sm:basis-0" onContextMenu={(e) => onMenu(e, null, step)}>
+              <StepArrow />
+              <div data-place="evening" className={card(replies.some((p) => p.section.id === selected))}>
+                <span className={`${chip} bg-(--place-tint) text-(--place)`}>
+                  <span className="sr-only">Step </span>
+                  {step}
+                </span>
+                <span className="block min-w-0 flex-1 space-y-1 touch:space-y-3">
+                  {replies.slice(0, NAMED_REPLIES).map((p) => (
+                    <button
+                      key={p.section.id}
+                      type="button"
+                      data-scenario={p.section.id}
+                      aria-pressed={selected === p.section.id}
+                      className={`${press} ${replies.length === 1 ? whole : "relative after:absolute after:inset-x-0 after:-inset-y-1.5"}`}
+                      onClick={() => onSelect(selected === p.section.id ? null : p.section.id)}
+                      onContextMenu={(e) => onMenu(e, p.section.id, step)}
+                    >
+                      {p.section.name.trim() || "Untitled"}
+                    </button>
+                  ))}
+                  {replies.length > NAMED_REPLIES ? (
+                    <button type="button" className={`${press} text-ink-muted!`} onClick={onAll}>
+                      {replies.length - NAMED_REPLIES} more
+                    </button>
+                  ) : null}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </ScrollRegion>
+  );
+}
+
+/** From one card to the next: along the row, or down it on a phone. */
+function StepArrow() {
+  return (
+    <span aria-hidden className="flex shrink-0 items-center text-brand-bright max-sm:ml-6.5 max-sm:h-3.5 sm:w-7">
+      <span className="h-0.5 flex-1 bg-current opacity-50 max-sm:h-full max-sm:w-0.5 max-sm:flex-none" />
+      <ChevronRight className="h-3.5 w-3.5 max-sm:hidden" />
+    </span>
   );
 }
 

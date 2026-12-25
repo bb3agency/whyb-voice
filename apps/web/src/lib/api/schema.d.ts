@@ -24543,6 +24543,8 @@ export interface components {
             name: string;
             /** Pause Reason */
             pause_reason?: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap") | null;
+            /** Scheduled Start At */
+            scheduled_start_at?: string | null;
             /** Status */
             status: string;
         };

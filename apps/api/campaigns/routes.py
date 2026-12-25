@@ -767,6 +767,8 @@ class CampaignSummaryOut(Strict):
     launch_blockers: int | None = None
     #: When it was archived (F-10); None on the default list, which never shows archived ones.
     archived_at: datetime | None = None
+    #: When a scheduled campaign starts by itself; None once it has started.
+    scheduled_start_at: datetime | None = None
 
 
 class NumberOut(Strict):

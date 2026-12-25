@@ -1,10 +1,11 @@
+import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CampaignWorkspace } from "@/app/c/[slug]/campaigns/CampaignWorkspace";
 import type { KbNote, KbUpload } from "@/lib/api/kb";
 
-import { FIXTURE_CAMPAIGN_ID, notesFixture, settingsFixture, workspaceFixture } from "./campaignFixtures";
+import { FIXTURE_CAMPAIGN_ID, notesFixture, settingsFixture, workspaceFixture, openRows } from "./campaignFixtures";
 import { renderClientPage, type ApiCall, type Routes } from "./harness";
 
 /**
@@ -44,8 +45,19 @@ const routes = (extra: Routes = {}): Routes => ({
   ...extra,
 });
 
-const render = (extra: Routes = {}) =>
-  renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(extra));
+const render = async (extra: Routes = {}) => {
+  const rendered = await renderClientPage(
+    <FoldGroup rows>
+      <CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />
+    </FoldGroup>,
+    routes(extra),
+  );
+  await openRows();
+  return rendered;
+};
+
+/** What the Files row says it holds. */
+const onTheRow = () => screen.getByRole("button", { name: "Files" }).closest("h2")?.nextElementSibling?.textContent;
 
 const bodyOf = (calls: ApiCall[], method: string, path: string) => {
   const call = calls.find((c) => c.method === method && c.path === path);
@@ -75,15 +87,14 @@ describe("a campaign's sources", () => {
     const list = await screen.findByRole("group", { name: "Files and notes for this campaign" });
     expect((within(list).getByRole("checkbox", { name: /Diwali offer/ }) as HTMLInputElement).checked).toBe(true);
     expect((within(list).getByRole("checkbox", { name: /Price list\.pdf/ }) as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByText("1 chosen")).toBeTruthy();
+    expect(onTheRow()).toBe("Diwali offer");
   });
 
   it("counts only the picks still in the list, not removed sources", async () => {
     const GONE_ID = "0192f0aa-5555-7000-8000-0000000000ff";
     await render({ [`${base}/workspace`]: workspaceFixture({ source_ids: [NOTE_ID, GONE_ID] }) });
     await screen.findByRole("group", { name: "Files and notes for this campaign" });
-    expect(screen.getByText("1 chosen")).toBeTruthy();
-    expect(screen.queryByText("2 chosen")).toBeNull();
+    expect(onTheRow()).toBe("Diwali offer");
   });
 
   it("adds a note to What your agents know and picks it", async () => {

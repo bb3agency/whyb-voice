@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArchiveRestore, Pencil } from "lucide-react";
+import { ArchiveRestore, Copy, Pencil, Square, TextCursorInput, Trash2 } from "lucide-react";
 
 import { ButtonGroup, type GroupAction } from "@/components/arc/button-group";
 import { useActionFeedback, useOnePress, type ActionFeedback } from "@/components/arc/feedback";
@@ -18,10 +18,10 @@ import { useClientRealm } from "@/lib/api/session";
 type Confirming = "stop" | "delete" | null;
 
 /**
- * The campaign's buttons, as one `ButtonGroup`, in the copy `show` names: Edit on a draft,
- * Stop campaign (a pause, which Start undoes any time; founder, 16 Nov 2026), Duplicate,
- * and Delete on a draft, which restates what it does in a `ConfirmDialog` first. Start is
- * its own button (`StartCampaign`); Restore is the only move an archived campaign offers.
+ * The campaign's buttons, as one `ButtonGroup`: Stop while it calls (a pause, which Start undoes
+ * any time; founder, 16 Nov 2026) and Restore on an archived one are in sight; Edit, Duplicate and
+ * Delete, which restates what it does in a `ConfirmDialog` first, are in the menu beside them. Start
+ * is its own button (`StartCampaign`), in Stop's place while it is not calling.
  */
 export function CampaignHeaderActions({
   slug,
@@ -34,7 +34,7 @@ export function CampaignHeaderActions({
   onGone,
   onCopied,
   fromList = "",
-  show = "controls",
+  onRename,
 }: {
   slug: string;
   campaignId: string;
@@ -47,10 +47,8 @@ export function CampaignHeaderActions({
   onCopied: (id: string) => void;
   /** The page's own `?from=list`, so Edit comes back to a page that still leads to the list. */
   fromList?: string;
-  /** Which buttons this copy carries (founder, 16 Nov 2026): the controls beside Collapse
-   * all, Duplicate beside the campaign's name, Call the unreached again in Where it stands.
-   * Archive is the campaigns list's own button. */
-  show?: "controls" | "duplicate";
+  /** Opens the name in the page's top for typing. */
+  onRename: () => void;
 }) {
   const { session, href } = useClientRealm();
   const remove = useDeleteCampaign(session, campaignId);
@@ -123,30 +121,36 @@ export function CampaignHeaderActions({
       href: href(`/c/${slug}/campaigns/${campaignId}/edit${fromList}`),
     });
   }
-  // Stop campaign is shown in every state beside Start (founder, 16 Nov 2026), switched off
-  // where there is nothing to stop.
   // Stop pauses: it can always be started again, and picks up where it stopped (founder,
   // 16 Nov 2026: "the campaign can be stopped and started anytime").
-  actions.push({
-    id: "stop",
-    label: "Stop campaign",
-    // Its dialog shows it working and the toast says it stopped.
-    disabled: !canWrite || !running,
-    hint: running
-      ? ownerOnly
-      : status === "scheduled"
-        ? "Cancel its start time below."
-        : status === "draft"
-          ? "It has not started."
-          : "It is stopped.",
-    onSelect: () => {
-      setStatusFeedback.reset();
-      setConfirming("stop");
-    },
-  });
+  if (running) {
+    actions.unshift({
+      id: "stop",
+      label: "Stop",
+      icon: <Square className="h-3.5 w-3.5" />,
+      // Its dialog shows it working and the toast says it stopped.
+      disabled: !canWrite,
+      hint: ownerOnly,
+      onSelect: () => {
+        setStatusFeedback.reset();
+        setConfirming("stop");
+      },
+    });
+  }
+  if (!archived) {
+    actions.push({
+      id: "rename",
+      label: "Rename",
+      icon: <TextCursorInput className="h-3.5 w-3.5" />,
+      disabled: !canWrite,
+      hint: ownerOnly,
+      onSelect: onRename,
+    });
+  }
   actions.push({
     id: "duplicate",
     label: "Duplicate",
+    icon: <Copy className="h-3.5 w-3.5" />,
     status: duplicateStatus(false),
     successLabel: "Copied",
     disabled: !canWrite || copyHeld(false),
@@ -159,28 +163,26 @@ export function CampaignHeaderActions({
     actions.push({
       id: "delete",
       label: "Delete draft…",
+      icon: <Trash2 className="h-3.5 w-3.5" />,
       tone: "danger",
+      separated: true,
       disabled: !canWrite,
       hint: ownerOnly,
       onSelect: () => setConfirming("delete"),
     });
   }
 
-  const shown = actions.filter((action) =>
-    show === "duplicate" ? action.id === "duplicate" : action.id !== "duplicate",
-  );
-  if (shown.length === 0) return null;
+  const inSight = running || archived ? 1 : 0;
 
   return (
     <>
       <ButtonGroup
-        label={show === "controls" ? "Campaign actions" : "Copy this campaign"}
+        label="Campaign actions"
         moreLabel={`More actions for ${progress.name}`}
-        actions={shown}
-        // A switched-off Stop looks the same whatever stands before it.
-        primaryFirst={show !== "duplicate" && (shown[0]?.id !== "stop" || running)}
-        phoneVisible={1}
-        desktopVisible={2}
+        actions={actions}
+        primaryFirst={archived}
+        phoneVisible={inSight}
+        desktopVisible={inSight}
         // More stands level with the buttons beside it (34px here; a thumb's 44 on touch).
         className="flex-wrap sm:justify-end [&_[aria-haspopup=menu]]:size-8.5 touch:[&_[aria-haspopup=menu]]:size-11"
       />
