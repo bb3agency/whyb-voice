@@ -1,4 +1,4 @@
-"""How one call of our own loop ended, and what has been said so far on one that is still on
+"""How one call ended, and what has been said so far on one that is still on
 (D-1144). Both are for an operator viewing the account, never for the client."""
 
 from __future__ import annotations
@@ -26,7 +26,8 @@ _ENDING_SQL: Final = (
 
 
 async def read_ending(session: AsyncSession, call_id: UUID) -> CallEndingOut | None:
-    """None for another engine's call, one still on, and one from before this was kept."""
+    """None for a call still on, one from before this was kept, and one another engine ran that no
+    fault of ours ended."""
     row = (await session.execute(text(_ENDING_SQL), {"id": call_id})).first()
     if row is None:
         return None

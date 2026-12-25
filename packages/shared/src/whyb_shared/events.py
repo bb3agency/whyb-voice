@@ -189,9 +189,9 @@ SLOW_REPLY_MS: Final = 5000
 
 
 class CallEnding(BaseModel):
-    """How a call of our own loop ended and why, in our own closed words and class names: never
-    anything said, and never a provider's message. Kept on the call after the loop's report is
-    cleared, for an operator."""
+    """How a call ended and why, in our own closed words and class names: never anything said,
+    and never a provider's message. Kept on the call after the loop's report is cleared, for an
+    operator. Another engine gives one only for a call a fault of ours ended."""
 
     model_config = ConfigDict(extra="ignore")
 
