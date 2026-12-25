@@ -440,7 +440,7 @@ async def _have(tenant_id: UUID, agent_id: UUID, phone: str, how: str) -> None:
 
 
 async def test_a_platform_wide_number_is_shown_only_to_a_client_that_has_the_person() -> None:
-    """D-1197: the people on it asked some OTHER business not to be called. The gate and
+    """D-1198: the people on it asked some OTHER business not to be called. The gate and
     "Check a number" still know every one of them."""
     tenant_id, agent_id, slug, token = await _tenant()
     neighbour, neighbours_agent, _slug, _token = await _tenant()

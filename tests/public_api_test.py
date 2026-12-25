@@ -231,7 +231,7 @@ async def test_balance_is_a_string_of_rupees() -> None:
 
 
 async def test_a_platform_wide_number_of_a_stranger_is_checked_but_not_listed() -> None:
-    """D-1197, through a key as on the screen (`dnc_test`)."""
+    """D-1198, through a key as on the screen (`dnc_test`)."""
     from tests.dnc_test import _insert_global
 
     _t, _a, _h, key = await _keyed()

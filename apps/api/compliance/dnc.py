@@ -293,7 +293,7 @@ async def add_numbers(
 
 
 #: Which entries (alias `d`) a client is shown: its own, and a platform-wide one only for a person
-#: it already has as a lead, a campaign contact or a call (D-1197). The others asked some other
+#: it already has as a lead, a campaign contact or a call (D-1198). The others asked some other
 #: business not to be called, and their numbers are not this client's to read. Shown and not
 #: blocked: the gate and "Check a number" read the whole list. Row security scopes the three
 #: tables to the session's client.
