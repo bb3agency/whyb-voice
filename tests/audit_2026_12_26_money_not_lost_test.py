@@ -6,13 +6,18 @@ for a call of that month still being settled. And Pip takes the same amounts the
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.billing.invoice_series import UNSETTLED_WAIT
+from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
+from apps.workers import invoices
 from sqlalchemy import text
+from tests.invoice_series_test import MONTH, NOW, _billed_tenant
 from tests.poller_guarantee_test import (  # noqa: F401 (fixtures)
     _age_beyond_the_listing_window,
     _artifacts,
@@ -73,3 +78,52 @@ async def test_a_voicemail_that_was_never_charged_is_found_and_charged(
     repairs.forget()
     await _sweep_one_tenant(monkeypatch, tenant_id)
     assert execution_id not in repairs.executions(), "charged once, it is left alone"
+
+
+async def _call_of_the_month(tenant_id: UUID, *, status: str) -> UUID:
+    call_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, to_e164, "
+                "status, created_at, updated_at) SELECT :i, :t, a.id, :e, 'outbound', "
+                "'+919876500001', :s, :at, :at FROM agents a WHERE a.tenant_id = :t LIMIT 1"
+            ),
+            {
+                "i": call_id,
+                "t": tenant_id,
+                "e": f"exec_{call_id.hex}",
+                "s": status,
+                "at": NOW.replace(year=2026, month=11, day=30, hour=18, minute=20),
+            },
+        )
+    return call_id
+
+
+@pytest.mark.parametrize("status", ["in_progress", "completed"])
+async def test_a_statement_waits_for_a_call_of_its_month_being_settled(
+    monkeypatch: pytest.MonkeyPatch, status: str
+) -> None:
+    monkeypatch.setattr("apps.api.billing.invoice.SERIES_START_MONTH", "2000-01")
+    monkeypatch.setattr("apps.api.billing.invoice_series.SERIES_START_MONTH", "2000-01")
+    monkeypatch.setattr(invoices, "SERIES_START_MONTH", "2000-01")
+    tenant_id = await _billed_tenant()
+    call_id = await _call_of_the_month(tenant_id, status=status)
+    closed = NOW.replace(year=2026, month=11, day=30, hour=18, minute=30)
+
+    async def issue(after: timedelta) -> int:
+        done = await invoices.issue_tenant(
+            tenant_id, opened=MONTH, now=closed + after, delay_days=1
+        )
+        return done["issued"]
+
+    assert await issue(timedelta(days=1, hours=9)) == 0, "its last call is not settled yet"
+    if status == "completed":
+        # Not for ever: a call nobody can settle does not keep the client's statement back.
+        assert await issue(UNSETTLED_WAIT) == 1
+        return
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET status = 'no_answer' WHERE id = :i"), {"i": call_id}
+        )
+    assert await issue(timedelta(days=1, hours=10)) == 1

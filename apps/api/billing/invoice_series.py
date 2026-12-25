@@ -27,7 +27,8 @@ keep the `WHV{YYMM}{suffix}` number they were shown with (`invoice.legacy_invoic
 From that month on, a month gets its number when it is issued, after it closes.
 
 **What is issued, and when.** A closed month with at least one charge, once
-`invoice_issue_delay_days` have passed since it ended (`apps/workers/invoices.py`, daily).
+`invoice_issue_delay_days` have passed since it ended (`apps/workers/invoices.py`, daily),
+and no call of it is still being settled (`UNSETTLED_WAIT`).
 A month with nothing billed gets no document. A registered deployment issues nothing
 while a Rule 46 particular is missing (`issue_blockers`), and the worker alarms instead.
 """
@@ -43,6 +44,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.events import TERMINAL_STATUSES
 
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
@@ -68,7 +70,26 @@ INVOICE_NUMBER_RE: Final = re.compile(r"^[A-Za-z0-9/-]{1,16}$")
 #: Statutory, so a constant beside its citation rather than a console setting.
 UNREGISTERED_RECIPIENT_ADDRESS_FROM_INR: Final = Decimal("50000")
 
-IssueOutcome = Literal["issued", "already_issued", "before_series", "nothing_billed", "blocked"]
+IssueOutcome = Literal[
+    "issued", "already_issued", "before_series", "nothing_billed", "blocked", "waiting"
+]
+
+#: How long after its month ends a statement waits for a call of that month still being settled.
+#: An issued statement never changes, so a call charged after it would be missing from it for
+#: good. Longer than the sweeps look for an unsettled call (a day), and bounded, so one that
+#: nothing can settle does not keep the statement back.
+UNSETTLED_WAIT: Final = timedelta(days=3)
+
+_UNSETTLED_CALL: Final = """
+SELECT EXISTS (
+    SELECT 1 FROM calls c
+     WHERE c.tenant_id = :tid AND c.created_at >= :start AND c.created_at < :end
+       AND (c.status <> ALL(:terminal)
+            OR (c.status IN ('completed', 'voicemail') AND NOT EXISTS (
+                SELECT 1 FROM usage_events u
+                 WHERE u.tenant_id = c.tenant_id AND u.call_id = c.id)))
+)
+"""
 
 _ALLOCATE = """
 INSERT INTO invoice_serial_counters (financial_year, last_serial, updated_at)
@@ -159,6 +180,13 @@ async def issue_invoice(
     )
     if await read_issued(session, tenant_id=tenant_id, month=month) is not None:
         return "already_issued", ()
+
+    start, end = ist_month_window(month)
+    if now < end + UNSETTLED_WAIT and await session.scalar(
+        text(_UNSETTLED_CALL),
+        {"tid": tenant_id, "start": start, "end": end, "terminal": sorted(TERMINAL_STATUSES)},
+    ):
+        return "waiting", ()
 
     invoice = await build_invoice(session, tenant_id=tenant_id, month=month)
     if not invoice["line_items"]:
