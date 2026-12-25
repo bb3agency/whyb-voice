@@ -337,6 +337,18 @@ async def test_a_voice_note_stops_with_its_words_for_the_teach_box(
     assert await kb_teach.run_kb_teaching({}, payload) == "not_queued"
 
 
+async def _files_to_delete(tenant_id: uuid.UUID) -> list[str]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text(
+                "SELECT payload->>'upload_id' FROM outbox_messages "
+                "WHERE job = 'delete_kb_upload_objects' AND payload->>'tenant_id' = :t"
+            ),
+            {"t": str(tenant_id)},
+        )
+        return [str(row) for row in rows.scalars()]
+
+
 async def test_an_unreadable_voice_note_fails_with_a_code_and_not_a_crash(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -366,6 +378,25 @@ async def test_an_unreadable_voice_note_fails_with_a_code_and_not_a_crash(
     async with tenant_session(tenant_id) as session:
         failed = await teaching.get_teaching(session, started.id)
     assert (failed.status, failed.error_code) == ("failed", "voice_unreadable")
+    # It is never replayed, so its sound is deleted.
+    assert await _files_to_delete(tenant_id) == [str(started.id)]
+
+
+async def test_a_voice_note_thrown_away_before_it_is_heard_takes_its_sound_with_it() -> None:
+    tenant_id, _ = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        started = await teaching.start_teaching(
+            session,
+            tenant_id=tenant_id,
+            input_kind="voice",
+            words=None,
+            object_key="kb-uploads/x/y/teach.webm",
+            content_type="audio/webm",
+            filename="voice-note",
+            requested_by=None,
+        )
+        await teaching.discard(session, started.id)
+    assert await _files_to_delete(tenant_id) == [str(started.id)]
 
 
 # --- where it struggled, and answering it ------------------------------------------------

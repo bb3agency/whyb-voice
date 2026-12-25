@@ -42,7 +42,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb.reading import READ_KB_UPLOAD_JOB
-from apps.api.teach.teaching import TEACH_JOB
+from apps.api.teach.teaching import TEACH_JOB, drop_voice_note
 from apps.workers.kb_read import SETTLE_STALE_READS_SQL
 
 log = get_logger(__name__)
@@ -102,6 +102,7 @@ UPDATE kb_teachings SET status = 'failed', error_code = :code, completed_at = no
        updated_at = now()
 WHERE (status IN ('reading', 'sorting') AND updated_at < :cutoff)
    OR (status = 'queued' AND updated_at < :unclaimed)
+RETURNING id, object_key
 """
 
 
@@ -149,7 +150,7 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
                         },
                     )
                 )
-                teachings_ended += rowcount_of(
+                ended = (
                     await session.execute(
                         text(_END_TEACHINGS_SQL),
                         {
@@ -158,7 +159,11 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
                             "unclaimed": unclaimed,
                         },
                     )
-                )
+                ).all()
+                teachings_ended += len(ended)
+                for teaching_id, object_key in ended:
+                    if object_key is not None:
+                        await drop_voice_note(session, tenant_id=tenant_id, teaching_id=teaching_id)
                 readings_ended += rowcount_of(
                     await session.execute(text(SETTLE_STALE_READS_SQL), {"cutoff": cutoff})
                 )

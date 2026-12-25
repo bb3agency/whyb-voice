@@ -145,3 +145,32 @@ def test_the_sweep_is_registered_and_outlives_the_job_timeout() -> None:
 
     assert f"cron:{interrupted_work.JOB_NAME}" in {job.name for job in CRON_JOBS}
     assert interrupted_work.STALE_AFTER.total_seconds() > WorkerSettings.job_timeout
+
+
+async def test_an_abandoned_voice_note_takes_its_sound_with_it() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        started = await teaching.start_teaching(
+            session,
+            tenant_id=tenant_id,
+            input_kind="voice",
+            words=None,
+            object_key="kb-uploads/x/y/teach.webm",
+            requested_by=None,
+        )
+        await session.execute(
+            text("UPDATE kb_teachings SET status = 'reading', updated_at = :at WHERE id = :id"),
+            {"at": datetime.now(UTC) - timedelta(hours=1), "id": started.id},
+        )
+
+    await interrupted_work.end_interrupted_work({})
+
+    async with tenant_session(tenant_id) as session:
+        queued = await session.scalar(
+            text(
+                "SELECT count(*) FROM outbox_messages WHERE job = 'delete_kb_upload_objects' "
+                "AND payload->>'upload_id' = :u"
+            ),
+            {"u": str(started.id)},
+        )
+    assert queued == 1

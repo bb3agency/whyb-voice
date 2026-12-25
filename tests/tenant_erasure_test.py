@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -47,8 +48,12 @@ from apps.api.compliance.service import account_stopped_blocker
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.integrations import egress_guard
+from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB
 from apps.api.main import app
+from apps.api.reliability.service import enqueue_outbox
+from apps.api.teach import teaching
 from apps.api.tenancy import business_copy
+from apps.workers import storage
 from apps.workers.pipeline import _resolve_agent, _withdrawn_route_tenant
 from apps.workers.retention import ANONYMIZED_PHONE, REDACTED_MARK, execute_tenant_erasure
 from httpx import ASGITransport, AsyncClient
@@ -1330,3 +1335,45 @@ async def test_what_the_agents_could_do_and_knew_by_heart_goes_with_the_account(
     assert said is not None
     assert said["actions"]["agent_actions"].startswith("1 set-up(s)")
     assert "known_facts" in said["actions"]
+
+
+@pytest.mark.parametrize("left", ["voice_note", "removed_upload"])
+async def test_files_no_upload_row_names_go_with_the_account(
+    left: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A teach-box voice note, and an upload removed just before whose files were still queued to
+    be deleted: neither has a `kb_uploads` row, and the erasure deletes the queued job."""
+    tenant_id, _agent_id, _slug = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        if left == "voice_note":
+            await teaching.start_teaching(
+                session,
+                tenant_id=tenant_id,
+                input_kind="voice",
+                words=None,
+                object_key=f"kb-uploads/{tenant_id}/x/teach.webm",
+                requested_by=None,
+            )
+        else:
+            await enqueue_outbox(
+                session,
+                job=DELETE_KB_UPLOAD_OBJECTS_JOB,
+                payload={"tenant_id": str(tenant_id), "upload_id": str(uuid.uuid4())},
+            )
+    folder = storage.kb_tenant_prefix(tenant_id=tenant_id)
+    deleted: list[str] = []
+
+    async def _under(prefix: str) -> list[str]:
+        return [f"{prefix}x/file"] if prefix == folder else []
+
+    async def _delete(keys: Sequence[str]) -> int:
+        deleted.extend(keys)
+        return len(keys)
+
+    monkeypatch.setattr(storage, "keys_under", _under)
+    monkeypatch.setattr(storage, "delete_objects", _delete)
+    await _churn(tenant_id)
+    filed = await _post(await _admin(), tenant_id, confirm=_confirm(tenant_id))
+    assert "tenant erased" in await _run_worker(tenant_id, filed.json()["request_id"])
+
+    assert deleted == [f"{folder}x/file"]

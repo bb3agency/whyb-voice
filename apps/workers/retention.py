@@ -122,6 +122,7 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.insights.detection import WORDED_TOPIC_PREFIX
 from apps.api.insights.service import scrub_quotes_for_calls
+from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.retrieval.caller_erasure import (
     EXPIRE_CHUNKS_SQL,
@@ -1758,8 +1759,9 @@ _KB_EXPIRE_SQL = f"""
 WITH picked AS MATERIALIZED (
   SELECT s.id FROM kb_sources s
   WHERE {_KB_EXPIRABLE} AND s.updated_at < :cutoff
-  ORDER BY s.updated_at LIMIT :batch FOR UPDATE SKIP LOCKED)
-DELETE FROM kb_sources WHERE id IN (SELECT id FROM picked)
+  ORDER BY s.updated_at LIMIT :batch FOR UPDATE SKIP LOCKED),
+gone AS (DELETE FROM kb_sources WHERE id IN (SELECT id FROM picked))
+SELECT p.id, u.id FROM picked p LEFT JOIN kb_uploads u ON u.source_id = p.id
 """
 
 
@@ -1956,6 +1958,31 @@ async def _sweep_engine_payloads(
     return objects, True
 
 
+async def _sweep_kb_versions(
+    session: AsyncSession, *, tenant_id: UUID, cutoff: datetime
+) -> tuple[int, bool]:
+    """Delete the expired versions and the files they were read from. The files go through the
+    job `kb/uploads.remove_upload` queues, so they are deleted only once this has committed.
+    """
+    done = 0
+    while done < TENANT_ROW_BUDGET:
+        batch = min(SWEEP_BATCH_ROWS, TENANT_ROW_BUDGET - done)
+        rows = (
+            await session.execute(text(_KB_EXPIRE_SQL), {"cutoff": cutoff, "batch": batch})
+        ).all()
+        for _source_id, upload_id in rows:
+            if upload_id is not None:
+                await enqueue_outbox(
+                    session,
+                    job=DELETE_KB_UPLOAD_OBJECTS_JOB,
+                    payload={"tenant_id": str(tenant_id), "upload_id": str(upload_id)},
+                )
+        done += len(rows)
+        if len(rows) < batch:
+            return done, False
+    return done, True
+
+
 async def _apply_one(
     session: AsyncSession, *, tenant_id: UUID, category: str, ttl_days: int, action: str
 ) -> dict[str, int]:
@@ -2028,8 +2055,8 @@ async def _apply_one(
         # `action` is not read here either, for `_SUMMARY_SQL`'s reason: a knowledge chunk
         # is free prose, so there is no shape to keep once the words are gone, and a
         # blanked row would still be a version the rollback screen offers.
-        counts["kb_versions"], deferred = await _sweep_in_batches(
-            session, _KB_EXPIRE_SQL, {"cutoff": cutoff}
+        counts["kb_versions"], deferred = await _sweep_kb_versions(
+            session, tenant_id=tenant_id, cutoff=cutoff
         )
         counts["deferred"] += int(deferred)
         return counts
@@ -4243,14 +4270,17 @@ async def clear_erased_account(session: AsyncSession, *, tenant_id: UUID) -> dic
     return {"lead_sources": sources, "connections": connections, "leads": leads}
 
 
-#: Does this account hold anything under the knowledge-upload prefix? Scoped by RLS like
-#: every other read here — the question is about THIS tenant, and `LIMIT 1` because the
-#: answer is only ever "is it worth a list call". The first run's spoken brief is stored
-#: under the same prefix (`first_run/routes.py`, `kb_object_key`) with no `kb_uploads` row,
-#: so its table answers too; it is read before that table's rows are deleted below.
-_HAS_KB_UPLOAD_SQL: Final = (
-    "SELECT 1 FROM kb_uploads UNION ALL SELECT 1 FROM first_run_recordings LIMIT 1"
-)
+#: Does this account hold anything under the knowledge-upload prefix? `LIMIT 1` because the answer
+#: is only ever "is it worth a list call". The first run's spoken brief and a teach-box voice note
+#: are stored there with no `kb_uploads` row, and a removed upload whose files are still to be
+#: deleted has only its queued job, so each answers too. Read before any of them is deleted.
+_HAS_KB_OBJECT_SQL: Final = """
+SELECT 1 FROM kb_uploads UNION ALL SELECT 1 FROM first_run_recordings
+UNION ALL SELECT 1 FROM kb_teachings WHERE object_key IS NOT NULL
+UNION ALL SELECT 1 FROM outbox_messages
+  WHERE job = :job AND status <> 'published' AND payload->>'tenant_id' = :tid
+LIMIT 1
+"""
 
 #: The same question for the carrier compliance paperwork.
 _HAS_CARRIER_DOCUMENT_SQL: Final = "SELECT 1 FROM carrier_compliance_applications LIMIT 1"
@@ -4331,6 +4361,12 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
             await withdraw_open_erasure(session, tenant_id=tenant_id)
             return "account_open"
         grants = await held_grants(session, tenant_id=tenant_id)
+        holds_kb_objects = (
+            await session.execute(
+                text(_HAS_KB_OBJECT_SQL),
+                {"job": DELETE_KB_UPLOAD_OBJECTS_JOB, "tid": str(tenant_id)},
+            )
+        ).first() is not None
 
         counts, held_until = await _erase_tenant_calls(
             session, tenant_id=tenant_id, request_id=request_id
@@ -4525,7 +4561,6 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # The first run (D-855): the owner's brief and the words heard from its recordings
         # (the audio was deleted when heard; any left sits under the account's upload prefix
         # swept below).
-        holds_kb_objects = (await session.execute(text(_HAS_KB_UPLOAD_SQL))).first() is not None
         await session.execute(text("DELETE FROM first_run_recordings"))
         await session.execute(text("DELETE FROM first_runs"))
         # The go-live guide and the agents' move records (D-859): ids and our codes only,
