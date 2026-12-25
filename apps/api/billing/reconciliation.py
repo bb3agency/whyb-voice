@@ -42,9 +42,10 @@ from uuid import UUID
 from sqlalchemy import text
 
 from apps.api.admin.service import tenant_exists
+from apps.api.billing.auto_recharge import owe_payment_received_notice
 from apps.api.billing.disputes import apply_dispute_event, dispute_tenant, extract_dispute
 from apps.api.billing.payment_events import apply_captured
-from apps.api.billing.payment_objects import route_for
+from apps.api.billing.payment_objects import TOPUP, route_for
 from apps.api.billing.payments import (
     NOTES_PACK_KEY,
     NOTES_TENANT_KEY,
@@ -498,6 +499,13 @@ async def _check_payment(
         return
     if result.status == "credited":
         report.credited_late.append(payment.payment_id)
+        if route is not None and route.purpose == TOPUP:
+            # Paid up to a day ago and told "you can leave this page". An automatic top-up
+            # sends its own email (`auto_recharge.settle_charge`).
+            async with tenant_session(tenant_id) as session:
+                await owe_payment_received_notice(
+                    session, tenant_id=tenant_id, amount_inr=captured.amount_inr
+                )
 
 
 def _raise_alarms(report: ReconciliationReport) -> None:

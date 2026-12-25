@@ -4,15 +4,18 @@ told, whether it is true, and whether it starts again by itself."""
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.billing import auto_recharge, payments
+from apps.api.billing import auto_recharge, payments, reconciliation
 from apps.api.billing.caps import apply_client_caps
 from apps.api.billing.disputes import DisputeFacts, apply_dispute_event
+from apps.api.billing.payment_objects import TOPUP, record_route
 from apps.api.billing.payments import RefundEvent, claim_refund, credit_refund, find_topup
+from apps.api.billing.razorpay_api import ProviderPayment
 from apps.api.billing.service import record_entry
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.tenancy.closure import close_account
@@ -329,3 +332,53 @@ async def test_money_that_lands_on_a_closed_account_is_reported(
     body = await _read(monkeypatch, tenant_id, "recharge_captured")
     assert "had started before your account was closed" in body
     assert "Reply to this email if you want it returned." in body
+
+
+# --- money the client was waiting for ------------------------------------------------------
+
+
+async def test_a_payment_whose_report_never_came_is_told_when_it_is_found(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The screen said "you can leave this page", and the daily check credits it a day later."""
+    tenant_id = await _tenant()
+    order_id = _id("order")
+    async with tenant_session(tenant_id) as session:
+        await record_route(
+            session,
+            tenant_id=tenant_id,
+            object_id=order_id,
+            kind="order",
+            purpose=TOPUP,
+            amount_inr=Decimal("2000"),
+        )
+    now = datetime.now(UTC)
+    paid = ProviderPayment(
+        payment_id=_id("pay"),
+        status="captured",
+        amount_paise=200000,
+        currency="INR",
+        order_id=order_id,
+        method="upi",
+        international=False,
+        token_id=None,
+        customer_id=None,
+        notes={},
+        error_code=None,
+        created_at=int(now.timestamp()) - 3600,
+    )
+    report = reconciliation.ReconciliationReport(window_days=3)
+    for _ in range(2):
+        await reconciliation._check_payment(paid, report, at=now)
+    assert report.credited_late == [paid.payment_id]
+    assert await _notices(tenant_id, "payment_received") == 1
+    body = await _read(monkeypatch, tenant_id, "payment_received")
+    assert "We added ₹2,000 to your calling credit." in body
+    assert "/go-live" in body, "its first payment opened the guide"
+
+
+def test_a_payment_after_going_live_leads_to_billing() -> None:
+    email = razorpay_jobs.compose(
+        "payment_received", amount_inr="500", reason=None, business="Acme", slug="acme"
+    )
+    assert "/c/acme/billing" in email.text and "Next:" not in email.text

@@ -225,6 +225,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.admin.service import tenant_exists
+from apps.api.billing.auto_recharge import owe_payment_received_notice
 from apps.api.billing.comp_notices import owe_comp_notices
 from apps.api.billing.first_payment import on_payment_credited
 from apps.api.billing.lots import split_meta
@@ -1107,6 +1108,7 @@ async def record_topup(
         await on_payment_credited(
             scoped, tenant_id=tenant_id, amount_inr=amount, via="manual_topup"
         )
+        await owe_payment_received_notice(scoped, tenant_id=tenant_id, amount_inr=amount)
         # THE RECEIPT NAMES THE OBJECT THIS CLICK CREATED, read back inside the same
         # transaction: a list re-read a moment later cannot say which of five lots it was.
         opened_lot = await _read_lot(scoped, lot_id=credited.lot_id)
@@ -1633,6 +1635,7 @@ async def record_restatement(
         await on_payment_credited(
             scoped, tenant_id=tenant_id, amount_inr=corrected, via="manual_topup"
         )
+        await owe_payment_received_notice(scoped, tenant_id=tenant_id, amount_inr=added)
 
     log.info(
         "credit_restatement",

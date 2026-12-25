@@ -759,6 +759,24 @@ async def owe_dispute_opened_notice(
     )
 
 
+async def owe_payment_received_notice(
+    session: AsyncSession, *, tenant_id: UUID, amount_inr: Decimal
+) -> None:
+    """The client email that money it is waiting for has arrived: a bank transfer our staff
+    recorded, or an online payment found by the daily reconciliation. Call it in the
+    transaction that credited the money, only when it did."""
+    await enqueue_outbox(
+        session,
+        job=PAYMENT_NOTICE_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "kind": "payment_received",
+            "amount_inr": str(to_paise(amount_inr)),
+            "reason": None,
+        },
+    )
+
+
 async def owe_spend_limit_notice(
     session: AsyncSession,
     *,
@@ -1505,6 +1523,7 @@ __all__ = [
     "note_mandate_payment",
     "owe_dispute_opened_notice",
     "owe_dispute_outcome_notice",
+    "owe_payment_received_notice",
     "owe_spend_limit_notice",
     "pending_mandates",
     "read_auto_recharge",

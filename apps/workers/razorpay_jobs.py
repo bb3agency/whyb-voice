@@ -9,12 +9,12 @@
 - `reconcile_razorpay` (daily): `billing/reconciliation.reconcile`.
 - `settle_waiting_refunds` (daily): every refund still open, whatever its age, read at Razorpay
   (`billing/reconciliation.settle_open_refunds`); one that stays open too long is alarmed.
-- `send_payment_notice` (outbox job `auto_recharge.PAYMENT_NOTICE_JOB`): the client email
-  for a recharge started, captured or failed, a mandate confirmed or ended, auto-recharge
-  switched off or at its monthly limit, and, to the owners too, a dispute opened or decided
-  and the monthly limit that stopped outgoing calls. The words are the
-  client's view: no internals, and Razorpay
-  is named only as the payment gateway.
+- `send_payment_notice` (outbox job `auto_recharge.PAYMENT_NOTICE_JOB`): the client email for a
+  payment our staff recorded or the reconciliation found, a recharge started, captured or
+  failed, a mandate confirmed or ended, auto-recharge switched off or at its monthly limit, and,
+  to the owners too, a dispute opened or decided and the monthly limit that stopped outgoing
+  calls. The words are the client's view: no internals, and Razorpay is named only as the
+  payment gateway.
 
 Every sweep is bounded: it walks `auto_recharge_settings` rows (opted-in tenants only),
 never the whole fleet.
@@ -62,6 +62,7 @@ from apps.api.core.owner_text import ist_day
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.go_live.guide import read_go_live
 from apps.api.tenancy.closure import read_closure
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
@@ -234,6 +235,7 @@ _TOP_UP_KINDS: Final = frozenset(
         "mandate_confirmed",
         "mandate_ended",
         "recharge_limit_reached",
+        "payment_received",
     }
 )
 
@@ -409,11 +411,13 @@ def compose(
     slug: str,
     out_of_credit: bool = False,
     closed: bool = False,
+    going_live: bool = False,
 ) -> Email:
-    """The email for one automatic top-up notice, in the client's words."""
+    """The email for one payment or automatic top-up notice, in the client's words. `going_live`:
+    the steps of the go-live guide its first payment opened are not done yet."""
     known = display_inr(amount_inr) if amount_inr else None
     amount = known or "the recharge amount"
-    cta = "Open billing"
+    cta, path = "Open billing", "/billing"
     if kind == "recharge_started":
         subject = f"Topping up your balance: {known}" if known else "Topping up your balance"
         heading = "Top-up in progress"
@@ -431,14 +435,19 @@ def compose(
             ),
             "You can change or stop auto-recharge on your billing page.",
         ]
-    elif kind == "recharge_captured":
+    elif kind in ("recharge_captured", "payment_received"):
         subject = f"Payment received: {known}" if known else "Payment received"
         heading = "Payment received"
         lines = [
             f"We added {amount} to your calling credit.",
             "The receipt is on your billing page.",
         ]
-        if closed:
+        if going_live:
+            lines.append(
+                "Next: verify your business, get your phone number and switch your agent on."
+            )
+            cta, path = "See what is next", "/go-live"
+        if closed and kind == "recharge_captured":
             lines = [
                 f"An automatic top-up of {amount} that had started before your account was closed "
                 "has gone through.",
@@ -494,9 +503,15 @@ def compose(
         if known
         else [],
         cta=cta,
-        url=f"{CONSOLE_BASE}/c/{slug}/billing",
+        url=f"{CONSOLE_BASE}/c/{slug}{path}",
         reason=billing_reason(business),
     )
+
+
+async def _going_live(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Is the guide the first payment opened still waiting for the owner?"""
+    guide = await read_go_live(session, tenant_id=tenant_id)
+    return guide.marker is not None and guide.marker.due and guide.current != "done"
 
 
 async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -518,6 +533,7 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         ).first()
         out_of_credit = await credits_exhausted(session, tenant_id=tenant_id)
         closed = (await read_closure(session, tenant_id=tenant_id)).is_closed
+        going_live = kind == "payment_received" and await _going_live(session, tenant_id=tenant_id)
     if row is None:
         return "tenant_missing"
     billing_email, slug, business = row
@@ -532,6 +548,7 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         slug=str(slug),
         out_of_credit=out_of_credit,
         closed=closed,
+        going_live=going_live,
     )
     transport = get_transport(EmailPurpose.BILLING)
     delivered = await asyncio.to_thread(

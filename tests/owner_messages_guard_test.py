@@ -358,6 +358,7 @@ def test_platform_fee_mail(notice: str) -> None:
         "mandate_confirmed",
         "mandate_ended",
         "recharge_limit_reached",
+        "payment_received",
     ],
 )
 def test_payment_notices(kind: str) -> None:
