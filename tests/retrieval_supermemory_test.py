@@ -367,6 +367,21 @@ async def test_a_response_shape_we_guessed_wrong_also_falls_back() -> None:
     assert result.provider == "fallback-store"
 
 
+async def test_a_page_that_is_not_json_also_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A page from something in front of the store, under a 200."""
+    real = httpx.AsyncClient
+    page = httpx.MockTransport(lambda _request: httpx.Response(200, text="<html>One moment</html>"))
+    monkeypatch.setattr(
+        supermemory_module.httpx, "AsyncClient", lambda **kwargs: real(transport=page, **kwargs)
+    )
+    fallback = RecordingFallback()
+    transport = supermemory_module.HttpxTransport(base_url="https://store.example", api_key="k")
+    result = await _retriever(transport, fallback=fallback).retrieve(
+        RetrievalRequest(tenant_id=uuid.uuid4(), question="do you deliver", tier="t3")
+    )
+    assert result.provider == "fallback-store"
+
+
 def test_the_parser_names_the_keys_it_actually_saw() -> None:
     """The correction has to be actionable: an operator holding this message can edit
     `ASSUMED_CONTRACT` without reading the parser. Keys only — never values (hard rule 6)."""
