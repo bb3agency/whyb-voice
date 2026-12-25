@@ -37,6 +37,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.engine import acting_engine_name, get_engine, on_engine
 from apps.api.engine.acting import moving_engine
+from apps.api.engine.catalogue import HostsVoices
 from apps.api.engine.hosted_platform import engine_platform_label
 
 log = get_logger(__name__)
@@ -198,6 +199,49 @@ async def settle_voice(
     return chosen
 
 
+async def replace_gone_voice(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> bool:
+    """Give an agent whose voice can no longer be used for calls the nearest voice on offer, on
+    the engine it works on. True when it was given one.
+
+    For an agent coming back from the archive only: its publish would be refused with "choose
+    another voice", and an archived agent cannot be edited, so nobody could. A voice merely no
+    longer offered is kept (D-880)."""
+    from apps.api.agents.where_it_works import acting_where_it_works
+
+    row = (
+        await session.execute(
+            text("SELECT engine_voice_id, language_primary FROM agents WHERE id = :aid"),
+            {"aid": agent_id},
+        )
+    ).one()
+    with await acting_where_it_works(session, agent_id=agent_id):
+        engine = get_engine()
+        spoken = await voice_here(session, agent_id=agent_id, voice_id=row[0])
+        if (
+            spoken is None
+            or parse_hosted_voice_id(spoken) is None
+            or not isinstance(engine, HostsVoices)
+            or engine.capabilities.is_ours("tts")
+        ):
+            return False
+        held = {v.voice_id: v for v in await list_hosted_voices(session, scope="all")}.get(spoken)
+        if held is not None and held.keepable:
+            return False
+        chosen = await choose_voice_here(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            voice_id=spoken,
+            language=str(row[1]),
+        )
+    await session.execute(
+        text("UPDATE agents SET engine_voice_id = :voice, updated_at = now() WHERE id = :aid"),
+        {"voice": chosen, "aid": agent_id},
+    )
+    log.info("agent_gone_voice_replaced", extra={"agent_id": str(agent_id)})
+    return True
+
+
 async def record_voice_move(
     session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, from_voice: str, to_voice: str
 ) -> None:
@@ -213,6 +257,7 @@ __all__ = [
     "keeps_voice",
     "nearest",
     "record_voice_move",
+    "replace_gone_voice",
     "settle_voice",
     "spoken_voice_id",
     "voice_here",

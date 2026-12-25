@@ -74,6 +74,7 @@ from whyb_shared.config import OWN_KEY_ENGINES
 from apps.api.agents.call_handling import OPENING_WAITS_DEFAULT
 from apps.api.agents.company_training import schedule_first_write
 from apps.api.agents.engine_choice import require_engine_choice
+from apps.api.agents.engine_voices import replace_gone_voice
 from apps.api.agents.languages import (
     account_languages,
     default_extra_languages,
@@ -1185,6 +1186,8 @@ async def restore_agent(
         visible_where=_VISIBLE,
     )
     if moved:
+        # Its voice may have been taken away while nobody could edit it.
+        await replace_gone_voice(session, tenant_id=tenant_id, agent_id=agent_id)
         # After the move: the publish refuses to write an archived row.
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)

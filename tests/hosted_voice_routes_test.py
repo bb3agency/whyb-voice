@@ -421,8 +421,9 @@ async def _agent_on(voice: str, *, status: str, ref: str | None, name: str) -> N
     async with tenant_session(created["id"]) as session:
         await session.execute(
             text(
-                "UPDATE agents SET engine_voice_id = :v, status = :s, engine_agent_ref = :r, "
-                "name = :n WHERE id = :a"
+                "UPDATE agents SET engine_voice_id = :v, status = CAST(:s AS text), "
+                "engine_agent_ref = :r, name = :n, archived_at = "
+                "CASE WHEN CAST(:s AS text) = 'archived' THEN now() END WHERE id = :a"
             ),
             {"v": voice, "s": status, "r": ref, "n": name, "a": created["agent_id"]},
         )
@@ -432,12 +433,14 @@ async def test_every_agent_on_a_voice_counts_and_an_archive_waits_for_none(
     admin: dict[str, str], hosted_rows: CatalogueRows
 ) -> None:
     """D-880, production 24 Oct 2026: a voice a READY agent used read "Not in use" and was
-    archived from under it. Every non-deleted agent counts, by use, in every account."""
+    archived from under it. Every agent its owner still has counts, by use, in every account."""
     voice = await hosted_rows.add("engine", label="Anusha")
     await _agent_on(voice, status="live", ref=f"ag_{uuid.uuid4().hex[:8]}", name="Ravi")
     await _agent_on(voice, status="paused", ref=f"ag_{uuid.uuid4().hex[:8]}", name="Anjali")
     await _agent_on(voice, status="draft", ref=None, name="Meena")
     unused = await hosted_rows.add("engine", label="Spare")
+    # Deleted by its owner: nobody can move it to another voice, so it holds nothing back.
+    await _agent_on(unused, status="archived", ref=f"ag_{uuid.uuid4().hex[:8]}", name="Gone")
     with selected(HostingEngine()):
         async with _client() as http:
             listed = await http.get("/v1/ops/voices/hosted", headers=admin)

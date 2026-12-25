@@ -1099,10 +1099,11 @@ class AgentOnVoice:
 
 
 #: One tenant's agents set to one hosted voice, live first. Read on the tenant's own session.
+#: The same agents `voice_curation` counts: one the owner deleted (`archived`) is not on it.
 _AGENTS_ON_VOICE_SQL: Final = (
     "SELECT id, name, status, engine_voice_id, language_primary FROM agents "
     "WHERE (engine_voice_id = ANY(:voices) OR starts_with(engine_voice_id, CAST(:prefix AS text))) "
-    "AND deleted_at IS NULL "
+    "AND deleted_at IS NULL AND status <> 'archived' "
     "ORDER BY status = 'live' DESC, name LIMIT :cap"
 )
 _USE_ORDER: Final[dict[VoiceUse, int]] = {"live": 0, "ready": 1, "not_published": 2}
