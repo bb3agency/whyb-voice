@@ -10,8 +10,9 @@ WHAT IS KEPT, WHAT IS DROPPED (hard rule 6). Only what an operator or the client
 leaves this module: a template's verdict, an account or quality event's code, a failed
 delivery's error code and a digest of Meta's message id (`message_ref`). A status's
 `recipient_id` is a person's number and is dropped here, and so is the message id itself,
-which carries the same number; an inbound customer message is counted and dropped (WHYB Voice
-keeps no WhatsApp inbox — founder decision 6, send-only). Coexistence echoes (`smb_message_echoes`)
+which carries the same number; of an inbound customer message only the sender and whether it
+asks to stop are kept, never its words (WHYB Voice keeps no WhatsApp inbox — founder decision 6,
+send-only). Coexistence echoes (`smb_message_echoes`)
 are likewise not stored while coexistence is off; showing them is a condition of turning it
 on (OPERATIONS gate W-6).
 """
@@ -19,6 +20,7 @@ on (OPERATIONS gate W-6).
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Final
 
@@ -208,6 +210,43 @@ def _detail(**values: Any) -> dict[str, str]:
     return {k: v for k, v in values.items() if isinstance(v, str)}
 
 
+#: A whole message that asks a business to stop writing, by keyword or by the button a template
+#: offers for it. Matched whole: "stop" inside a sentence is usually about something else.
+_STOP_WORDS: Final = frozenset(
+    {
+        "stop",
+        "stop all",
+        "stop messages",
+        "stop messaging",
+        "stop messaging me",
+        "stop promotions",
+        "unsubscribe",
+        "opt out",
+        "optout",
+        "no more messages",
+    }
+)
+
+
+def _asks_to_stop(message: dict[str, Any]) -> bool:
+    """Whether the message is only a request to stop. A typed one holds its words in
+    `text.body`, a tapped template button in `button.text`, a tapped reply button in
+    `interactive.button_reply.title` (Meta's webhooks/reference/messages pages, REPORTED: read
+    through a search on 25 Dec 2026, the host is blocked here)."""
+    typed, button, tapped = (message.get(k) for k in ("text", "button", "interactive"))
+    reply = tapped.get("button_reply") if isinstance(tapped, dict) else None
+    said = (
+        typed.get("body") if isinstance(typed, dict) else None,
+        button.get("text") if isinstance(button, dict) else None,
+        reply.get("title") if isinstance(reply, dict) else None,
+    )
+    return any(
+        " ".join(re.sub(r"[^a-z]+", " ", words.lower()).split()) in _STOP_WORDS
+        for words in said
+        if isinstance(words, str) and len(words) <= 40 and words.isascii()
+    )
+
+
 def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEvent]:
     if name == TEMPLATE_STATUS:
         # `reason` is Meta's code (`INVALID_FORMAT`, `PROMOTIONAL`, …) and `NONE` on a pause,
@@ -338,10 +377,11 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
         # An account may hold numbers we do not send from; the worker leaves those alone.
         metadata = value.get("metadata")
         number_id = _id(metadata.get("phone_number_id")) if isinstance(metadata, dict) else None
-        # A message a person sent to the client's number (D-940): only that it arrived and
-        # from which number, so their Follow-up runs can stop. Its text is never read, and
-        # its id travels only as `message_ref`: the raw `wamid.` holds the number in clear
-        # and would otherwise ride the queued job. The digest still tells two replies apart.
+        # A message a person sent to the client's number (D-940): only that it arrived, from
+        # which number, and whether it is nothing but a request to stop. Its text goes no
+        # further than that question (`_asks_to_stop`). Its id travels only as `message_ref`:
+        # the raw `wamid.` holds the number in clear and would otherwise ride the queued job.
+        # The digest still tells two replies apart.
         messages = value.get("messages")
         for message in messages if isinstance(messages, list) else []:
             sender = _id(message.get("from")) if isinstance(message, dict) else None
@@ -356,6 +396,7 @@ def _from_change(waba_id: str, name: str, value: dict[str, Any]) -> list[WabaEve
                     None,
                     _detail(
                         from_e164=f"+{sender}",
+                        stop="yes" if _asks_to_stop(message) else None,
                         message_ref=message_ref(reply_id) if reply_id else None,
                         number_id=number_id,
                     ),

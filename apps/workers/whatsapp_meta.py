@@ -26,6 +26,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.campaigns.engine_numbers import live_tenants
+from apps.api.compliance.audit import write_audit
+from apps.api.compliance.consent import read_messaging_consent, record_messaging_consent
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -189,6 +191,30 @@ def _about_another_app(event: WabaEvent) -> bool:
     return event.code in TOKEN_GONE and bool(removed and ours) and removed != ours
 
 
+async def _withdraw_messages(
+    session: AsyncSession, tenant_id: UUID, *, phone_e164: str, at: datetime
+) -> None:
+    """The person wrote STOP: their permission to be messaged ends, and every send asks for it
+    (`actions/whatsapp.assert_recipient_may_be_messaged`). Being called is another permission and
+    is left as it is. Meta repeats a report for days, so a yes given after this message stands."""
+    held = await read_messaging_consent(session, tenant_id=tenant_id, raw_phone=phone_e164)
+    if held.status != "granted" or held.captured_at is None or held.captured_at > at:
+        return
+    source = "whatsapp_inbound_message"
+    await record_messaging_consent(
+        session, tenant_id=tenant_id, raw_phone=phone_e164, status="withdrawn", source=source
+    )
+    await write_audit(
+        session,
+        action="messaging_consent.recorded",
+        actor_type="system",
+        tenant_id=tenant_id,
+        object_type="consent_ledger",
+        object_id=None,
+        summary={"status": "withdrawn", "source": source},
+    )
+
+
 async def _apply(
     account_id: UUID, tenant_id: UUID, event: WabaEvent, *, last_try: bool = True
 ) -> str:
@@ -340,6 +366,8 @@ async def _apply(
 
             sender = event.detail.get("from_e164")
             stopped = await stop_for_reply(session, phone_e164=sender) if sender else 0
+            if sender and event.detail.get("stop"):
+                await _withdraw_messages(session, tenant_id, phone_e164=sender, at=at)
             return f"reply_stopped_{stopped}"
         if event.kind == "phone_name":
             decision = NAME_DECISIONS.get((event.code or "").upper())

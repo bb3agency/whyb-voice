@@ -322,6 +322,23 @@ async def _with_todays_facts(
     return body
 
 
+async def with_missing_facts(session: AsyncSession, *, tenant_id: UUID, body: str) -> str:
+    """A prompt written by hand, given the sections for the client's business facts and pinned
+    facts that it lacks and the client has. Its lines and campaigns take their facts from it, so
+    without them callers were answered with none until the next change of a fact. Every word the
+    operator wrote stays."""
+    from apps.api.agents.t0 import compile_block, splice_t0_block
+    from apps.api.teach.pinned import missing_from, spliced_body
+    from apps.api.tenancy.business_profile import profile_fact_lines
+
+    facts = await profile_fact_lines(session, tenant_id=tenant_id)
+    if facts and block_of(body) is None:
+        body = splice_t0_block(body, compile_block(facts), identity="")
+    if await missing_from(session, body):
+        body = await spliced_body(session, body)
+    return body
+
+
 async def rollback_prompt(
     session: AsyncSession,
     *,

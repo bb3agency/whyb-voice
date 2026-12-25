@@ -2414,6 +2414,9 @@ async def _run_tool_loop(
     #: The fields of a fill this run grounded in the latest message; a repair naming only
     #: these inherits the grounding (`validate_fill`).
     fill_grounded: frozenset[str] = frozenset()
+    #: The tool whose refusal `refusal_reasons` tells of. Once that tool goes through, the reason
+    #: is mended and is not what the person reads if the run ends out of turns.
+    refused_tool: str | None = None
     #: Whether anything this run did reached the person: a fill, an action, a proposal, a
     #: staged approval, a job. Read by the prose exit's claim check and by the meter.
     changed = False
@@ -2724,6 +2727,7 @@ async def _run_tool_loop(
                 )
             except write_tools.WriteRefusedError as refused:
                 refusal_reasons = (refused.plain,)
+                refused_tool = call.name
                 guard_refused = True
                 yield CopilotEvent(
                     step=_step_end(
@@ -2926,6 +2930,8 @@ async def _run_tool_loop(
                     )
                     actions_run += 1
                     changed = True
+                    if refused_tool == call.name:
+                        refusal_reasons = ()
                     for fragment in _unless_claimed(held, turn=turn_index):
                         yield CopilotEvent(text=fragment)
                     held = []
@@ -2967,6 +2973,7 @@ async def _run_tool_loop(
                 )
             except write_tools.WriteRefusedError as refused:
                 refusal_reasons = (refused.plain,)
+                refused_tool = call.name
                 guard_refused = True
                 log.info(
                     "copilot_write_refused",
@@ -2992,6 +2999,7 @@ async def _run_tool_loop(
                 # `_tool_problem` hands it back as a correction instead (founder, 24 Nov 2026).
                 handled = await _tool_problem(call, problem, run_tenant)
                 refusal_reasons = (handled.plain,)
+                refused_tool = call.name
                 guard_refused = guard_refused or handled.corrected
                 log.info(
                     "copilot_write_problem",
@@ -3101,6 +3109,7 @@ async def _run_tool_loop(
                 )
             except write_tools.WriteRefusedError as refused:
                 refusal_reasons = (refused.plain,)
+                refused_tool = call.name
                 guard_refused = True
                 log.info("copilot_action_refused", extra={"turn": turn_index, "tool": call.name})
                 await _log_refusal(
@@ -3126,6 +3135,7 @@ async def _run_tool_loop(
                 # the same reason.
                 handled = await _tool_problem(call, problem, run_tenant)
                 refusal_reasons = (handled.plain,)
+                refused_tool = call.name
                 guard_refused = guard_refused or handled.corrected
                 log.info(
                     "copilot_action_problem",
@@ -3152,6 +3162,8 @@ async def _run_tool_loop(
 
             actions_run += 1
             changed = True
+            if refused_tool == call.name:
+                refusal_reasons = ()
             for fragment in held:
                 yield CopilotEvent(text=fragment)
             yield CopilotEvent(
@@ -3223,6 +3235,7 @@ async def _run_tool_loop(
                 )
             except navigation.NavigationRefusedError as refused:
                 refusal_reasons = (refused.plain,)
+                refused_tool = call.name
                 # The tool NAME and the turn. The reason names a screen and a role and no
                 # value, but a log line is the cheapest place for one to end up by accident.
                 log.info("copilot_navigation_refused", extra={"turn": turn_index})
@@ -3240,6 +3253,8 @@ async def _run_tool_loop(
                 continue
 
             navigations_run += 1
+            if refused_tool == call.name:
+                refusal_reasons = ()
             for fragment in held:
                 yield CopilotEvent(text=fragment)
             spoke = spoke or bool("".join(held).strip())

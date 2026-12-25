@@ -176,7 +176,8 @@ LIMIT :limit
 #: What is stored for these calls: a chunk whose digest is unchanged, or that was scrubbed, is
 #: one the shared upsert would leave alone.
 _STORED_SQL: Final = (
-    "SELECT call_id, subject_id, idx, content_sha256, scrubbed_at IS NOT NULL "
+    "SELECT call_id, subject_id, idx, content_sha256, scrubbed_at IS NOT NULL, "
+    f"embed_state = '{EMBED_SUPERSEDED}' "
     "FROM caller_chunks WHERE subject_kind = :kind AND call_id = ANY(:ids)"
 )
 
@@ -190,13 +191,16 @@ _HOLD_SQL: Final = (
     "FOR SHARE OF c"
 )
 
-#: Chunks of a transcript that has since been replaced: their window starts at a line the call
-#: no longer has a window for, so no projection names them and their text can never be read.
+#: Chunks of a transcript that has since been replaced: no projection names them, so their text
+#: can never be read. By window AND place, because a window that starts at the same line but now
+#: comes later in the call is written at its new place and leaves the old words at the old one.
 _DROP_REPLACED_SQL: Final = f"""
 UPDATE caller_chunks
    SET embedding = NULL, embed_model = NULL, embed_dim = NULL, tsv = ''::tsvector,
        content_sha256 = '', embed_state = '{EMBED_SUPERSEDED}', updated_at = now()
- WHERE subject_kind = :kind AND call_id = :call AND NOT (subject_id = ANY(:current))
+ WHERE subject_kind = :kind AND call_id = :call AND NOT EXISTS (
+     SELECT 1 FROM unnest(CAST(:subjects AS uuid[]), CAST(:places AS int[])) AS n(sid, place)
+     WHERE n.sid = subject_id AND n.place = idx)
    AND scrubbed_at IS NULL AND embed_state <> '{EMBED_SUPERSEDED}'
 """
 
@@ -257,19 +261,29 @@ async def _settle_unchanged(
     kind: str,
     chunks: Mapping[UUID, Sequence[ProjectedChunk]],
 ) -> frozenset[UUID]:
-    """The calls among these with nothing to write, stamped so they stop being candidates."""
-    stored = {
-        (UUID(str(row[1])), int(row[2])): (str(row[3]), bool(row[4]))
-        for row in (
-            await session.execute(text(_STORED_SQL), {"kind": kind, "ids": list(chunks)})
-        ).all()
+    """The calls among these with nothing to write or to drop, stamped so they stop being
+    candidates."""
+    rows = (await session.execute(text(_STORED_SQL), {"kind": kind, "ids": list(chunks)})).all()
+    stored = {(UUID(str(row[1])), int(row[2])): (str(row[3]), bool(row[4])) for row in rows}
+    # Still searchable, and no window of the call as it is now.
+    left_over = {
+        UUID(str(row[0]))
+        for row in rows
+        if not row[4]
+        and not row[5]
+        and (UUID(str(row[1])), int(row[2]))
+        not in {(c.subject_id, c.idx) for c in chunks[UUID(str(row[0]))]}
     }
 
     def settled(chunk: ProjectedChunk) -> bool:
         held = stored.get((chunk.subject_id, chunk.idx))
         return held is not None and (held[1] or held[0] == content_digest(chunk.text))
 
-    done = frozenset(call_id for call_id, own in chunks.items() if own and all(map(settled, own)))
+    done = frozenset(
+        call_id
+        for call_id, own in chunks.items()
+        if own and call_id not in left_over and all(map(settled, own))
+    )
     if done:
         await session.execute(text(_SETTLE_SQL), {"kind": kind, "ids": list(done)})
     return done
@@ -319,7 +333,12 @@ async def _discover(session: AsyncSession, limit: int, kind: str) -> Sequence[Pr
             break
         await session.execute(
             text(_DROP_REPLACED_SQL),
-            {"kind": kind, "call": call_id, "current": [c.subject_id for c in chunks]},
+            {
+                "kind": kind,
+                "call": call_id,
+                "subjects": [c.subject_id for c in chunks],
+                "places": [c.idx for c in chunks],
+            },
         )
         out.extend(chunks)
     return out

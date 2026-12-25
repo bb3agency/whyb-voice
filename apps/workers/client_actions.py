@@ -19,7 +19,7 @@ HARD RULE 6: ids, kinds and outcome codes only.
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
@@ -28,8 +28,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
+from apps.api.actions import whatsapp
 from apps.api.actions.execution import (
     CallFacts,
+    ExecutionResult,
     caller_of_call,
     execute_action,
     may_have_acted,
@@ -40,7 +42,7 @@ from apps.api.actions.service import LoadedTool, actions_enabled
 from apps.api.campaigns.job_ref import Job, job_of_call
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session
 
@@ -166,7 +168,9 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
     A transient failure retries the job on `RETRY_BACKOFF_S`, and the re-run skips every
     action already finished for this call (a Redis marker per call and action), so a
     thank-you message that went out is not sent again. Nor is one whose answer was lost: it
-    may have gone out, so it is alarmed instead. A refusal is not retried."""
+    may have gone out, so it is alarmed instead. A refusal is not retried, except a message the
+    clock, a halt or a maintenance drain refused: the job is queued again for when it may go
+    (`_goes_later`), as a Follow-up's message is."""
     tenant_id = UUID(str(payload["tenant_id"]))
     call_id = UUID(str(payload["call_id"]))
     attempt = job_try(ctx)
@@ -174,6 +178,7 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
     retry_kinds: list[str] = []
     unanswered: list[str] = []
     unmarked = False
+    later: datetime | None = None
     # The call and the actions are read in one short transaction, and each action then runs
     # in its own: an action waits on a vendor (a WhatsApp send, a CRM write), and one
     # transaction around them all would hold a pooled connection, and the row locks taken
@@ -229,7 +234,10 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
         lost = may_have_acted(tool, result.status)
         if lost:
             unanswered.append(f"{tool.kind}:{result.status}")
-        if not lost and not result.ok and _transient(result.status, result.payload):
+        due = _goes_later(payload, result)
+        if due is not None:
+            later = due if later is None else min(later, due)
+        elif not lost and not result.ok and _transient(result.status, result.payload):
             retry_kinds.append(f"{tool.kind}:{result.status}")
         elif not await _mark_after_call_done(call_id, tool.id):
             unmarked = True
@@ -246,6 +254,17 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
             ),
             **ids,
         )
+    if later is not None:
+        if unmarked:
+            # The run in the morning could not tell what already went out.
+            retry_kinds.append("whatsapp:blocked")
+        else:
+            await enqueue(
+                AFTER_CALL_ACTIONS_JOB,
+                {**payload, "since": payload.get("since") or datetime.now(UTC).isoformat()},
+                job_id=job_id_for(AFTER_CALL_ACTIONS_JOB, str(call_id), later.isoformat()),
+                _defer_until=later,
+            )
     if retry_kinds:
         # Only when every finished action is recorded as done: otherwise a re-run would
         # send a thank-you message or a record a second time.
@@ -262,6 +281,22 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
             **ids,
         )
     return ",".join(ran) or "none"
+
+
+#: How long after its call a message may still go: one night's wait fits, two do not.
+MESSAGE_TOO_OLD: Final = timedelta(hours=24)
+
+
+def _goes_later(payload: dict[str, Any], result: ExecutionResult) -> datetime | None:
+    """When a message that was refused before anything was sent may go, while it is still worth
+    sending; None for every other outcome."""
+    if result.status != "blocked":
+        return None
+    now = datetime.now(UTC)
+    since = payload.get("since")
+    if since is not None and now - datetime.fromisoformat(str(since)) > MESSAGE_TOO_OLD:
+        return None
+    return whatsapp.goes_later_at(result.payload.get("error"), now)
 
 
 def _after_call_done_ttl() -> timedelta:

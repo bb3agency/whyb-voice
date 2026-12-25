@@ -4,6 +4,7 @@ unpin run at once and Undo exactly."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from typing import Any
@@ -19,6 +20,7 @@ from tests.api_security_test import _make_tenant
 from apps.api.copilot import pins, undo, write_tools
 from apps.api.copilot.actions import WriteRefusedError
 from apps.api.copilot.write_tools_test import _principal, _user_of
+from apps.api.core.errors import ProblemError
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.main import app
 
@@ -135,6 +137,37 @@ async def test_a_home_holds_twelve_cards_and_refuses_the_thirteenth() -> None:
         )
     assert full.status_code == 409 and "pin_limit" in full.text
     assert unknown.status_code in (404, 409, 422)
+
+
+async def test_two_people_putting_a_card_back_at_once_keep_the_home_within_its_limit() -> None:
+    tenant_id, slug, owner = await _make_tenant()
+    h = _headers(owner, slug)
+    ids: list[UUID] = []
+    async with _client() as http:
+        for n in range(2):
+            made = await http.post(
+                "/v1/copilot/pins", json={"chart": "calls_by_day", "title": f"R{n}"}, headers=h
+            )
+            ids.append(UUID(made.json()["id"]))
+            await http.delete(f"/v1/copilot/pins/{ids[-1]}", headers=h)
+        for n in range(pins.MAX_PINS - 1):
+            await http.post(
+                "/v1/copilot/pins", json={"chart": "calls_by_day", "title": f"C{n}"}, headers=h
+            )
+
+    async def second() -> None:
+        async with tenant_session(tenant_id) as session:
+            await pins.restore_pin(session, "client", ids[1])
+
+    async with tenant_session(tenant_id) as session:
+        await pins.restore_pin(session, "client", ids[0])
+        beside = asyncio.create_task(second())
+        await asyncio.sleep(0.4)
+    with pytest.raises(ProblemError) as refused:
+        await beside
+    assert refused.value.code == "pin_limit"
+    async with tenant_session(tenant_id) as session:
+        assert len(await pins.list_pins(session, "client")) == pins.MAX_PINS
 
 
 async def test_another_accounts_pins_are_zero_rows() -> None:

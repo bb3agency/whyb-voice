@@ -126,7 +126,13 @@ def restatement_delta(
 
 
 async def mis_metered_calls(session: AsyncSession, *, source_currency: str) -> list[MisMeteredCall]:
-    """Every call in THIS tenant whose cost rows were priced as `source_currency`.
+    """Every call in THIS tenant whose cost a vendor stated in `source_currency` and the
+    adapter's divisor priced.
+
+    A call priced at our own attested minute rate (every engine in use today) names a currency
+    on its rows too and never met a divisor: it carries `engine_rate_key`
+    (`billing/engine_minutes`). Restating one would multiply a right figure, on a ledger no
+    edit can reach, so the whole call is left out.
 
     Takes a tenant-scoped session and no tenant id, which is what makes RLS the isolation
     rather than a convention (`db/session.py::session_tenant` argues it) — the query names
@@ -146,6 +152,9 @@ async def mis_metered_calls(session: AsyncSession, *, source_currency: str) -> l
                 "       MIN(meta ->> 'tts_tier') AS tts_tier "
                 "  FROM usage_events "
                 f" WHERE call_id IS NOT NULL AND meta ->> '{_SOURCE_CURRENCY_KEY}' = :cur "
+                "   AND NOT EXISTS (SELECT 1 FROM usage_events own "
+                "       WHERE own.call_id = usage_events.call_id "
+                "         AND own.meta ->> 'engine_rate_key' IS NOT NULL) "
                 # A stable order for the same reason `retention._due_tenants` has one:
                 # without it, WHICH calls a truncated or interrupted run reached varies
                 # between runs and "was this call restated?" stops having an answer.

@@ -530,7 +530,14 @@ async def test_withdrawing_twice_is_a_no_op_and_audits_once() -> None:
                 {"at": stamped.isoformat()},
             )
         ).scalar_one()
-    assert int(count) == 1
+        # The clients who were mailed the change are owed the news once.
+        corrections = (
+            await session.execute(
+                text("SELECT count(*) FROM outbox_messages WHERE dedupe_key = :k"),
+                {"k": f"rate-card-withdrawn:{stamped.isoformat()}"},
+            )
+        ).scalar_one()
+    assert (int(count), int(corrections)) == (1, 1)
 
 
 async def test_a_withdrawal_with_a_naive_date_is_refused() -> None:

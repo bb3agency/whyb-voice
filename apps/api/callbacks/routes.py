@@ -74,9 +74,9 @@ MAX_PAGE = 200
 #: and they are deliberately vaguer because a specific claim we cannot support is worse
 #: than an honest general one.
 _ENDINGS: dict[str, str] = {
-    "scheduled": "Waiting for the time they asked for.",
+    "scheduled": "Waiting for its time.",
     "dialing": "Calling them now.",
-    "completed": "We called them at the time they asked for.",
+    "completed": "We called them at the time set.",
     "cancelled": "Cancelled before it went out.",
     "failed": "The phone system could not place this call.",
     "refused": "We were not allowed to make this call.",

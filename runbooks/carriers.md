@@ -434,7 +434,7 @@ remove), you are paged (`ucc_complaint_received`) and the owner gets a bell item
 names no provider. A sweep at 06:41 IST reads every complaint Plivo registered in the last 30 days,
 in case a callback was lost; every hour at :23 complaints whose proof is nearly due page
 (`ucc_proof_due_soon`, then `ucc_proof_overdue`). Our deadline counts calendar days in IST and closes as
-day 7 begins, a day earlier than Plivo's, never later. A complaint about a number no client holds puts the person on the platform-wide list and pages
+day 7 begins, a day earlier than Plivo's, never later. A complaint about a number no client held on the day of the call puts the person on the platform-wide list and pages
 `ucc_complaint_unowned`: answer that one on Plivo's dashboard.
 
 **Answering one.** On **Call complaints**, open the complaint. It lists the consent we recorded for that
@@ -486,4 +486,6 @@ the old one. The next request uses it. Calls in progress are not touched: the lo
 `ENGINE_INTAKE_KEK` makes the secret in every address a carrier or Bolna calls. After a rotation, keep the
 old value in `ENGINE_INTAKE_KEK_RETIRED` until every number has been attached again, every Bolna agent
 published again and the Exotel flow's address corrected. Events carrying the old secret are refused as soon
-as it is removed.
+as it is removed. Before that, make sure no number is on the healer's hold (Ops shows
+no forwarded agents): a held number rings the client's fallback phone through an address signed with the key
+of the day the hold began, and its callers are refused once that key is gone.

@@ -55,8 +55,10 @@ from typing import Any
 from uuid import UUID
 
 from arq import Retry
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
+from apps.api.compliance.deletion import was_emptied
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for, job_try
@@ -254,6 +256,26 @@ async def _retain_body(
     return stored
 
 
+async def _forget_if_erased(
+    session: AsyncSession, *, data: dict[str, Any], payload_ref: str
+) -> str | None:
+    """The body's key, or None when the person was erased while this delivery was under way.
+
+    The erasure lists a person's stored bodies once. One stored after that listing would stay for
+    the whole lead period under a certificate that says it is gone, so it is deleted here. If the
+    store refuses, the key is kept: the nightly sweep can then still find the file.
+    """
+    subject = service.body_subject(data)
+    if subject is None or not await was_emptied(session, kind=subject[0], record_id=subject[1]):
+        return payload_ref
+    try:
+        await storage.delete_objects([payload_ref])
+    except storage.StorageUnavailableError as exc:
+        log.warning("delivery_body_of_the_erased_kept", extra={"error": type(exc).__name__})
+        return payload_ref
+    return None
+
+
 async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     endpoint_id = UUID(str(payload["endpoint_id"]))
@@ -296,6 +318,14 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
             data = await service.with_delivery_time_fields(
                 session, endpoint=endpoint, event=event, data=data
             )
+        # A try that waited its turn in the queue still holds the person's details, where an
+        # erasure cannot delete them, and its certificate says nothing waiting is sent. A first
+        # try is let through: the end of a call that was on when the person was erased is still
+        # told, once.
+        subject = service.body_subject(data) if attempt > 1 and not is_test else None
+        erased = subject is not None and await was_emptied(
+            session, kind=subject[0], record_id=subject[1]
+        )
 
     if endpoint is None:
         log.info("outbound_endpoint_gone", extra={"tenant_id": str(tenant_id)})
@@ -364,6 +394,8 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         if event == service.RECORDING_READY_EVENT
         else None
     )
+    if erased:
+        skip_reason = "person_erased"
     if skip_reason is not None:
         # Not a failure and not retried: the client withdrew the opt-in, or the recording
         # is gone (erased, aged out) and there is nothing left to link. Recorded with its
@@ -443,6 +475,8 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
 
     # ── 3. WRITE the outcome, in a transaction that opens after every wait is over. ──
     async with tenant_session(tenant_id) as session:
+        if payload_ref is not None:
+            payload_ref = await _forget_if_erased(session, data=data, payload_ref=payload_ref)
         await service.record_delivery(
             session,
             delivery_id=delivery_id,

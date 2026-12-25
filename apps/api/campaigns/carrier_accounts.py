@@ -13,8 +13,9 @@ account made for that client alone (`engine/plivo_subaccounts`). This module kee
 * **closed** once the client's account is closed past its grace window and every number has left
   it (`close_carrier_account`).
 
-Concurrency: `ensure_carrier_account` holds a per-client advisory lock across the phone company's
-answer. That is a lock across a vendor request, which BACKEND-PATTERNS §5 refuses as a general
+Concurrency: making, checking and closing one each hold the client's advisory lock across the
+phone company's answers, so a check that began before a closure cannot mark the closed one in use
+again. That is a lock across a vendor request, which BACKEND-PATTERNS §5 refuses as a general
 shape, for the reason `number_supply.buy_number` gives for its own: the thing protected IS the
 vendor-side creation, and two sub-accounts for one client have no key to reconcile on afterwards.
 A crash between the phone company's answer and our write is recovered by looking the sub-account
@@ -160,16 +161,20 @@ def _disabled_there(tenant_id: UUID) -> None:
     )
 
 
+async def _hold(session: AsyncSession, tenant_id: UUID) -> None:
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"carrier-account:{tenant_id}"},
+    )
+
+
 async def ensure_carrier_account(tenant_id: UUID) -> str:
     """The id of this client's sub-account at Plivo, made now if it has none. Safe to repeat and
     to race: one client never gets two. Refused for an account still on its free trial."""
     plivo = _plivo()
     name = subaccount_name(tenant_id)
     async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-            {"key": f"carrier-account:{tenant_id}"},
-        )
+        await _hold(session, tenant_id)
         kept = await read_carrier_account(session, tenant_id=tenant_id)
         if kept is not None and kept.status == "active":
             return kept.vendor_ref
@@ -201,35 +206,35 @@ async def check_carrier_account(tenant_id: UUID) -> CheckOutcome:
     """Is this client's sub-account still there and switched on? One switched off is switched
     back on; one gone is marked `missing` for the next filing to find or remake."""
     async with tenant_session(tenant_id) as session:
+        await _hold(session, tenant_id)
         kept = await read_carrier_account(session, tenant_id=tenant_id)
-    if kept is None or kept.status != "active":
-        return "none"
-    plivo = _plivo()
-    found = await plivo.get(kept.vendor_ref)
-    outcome: CheckOutcome = "fine"
-    if found is None:
-        outcome = "missing"
-        alert(
-            "CORE_LOGIC",
-            "carrier_account_missing",
-            detail=(
-                "a client's sub-account at Plivo is gone, though the client's account here is "
-                "open. Its numbers, if any, are now on our main account or were deleted with it. "
-                "The next filing makes it again; check its numbers on the client's New numbers "
-                "page (runbook: carriers, Plivo)."
-            ),
-            tenant_id=str(tenant_id),
-        )
-    elif not found.enabled:
-        await plivo.enable(found)
-        _disabled_there(tenant_id)
-        outcome = "enabled_again"
-    async with tenant_session(tenant_id) as session:
+        if kept is None or kept.status != "active":
+            return "none"
+        plivo = _plivo()
+        found = await plivo.get(kept.vendor_ref)
+        outcome: CheckOutcome = "fine"
+        if found is None:
+            outcome = "missing"
+            alert(
+                "CORE_LOGIC",
+                "carrier_account_missing",
+                detail=(
+                    "a client's sub-account at Plivo is gone, though the client's account here "
+                    "is open. Its numbers, if any, are now on our main account or were deleted "
+                    "with it. The next filing makes it again; check its numbers on the client's "
+                    "New numbers page (runbook: carriers, Plivo)."
+                ),
+                tenant_id=str(tenant_id),
+            )
+        elif not found.enabled:
+            await plivo.enable(found)
+            _disabled_there(tenant_id)
+            outcome = "enabled_again"
         await session.execute(
             text(_MARK_SQL),
             {"tid": tenant_id, "status": "missing" if outcome == "missing" else "active"},
         )
-    return outcome
+        return outcome
 
 
 CloseOutcome = Literal["none", "numbers_held", "still_holds", "closed"]
@@ -245,34 +250,34 @@ async def close_carrier_account(tenant_id: UUID) -> CloseOutcome:
     the number to our main account (`PlivoSubaccounts.delete`), still rented and in nobody's
     name."""
     async with tenant_session(tenant_id) as session:
+        await _hold(session, tenant_id)
         kept = await read_carrier_account(session, tenant_id=tenant_id)
         live = await session.scalar(text(_LIVE_NUMBERS_SQL), {"tid": tenant_id})
-    if kept is None or kept.status == "closed":
-        return "none"
-    if live:
-        return "numbers_held"
-    if kept.status == "active":
-        plivo = _plivo()
-        if await plivo.numbers(kept.vendor_ref):
-            alert(
-                "CORE_LOGIC",
-                "carrier_account_still_holds_numbers",
-                detail=(
-                    "a closed client's sub-account at Plivo still holds a number, though none is "
-                    "recorded here, so it was not deleted. Release the number in Plivo's console "
-                    "or record it against a client (runbook: carriers, Plivo)."
-                ),
-                tenant_id=str(tenant_id),
-            )
-            return "still_holds"
-        for compliance_id, status in await plivo.papers(kept.vendor_ref):
-            # "Applications with `status=expired` cannot be deleted" (compliance.md, Delete).
-            if status != "expired":
-                await plivo.delete_papers(compliance_id)
-        for app_id in await plivo.applications(kept.vendor_ref):
-            await plivo.delete_application(app_id)
-        await plivo.delete(kept.vendor_ref)
-    async with tenant_session(tenant_id) as session:
+        if kept is None or kept.status == "closed":
+            return "none"
+        if live:
+            return "numbers_held"
+        if kept.status == "active":
+            plivo = _plivo()
+            if await plivo.numbers(kept.vendor_ref):
+                alert(
+                    "CORE_LOGIC",
+                    "carrier_account_still_holds_numbers",
+                    detail=(
+                        "a closed client's sub-account at Plivo still holds a number, though none "
+                        "is recorded here, so it was not deleted. Release the number in Plivo's "
+                        "console or record it against a client (runbook: carriers, Plivo)."
+                    ),
+                    tenant_id=str(tenant_id),
+                )
+                return "still_holds"
+            for compliance_id, status in await plivo.papers(kept.vendor_ref):
+                # "Applications with `status=expired` cannot be deleted" (compliance.md, Delete).
+                if status != "expired":
+                    await plivo.delete_papers(compliance_id)
+            for app_id in await plivo.applications(kept.vendor_ref):
+                await plivo.delete_application(app_id)
+            await plivo.delete(kept.vendor_ref)
         await session.execute(text(_MARK_SQL), {"tid": tenant_id, "status": "closed"})
     log.info("carrier_account_closed", extra={"tenant_id": str(tenant_id)})
     return "closed"

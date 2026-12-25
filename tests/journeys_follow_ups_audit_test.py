@@ -3,8 +3,10 @@ spoken with, a message that falls due at night, and a step no wait lets a run re
 
 from __future__ import annotations
 
+import asyncio
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
@@ -14,12 +16,14 @@ from apps.api.db.session import tenant_session
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups import runner, service, starters
 from apps.api.follow_ups.schemas import FollowUpCreateIn, FollowUpEditIn
+from apps.workers.follow_ups import _tenant_tick
 from pydantic import ValidationError
 from sqlalchemy import text
 from tests.callback_dispatch_test import _dialable_tenant
 from tests.follow_ups_runs_test import (
     _call,
     _callbacks_of,
+    _daytime,  # noqa: F401 - autouse: the calls here are placed at 11:00 IST
     _due_now,
     _events,
     _lead,
@@ -30,7 +34,7 @@ from tests.follow_ups_runs_test import (
 )
 from tests.follow_ups_support import publish
 from tests.inbound_today_test import _line
-from whyb_shared.calling_window import ist_wall_clock
+from whyb_shared.calling_window import IST, ist_wall_clock
 
 pytestmark = pytest.mark.anyio
 
@@ -216,6 +220,40 @@ async def test_a_refusal_waiting_does_not_lift_leaves_the_step(
     assert len(keys) == 1
 
 
+async def test_an_action_that_sends_a_message_at_night_waits_for_the_morning_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.actions import jobs
+    from apps.api.actions.execution import ExecutionResult
+
+    refusal = ExecutionResult(
+        ok=False, payload={"error": "whatsapp_blocked_calling_hours"}, status="blocked"
+    )
+    answers = [refusal, ExecutionResult(ok=True, payload={}, status="delivered")]
+
+    async def _execute(_session: Any, **_kw: Any) -> ExecutionResult:
+        return answers.pop(0)
+
+    async def _tool(_session: Any, **_kw: Any) -> Any:
+        return SimpleNamespace(id=uuid.uuid4(), enabled=True)
+
+    monkeypatch.setattr("apps.api.actions.execution.execute_action", _execute)
+    monkeypatch.setattr(jobs, "tool_for", _tool)
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _published_raw(
+        tenant_id, [{"id": "s1", "kind": "action", "action_id": str(uuid.uuid4())}]
+    )
+    lead_id, _p = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+    run = await _run(tenant_id, follow_up_id)
+    assert (run["status"], run["step_id"]) == ("waiting", "s1")
+    await _due_now(tenant_id, run_id)
+    await runner.drive(tenant_id, run_id)
+    assert (await _run(tenant_id, follow_up_id))["status"] == "done"
+    assert (await _events(tenant_id, run_id))[-1][2] == "done"
+
+
 async def test_an_older_calls_end_does_not_move_a_run_waiting_on_a_newer_one() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await publish(
@@ -324,3 +362,126 @@ async def test_a_visit_moved_later_while_the_run_sleeps_is_waited_for_again() ->
     # Its day came: the run goes on.
     await moved_to(datetime.now(UTC).date().isoformat())
     assert (await _run(tenant_id, follow_up_id))["status"] == "done"
+
+
+async def test_a_visit_moved_earlier_wakes_the_run_that_sleeps_until_the_old_day() -> None:
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await publish(
+        tenant_id,
+        steps=[
+            {
+                "id": "s1",
+                "kind": "wait",
+                "until_field": "visit_date",
+                "offset_days": -1,
+                "at": "09:30",
+                "next": None,
+            }
+        ],
+    )
+    visit = (datetime.now(UTC) + timedelta(days=9)).date()
+    lead_id, _p = await _lead(tenant_id, agent_id, data={"visit_date": visit.isoformat()})
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+
+    async def slow_tick() -> None:
+        await _tenant_tick(tenant_id, has_due=False, has_dates=False, slow=True)
+        await runner.drive(tenant_id, run_id)
+
+    async def moved_to(day: date) -> None:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "UPDATE leads SET updated_at = now(), data = jsonb_set(data, "
+                    "'{visit_date}', to_jsonb(CAST(:d AS text))) WHERE id = :l"
+                ),
+                {"d": day.isoformat(), "l": lead_id},
+            )
+        await slow_tick()
+
+    sooner = visit - timedelta(days=5)
+    await moved_to(sooner)
+    run = await _run(tenant_id, follow_up_id)
+    assert (run["status"], run["wake_at"]) == (
+        "waiting",
+        runner.at_ist(sooner - timedelta(days=1), "09:30"),
+    )
+    # Nothing changed since: it is left asleep.
+    async with tenant_session(tenant_id) as session:
+        assert await runner.wake_for_changed_dates(session) == 0
+    await moved_to(datetime.now(UTC).date())
+    assert (await _run(tenant_id, follow_up_id))["status"] == "done"
+
+
+@pytest.mark.parametrize("offset", [3, 0, -1])
+async def test_a_date_the_workers_slept_through_is_caught_up_only_when_it_still_makes_sense(
+    offset: int,
+) -> None:
+    """Down from yesterday 10:00 until after midnight. "How was your visit?" is still worth
+    asking; "your visit is tomorrow" would be a day wrong."""
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await publish(
+        tenant_id,
+        trigger={"kind": "lead_date", "field": "visit_date", "offset_days": offset, "at": "10:00"},
+        steps=[{"id": "s1", "kind": "end"}],
+    )
+    after_midnight = datetime.combine(
+        datetime.now(IST).date() + timedelta(days=2), time(0, 20), tzinfo=IST
+    )
+    due_day = after_midnight.date() - timedelta(days=1)
+    visit = due_day - timedelta(days=offset)
+    lead_id, _p = await _lead(tenant_id, agent_id, data={"visit_date": visit.isoformat()})
+
+    async def start() -> int:
+        async with tenant_session(tenant_id) as session:
+            return await runner.start_for_dates(session, tenant_id=tenant_id, now=after_midnight)
+
+    async def touch(table: str, row_id: UUID, at: datetime) -> None:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(f"UPDATE {table} SET updated_at = :at WHERE id = :i"), {"at": at, "i": row_id}
+            )
+
+    just_now, long_ago = after_midnight - timedelta(minutes=5), after_midnight - timedelta(days=3)
+    # Published, or the date typed in, after the time had passed: nothing was missed.
+    await touch("follow_ups", follow_up_id, just_now)
+    await touch("leads", lead_id, long_ago)
+    assert await start() == 0
+    await touch("follow_ups", follow_up_id, long_ago)
+    await touch("leads", lead_id, just_now)
+    assert await start() == 0
+    await touch("leads", lead_id, long_ago)
+    assert await start() == (1 if offset > 0 else 0)
+    assert await start() == 0, "once per date"
+
+
+async def test_a_follow_up_published_meanwhile_is_read_with_the_steps_it_has_now() -> None:
+    """Pausing waited for a colleague's first publish and then read a Follow-up with no steps."""
+    tenant_id, _agent_id = await _dialable_tenant()
+    async with tenant_session(tenant_id) as session:
+        made = await service.create(
+            session,
+            tenant_id=tenant_id,
+            name="After a call",
+            trigger=d.load_trigger({"kind": "call_ended"}),
+            steps=d.load_steps([{"id": "s1", "kind": "wait", "minutes": 5}]),
+            settings=None,
+            starter=None,
+            user_id=None,
+        )
+
+    async def beside() -> service.Row:
+        async with tenant_session(tenant_id) as session:
+            return await service.get(session, made.id, lock=True)
+
+    async with tenant_session(tenant_id) as session:
+        live = await service.publish(
+            session, made.id, tenant_id=tenant_id, expected_updated_at=made.updated_at, user_id=None
+        )
+        waiting = asyncio.create_task(beside())
+        await asyncio.sleep(0.5)
+        assert not waiting.done()
+    read = await waiting
+    assert read.live_number == live.live_number == 1
+    assert [s.id for s in read.steps] == ["s1"]
+    assert not read.has_unpublished_changes

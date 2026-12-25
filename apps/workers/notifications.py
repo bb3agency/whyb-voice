@@ -76,7 +76,9 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.notifications import campaign_finished, preferences
 from apps.api.team_alerts import service as team_alerts
+from apps.api.team_alerts.departed import caller_alert_address
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
+from apps.api.tenancy.members import account_is_open
 from apps.workers import push_alerts
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
@@ -144,6 +146,8 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     attempt = job_try(ctx)
 
     async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            return "account_closed"
         if await _already_delivered(session, lead_id=lead_id, call_id=call_id):
             return "duplicate"
 
@@ -153,7 +157,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             await session.execute(
                 text(
                     "SELECT l.name, l.phone_e164, l.status, COALESCE(c.summary, c.summary_local), "
-                    "o.billing_email, o.slug, c.business_outcome_label, "
+                    "o.slug, c.business_outcome_label, "
                     "(c.trial_call OR c.paid_test_call), o.name "
                     "FROM leads l JOIN calls c ON c.id = :cid "
                     "JOIN organizations o ON o.id = l.tenant_id WHERE l.id = :lid"
@@ -166,12 +170,13 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         # `slug` rides along on the SELECT that was already joining `organizations` for
         # the address — the deep link in the body needs it and a second round trip to
         # fetch one column would be one more thing to fail inside the 2-minute SLO.
-        name, phone, status, summary, billing_email, slug, outcome_label, test_call, business = row
+        name, phone, status, summary, slug, outcome_label, test_call, business = row
+        to = await caller_alert_address(session, tenant_id=tenant_id)
         words = await caller_words_for(session, tenant_id)
 
         subject = hot_lead_subject(words, outcome_label, test_call=bool(test_call))
-        if billing_email and await team_alerts.team_covers(
-            session, call_id=call_id, channel=CHANNEL, address=billing_email
+        if to and await team_alerts.team_covers(
+            session, call_id=call_id, channel=CHANNEL, address=to
         ):
             # The owner's address is also a team address told about this call, with the
             # full number: one email per inbox per call. The WhatsApp leg is its own.
@@ -186,7 +191,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             return "covered_by_team"
 
         decision: preferences.Decision = "send"
-        if billing_email:
+        if to:
             decision = await preferences.gate(
                 session,
                 tenant_id=tenant_id,
@@ -212,7 +217,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             log.info("hot_lead_email_gated", extra={"lead_id": str(lead_id), "gate": decision})
             return f"email_{decision}"
 
-        if billing_email:
+        if to:
             message = _compose(
                 name,
                 phone,
@@ -245,7 +250,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             # Keyed per lead and call: an attempt whose response was lost and the retry that
             # follows it are one email at the provider.
             delivered = await _send_email(
-                billing_email, message, idempotency_key=f"hot-lead/{lead_id}/{call_id}"
+                to, message, idempotency_key=f"hot-lead/{lead_id}/{call_id}"
             )
         else:
             # Nothing to attempt: `_send_email` would only report the same thing back.
@@ -301,7 +306,7 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         log.info("hot_lead_notified", extra={"lead_id": str(lead_id), "attempts": attempt})
         return "sent"
 
-    if not billing_email:
+    if not to:
         # A data fix, not a blip. Retrying cannot conjure an address, so the ladder is
         # skipped and a human is told straight away — the lead is un-notified either
         # way, and only a person can close that.
@@ -648,6 +653,8 @@ async def _send_to_each(email: Email, recipients: list[str]) -> int:
 async def release_one(tenant_id: UUID, *, now: datetime) -> str:
     """Send one account's waiting alerts, if its quiet hours are over."""
     async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            return "account_closed"
         prefs = await preferences.governing(session)
         if prefs.quiet_at(now):
             return "still_quiet"
@@ -742,6 +749,8 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
     finished_at = datetime.fromisoformat(str(payload["finished_at"]))
     key = campaign_finished.dedupe_key(campaign_id, finished_at)
     async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            return "account_closed"
         name = (
             await session.execute(
                 text("SELECT name FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
@@ -801,7 +810,13 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
         return "sent"
     if attempt < WORKER_MAX_TRIES:
         raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
-    log.error("campaign_finished_undelivered", extra={"campaign_id": str(campaign_id)})
+    alert(
+        "WORKER_DELIVERY",
+        "campaign_finished_undelivered",
+        detail=f"campaign finished email undelivered after {attempt} attempt(s)",
+        tenant_id=str(tenant_id),
+        campaign_id=str(campaign_id),
+    )
     return f"exhausted after {attempt}"
 
 

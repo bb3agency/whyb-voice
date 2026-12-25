@@ -49,6 +49,7 @@ from apps.api.agents.business_fit import business_fit
 from apps.api.agents.turn_checks import content_words
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import job_try
 from apps.api.core.settings import get_settings
 from apps.api.crm import assist as crm_assist
 from apps.api.db.session import tenant_session
@@ -394,19 +395,28 @@ def step_notes(findings: Sequence[Finding]) -> dict[str, str]:
 # --------------------------------------------------------------------------- the job
 
 
+#: The whole try, inside the queue's 300 s for a job: a job the queue stops is not run again and
+#: runs none of this module's endings, so its draft said "trying" for ever and its tokens went
+#: unmetered.
+TRY_BUDGET_S: Final = 240.0
+
+#: `:retry` is the queue's own second delivery, after a deploy cancelled the attempt that had
+#: claimed the draft: that attempt is over, so its claim is taken back.
 _TRIED_SQL: Final[dict[HolderKind, str]] = {
     "campaign": (
         "UPDATE campaigns SET script_proposal = script_proposal || "
         "jsonb_build_object('tried', jsonb_build_object('state', 'trying')) "
         "WHERE id = :hid AND script_proposal->>'id' = :pid "
-        "AND script_proposal->>'status' = 'ready' AND script_proposal->'tried' IS NULL "
+        "AND script_proposal->>'status' = 'ready' AND (script_proposal->'tried' IS NULL "
+        "OR (CAST(:retry AS boolean) AND script_proposal->'tried'->>'state' = 'trying')) "
         "RETURNING script_proposal->'script', script_proposal->'left_out'"
     ),
     "line": (
         "UPDATE inbound_lines SET script_proposal = script_proposal || "
         "jsonb_build_object('tried', jsonb_build_object('state', 'trying')) "
         "WHERE id = :hid AND script_proposal->>'id' = :pid "
-        "AND script_proposal->>'status' = 'ready' AND script_proposal->'tried' IS NULL "
+        "AND script_proposal->>'status' = 'ready' AND (script_proposal->'tried' IS NULL "
+        "OR (CAST(:retry AS boolean) AND script_proposal->'tried'->>'state' = 'trying')) "
         "RETURNING script_proposal->'script', script_proposal->'left_out'"
     ),
 }
@@ -558,7 +568,7 @@ async def _rewritten(
 
 async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Try one draft on three simulated callers and attach what they showed (see module)."""
-    del ctx
+    retry = job_try(ctx) > 1
     tenant_id = UUID(str(payload["tenant_id"]))
     kind: HolderKind = "line" if payload.get("kind") == "line" else "campaign"
     holder_id = UUID(str(payload["holder_id"]))
@@ -567,7 +577,7 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     async with tenant_session(tenant_id) as session:
         claimed = (
             await session.execute(
-                text(_TRIED_SQL[kind]), {"hid": holder_id, "pid": str(proposal_id)}
+                text(_TRIED_SQL[kind]), {"hid": holder_id, "pid": str(proposal_id), "retry": retry}
             )
         ).first()
         quota = await read_ai_quota(session, tenant_id=tenant_id) if claimed else None
@@ -603,19 +613,20 @@ async def try_script_draft(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     spend = Spend()
     writes: list[Any] = []
     try:
-        agent, sensitive = await _agent(tenant_id, kind, holder_id, script)
-        keys = personas_for_try(agent.direction, sensitive)
-        recordings = await _tried(agent, keys, ask, spend, model)
-        tries = [(rec, await _kinds(rec, agent, ask, spend, model)) for rec in recordings]
-        findings = findings_of(script, tries)
-        notes = step_notes(findings)
-        rewritten: frozenset[str] = frozenset()
-        written = script
-        more: list[LeftOut] = []
-        if notes:
-            written, spent, more = await _rewritten(tenant_id, kind, holder_id, script, notes)
-            writes += spent
-            rewritten = frozenset(notes) if written != script else frozenset()
+        async with asyncio.timeout(TRY_BUDGET_S):
+            agent, sensitive = await _agent(tenant_id, kind, holder_id, script)
+            keys = personas_for_try(agent.direction, sensitive)
+            recordings = await _tried(agent, keys, ask, spend, model)
+            tries = [(rec, await _kinds(rec, agent, ask, spend, model)) for rec in recordings]
+            findings = findings_of(script, tries)
+            notes = step_notes(findings)
+            rewritten: frozenset[str] = frozenset()
+            written = script
+            more: list[LeftOut] = []
+            if notes:
+                written, spent, more = await _rewritten(tenant_id, kind, holder_id, script, notes)
+                writes += spent
+                rewritten = frozenset(notes) if written != script else frozenset()
     except Exception:
         # Stored and metered rather than raised: the claim is taken, so a retry by the queue
         # would find nothing to do and the tokens already spent would go unmetered.

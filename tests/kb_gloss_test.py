@@ -606,3 +606,23 @@ async def test_a_chunk_refused_again_and_again_is_closed_out_so_it_can_be_embedd
     assert [s[0] for s in await _states(tenant_id)] == [GLOSS_PENDING]
     await kb_gloss.write_knowledge_glosses({"job_try": 1})
     assert [s[:2] for s in await _states(tenant_id)] == [(GLOSS_NOT_NEEDED, None)]
+
+
+async def test_a_chunk_always_answered_with_nothing_stops_being_paid_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It was asked, and paid for, on every tick without end, and never embedded meanwhile."""
+    tenant_id, _, _bodies = await _tenant_with_pending_chunks(TELUGU_BODY)
+    silent = _RecordingProvider(reply="   ")
+    await _run_sweep(monkeypatch, silent, only=tenant_id)
+    await _run_sweep(monkeypatch, silent, only=tenant_id)
+    assert len(silent.seen) == 1, "not asked again on the next tick"
+
+    async def nothing_set_aside(_sweep: str) -> list[str]:
+        return []
+
+    monkeypatch.setattr(kb_gloss, "set_aside_ids", nothing_set_aside)
+    for _ in range(kb_gloss.MAX_GLOSS_REFUSALS + 2):
+        await _run_sweep(monkeypatch, silent, only=tenant_id)
+    assert len(silent.seen) == kb_gloss.MAX_GLOSS_REFUSALS
+    assert [s[:2] for s in await _states(tenant_id)] == [(GLOSS_NOT_NEEDED, None)]

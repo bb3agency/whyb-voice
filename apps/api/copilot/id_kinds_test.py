@@ -93,6 +93,47 @@ def _turn(*, content: str = "", calls: tuple[chat.ToolCall, ...] = ()) -> list[A
     ]
 
 
+async def test_a_refusal_the_same_tool_then_got_past_is_not_the_closing_reason(
+    azure_only: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: Pip closes with why the first try was refused, after the second one worked."""
+    tenant_id, _slug, token = await _make_tenant()
+    agent_id = await _agent_of(tenant_id)
+    calls = 0
+    real = write_tools.run_immediate
+
+    async def _first_refused(name: str, raw: str, **kwargs: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise write_tools.WriteRefusedError("no", plain="That name is taken.")
+        return await real(name, json.dumps(rename), **kwargs)
+
+    monkeypatch.setattr(write_tools, "run_immediate", _first_refused)
+    rename = {"agent_id": str(agent_id), "name": "Meera"}
+    asked = json.dumps({**rename, "because": "Rewrite the Rytu Khata"})
+    lookups = [
+        _turn(
+            calls=(
+                chat.ToolCall(id=f"l{i}", name="agents_list", arguments=json.dumps({"limit": i})),
+            )
+        )
+        for i in range(1, service.MAX_TURNS + 1)
+    ]
+    _scripted(
+        monkeypatch,
+        [
+            _turn(calls=(chat.ToolCall(id="a", name="agent_rename", arguments=asked),)),
+            _turn(calls=(chat.ToolCall(id="b", name="agent_rename", arguments=asked),)),
+            *lookups,
+        ],
+    )
+    events = await _run(tenant_id, token)
+    said = _said(events)
+    assert calls == 2
+    assert "That name is taken" not in said and said.endswith(service.EXHAUSTED_MESSAGE)
+
+
 def _draft_call(index: int, **args: Any) -> list[Any]:
     body = {"agent_id": None, "holder_id": None, "instruction": ASKED, "tone": None, **args}
     return _turn(

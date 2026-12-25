@@ -924,6 +924,7 @@ async def get_campaign(
 async def add_campaign_contacts(
     campaign_id: UUID,
     payload: s.PublicAddContactsIn,
+    request: Request,
     call: KeyCall,
     session: KeyDb,
     principal: Principal = Depends(requires_key("leads:dispatch")),
@@ -939,6 +940,17 @@ async def add_campaign_contacts(
         ),
         session,
         principal,
+    )
+    # The console's row for the same act (`campaigns.routes.upload_contacts`), naming the key.
+    await write_audit(
+        session,
+        action="campaign.contacts_added",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="campaign",
+        object_id=str(campaign_id),
+        ip=client_request_ip(request),
+        summary={"from": "api", **out.model_dump()},
     )
     return s.PublicAddContactsOut(
         added=out.added, malformed=out.malformed, duplicate=out.duplicate, foreign=out.foreign

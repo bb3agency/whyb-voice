@@ -23,6 +23,7 @@ from whyb_shared import koyal_speech, mayna_hearing
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
+from apps.api.core.storable import storable
 from apps.api.engine.clear_companies import KOYAL
 from apps.api.engine.vendor_http import (
     EngineRateLimitedError,
@@ -163,7 +164,9 @@ def _pieces(answer: _Transcription) -> list[HeardPiece]:
 
 
 def read_answer(payload: object) -> HeardAnswer | None:
-    """The words, or the failure, that Plivo sent; None for anything else."""
+    """The words, or the failure, that Plivo sent; None for anything else. Without the
+    characters our database cannot hold: one would fail every try to keep the whole hearing."""
+    payload = storable(payload)
     try:
         if isinstance(payload, dict) and "error" in payload:
             failed = _Failed.model_validate(payload)

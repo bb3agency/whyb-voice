@@ -9,6 +9,7 @@ The phone company is the stand-in of `number_papers_fakes`, answering what Plivo
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import uuid
 from decimal import Decimal
 from typing import Any
@@ -32,7 +33,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import carrier_hold
 from apps.api.engine.carrier_refusals import plivo_papers_refusal
 from apps.api.engine.carriers import PlivoCarrier, install_carrier, line_of_number
-from apps.api.engine.plivo_subaccounts import subaccount_of
+from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, subaccount_of
 from apps.api.ops import trial_number
 from apps.workers import carrier_accounts as carrier_jobs
 from apps.workers.fleet_walk import resumed_walk
@@ -377,6 +378,36 @@ async def test_one_switched_off_in_the_console_is_switched_on_and_one_gone_is_ma
     assert kept is not None and kept.status == "missing"
     again = await ensure_carrier_account(tenant_id)
     assert again != sub and again in plivo.subaccounts
+
+
+async def test_a_check_begun_before_a_closure_leaves_the_account_closed(
+    plivo: PlivoReseller, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The check had read the account as in use; the closure ran while Plivo was answering."""
+    tenant_id = await _org()
+    await ensure_carrier_account(tenant_id)
+    await _close(tenant_id)
+    asked, closed = asyncio.Event(), asyncio.Event()
+    read = PlivoSubaccounts.get
+
+    async def slowly(self: PlivoSubaccounts, auth_id: str) -> Any:
+        found = await read(self, auth_id)
+        asked.set()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(closed.wait(), 1.0)
+        return found
+
+    monkeypatch.setattr(PlivoSubaccounts, "get", slowly)
+
+    async def closing() -> None:
+        await asked.wait()
+        assert await close_carrier_account(tenant_id) == "closed"
+        closed.set()
+
+    await asyncio.gather(check_carrier_account(tenant_id), closing())
+    async with tenant_session(tenant_id) as session:
+        kept = await read_carrier_account(session, tenant_id=tenant_id)
+    assert kept is not None and kept.status == "closed" and kept.closed_at is not None
 
 
 # --- closing ------------------------------------------------------------------------------------

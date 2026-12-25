@@ -755,7 +755,7 @@ async def _execute_settings(
             )
         ).scalar()
         if before_purpose != values["purpose"]:
-            await lifecycle.update_agent(
+            took = await lifecycle.update_agent(
                 session, tenant_id=actor.tenant_id, agent_id=agent_id, purpose=values["purpose"]
             )
             moved.append("purpose")
@@ -768,7 +768,7 @@ async def _execute_settings(
         model = await resolve_agent_tier(
             session, agent_id, values["ai_model"], tenant_id=actor.tenant_id, field="ai_model"
         )
-        await lifecycle.update_agent(
+        took = await lifecycle.update_agent(
             session,
             tenant_id=actor.tenant_id,
             agent_id=agent_id,

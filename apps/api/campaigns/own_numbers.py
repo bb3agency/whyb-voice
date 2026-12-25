@@ -34,6 +34,7 @@ figure an operator attests. What the CLIENT pays is the operator-attested rupee 
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -254,6 +255,10 @@ class BoughtForClient:
     first_period: RentalOutcome | None
 
 
+#: What the caller writes beside the number it bought.
+OnRecorded = Callable[[AsyncSession, BoughtForClient], Awaitable[None]]
+
+
 class NotBoughtError(Exception):
     """Nothing was bought and nothing charged; `problem` says why, in the client's words."""
 
@@ -321,11 +326,13 @@ async def buy_for_client(
     direction: NumberDirection,
     resumed: bool,
     kyc: KycRecord,
+    on_recorded: OnRecorded | None = None,
 ) -> BoughtForClient:
     """Buy `number` for the client under its own application, record it and collect its first
     month, in one transaction; or record it if an earlier press of this purchase already bought
     it. Raises `NotBoughtError` when nothing was bought. Any other failure leaves the purchase to be
-    finished by pressing Buy again, which reads the number back before buying.
+    finished by pressing Buy again, which reads the number back before buying. `on_recorded` runs
+    in the transaction that records the number, so what it writes and the number commit together.
 
     One account of ours holds every client's numbers, so a number it holds is this purchase's
     only when this purchase asked for it (`buy_sent_at`, committed before the request) and it is
@@ -360,6 +367,10 @@ async def buy_for_client(
                     await session.execute(
                         text(_RECORDED_SQL), {"nid": recorded.number_id, "id": purchase_id}
                     )
+                    if on_recorded is not None:
+                        await on_recorded(
+                            session, _bought(recorded.number_id, e164, recorded.price)
+                        )
             except ProblemError as exc:
                 if exc.code in _SOMEBODY_ELSES:
                     raise NotBoughtError(_gone()) from exc
@@ -409,6 +420,8 @@ async def buy_for_client(
                 await session.execute(
                     text(_RECORDED_SQL), {"nid": bought.number_id, "id": purchase_id}
                 )
+                if on_recorded is not None:
+                    await on_recorded(session, _bought(bought.number_id, bought.e164, price))
         except ProblemError as exc:
             vendor_refused = isinstance(exc, EngineRejectedError) and exc.request_refused
             unclear = isinstance(exc, EngineRejectedError) and not vendor_refused

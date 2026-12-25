@@ -88,7 +88,7 @@ which is why the provider branch logs `type(failure).__name__` and nothing else.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, Final, NamedTuple
+from typing import Any, Final, Literal, NamedTuple
 from uuid import UUID
 
 import httpx
@@ -214,12 +214,13 @@ _CLAIM_SQL: Final = (
     "ORDER BY d.id LIMIT :limit FOR UPDATE OF d SKIP LOCKED"
 )
 
-#: The `set_aside` name for chunks the provider refused to translate.
+#: The `set_aside` name for chunks the provider refused to translate or had no words for.
 SET_ASIDE_SWEEP: Final = "kb_gloss"
 
-#: Refusals of one chunk after which it is closed out with no gloss. A `pending` chunk is
-#: never embedded (`kb_embeddings._CLAIM_SQL` waits for the gloss), so a chunk the provider
-#: always refuses would otherwise stay out of the dense arm for ever. Closed out as
+#: Refusals of one chunk, or empty answers to it, after which it is closed out with no gloss. A
+#: `pending` chunk is never embedded (`kb_embeddings._CLAIM_SQL` waits for the gloss), so a
+#: chunk the provider always refuses would otherwise stay out of the dense arm for ever, and
+#: one it answers with nothing would also be paid for on every tick. Closed out as
 #: `not_needed` — the gloss is a retrieval key and the chunk is still searchable by its own
 #: words — rather than as a new state, which the `gloss_state_enum` CHECK does not allow.
 MAX_GLOSS_REFUSALS: Final = 3
@@ -237,8 +238,8 @@ async def _gloss_one(
     chunk_id: UUID,
     content: str,
     chosen: BackgroundLeg,
-) -> bool:
-    """One chunk → a stored gloss, or a stored "nothing owed". True when a model was paid.
+) -> Literal["ready", "empty", "not_needed"]:
+    """One chunk → a stored gloss, a stored "nothing owed", or a paid answer with no words in it.
 
     THE FREE BRANCH COMES FIRST and it is most of the traffic: `needs_gloss` is a character
     count, so an English (or purely numeric) chunk is closed out for nothing. Only text in
@@ -251,7 +252,7 @@ async def _gloss_one(
             text(_MARK_SQL),
             {"id": chunk_id, "gloss": None, "model": None, "state": GLOSS_NOT_NEEDED},
         )
-        return False
+        return "not_needed"
 
     leg, model = chosen.leg, chosen.meter_model
     async with provider_health.watch("kb_gloss", chat.provider_of(leg), model=leg.wire_model):
@@ -278,10 +279,10 @@ async def _gloss_one(
             {"id": chunk_id, "gloss": gloss, "model": model, "state": GLOSS_READY},
         )
     else:
-        # The provider answered and declined to say anything. Left `pending` deliberately:
-        # the next tick asks again, which is the right response to an empty completion and
-        # cheaper than a fourth state meaning "asked once, got nothing". Still metered
-        # below — we paid for the turn whether or not it contained a sentence.
+        # The provider answered and declined to say anything. Left `pending`, so it is asked
+        # again, as rarely and as few times as a refused chunk (`_unanswered`): asked on every
+        # tick, one chunk the model has no words for would be paid for without end. Metered
+        # below, because the turn was paid for whether or not it contained a sentence.
         log.warning("kb_gloss_empty", extra={"chunk_id": str(chunk_id)})
 
     # HARD RULE 7, in the SAME transaction as the state change above. A model call that
@@ -316,7 +317,7 @@ async def _gloss_one(
             ),
             tenant_id=str(tenant_id),
         )
-    return True
+    return "ready" if gloss else "empty"
 
 
 class Glossed(NamedTuple):
@@ -358,7 +359,7 @@ async def gloss_tenant(
                     break
                 chunk_id = UUID(str(row[0]))
                 asked.append(str(chunk_id))
-                paid = await _gloss_one(
+                outcome = await _gloss_one(
                     session,
                     tenant_id=tenant_id,
                     chunk_id=chunk_id,
@@ -378,21 +379,28 @@ async def gloss_tenant(
             )
             if chunk_id is None or not chat.refused_this_input(failure):
                 break
-            await _refused(tenant_id, chunk_id)
+            await _unanswered(tenant_id, chunk_id)
+            if refusals.refused():
+                break
+            continue
+        if outcome == "empty":
+            # After the transaction that metered it: that spend stands whatever happens here.
+            await _unanswered(tenant_id, chunk_id)
             if refusals.refused():
                 break
             continue
         refusals.answered()
-        if paid:
+        if outcome == "ready":
             translated += 1
         else:
             not_needed += 1
     return Glossed(len(asked), translated, not_needed)
 
 
-async def _refused(tenant_id: UUID, chunk_id: UUID) -> None:
-    """The provider will not translate this text. Asked again only after a while, so it cannot
-    head every claim and starve the chunks behind it, and given up on after a few times."""
+async def _unanswered(tenant_id: UUID, chunk_id: UUID) -> None:
+    """The provider refused this text, or answered with nothing. Asked again only after a while,
+    so it cannot head every claim and starve the chunks behind it, and given up on after a few
+    times."""
     if await count_refusal(SET_ASIDE_SWEEP, str(chunk_id)) < MAX_GLOSS_REFUSALS:
         await set_aside(SET_ASIDE_SWEEP, [str(chunk_id)], for_=REFUSED_INPUT_SET_ASIDE)
         return

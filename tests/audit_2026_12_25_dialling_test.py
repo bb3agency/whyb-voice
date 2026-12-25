@@ -25,7 +25,7 @@ from apps.api.campaigns.scheduling import GRACE, DueSchedule, fire_schedule, sch
 from apps.api.compliance import whatsapp_optin_routes
 from apps.api.core.context import Principal
 from apps.api.core.settings import get_settings
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -291,3 +291,14 @@ async def test_the_public_api_still_adds_people_to_a_campaign() -> None:
         )
     assert added.status_code == 200, added.text
     assert added.json()["added"] == 1
+    async with untenanted_session() as session:
+        row = (
+            await session.execute(
+                text(
+                    "SELECT actor_type, object_id FROM audit_log WHERE tenant_id = :t "
+                    "AND action = 'campaign.contacts_added'"
+                ),
+                {"t": tenant_id},
+            )
+        ).one()
+    assert tuple(row) == ("api_key", str(campaign_id)), "who put people on a list is on record"

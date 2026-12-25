@@ -36,6 +36,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
+from apps.api.core.storable import storable
 from apps.api.db.session import ingest_config_session, tenant_session
 from apps.api.follow_ups.runner import live_follow_ups, matching_new_lead_follow_up
 from apps.api.ingest import meta, portals, service
@@ -149,6 +150,10 @@ class MetaLeadgenAckOut(BaseModel):
     # retried: our refusals here are permanent, and Meta unsubscribes a Page it cannot
     # deliver to.
     refused: int
+
+
+#: Refusals that say nothing about the lead: something of ours was down or broke.
+_NOT_ABOUT_THE_LEAD: Final = frozenset({"transient", "dependency", "internal"})
 
 
 @router.post(
@@ -287,7 +292,7 @@ async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:
             detail="The push body exceeds the accepted size.",
             status=413,
         )
-    body = service.storable(_push_body(raw, request.headers.get("content-type", "")))
+    body = storable(_push_body(raw, request.headers.get("content-type", "")))
     items = portals.records(config.source, body)
     outcomes: Counter[str] = Counter()
     if not items:
@@ -381,7 +386,7 @@ async def _absorb_push_record(
             await ingest_lead(session, config=config, payload=record, received_at=received_at)
             await mark_inbox_processed(session, row_id=claim.row_id)
     except ProblemError as exc:
-        if exc.kind == "transient":
+        if exc.kind in _NOT_ABOUT_THE_LEAD:
             # Not a verdict about the lead: nothing committed, so the sender's retry is
             # the second attempt.
             raise
@@ -813,6 +818,10 @@ async def _absorb_claimed(
             )
             await mark_inbox_processed(session, row_id=row_id)
     except ProblemError as exc:
+        if exc.kind in _NOT_ABOUT_THE_LEAD:
+            # Our own trouble, not a verdict: `_absorb_leadgen` releases the claim and defers,
+            # so Meta sends the lead again.
+            raise
         # An unusable lead (no dialable number, no agent attached, agent unpublished) is
         # a VERDICT, not a transient. Meta would retry a 5xx for ~36 hours and then
         # unsubscribe the Page, so the refusal is recorded and acked instead — the code

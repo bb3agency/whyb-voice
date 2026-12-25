@@ -1189,6 +1189,8 @@ _NOTICE_RECIPIENTS = (
 #: dispatcher publishes `job` verbatim, so this string IS the contract with the worker
 #: (`scripts/check_job_wiring.py` is what stops it becoming a silent no-op).
 RATE_CARD_NOTICE_JOB = "fan_out_rate_card_notice"
+#: And of telling the clients who were already mailed that a withdrawn card will not happen.
+RATE_CARD_WITHDRAWN_JOB = "fan_out_rate_card_withdrawal"
 
 
 def rate_card_confirmation(effective_from: datetime) -> str:
@@ -2292,11 +2294,18 @@ async def cancel_rate_card(
                 "reason": payload.reason,
             },
         )
+        await enqueue_outbox_once(
+            session,
+            job=RATE_CARD_WITHDRAWN_JOB,
+            payload={"effective_from": payload.effective_from.isoformat()},
+            dedupe_key=f"rate-card-withdrawn:{payload.effective_from.isoformat()}",
+        )
     return RateCardCancelOut(effective_from=payload.effective_from.isoformat(), cancelled=withdrawn)
 
 
 __all__ = [
     "RATE_CARD_NOTICE_JOB",
+    "RATE_CARD_WITHDRAWN_JOB",
     "config_confirmation",
     "rate_card_cancel_confirmation",
     "rate_card_confirmation",

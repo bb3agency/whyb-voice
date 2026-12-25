@@ -699,6 +699,38 @@ async def test_a_transient_graph_failure_is_deferred_to_metas_own_retry_ladder(
     assert phone == "+919876504070", "the deferred lead was not lost, only late"
 
 
+async def test_a_lead_our_own_trouble_refused_is_sent_again_not_lost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Only a verdict about the lead is final. One recorded for trouble of ours was answered
+    200, so Meta never sent the lead again."""
+    from apps.api.core.errors import ProblemError
+    from apps.api.ingest import routes as ingest_routes
+
+    tenant_id, _, webhook_id = await _tenant_with_meta_source()
+    _wire(monkeypatch, _retriever(phone="9876504071", name="Kept", consent=None))
+    raw, headers = _signed(_notification(leadgen_id="900000000000071"))
+
+    async def down(*_a: Any, **_kw: Any) -> Any:
+        raise ProblemError(kind="dependency", code="queue_unreachable", title="x", detail="x")
+
+    async def deliver() -> int:
+        async with _client() as http:
+            answered = await http.post(
+                f"/hooks/v1/ingest/meta/{webhook_id}", content=raw, headers=headers
+            )
+        return answered.status_code
+
+    with monkeypatch.context() as broken:
+        broken.setattr(ingest_routes, "ingest_lead", down)
+        assert await deliver() == 503
+    assert await deliver() == 200
+    async with tenant_session(tenant_id) as session:
+        assert (await session.execute(text("SELECT phone_e164 FROM leads"))).scalars().all() == [
+            "+919876504071"
+        ]
+
+
 async def test_a_deferred_sibling_does_not_undo_the_leads_that_landed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -169,7 +169,7 @@ async def write_prompt(
             scoped,
             tenant_id=tenant_id,
             agent_id=agent_id,
-            body=payload.body,
+            body=await prompts.with_missing_facts(scoped, tenant_id=tenant_id, body=payload.body),
             notes=payload.notes,
             created_by=principal.user_id,
         )

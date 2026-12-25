@@ -177,7 +177,7 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "revoked for good if it stays unanswered 15 days after that.",
     ),
     "ucc_complaint_unowned": _s(
-        "A complaint names a number no client holds now",
+        "A complaint names a number no client held that day",
         "Nobody will answer it unless we do, on the carrier's dashboard.",
     ),
     "ucc_proof_rejected": _s(

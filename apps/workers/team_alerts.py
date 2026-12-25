@@ -89,7 +89,9 @@ def _destination(row: Any) -> _Destination:
 _ALERT_SQL: Final = (
     "SELECT ta.status, ta.trigger, ta.reasons, ta.call_id, ta.agent_id, "
     f"{_DESTINATION_COLUMNS}, tc.verified_at IS NOT NULL AND tc.removed_at IS NULL "
-    "AND (tc.channel = 'email' OR tc.whatsapp_credential_id IS NOT NULL), "
+    "AND (tc.channel = 'email' OR tc.whatsapp_credential_id IS NOT NULL) "
+    # Nobody can sign in to a closed account, so nobody is sent its callers either.
+    "AND o.deleted_at IS NULL AND o.status <> 'churned', "
     # The own-language summary while the English is still being written (D-931).
     "c.direction, c.from_e164, c.to_e164, COALESCE(c.started_at, c.created_at), "
     "COALESCE(c.summary, c.summary_local), "
@@ -223,7 +225,7 @@ async def deliver_team_alert(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         if status in ("failed", "cancelled"):
             return str(status)
         if not reachable:
-            # The address was removed (or its verification undone) after the alert was queued.
+            # The address was removed, or the account closed, after the alert was queued.
             await _finish(session, alert_id, "cancelled", attempt)
             # The owner's own alert may have stood down for this one (`team_covers`).
             await team_alert_service.owner_after_team_failed(

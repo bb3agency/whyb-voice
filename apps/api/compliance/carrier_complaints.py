@@ -97,11 +97,20 @@ class Owner:
     call_id: UUID | None
 
 
+def _call_day_over(complaint: CarrierComplaint) -> datetime:
+    """The end, in IST, of the day of the call; of the day it was registered when the carrier
+    gave no day for the call."""
+    registered = complaint.registered_at or complaint.changed_at or datetime.now(UTC)
+    day = complaint.call_date or registered.astimezone(IST).date()
+    return datetime.combine(day + timedelta(days=1), time(0, 0), IST).astimezone(UTC)
+
+
 async def owner_of(complaint: CarrierComplaint) -> Owner | None:
     """The business whose call it was: the one the complaint is already filed under, else the
-    call itself when the carrier matched one of our loop's, else whoever holds the number now.
-    A number given back since has no owner we can name, and the caller of this says so to the
-    operator.
+    call itself when the carrier matched one of our loop's, else whoever holds the number, if
+    they held it by the day of the call. A number given back since has no owner we can name, even
+    when another business has it now: the complainant's number and their complaint are not that
+    business's to read. The caller of this says so to the operator.
 
     The complaint's own row first, because the carrier tells us of one again for a month (each
     change, and the daily sweep) and the number may have been given back or rented to another
@@ -136,8 +145,11 @@ async def owner_of(complaint: CarrierComplaint) -> Owner | None:
             return Owner(tenant_id=UUID(str(row[0])), call_id=UUID(str(row[1])))
     async with dialled_number_session(complaint.from_e164) as session:
         tenant = await session.scalar(
-            text("SELECT tenant_id FROM phone_numbers WHERE e164 = :e AND released_at IS NULL"),
-            {"e": complaint.from_e164},
+            text(
+                "SELECT tenant_id FROM phone_numbers WHERE e164 = :e AND released_at IS NULL "
+                "AND created_at < :over"
+            ),
+            {"e": complaint.from_e164, "over": _call_day_over(complaint)},
         )
     return None if tenant is None else Owner(tenant_id=UUID(str(tenant)), call_id=None)
 
@@ -170,8 +182,8 @@ _UPSERT: Final = text(
 
 
 async def record_complaint(complaint: CarrierComplaint) -> Recorded | None:
-    """Keep the complaint and stop calls to the complainant. None when no business of ours
-    holds the number: the complainant is then suppressed for every business and the operator
+    """Keep the complaint and stop calls to the complainant. None when no business we can name
+    held the number that day: the complainant is then suppressed for every business and the operator
     is paged, since nobody else will answer it."""
     owner = await owner_of(complaint)
     if owner is None:
@@ -183,7 +195,7 @@ async def record_complaint(complaint: CarrierComplaint) -> Recorded | None:
             "CORE_LOGIC",
             "ucc_complaint_unowned",
             detail=f"complaint {complaint.reference_id} is about a number no business of ours "
-            "holds; the person is now on the platform-wide do-not-call list",
+            "held on the day of the call; the person is now on the platform-wide do-not-call list",
             episode=f"ucc_complaint_unowned:{complaint.reference_id}",
         )
         return None

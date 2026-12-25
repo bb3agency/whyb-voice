@@ -66,12 +66,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import ist_wall_clock, next_window_opening
 
 from apps.api.actions.schema import (
     CALLER_AGREED_ARG,
@@ -86,7 +87,12 @@ from apps.api.compliance.consent import (
     record_messaging_consent,
 )
 from apps.api.compliance.models import MESSAGING_PURPOSE
-from apps.api.compliance.service import check_dispatch
+from apps.api.compliance.service import (
+    BIG_RED_SWITCH_RULE,
+    CALLING_HOURS_RULE,
+    MAINTENANCE_DRAIN_RULE,
+    check_dispatch,
+)
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.ingest.service import normalize_phone
@@ -150,6 +156,9 @@ META_GRAPH_VERSION = "v25.0"
 META_GRAPH_VERSION_EXPIRES = date(2028, 7, 29)
 
 
+BLOCKED_PREFIX: Final = "whatsapp_blocked_"
+
+
 class WhatsAppBlockedError(ProblemError):
     """`check_dispatch` refused this recipient. The RULE, never the client-facing prose
     of the decision and never the number — the reason code is what the executor records
@@ -161,7 +170,7 @@ class WhatsAppBlockedError(ProblemError):
         self.reason = reason
         super().__init__(
             kind="business_rule",
-            code=f"whatsapp_blocked_{rule}",
+            code=f"{BLOCKED_PREFIX}{rule}",
             title="This number may not be contacted",
             detail="Sending a message to this number is blocked by a compliance rule.",
             remediation=(
@@ -260,6 +269,23 @@ async def _record_spoken(
         "whatsapp_spoken_consent_recorded",
         extra={"tenant_id": str(tenant_id), "status": consent, "action_id": str(spoken.action_id)},
     )
+
+
+#: How soon a message a halt or a maintenance drain refused is asked about again.
+HALTED_RETRY: Final = timedelta(minutes=30)
+
+
+def goes_later_at(refusal: str | None, now: datetime) -> datetime | None:
+    """When a message the gate refused may go, if waiting is all it needs: the next opening of
+    the platform's hours for one that fell due at night, half an hour on for a halt or a
+    maintenance drain. None for a refusal waiting does not lift (consent, do-not-call, credit,
+    the message itself). `refusal` is `WhatsAppBlockedError.code`."""
+    rule = (refusal or "").removeprefix(BLOCKED_PREFIX)
+    if rule == CALLING_HOURS_RULE:
+        return next_window_opening(ist_wall_clock(now)).astimezone(UTC)
+    if rule in (BIG_RED_SWITCH_RULE, MAINTENANCE_DRAIN_RULE):
+        return now + HALTED_RETRY
+    return None
 
 
 async def assert_recipient_may_be_messaged(

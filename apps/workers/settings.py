@@ -427,7 +427,9 @@ from apps.workers.push_alerts import send_push, sweep_phone_alerts
 from apps.workers.qa_sampling import draw_qa_samples
 from apps.workers.rate_card_notice import (
     fan_out_rate_card_notice,
+    fan_out_rate_card_withdrawal,
     notify_rate_card_change,
+    notify_rate_card_withdrawn,
 )
 from apps.workers.razorpay_jobs import (
     AUTO_RECHARGE_MINUTES,
@@ -848,6 +850,9 @@ FUNCTIONS: list[Any] = [
         # client list; the child sends one notice.
         fan_out_rate_card_notice,
         notify_rate_card_change,
+        # The same pair for a card withdrawn after its notices went out.
+        fan_out_rate_card_withdrawal,
+        notify_rate_card_withdrawn,
         # A key saved in the console, put in Bolna's account (D-1097).
         push_bolna_keys,
         # The call loop's secret, put in its Pipecat Cloud secret set and redeployed; published

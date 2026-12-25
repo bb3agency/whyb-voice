@@ -784,6 +784,12 @@ def test_a_turn_spoken_over_two_lines_stays_one_turn() -> None:
     assert lost == 1
 
 
+def test_a_call_is_read_without_the_characters_our_database_cannot_hold() -> None:
+    read = _read(transcript="user: Two\x00 plates \ud83d please.\n", summary="Wants\x00 food")
+    assert [t.text for t in read.transcript] == ["Two plates  please."]
+    assert read.engine_summary == "Wants food"
+
+
 def test_a_recording_is_asked_for_with_our_key_and_only_of_hosts_bolna_keeps_them_on() -> None:
     engine = over(BolnaDouble())
     source = engine.recording_source(_read())

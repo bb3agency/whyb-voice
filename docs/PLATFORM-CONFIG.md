@@ -599,8 +599,8 @@ All under the existing admin realm. Permission `platform:config` for §1's left 
 | Route | Permission | Notes |
 |---|---|---|
 | `GET /v1/ops/config` | `platform:config` | every key: current value, source (`env`/`db`/`default`), who set it, when |
-| `PUT /v1/ops/config/{key}` | `platform:config` | validated against the `Settings` model before it is stored; a value the app would reject is refused at the boundary, not at the next boot |
-| `DELETE /v1/ops/config/{key}` | `platform:config` | revert to code default |
+| `PUT /v1/ops/config/{key}` | `platform:config` | validated against the `Settings` model before it is stored; a value the app would reject is refused at the boundary, not at the next boot, and one that would leave the platform without something it needs to run (an engine whose key is not set) is refused with `config_value_stops_service` |
+| `DELETE /v1/ops/config/{key}` | `platform:config` | revert to code default; refused with `config_value_stops_service` where the default would leave the platform without something it needs |
 | `GET /v1/ops/secrets` | `platform:secrets` | key, `last_four`, version, who, when, `kek_version`. **No plaintext, ever, on any route.** |
 | `PUT /v1/ops/secrets/{key}` | `platform:secrets` | new version; step-up `X-Confirm-Action: set_secret:<key>` |
 | `DELETE /v1/ops/secrets/{key}` | `platform:secrets` | appends a REMOVAL version (the key then reads as not set); step-up `X-Confirm-Action: remove_secret:<key>`; refused (422 `secret_set_in_environment`) for a key the environment sets |

@@ -712,3 +712,33 @@ async def test_a_line_that_refused_the_change_is_owed_it_and_the_card_says_so(
         assert bool(owed) is refuse, name
         async with tenant_session(tenant_id) as session:
             await session.execute(text("DELETE FROM live_apply_runs"))
+
+
+@pytest.mark.parametrize("refuse", [True, False])
+async def test_a_first_publish_and_an_edit_a_line_refused_are_not_called_done(
+    monkeypatch: pytest.MonkeyPatch, refuse: bool
+) -> None:
+    """Switching an agent on, its AI model and its opening settings publish inside
+    `agents.lifecycle`, which says whether every line took it."""
+    tenant_id, agent_id = await _agent_with_line(monkeypatch, refuse=refuse)
+    user_id = (
+        await _one(tenant_id, "SELECT user_id FROM memberships WHERE role = 'owner' LIMIT 1")
+    )[0]
+    actor = write_tools.actor_for(_principal(tenant_id, user_id))
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE agents SET status = 'paused', llm_model = 'gemini-2.5-flash-lite' "
+                "WHERE id = :a"
+            ),
+            {"a": agent_id},
+        )
+    for name, args in (
+        ("agent_publish", {"agent_id": str(agent_id)}),
+        ("agent_settings_set", _settings(agent_id, ai_model="default")),
+        ("agent_edit_live", {"agent_id": str(agent_id), "language_primary": "hi-IN"}),
+    ):
+        card = await write_tools.plan_write(name, json.dumps(args), actor=actor)
+        done = await _confirm(tenant_id, user_id, card.token)
+        assert done.applied is True, name
+        assert ("trying that one again" in done.detail) is refuse, (name, done.detail)

@@ -34,8 +34,9 @@ the client's invoice is priced off MINUTES at their plan's rate and does not mov
 `billing/cost_unit.py`.
 
 WHICH CALLS IT LEAVES ALONE. A call priced at our own attested minute rate (every engine in use
-today) carries `engine_rate_key` and never met a vendor's divisor, whatever currency its row
-names; and a call this same restatement already corrected is not listed again.
+today) never met a vendor's divisor, whatever currency its row names, so
+`billing.cost_unit.mis_metered_calls` does not return it; and a call this same restatement
+already corrected is not listed again.
 
 WHICH TENANTS IT WALKS, AND WHY IT NEEDS NO ADMIN ROLE. `usage_events` rows with a
 `call_id` exist only for tenants that have published an agent — `publish_agent` writes
@@ -85,12 +86,7 @@ async def _tenants() -> list[UUID]:
 async def _still_to_restate(
     session: AsyncSession, candidates: list[MisMeteredCall], *, ref: str
 ) -> list[MisMeteredCall]:
-    """The candidates a vendor's divisor really priced and nobody has restated yet.
-
-    A call priced at our own attested minute rate also says `source_currency` INR and never
-    met a divisor: it carries `engine_rate_key` (`billing/engine_minutes`). Restating one
-    would multiply a right figure, on a ledger no edit can reach.
-    """
+    """The candidates nobody has restated yet."""
     if not candidates:
         return []
     done = set(
@@ -98,8 +94,7 @@ async def _still_to_restate(
             await session.execute(
                 text(
                     "SELECT DISTINCT call_id FROM usage_events WHERE call_id = ANY(:calls) "
-                    "AND (meta ->> 'engine_rate_key' IS NOT NULL "
-                    "OR meta ->> 'correction_ref' = :ref)"
+                    "AND meta ->> 'correction_ref' = :ref"
                 ),
                 {"calls": [call.call_id for call in candidates], "ref": ref},
             )

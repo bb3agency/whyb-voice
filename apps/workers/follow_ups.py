@@ -79,6 +79,7 @@ async def _tenant_tick(tenant_id: UUID, *, has_due: bool, has_dates: bool, slow:
             return 0
         if slow:
             await runner.end_overdue(session)
+            await runner.wake_for_changed_dates(session)
             to_drive.extend(await runner.settle_orphans(session, limit=RUNS_PER_TENANT))
         if has_dates:
             await runner.start_for_dates(session, tenant_id=tenant_id, now=now)

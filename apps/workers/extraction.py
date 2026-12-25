@@ -156,6 +156,7 @@ from apps.api.core.alerting import record_extraction_failure
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.core.storable import storable
 from apps.api.crm.outcomes import hint_of
 from apps.workers import chat
 from apps.workers.caller_evidence import unheard_numbers
@@ -373,23 +374,11 @@ def _balanced_end(text: str, start: int) -> int | None:
 #: neither, in text or in jsonb, so one of them in a summary would fail the write of the whole
 #: call, on every try.
 _UNSTORABLE_ESCAPE: Final = re.compile(r"\\u(?:0000|[dD][89a-fA-F])")
-_UNSTORABLE: Final = re.compile("[\x00\ud800-\udfff]")
-
-
-def _storable(value: Any) -> Any:
-    """`value` without the characters `_UNSTORABLE_ESCAPE` describes. A whole surrogate pair
-    is one ordinary character by the time JSON is parsed, so an emoji is kept."""
-    if isinstance(value, str):
-        return _UNSTORABLE.sub("", value)
-    if isinstance(value, list):
-        return [_storable(item) for item in value]
-    if isinstance(value, dict):
-        return {_UNSTORABLE.sub("", key): _storable(item) for key, item in value.items()}
-    return value
 
 
 def _object_or_empty(candidate: str) -> dict[str, Any]:
-    """`candidate` as an object we can store, or empty. `NaN` and `Infinity`, which Python
+    """`candidate` as an object we can store, or empty. A whole surrogate pair is one ordinary
+    character by the time JSON is parsed, so an emoji is kept. `NaN` and `Infinity`, which Python
     reads and jsonb refuses, become null."""
     try:
         parsed = json.loads(candidate, parse_constant=lambda _constant: None)
@@ -397,7 +386,7 @@ def _object_or_empty(candidate: str) -> dict[str, Any]:
         return {}
     if not isinstance(parsed, dict):
         return {}
-    clean = _storable(parsed) if _UNSTORABLE_ESCAPE.search(candidate) else parsed
+    clean = storable(parsed) if _UNSTORABLE_ESCAPE.search(candidate) else parsed
     return cast(dict[str, Any], clean)
 
 

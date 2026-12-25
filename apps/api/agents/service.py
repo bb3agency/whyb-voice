@@ -3684,13 +3684,7 @@ async def publish_agent(
         await _record_rate_key(
             engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
         )
-        await _ensure_in_call_actions(
-            engine,
-            session,
-            agent_id=agent_id,
-            ref=ref,
-            reclaim=False,
-        )
+        await _ensure_in_call_actions(engine, session, agent_id=agent_id, ref=ref, reclaim=False)
         # THE INBOUND HALF OF PUBLISHING (D-420). Publishing is "make the engine hold what our
         # database says", and until now that covered the agent and stopped short of the one
         # fact that decides whether a client's number rings anything at all. It runs AFTER the
@@ -4086,46 +4080,47 @@ async def publish_variant(
                 "Nothing was recorded as live for this experiment arm. Try publishing again."
             ),
         )
-    await session.execute(
-        text(
-            "UPDATE prompt_experiment_variants SET engine_agent_ref = :ref, updated_at = now() "
-            "WHERE id = :vid"
-        ),
-        {"ref": ref, "vid": variant_id},
-    )
-    await session.execute(
-        text(
-            "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
-            "active, created_at, updated_at) VALUES (:engine, :ref, :tid, :aid, true, now(), "
-            "now()) ON CONFLICT (engine, engine_agent_ref) DO UPDATE SET "
-            "tenant_id = EXCLUDED.tenant_id, agent_id = EXCLUDED.agent_id, active = true, "
-            "left_at = NULL, updated_at = now()"
-        ),
-        {"engine": engine.name, "ref": ref, "tid": tenant_id, "aid": agent_id},
-    )
-    await _record_published(session, engine, ref=ref, config=composed)
-    if moved_from is not None:
-        from apps.api.reliability.service import enqueue_outbox
-
-        await enqueue_outbox(
-            session,
-            job=RETIRE_MOVED_AGENT_JOB,
-            payload={
-                "tenant_id": str(tenant_id),
-                "agent_id": str(agent_id),
-                "old_ref": moved_from,
-            },
+    try:
+        await session.execute(
+            text(
+                "UPDATE prompt_experiment_variants SET engine_agent_ref = :ref, updated_at = now() "
+                "WHERE id = :vid"
+            ),
+            {"ref": ref, "vid": variant_id},
         )
-    await _record_rate_key(
-        engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
-    )
-    await _ensure_in_call_actions(
-        engine,
-        session,
-        agent_id=agent_id,
-        ref=ref,
-        reclaim=not existing_ref,
-    )
+        await session.execute(
+            text(
+                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
+                "active, created_at, updated_at) VALUES (:engine, :ref, :tid, :aid, true, now(), "
+                "now()) ON CONFLICT (engine, engine_agent_ref) DO UPDATE SET "
+                "tenant_id = EXCLUDED.tenant_id, agent_id = EXCLUDED.agent_id, active = true, "
+                "left_at = NULL, updated_at = now()"
+            ),
+            {"engine": engine.name, "ref": ref, "tid": tenant_id, "aid": agent_id},
+        )
+        await _record_published(session, engine, ref=ref, config=composed)
+        if moved_from is not None:
+            from apps.api.reliability.service import enqueue_outbox
+
+            await enqueue_outbox(
+                session,
+                job=RETIRE_MOVED_AGENT_JOB,
+                payload={
+                    "tenant_id": str(tenant_id),
+                    "agent_id": str(agent_id),
+                    "old_ref": moved_from,
+                },
+            )
+        await _record_rate_key(
+            engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
+        )
+        await _ensure_in_call_actions(engine, session, agent_id=agent_id, ref=ref, reclaim=False)
+    except Exception as exc:
+        # Nothing here will ever name an agent whose record did not commit.
+        if not existing_ref:
+            reason = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
+            await _reclaim_orphan(engine, agent_id, ref, reason)
+        raise
     log.info(
         "agent_variant_published",
         extra={"agent_id": str(agent_id), "variant_id": str(variant_id), "label": label},
@@ -4464,47 +4459,52 @@ async def publish_line(
             detail=verdict.detail,
             remediation="Callers still hear what they heard before. Try putting it live again.",
         )
-    await session.execute(
-        text(
-            "UPDATE inbound_lines SET engine_agent_ref = :ref, "
-            # A test holder's stamp is what the hourly sweep ages it by.
-            + ("engine_agent_at = now(), " if test else "published_at = now(), ")
-            + "updated_at = now() WHERE id = :lid"
-        ),
-        {"ref": ref, "lid": line_id},
-    )
-    await session.execute(
-        text(
-            "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
-            "inbound_line_id, active, created_at, updated_at) VALUES (:engine, :ref, :tid, :aid, "
-            ":lid, true, now(), now()) ON CONFLICT (engine, engine_agent_ref) DO UPDATE SET "
-            "tenant_id = EXCLUDED.tenant_id, agent_id = EXCLUDED.agent_id, "
-            "inbound_line_id = EXCLUDED.inbound_line_id, active = true, left_at = NULL, "
-            "updated_at = now()"
-        ),
-        {"engine": engine.name, "ref": ref, "tid": tenant_id, "aid": agent_id, "lid": line_id},
-    )
-    await _record_published(session, engine, ref=ref, config=composed)
-    if left is not None:
-        await leave_engine_agent(
-            session,
-            tenant_id=tenant_id,
-            agent_id=agent_id,
-            ref=left,
-            line_id=line_id,
+    try:
+        await session.execute(
+            text(
+                "UPDATE inbound_lines SET engine_agent_ref = :ref, "
+                # A test holder's stamp is what the hourly sweep ages it by.
+                + ("engine_agent_at = now(), " if test else "published_at = now(), ")
+                + "updated_at = now() WHERE id = :lid"
+            ),
+            {"ref": ref, "lid": line_id},
         )
-    await _record_rate_key(
-        engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
-    )
-    await _ensure_in_call_actions(
-        engine, session, agent_id=agent_id, ref=ref, reclaim=not existing_ref
-    )
-    if not test:
-        await _hold_line_if_silenced(
-            session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=ref
+        await session.execute(
+            text(
+                "INSERT INTO engine_agent_routes (engine, engine_agent_ref, tenant_id, agent_id, "
+                "inbound_line_id, active, created_at, updated_at) VALUES (:engine, :ref, :tid, "
+                ":aid, :lid, true, now(), now()) ON CONFLICT (engine, engine_agent_ref) "
+                "DO UPDATE SET tenant_id = EXCLUDED.tenant_id, agent_id = EXCLUDED.agent_id, "
+                "inbound_line_id = EXCLUDED.inbound_line_id, active = true, left_at = NULL, "
+                "updated_at = now()"
+            ),
+            {"engine": engine.name, "ref": ref, "tid": tenant_id, "aid": agent_id, "lid": line_id},
         )
-        await owe_left_refresh(session, tenant_id=tenant_id, agent_id=agent_id, line_id=line_id)
-        await queue_line_placed_opening(session, tenant_id=tenant_id, line_id=line_id)
+        await _record_published(session, engine, ref=ref, config=composed)
+        if left is not None:
+            await leave_engine_agent(
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                ref=left,
+                line_id=line_id,
+            )
+        await _record_rate_key(
+            engine, session, ref=ref, rate_key=rate_key, own_model=config.engine_own_model
+        )
+        await _ensure_in_call_actions(engine, session, agent_id=agent_id, ref=ref, reclaim=False)
+        if not test:
+            await _hold_line_if_silenced(
+                session, engine, tenant_id=tenant_id, agent_id=agent_id, ref=ref
+            )
+            await owe_left_refresh(session, tenant_id=tenant_id, agent_id=agent_id, line_id=line_id)
+            await queue_line_placed_opening(session, tenant_id=tenant_id, line_id=line_id)
+    except Exception as exc:
+        # Nothing here will ever name an agent whose record did not commit.
+        if not existing_ref:
+            reason = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
+            await _reclaim_orphan(engine, agent_id, ref, reason)
+        raise
     log.info("inbound_line_published", extra={"agent_id": str(agent_id), "line_id": str(line_id)})
     return ref
 

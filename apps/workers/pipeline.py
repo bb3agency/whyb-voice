@@ -284,6 +284,7 @@ from apps.workers.storage import (
     StorageUnavailableError,
     archive_payload,
     copy_recording,
+    delete_objects,
     payload_key,
 )
 
@@ -1461,7 +1462,31 @@ async def _archive_engine_document(
         execution_id=execution_id,
         document=snapshot.raw_document,
     )
-    return "archived" if stored is not None else "put_refused"
+    if stored is None:
+        return "put_refused"
+    return "archived" if await _still_wanted(tenant_id, call_id, key) else "erased_meanwhile"
+
+
+async def _still_wanted(tenant_id: UUID, call_id: UUID, key: str) -> bool:
+    """False when the call was emptied between the reference and the PUT, and the file is gone
+    again. An erasure clears the reference and lists the call's files once: a file that lands
+    after that has nothing pointing at it, so no later erasure or sweep would look for it."""
+    async with tenant_session(tenant_id) as session:
+        held = await session.scalar(
+            text("SELECT engine_payload_ref FROM calls WHERE id = :id FOR NO KEY UPDATE"),
+            {"id": call_id},
+        )
+        if held is not None:
+            return True
+        try:
+            await delete_objects([key])
+        except StorageUnavailableError as exc:
+            log.warning("engine_document_of_the_erased_kept", extra={"error": type(exc).__name__})
+            await session.execute(
+                text("UPDATE calls SET engine_payload_ref = :key WHERE id = :id"),
+                {"key": key, "id": call_id},
+            )
+    return False
 
 
 async def _recording_copy_stage(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) -> str:

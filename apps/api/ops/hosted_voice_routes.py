@@ -220,7 +220,7 @@ class VoiceUsageOut(Strict):
     live: int
     #: Published and not taking calls (D-838): its test calls speak the voice.
     ready: int
-    #: Drafts, agents paused before they were published, archived agents.
+    #: Drafts, and agents paused before they were published. Deleted agents do not count.
     not_published: int
     total: int
 
