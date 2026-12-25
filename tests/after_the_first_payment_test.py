@@ -334,6 +334,24 @@ async def test_money_that_lands_on_a_closed_account_is_reported(
     assert "Reply to this email if you want it returned." in body
 
 
+async def test_a_payment_found_after_the_account_closed_is_not_called_credit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The daily check found it a day later, and the account had closed: nobody can use it, or open
+    the billing page the email led to."""
+    tenant_id = await _tenant()
+    await _paid(tenant_id, "2000")
+    async with tenant_session(tenant_id) as session:
+        await close_account(session, tenant_id=tenant_id, reason="leaving", closed_by=None)
+        await auto_recharge.owe_payment_received_notice(
+            session, tenant_id=tenant_id, amount_inr=Decimal("2000")
+        )
+    body = await _read(monkeypatch, tenant_id, "payment_received")
+    assert "has arrived, but your account is closed" in body
+    assert "calling credit" not in body and "/billing" not in body
+    assert "Reply to this email if you want it returned." in body
+
+
 # --- money the client was waiting for ------------------------------------------------------
 
 

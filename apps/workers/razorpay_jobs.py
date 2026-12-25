@@ -451,7 +451,8 @@ def compose(
     payments do not reach the smallest top-up together yet, so the account is not open."""
     known = display_inr(amount_inr) if amount_inr else None
     amount = known or "the recharge amount"
-    cta, path = "Open billing", "/billing"
+    cta: str | None = "Open billing"
+    path = "/billing"
     if kind == "recharge_started":
         subject = f"Topping up your balance: {known}" if known else "Topping up your balance"
         heading = "Top-up in progress"
@@ -493,12 +494,16 @@ def compose(
                 "Next: verify your business, get your phone number and switch your agent on."
             )
             cta, path = "See what is next", "/go-live"
-        if closed and kind == "recharge_captured":
+        if closed:
+            # Nobody can sign in to spend it, or to open a page of the console.
             lines = [
                 f"An automatic top-up of {amount} that had started before your account was closed "
-                "has gone through.",
+                "has gone through."
+                if kind == "recharge_captured"
+                else f"Your payment of {amount} has arrived, but your account is closed.",
                 "Reply to this email if you want it returned.",
             ]
+            cta = None
     elif kind == "recharge_failed":
         subject = "Your automatic top-up didn't go through"
         heading = "Top-up failed"
@@ -549,7 +554,7 @@ def compose(
         if known
         else [],
         cta=cta,
-        url=f"{CONSOLE_BASE}/c/{slug}{path}",
+        url=f"{CONSOLE_BASE}/c/{slug}{path}" if cta is not None else None,
         reason=billing_reason(business),
     )
 
