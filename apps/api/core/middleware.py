@@ -754,11 +754,9 @@ class RateLimitMiddleware:
 
         WHAT THIS DOES NOT CLAIM. It is not a defence against a distributed attacker — N
         addresses buy N budgets here exactly as they do at nginx, and per-address limiting
-        is the edge's job (module docstring). What it removes is the ASYMMETRY, and the
-        asymmetry mattered because the escape could be aimed at the most expensive
-        pre-authentication work in the process: `core.auth._signing_key_for` refetches the
-        whole JWKS for an unrecognised `kid`, and PyJWT caches failures nowhere, so one
-        crafted token per request is one outbound fetch per request.
+        is the edge's job (module docstring). What it removes is the ASYMMETRY: without it a
+        made-up credential per request is a fresh bucket per request, and each one costs a
+        database read to refuse.
         """
         # Imported here rather than at module scope, for `CookieCsrfMiddleware`'s reason
         # below: `core.bootstrap` imports this module while assembling the app, and

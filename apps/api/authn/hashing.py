@@ -402,11 +402,10 @@ async def hash_password(password: str, *, ring: KekRing | None = None) -> str:
     Argon2id at these parameters is ~20-30ms of CPU and 19 MiB of allocation on the
     target hardware. Run inline in an `async def`, that is 20-30ms during which this
     process serves nothing — not the other sign-ins, not `/healthz`, not the engine
-    webhook. `asyncio.to_thread` is the same remedy `core/auth.py::_signing_key_for`
-    applies to PyJWT's blocking JWKS fetch, and for the same reason: the cost is real,
-    unavoidable and belongs on a worker thread. It is deliberately NOT a process pool —
-    the GIL is released by the C implementation for the duration of the hash, so a thread
-    is enough, and a pool would add a fork boundary to the sign-in path.
+    webhook. The cost is real and unavoidable, so it belongs on a worker thread. It is
+    deliberately NOT a process pool — the GIL is released by the C implementation for the
+    duration of the hash, so a thread is enough, and a pool would add a fork boundary to
+    the sign-in path.
     """
     return await asyncio.to_thread(hash_password_blocking, password, ring=ring)
 

@@ -465,6 +465,28 @@ async def test_an_unproved_account_created_in_the_race_window_is_reclaimed_too(
     assert (await verify_session(token=squatter.token, realm="client")).session is None
 
 
+async def test_the_same_google_account_finishing_twice_at_once_signs_in_both_times(
+    monkeypatch: pytest.MonkeyPatch, planted: list[str]
+) -> None:
+    """Two first sign-ins of one person overlap: the second looked for the link before the
+    first saved it. It is the same Google account, so it is not told it uses another."""
+    email, sub = _address("twice"), f"g-{uuid.uuid4().hex}"
+    planted.append(email)
+    first, _ = await _sign_in(monkeypatch, email=email, sub=sub)
+
+    real_identity = google._identity_subject
+    looks = 0
+
+    async def looked_too_early(provider_subject: str) -> Any:
+        nonlocal looks
+        looks += 1
+        return None if looks == 1 else await real_identity(provider_subject)
+
+    monkeypatch.setattr(google, "_identity_subject", looked_too_early)
+    second, _ = await _sign_in(monkeypatch, email=email, sub=sub)
+    assert second.subject_id == first.subject_id
+
+
 async def test_an_address_google_does_not_host_neither_links_nor_creates(
     monkeypatch: pytest.MonkeyPatch, planted: list[str]
 ) -> None:

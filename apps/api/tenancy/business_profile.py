@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from pydantic import AfterValidator, BaseModel, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import verticals
@@ -114,7 +114,8 @@ class BusinessContactIn(_Strict):
     (and its place in every agent's handover list); omit it to add a new one."""
 
     id: UUID | None = None
-    label: str = Field(min_length=1, max_length=120)
+    #: Trimmed before it is measured: the table refuses a label of spaces.
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
     phone_e164: Annotated[
         str, Field(pattern=r"^\+[1-9][0-9]{7,18}$"), AfterValidator(india_handoff_number)
     ]

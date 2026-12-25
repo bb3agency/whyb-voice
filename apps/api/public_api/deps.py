@@ -3,24 +3,27 @@ and the daily call budget (D-1047)."""
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Final
 from uuid import UUID
 
 from fastapi import Depends, Request
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.calling_window import IST
 
 from apps.api.billing.trials import read_trial
 from apps.api.core.auth import ApiKeyCall, current_api_key
-from apps.api.core.context import note_request_fact
+from apps.api.core.context import Principal, note_request_fact
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.ratelimit import Decision
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.crm.lead_dial import CALL_ROUTE
 from apps.api.db.session import tenant_session
+from apps.api.reliability.service import scope_key
 
 log = get_logger(__name__)
 
@@ -107,11 +110,54 @@ async def calls_placed_today(tenant_id: UUID, *, now: datetime | None = None) ->
     return int(value or 0)
 
 
+async def attempt_on_record(
+    session: AsyncSession,
+    *,
+    principal: Principal,
+    idempotency_key: str,
+    follow_up_of: UUID | None,
+) -> bool:
+    """Whether this attempt was already made, so sending it again dials nobody.
+
+    A follow-up is kept once per call it follows rather than under the caller's key
+    (`lead_dial.place_call_back`), so one that rang is the record. A `processing` or `failed`
+    record does not count: either may still be taken up again and dial."""
+    if follow_up_of is not None:
+        found = await session.execute(
+            text(
+                "SELECT 1 FROM calls WHERE callback_of_call_id = :cid "
+                "AND not_placed_reason IS NULL LIMIT 1"
+            ),
+            {"cid": follow_up_of},
+        )
+    else:
+        found = await session.execute(
+            text(
+                "SELECT 1 FROM idempotency_records WHERE scope_key = :scope AND route = :route "
+                "AND method = 'POST' AND idempotency_key = :key "
+                "AND status IN ('completed', 'in_doubt')"
+            ),
+            {
+                "scope": scope_key(tenant_id=principal.tenant_id, user_id=principal.user_id),
+                "route": CALL_ROUTE,
+                "key": idempotency_key,
+            },
+        )
+    return found.first() is not None
+
+
 async def spend_daily_call(
-    request: Request, session: AsyncSession, tenant_id: UUID, *, now: datetime | None = None
-) -> str:
+    request: Request,
+    session: AsyncSession,
+    tenant_id: UUID,
+    *,
+    on_record: Callable[[], Awaitable[bool]],
+    now: datetime | None = None,
+) -> str | None:
     """Count one API-placed call against today's budget, or refuse it. Returns the bucket
-    key so a call the gate refused can be given back (`refund_daily_call`).
+    key so a call the gate refused can be given back (`refund_daily_call`), or None when the
+    budget is used up and `on_record` says this attempt was already made: that one is
+    answered from its record, because refusing it would say a call that rang was not placed.
 
     Fails CLOSED: a dial is the costly act, and a counter we cannot read is no bound."""
     at = now or datetime.now(UTC)
@@ -147,6 +193,8 @@ async def spend_daily_call(
     note_request_fact(DAILY_DECISION, decision)
     if not decision.allowed:
         await refund_daily_call(key)
+        if await on_record():
+            return None
         raise ProblemError(
             kind="transient",
             code="api_daily_call_budget",
@@ -171,6 +219,7 @@ __all__ = [
     "DAILY_POLICY",
     "KeyCall",
     "KeyDb",
+    "attempt_on_record",
     "bound_agents",
     "calls_placed_today",
     "daily_budget",

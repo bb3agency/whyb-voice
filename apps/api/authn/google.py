@@ -400,6 +400,9 @@ async def _link(subject_id: Any, provider_subject: str, at: datetime) -> None:
                 },
             )
         ).first()
+    # The same person finishing two first sign-ins at once: the other one wrote this very link.
+    if inserted is None and await _identity_subject(provider_subject) == subject_id:
+        return
     if inserted is None:
         log.warning("google_sign_in_link_conflict", extra={"user_id": str(subject_id)})
         raise _refused(

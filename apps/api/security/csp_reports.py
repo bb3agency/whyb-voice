@@ -64,7 +64,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 #: What a realm segment may look like before it is allowed into a log line or an alarm
 #: body. The consoles' own first segments are `c`, `admin`, `auth`, `legal`, `signup` and
@@ -73,6 +73,12 @@ from urllib.parse import urlsplit
 #: rewritten rather than filtered: `document_realm` explains what reaches an operator.
 #: Bounded to 64 so the answer stays legible even though `_clip` already caps the input.
 _SAFE_SEGMENT = re.compile(r"[A-Za-z0-9._~-]{1,64}")
+
+#: A host and port as a browser serialises them. Anything else (a `user:password@` part, a
+#: sentence) was not put there by a browser and is not forwarded to an operator.
+_SAFE_HOST = re.compile(r"[A-Za-z0-9._:\[\]-]{1,120}")
+
+_LINE_DIGITS = re.compile(r"[0-9]{1,8}")
 
 #: The CSP source keywords that appear in `blocked-uri` instead of a URL. Kept verbatim
 #: because they are our vocabulary — `inline` is the single most useful value this
@@ -152,17 +158,24 @@ def _int_or_none(value: object) -> int | None:
         return None
     if isinstance(value, int):
         return value if 0 <= value <= 10_000_000 else None
-    if isinstance(value, str) and value.isdigit():
+    # `isdigit` alone admits "²" and a 5,000-digit string, and `int` raises on both.
+    if isinstance(value, str) and _LINE_DIGITS.fullmatch(value):
         return _int_or_none(int(value))
     return None
 
 
+def _split(raw: str) -> SplitResult | None:
+    """`urlsplit`, or None for text it raises on ("http://[", an NFKC-unsafe host)."""
+    try:
+        return urlsplit(raw)
+    except ValueError:
+        return None
+
+
 def scheme_of(raw: str | None) -> str | None:
     """The scheme of a report-supplied URL, lowercased, or None."""
-    if raw is None:
-        return None
-    scheme = urlsplit(raw).scheme.lower()
-    return scheme or None
+    parts = _split(raw) if raw is not None else None
+    return (parts.scheme.lower() or None) if parts is not None else None
 
 
 def origin_only(raw: object) -> str | None:
@@ -176,13 +189,15 @@ def origin_only(raw: object) -> str | None:
         return None
     if text.lower() in BLOCKED_URI_KEYWORDS:
         return text.lower()
-    parts = urlsplit(text)
-    if not parts.scheme:
+    parts = _split(text)
+    if parts is None or not parts.scheme:
         return None
     # An opaque scheme (`data:`, `chrome-extension:` with no netloc) has no origin worth
     # printing and its body is the payload. The scheme alone is the whole safe answer.
     if not parts.netloc:
         return parts.scheme.lower()
+    if not _SAFE_HOST.fullmatch(parts.netloc):
+        return None
     return f"{parts.scheme.lower()}://{parts.netloc}"[:MAX_FIELD_CHARS]
 
 
@@ -221,8 +236,8 @@ def document_realm(raw: object) -> str | None:
     text = _clip(raw)
     if text is None:
         return None
-    parts = urlsplit(text)
-    if not parts.scheme or not parts.netloc:
+    parts = _split(text)
+    if parts is None or not parts.scheme or not parts.netloc:
         return None
     segments = parts.path.split("/")
     # `path` is "" or starts with "/", so index 0 is the empty string before the leading
@@ -231,6 +246,12 @@ def document_realm(raw: object) -> str | None:
     first = segments[1] if len(segments) > 1 else ""
     origin = f"{parts.scheme.lower()}://{parts.netloc}"
     return f"{origin}/{first}" if _SAFE_SEGMENT.fullmatch(first) else origin
+
+
+def _disposition(value: object) -> str | None:
+    """`enforce` or `report`, the only two CSP3 defines. The alarm quotes this field, so any
+    other text from an unauthenticated sender is dropped."""
+    return value if isinstance(value, str) and value in ("enforce", "report") else None
 
 
 def _from_report_uri_body(body: dict[str, Any]) -> CspViolation | None:
@@ -247,7 +268,7 @@ def _from_report_uri_body(body: dict[str, Any]) -> CspViolation | None:
         document_realm=document_realm(body.get("document-uri")),
         source_origin=origin_only(body.get("source-file")),
         line_number=_int_or_none(body.get("line-number")),
-        disposition=_clip(body.get("disposition")),
+        disposition=_disposition(body.get("disposition")),
     )
 
 
@@ -262,7 +283,7 @@ def _from_reporting_api_body(body: dict[str, Any]) -> CspViolation | None:
         document_realm=document_realm(body.get("documentURL")),
         source_origin=origin_only(body.get("sourceFile")),
         line_number=_int_or_none(body.get("lineNumber")),
-        disposition=_clip(body.get("disposition")),
+        disposition=_disposition(body.get("disposition")),
     )
 
 

@@ -17,7 +17,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
-from pydantic import Field
+from pydantic import Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.api_keys import service
@@ -43,7 +43,11 @@ CREATE_ACTION = "create_api_key"
 
 
 class CreateApiKeyIn(Strict):
-    name: str = Field(min_length=1, max_length=NAME_MAX)
+    #: Trimmed before it is measured, so a name of spaces is refused here and not by the
+    #: table's own check after the confirmation code is spent.
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX)
+    ]
     scopes: list[str] = Field(min_length=1, max_length=len(service.GRANTABLE_SCOPES))
     agent_ids: list[UUID] | None = Field(default=None, max_length=MAX_AGENTS)
     ip_cidrs: list[str] | None = Field(default=None, max_length=MAX_CIDRS)

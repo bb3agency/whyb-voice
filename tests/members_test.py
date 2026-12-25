@@ -597,3 +597,65 @@ async def test_an_owner_who_loses_access_cannot_return_by_an_invitation_they_sen
         token=kept, password="three-unrelated-lanterns", name=None, ip=None
     )
     assert joined.role == "owner"
+
+
+@pytest.mark.parametrize("act", ["demote", "remove"])
+async def test_an_owner_who_was_just_removed_cannot_finish_a_change_to_the_team(act: str) -> None:
+    """Their request was let in before the removal; the change itself looks again."""
+    tenant_id, _slug, _token = await _make_tenant("owner")
+    remaining = await _owner_user_id(tenant_id)
+    leaving, _ = await _colleague(tenant_id, role="owner")
+    target, _ = await _colleague(tenant_id, role="owner")
+    async with tenant_session(tenant_id) as session:
+        await members_service.remove_member(
+            session, actor_user_id=remaining, target_user_id=leaving
+        )
+
+    with pytest.raises(ProblemError) as refused:
+        async with tenant_session(tenant_id) as session:
+            if act == "remove":
+                await members_service.remove_member(
+                    session, actor_user_id=leaving, target_user_id=target
+                )
+            else:
+                await members_service.change_member_role(
+                    session,
+                    actor_user_id=leaving,
+                    actor_role="owner",
+                    target_user_id=target,
+                    new_role="staff",
+                    expected_role="owner",
+                )
+    assert refused.value.code == "forbidden"
+    assert await _role_of(tenant_id, target) == "owner"
+
+
+async def test_an_invitation_sent_while_its_sender_is_being_removed_is_not_left_behind() -> None:
+    """Withdrawing their invitations cannot see one that has not been saved yet, so the two
+    have to take turns."""
+    tenant_id, _slug, _token = await _make_tenant("owner")
+    remaining = await _owner_user_id(tenant_id)
+    leaving, _ = await _colleague(tenant_id, role="owner")
+
+    async def invite() -> None:
+        async with tenant_session(tenant_id) as session:
+            await members_service.create_team_invitation(
+                session,
+                tenant_id=tenant_id,
+                actor_user_id=leaving,
+                actor_role="owner",
+                email=f"{uuid.uuid4().hex}@example.com",
+                role="owner",
+            )
+
+    async with tenant_session(tenant_id) as removing:
+        await members_service.remove_member(
+            removing, actor_user_id=remaining, target_user_id=leaving
+        )
+        sending = asyncio.create_task(invite())
+        await asyncio.wait({sending}, timeout=0.5)
+    outcome = (await asyncio.gather(sending, return_exceptions=True))[0]
+    async with tenant_session(tenant_id) as session:
+        left = (await session.execute(text("SELECT count(*) FROM invitations"))).scalar_one()
+    assert left == 0
+    assert isinstance(outcome, ProblemError) and outcome.code == "forbidden"
