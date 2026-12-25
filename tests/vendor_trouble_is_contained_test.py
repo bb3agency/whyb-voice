@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import socket
 import threading
 import time
@@ -14,6 +15,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.engine import vendor_http
 from apps.api.integrations import egress_guard
 from apps.workers import storage
+from botocore.exceptions import ClientError, EndpointConnectionError
 
 
 async def _others_go_on(started: threading.Semaphore, blocked: list[asyncio.Task[Any]]) -> float:
@@ -85,3 +87,34 @@ async def test_an_answer_that_never_ends_is_no_answer(monkeypatch: pytest.Monkey
             await asyncio.wait_for(asked, timeout=5)
     assert raised.value.code == vendor_http.ENGINE_UNREACHABLE_CODE
     assert not vendor_http.request_never_sent(raised.value), "it may have been done"
+
+
+async def test_a_file_store_that_keeps_failing_is_said_once_and_so_is_its_recovery(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every caller had its own words for it, and nobody was told that the store itself is down."""
+    said: list[str] = []
+    monkeypatch.setattr(storage, "alert", lambda _stage, code, **_kw: said.append(code))
+    monkeypatch.setattr(storage, "resolve_alert", lambda _stage, code: said.append(f"-{code}"))
+    monkeypatch.setattr(storage, "_store_failures", 0)
+
+    def missing() -> None:
+        raise ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject")
+
+    def down() -> None:
+        raise EndpointConnectionError(endpoint_url="https://store.example")
+
+    async def call(work: Any) -> None:
+        with contextlib.suppress(ClientError, EndpointConnectionError):
+            await storage._in_thread(work, deadline_s=5)
+
+    for _ in range(storage.STORE_ALARM_AFTER + 1):
+        await call(missing)
+    await call(down)
+    await call(down)
+    assert said == []
+    await call(down)
+    assert said == ["object_store_failing"]
+    await call(lambda: None)
+    await call(lambda: None)
+    assert said == ["object_store_failing", "-object_store_failing"]

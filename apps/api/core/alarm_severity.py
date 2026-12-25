@@ -452,6 +452,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Calls still without a reading after every automatic re-read (D-841): the call and
     # its lead stand, only the reading is missing, so the console.
     "extraction_reread_exhausted": "attention",
+    # Each caller tries again by itself; what it needs is somebody at the store or its key.
+    "object_store_failing": "attention",
     # A dial the vendor accepted whose own row could not be stamped or linked (D-841): the
     # call is ringing and was not dialled again, the row is reaped like any unconfirmed one.
     "dial_bookkeeping_failed": "attention",
