@@ -6,7 +6,7 @@ change by themselves. You do the layout. See every piece at `/look-kit` (develop
 `reference.png`.
 
 ## What must never change
-- **Campaigns**: `/c/*/campaigns/**` and admin's Campaigns tab. `LEFT_ALONE` keeps them out whatever you list. Do not edit a
+- **Campaigns** (lifted by D-1199, 26 Dec 2026: they wear the look since; the rest of this point is how it stood before): `/c/*/campaigns/**` and admin's Campaigns tab. `LEFT_ALONE` keeps them out whatever you list. Do not edit a
   file under a `campaigns/` folder. A shared file they also draw (the list is in your lane's map): tokens,
   `data-*` hooks, or a `useLook()` branch whose old arm stays exactly as it was.
 - Every feature, control, filter, column, figure, notice, state, deep link, keyboard shortcut, `aria-` label and

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { CalendarClock, CircleAlert, Repeat } from "lucide-react";
 
+import { Panel } from "@/components/console/panel";
 import { ActionButton, type ActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD_HINT, Skeleton, formatIST } from "@/components/ui";
@@ -185,7 +186,7 @@ function ArmedCard({
   className: string;
 }) {
   return (
-    <section className={`flex flex-col gap-4 pt-3 sm:flex-row sm:items-start sm:justify-between ${className}`}>
+    <Panel as="section" className={`flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between ${className}`}>
       <div className="min-w-0 space-y-1.5">
         <h2 className="flex items-center gap-2 text-heading text-ink">
           <span className="text-brand-strong">{icon}</span>
@@ -194,7 +195,7 @@ function ArmedCard({
         {children}
       </div>
       {action ? <div className="shrink-0 space-y-1.5 sm:max-w-[16rem] sm:text-right">{action}</div> : null}
-    </section>
+    </Panel>
   );
 }
 

@@ -246,7 +246,7 @@ describe("a campaign whose progress could not be read", () => {
 
   it("shows a skeleton rather than a zero while the request is in flight", async () => {
     const { container } = await renderClientPage(campaignPage(), detail(stillLoading()));
-    expect(container.querySelector(".animate-pulse")).not.toBeNull();
+    expect(container.querySelector("[data-loading-shape]")).not.toBeNull();
     expect(container.textContent).not.toContain("0 people");
   });
 });

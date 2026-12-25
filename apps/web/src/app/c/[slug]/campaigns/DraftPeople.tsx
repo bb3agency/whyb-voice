@@ -139,7 +139,7 @@ function AddPeoplePanel({
       }),
     );
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <div className="space-y-3">
         <ScriptDetails campaignId={campaignId} />
         <ContactEditor entries={form.contacts} onChange={form.setContacts} label="People to add" />

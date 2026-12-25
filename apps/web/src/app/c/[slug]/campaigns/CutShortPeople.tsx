@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Panel } from "@/components/console/panel";
 import { ROW_LINK, useCallAgain } from "@/components/calls/callAgain";
 import { ActionRow, ActionRows } from "@/components/console/actionRow";
 import { ProblemNotice, Skeleton, formatCount, formatCountOf, formatIST, formatPhone } from "@/components/ui";
@@ -22,11 +23,13 @@ export function CutShortPeople({ slug, campaignId }: { slug: string; campaignId:
   const cut = useCutShort(session, campaignId);
   if (cut.error && !cut.data) {
     return (
-      <ProblemNotice
-        what="Calls we cut short did not load."
-        error={cut.error}
-        onRetry={() => void cut.refetch()}
-      />
+      <Panel>
+        <ProblemNotice
+          what="Calls we cut short did not load."
+          error={cut.error}
+          onRetry={() => void cut.refetch()}
+        />
+      </Panel>
     );
   }
   if (!cut.data || cut.data.total === 0) return null;
@@ -69,9 +72,13 @@ export function AfterCutShort({
   const held = useHold(unanswered(useCutShort(session, campaignId)));
   return (
     <>
-      {held ? <Skeleton rows={4} label="Loading how it stands" /> : null}
+      {held ? (
+        <Panel>
+          <Skeleton rows={4} label="Loading how it stands" />
+        </Panel>
+      ) : null}
       <CutShortPeople slug={slug} campaignId={campaignId} />
-      <div hidden={held} className="space-y-8">
+      <div hidden={held} className="space-y-5">
         {children}
       </div>
     </>

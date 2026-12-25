@@ -20,22 +20,11 @@ import type { CallDetail, Me } from "@/lib/api/client";
 
 import { NeverAnswers, problem, renderClientPage } from "./harness";
 
-/*
- * The address the page is drawn at. The call's own page wears the WHYB look; the same screen
- * inside a campaign does not (`lib/look.ts`, LEFT_ALONE), and the two mark how the call ended in
- * different places, so a test about that mark says which page it is on.
- */
-const CALL_PAGE = "/c/acme/calls/c1";
-const IN_A_CAMPAIGN = "/c/acme/campaigns/cmp1";
-const nav = vi.hoisted(() => ({ pathname: "/c/acme/calls/c1" }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
-  usePathname: () => nav.pathname,
+  usePathname: () => "/c/acme/calls/c1",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
 }));
-afterEach(() => {
-  nav.pathname = CALL_PAGE;
-});
 
 /** The coloured label in the page's top: the call log's words and colour for how the call ended. */
 function resultChip(): HTMLElement {
@@ -645,19 +634,11 @@ describe("the business's own outcome on the verdict (D-836)", () => {
       business_outcome_lead_status: "interested",
     });
 
-  it("carries the call log's mark beside the same words, and none beside Needs you", async () => {
-    nav.pathname = IN_A_CAMPAIGN;
+  it("heads the verdict with the outcome and leaves its mark to the label in the page top", async () => {
     await renderClientPage(page, routes(wantsToBuy("answered")));
     const heading = await screen.findByRole("heading", { name: "Wants to buy" });
-    expect(heading.querySelector('[data-kind="interested"][aria-hidden]')).not.toBeNull();
-  });
-
-  it("puts the mark on the business outcome when Needs you heads the verdict", async () => {
-    nav.pathname = IN_A_CAMPAIGN;
-    await renderClientPage(page, routes(wantsToBuy("needs_you")));
-    const heading = await screen.findByRole("heading", { name: "Needs you" });
     expect(heading.querySelector("[data-kind]")).toBeNull();
-    expect(screen.getByText("Wants to buy").querySelector('[data-kind="interested"]')).not.toBeNull();
+    expect(resultChip().dataset.result).toBe("interested");
   });
 
   it("on the call's own page, marks how it ended once, as the call log's label in the page top", async () => {
@@ -694,7 +675,6 @@ describe("a call that reached its goal and booked a call back (29 Nov 2026 call 
     });
 
   it("leads with what got done, says the goal was reached, and keeps the call back as the next step", async () => {
-    nav.pathname = IN_A_CAMPAIGN;
     await renderClientPage(page, routes(goalAndCallBack()));
     const heading = await screen.findByRole("heading", { name: "Technical assistance provided" });
     expect(heading.querySelector("[data-kind]")).toBeNull();
@@ -703,9 +683,7 @@ describe("a call that reached its goal and booked a call back (29 Nov 2026 call 
     // Said once, in the goal's own row with the goal.
     expect(screen.getAllByText("Goal reached")).toHaveLength(1);
     expect(screen.getByText("Set-up completed")).toBeTruthy();
-    // The call back is still there, with the call log's mark for it.
-    const when = screen.getByText(/^Booked for /);
-    expect(when.querySelector('[data-kind="call_back"]')).not.toBeNull();
+    expect(screen.getByText(/^Booked for /)).toBeTruthy();
     expect(screen.queryByText(/For your business:/)).toBeNull();
   });
 

@@ -45,7 +45,7 @@ const WORD_TONES: Record<NoticeTone, string> = {
  * like `NOTICE_BAR`, so the dot is not held to a text contrast ratio.
  *
  * Under the WHYB look (D-1129) it is a soft chip instead; `look.css` does that from `data-pill`,
- * so this markup, which campaigns and the website draw too, stays as it is.
+ * so this markup, which the website draws too, stays as it is.
  *
  * Use it for a STATE. A tag that is not a state ("Test call", "Google Sheet") is plain
  * `text-meta text-ink-muted` text. Show a state only when it says something.

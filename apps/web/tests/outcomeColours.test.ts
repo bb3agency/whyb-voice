@@ -9,7 +9,7 @@ import { OUTCOME_FAMILY, RESULT_FAMILIES } from "@/lib/resultTone";
 
 /**
  * EVERY OUTCOME THE API CAN RETURN HAS A COLOUR: one of the five result families in the console
- * (D-1129, `lib/resultTone`), and a dot of its own where the khata look stays (a campaign's calls).
+ * (D-1129, `lib/resultTone`), and a dot of its own beside words that already say it.
  *
  * The values are read from where they are defined, not retyped here: the outcome tag and
  * the lead move from the generated OpenAPI document, the call status from the shared

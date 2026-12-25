@@ -477,7 +477,7 @@ export function CampaignFlow({
                 aria-hidden
                 className={`h-4 w-4 transition-transform ${folded ? "-rotate-90" : ""}`}
               />
-              <Workflow aria-hidden className="h-4 w-4 text-series-2" />
+              <Workflow aria-hidden className="h-4 w-4 text-ink-muted" />
               <span>
                 Call steps{" "}
                 <span className="text-meta font-normal text-ink-muted">
@@ -595,7 +595,7 @@ function FullScreen({
       >
         <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
           <h2 className="flex items-center gap-1.5 text-heading text-ink">
-            <Workflow aria-hidden className="h-5 w-5 text-series-2" />
+            <Workflow aria-hidden className="h-5 w-5 text-ink-muted" />
             {title}
           </h2>
           <button

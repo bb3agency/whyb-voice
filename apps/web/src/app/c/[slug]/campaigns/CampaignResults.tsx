@@ -71,10 +71,14 @@ export function ResultFigures({ results }: { results: ResultsRead }) {
   return (
     <section
       aria-label="Campaign results"
-      className={`grid grid-cols-2 gap-x-6 gap-y-6 ${r.goal ? "md:grid-cols-4 xl:grid-cols-7" : "md:grid-cols-3 xl:grid-cols-6"}`}
+      // Four and three with a goal, three and three without; on a phone the odd one takes its line.
+      className={`grid grid-cols-2 gap-3 max-md:[&>*:last-child:nth-child(odd)]:col-span-2 md:grid-cols-12 md:*:col-span-4 ${
+        r.goal ? "md:[&>*:nth-child(-n+4)]:col-span-3" : ""
+      }`}
     >
       <Metric
         label="Picked up"
+        place="green"
         value={r.pickup_rate === null ? "—" : percent(r.pickup_rate)}
         hint={
           r.tried
@@ -85,32 +89,38 @@ export function ResultFigures({ results }: { results: ResultsRead }) {
       {r.goal && (
         <Metric
           label="Goal reached"
+          place="rose"
           value={`${formatCount(r.goal.reached)} of ${formatCount(r.people_answered)}`}
           hint={goalHint(r.goal, r.people_answered)}
         />
       )}
       <Metric
         label="Interested"
+        place="festival"
         value={formatCount(r.interested_leads)}
         hint={r.hot_leads ? `${formatCount(r.hot_leads)} ${reached}` : `None ${reached} yet`}
       />
       <Metric
         label="Call-backs booked"
+        place="sea"
         value={formatCount(r.outcome_tags.call_back_booked ?? 0)}
         hint="People who asked to be called at another time"
       />
       <Metric
         label="Opted out"
+        place="sunrise"
         value={formatCount(r.opt_outs)}
         hint={r.opt_outs ? "Never called again by any campaign" : "Nobody asked to stop"}
       />
       <Metric
         label="Average call"
+        place="evening"
         value={formatDuration(r.average_call_s)}
         hint={`${formatCount(Math.round(r.talk_seconds / 60))} minutes talked in all`}
       />
       <Metric
         label="Credit spent"
+        place="garden"
         value={r.credits_spent_inr === null ? "—" : formatINR(r.credits_spent_inr)}
         hint={r.credits_spent_inr === null ? "Hidden for your role" : "Includes call-backs"}
       />

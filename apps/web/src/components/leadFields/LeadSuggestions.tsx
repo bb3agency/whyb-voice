@@ -18,7 +18,6 @@ import { X } from "lucide-react";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ProblemNotice, QUIET_ICON_BUTTON, formatIST } from "@/components/ui";
 import { latestFailure } from "@/lib/api/latestOutcome";
-import { useLook } from "@/lib/look";
 import type { LeadSuggestion, LeadSuggestionsApi } from "@/lib/api/leadSuggestions";
 
 const SOURCE: Readonly<Record<LeadSuggestion["source"], string>> = {
@@ -82,9 +81,6 @@ export function LeadSuggestions({
   onSaveAgain: () => void;
   savingAgain: boolean;
 }) {
-  // One filled button on a page: a screen lists one of these per campaign and line, so under the
-  // look "Accept all" is bordered. Campaigns keep the old look, filled.
-  const look = useLook();
   const { query, accept, acceptAll, undo, dismiss, check } = api;
   // A screen of one per campaign and line draws this many times over.
   const headingId = useId();
@@ -106,7 +102,7 @@ export function LeadSuggestions({
   });
   const checkingNow = useActionFeedback(check, { errorDisplay: "inline" });
   // Inside a section of its own page it is a part under a rule, not a card in a card.
-  const frame = look ? "border-b border-line pb-4" : "rounded-card border border-line p-4";
+  const frame = "border-b border-line pb-4";
   const failed = latestFailure(accept, acceptAll);
   const data = query.data;
   if (!data) {
@@ -179,7 +175,8 @@ export function LeadSuggestions({
       {canWrite && count > 1 && (
         <div className="mt-3">
           <ActionButton
-            variant={look ? "secondary-sm" : "primary-sm"}
+            // One filled button on a page, and a screen lists one of these per campaign and line.
+            variant="secondary-sm"
             status={acceptingAll.status}
             retryable={acceptingAll.retryable}
             pendingLabel="Accepting…"

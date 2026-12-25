@@ -57,7 +57,6 @@ import {
 import { useActAccess } from "@/lib/api/hooks";
 import { TEST_CALLS_PAUSED } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
-import { useLook } from "@/lib/look";
 import { useTestRingsFrom } from "@/lib/api/trialCalls";
 import { whatsappConnectPath } from "@/lib/api/whatsapp";
 
@@ -183,8 +182,6 @@ export function TestCallForm({
   ringsFrom?: { agentId?: string; lineId?: string; campaignId?: string };
 }) {
   const { href, session } = useClientRealm();
-  // Campaigns draw this form too and keep their own chosen colour.
-  const look = useLook();
   const from = useTestRingsFrom(session, ringsFrom ?? {});
   const { paused, errorIsPause } = useTestCallsPaused(call.error);
   // Saving replaces the whole list, so nothing is saved or removed until the list is read:
@@ -237,7 +234,7 @@ export function TestCallForm({
       )}
       {numbers.length > 0 && (
         <div className="mb-3">
-          <p className={look ? FIELD_LABEL : "text-meta font-emphasis text-ink"}>Saved numbers</p>
+          <p className={FIELD_LABEL}>Saved numbers</p>
           <div className="mt-1.5 flex flex-wrap gap-2">
             {numbers.map((n) => {
               const chosen =
@@ -247,16 +244,14 @@ export function TestCallForm({
                   key={n}
                   className={`inline-flex items-center rounded-full border text-meta ${
                     chosen
-                      ? look
-                        ? "border-transparent bg-brand-soft text-brand-strong"
-                        : "border-series-6 bg-series-6 text-white"
+                      ? "border-transparent bg-brand-soft text-brand-strong"
                       : "border-line bg-surface text-ink"
                   }`}
                 >
                   <button
                     type="button"
                     aria-pressed={chosen}
-                    className={`py-1 ${look ? "" : "font-emphasis"} tabular-nums touch:min-h-11 ${saveNumbers ? "pl-3 pr-1" : "px-3"}`}
+                    className={`py-1 tabular-nums touch:min-h-11 ${saveNumbers ? "pl-3 pr-1" : "px-3"}`}
                     onClick={() => choose(n)}
                   >
                     {formatPhone(n)}
@@ -282,13 +277,13 @@ export function TestCallForm({
         </div>
       )}
       <div className="flex flex-wrap items-end gap-2">
-        <label className={`min-w-0 grow basis-48 max-sm:basis-full ${look ? "" : "text-meta font-emphasis text-ink"}`}>
-          <span className={look ? FIELD_LABEL : undefined}>{numbers.length > 0 ? "Number to call" : "Your number"}</span>
+        <label className="min-w-0 grow basis-48 max-sm:basis-full">
+          <span className={FIELD_LABEL}>{numbers.length > 0 ? "Number to call" : "Your number"}</span>
           <input
             type="tel"
             inputMode="tel"
             autoComplete="tel"
-            className={`${FIELD} mt-1 w-full ${look ? "" : "font-normal"}`}
+            className={`${FIELD} mt-1 w-full`}
             placeholder="98765 43210"
             value={typing ? number : formatPhone(number)}
             onFocus={() => setTyping(true)}
@@ -530,7 +525,7 @@ function MadeFollowUp({
         <blockquote
           id={messageId}
           lang={made.message_language ?? undefined}
-          className="whitespace-pre-line break-words rounded-card border-l-2 border-line bg-surface-muted px-3 py-2 text-body text-ink"
+          className="whitespace-pre-line break-words rounded-lg bg-surface-muted px-3 py-2 text-body text-ink"
         >
           {made.message}
         </blockquote>

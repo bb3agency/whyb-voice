@@ -16,7 +16,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { PageHeader } from "@/components/console/pageHeader";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { isAssignable } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
@@ -91,8 +92,9 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
   }, [canStart]);
 
   return (
-    <div className="max-w-6xl space-y-5 pb-12">
-      <PageHeader back={{ href: href(`/c/${slug}/campaigns`), label: "All campaigns" }} title="New campaign" />
+    <PageStack>
+      <PageTop back={{ href: href(`/c/${slug}/campaigns`), label: "All campaigns" }} title="New campaign" />
+      <Panel className="space-y-3 empty:hidden">
       <CallingOutNotice />
       <RestrictionNote reason={write.reason} />
       {answersOnly ? null : agents.error ? (
@@ -104,6 +106,7 @@ export function NewCampaignScreen({ slug }: { slug: string }) {
       ) : write.allowed ? (
         <Skeleton rows={4} label="Setting up your campaign" />
       ) : null}
-    </div>
+      </Panel>
+    </PageStack>
   );
 }

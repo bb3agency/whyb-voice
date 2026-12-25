@@ -21,6 +21,11 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   screens, how to start, and what a minute costs (D-1188, D-1192).
 - **The home page opens with a call that plays.** It rings, the agent answers in Telugu, every word is
   written as it is said, and what the caller tells it is saved as a lead. A button pauses it.
+- **Campaigns look like the rest of the console.** White cards, green buttons and the campaigns' own
+  colour. A section is told by the colour of its heading and no longer by a stripe down its side; each
+  result stands on a colour of its own, and how a call ended reads as it does in Call logs. Nothing was
+  taken away: folding, Collapse all, Expand all, every tab, setting and check are where they were. Inbound
+  lines share the headings (D-1199).
 - **One contact address everywhere.** The footer, "Write to us" and the closed sign-up page always give
   support@whybvoice.com, and no server setting can replace it.
 - **Every public page has our colours.** The picture that opens a page stands on our light, which

@@ -7,7 +7,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { InlineEdit } from "@/components/arc/inline-edit";
-import { PageHeader } from "@/components/console/pageHeader";
+import { AgentName } from "@/components/console/agentMark";
+import { PageTop } from "@/components/console/pageTop";
+import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { Tabs, type TabItem } from "@/components/interior/tabs";
@@ -29,9 +31,11 @@ import { SHOW_FINDING_EVENT } from "@/lib/api/scriptChecks";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { usePhoneServiceDown } from "@/lib/api/phoneService";
+import { placeOf } from "@/lib/places";
 import { useClientRealm } from "@/lib/api/session";
 
 import { AnswersOnlyNotice } from "../CallingOutNotice";
+import { RecordLoading } from "../ClientPageTop";
 import { DraftPeople } from "./DraftPeople";
 import { ArmingForms } from "./ArmingForms";
 import { AgentSection, ImproveTab, TestCallSection } from "./CampaignBoosters";
@@ -86,12 +90,8 @@ const CampaignQuestions = dynamic(() => import("./CampaignQuestions").then((m) =
 
 const SET_UP_TABS: readonly CampaignTab[] = ["script", "people", "settings", "checks"];
 
-/**
- * The open tab's fill (`Tabs variant="pills"`): ink for every tab. Green means done or
- * success in this palette, so an open tab is never green; the sections inside keep their
- * own colours (`FoldSection`), which is where the eye finds its place.
- */
-const TAB_ACCENT = "bg-ink text-surface";
+/** The open tab is lit in the campaigns' own colour, as the menu's row is (`data-place` round the tabs). */
+const TAB_ACCENT = "bg-(--place-tint) text-ink";
 
 function tabLabel(tab: CampaignTab, checksLeft: number | null, questions: number | null): string {
   switch (tab) {
@@ -265,22 +265,21 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
 
   if (progress.isLoading) {
     return (
-      <div className="max-w-6xl space-y-5 pb-12">
-        <PageHeader back={list} title="Campaign" />
-        <Skeleton rows={4} />
-      </div>
+      <RecordLoading list="campaigns" />
     );
   }
   if (!data) {
     return (
-      <div className="max-w-6xl space-y-5 pb-12">
-        <PageHeader back={list} title="Campaign" />
-        <ProblemNotice
-          what="This campaign did not load."
-          error={progress.error ?? new Error("This campaign did not load.")}
-          onRetry={() => progress.refetch()}
-        />
-      </div>
+      <PageStack>
+        <PageTop back={list} title="Campaign" />
+        <Panel>
+          <ProblemNotice
+            what="This campaign did not load."
+            error={progress.error ?? new Error("This campaign did not load.")}
+            onRetry={() => progress.refetch()}
+          />
+        </Panel>
+      </PageStack>
     );
   }
 
@@ -356,7 +355,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
 
   const panels: Record<CampaignTab, () => ReactNode> = {
     script: () => (
-      <FoldGroup className="space-y-8">
+      <FoldGroup className="space-y-5">
         <CampaignWorkspace campaignId={campaignId} canWrite={write.allowed} refusal={refusal} />
         <AgentSection
           campaignId={campaignId}
@@ -386,7 +385,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     // People to call: an Excel or CSV file, pasted rows, or one name and number at a time,
     // until it stops (founder, 16 Nov 2026: people may join mid-campaign).
     people: () => (
-      <FoldGroup className="space-y-8">
+      <FoldGroup className="space-y-5">
         <DraftPeople
           stopped={stopped}
           live={live}
@@ -400,7 +399,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       </FoldGroup>
     ),
     settings: () => (
-      <FoldGroup className="space-y-8">
+      <FoldGroup className="space-y-5">
         <ScheduleCards
           campaignId={campaignId}
           status={status}
@@ -447,21 +446,21 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
       </FoldGroup>
     ),
     checks: () => (
-      <FoldGroup className="space-y-8">
+      <FoldGroup className="space-y-5">
         {launchGate}
         <AnswersBeforeStart slug={slug} />
         <div className="flex justify-end">{startButton(false)}</div>
       </FoldGroup>
     ),
     progress: () => (
-      <FoldGroup className="space-y-8">
+      <FoldGroup className="space-y-5">
         <AfterCutShort slug={slug} campaignId={campaignId}>
         <FoldSection title="Where it stands" tone="progress">
           <CampaignRun progress={data} campaignId={campaignId} />
         </FoldSection>
         <FoldSection title="Results" tone="results">
           <ResultFigures results={results} />
-          <div className="mt-8 space-y-10">
+          <div className="mt-6 space-y-8">
             <CampaignResults
               slug={slug}
               campaignId={campaignId}
@@ -498,8 +497,8 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
     ),
     // What the agent could not answer comes first: answering it is the quickest win.
     improve: () => (
-      <div className="space-y-10">
-        <Section title="Questions to answer" headingLevel={2}>
+      <div className="flex flex-col gap-(--panel-gap)">
+        <Section panel title="Questions to answer" headingLevel={2}>
           <CampaignQuestions
             slug={slug}
             campaignId={campaignId}
@@ -530,15 +529,15 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
 
   return (
     <CampaignSectionsProvider campaignId={campaignId} launched={launched} selectTab={selectTab}>
-      <div className="max-w-6xl space-y-8 pb-12">
-        <div className="space-y-5">
-          <PageHeader
+      <PageStack>
+          <PageTop
             back={back}
-            title={
+            title={renamed ?? data.name}
+            titleControl={
               <InlineEdit
                 value={renamed ?? data.name}
                 label="Campaign name"
-                textClassName="text-xl font-semibold tracking-tight"
+                textClassName="text-title sm:text-page"
                 maxLength={120}
                 wrap
                 validate={(next) => (next.length < 2 ? "Use at least 2 characters." : null)}
@@ -550,7 +549,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             }
             status={
               // On a phone the name's box takes the line while it is typed in, so its state waits.
-              <span className="max-sm:[h2:has(form)~&]:hidden">
+              <span className="max-sm:[header:has(h1_form)_&]:hidden">
                 <CampaignStatusPill
                   status={data.status}
                   pauseReason={data.pause_reason}
@@ -559,22 +558,23 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
                 />
               </span>
             }
-            description={
+            summary={
               <>
-                {data.agent_name} calls from{" "}
+                <AgentName id={data.agent_id} name={data.agent_name} className="text-ink" /> calls from{" "}
                 {data.number_e164 ? formatPhone(data.number_e164) : "the agent's own number"}
+                {data.goal ? <span className="block [overflow-wrap:anywhere]">Goal: {data.goal}</span> : null}
               </>
             }
-            meta={data.goal ? <span className="min-w-0 text-ink-muted [overflow-wrap:anywhere]">Goal: {data.goal}</span> : undefined}
             // Start (the one filled button) and Stop are in reach on every tab.
             actions={
-              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+              <>
                 {startButton(!launched)}
                 <CampaignHeaderActions {...actionProps} />
                 <CampaignHeaderActions {...actionProps} show="duplicate" />
-              </div>
+              </>
             }
           />
+        <Panel className="space-y-3 empty:hidden">
           <RestrictionNote reason={write.reason} />
           {data.archived_at == null && <AnswersOnlyNotice />}
 
@@ -610,12 +610,15 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
                 ` ${formatCount(launch.data.dnc_scrubbed)} skipped: on do-not-call.`}
             </p>
           )}
-        </div>
+        </Panel>
 
         {/* Before launch, what Start will do sits beside the tabs (a fold above them on a phone). */}
-        <div className={launched ? "" : "flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,1fr)_18rem] xl:items-start xl:gap-8"}>
+        <div
+          data-place={placeOf(pathname)}
+          className={launched ? "" : "flex flex-col gap-(--panel-gap) xl:grid xl:grid-cols-[minmax(0,1fr)_19rem] xl:items-start"}
+        >
           {!launched && (
-            <div className="xl:order-2">
+            <div className="xl:sticky xl:top-0 xl:order-2">
               <CampaignReceipt
                 campaignId={campaignId}
                 progress={data}
@@ -631,12 +634,12 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
               variant="pills"
               items={items}
               keepMounted={SET_UP_TABS}
-              panelClassName="pt-5"
+              panelClassName="pt-4"
               renderPanel={(tab) => panels[tab as CampaignTab]()}
             />
           </div>
         </div>
-      </div>
+      </PageStack>
     </CampaignSectionsProvider>
   );
 }

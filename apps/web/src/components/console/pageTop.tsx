@@ -48,10 +48,9 @@ const BACK_LINE = "-mb-1.5 min-w-0 max-w-full basis-full empty:hidden touch:-mb-
  * The shell owns it rather than the screen because a screen has many ways to end early (still
  * loading, refused, not found) and each would otherwise lose the page's name.
  *
- * Always mounted, with `on` false on a route that keeps the old look: then it draws nothing and
- * `PageTop` inside it draws nothing, so a piece a campaign shares with a converted screen never
- * puts a title on the campaign. Keeping one tree also means crossing into Campaigns does not
- * remount the page.
+ * Always mounted, with `on` false where a page says its own name (the first agent's guide): then it
+ * draws nothing and `PageTop` inside it draws nothing. Keeping one tree also means crossing into such
+ * a page does not remount it.
  */
 export function PageTopFrame({
   title,

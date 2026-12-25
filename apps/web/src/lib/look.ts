@@ -49,16 +49,12 @@ const CONVERTED: readonly LookRoute[] = [
   { path: "/oauth" },
 ];
 
-/** Never converted (founder, 14 Dec 2026: campaigns stay exactly as they are). Wins over any entry above. */
-const LEFT_ALONE: readonly LookRoute[] = [{ path: "/c/*/campaigns" }, { path: "/admin/tenants/*/campaigns" }];
-
 /** The kit on one page (`app/look-kit`), which answers 404 outside development. */
 const DEVELOPMENT_ONLY: readonly LookRoute[] = process.env.NODE_ENV === "development" ? [{ path: "/look-kit" }] : [];
 
 const segments = (path: string) => path.split("/").filter(Boolean);
 
-// Segment by segment, never `includes("/campaigns")`: `/jobs/campaigns` is a public page, and an
-// account may be called "campaigns".
+// Segment by segment, never `includes()`: an account may be called what a screen is called.
 function covers(route: LookRoute, path: string[]): boolean {
   const want = segments(route.path);
   if (route.exact ? want.length !== path.length : want.length > path.length) return false;
@@ -68,7 +64,6 @@ function covers(route: LookRoute, path: string[]): boolean {
 /** Exported for tests: the rule, against any list. */
 export function lookIn(routes: readonly LookRoute[], pathname: string | null | undefined): Look | undefined {
   const path = segments(pathname ?? "");
-  if (LEFT_ALONE.some((route) => covers(route, path))) return undefined;
   return routes.some((route) => covers(route, path)) ? "whyb" : undefined;
 }
 
