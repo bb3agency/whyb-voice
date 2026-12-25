@@ -340,6 +340,8 @@ async def test_contacts_from_a_list_are_counted_on_the_card_and_added_on_confirm
     assert proposal.title.startswith("Add 2 people")
     assert "Ravi" not in proposal.summary
     assert "Abroad" not in proposal.summary
+    # The numbers that will be rung, as Pip read them out of the list.
+    assert proposal.proposed == "Asha: +919800000011\nunnamed: +919800000012"
     await _confirm(tenant_id, _user_of(token), proposal.token)
     count = (
         await _row(
@@ -387,6 +389,7 @@ async def test_contacts_are_taken_off_by_name_or_number_exactly_as_the_card_list
         {"campaign_id": str(campaign_id), "who": ["person 0", "98000 00022"]},
     )
     assert proposal.title.startswith("Take 2 people off")
+    assert "(number ending 22)" in proposal.proposed
     # Added after the card was drawn, with a name the card matched: not removed.
     await _contacts(tenant_id, campaign_id, "+919800000024")
     await _confirm(tenant_id, _user_of(token), proposal.token)
