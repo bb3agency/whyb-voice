@@ -29,6 +29,7 @@ from apps.api.billing.payments import (
     hold_dashboard_refund,
 )
 from apps.api.billing.service import LotRates, find_topup, get_balance, record_entry
+from apps.api.copilot.set_actions import dial_estimate
 from apps.api.core.errors import ProblemError
 from apps.api.core.stepup import StepUp
 from apps.api.crm.service import list_calls
@@ -117,6 +118,28 @@ async def test_a_calls_cost_on_the_call_list_is_the_one_in_the_wallet() -> None:
     assert debit is not None
     shown = next(row for row in rows if row.id == call_id)
     assert shown.credits_used_inr == str(billing.to_paise(-debit.amount_inr)) == "4.13"
+
+
+async def test_pip_estimates_a_call_in_the_steps_it_is_billed_in() -> None:
+    """A 20-second call is billed as half a minute, so ten of them are five minutes, not ten."""
+    tenant_id, agent_id = await _tenant()
+    await _pay(tenant_id, "1000.00")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, to_e164, "
+                "status, duration_s, ended_at, created_at, updated_at) VALUES (:i, :t, :a, :e, "
+                "'outbound', '+919876500001', 'completed', 20, now(), now(), now())"
+            ),
+            {"i": uuid7(), "t": tenant_id, "a": agent_id, "e": f"exec_{uuid4().hex[:12]}"},
+        )
+        rates = {
+            r.voice_tier: r.inr_per_min
+            for r in await billing.credit_lots.voice_tier_rates(session, tenant_id=tenant_id)
+        }
+        found = await dial_estimate(session, tenant_id=tenant_id, agent_id=agent_id, calls=10)
+    assert found.inr is not None
+    assert found.inr in {billing.to_paise(Decimal(5) * rate) for rate in rates.values() if rate}
 
 
 # --- money the bank or the client takes back ---------------------------------------------------
