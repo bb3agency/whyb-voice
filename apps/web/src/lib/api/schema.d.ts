@@ -3194,6 +3194,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/tenants/{tenant_id}/closure/signup-block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the owners of this closed account from opening a new one
+         * @description For an account already closed, by us or by its owner: the same as `for_abuse` on the closing. The owners' logins and email addresses are refused a new account, however they come; joining somebody else's business as staff is not refused. Works after the erasure too. 409 `tenant_not_closed` for an open account. Reopening the account lifts it.
+         */
+        post: operations["block_signups_v1_admin_tenants__tenant_id__closure_signup_block_post"];
+        /** Let the owners of an account closed for abuse open a new one again */
+        delete: operations["lift_signup_block_v1_admin_tenants__tenant_id__closure_signup_block_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/tenants/{tenant_id}/commercial-terms": {
         parameters: {
             query?: never;
@@ -25877,6 +25898,11 @@ export interface components {
         /** CloseIn */
         CloseIn: {
             /**
+             * For Abuse
+             * @default false
+             */
+            for_abuse: boolean;
+            /**
              * Grace Days
              * @default 30
              */
@@ -25919,6 +25945,8 @@ export interface components {
             reason: string | null;
             /** Restorable */
             restorable: boolean;
+            /** Signups Blocked */
+            signups_blocked: boolean;
             /** Status */
             status: string;
             /**
@@ -56476,6 +56504,68 @@ export interface operations {
         };
     };
     restore_v1_admin_tenants__tenant_id__closure_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    block_signups_v1_admin_tenants__tenant_id__closure_signup_block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    lift_signup_block_v1_admin_tenants__tenant_id__closure_signup_block_delete: {
         parameters: {
             query?: never;
             header?: never;

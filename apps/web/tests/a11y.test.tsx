@@ -1868,6 +1868,7 @@ const CLOSED_ACCOUNT = {
   erased_at: null,
   restorable: true,
   days_remaining: 13,
+  signups_blocked: false,
   forfeited_credit_inr: "0.00",
 };
 

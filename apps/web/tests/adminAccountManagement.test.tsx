@@ -76,6 +76,7 @@ const OPEN: Closure = {
   erased_at: null,
   restorable: false,
   days_remaining: null,
+  signups_blocked: false,
   forfeited_credit_inr: "0.00",
 };
 
@@ -89,6 +90,7 @@ const CLOSED: Closure = {
   erased_at: null,
   restorable: true,
   days_remaining: 13,
+  signups_blocked: false,
   forfeited_credit_inr: "0.00",
 };
 
@@ -217,6 +219,37 @@ describe("closing a client account", () => {
     expect(JSON.parse(post?.body ?? "{}")).toEqual({
       reason: "Not renewing after the pilot.",
     });
+  });
+
+  it("sends the abuse tick only when it was ticked", async () => {
+    const { calls } = await renderClosure({ [`POST ${CLOSURE_PATH}`]: { ...CLOSED, signups_blocked: true } });
+    fireEvent.change(await screen.findByLabelText(/Why this account is closing/), { target: { value: "Fraud calls" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Closed for abuse/ }));
+    fireEvent.change(screen.getByLabelText(/Type CLOSE to confirm/), { target: { value: "CLOSE" } });
+    fireEvent.click(screen.getByRole("button", { name: /Close this account/ }));
+    await waitFor(() => expect(calls.some((call) => call.method === "POST")).toBe(true));
+    const sent = calls.find((call) => call.method === "POST" && call.path === CLOSURE_PATH);
+    expect(JSON.parse(sent?.body ?? "{}")).toEqual({ reason: "Fraud calls", for_abuse: true });
+  });
+
+  it("blocks and lifts new accounts for the owners of a closed one", async () => {
+    let blocked = false;
+    const BLOCK_PATH = `${CLOSURE_PATH}/signup-block`;
+    const { calls } = await renderClosure({
+      [CLOSURE_PATH]: () => ({ ...CLOSED, signups_blocked: blocked }),
+      [`POST ${BLOCK_PATH}`]: () => {
+        blocked = true;
+        return { ...CLOSED, signups_blocked: true };
+      },
+      [`DELETE ${BLOCK_PATH}`]: () => {
+        blocked = false;
+        return CLOSED;
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Closed for abuse: block new accounts" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Let them sign up again" }));
+    expect(await screen.findByRole("button", { name: "Closed for abuse: block new accounts" })).toBeTruthy();
+    expect(calls.filter((call) => call.path === BLOCK_PATH).map((call) => call.method)).toEqual(["POST", "DELETE"]);
   });
 
   it("shows a closed account what happens next and by when, off the server's clock", async () => {

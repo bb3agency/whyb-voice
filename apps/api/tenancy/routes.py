@@ -39,6 +39,7 @@ from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.kb.curation import CURATE_PERMISSION, may_curate_knowledge
 from apps.api.tenancy import members as members_service
+from apps.api.tenancy.members import TAKES_CALLS_AS_SQL
 
 router = APIRouter(prefix="/v1", tags=["tenancy"])
 
@@ -363,7 +364,7 @@ async def list_team_members(
         await session.execute(
             text(
                 "SELECT m.user_id, u.name, u.email, m.role, m.created_at, "
-                f"{members_service.TAKES_CALLS_AS_SQL} FROM memberships m "
+                f"{TAKES_CALLS_AS_SQL} FROM memberships m "
                 "JOIN users u ON u.id = m.user_id "
                 "WHERE u.deactivated_at IS NULL "
                 "ORDER BY u.name NULLS LAST, m.created_at LIMIT :limit"

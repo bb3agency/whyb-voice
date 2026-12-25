@@ -185,6 +185,7 @@ from apps.api.compliance.tenant_erasure import REQUIRED_STATUS as CLOSED_STATUS
 from apps.api.compliance.tenant_erasure import withdraw_open_erasure
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.tenancy import signup_blocks
 from apps.api.tenancy.business_profile import account_go_live_blockers
 from apps.api.tenancy.onboarding import onboarding_finished, owner_status
 from apps.api.tenancy.reopened import Quieted, keep_quiet
@@ -518,6 +519,8 @@ async def restore_account(
         return Restored(record=await read_closure(session, tenant_id=tenant_id), quieted=Quieted())
 
     await withdraw_open_erasure(session, tenant_id=tenant_id)
+    # The closing is taken back, and with it what it kept its owners from.
+    await signup_blocks.lift(session, lifted_by=None)
     quieted = await keep_quiet(session, tenant_id=tenant_id)
     log.warning("account_restored", extra={"tenant_id": str(tenant_id), "status": to_status})
     # Its held numbers answer again on the agents they were on (D-860), unless its wallet

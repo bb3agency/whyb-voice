@@ -47,6 +47,7 @@ from apps.api.tenancy.signup import (
     create_self_serve_tenant,
     derive_slug,
 )
+from apps.api.tenancy.signup_blocks import assert_may_open_account
 
 log = get_logger(__name__)
 
@@ -370,6 +371,7 @@ async def signup(payload: SignupIn, request: Request, user_id: Identity) -> Sign
     # mailbox is a property of the CALLER, not of what they typed, so a caller who has
     # to go and confirm their address should not first be told their slug is taken.
     own_address = await assert_email_verified(user_id)
+    await assert_may_open_account(email=own_address, user_id=user_id)
 
     # `custom` is a business that fits none of the templates; it starts with the core lead
     # details only and its own are drafted once from its business details

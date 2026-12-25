@@ -20942,6 +20942,11 @@
       "CloseIn": {
         "additionalProperties": false,
         "properties": {
+          "for_abuse": {
+            "default": false,
+            "title": "For Abuse",
+            "type": "boolean"
+          },
           "grace_days": {
             "default": 30,
             "maximum": 35.0,
@@ -21061,6 +21066,10 @@
             "title": "Restorable",
             "type": "boolean"
           },
+          "signups_blocked": {
+            "title": "Signups Blocked",
+            "type": "boolean"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -21081,6 +21090,7 @@
           "erased_at",
           "restorable",
           "days_remaining",
+          "signups_blocked",
           "forfeited_credit_inr"
         ],
         "title": "ClosureOut",
@@ -99073,6 +99083,85 @@
           }
         },
         "summary": "Close this client now and schedule the erasure of their records",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/tenants/{tenant_id}/closure/signup-block": {
+      "delete": {
+        "operationId": "lift_signup_block_v1_admin_tenants__tenant_id__closure_signup_block_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Let the owners of an account closed for abuse open a new one again",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      },
+      "post": {
+        "description": "For an account already closed, by us or by its owner: the same as `for_abuse` on the closing. The owners' logins and email addresses are refused a new account, however they come; joining somebody else's business as staff is not refused. Works after the erasure too. 409 `tenant_not_closed` for an open account. Reopening the account lifts it.",
+        "operationId": "block_signups_v1_admin_tenants__tenant_id__closure_signup_block_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Keep the owners of this closed account from opening a new one",
         "tags": [
           "admin"
         ],

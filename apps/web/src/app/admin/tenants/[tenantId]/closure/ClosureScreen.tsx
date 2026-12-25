@@ -28,7 +28,13 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
 import { adminSession, useCachedTenant } from "@/lib/api/admin";
-import { useClosure, useCloseAccount, useRestoreAccount, type Closure } from "@/lib/api/closure";
+import {
+  useClosure,
+  useCloseAccount,
+  useRestoreAccount,
+  useSignupBlock,
+  type Closure,
+} from "@/lib/api/closure";
 import { useTenantErasures } from "@/lib/api/erasure";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useCopilotSurface } from "@/lib/copilot/registry";
@@ -197,15 +203,18 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
       {record.erased_at != null ? (
         <>
           <ErasedNotice erasedAt={record.erased_at} />
+          <SignupBlock tenantId={tenantId} blocked={record.signups_blocked} write={write} />
           <ErasurePanel tenantId={tenantId} tenantName={name} access={erase} />
         </>
       ) : record.closed_at != null ? (
         <>
           <ClosedPanel record={record} />
+          <SignupBlock tenantId={tenantId} blocked={record.signups_blocked} write={write} />
           {reopenable && (
             <Panel className="space-y-3">
               <p className="text-body text-ink-muted">
-                Reopening makes it active, cancels the erasure and emails the client.{" "}
+                Reopening makes it active, cancels the erasure and emails the client. Their campaigns and
+                Follow-ups stay paused until they start them.{" "}
                 <InfoTip label="reopening">
                   <p>
                     One click and no confirmation, deliberately: reopening destroys nothing,
@@ -323,6 +332,45 @@ function ClosedPanel({ record }: { record: Closure }) {
 }
 
 /**
+ * Closed for abuse: whether this account's owners may open a new one. Offered on every closed
+ * account, erased or not, because an owner can close it themselves before we do.
+ */
+function SignupBlock({
+  tenantId,
+  blocked,
+  write,
+}: {
+  tenantId: string;
+  blocked: boolean;
+  write: ReturnType<typeof useAdminAccess>;
+}) {
+  const block = useSignupBlock(tenantId);
+  const feedback = useActionFeedback(block, {
+    errorDisplay: "inline",
+    successToast: (_data, on) => (on ? "Its owners cannot open a new account." : "Its owners can sign up again."),
+  });
+  return (
+    <Panel className="space-y-3">
+      <p className="max-w-prose text-body text-ink-muted">
+        {blocked
+          ? "Closed for abuse: its owners cannot open a new account, by email, Google or an invite as owner. This stays after the erasure."
+          : "Its owners can open a new account. If this one was closed for abuse, stop them here."}
+      </p>
+      {block.error != null && <ProblemNotice error={block.error} />}
+      <ActionButton
+        variant="secondary"
+        status={feedback.status === "success" ? "idle" : feedback.status}
+        pendingLabel="Saving…"
+        disabled={!write.allowed}
+        onClick={() => feedback.run(!blocked)}
+      >
+        {blocked ? "Let them sign up again" : "Closed for abuse: block new accounts"}
+      </ActionButton>
+    </Panel>
+  );
+}
+
+/**
  * The close itself. What it does is stated ABOVE the controls, verbatim, because it is the
  * consequence of the button. The typed word is not the guard (the `X-Confirm-Action` header
  * and `admin:tenants` are); it stops a mis-click and proves the sentence was in front of
@@ -348,10 +396,11 @@ function CloseForm({
   });
   const [reason, setReason] = useState("");
   const [typed, setTyped] = useState("");
+  const [forAbuse, setForAbuse] = useState(false);
   const reasonMissing = reason.trim().length < 3;
   const wordMissing = !confirmationMatches(typed, "CLOSE");
   const blocked = reasonMissing || wordMissing;
-  const touched = reason !== "" || typed !== "";
+  const touched = reason !== "" || typed !== "" || forAbuse;
   useUnsavedGuard(touched && close.data == null);
 
   return (
@@ -363,7 +412,7 @@ function CloseForm({
           event.preventDefault();
           // `graceDays: null` sends no `grace_days`, so the server's GRACE_DAYS stays the
           // one place the window is decided.
-          close.mutate({ reason: reason.trim(), graceDays: null });
+          close.mutate({ reason: reason.trim(), graceDays: null, forAbuse });
         }}
       >
         <div>
@@ -418,6 +467,26 @@ function CloseForm({
             Required. The client&apos;s email quotes it, so write it for them.
           </span>
         </div>
+
+        <label className="flex items-start gap-2 text-body text-ink touch:min-h-11">
+          <input
+            type="checkbox"
+            checked={forAbuse}
+            disabled={!write.allowed}
+            onChange={(event) => {
+              setForAbuse(event.target.checked);
+              resetIfSettled(close);
+            }}
+            className="mt-1 h-4 w-4 rounded border-line accent-brand-strong touch:h-5 touch:w-5"
+          />
+          <span>
+            Closed for abuse
+            <span className="block text-meta text-ink-muted">
+              Its owners cannot open a new account with the same login or email, also after the erasure.
+              You can lift it here later.
+            </span>
+          </span>
+        </label>
 
         <TypedConfirmation
           phrase="CLOSE"

@@ -203,6 +203,12 @@ business_profiles(id, tenant_id UNIQUE FK organizations, -- FORCEd tenant_isolat
 business_contacts(id, tenant_id FK, position, label, phone_e164 CHECK E.164,
   note TEXT,                          -- when to call, in the client's words
   UNIQUE (tenant_id, phone_e164) DEFERRABLE INITIALLY DEFERRED)   -- FORCEd tenant_isolation
+
+signup_blocks(id, tenant_id FK, kind IN (login, email), subject_ref, kek_id, lifted_at,
+  lifted_by, created_at, updated_at, UNIQUE (tenant_id, subject_ref) WHERE lifted_at IS NULL)
+  -- owners of an account closed for abuse, who may not open a new one (tenancy/signup_blocks.py).
+  -- subject_ref is a keyed HMAC, never the address; kept by the account's erasure. FORCEd
+  -- tenant_isolation, and a FOR SELECT policy for credential_session with no tenant set.
 ```
 
 ONE profile per client, the single source of what every agent says about the business:

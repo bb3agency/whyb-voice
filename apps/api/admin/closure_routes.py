@@ -3,6 +3,8 @@
     GET    /v1/admin/tenants/{tenant_id}/closure   what state is this account in
     POST   /v1/admin/tenants/{tenant_id}/closure   close now, erase after the grace window
     DELETE /v1/admin/tenants/{tenant_id}/closure   undo, while nothing has been deleted
+    POST   .../closure/signup-block                its owners may not open a new account
+    DELETE .../closure/signup-block                they may again
 
 The founder's *"the admins should be able to delete a clients business"* with the decision
 taken on it: close now, erase after a grace period, undo during it. `tenancy/closure.py`
@@ -79,10 +81,11 @@ from apps.api.agents.live_apply import queue_live_apply
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
 from apps.api.core.context import Principal
+from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
-from apps.api.tenancy import closure
+from apps.api.tenancy import closure, signup_blocks
 from apps.api.tenancy.closing import close_and_tell, forfeitable
 from apps.workers.account_closure import NOTICE_RESTORED, enqueue_closure_notice
 
@@ -143,6 +146,9 @@ class ClosureOut(BaseModel):
     #: erasure is scheduled. Zero means "today, at the next hourly sweep", NOT "already
     #: gone" — `erased_at` is the only field that says that.
     days_remaining: int | None
+    #: The account was closed for abuse, so its owners cannot open a new one until an operator
+    #: lifts it. Outlives the erasure.
+    signups_blocked: bool
     #: The unused prepaid credit the client loses when the account closes (D-699: unused
     #: credit is forfeited on closure, Terms and Refund Policy). Shown before the operator
     #: confirms; zero for an empty or overdrawn wallet.
@@ -150,7 +156,11 @@ class ClosureOut(BaseModel):
 
 
 def _out(
-    record: closure.ClosureRecord, *, now: datetime, forfeited: Decimal = Decimal("0.00")
+    record: closure.ClosureRecord,
+    *,
+    now: datetime,
+    signups_blocked: bool,
+    forfeited: Decimal = Decimal("0.00"),
 ) -> ClosureOut:
     remaining: int | None = None
     if record.erase_after is not None and not record.is_erased:
@@ -165,6 +175,7 @@ def _out(
         erased_at=record.erased_at,
         restorable=record.restorable,
         days_remaining=remaining,
+        signups_blocked=signups_blocked,
         forfeited_credit_inr=forfeited,
     )
 
@@ -188,6 +199,9 @@ class CloseIn(BaseModel):
     #: a client asking us to erase now is owed, and refusing it would push them to a
     #: separate, less audited path.
     grace_days: int = Field(default=closure.GRACE_DAYS, ge=0, le=35)
+    #: Closed for abuse: its owners' logins and addresses cannot open a new account, also after
+    #: this one is erased, until an operator lifts it (`tenancy/signup_blocks.py`).
+    for_abuse: bool = False
 
 
 @router.get(
@@ -217,7 +231,8 @@ async def read_closure(tenant_id: UUID, request: Request, principal: Reader) -> 
             scoped, request=request, principal=principal, tenant_id=tenant_id
         )
         forfeited = await forfeitable(scoped, tenant_id)
-    return _out(record, now=datetime.now(UTC), forfeited=forfeited)
+        blocked = await signup_blocks.in_force(scoped)
+    return _out(record, now=datetime.now(UTC), signups_blocked=blocked, forfeited=forfeited)
 
 
 @router.post(
@@ -264,9 +279,16 @@ async def close(
             actor=principal,
             reason=payload.reason,
             grace_days=payload.grace_days,
+            for_abuse=payload.for_abuse,
             ip=client_request_ip(request),
         )
-    return _out(closed.record, now=datetime.now(UTC), forfeited=closed.forfeited)
+        blocked = await signup_blocks.in_force(scoped)
+    return _out(
+        closed.record,
+        now=datetime.now(UTC),
+        signups_blocked=blocked,
+        forfeited=closed.forfeited,
+    )
 
 
 @router.delete(
@@ -348,7 +370,67 @@ async def restore(tenant_id: UUID, request: Request, principal: Closer) -> Closu
                     "numbers_not_reattached": numbers.failed + numbers.unsupported,
                 },
             )
-    return _out(record, now=datetime.now(UTC))
+        blocked = await signup_blocks.in_force(scoped)
+    return _out(record, now=datetime.now(UTC), signups_blocked=blocked)
+
+
+async def _set_signup_block(
+    tenant_id: UUID, *, request: Request, principal: Principal, block: bool
+) -> ClosureOut:
+    async with tenant_session(tenant_id) as scoped:
+        # Locked, as every write here is: a reopening at the same moment lifts what this adds.
+        record = await closure.read_closure(scoped, tenant_id=tenant_id, for_update=True)
+        if block and record.status != closure.CLOSED_STATUS:
+            raise ProblemError.conflict(
+                "tenant_not_closed",
+                "This client's account is open, so there is nothing to keep its owners from.",
+                remediation="Close the account first, and tick that it is for abuse.",
+            )
+        changed = (
+            await signup_blocks.block_owners(scoped, tenant_id=tenant_id)
+            if block
+            else await signup_blocks.lift(scoped, lifted_by=principal.user_id)
+        )
+        if changed:
+            await write_audit(
+                scoped,
+                action="tenant.signup_blocked" if block else "tenant.signup_block_lifted",
+                actor=principal,
+                tenant_id=tenant_id,
+                object_type="organization",
+                object_id=str(tenant_id),
+                ip=client_request_ip(request),
+            )
+        forfeited = await forfeitable(scoped, tenant_id)
+        blocked = await signup_blocks.in_force(scoped)
+    return _out(record, now=datetime.now(UTC), signups_blocked=blocked, forfeited=forfeited)
+
+
+@router.post(
+    "/signup-block",
+    response_model=ClosureOut,
+    openapi_extra=permission_meta("admin:tenants"),
+    summary="Keep the owners of this closed account from opening a new one",
+    description=(
+        "For an account already closed, by us or by its owner: the same as `for_abuse` on the "
+        "closing. The owners' logins and email addresses are refused a new account, however "
+        "they come; joining somebody else's business as staff is not refused. Works after the "
+        "erasure too. 409 `tenant_not_closed` for an open account. Reopening the account lifts "
+        "it."
+    ),
+)
+async def block_signups(tenant_id: UUID, request: Request, principal: Closer) -> ClosureOut:
+    return await _set_signup_block(tenant_id, request=request, principal=principal, block=True)
+
+
+@router.delete(
+    "/signup-block",
+    response_model=ClosureOut,
+    openapi_extra=permission_meta("admin:tenants"),
+    summary="Let the owners of an account closed for abuse open a new one again",
+)
+async def lift_signup_block(tenant_id: UUID, request: Request, principal: Closer) -> ClosureOut:
+    return await _set_signup_block(tenant_id, request=request, principal=principal, block=False)
 
 
 __all__ = ["close_account_confirmation", "router"]

@@ -22,7 +22,7 @@ from apps.api.billing.plans import IST
 from apps.api.billing.service import get_balance, to_paise
 from apps.api.compliance.audit import write_audit
 from apps.api.core.context import Principal
-from apps.api.tenancy import closure
+from apps.api.tenancy import closure, signup_blocks
 from apps.workers.account_closure import NOTICE_CLOSED, enqueue_closure_notice
 
 
@@ -47,9 +47,11 @@ async def close_and_tell(
     actor: Principal,
     reason: str,
     grace_days: int = closure.GRACE_DAYS,
+    for_abuse: bool = False,
     ip: str | None,
 ) -> Closed:
-    """On the tenant's own session. Does not commit.
+    """On the tenant's own session. Does not commit. `for_abuse` (an operator's tick) also keeps
+    its owners from opening a new account (`signup_blocks.py`).
 
     ONE TRANSACTION, and that is not tidiness. A closure that commits with no notice is a client
     discovering from a caller that their account ended; a notice that commits with no closure is
@@ -90,6 +92,8 @@ async def close_and_tell(
     # After the CAS, so only a real transition reaches the carrier. See
     # `agents/lifecycle.release_account_numbers` for why detach and not release.
     numbers = await release_account_numbers(session)
+    if for_abuse:
+        await signup_blocks.block_owners(session, tenant_id=tenant_id)
     await write_audit(
         session,
         action="tenant.closed",
@@ -100,6 +104,7 @@ async def close_and_tell(
         ip=ip,
         summary={
             "closed_by": "owner" if by_owner else "operator",
+            "for_abuse": for_abuse,
             "reason": record.reason,
             "erase_after": record.erase_after.isoformat() if record.erase_after else None,
             "grace_days": grace_days,

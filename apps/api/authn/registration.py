@@ -44,6 +44,7 @@ from apps.api.authn.throttle import OTP_BUDGET, SIGNUP_BUDGET, clear, pseudo_sub
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import credential_session
+from apps.api.tenancy.signup_blocks import assert_may_open_account
 
 log = get_logger(__name__)
 
@@ -181,6 +182,8 @@ async def complete_signup(
         raise _code_refused(outcome, code="invalid_code")
     await clear(OTP_BUDGET, realm=SIGNUP_REALM, subject_id=pending)
 
+    # After the code, which is what makes the answer theirs to hear.
+    await assert_may_open_account(email=address)
     subject_id = await create_verified_client(email=address, name=name, at=at)
     if subject_id is None:
         raise _address_taken()

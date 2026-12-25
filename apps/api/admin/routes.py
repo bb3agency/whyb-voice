@@ -89,6 +89,7 @@ from apps.api.engine import reachable_among
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads as kb_uploads
 from apps.api.tenancy.signup import clean_business_name
+from apps.api.tenancy.signup_blocks import assert_may_be_invited_as_owner
 from apps.workers.account_closure import (
     NOTICE_JOB,
     enqueue_notice_address_changed,
@@ -860,6 +861,7 @@ async def create_tenant(
     slug = payload.slug or service.derive_slug(name)
 
     owner_email = str(payload.owner.email)
+    await assert_may_be_invited_as_owner(owner_email)
     invited: list[UUID] = []
 
     async def _born(scoped: AsyncSession, tenant_id: UUID) -> None:
@@ -955,6 +957,8 @@ async def invite_member(
     does not work.
     """
     step_up.require(x_confirm_action, invite_member_confirmation(tenant_id))
+    if payload.role == "owner":
+        await assert_may_be_invited_as_owner(str(payload.email))
     async with tenant_session(tenant_id) as scoped:
         invitation_id, token = await service.create_invitation(
             scoped,

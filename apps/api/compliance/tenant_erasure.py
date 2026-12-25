@@ -252,7 +252,9 @@ TENANT_ERASURE_LIMITATIONS: tuple[str, ...] = (
     "erased organisation, but the records of who they were remain. That is client "
     "account data rather than caller data, it is the subject of a different erasure "
     "right, and destroying it would break the audit log's account of who ran this very "
-    "erasure.",
+    "erasure. Where WHYB Voice closed the account for abuse, a one-way mark of its owners' "
+    "logins and email addresses is kept as well, so that they cannot open a new account; no "
+    "address can be read out of it.",
 )
 
 TENANT_ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
@@ -465,7 +467,9 @@ TENANT_ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
             "and every dial gate refuses an erased organisation. The records of who "
             "they were remain, because they are client ACCOUNT data rather than the "
             "caller data this erasure covers, and because the audit log's account of "
-            "who ran this erasure names them."
+            "who ran this erasure names them. Where we closed the account for abuse, a "
+            "one-way mark of its owners' logins and email addresses keeps them from opening "
+            "a new one until we lift it, and no address can be read out of it."
         ),
         authority=(
             "SECURITY-COMPLIANCE §4 — we are the Processor for callers' data and the "
