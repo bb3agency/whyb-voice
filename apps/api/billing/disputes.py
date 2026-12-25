@@ -51,7 +51,6 @@ from apps.api.billing.first_payment import alert_payment_reversed
 from apps.api.billing.payments import PROVIDER, paise_to_inr
 from apps.api.billing.service import (
     DISPUTE_HOLD_KIND,
-    DISPUTE_RELEASE_KIND,
     find_entry_by_ref,
     find_topup,
     lock_tenant_credits,
@@ -67,6 +66,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 
 log = get_logger(__name__)
 
+DISPUTE_RELEASE_KIND: Final = "dispute_release"
 
 #: A dispute's outcomes. An open state arriving after one is a late redelivery unless the
 #: dispute moved to a later phase (`_escalated`).

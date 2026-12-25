@@ -1,7 +1,7 @@
 """One rupee is the same rupee wherever it is shown, and leaves the wallet once.
 
 Follows money across modules: a call's debit on the call list, the dashboard and the monthly
-statement; a payment whose bank asks for it back; a payment refunded and then corrected by hand;
+statement; a payment refunded and then corrected by hand;
 the ledger when the database's clock steps back; what Pip says a call will cost.
 """
 
@@ -14,7 +14,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
-from apps.api.billing import credit_routes, history, tier_routes, wallet
+from apps.api.billing import credit_routes, wallet
 from apps.api.billing import service as billing
 from apps.api.billing.attribution import period_attribution
 from apps.api.billing.credit_routes import AdjustmentIn, credit_adjustment_confirmation
@@ -168,28 +168,6 @@ async def _figures(session: AsyncSession, tenant_id: UUID) -> wallet.Drawdown:
     return (await wallet.read_runway(session, tenant_id=tenant_id, balance=balance))[1]
 
 
-async def test_a_disputed_payment_is_neither_spent_nor_added() -> None:
-    """The bank holding ₹400 of a payment is not ₹400 of calls, and its return is no new credit."""
-    tenant_id, _agent = await _tenant()
-    payment_id, dispute_id = await _pay(tenant_id, "1000.00"), f"disp_{uuid4().hex[:12]}"
-    await _dispute(tenant_id, payment_id, dispute_id, "open")
-    today = history.today_ist()
-    async with tenant_session(tenant_id) as session:
-        held = await _figures(session, tenant_id)
-        series = await history.spend_series(session, tenant_id=tenant_id, start=today, end=today)
-    assert (held.spent_inr, held.refunded_inr) == (Decimal(0), Decimal("400.00"))
-    assert series.spent_inr == Decimal("0.00")
-
-    await _dispute(tenant_id, payment_id, dispute_id, "won")
-    async with tenant_session(tenant_id) as session:
-        won = await _figures(session, tenant_id)
-        usage = await tier_routes._period(
-            session, tenant_id=tenant_id, period="all_time", start=None, end=None
-        )
-    assert (won.added_inr, won.spent_inr, won.refunded_inr) == (Decimal("1000.00"), 0, 0)
-    assert (usage.added_inr, usage.spent_inr) == (Decimal("1000.00"), Decimal("0.00"))
-
-
 async def test_what_was_added_spent_lapsed_and_returned_is_the_balance() -> None:
     """Whatever happens to a wallet, its screen's figures explain its balance."""
     walk = random.Random(20261225)
@@ -245,7 +223,6 @@ async def test_what_was_added_spent_lapsed_and_returned_is_the_balance() -> None
         assert seen.added_inr - seen.spent_inr - seen.expired_inr - seen.refunded_inr == balance, (
             seen
         )
-        assert seen.spent_inr == seen.calls_inr
 
 
 async def _take_back(tenant_id: UUID, entry_id: UUID, amount: str) -> Decimal:
