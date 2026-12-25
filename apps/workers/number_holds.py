@@ -352,7 +352,7 @@ def _which(agent: str | None) -> str:
 def _why(reason: str, *, days: int) -> str:
     if reason == "account_closed":
         return f"your {PRODUCT} account has been closed"
-    return f"your calling credit has been below zero for {days} days"
+    return f"your calling credit has been below zero for {days} days or more"
 
 
 def compose(

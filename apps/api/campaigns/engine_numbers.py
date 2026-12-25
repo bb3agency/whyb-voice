@@ -85,7 +85,7 @@ _UNPRICED_SQL: Final = (
 )
 
 
-def _next_renewal(anchor: date, today: date) -> date:
+def next_renewal_date(anchor: date, today: date) -> date:
     """The first renewal date of a number anchored on `anchor` that is after `today`."""
     current = rental_period_start(anchor, today)
     day = today
@@ -108,7 +108,7 @@ async def price_recorded_number(session: AsyncSession, *, number_id: UUID) -> bo
     price = await attested_price_inr(session)
     if price is None:
         return False
-    starts = _next_renewal(ist_date(recorded_at), today_ist())
+    starts = next_renewal_date(ist_date(recorded_at), today_ist())
     await session.execute(
         text(
             "UPDATE phone_numbers SET client_inr_per_month = :inr, engine_owned = true, "

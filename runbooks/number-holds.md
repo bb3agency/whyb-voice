@@ -10,6 +10,16 @@ A client is **stopped** when its account is closed, or its prepaid wallet has be
 for `number_hold_after_negative_days` (Ops console → Billing → Payments; default 7, proposed and
 not confirmed by the founder). A wallet below zero during an active trial stops nothing.
 
+**A bank dispute (D-1220).** While credit held for a payment dispute is all that keeps the
+wallet below zero, and the client's bank has not decided, the client is not stopped: its numbers
+are kept and we pay their rent. The daily renewal charges the client nothing and raises
+`number_rent_paid_by_us` (admin alerts) while it lasts; our cost is on the client's Spend page as
+for any number. Callers hear the out-of-credit apology meanwhile, as with any empty wallet. When
+the dispute is won the credit is back and rent is charged from the next renewal, never
+for the months we paid. When it is lost the days
+below zero are counted from the decision, with the emails below. A wallet that would be below
+zero without the dispute, and a closed account, follow the ordinary rule.
+
 Every number we rent for a stopped client is then **held** (`phone_number_holds`, one open
 row per number):
 
