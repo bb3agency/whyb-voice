@@ -39,6 +39,7 @@ import {
 import { attentionKey } from "./attention";
 import { callHandlingKeys, callerHelpKeys } from "./callHandling";
 import { apiRequest, type AgentSummary, type Session } from "./client";
+import { useHeldKeys } from "./heldKeys";
 import { publishingKeys } from "./publishing";
 import type { components } from "./schema";
 
@@ -362,10 +363,18 @@ function useAgentRefresh(session: Session, agentId?: string): () => Promise<unkn
 
 export function useCreateAgent(session: Session): UseMutationResult<Agent, Error, AgentCreateIn> {
   const refresh = useAgentRefresh(session);
+  const keys = useHeldKeys();
   return useMutation({
     mutationFn: (draft: AgentCreateIn) =>
-      apiRequest<Agent>(session, "/v1/agents", { method: "POST", body: draft }),
-    onSuccess: refresh,
+      apiRequest<Agent>(session, "/v1/agents", {
+        method: "POST",
+        body: draft,
+        idempotencyKey: keys.keyFor(JSON.stringify(draft)),
+      }),
+    onSuccess: (_agent, draft) => {
+      keys.done(JSON.stringify(draft));
+      return refresh();
+    },
   });
 }
 

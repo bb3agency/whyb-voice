@@ -1,8 +1,10 @@
 import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { useCreateAgent } from "@/lib/api/agents";
 import { useCreateCampaign, useDuplicateCampaign } from "@/lib/api/campaigns";
 import { useLogRightsRequest } from "@/lib/api/compliancePack";
+import { useCreateFollowUp } from "@/lib/api/followUps";
 import { useCreateInboundLine } from "@/lib/api/inboundLines";
 import { useClientSession } from "@/lib/api/session";
 
@@ -16,6 +18,7 @@ import { problem, renderClientPage, type Routes } from "./harness";
 type Made = { isError: boolean; isSuccess: boolean; mutate: () => void };
 
 const LINE = { agent_id: "a1", name: "Front desk" };
+const AGENT = { name: "Reception", direction: "both", language_primary: "te-IN" } as const;
 const CASES: readonly [string, string, () => Made][] = [
   [
     "a campaign draft",
@@ -49,6 +52,22 @@ const CASES: readonly [string, string, () => Made][] = [
       return { ...log, mutate: () => log.mutate({ kind: "access", channel: "email", phone: "+910000000000" } as never) };
     },
   ],
+  [
+    "an agent",
+    "/v1/agents",
+    () => {
+      const create = useCreateAgent(useClientSession());
+      return { ...create, mutate: () => create.mutate(AGENT) };
+    },
+  ],
+  [
+    "a Follow-up",
+    "/v1/follow-ups",
+    () => {
+      const create = useCreateFollowUp(useClientSession());
+      return { ...create, mutate: () => create.mutate({ name: "Call back", trigger: { kind: "manual" }, steps: [] } as never) };
+    },
+  ],
 ];
 
 describe("one key per attempt", () => {
@@ -76,5 +95,21 @@ describe("one key per attempt", () => {
     expect(lost).toBeTruthy();
     expect(again).toBe(lost);
     expect(another).not.toBe(lost);
+  });
+
+  it("gives an agent asked for under another name another key", async () => {
+    let create!: ReturnType<typeof useCreateAgent>;
+    function Probe() {
+      create = useCreateAgent(useClientSession());
+      return null;
+    }
+    const { calls } = await renderClientPage(<Probe />, { "POST /v1/agents": problem(503, { title: "No answer" }) });
+    for (const name of ["Reception", "Front desk", "Reception"]) {
+      await act(async () => void (await create.mutateAsync({ ...AGENT, name }).catch(() => {})));
+    }
+    const [first, renamed, again] = calls.filter((call) => call.method === "POST").map((call) => call.headers["Idempotency-Key"]);
+    expect(first).toBeTruthy();
+    expect(renamed).not.toBe(first);
+    expect(again).toBe(first);
   });
 });

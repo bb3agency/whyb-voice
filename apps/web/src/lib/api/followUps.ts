@@ -29,6 +29,7 @@ import {
 } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
+import { useHeldKeys } from "./heldKeys";
 import { lensBody, rereadMovedLeads, type LeadLens } from "./leads";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
@@ -125,8 +126,15 @@ export function useCreateFollowUp(
   session: Session,
 ): UseMutationResult<FollowUpOut, Error, FollowUpCreateIn> {
   const client = useQueryClient();
+  const keys = useHeldKeys();
   return useMutation({
-    mutationFn: (body) => apiRequest<FollowUpOut>(session, PATH, { method: "POST", body }),
+    mutationFn: (body) =>
+      apiRequest<FollowUpOut>(session, PATH, {
+        method: "POST",
+        body,
+        idempotencyKey: keys.keyFor(JSON.stringify(body)),
+      }),
+    onSuccess: (_made, body) => keys.done(JSON.stringify(body)),
     // Settled: a 409 `follow_up_starter_exists` means the list it was offered from is stale.
     onSettled: () => refresh(client, session.orgSlug),
   });
