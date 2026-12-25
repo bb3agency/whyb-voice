@@ -685,6 +685,42 @@ async def test_a_script_save_moves_its_quick_facts_into_pinned_facts_and_splices
         )
 
 
+async def test_a_pinned_answer_with_bracketed_lines_reaches_calls_whole_and_leaves_whole() -> None:
+    """A line starting with `[` opens a section for every splicer, so timings typed as
+    "[Mon-Fri] 9 to 6" were cut off on the agent's lines and stayed in its instructions after
+    the owner changed them."""
+    from apps.api.agents.t0_block import with_knowledge_of
+    from apps.api.teach import pinned as pinned_store
+
+    tenant_id, _ = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        fact_id = await pinned_store.add_pinned(
+            session,
+            tenant_id=tenant_id,
+            question="When are you open?",
+            answer="Our timings:\n[Mon-Fri] 9 to 6\n[Sat] 10 to 2",
+            origin="taught",
+            created_by=None,
+        )
+        body = await pinned_store.spliced_body(session, "[GOAL]\nHelp each caller.")
+        on_a_line = with_knowledge_of(body, "[GOAL]\nTake the order.", identity="Asha.")
+        assert "[Mon-Fri] 9 to 6" in on_a_line and "[Sat] 10 to 2" in on_a_line
+
+        await fact_store.update_fact(
+            session,
+            tenant_id=tenant_id,
+            fact_id=fact_id,
+            text_value="Every day, 9 to 8.",
+            question=None,
+            pinned=None,
+            edited_by=None,
+            auto_approve=True,
+        )
+        body = await pinned_store.spliced_body(session, body)
+        assert "Every day, 9 to 8." in body
+        assert "[Mon-Fri]" not in body and "[Sat]" not in body
+
+
 async def test_pinned_facts_have_a_ceiling_and_reorder_names_every_fact() -> None:
     from apps.api.teach import pinned as pinned_store
 

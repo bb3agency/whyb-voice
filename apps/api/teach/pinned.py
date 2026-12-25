@@ -69,8 +69,20 @@ async def list_pinned(session: AsyncSession) -> list[PinnedFact]:
     return [PinnedFact(id=r[0], question=r[1], answer=r[2]) for r in rows]
 
 
+def _within_section(answer: str) -> str:
+    """`answer` with no line of its own starting with `[`, which every splicer reads as the
+    next section: "[Mon-Fri] 9 to 6" on its second line would cut the facts short on an
+    agent's lines and be left behind in its instructions once the fact was changed."""
+    first, *rest = answer.splitlines() or [""]
+    if not any(line.startswith("[") for line in rest):
+        return answer
+    return "\n".join([first, *(f" {line}" if line.startswith("[") else line for line in rest)])
+
+
 def pairs_of(facts: Sequence[PinnedFact]) -> list[tuple[str, str]]:
-    return [(fact.question or "", fact.answer) for fact in facts]
+    return [
+        (" ".join((fact.question or "").split()), _within_section(fact.answer)) for fact in facts
+    ]
 
 
 def section_chars(pairs: Sequence[tuple[str, str]]) -> int:
@@ -227,7 +239,7 @@ async def pin_pairs(
     have = {(q.casefold(), a.casefold()) for q, a in pinned}
     added = 0
     for question, answer in pairs:
-        key = (question.casefold(), answer.casefold())
+        key = (" ".join(question.split()).casefold(), _within_section(answer).casefold())
         if key in have:
             continue
         if within_room and section_chars([*pinned, (question, answer)]) > MAX_PINNED_CHARS:
