@@ -381,6 +381,7 @@ team_alerts(id, tenant_id, agent_id, call_id FK calls, contact_id, trigger IN (a
   -- `agent_test_cases.caller_lines` to 1..20 lines (was 6) so a guided procedure can be a
   -- saved test.
 follow_ups(id, tenant_id, name 1..80, status IN (draft, live, paused, off) DEFAULT draft,
+  pause_reason NULL IN (account_reopened) -- NULL = a person paused it; read only while paused,
   trigger JSONB object, settings JSONB object, draft JSONB array NULL, live_version_id NULL
   FK follow_up_versions, starter NULL IN (call_new_leads, qualify_new_leads,
   missed_call_callback, appointment_reminder, payment_reminder, win_back), created_by NULL
@@ -803,7 +804,8 @@ campaigns(id, tenant_id, agent_id, name, classification ENUM[promotional,transac
     -- place backoff actually exists; the ARQ job ladder is flat (FLOWS §6). The client
     -- chooses it per campaign since D-773: 1–5 tries, each gap one of 15, 30, 60, 120,
     -- 240 or 1440 minutes (`campaigns.service.validated_retry_policy`).
-  auto_pause_reason TEXT NULL CHECK (IN complaint_spike, out_of_credit, spend_cap),
+  auto_pause_reason TEXT NULL CHECK (IN complaint_spike, out_of_credit, spend_cap,
+    account_reopened),
     -- which automatic safety paused it (migration e7a3c5d9b1f4, D-773); maintenance and
     -- the healer have their own marker columns. Cleared by any move a person makes.
   complaint_reviewed_at NULL,

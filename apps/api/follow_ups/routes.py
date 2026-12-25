@@ -82,6 +82,7 @@ async def _out(session: AsyncSession, row: service.Row) -> FollowUpOut:
         id=row.id,
         name=row.name,
         status=row.status,  # type: ignore[arg-type]
+        pause_reason=row.pause_reason,  # type: ignore[arg-type]
         starter=row.starter,  # type: ignore[arg-type]
         trigger=row.trigger,
         settings=row.settings,
@@ -138,6 +139,7 @@ async def list_follow_ups(
                 id=r.id,
                 name=r.name,
                 status=r.status,  # type: ignore[arg-type]
+                pause_reason=r.pause_reason,  # type: ignore[arg-type]
                 starter=r.starter,  # type: ignore[arg-type]
                 trigger=r.trigger,
                 starts_when=d.starts_when(r.trigger),

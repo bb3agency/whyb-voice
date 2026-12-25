@@ -712,7 +712,10 @@ ported per client wish.
   and the status switch has no way out of `churned`; the one door back is the undo on the
   client's Closure page (`tenancy/closure.restore_account`). It cannot bring back a number given
   up meanwhile or the approval for automatic top-ups, and the email that says the account is
-  open again names both. An erased client is a 404 on the status switch rather than a 409: it is
+  open again names both. Its running campaigns and live Follow-ups come back paused, a campaign
+  waiting for its day comes back as a draft, and none of our own jobs resumes any of them; the
+  owner does, and the same email says where (`tenancy/reopened.py`). Incoming calls are
+  answered at once. An erased client is a 404 on the status switch rather than a 409: it is
   not a client any more, and coming back is a new account.
 - **A closed account stops answering (D-671).** The close detaches every number from its
   agent (`agents/lifecycle.release_account_numbers`) and the undo re-attaches

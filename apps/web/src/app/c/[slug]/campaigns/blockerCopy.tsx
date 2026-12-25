@@ -379,4 +379,8 @@ export const PAUSE_COPY: Record<PauseReason, { title: string; text: string }> = 
     title: "Paused: monthly spending limit reached",
     text: "Raise the limit, or wait for next month.",
   },
+  account_reopened: {
+    title: "Paused: your account was opened again",
+    text: "It calls nobody until you start it.",
+  },
 };

@@ -346,7 +346,8 @@ async def close(
     description=(
         "Reverses a close while nothing has been deleted: the account goes back to "
         "`active`, or to `suspended` if it was suspended when it was closed (reactivate it "
-        "separately), the scheduled erasure is cancelled, and the client is emailed to say "
+        "separately), the scheduled erasure is cancelled, its campaigns and Follow-ups come "
+        "back paused until the client resumes them, and the client is emailed to say "
         "so. Refused with 409 `tenant_already_erased` once the erasure has RUN — that is "
         "the only refusal, and it is a fact about the data rather than a clock, so a "
         "deadline that has passed while the sweep was behind is still reversible. "
@@ -366,7 +367,8 @@ async def restore(tenant_id: UUID, request: Request, principal: Closer) -> Closu
         # "closed", the loser's CAS matches nothing, and both send the notice, re-attach
         # the numbers and write `tenant.closure_reversed`.
         before = await closure.read_closure(scoped, tenant_id=tenant_id, for_update=True)
-        record = await closure.restore_account(scoped, tenant_id=tenant_id)
+        restored = await closure.restore_account(scoped, tenant_id=tenant_id)
+        record = restored.record
         if before.closed_at is not None:
             changed = await closure.since_closed(scoped, closed_at=before.closed_at)
             await enqueue_closure_notice(
@@ -376,8 +378,9 @@ async def restore(tenant_id: UUID, request: Request, principal: Closer) -> Closu
                 suspended=record.status == "suspended",
                 numbers_lost=changed.numbers,
                 auto_recharge_ended=changed.auto_recharge,
-                running_campaigns=changed.running_campaigns,
-                waiting_follow_ups=changed.waiting_follow_ups,
+                paused_campaigns=restored.quieted.campaigns,
+                cancelled_starts=restored.quieted.starts,
+                paused_follow_ups=restored.quieted.follow_ups,
             )
             numbers = await restore_account_numbers(scoped)
             # Nothing is published for a closed account, so its agents may hold older settings,
@@ -407,6 +410,9 @@ async def restore(tenant_id: UUID, request: Request, principal: Closer) -> Closu
                         before.erase_after.isoformat() if before.erase_after else None
                     ),
                     "closure_reason": before.reason,
+                    "campaigns_paused": restored.quieted.campaigns,
+                    "campaign_starts_cancelled": restored.quieted.starts,
+                    "follow_ups_paused": restored.quieted.follow_ups,
                     "numbers_reattached": numbers.moved,
                     "numbers_not_reattached": numbers.failed + numbers.unsupported,
                 },

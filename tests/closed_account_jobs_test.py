@@ -181,6 +181,10 @@ async def test_a_follow_up_waits_while_the_account_is_closed() -> None:
     assert await follow_ups.drive_follow_up_run({"job_try": 1}, payload) == "account_closed"
     assert await follow_ups._tenant_tick(tenant_id, has_due=True, has_dates=True, slow=True) == 0
     await _reopen(tenant_id)
+    # Open again, and paused until the owner resumes it (`tenancy/reopened`).
+    assert await follow_ups.drive_follow_up_run({"job_try": 1}, payload) == "steps=0"
+    async with tenant_session(tenant_id) as session:
+        await follow_up_rows.resume(session, follow_up_id, tenant_id=tenant_id)
     assert await follow_ups.drive_follow_up_run({"job_try": 1}, payload) == "steps=1"
 
 
@@ -218,9 +222,7 @@ async def test_nobody_at_a_closed_account_is_alerted_or_written_to(
             ).scalars()
             asked = [tenant_id in set(rows) for rows in (digests, translated, prices)]
         async with tenant_session(tenant_id) as session:
-            knowledge = await session.execute(
-                text(kb_aggregation._AGENT_SQL), {"aid": agent_id}
-            )
+            knowledge = await session.execute(text(kb_aggregation._AGENT_SQL), {"aid": agent_id})
             return (*asked, knowledge.first() is not None)
 
     lot = lots_expiry.LapsingLot(

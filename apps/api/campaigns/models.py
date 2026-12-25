@@ -60,7 +60,8 @@ CAMPAIGN_STATUSES = ("draft", "scheduled", "running", "paused", "completed", "ca
 CAMPAIGN_KINDS = ("standard", "pip")
 #: The automatic pauses that carry no marker column of their own (D-773). Maintenance and
 #: the healer are named by `paused_by_maintenance_id` / `paused_by_heal_id`.
-AUTO_PAUSE_REASONS = ("complaint_spike", "out_of_credit", "spend_cap")
+#: `account_reopened`: it was calling when the account closed (`tenancy/reopened`).
+AUTO_PAUSE_REASONS = ("complaint_spike", "out_of_credit", "spend_cap", "account_reopened")
 LEFT_OUT_KINDS = ("listed", "added")
 
 CONTACT_STATUSES = (

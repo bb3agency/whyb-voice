@@ -464,6 +464,10 @@ TENANT_TABLES = [
     # append-only: the client edits both, and `audit_log` holds the trail.
     "business_profiles",
     "business_contacts",
+    # The owners of an account closed for abuse, as keyed one-way references (migration
+    # c9e2b7f4a1d6). Tenant data that outlives the tenant's erasure. A second FOR SELECT
+    # policy lets sign-up (`credential_session`) ask it before there is any tenant.
+    "signup_blocks",
     # Each client's AI-written examples and suggestions (D-827, migration e4b7c2d9a183).
     "business_copies",
     # A new owner's first run and its spoken brief (D-855, migration f8d2a6c4b1e7): the job,

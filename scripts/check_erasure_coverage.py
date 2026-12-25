@@ -243,6 +243,14 @@ _SQL_NOISE = frozenset({"select", "values", "set", "only", "lateral", "where", "
 # in `compliance/deletion.ERASURE_LIMITATIONS`, which is where the client-facing wording
 # of the same fact lives.
 ERASURE_EXEMPT: dict[str, str] = {
+    "signup_blocks": (
+        "The owners of a business whose account WE closed for abuse, never its callers: each "
+        "row is a keyed one-way reference of a login or an email address, made with a key this "
+        "database does not hold, so nobody can read an address out of it. Erasing it with the "
+        "account would let the same person open a new one the same day, which is the one thing "
+        "the row is for; an operator lifts it (`tenancy/signup_blocks`), and then it blocks "
+        "nobody. SECURITY-COMPLIANCE section 4 names it."
+    ),
     # ── append-only ledgers (hard rule 4) ───────────────────────────────────────────────
     "consent_ledger": (
         "Append-only proof that a call was permitted, carrying the caller's number by "

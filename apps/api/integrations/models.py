@@ -134,6 +134,9 @@ class OutboundWebhook(PKMixin, TimestampMixin, Base):
     paused_at: Mapped[datetime | None] = mapped_column()
     #: When the failing streak that paused it began; Resume also replays failures from then.
     failing_since: Mapped[datetime | None] = mapped_column()
+    #: Why it is paused when the breaker did not do it: `key_maker_left`, the person whose API
+    #: key made it was taken off the team. Read only while `paused_at` is set.
+    pause_reason: Mapped[str | None] = mapped_column(String)
     #: The API key that created this endpoint through `/api/v1`; NULL when a person did.
     managed_by_key_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("api_keys.id", ondelete="SET NULL")

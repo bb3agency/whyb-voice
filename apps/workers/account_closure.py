@@ -140,12 +140,13 @@ def _reopened(
     suspended: bool,
     numbers_lost: int,
     auto_recharge_ended: bool,
-    running_campaigns: int,
-    waiting_follow_ups: int,
+    paused_campaigns: int,
+    cancelled_starts: int,
+    paused_follow_ups: int,
 ) -> Email:
     """The email that says the account is open again, what the closing ended for good and what
-    starts by itself. Without it an owner looks for a number that is gone, waits for a top-up
-    that will never come, or finds an old campaign ringing people."""
+    waits for the owner (`tenancy/reopened`). Without it an owner looks for a number that is
+    gone, waits for a top-up that will never come, or wonders why nobody is being called."""
     lines = [
         f"The account for {business} is back. Your team can sign in, and your agents can be "
         "published and take calls again.",
@@ -157,26 +158,36 @@ def _reopened(
             "this email and we will tell you what to do."
         )
     changed: list[tuple[str, str]] = []
-    if running_campaigns and not suspended:
-        several = running_campaigns > 1
+    if paused_campaigns:
+        several = paused_campaigns > 1
         changed.append(
             (
                 "Campaigns",
-                (f"{running_campaigns} campaigns were" if several else "One campaign was")
-                + " running when the account closed and "
-                + ("carry" if several else "carries")
-                + " on calling now. Pause "
+                (f"{paused_campaigns} campaigns are" if several else "One campaign is")
+                + " paused and will not call anyone until you start "
                 + ("them" if several else "it")
-                + " on the Campaigns page if you do not want that.",
+                + " again on the Campaigns page.",
             )
         )
-    if waiting_follow_ups:
-        people = "1 person was" if waiting_follow_ups == 1 else f"{waiting_follow_ups} people were"
+    if cancelled_starts:
+        several = cancelled_starts > 1
+        changed.append(
+            (
+                "Planned starts",
+                (f"{cancelled_starts} campaigns were" if several else "One campaign was")
+                + " set to start on a day. "
+                + ("They are drafts" if several else "It is a draft")
+                + " again: set the day on the Campaigns page.",
+            )
+        )
+    if paused_follow_ups:
+        several = paused_follow_ups > 1
         changed.append(
             (
                 "Follow-ups",
-                f"{people} in the middle of a Follow-up and will get its next step now. Pause it "
-                "on the Follow-ups page if you do not want that.",
+                (f"{paused_follow_ups} Follow-ups are" if several else "One Follow-up is")
+                + " paused and will not call or message anyone until you press Resume on the "
+                "Follow-ups page.",
             )
         )
     if numbers_lost:
@@ -220,8 +231,9 @@ def _compose(
     suspended: bool = False,
     numbers_lost: int = 0,
     auto_recharge_ended: bool = False,
-    running_campaigns: int = 0,
-    waiting_follow_ups: int = 0,
+    paused_campaigns: int = 0,
+    cancelled_starts: int = 0,
+    paused_follow_ups: int = 0,
 ) -> Email:
     """The email, in the client's terms and with nothing they cannot act on.
 
@@ -245,8 +257,9 @@ def _compose(
             suspended=suspended,
             numbers_lost=numbers_lost,
             auto_recharge_ended=auto_recharge_ended,
-            running_campaigns=running_campaigns,
-            waiting_follow_ups=waiting_follow_ups,
+            paused_campaigns=paused_campaigns,
+            cancelled_starts=cancelled_starts,
+            paused_follow_ups=paused_follow_ups,
         )
     if event == NOTICE_ADDRESS_CHANGED:
         # NO ADDRESSES IN THE BODY, neither the old nor the new. This message goes to the
@@ -447,8 +460,9 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             suspended=bool(payload.get("suspended")),
             numbers_lost=int(payload.get("numbers_lost") or 0),
             auto_recharge_ended=bool(payload.get("auto_recharge_ended")),
-            running_campaigns=int(payload.get("running_campaigns") or 0),
-            waiting_follow_ups=int(payload.get("waiting_follow_ups") or 0),
+            paused_campaigns=int(payload.get("paused_campaigns") or 0),
+            cancelled_starts=int(payload.get("cancelled_starts") or 0),
+            paused_follow_ups=int(payload.get("paused_follow_ups") or 0),
         )
         transport = get_transport(
             EmailPurpose.SECURITY if event == NOTICE_ADDRESS_CHANGED else EmailPurpose.NOTIFICATIONS
@@ -658,8 +672,9 @@ async def enqueue_closure_notice(
     suspended: bool = False,
     numbers_lost: int = 0,
     auto_recharge_ended: bool = False,
-    running_campaigns: int = 0,
-    waiting_follow_ups: int = 0,
+    paused_campaigns: int = 0,
+    cancelled_starts: int = 0,
+    paused_follow_ups: int = 0,
 ) -> None:
     """Promise the client's notice, in the caller's transaction.
 
@@ -676,9 +691,10 @@ async def enqueue_closure_notice(
     from a caller, and a notice with no closure is a client told their business was shut
     down when it was not.
 
-    `erase_on` is the IST day as `2027-01-24`; `erase_now` is a closing with no wait. The last
-    five belong to a reopening: whether outgoing calls are still stopped, and what changed or
-    starts by itself (`closure.since_closed`), read in the transaction that reopened it.
+    `erase_on` is the IST day as `2027-01-24`; `erase_now` is a closing with no wait. The rest
+    belong to a reopening: whether outgoing calls are still stopped, what the closing ended
+    (`closure.since_closed`) and what came back paused (`reopened.keep_quiet`), read in the
+    transaction that reopened it.
     """
     await enqueue_outbox(
         session,
@@ -692,8 +708,9 @@ async def enqueue_closure_notice(
             "suspended": suspended,
             "numbers_lost": numbers_lost,
             "auto_recharge_ended": auto_recharge_ended,
-            "running_campaigns": running_campaigns,
-            "waiting_follow_ups": waiting_follow_ups,
+            "paused_campaigns": paused_campaigns,
+            "cancelled_starts": cancelled_starts,
+            "paused_follow_ups": paused_follow_ups,
         },
     )
 

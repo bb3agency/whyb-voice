@@ -3165,7 +3165,7 @@ export interface paths {
         post: operations["close_v1_admin_tenants__tenant_id__closure_post"];
         /**
          * Undo a closure — reopen the account and cancel the scheduled erasure
-         * @description Reverses a close while nothing has been deleted: the account goes back to `active`, or to `suspended` if it was suspended when it was closed (reactivate it separately), the scheduled erasure is cancelled, and the client is emailed to say so. Refused with 409 `tenant_already_erased` once the erasure has RUN — that is the only refusal, and it is a fact about the data rather than a clock, so a deadline that has passed while the sweep was behind is still reversible. Reopening an account that is not closed returns its current state unchanged.
+         * @description Reverses a close while nothing has been deleted: the account goes back to `active`, or to `suspended` if it was suspended when it was closed (reactivate it separately), the scheduled erasure is cancelled, its campaigns and Follow-ups come back paused until the client resumes them, and the client is emailed to say so. Refused with 409 `tenant_already_erased` once the erasure has RUN — that is the only refusal, and it is a fact about the data rather than a clock, so a deadline that has passed while the sweep was behind is still reversible. Reopening an account that is not closed returns its current state unchanged.
          */
         delete: operations["restore_v1_admin_tenants__tenant_id__closure_delete"];
         options?: never;
@@ -24550,7 +24550,7 @@ export interface components {
             /** Name */
             name: string;
             /** Pause Reason */
-            pause_reason?: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap") | null;
+            pause_reason?: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap" | "account_reopened") | null;
             /** Scheduled Start At */
             scheduled_start_at?: string | null;
             /** Status */
@@ -31224,6 +31224,8 @@ export interface components {
             live_version: components["schemas"]["LiveVersionOut"] | null;
             /** Name */
             name: string;
+            /** Pause Reason */
+            pause_reason?: "account_reopened" | null;
             /** Problems */
             problems: components["schemas"]["ProblemOut"][];
             settings: components["schemas"]["Settings"];
@@ -31367,6 +31369,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Pause Reason */
+            pause_reason?: "account_reopened" | null;
             /** Starter */
             starter: ("call_new_leads" | "qualify_new_leads" | "missed_call_callback" | "appointment_reminder" | "payment_reminder" | "win_back") | "campaign_whatsapp" | null;
             /** Starts When */
@@ -39140,7 +39144,7 @@ export interface components {
             /** Number Id */
             number_id: string | null;
             /** Pause Reason */
-            pause_reason: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap") | null;
+            pause_reason: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap" | "account_reopened") | null;
             /** Purpose */
             purpose: string | null;
             /**
