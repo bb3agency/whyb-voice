@@ -63,6 +63,7 @@ from whyb_shared.document_ingest import (
     DocumentRefusedError,
     DocumentUnreadableError,
     ExtractedText,
+    OcrUnansweredError,
     OcrUnavailableError,
 )
 
@@ -70,7 +71,7 @@ from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.crm.assist import ASSIST_FEATURE_KB_OCR
 from apps.api.db.base import uuid7
@@ -94,7 +95,7 @@ from apps.api.kb.models import (
     text_is_read,
 )
 from apps.api.kb.structured_text import PARSER_VERSION, looks_like_markdown, read_markdown
-from apps.api.kb.uploads import enqueue_ingest
+from apps.api.kb.uploads import INGEST_KB_SOURCE_JOB, enqueue_ingest
 from apps.workers.document_ocr import OcrImage, PaidOcrUnusableError, ocr_images
 from apps.workers.document_pictures import read_pictures, reading_paused
 from apps.workers.document_text import assemble, read_document
@@ -346,6 +347,8 @@ async def _extract(
             extracted = await _read_with_pictures(
                 session, tenant_id=tenant_id, upload_id=upload_id, data=data, kind=kind
             )
+    except OcrUnansweredError:
+        raise
     except OcrUnavailableError as unavailable:
         # An OPERATOR fixes this, not a retry and not the client: no model leg is
         # configured for reading photographs on this deployment. The status says so, and
@@ -431,8 +434,8 @@ async def _read_with_pictures(
     try:
         return assemble(parts, pictures.blocks)
     except DocumentEmptyError:
-        if pictures.unavailable is not None:
-            raise pictures.unavailable from None
+        if (why := pictures.unavailable or pictures.unanswered) is not None:
+            raise why from None
         raise
 
 
@@ -494,6 +497,8 @@ async def ingest_kb_source(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """
     try:
         return await _ingest_kb_source(payload)
+    except OcrUnansweredError:
+        return await _wait_for_the_reader(payload)
     except Retry:
         # Already arq's (`storage.StorageUnavailableError`), with its own wait.
         raise
@@ -506,6 +511,57 @@ async def ingest_kb_source(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             )
             raise Retry(defer=ladder_delay_s(INGEST_RETRY_BACKOFF_S, attempt)) from exc
         raise
+
+
+#: The waits for a reader that does not answer: the first ones for a moment's trouble, then this
+#: often until `READER_WAITS_MAX` waits are over, about a day. Shorter than `RETRY_STALLED_AFTER`,
+#: so the sweep, which never approves, does not take the upload from its own job.
+READER_WAITS_S: Final = (60.0, 300.0)
+READER_WAIT_S: Final = 1200.0
+READER_WAITS_MAX: Final = 72
+NOT_READ_NOW_DETAIL: Final = "We can't read photos right now. We will try again by ourselves."
+
+
+async def _wait_for_the_reader(payload: dict[str, Any]) -> str:
+    """The photo is good for all we know, so its own job is queued again, with the approval it
+    carries, rather than the owner told to take the picture again."""
+    tenant_id = UUID(str(payload["tenant_id"]))
+    source_id = UUID(str(payload["source_id"]))
+    waited = int(payload.get("waited") or 0)
+    given_up = waited >= READER_WAITS_MAX
+    last = OcrUnansweredError()
+    async with tenant_session(tenant_id) as session:
+        row = (await session.execute(text(_ROW_SQL), {"sid": source_id})).first()
+        if row is None:
+            return "gone"
+        await _mark(
+            session,
+            UUID(str(row[0])),
+            UPLOAD_CONVERSION_FAILED if given_up else UPLOAD_CONVERTING,
+            detail=f"{last.detail} {last.remediation}" if given_up else NOT_READ_NOW_DETAIL,
+        )
+    if given_up:
+        alert(
+            "WORKER_TERMINAL",
+            "kb_ingest_stuck",
+            detail=(
+                "a photo in a client's knowledge waited a day for the reader, which never "
+                "answered; the client is told to upload it again"
+            ),
+            episode=str(row[0]),
+            tenant_id=str(tenant_id),
+            upload_id=str(row[0]),
+        )
+        return "refused"
+    wait_s = READER_WAITS_S[waited] if waited < len(READER_WAITS_S) else READER_WAIT_S
+    await enqueue(
+        INGEST_KB_SOURCE_JOB,
+        {**payload, "waited": waited + 1},
+        job_id=job_id_for(INGEST_KB_SOURCE_JOB, "reader", str(source_id), str(waited + 1)),
+        _defer_by=wait_s,
+    )
+    log.warning("kb_ingest_reader_not_answering", extra={"upload_id": str(row[0]), "n": waited + 1})
+    return "reader_not_answering"
 
 
 #: The waits between attempts of an approving ingest, by attempt (`ladder_delay_s`).

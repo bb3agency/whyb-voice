@@ -52,6 +52,7 @@ from whyb_shared.document_ingest import (
     MAX_OCR_IMAGES,
     OCR_IMAGE_MIME_TYPES,
     DocumentRefusedError,
+    OcrUnansweredError,
     OcrUnavailableError,
 )
 
@@ -405,6 +406,12 @@ async def _read_scans(
             break
         try:
             extracted = await ocr_images([OcrImage(data=data, mime_type=mime, position=number)])
+        except OcrUnansweredError:
+            # Said as "we cannot read pictures right now", never as a page with no words. The
+            # pages after it are still asked for, inside the same budget.
+            reading.missed += 1
+            reading.unavailable = True
+            continue
         except OcrUnavailableError as unavailable:
             # No reader on this deployment: an operator's fix, so stop asking per page.
             log.error("kb_read_ocr_unavailable", extra={"reason": unavailable.reason})

@@ -42,6 +42,7 @@ from whyb_shared.document_ingest import (
     MAX_IMAGE_BYTES,
     MAX_OCR_IMAGES,
     OCR_IMAGE_MIME_TYPES,
+    OcrUnansweredError,
     OcrUnavailableError,
 )
 
@@ -81,6 +82,8 @@ _SENT_AS_IS: Final[dict[str, str]] = {
 NOT_READ_OVER_CAP: Final = "over_cap"
 NOT_READ_FORMAT: Final = "format"
 NOT_READ_FAILED: Final = "failed"
+#: The reader did not answer, so the picture may be a good one.
+NOT_READ_NOT_NOW: Final = "not_now"
 #: The reader's codes that mean "nothing to read here", which is an answer, not a failure: a
 #: photograph with no writing, or a logo's one word.
 _NOTHING_TO_READ: Final = frozenset({"no_text", "too_little_text"})
@@ -201,6 +204,8 @@ class PictureReading:
     #: The reader is off on this deployment (no key, price or data-use attestation): no
     #: picture was sent, nothing was spent, and the client is told.
     unavailable: OcrUnavailableError | None = None
+    #: Set when the reader answered for none of them, for a document that is nothing but pictures.
+    unanswered: OcrUnansweredError | None = None
 
     def detail(self) -> str | None:
         """The client's sentence about pictures that were not read, or None."""
@@ -209,7 +214,12 @@ class PictureReading:
         if not self.not_read:
             return None
         over = [where for where, why in self.not_read if why == NOT_READ_OVER_CAP]
-        other = [where for where, why in self.not_read if why != NOT_READ_OVER_CAP]
+        later = [where for where, why in self.not_read if why == NOT_READ_NOT_NOW]
+        other = [
+            where
+            for where, why in self.not_read
+            if why not in (NOT_READ_OVER_CAP, NOT_READ_NOT_NOW)
+        ]
         said: list[str] = []
         if over:
             said.append(
@@ -218,6 +228,12 @@ class PictureReading:
             )
         if other:
             said.append(f"{_count(len(other)).capitalize()} could not be read{_places(other)}.")
+        if later:
+            said.append(
+                f"{_count(len(later)).capitalize()} {_were(len(later))} not read just now"
+                f"{_places(later)}. Upload the file again later to add "
+                f"{'its' if len(later) == 1 else 'their'} words."
+            )
         return " ".join(said)
 
 
@@ -309,7 +325,12 @@ async def read_pictures(
             reading.blocks.setdefault(picture.anchor, []).append(picture_block(result.text))
             reading.read += 1
         elif result.reason not in _NOTHING_TO_READ:
-            reading.not_read.append((picture.where, NOT_READ_FAILED))
+            unanswered = document_ocr.not_answered(result.reason)
+            reading.not_read.append(
+                (picture.where, NOT_READ_NOT_NOW if unanswered else NOT_READ_FAILED)
+            )
+    if not reading.read and all(document_ocr.not_answered(p.reason) for p in transcripts.pictures):
+        reading.unanswered = OcrUnansweredError()
     return reading
 
 

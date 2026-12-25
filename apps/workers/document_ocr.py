@@ -114,6 +114,7 @@ from whyb_shared.document_ingest import (
     OCR_IMAGE_MIME_TYPES,
     DocumentTooLargeError,
     ExtractedText,
+    OcrUnansweredError,
     OcrUnavailableError,
     OcrUnusableError,
     serialise_row,
@@ -320,6 +321,19 @@ def ocr_leg() -> chat.ChatLeg:
 #: The discard reasons `_transcribe` gives when the provider did NOT answer (a refusal or a
 #: transport failure): no tokens were billed for those images.
 _UNANSWERED_PREFIX: Final = "provider_"
+#: The refusals among them that are about the picture sent; every other one is about the provider.
+_PICTURE_REFUSED: Final = frozenset(
+    {"provider_rejected_400", "provider_rejected_413", "provider_rejected_422"}
+)
+
+
+def not_answered(reason: str | None) -> bool:
+    """Was this picture never judged: the provider did not answer, or we ran out of time to ask?"""
+    return reason == "not_attempted" or (
+        reason is not None
+        and reason.startswith(_UNANSWERED_PREFIX)
+        and reason not in _PICTURE_REFUSED
+    )
 
 
 async def ocr_images(
@@ -353,6 +367,7 @@ async def ocr_images(
 
     pages: list[str] = []
     discarded: list[str] = []
+    unanswered = False
     # One entry per image the provider ANSWERED (a refusal or a dropped connection was not
     # billed): its usage, or None when it answered without one (`chat.sum_usage`).
     answered: list[chat.TokenUsage | None] = []
@@ -360,12 +375,14 @@ async def ocr_images(
         for image in images:
             if time.monotonic() >= deadline:
                 discarded.append(f"page {image.position}: not_attempted")
+                unanswered = True
                 continue
             text, reason, usage = await _transcribe(leg, image, http)
             if reason is None or not reason.startswith(_UNANSWERED_PREFIX):
                 answered.append(usage)
             if reason is not None:
                 discarded.append(f"page {image.position}: {reason}")
+                unanswered = unanswered or not_answered(reason)
                 continue
             pages.append(text)
     finally:
@@ -394,6 +411,8 @@ async def ocr_images(
                 cached_prompt_tokens=spent.cached_tokens_in,
                 usage_incomplete=spent.incomplete,
             )
+        if unanswered:
+            raise OcrUnansweredError
         raise OcrUnusableError(reason="all_images_discarded", images=len(images))
 
     return ExtractedText(
@@ -671,13 +690,19 @@ def _split_answer(
     out: list[PictureText] = []
     for number, image in enumerate(batch, start=1):
         if number not in sections:
-            missing = "truncated" if finish_reason == "length" else "not_answered"
+            missing = "not_answered" if ended_by_itself(finish_reason) else "truncated"
             out.append(PictureText(image.position, "", missing))
             continue
-        cut = finish_reason == "length" and number == last
-        reason = _legibility_reason(sections[number], finish_reason="length" if cut else None)
+        cut = number == last and not ended_by_itself(finish_reason)
+        reason = _legibility_reason(sections[number], finish_reason=finish_reason if cut else None)
         out.append(PictureText(image.position, "" if reason else sections[number], reason))
     return out
+
+
+def ended_by_itself(finish_reason: str | None) -> bool:
+    """Did the model finish? A token limit, a content filter and a copied-text block all end the
+    answer where it stands. None is a provider that did not say."""
+    return finish_reason is None or finish_reason.lower() == "stop"
 
 
 def _legibility_reason(text: str, *, finish_reason: str | None) -> str | None:
@@ -692,8 +717,8 @@ def _legibility_reason(text: str, *, finish_reason: str | None) -> str | None:
 
     THE FOUR, and the failure each is the only defence against:
 
-    1. **Truncated** (`finish_reason == "length"`). The dangerous one, and the reason it is
-       first: a transcription cut off at the token ceiling is a document silently missing
+    1. **Truncated** (not `ended_by_itself`). The dangerous one, and the reason it is first: a
+       transcription cut off, at the token ceiling or by a filter, is a document silently missing
        its second half, and it looks completely normal — fluent text, no error, no gap.
        Half a price list is worse than none, because the agent answers confidently about
        the half it has.
@@ -706,7 +731,7 @@ def _legibility_reason(text: str, *, finish_reason: str | None) -> str | None:
        knowledge gate three steps later (`kb/service._FORBIDDEN_CODEPOINTS`), so catching
        them here turns an unexplainable late refusal into "we could not read that photo".
     """
-    if finish_reason == "length":
+    if not ended_by_itself(finish_reason):
         return "truncated"
     if not text or text.strip().upper() == NO_TEXT_SENTINEL:
         return "no_text"
