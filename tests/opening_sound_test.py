@@ -268,6 +268,14 @@ async def test_a_refused_voice_and_a_deleted_agent_are_not_tried_again(
     assert await opening_sound.make("bolna:x") == "not_ours"
 
 
+async def test_a_voice_that_is_down_is_asked_again(place: Place, voices: Voices) -> None:
+    voices.status = 503
+    with pytest.raises(Retry):
+        await make_opening_sound({}, {"ref": place.ref})
+    voices.status = 200
+    assert await make_opening_sound({"job_try": 2}, {"ref": place.ref}) == "made"
+
+
 async def test_another_client_sees_no_sound_and_deleting_the_agent_takes_it(
     place: Place, voices: Voices
 ) -> None:

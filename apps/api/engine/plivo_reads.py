@@ -303,6 +303,8 @@ class PlivoLookup:
                 params={"type": "carrier"},
             )
         except EngineRejectedError as exc:
+            if exc.vendor_status >= 500:
+                raise
             raise LookupRefusedError(f"status {exc.vendor_status}") from exc
         stated = answered.get("carrier")
         kind = stated.get("type") if isinstance(stated, dict) else None

@@ -16,14 +16,17 @@ from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
 
+from arq import Retry
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.billing.cost_attestations import attested_cost
 from apps.api.billing.engine_minutes import CARRIER_RATE_KEY, attested_minute_prices
 from apps.api.campaigns import line_types
 from apps.api.core.alerting import alert
+from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import enqueue, job_id_for
+from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.vendor_money import VendorAmount
 from apps.api.db.session import tenant_session, untenanted_session
@@ -49,6 +52,8 @@ log = get_logger(__name__)
 LOOKUP_JOB: Final = "look_up_campaign_lines"
 #: Seconds one run spends looking numbers up before it queues the rest, inside arq's 300 s.
 LOOKUP_BUDGET_S: Final = 200.0
+#: Seconds before a lookup Plivo did not answer is asked again.
+_LOOKUP_RETRY_AFTER_S: Final = (60, 600)
 #: Call ids an alarm names; the count says how many there are in all.
 NAMED_IDS: Final = 10
 #: The engine whose carrier-only minute is Plivo's line.
@@ -205,8 +210,7 @@ async def check_carrier_prices(ctx: dict[str, Any]) -> str:
 
 async def look_up_campaign_lines(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Look up each of a campaign's numbers not already known, once. `off`, `done`, `more`
-    (the budget ran out and the rest is queued), or `stood_down`."""
-    del ctx
+    (the budget ran out and the rest is queued), `stood_down`, or `unanswered`."""
     tenant_id = UUID(str(payload["tenant_id"]))
     campaign_id = UUID(str(payload["campaign_id"]))
     async with untenanted_session() as glob:
@@ -233,6 +237,16 @@ async def look_up_campaign_lines(ctx: dict[str, Any], payload: dict[str, Any]) -
         except LookupRefusedError as exc:
             await _stand_down(campaign_id, reason=str(exc))
             return "stood_down"
+        except ProblemError as exc:
+            # Plivo did not answer, which says nothing of the number or of our account.
+            attempt = job_try(ctx)
+            if attempt < WORKER_MAX_TRIES:
+                raise Retry(defer=ladder_delay_s(_LOOKUP_RETRY_AFTER_S, attempt)) from exc
+            log.warning(
+                "contact_lines_not_answered",
+                extra={"campaign_id": str(campaign_id), "reason": exc.code},
+            )
+            return "unanswered"
         await line_types.remember(tenant_id, phone, answered.line_type)
         looked += 1
     log.info(
