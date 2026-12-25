@@ -482,3 +482,52 @@ def test_no_refusal_carries_a_single_word_of_the_document() -> None:
         )
         assert "Ravi" not in rendered
         assert "9876543210" not in rendered
+
+
+# --- WHAT A SAVED FILE REALLY HOLDS --------------------------------------------------
+
+
+def test_a_line_break_inside_a_quoted_csv_cell_never_joins_two_numbers() -> None:
+    data = b'Item,Price\r\n"Masala dosa","40\n50 for large"\r\nIdli,30\r\n'
+    assert extract_document(data, "csv").text == (
+        "Item: Masala dosa; Price: 40 50 for large\nItem: Idli; Price: 30"
+    )
+
+
+def test_a_line_break_inside_a_spreadsheet_cell_keeps_its_row_on_one_line() -> None:
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    sheet.title = "Hours"
+    sheet.append(["Day", "Open"])
+    sheet.append(["Sunday", "9 to 1\n4 to 8"])
+    buffer = io.BytesIO()
+    book.save(buffer)
+    assert (
+        extract_document(buffer.getvalue(), "xlsx").text
+        == "Hours\nDay: Sunday; Open: 9 to 1 4 to 8"
+    )
+
+
+def _control(inner: str, *, gallery: str = "") -> str:
+    kind = f'<w:docPartObj><w:docPartGallery w:val="{gallery}"/></w:docPartObj>' if gallery else ""
+    return f"<w:sdt><w:sdtPr>{kind}</w:sdtPr><w:sdtContent>{inner}</w:sdtContent></w:sdt>"
+
+
+def test_text_inside_a_content_control_is_read() -> None:
+    row = "<w:tr>" + "".join(f"<w:tc>{_para(c)}</w:tc>" for c in ("Idli", "40")) + "</w:tr>"
+    head = "<w:tr>" + "".join(f"<w:tc>{_para(c)}</w:tc>" for c in ("Item", "Price")) + "</w:tr>"
+    body = (
+        _para("Before.")
+        + _control(_para("We open at nine.") + _control(_para("Closed on Sunday.")))
+        + _control(f"<w:tbl>{head}{_control(row)}</w:tbl>")
+        + _para("After.")
+    )
+    assert extract_document(_docx(body), "docx").text == (
+        "Before.\n\nWe open at nine.\n\nClosed on Sunday.\n\nItem: Idli; Price: 40\n\nAfter."
+    )
+
+
+def test_a_table_of_contents_is_not_knowledge() -> None:
+    body = _control(_para("Refunds 7"), gallery="Table of Contents") + _para("Refunds in 7 days.")
+    assert extract_document(_docx(body), "docx").text == "Refunds in 7 days."

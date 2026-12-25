@@ -491,7 +491,9 @@ def _extract_csv(data: bytes) -> DocumentParts:
         return DocumentParts("csv", [_clean(text)], len(lines), "lines")
 
     try:
-        rows = list(csv.reader(lines, delimiter=delimiter))
+        # The text itself, not `lines`: a quoted cell may hold a line break, and a reader fed
+        # lines without their ends joins the two halves ("40" over "50" became "4050").
+        rows = list(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter))
     except csv.Error as failure:
         raise DocumentUnreadableError(
             reason="malformed_csv",
@@ -506,6 +508,12 @@ def _extract_csv(data: bytes) -> DocumentParts:
     return DocumentParts("csv", [rendered], kept, "rows")
 
 
+def _one_line(cell: object) -> str:
+    """A cell on one line: a break inside it (Alt+Enter in Excel) would end the row's line
+    early, and a row is retrieved as one line."""
+    return "" if cell is None else " ".join(str(cell).split())
+
+
 def _render_table(rows: Sequence[Sequence[object]]) -> tuple[str, int]:
     """Header row + body rows → one self-describing line per row. See `serialise_row`.
 
@@ -517,7 +525,7 @@ def _render_table(rows: Sequence[Sequence[object]]) -> tuple[str, int]:
     headers: list[str] = []
     while body and not headers:
         candidate = body.pop(0)
-        headers = [str(cell).strip() if cell is not None else "" for cell in candidate]
+        headers = [_one_line(cell) for cell in candidate]
         if not any(headers):
             headers = []
     if not headers:
@@ -525,7 +533,7 @@ def _render_table(rows: Sequence[Sequence[object]]) -> tuple[str, int]:
 
     lines: list[str] = []
     for row in body[:MAX_ROWS_PER_TABLE]:
-        line = serialise_row(headers, row)
+        line = serialise_row(headers, [_one_line(cell) for cell in row])
         if line:
             lines.append(line)
     # One row per LINE and a blank line between none of them: `kb.service.chunk_text`
@@ -683,7 +691,7 @@ def _read_docx(archive: zipfile.ZipFile) -> DocumentParts:
     parts = DocumentParts("docx", [], 0, "paragraphs")
     rels = _relationships(archive, _DOCX_BODY_PART)
     seen: set[str] = set()
-    for element in body:
+    for element in _unwrapped(body):
         if element.tag == f"{_W}p":
             line = _paragraph_text(element)
             if line:
@@ -699,6 +707,28 @@ def _read_docx(archive: zipfile.ZipFile) -> DocumentParts:
         # A picture's words follow the paragraph or table that holds it.
         _offer_media(archive, _pictures_in(element, rels), parts, seen=seen, where="")
     return parts
+
+
+#: Elements that only wrap others of the same level: a content control (Word's form fields and
+#: cover pages, and what a Google Docs export puts round what somebody suggested or commented
+#: on), a custom XML part, and a tracked insertion.
+_WRAPPERS: Final = frozenset({f"{_W}sdt", f"{_W}sdtContent", f"{_W}customXml", f"{_W}ins"})
+
+
+def _unwrapped(parent: ElementTree.Element) -> Iterator[ElementTree.Element]:
+    """The children of `parent` as the reader of the document sees them: what a wrapper holds
+    stands in its place. A table of contents is left out: it repeats every heading beside a
+    page number."""
+    for child in parent:
+        if child.tag not in _WRAPPERS:
+            yield child
+        elif not _is_table_of_contents(child):
+            yield from _unwrapped(child)
+
+
+def _is_table_of_contents(control: ElementTree.Element) -> bool:
+    gallery = control.find(f"{_W}sdtPr/{_W}docPartObj/{_W}docPartGallery")
+    return gallery is not None and gallery.get(f"{_W}val") == "Table of Contents"
 
 
 def _paragraph_text(paragraph: ElementTree.Element) -> str:
@@ -729,11 +759,15 @@ def _table_rows(table: ElementTree.Element) -> Iterator[list[str]]:
     because a newline inside a cell would break the one-row-one-line property that makes
     the row retrievable as a unit.
     """
-    for row in table.findall(f"{_W}tr"):
+    for row in _tagged(table, f"{_W}tr"):
         yield [
-            " ".join(filter(None, (_paragraph_text(p) for p in cell.findall(f"{_W}p")))).strip()
-            for cell in row.findall(f"{_W}tc")
+            " ".join(filter(None, (_paragraph_text(p) for p in _tagged(cell, f"{_W}p")))).strip()
+            for cell in _tagged(row, f"{_W}tc")
         ]
+
+
+def _tagged(parent: ElementTree.Element, tag: str) -> list[ElementTree.Element]:
+    return [child for child in _unwrapped(parent) if child.tag == tag]
 
 
 # Re-exported so a caller catching refusals imports the base class from the module it
