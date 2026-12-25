@@ -80,6 +80,7 @@ company's support desk.
 | L2 | Caller needs your team | the same calls as L1, to the team half of the hot-lead list | every verified team address | `workers/team_alerts.py` |
 | L3 | Caller-alert address code | a team contact address is added (SEC sender: it is a code) | that address | `workers/team_alerts.py` |
 | N13 | Campaign finished (D-1048) | a campaign completes, unless the owner switched its email off in Alerts; held by quiet hours and folded by the daily limit | billing address + active owners | `workers/notifications.notify_campaign_finished` |
+| N19 | Planned campaign not started (D-1217) | a planned start is refused at its time (once per planned start, not on each retry), and once more if we give it up; not for a repeat with nobody new to call, nor when the owner switched it off in Alerts; held by quiet hours and folded by the daily limit | billing address + active owners | `workers/notifications.notify_campaign_not_started` |
 | N14 | Alerts that waited (D-1048) | quiet hours end, or the day ends after the daily limit was reached, with alerts held | billing address + active owners | `workers/notifications.release_held_alerts` |
 | N15 | Sample alert (D-1048) | a person presses Send me a sample email in Alerts | that person's own address | `workers/notifications.send_alert_sample` |
 
@@ -154,7 +155,7 @@ Footer reason lines:
 - BIL: "You got this because you are the billing contact for {business} on {Product}."
 - L1, L2: "You got this because this address receives alerts for {business}." L1 adds the
   settings link; L2 does not, because a team address may have no sign-in.
-- N11, N13, N14, N15, A7, A8, A9 and L3 say their own reason.
+- N11, N13, N14, N15, N19, A7, A8, A9 and L3 say their own reason.
 - O3, O6: "You got this because you are an administrator of {Product}."
 
 ### Security
@@ -194,6 +195,7 @@ Footer reason lines:
 | N11 | Since yesterday evening: {n} calls answered, {n} new leads (Today: the first time, Yesterday: in the morning). It names what it covers; a later call is in the next one | Your day on the phones | Answered and missed; new leads; call-backs waiting. Facts: spent today, cost per lead, up to three people at the goal stage with the number masked. | Open your dashboard |
 | N12 | We archived your campaign “{campaign}” · We deleted your draft campaign “{campaign}” | without the name | What happened, what was kept, why. | Open campaigns |
 | N13 | Your campaign finished | same | The result in one line. | See the results |
+| N19 | Your planned campaign has not started · Your planned campaign did not start | same | Which campaign and when it was due; what to do, and until when we keep trying. | Open the campaign |
 | N14 | While you were away: {n} alerts · {n} more alerts that waited | Alerts that waited | Each one, up to ten, then how many more. | Open your dashboard |
 | N15 | Sample alert from your AI agent | This is a sample | No call happened and nobody is waiting. | Open your alert settings |
 | N16 | We paused sending to {destination} | same | Since when, that nothing is lost, how to resume. The destination is named by host only. | Open Integrations |

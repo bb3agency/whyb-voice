@@ -61,6 +61,7 @@ from arq import Retry
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
+from whyb_shared.calling_window import IST, clock_words
 
 from apps.api.campaigns import results as campaign_results
 from apps.api.core.alerting import alert
@@ -74,7 +75,7 @@ from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
-from apps.api.notifications import campaign_finished, preferences
+from apps.api.notifications import campaign_finished, campaign_not_started, preferences
 from apps.api.team_alerts import service as team_alerts
 from apps.api.team_alerts.departed import account_alert_address
 from apps.api.tenancy.caller_words import CallerWords, caller_words_for
@@ -815,6 +816,78 @@ async def notify_campaign_finished(ctx: dict[str, Any], payload: dict[str, Any])
         "WORKER_DELIVERY",
         "campaign_finished_undelivered",
         detail=f"campaign finished email undelivered after {attempt} attempt(s)",
+        tenant_id=str(tenant_id),
+        campaign_id=str(campaign_id),
+    )
+    return f"exhausted after {attempt}"
+
+
+async def notify_campaign_not_started(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
+    """The email for one planned start that was refused at its time, or given up (D-1217)."""
+    attempt = job_try(ctx)
+    tenant_id = UUID(str(payload["tenant_id"]))
+    campaign_id = UUID(str(payload["campaign_id"]))
+    stage: campaign_not_started.Stage = "refused" if payload["stage"] == "refused" else "given_up"
+    due_at = str(payload["due_at"])
+    async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            return "account_closed"
+        row = (
+            await session.execute(
+                text(
+                    "SELECT name, status = 'scheduled' "
+                    "  AND (schedule->>'start_at')::timestamptz = CAST(:due AS timestamptz) "
+                    "FROM campaigns WHERE id = :cid AND archived_at IS NULL"
+                ),
+                {"cid": campaign_id, "due": due_at},
+            )
+        ).first()
+        if row is None:
+            return "campaign_missing"
+        if stage == "refused" and not row[1]:
+            # Started, moved or called off since: nothing is left to do about this start.
+            return "no_longer_waiting"
+        when = datetime.fromisoformat(due_at).astimezone(IST)
+        title = campaign_not_started.title(
+            str(row[0]), f"{when.day} {when:%b} at {clock_words(when)}", stage
+        )
+        href = f"/campaigns/{campaign_id}"
+        decision = await preferences.gate(
+            session,
+            tenant_id=tenant_id,
+            kind=campaign_not_started.KIND,
+            channel="email",
+            dedupe_key=campaign_not_started.dedupe_key(campaign_id, due_at, stage),
+            title=title,
+            href=href,
+        )
+        recipients = await account_recipients(session, tenant_id=tenant_id)
+        slug = str((await session.execute(_SLUG)).scalar_one())
+    if decision != "send":
+        return f"email_{decision}"
+    if not recipients:
+        log.warning("campaign_not_started_no_recipient", extra={"campaign_id": str(campaign_id)})
+        return "no_recipient"
+    headline = campaign_not_started.subject(stage)
+    email = product_email(
+        subject=headline,
+        preheader=title,
+        heading=headline,
+        lines=[title, str(payload["todo"])],
+        cta="Open the campaign",
+        url=f"{CONSOLE_BASE}/c/{slug}{href}",
+        reason="You got this because campaign alerts are on in your alert settings.",
+        settings_url=f"{CONSOLE_BASE}/c/{slug}/settings/alerts",
+    )
+    if await _send_to_each(email, recipients):
+        log.info("campaign_not_started_notified", extra={"campaign_id": str(campaign_id)})
+        return "sent"
+    if attempt < WORKER_MAX_TRIES:
+        raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
+    alert(
+        "WORKER_DELIVERY",
+        "campaign_not_started_undelivered",
+        detail=f"campaign not started email undelivered after {attempt} attempt(s)",
         tenant_id=str(tenant_id),
         campaign_id=str(campaign_id),
     )
