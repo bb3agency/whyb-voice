@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { focusManager } from "@tanstack/react-query";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { TeamAlertsPanel } from "@/app/c/[slug]/agents/panels/teamAlerts";
 import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
@@ -189,7 +190,16 @@ describe("an agent's alerts", () => {
   });
 });
 
+/** Come back to the window, which reads everything on the page again. */
+const lookAgain = () =>
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+
 describe("a campaign's and a line's own alerts", () => {
+  afterEach(() => focusManager.setFocused(undefined));
+
   it("ticks the positive outcome, offers its own answers once, and saves exactly what is ticked", async () => {
     const path = "/v1/campaigns/camp-1/team-alert";
     const { calls } = await renderClientPage(
@@ -218,7 +228,81 @@ describe("a campaign's and a line's own alerts", () => {
     expect(JSON.parse(put?.body ?? "{}")).toEqual({
       on_outcomes: ["booked"],
       on_fields: [{ key: "setup", values: ["Stuck"] }],
+      expected_digest: "alerts-1",
     });
+  });
+
+  it("says when somebody else changed them, and puts these ticks onto the latest", async () => {
+    const path = "/v1/campaigns/camp-1/team-alert";
+    const theirs = { ...jobTeamAlert("campaign", "camp-1"), saved: true, digest: "alerts-2", on_outcomes: ["ready", "booked"] };
+    const clash = {
+      title: "Changed since you opened it",
+      detail: "Someone else changed these alerts while you were editing.",
+      type: "https://whybvoice.com/problems/team_alert_changed_elsewhere",
+    };
+    let changed = false;
+    const { calls } = await renderClientPage(
+      <FoldGroup>
+        <JobAlerts kind="campaign" jobId="camp-1" />
+      </FoldGroup>,
+      routes({
+        [path]: (call: ApiCall) => {
+          if (call.method !== "PUT") return changed ? theirs : jobTeamAlert("campaign", "camp-1");
+          const sent = JSON.parse(call.body ?? "{}");
+          if (sent.expected_digest !== "alerts-2") {
+            changed = true;
+            return problem(409, clash);
+          }
+          return { ...theirs, digest: "alerts-3", on_outcomes: sent.on_outcomes, on_fields: sent.on_fields };
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByLabelText(/Ready to buy/));
+    fireEvent.click(screen.getByLabelText("Stuck"));
+    fireEvent.click(screen.getByRole("button", { name: "Save alerts" }));
+    expect(await screen.findByText(/Someone else changed these alerts/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Load the latest" }));
+    // Theirs arrives, and both ticks made here stand on it.
+    await waitFor(() => expect((screen.getByLabelText("Booked") as HTMLInputElement).checked).toBe(true));
+    expect((screen.getByLabelText(/Ready to buy/) as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText("Stuck") as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole("button", { name: "Load the latest" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save alerts" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PUT")).toHaveLength(2));
+    expect(JSON.parse(calls.filter((c) => c.method === "PUT")[1]?.body ?? "{}")).toEqual({
+      on_outcomes: ["booked"],
+      on_fields: [{ key: "setup", values: ["Stuck"] }],
+      expected_digest: "alerts-2",
+    });
+    // Saved: nothing is left to save.
+    await waitFor(() => expect((screen.getByRole("button", { name: /Save/ }) as HTMLButtonElement).disabled).toBe(true));
+  });
+
+  it("keeps unsaved ticks when a newer list arrives by itself, and takes it when nothing is unsaved", async () => {
+    const path = "/v1/campaigns/camp-1/team-alert";
+    let now = jobTeamAlert("campaign", "camp-1");
+    const { calls } = await renderClientPage(
+      <FoldGroup>
+        <JobAlerts kind="campaign" jobId="camp-1" />
+      </FoldGroup>,
+      routes({ [path]: () => now }),
+    );
+    const booked = (await screen.findByLabelText("Booked")) as HTMLInputElement;
+    now = { ...now, digest: "alerts-2", on_outcomes: ["booked"] };
+    lookAgain();
+    await waitFor(() => expect(booked.checked).toBe(true));
+
+    fireEvent.click(screen.getByLabelText("Done"));
+    now = { ...now, digest: "alerts-3", on_outcomes: [] };
+    const reads = () => calls.filter((c) => c.path === path).length;
+    const before = reads();
+    lookAgain();
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(booked.checked).toBe(true);
+    expect((screen.getByLabelText("Done") as HTMLInputElement).checked).toBe(true);
   });
 
   it("saves a line's alerts to the line", async () => {

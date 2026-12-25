@@ -12,7 +12,8 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   paisa, "call me later today" is today, low credit is said again in the morning and not at midnight,
   and a slow outside service no longer holds up everybody else.
 - **Two people can edit the same thing.** Stage names, calling hours, business details and follow-ups
-  say when somebody else saved first, and keep what was typed.
+  say when somebody else saved first, and keep what was typed. So do the alerts of a campaign, of an
+  Inbound line and on Settings, where a newer list no longer replaces ticks not saved yet.
 - **Billing tells disputed money apart.** Credit held for a payment dispute is not counted as spent
   (D-1200), and a call charged after its month's statement is on the next one (D-1201).
 - **Calls, money and follow-ups were checked end to end.** Two rounds over everything behind the

@@ -14,10 +14,12 @@ import { Bell } from "lucide-react";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useJobTeamAlert, useSaveJobTeamAlert, type AlertJobKind, type JobTeamAlert } from "@/lib/api/teamAlerts";
+import { rowsOntoLatest } from "@/lib/ontoLatest";
 
 import { Group, Tick, WhoHears, jobAlertsAnchor } from "../agents/panels/teamAlerts";
 import { FoldSection, NOT_LOADED } from "./FoldSection";
@@ -73,6 +75,11 @@ export function JobAlertsBody({
             rule={rule.data}
             canWrite={write.allowed}
             reason={write.reason}
+            reload={async () => {
+              const latest = await rule.refetch();
+              if (latest.data === undefined || latest.error != null) throw latest.error;
+              return latest.data;
+            }}
           />
         </div>
       )}
@@ -80,48 +87,73 @@ export function JobAlertsBody({
   );
 }
 
+/** The answers ticked, per detail, as the form holds them. */
+const answersOf = (rule: JobTeamAlert): Record<string, string[]> =>
+  Object.fromEntries(rule.on_fields.map((f) => [f.key, f.values]));
+
+/** The same ticks in any order read the same. */
+const settled = (keys: string[], values: Record<string, string[]>) =>
+  JSON.stringify([
+    [...keys].sort(),
+    Object.entries(values)
+      .filter(([, picked]) => picked.length > 0)
+      .map(([key, picked]) => [key, [...picked].sort()])
+      .sort(),
+  ]);
+
+/** Ticks made here, put onto a newer list: what was ticked or cleared here wins, the rest is the newer list's. */
+const ticksOnto = (base: string[], mine: string[], latest: string[]) => rowsOntoLatest(base, mine, latest, (value) => value);
+
 function AlertsForm({
   kind,
   jobId,
   rule,
   canWrite,
   reason,
+  reload,
 }: {
   kind: AlertJobKind;
   jobId: string;
   rule: JobTeamAlert;
   canWrite: boolean;
   reason: string | null;
+  /** Read the rule again now. Rejects when it cannot. */
+  reload: () => Promise<JobTeamAlert>;
 }) {
   const { session } = useClientRealm();
   const save = useSaveJobTeamAlert(session, kind, jobId);
   const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Alerts saved" });
   const [outcomes, setOutcomes] = useState<string[]>(rule.on_outcomes);
-  const [fields, setFields] = useState<Record<string, string[]>>(
-    Object.fromEntries(rule.on_fields.map((f) => [f.key, f.values])),
-  );
-  // Saved choices that change (by this save or from elsewhere) are taken in place: a form rebuilt
-  // for them would take the pressed button, its tick and the keyboard's place with it.
-  const saved = `${rule.on_outcomes.join()}|${JSON.stringify(rule.on_fields)}`;
-  const [taken, setTaken] = useState(saved);
-  if (taken !== saved) {
-    setTaken(saved);
-    setOutcomes(rule.on_outcomes);
-    setFields(Object.fromEntries(rule.on_fields.map((f) => [f.key, f.values])));
-  }
+  const [fields, setFields] = useState<Record<string, string[]>>(answersOf(rule));
+  // The rule these ticks began from, which a save says it is changing.
+  const [began, setBegan] = useState(rule);
+  const startFrom = (from: JobTeamAlert) => {
+    setBegan(from);
+    setOutcomes(from.on_outcomes);
+    setFields(answersOf(from));
+  };
+  const changed = settled(outcomes, fields) !== settled(began.on_outcomes, answersOf(began));
+  // A newer rule is taken in place while nothing here is unsaved: a form rebuilt for it would take
+  // the pressed button, its tick and the keyboard's place with it. Over unsaved ticks it waits, and
+  // the save says somebody else changed it.
+  if (!changed && began.digest !== rule.digest) startFrom(rule);
+  const loadLatest = async () => {
+    const latest = await reload();
+    const [was, there] = [answersOf(began), answersOf(latest)];
+    setOutcomes((mine) => ticksOnto(began.on_outcomes, mine, latest.on_outcomes));
+    setFields((mine) =>
+      Object.fromEntries(
+        [...new Set([...Object.keys(there), ...Object.keys(mine)])].map((key) => [
+          key,
+          ticksOnto(was[key] ?? [], mine[key] ?? [], there[key] ?? []),
+        ]),
+      ),
+    );
+    setBegan(latest);
+    save.reset();
+  };
   const toggle = (list: string[], value: string, on: boolean) =>
     on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value);
-  const settled = (keys: string[], values: Record<string, string[]>) =>
-    JSON.stringify([
-      [...keys].sort(),
-      Object.entries(values)
-        .filter(([, picked]) => picked.length > 0)
-        .map(([key, picked]) => [key, [...picked].sort()])
-        .sort(),
-    ]);
-  const changed =
-    settled(outcomes, fields) !==
-    settled(rule.on_outcomes, Object.fromEntries(rule.on_fields.map((f) => [f.key, f.values])));
   const us = rule.team_addresses === 0 ? "me" : "us";
 
   if (rule.outcomes.length === 0 && rule.fields.length === 0) {
@@ -133,12 +165,13 @@ function AlertsForm({
       className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault();
-        feedback.run({
+        save.mutate({
           on_outcomes: outcomes,
           on_fields: Object.entries(fields)
             .filter(([, values]) => values.length > 0)
             .map(([key, values]) => ({ key, values })),
-        });
+          expected_digest: began.digest,
+        }, { onSuccess: setBegan });
       }}
     >
       {rule.outcomes.length > 0 ? (
@@ -173,6 +206,7 @@ function AlertsForm({
       ))}
 
       {save.error ? <ProblemNotice error={save.error} /> : null}
+      {isChangedElsewhere(save.error) ? <LoadTheLatest onLoad={loadLatest} /> : null}
       {/* In its own box: the button is followed by its spoken state, so the form's spacing would
           be added under it. */}
       <div>
