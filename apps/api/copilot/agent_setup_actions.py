@@ -45,6 +45,7 @@ from apps.api.agents import (
 )
 from apps.api.agents import handoff as handoff_service
 from apps.api.agents.call_handling import SETTING_FIELDS
+from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.llm_tiers import (
     LLM_TIER_LABELS,
     resolve_agent_tier,
@@ -77,6 +78,7 @@ from apps.api.copilot.actions import (
     may_act,
     parse_args,
 )
+from apps.api.copilot.agent_actions import HOLDER_REFUSED_WORDS
 from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.db.ownership import assert_visible
@@ -670,6 +672,7 @@ async def _execute_settings(
     # action because `audit_log` keeps no summary (`agents/routes.py`).
     flips: list[str] = []
     republish = False
+    took = True
     # Before any row lock, the order every agent edit takes them in (`lifecycle.update_agent`).
     await lock_tenant_knowledge(session, tenant_id=actor.tenant_id)
     if "longest_call_minutes" in values:
@@ -772,11 +775,14 @@ async def _execute_settings(
     elif republish:
         # `update_agent` above publishes a live agent itself, with everything written here.
         await publish_agent(session, tenant_id=actor.tenant_id, agent_id=agent_id, take_calls=False)
+        took = await retry_refused_holders(session, tenant_id=actor.tenant_id, agent_id=agent_id)
     return Executed(
         applied=bool(moved),
         detail=(
-            "Changed: " + ", ".join(_LABELS.get(s, s) for s in moved) + ". It applies from the "
-            "next call."
+            "Changed: "
+            + ", ".join(_LABELS.get(s, s) for s in moved)
+            + ". "
+            + ("It applies from the next call." if took else HOLDER_REFUSED_WORDS)
             if moved
             else "The agent already had those settings, so nothing changed."
         ),
@@ -912,7 +918,9 @@ async def _plan_handover(session: AsyncSession, actor: ToolActor, args: Mapping[
         summary=(
             f"“{name}” "
             + ("may put a caller through to a person" if parsed.enabled else "will not hand over")
-            + f", trying in this order: {people(members)}. It applies from the next call."
+            + f", trying in this order: {people(members)}."
+            + (f" It hands over when: “{trigger}”." if trigger and trigger != held[1] else "")
+            + " It applies from the next call."
         ),
         current=("on: " if held[0] else "off: ") + people(was),
         proposed=("on: " if parsed.enabled else "off: ") + people(members),
