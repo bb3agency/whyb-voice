@@ -39,6 +39,8 @@ import {
 import { InfoTip } from "@/components/console/infoTip";
 import { FrameGuard } from "@/components/frameGuard";
 import { PageTopFrame } from "@/components/console/pageTop";
+import { PlaceIcon } from "@/components/console/placeMark";
+import { placeOf } from "@/lib/places";
 import { LookMarker } from "@/components/lookMarker";
 import { AdminCopilotDock } from "@/components/admin/adminCopilotDock";
 import { OfflineBanner } from "@/components/offline";
@@ -217,7 +219,6 @@ function Sidebar({
 
   const renderItem = (item: NavItem) => {
     const active = item === current;
-    const Icon = item.icon;
     const access = adminAccess(me, item.permission, item.action);
 
     // The hidden entry, decided BEFORE the refusal branch and on the other boolean —
@@ -227,7 +228,7 @@ function Sidebar({
     if (item.hideUnlessAllowed && !access.allowed) return null;
 
     const row = active
-      ? "bg-brand-soft font-semibold text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
+      ? "bg-(--place-tint) font-semibold text-ink"
       : access.refused
         ? "text-ink-faint hover:bg-ink/[0.04]"
         : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink";
@@ -254,9 +255,10 @@ function Sidebar({
               aria-disabled="true"
               aria-current={active ? "page" : undefined}
               aria-describedby={reasonId}
+              data-place={placeOf(item.href)}
               className={`${SIDEBAR_ROW_CLASS} w-full cursor-default ${row}`}
             >
-              <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand-strong" : "text-ink-faint"}`} />
+              <PlaceIcon icon={item.icon} active={active} quiet />
               <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
               {/* Pulled out on both sides, or "Planned maintenance" would be cut. */}
               <Lock aria-hidden className={`-mx-2 h-3.5 w-3.5 shrink-0 ${sidebarFadeClass(isCollapsed)}`} />
@@ -275,14 +277,13 @@ function Sidebar({
           href={item.href}
           onClick={onClose}
           aria-current={active ? "page" : undefined}
+          data-place={placeOf(item.href)}
           // Geometry (padding, the 44px finger target, the clip that keeps a collapsing row
           // from pushing its icon off centre) is `SIDEBAR_ROW_CLASS`, shared with the client
           // shell so the two consoles' rows cannot drift apart or animate differently.
           className={`${SIDEBAR_ROW_CLASS} transition-colors ${row}`}
         >
-          <Icon
-            className={`h-4 w-4 shrink-0 ${active ? "text-brand-strong dark:text-brand-bright" : "text-ink-faint"}`}
-          />
+          <PlaceIcon icon={item.icon} active={active} />
           {/* MOUNTED IN BOTH STATES, faded and clipped rather than removed — see
               `components/sidebarCollapse.tsx`. */}
           <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
@@ -601,11 +602,12 @@ function AdminPageTop({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const oneClient = tenantIdOf(pathname) !== null;
   const on = useLook() !== undefined && !oneClient;
-  const title = currentItem(pathname)?.label ?? "Clients";
+  const item = currentItem(pathname);
+  const title = item?.label ?? "Clients";
   // `TenantShell` names the tab too, by the client.
   useTabTitle(oneClient ? null : title);
   return (
-    <PageTopFrame on={on} title={title}>
+    <PageTopFrame on={on} title={title} badge={item && { place: placeOf(item.href), icon: item.icon }}>
       {children}
     </PageTopFrame>
   );

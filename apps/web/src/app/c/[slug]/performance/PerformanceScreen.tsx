@@ -307,7 +307,7 @@ export function PerformanceScreen() {
               <p className="text-body text-ink-muted">{COPY.activityEmpty}</p>
             </section>
           ) : (
-            <StatsBand label={COPY.glance} items={glance} />
+            <StatsBand label={COPY.glance} items={glance} coloured />
           )}
           {/* A new account's only calls are often its own tests, and the page would deny them. */}
           {stats.data && !testCalls && (glance.length === 0 || calls?.value === "0") ? (
@@ -325,6 +325,8 @@ export function PerformanceScreen() {
 
         <Panel>
           <BrushChart
+            // Violet, as this part of the console is.
+            className="[--series-1:var(--series-6)]"
             // A new range, or the data arriving, opens a new window on the chosen days; the
             // brush keeps its selection in state from its first render.
             key={`${range.end}:${timelineDays}:${days}:${drawnDays.length}`}

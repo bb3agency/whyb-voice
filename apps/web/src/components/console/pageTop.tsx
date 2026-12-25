@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft } from "lucide-react";
 
 import { TipAlign } from "@/components/console/infoTip";
+import { PlaceTile, type PlaceBadge } from "@/components/console/placeMark";
 
 /** The places in the shell's page top that a screen fills. */
 type Slots = { back: HTMLElement | null; name: HTMLElement | null; mark: HTMLElement | null; status: HTMLElement | null; summary: HTMLElement | null; actions: HTMLElement | null };
@@ -55,11 +56,15 @@ const BACK_LINE = "-mb-1.5 min-w-0 max-w-full basis-full empty:hidden touch:-mb-
 export function PageTopFrame({
   title,
   on,
+  badge,
   level = 1,
   children,
 }: {
   title: string;
   on: boolean;
+  /** The part of the console this is. It stands beside the menu's own word for the page and not beside
+   *  a record's name, which is not a part of anything. */
+  badge?: PlaceBadge;
   /** 2 under a record whose own name is the document's `h1` (one client in the admin console). */
   level?: 1 | 2;
   children: ReactNode;
@@ -85,7 +90,9 @@ export function PageTopFrame({
       {on ? (
         <header data-slot="page-top" className={GRID}>
           <div ref={setBack} className={BACK_LINE} />
-          <div className="min-w-0 flex-1 basis-72">
+          <div className="flex min-w-0 flex-1 basis-72 items-start gap-3.5">
+            {badge && own.title === null && !own.control ? <PlaceTile {...badge} /> : null}
+            <div className="min-w-0 flex-1">
             <div className={NAMED}>
               <div ref={setMark} className="flex items-start empty:hidden" />
               <div className={NAME_LINE}>
@@ -97,6 +104,7 @@ export function PageTopFrame({
               </div>
             </div>
             <div ref={setSummary} className="empty:hidden" />
+            </div>
           </div>
           <div ref={setActions} className={`${ACTIONS} empty:hidden`} />
         </header>

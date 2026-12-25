@@ -19,6 +19,10 @@ export const LIGHTS = {
   evening: ["#16a75f", "#22b8b0", "#4b9bf5", "#9a86f5", "#ff9fb0", "#ffeccb"],
   /** Our own: ready to go live. */
   green: ["#0d8f4e", "#1fae63", "#5fcf8c", "#a5e8a8", "#d8f3b4", "#f8f7d2"],
+  /** Campaigns and what waits on a person, in the consoles; and an agent's mark, as the two below. */
+  rose: ["#c92a68", "#ec4f86", "#ff86a6", "#ffb3b0", "#ffd9c4", "#fff0dc"],
+  night: ["#16408f", "#2c63cf", "#5b8ff0", "#9bbcf8", "#cfe0ff", "#f4f1e0"],
+  plum: ["#5f2160", "#8e3a86", "#bd66a8", "#e39ac0", "#f8cdd2", "#fff0dc"],
 } as const;
 
 export type LightName = keyof typeof LIGHTS;
@@ -28,6 +32,13 @@ export const LIGHT_NAMES = Object.keys(LIGHTS) as LightName[];
 export const lightStill = (name: LightName) => `/brand/light/${name}.webp`;
 /** The film grain over every light, one tile. */
 export const LIGHT_GRAIN = "/brand/light/grain.webp";
+
+/** A light standing still behind something, as styles for the box itself. */
+export const lightGround = (light: LightName, position = "50% 60%", size = "cover") => ({
+  backgroundImage: `url(${LIGHT_GRAIN}), url(${lightStill(light)})`,
+  backgroundSize: `8rem, ${size}`,
+  backgroundPosition: `0 0, ${position}`,
+});
 
 function linear(channel: number): number {
   const c = channel / 255;

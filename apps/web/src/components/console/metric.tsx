@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import type { NoticeTone } from "@/components/ui";
+import type { Place } from "@/lib/places";
 
 import { StatusPill } from "./statusPill";
 import { FlashValue } from "./valueFlash";
@@ -54,6 +55,7 @@ export function Metric({
   status,
   delta,
   trend,
+  place,
   className = "",
 }: {
   label: string;
@@ -70,6 +72,9 @@ export function Metric({
   delta?: MetricDelta;
   /** A `Sparkline` (or any small figure) beside the value. */
   trend?: ReactNode;
+  /** Stands the figure on this part's colour, to tell the figures of a row apart. It says nothing about
+   *  how the figure went: that is `tone` and `delta`. */
+  place?: Place;
   className?: string;
 }) {
   // A figure that is plain text marks itself when it changes without the caller passing
@@ -97,12 +102,12 @@ export function Metric({
   return (
     // Two rows, which `MetricRow` shares between its tiles: a label on two lines moves every figure
     // of the row down together, not its own alone.
-    <div className={`grid min-w-0 content-start ${className}`}>
+    <div data-place={place} className={`grid min-w-0 content-start ${place ? "rounded-xl bg-(--place-tint) px-3.5 py-3" : ""} ${className}`}>
       <p className="text-meta text-ink-muted">{label}</p>
       <div className="@container min-w-0">
         <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
           <div className="flex max-w-full items-end gap-x-3">
-            <p className={`text-title tabular-nums [overflow-wrap:anywhere] sm:text-figure ${VALUE_TONES[tone]}`}>
+            <p className={`text-title tabular-nums [overflow-wrap:anywhere] sm:text-figure ${place && tone === "default" ? "text-(--place)" : VALUE_TONES[tone]}`}>
               {compared === undefined ? shown : <FlashValue value={compared}>{shown}</FlashValue>}
             </p>
             {/* In the figure's own line and pulled up into it, giving way where the tile is narrow, so a

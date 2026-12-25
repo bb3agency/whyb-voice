@@ -26,6 +26,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU, type AccountTourId } from "@/lib/accountTour";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useLook } from "@/lib/look";
+import { placeOf } from "@/lib/places";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { openAssistant } from "@/lib/copilot/launcher";
 
@@ -36,6 +37,15 @@ const TAB =
   "press flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap px-0.5 text-[length:min(var(--type-meta),4.25vw)] leading-none font-emphasis focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";
 
 type Tab = { path: string; label: string; icon: ComponentType<{ className?: string }>; tour?: AccountTourId };
+
+/** The menu's own mark for the screen, a size up. */
+function TabIcon({ icon: Icon }: { icon: Tab["icon"] }) {
+  return (
+    <span aria-hidden className="flex size-7 items-center justify-center rounded-lg bg-(--place-tint) text-(--place)">
+      <Icon className="size-[18px]" />
+    </span>
+  );
+}
 
 /** Is `pathname` this tab's screen? Home only on the dashboard itself. */
 export function phoneTabActive(pathname: string, slug: string, path: string): boolean {
@@ -63,15 +73,15 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
     >
       {tabs.map((tab) => {
         const active = phoneTabActive(pathname, slug, tab.path);
-        const Icon = tab.icon;
         return (
           <Link
             key={tab.path}
             href={href(`/c/${slug}${tab.path}`)}
             {...(tab.tour ? { [ACCOUNT_TOUR_ATTR]: tab.tour } : {})}
+            data-place={placeOf(`/c/${slug}${tab.path}`)}
             className={`${TAB} ${active ? `font-semibold ${chosen}` : "text-ink-muted"}`}
           >
-            <Icon aria-hidden className={`h-5 w-5 ${active ? chosen : "text-ink-faint"}`} />
+            <TabIcon icon={tab.icon} />
             {tab.label}
             {/* Not `aria-current`: the sidebar's row is the page's one "you are here", and
                 two would contradict each other wherever both are in the tree. */}
@@ -82,9 +92,10 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
       <button
         type="button"
         onClick={() => openAssistant()}
+        data-place={placeOf(`/c/${slug}/assistant`)}
         className={`${TAB} ${onPip ? `font-semibold ${chosen}` : "text-ink-muted"}`}
       >
-        <PipIcon className={`h-5 w-5 ${onPip ? chosen : "text-ink-faint"}`} />
+        <TabIcon icon={PipIcon} />
         {ASSISTANT_NAME}
         {onPip ? <span className="sr-only"> (this page)</span> : null}
       </button>
@@ -95,7 +106,9 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
         {...{ [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU }}
         className={`${TAB} text-ink-muted`}
       >
-        <MenuIcon aria-hidden className="h-5 w-5 text-ink-faint" />
+        <span aria-hidden className="flex size-7 items-center justify-center">
+          <MenuIcon className="size-[18px] text-ink-faint" />
+        </span>
         More
       </button>
     </nav>

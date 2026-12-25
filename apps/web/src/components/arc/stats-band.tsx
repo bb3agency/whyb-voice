@@ -12,6 +12,7 @@
  */
 
 import { Metric, MetricRow, type MetricDelta } from "@/components/console/metric";
+import type { Place } from "@/lib/places";
 
 import { Sparkline } from "./sparkline";
 
@@ -28,19 +29,24 @@ export type StatItem = {
   tone?: "default" | "warn" | "danger";
 };
 
+const COLOURS: readonly Place[] = ["sea", "garden", "festival", "evening", "sunrise", "green"];
+
 export function StatsBand({
   items,
   label,
   className,
+  coloured = false,
 }: {
   items: StatItem[];
   /** Names the band as a region: "This week at a glance". */
   label?: string;
   className?: string;
+  /** Each figure on a colour of its own, for the one band a screen is about. */
+  coloured?: boolean;
 }) {
   return (
-    <MetricRow label={label} className={className}>
-      {items.map((item) => (
+    <MetricRow label={label} className={coloured ? `[--figure-gap:0.75rem]! gap-y-3! ${className ?? ""}` : className}>
+      {items.map((item, at) => (
         <Metric
           key={item.label}
           label={item.label}
@@ -48,6 +54,7 @@ export function StatsBand({
           flashValue={item.flashValue}
           hint={item.hint}
           tone={item.tone}
+          place={coloured ? COLOURS[at % COLOURS.length] : undefined}
           delta={item.delta}
           trend={item.trend && item.trend.length > 1 ? <Sparkline values={item.trend} label={item.label} /> : undefined}
         />
