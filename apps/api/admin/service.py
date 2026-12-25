@@ -603,6 +603,8 @@ class ResentInvitation:
     expires_at: datetime
     last_sent_at: datetime
     send_count: int
+    #: The account's notice address was the mistyped one and moved with the correction.
+    notices_moved: bool = False
 
 
 #: The fields an operator may edit on a client's own record, and NOTHING else on the row.
@@ -870,7 +872,7 @@ async def resend_invitation(
                 # from its own clock — see the docstring on why comparing a column the
                 # database wrote against the API process's clock is wrong by the skew.
                 "SELECT tenant_id, send_count, "
-                "  EXTRACT(EPOCH FROM (last_sent_at + :gap - now()))::int "
+                "  EXTRACT(EPOCH FROM (last_sent_at + :gap - now()))::int, email, role "
                 "FROM invitations "
                 "WHERE id = :id AND used_at IS NULL AND expires_at > now() "
                 "FOR UPDATE"
@@ -880,7 +882,7 @@ async def resend_invitation(
     ).first()
     if live is None:
         raise ProblemError.not_found("Invitation")
-    tenant_id, send_count, wait_s = live
+    tenant_id, send_count, wait_s, old_email, invited_role = live
 
     await assert_account_open(session, tenant_id=UUID(str(tenant_id)))
     if email is not None:
@@ -936,6 +938,23 @@ async def resend_invitation(
         # which is exactly what this surface is asked about.
         raise ProblemError.not_found("Invitation")
 
+    notices_moved = False
+    if email is not None and invited_role == "owner":
+        # A new account's notices go to its owner's address (`admin/routes.create_tenant`), so
+        # a mistyped one is mistyped in both places: left behind here, a stranger would be
+        # sent the account's trial, credit and invoice emails.
+        notices_moved = (
+            await session.execute(
+                text(
+                    "UPDATE organizations SET billing_email = :new, updated_at = now() "
+                    "WHERE id = :tid AND lower(btrim(billing_email)) = lower(btrim(:old)) "
+                    "AND NOT EXISTS (SELECT 1 FROM memberships m JOIN users u "
+                    "ON u.id = m.user_id WHERE lower(u.email) = lower(btrim(:old))) "
+                    "RETURNING id"
+                ),
+                {"new": email, "old": str(old_email), "tid": tenant_id},
+            )
+        ).first() is not None
     return ResentInvitation(
         id=invitation_id,
         email=str(rotated[0]),
@@ -944,6 +963,24 @@ async def resend_invitation(
         expires_at=rotated[2],
         last_sent_at=rotated[3],
         send_count=int(rotated[4]),
+        notices_moved=notices_moved,
+    )
+
+
+def invitation_unusable() -> ProblemError:
+    """Unknown, used or expired: one answer, so a guessed token learns nothing.
+
+    Read by staff and owners alike, and by somebody who has joined already and pressed twice,
+    so it names both ways on."""
+    return ProblemError(
+        kind="business_rule",
+        code="invitation_invalid",
+        title="Invitation is not usable",
+        detail="This invitation has already been used or has expired.",
+        remediation=(
+            "If you have already joined, sign in. Otherwise ask the person who invited you "
+            "to invite you again."
+        ),
     )
 
 
@@ -973,13 +1010,7 @@ async def accept_invitation(session: AsyncSession, *, raw_token: str, user_id: U
         )
     ).first()
     if row is None:
-        raise ProblemError(
-            kind="business_rule",
-            code="invitation_invalid",
-            title="Invitation is not usable",
-            detail="This invitation has already been used or has expired.",
-            remediation="Ask us for a fresh invite.",
-        )
+        raise invitation_unusable()
     tenant_id, role = row
     await assert_account_open(session, tenant_id=UUID(str(tenant_id)))
     await session.execute(
@@ -1358,6 +1389,7 @@ __all__ = [
     "create_organization",
     "derive_slug",
     "edit_tenant_profile",
+    "invitation_unusable",
     "read_tenant_profile",
     "resend_invitation",
     "slugify",

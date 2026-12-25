@@ -17,6 +17,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from apps.api.admin.service import invitation_unusable
 from apps.api.authn import google, invitations, registration
 from apps.api.authn.cookies import _is_secure, enforce_same_origin
 from apps.api.authn.own_accounts import has_account
@@ -205,7 +206,7 @@ async def google_complete(
         # (`accept_for_verified_address`), and finishing first minted a session nobody
         # receives and, with signup open, created an account for a stale link.
         if invited_email is None:
-            raise invitations.invitation_unusable()
+            raise invitation_unusable()
     signed_in = await google.finish(
         code=payload.code,
         state=payload.state,

@@ -1263,6 +1263,17 @@ async def resend_tenant_invitation(
                 "attestation": payload.attestation,
             },
         )
+        if resent.notices_moved:
+            await write_audit(
+                scoped,
+                action="organization.billing_email_changed",
+                actor=principal,
+                tenant_id=tenant_id,
+                object_type="organization",
+                object_id=str(tenant_id),
+                ip=client_request_ip(request),
+                summary={"with": "invitation_readdressed"},
+            )
     return ResendInviteOut(
         id=resent.id,
         email=resent.email,

@@ -154,18 +154,6 @@ class JoinedWorkspace:
     role: str
 
 
-def invitation_unusable() -> ProblemError:
-    """Unknown, used, expired — one answer, keeping the wording the Clerk-era path used so
-    the two flows are indistinguishable to somebody probing tokens."""
-    return ProblemError(
-        kind="business_rule",
-        code="invitation_invalid",
-        title="Invitation is not usable",
-        detail="This invitation has already been used or has expired.",
-        remediation="Ask us for a fresh invite.",
-    )
-
-
 async def accept_with_password(
     *, token: str, password: str, name: str | None, ip: str | None, now: datetime | None = None
 ) -> AcceptedInvitation:
@@ -206,7 +194,7 @@ async def accept_with_password(
         ).first()
     if row is None:
         log.info("auth_invitation_rejected")
-        raise invitation_unusable()
+        raise admin_service.invitation_unusable()
     tenant_id = UUID(str(row[0]))
     invited_email = str(row[1]).strip()
 
@@ -371,7 +359,7 @@ async def _hold_redemption(scoped: AsyncSession, token_hash: str) -> None:
     ).first()
     if redeemable is None:
         log.info("auth_invitation_rejected")
-        raise invitation_unusable()
+        raise admin_service.invitation_unusable()
 
 
 async def _address_proved(user_id: UUID) -> bool:
@@ -491,7 +479,7 @@ async def accept_for_verified_address(
             )
         ).first()
     if row is None:
-        raise invitation_unusable()
+        raise admin_service.invitation_unusable()
     if str(row[1]).strip().lower() != verified_email.strip().lower():
         log.info("auth_invitation_address_mismatch", extra={"user_id": str(user_id)})
         return None
@@ -619,6 +607,5 @@ __all__ = [
     "JoinedWorkspace",
     "accept_for_verified_address",
     "accept_with_password",
-    "invitation_unusable",
     "invited_address",
 ]

@@ -203,8 +203,8 @@ def derive_slug(name: str) -> str:
     return admin_service.derive_slug(name)
 
 
-async def assert_email_verified(user_id: UUID) -> None:
-    """A tenant is not created for a mailbox nobody has proved.
+async def assert_email_verified(user_id: UUID) -> str:
+    """A tenant is not created for a mailbox nobody has proved. Answers the proved address.
 
     ═══ WHY THIS WAS MISSING, AND WHY IT IS THE CONTROL THIS MODULE ASKED FOR ═══
 
@@ -247,7 +247,7 @@ async def assert_email_verified(user_id: UUID) -> None:
     """
     subject = await load_subject("client", user_id)
     if subject is not None and subject.email_verified_at is not None:
-        return
+        return subject.email
     log.info("signup_refused_unverified_email", extra={"user_id": str(user_id)})
     raise ProblemError(
         kind="business_rule",
