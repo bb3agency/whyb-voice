@@ -81,6 +81,7 @@ const RESULT_WORDS: Record<string, string> = {
   answered: "Answered",
   no_answer: "No answer",
   busy: "Line busy",
+  our_fault: "Cut off by a fault on our side",
   sent: "Message sent",
   done: "Done",
   failed: "Did not work",

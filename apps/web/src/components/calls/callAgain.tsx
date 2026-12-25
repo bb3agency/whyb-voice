@@ -18,7 +18,7 @@ export const ROW_LINK =
   "rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
 /**
- * The two answers to a campaign call we cut short: ring them again, or no need. The buttons
+ * The two answers to a call we cut short: ring them again, or no need. The buttons
  * and what the server said go in different places of a row, so this gives both. A refusal
  * stays in the row with its way out; out of hours, that is picking a time.
  */
