@@ -21,6 +21,7 @@ import { useState } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { FoldPanel, FoldPanels } from "@/components/console/foldPanel";
 import { Panel } from "@/components/console/panel";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
@@ -62,6 +63,11 @@ export function HowTheySpeak() {
   const write = useWriteAccess(session, "org:manage", "change the company training");
   const canWrite = write.allowed;
   const refusal = write.reason ?? undefined;
+  const reload = async () => {
+    const read = await training.refetch({ throwOnError: true });
+    if (!read.data) throw new Error("No answer yet.");
+    return read.data;
+  };
 
   return (
     <div className="space-y-3">
@@ -83,9 +89,9 @@ export function HowTheySpeak() {
         </>
       ) : (
         <FoldPanels header={<p className="text-body text-ink-muted">{TAB_LEAD}</p>}>
-          <Overview data={training.data} canWrite={canWrite} refusal={refusal} />
+          <Overview data={training.data} canWrite={canWrite} refusal={refusal} reload={reload} />
           <Training data={training.data} canWrite={canWrite} refusal={refusal} />
-          <SaidNames data={training.data} canWrite={canWrite} refusal={refusal} />
+          <SaidNames data={training.data} canWrite={canWrite} refusal={refusal} reload={reload} />
         </FoldPanels>
       )}
     </div>
@@ -94,7 +100,7 @@ export function HowTheySpeak() {
 
 type Props = { data: CompanyTraining; canWrite: boolean; refusal?: string };
 
-function Overview({ data, canWrite, refusal }: Props) {
+function Overview({ data, canWrite, refusal, reload }: Props & { reload: () => Promise<CompanyTraining> }) {
   const { session } = useClientRealm();
   const [editing, setEditing] = useState(data.overview.trim() === "");
   const [text, setText] = useState(data.overview);
@@ -147,7 +153,13 @@ function Overview({ data, canWrite, refusal }: Props) {
               pendingLabel="Saving…"
               disabled={!canWrite || !text.trim() || !dirty}
               title={refusal}
-              onClick={() => save.mutate(text, { onSuccess: () => setEditing(false) })}
+              // The words on screen now: any that came in while typing are said above, with what Save does.
+              onClick={() =>
+                save.mutate(
+                  { overview: text, expected_digest: data.overview_digest },
+                  { onSuccess: () => setEditing(false) },
+                )
+              }
             >
               Save
             </ActionButton>
@@ -166,8 +178,16 @@ function Overview({ data, canWrite, refusal }: Props) {
             </NoticeBox>
           ) : null}
           {save.error != null && (
-            <div className="mt-2">
+            <div className="mt-2 space-y-3">
               <ProblemNotice what="Could not save that." error={save.error} />
+              {isChangedElsewhere(save.error) && (
+                <LoadTheLatest
+                  onLoad={async () => {
+                    await reload();
+                    save.reset();
+                  }}
+                />
+              )}
             </div>
           )}
         </>

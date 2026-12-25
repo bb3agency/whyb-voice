@@ -12,6 +12,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { FoldPanel } from "@/components/console/foldPanel";
 import { FIELD, FIELD_LABEL, ProblemNotice, formatCount } from "@/components/ui";
 import { useSaveSaidNames, type CompanyTraining, type SaidName } from "@/lib/api/companyTraining";
@@ -42,9 +43,9 @@ export function nameProblems(rows: readonly SaidName[]): (string | undefined)[] 
 }
 
 /**
- * The list to save when it changed elsewhere since this edit began: a save replaces the whole list,
- * so a name added in another tab is put behind the ones here, and one removed there and not touched
- * here goes.
+ * What is typed here put onto a list that changed elsewhere since this edit began: a save replaces
+ * the whole list, so a name added there goes behind the ones here, one removed there and not
+ * touched here goes, and one corrected there and not here is said the new way.
  */
 export function withOtherChanges(
   mine: readonly SaidName[],
@@ -53,21 +54,33 @@ export function withOtherChanges(
 ): SaidName[] {
   const has = (rows: readonly SaidName[], row: SaidName) => rows.some((one) => nameKey(one) === nameKey(row));
   const untouched = (row: SaidName) => began.some((one) => one.word === row.word && one.say_as === row.say_as);
+  const theirs = (row: SaidName) => (untouched(row) ? now.find((one) => nameKey(one) === nameKey(row)) : undefined);
   return [
-    ...mine.filter((row) => has(now, row) || !untouched(row)),
+    ...mine.filter((row) => has(now, row) || !untouched(row)).map((row) => theirs(row) ?? row),
     ...now.filter((row) => !has(began, row) && !has(mine, row)),
   ];
 }
 
-export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; canWrite: boolean; refusal?: string }) {
+export function SaidNames({
+  data,
+  canWrite,
+  refusal,
+  reload,
+}: {
+  data: CompanyTraining;
+  canWrite: boolean;
+  refusal?: string;
+  /** Read the training again now. Rejects when it cannot. */
+  reload: () => Promise<CompanyTraining>;
+}) {
   const { session } = useClientRealm();
   const save = useSaveSaidNames(session);
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved. Every agent says it this way now." });
   const [draft, setDraftOnly] = useState<SaidName[] | null>(null);
   // The list as it stood when this edit began.
-  const [began, setBegan] = useState(data.said_names);
+  const [began, setBegan] = useState(data);
   const setDraft = (next: SaidName[] | null) => {
-    if (draft === null) setBegan(data.said_names);
+    if (draft === null) setBegan(data);
     setDraftOnly(next);
   };
   // A half-filled row is only called wrong once Save is pressed, not while it is being typed.
@@ -90,7 +103,10 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
     setChecked(true);
     if (problems.some(Boolean)) return;
     save.mutate(
-      withOtherChanges(kept, began, data.said_names).map((row) => ({ word: row.word.trim(), say_as: row.say_as.trim() })),
+      {
+        names: kept.map((row) => ({ word: row.word.trim(), say_as: row.say_as.trim() })),
+        expected_digest: began.said_names_digest,
+      },
       {
         // Not `cancel`: its `reset` would clear the save before it is announced.
         onSuccess: () => {
@@ -99,6 +115,13 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
         },
       },
     );
+  };
+
+  const loadLatest = async () => {
+    const latest = await reload();
+    setDraftOnly(withOtherChanges(rows, began.said_names, latest.said_names));
+    setBegan(latest);
+    save.reset();
   };
 
   return (
@@ -185,8 +208,9 @@ export function SaidNames({ data, canWrite, refusal }: { data: CompanyTraining; 
           </ActionButton>
         ) : null}
         {save.error != null ? (
-          <div className="mt-3">
+          <div className="mt-3 space-y-3">
             <ProblemNotice what="Could not save the names." error={save.error} />
+            {isChangedElsewhere(save.error) && <LoadTheLatest onLoad={loadLatest} />}
           </div>
         ) : null}
         {draft !== null ? (

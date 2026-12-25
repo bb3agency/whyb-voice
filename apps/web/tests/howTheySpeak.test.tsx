@@ -26,6 +26,7 @@ const OWNER = {
 function training(over: Partial<CompanyTraining> = {}): CompanyTraining {
   return {
     overview: "",
+    overview_digest: "v1",
     training: "",
     version: 0,
     updated_at: null,
@@ -33,6 +34,7 @@ function training(over: Partial<CompanyTraining> = {}): CompanyTraining {
     last_write: null,
     owner_edited: false,
     said_names: [],
+    said_names_digest: "s1",
     said_names_max: 30,
     overview_max: 4000,
     training_max: 6000,
@@ -49,6 +51,9 @@ const QUEUED: CompanyTraining["proposal"] = {
   note: null,
   reason: null,
 };
+
+const changedElsewhere = (what: string, detail: string) =>
+  problem(409, { type: `https://whybvoice.com/problems/${what}_changed_elsewhere`, title: "Conflict", status: 409, kind: "conflict", detail });
 
 describe("How to say names", () => {
   const NAMES = [{ word: "Kompally", say_as: "Kom pally" }];
@@ -72,9 +77,41 @@ describe("How to say names", () => {
     await waitFor(() =>
       expect(JSON.parse(page.calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({
         names: [...NAMES, { word: "Asha", say_as: "Aasha" }],
+        expected_digest: "s1",
       }),
     );
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save for every agent" })).toBeNull());
+  });
+
+  it("says somebody else changed the list, then saves what was typed onto the latest", async () => {
+    const theirs = training({ said_names: [...NAMES, { word: "Ongole", say_as: "Vongolu" }], said_names_digest: "s2" });
+    let elsewhere = false;
+    const page = await renderClientPage(<HowTheySpeak />, {
+      "/v1/me": OWNER,
+      [PATH]: () => (elsewhere ? theirs : training({ said_names: NAMES })),
+      [`PUT ${PATH}/names`]: () => {
+        if (elsewhere) return theirs;
+        elsewhere = true;
+        return changedElsewhere("said_names", "Someone else changed these names while you were editing.");
+      },
+    });
+    fireEvent.change(await screen.findByDisplayValue("Kom pally"), { target: { value: "Kompalli" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save for every agent" }));
+    expect(await screen.findByText(/Someone else changed these names/)).toBeTruthy();
+    expect(screen.getByDisplayValue("Kompalli")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Load the latest" }));
+    expect(await screen.findByDisplayValue("Vongolu")).toBeTruthy();
+    expect(screen.getByDisplayValue("Kompalli")).toBeTruthy();
+    expect(screen.queryByText(/Someone else changed these names/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save for every agent" }));
+    await waitFor(() => {
+      const puts = page.calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}"));
+      expect(puts[1]).toEqual({
+        names: [{ word: "Kompally", say_as: "Kompalli" }, { word: "Ongole", say_as: "Vongolu" }],
+        expected_digest: "s2",
+      });
+    });
   });
 
   it("names a name that is there twice, and Cancel puts the list back", async () => {
@@ -89,6 +126,38 @@ describe("How to say names", () => {
     expect(screen.queryByDisplayValue("Kompally")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByDisplayValue("Kompally")).toBeTruthy();
+  });
+});
+
+describe("About the business, saved over somebody else's words", () => {
+  it("is refused, keeps what was typed, and replaces them only once it has said so", async () => {
+    const theirs = training({ overview: "We build flats in Miyapur.", overview_digest: "v2" });
+    let elsewhere = false;
+    const page = await renderClientPage(<HowTheySpeak />, {
+      "/v1/me": OWNER,
+      [PATH]: () => (elsewhere ? theirs : training({ overview: "We build flats." })),
+      [`PUT ${PATH}/overview`]: () => {
+        if (elsewhere) return theirs;
+        elsewhere = true;
+        return changedElsewhere("overview", "Someone else changed this while you were writing.");
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const box = screen.getByRole("textbox", { name: "About the business" }) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "We build villas." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/Someone else changed this while/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Load the latest" }));
+    expect(await screen.findByText("This changed elsewhere while you were writing")).toBeTruthy();
+    expect(box.value).toBe("We build villas.");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      const puts = page.calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}"));
+      expect(puts).toEqual([
+        { overview: "We build villas.", expected_digest: "v1" },
+        { overview: "We build villas.", expected_digest: "v2" },
+      ]);
+    });
   });
 });
 
@@ -248,7 +317,7 @@ describe("Company training", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(page.calls.some((c) => c.method === "PUT")).toBe(true));
     const sent = page.calls.find((c) => c.method === "PUT");
-    expect(JSON.parse(sent?.body ?? "{}")).toEqual({ overview: "We build flats in Kompally." });
+    expect(JSON.parse(sent?.body ?? "{}")).toEqual({ overview: "We build flats in Kompally.", expected_digest: "v1" });
   });
 
   it("saves the owner's edit of the training as their own words", async () => {

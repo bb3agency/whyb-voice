@@ -27,6 +27,8 @@ import {
 import { useEngineSwitch } from "@/lib/api/engineSwitch";
 import { engineInSentence } from "@/lib/engineLabel";
 
+import { notHeardYet } from "../notHeardYet";
+
 /*
  * THE LIVE SECTION — what callers hear, the two levers that change it, and the read-back
  * that proves it. It opens first because the read-back carries the truthful-answer and
@@ -213,7 +215,7 @@ export function GoLivePanel({
  * `applied: false` is a 200, not an error: a double-clicked button is the same intent
  * already satisfied. The result line says what actually happened either way, including
  * `engine_synced` — an agent that is not live keeps its pointer moved and no caller hears
- * it yet. A ready agent (published, switched off) does reach the voice platform, so the
+ * it yet, and on a live one a line or campaign may still be refusing it. A ready agent (published, switched off) does reach the voice platform, so the
  * line never says nothing was sent.
  */
 export function PublishingPanel({
@@ -318,7 +320,7 @@ export function PublishingPanel({
               ? `Nothing to apply. v${apply.data.live_version} was already live.`
               : apply.data.engine_synced
                 ? `Applied. Callers now hear v${apply.data.live_version}.`
-                : `Applied v${apply.data.live_version}. The agent is off, so no caller hears it yet.`}
+                : `Applied v${apply.data.live_version}. ${notHeardYet(pending?.agent_status === "live")}`}
           </SavedNote>
         )}
         {undo.data && (

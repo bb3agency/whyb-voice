@@ -15,6 +15,7 @@ import { ChevronDown, ChevronUp, PenLine, Plus, Trash2 } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import { ActionButton } from "@/components/arc/feedback";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { AgentMark } from "@/components/console/agentMark";
 import { Section } from "@/components/console/section";
@@ -33,14 +34,12 @@ import {
   SECONDARY_BUTTON_SM,
 } from "@/components/ui";
 import {
-  CALL_OUTCOMES_CHANGED,
   type CallOutcomeIn,
   type CallOutcomes,
   type CallOutcomesAgent,
   type LeadMove,
   type SaveCallOutcomes,
 } from "@/lib/api/callOutcomes";
-import { ApiProblem } from "@/lib/api/client";
 import { OutcomeDot } from "@/app/c/[slug]/calls/callColumns";
 import { businessOutcomeKind } from "@/lib/callReview";
 import { AUTOSAVE_DELAY_MS } from "@/lib/autosave";
@@ -245,8 +244,10 @@ export function CallOutcomesView({
   /** The account's own examples (`useVerticalExamples`, D-827); trade-neutral without them. */
   examples?: OutcomeExamples;
 }) {
-  const [selected, setSelected] = useState<string>(data.agents[0]?.id ?? "");
-  const agent = data.agents.find((each) => each.id === selected) ?? data.agents[0];
+  const [selected, setSelected] = useState<string | null>(null);
+  // A deleted agent takes no calls, so its outcomes are nothing to choose here.
+  const agents = data.agents.filter((each) => each.status !== "archived");
+  const agent = agents.find((each) => each.id === selected) ?? agents[0];
   return (
     <Section
       panel
@@ -258,9 +259,9 @@ export function CallOutcomesView({
         <p className="text-body text-ink-muted">No agents yet. Outcomes show here once you create one.</p>
       ) : (
         <div className="space-y-4">
-          {data.agents.length > 1 && (
+          {agents.length > 1 && (
             <div role="group" aria-label="Agent" className="flex flex-wrap gap-2">
-              {data.agents.map((each) => (
+              {agents.map((each) => (
                 <FilterChip
                   key={each.id}
                   label={each.name}
@@ -329,8 +330,6 @@ function OutcomesEditor({
   // Somebody else changed the list first. Nothing is sent until the latest is loaded: every
   // save would be refused the same way.
   const [conflict, setConflict] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<unknown>(null);
   // A newer stored list replaces rows nobody has changed here, each row keeping its identity so
   // a focused field keeps its focus. The list is compared with the last one seen, not with
   // `base`: after a save `base` is ahead of a list that could not be read again.
@@ -369,29 +368,21 @@ function OutcomesEditor({
           setRows((current) => aroundUnnamed(current, (mine) => followServer(mine, toRows(stored), saved, body)));
         },
         onError: (error) => {
-          if (error instanceof ApiProblem && error.code === CALL_OUTCOMES_CHANGED) setConflict(true);
+          if (isChangedElsewhere(error)) setConflict(true);
           else setRefused(body);
         },
       },
     );
   };
   const loadLatest = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const latest = (await reload()).agents.find((each) => each.id === agent.id);
-      if (latest) {
-        seen.current = latest.digest;
-        setRows((current) => ontoLatest(toRows(base), current, toRows(latest)));
-        setBase(latest);
-      }
-      reset();
-      setConflict(false);
-    } catch (error) {
-      setLoadError(error);
-    } finally {
-      setLoading(false);
+    const latest = (await reload()).agents.find((each) => each.id === agent.id);
+    if (latest) {
+      seen.current = latest.digest;
+      setRows((current) => ontoLatest(toRows(base), current, toRows(latest)));
+      setBase(latest);
     }
+    reset();
+    setConflict(false);
   };
 
   // Saves on its own once typing pauses and the list is whole (founder, 23 Nov 2026), the
@@ -623,20 +614,7 @@ function OutcomesEditor({
           three screens above the end of the section. Below 0 by the page's own foot room. */}
       <div className="sticky -bottom-4 z-sticky space-y-3 lg:-bottom-8 border-t border-line bg-surface py-3">
       {save.error && <ProblemNotice error={save.error} />}
-      {conflict && (
-        <div className="flex flex-wrap items-center gap-3">
-          <ActionButton
-            variant="secondary"
-            status={loading ? "pending" : "idle"}
-            pendingLabel="Loading…"
-            onClick={() => void loadLatest()}
-          >
-            Load the latest
-          </ActionButton>
-          <span className="text-meta text-ink-muted">What you typed is kept.</span>
-        </div>
-      )}
-      {loadError != null && <ProblemNotice error={loadError} />}
+      {conflict && <LoadTheLatest onLoad={loadLatest} />}
 
       <div className="flex flex-wrap items-center gap-3" role="status" aria-live="polite">
         <SavedTick at={save.isSuccess && !dirty ? save.submittedAt : 0} />

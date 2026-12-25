@@ -8,7 +8,7 @@ import { TEXT_ACTION_SM } from "@/components/console/section";
 import { FIELD, FIELD_LABEL, QUIET_ICON_BUTTON, ToggleSwitch, formatPhone } from "@/components/ui";
 import type { BusinessContact } from "@/lib/api/businessProfile";
 
-import type { HandoverDraft } from "./handover";
+import type { HandoverDraft } from "./handoverDraft";
 
 /** One person on an agent's handover list: who they are (from the business profile),
  *  whether this agent may ring them now, and their place in the order. */

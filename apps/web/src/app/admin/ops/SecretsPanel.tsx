@@ -452,10 +452,11 @@ function SecretForm({
   }, [made]);
 
   // The key is shown by its last four characters only, so those and a newer version are the proof.
+  // Trimmed, as the server stores it: a pasted key often ends in a space.
   const [openedAt] = useState(secret.version);
   useLanded(
     save.error,
-    secret.installed && secret.version > openedAt && secret.last_four === save.variables?.value.slice(-4),
+    secret.installed && secret.version > openedAt && secret.last_four === save.variables?.value.trim().slice(-4),
     () => {
       setValue("");
       onStored(secret);

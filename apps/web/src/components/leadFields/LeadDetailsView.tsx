@@ -32,6 +32,7 @@ import {
 import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { Drawer } from "@/components/console/drawer";
@@ -90,6 +91,8 @@ export interface LeadDetailsWrites {
   replace: UseMutationResult<ReplaceOut, Error, { jobs: JobRef[] }>;
   /** The client's names for the core details. */
   nameCore: UseMutationResult<LeadFields, Error, CoreLabelsIn>;
+  /** Read the lead details again now. Rejects when it cannot. */
+  reload: () => Promise<LeadFields>;
 }
 
 /** Where a job's own page is, and where a new one is made; null where this realm has none. */
@@ -127,8 +130,8 @@ export function LeadDetailsView({
   const lines = data.jobs.filter((job) => job.kind === "line");
   const core = (
     <CoreFields
-      fields={data.core_fields}
-      defaults={data.core_default_labels}
+      data={data}
+      reload={writes.reload}
       canWrite={canWrite}
       rename={writes.nameCore}
       audience={audience}
@@ -208,26 +211,33 @@ export const LEAD_DETAILS_LINE = "What agents write down on each call.";
 /** `CoreLabelsIn.labels`' limit (`lead_fields.CORE_LABEL_MAX_CHARS`). */
 const CORE_LABEL_MAX = 40;
 
+const labelsOf = (data: LeadFields) => Object.fromEntries(data.core_fields.map((f) => [f.key, f.label]));
+
 function CoreFields({
-  fields,
-  defaults,
+  data,
+  reload,
   canWrite,
   rename,
   audience,
 }: {
-  fields: LeadField[];
-  defaults: Record<string, string>;
+  data: LeadFields;
+  reload: () => Promise<LeadFields>;
   canWrite: boolean;
   audience: "client" | "operator";
   rename: UseMutationResult<LeadFields, Error, CoreLabelsIn>;
 }) {
+  const fields = data.core_fields;
+  const defaults = data.core_default_labels;
   const [names, setNames] = useState<Record<string, string> | null>(null);
+  // The names this edit was opened on, which a save says it is changing.
+  const [began, setBegan] = useState(data);
   const renaming = useActionFeedback(rename, { errorDisplay: "inline", successToast: "Names saved" });
   const editing = names !== null;
   useUnsavedGuard(editing && fields.some((f) => (names?.[f.key] ?? "").trim() !== f.label));
   const start = () => {
     rename.reset();
-    setNames(Object.fromEntries(fields.map((f) => [f.key, f.label])));
+    setBegan(data);
+    setNames(labelsOf(data));
   };
   const save = () => {
     if (!names) return;
@@ -238,7 +248,18 @@ function CoreFields({
         return [f.key, typed === defaults[f.key] ? "" : typed];
       }),
     );
-    rename.mutate({ labels }, { onSuccess: () => setNames(null) });
+    rename.mutate({ labels, expected_digest: began.core_labels_digest }, { onSuccess: () => setNames(null) });
+  };
+  const loadLatest = async () => {
+    const latest = await reload();
+    const opened = labelsOf(began);
+    setNames((typed) => {
+      if (!typed) return typed;
+      const mine = Object.entries(typed).filter(([key, name]) => name !== opened[key]);
+      return { ...labelsOf(latest), ...Object.fromEntries(mine) };
+    });
+    setBegan(latest);
+    rename.reset();
   };
   return (
     <Section
@@ -283,6 +304,7 @@ function CoreFields({
           </ul>
           <p className="text-meta text-ink-muted">Leave one empty to use the usual name.</p>
           {rename.error ? <ProblemNotice error={rename.error} /> : null}
+          {isChangedElsewhere(rename.error) ? <LoadTheLatest onLoad={loadLatest} /> : null}
           <div className="flex flex-wrap items-center gap-3">
             <ActionButton type="submit" status={renaming.status} pendingLabel="Saving…">
               Save names

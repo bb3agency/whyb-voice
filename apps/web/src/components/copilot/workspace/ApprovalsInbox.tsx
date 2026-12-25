@@ -17,6 +17,7 @@ import {
 } from "@/lib/copilot/workspace";
 
 import { PlanCard } from "../PlanCard";
+import { StepLines, isLines } from "../stepLines";
 
 /**
  * THE APPROVALS INBOX: the steps a background task or a routine reached that call someone,
@@ -207,13 +208,17 @@ function ApprovalRow({
                   {preview.data.current != null && (
                     <>
                       <dt className="text-ink-faint">Now</dt>
-                      <dd className="min-w-0 break-words text-ink-muted">{preview.data.current}</dd>
+                      <dd className="min-w-0 break-words text-ink-muted">
+                        {isLines(preview.data.current) ? <StepLines text={preview.data.current} /> : preview.data.current}
+                      </dd>
                     </>
                   )}
                   {preview.data.proposed != null && (
                     <>
                       <dt className="text-ink-faint">After</dt>
-                      <dd className="min-w-0 break-words text-ink">{preview.data.proposed}</dd>
+                      <dd className="min-w-0 break-words text-ink">
+                        {isLines(preview.data.proposed) ? <StepLines text={preview.data.proposed} /> : preview.data.proposed}
+                      </dd>
                     </>
                   )}
                   <dt className="text-ink-faint">Cost</dt>

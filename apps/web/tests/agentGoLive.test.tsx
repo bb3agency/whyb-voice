@@ -526,4 +526,15 @@ describe("what saving does, said for this agent's state", () => {
     await screen.findByText(/Applied v2\. The agent is off, so no caller hears it yet/);
     expect(screen.queryByText(/callers now hear/)).toBeNull();
   });
+
+  it("says a line that refused an applied version is being tried again, not that a live agent is off", async () => {
+    await render({
+      [HISTORY_PATH]: TWO_VERSIONS,
+      [PENDING_PATH]: pending({ agent_status: "live", has_pending: true, pending: [STAGED_PENDING] }),
+      [`POST /v1/admin/tenants/${TENANT}/agents/${AGENT}/apply`]: { applied: true, live_version: 2, engine_synced: false },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Apply to live calls" }));
+    await screen.findByText(/Applied v2\. A line or campaign has not taken it yet\. We are trying it again\./);
+    expect(screen.queryByText(/The agent is off/)).toBeNull();
+  });
 });

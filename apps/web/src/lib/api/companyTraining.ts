@@ -53,9 +53,10 @@ function useTrainingMutation<TIn>(session: Session, call: (input: TIn) => Promis
   });
 }
 
+/** `expected_digest` is of the words the screen was showing: ones changed since are refused with 409. */
 export function useSaveOverview(session: Session) {
-  return useTrainingMutation(session, (overview: string) =>
-    apiRequest<CompanyTraining>(session, `${BASE}/overview`, { method: "PUT", body: { overview } }),
+  return useTrainingMutation(session, (input: { overview: string; expected_digest: string }) =>
+    apiRequest<CompanyTraining>(session, `${BASE}/overview`, { method: "PUT", body: input }),
   );
 }
 
@@ -68,10 +69,11 @@ export function useSaveTraining(session: Session) {
   );
 }
 
-/** The whole list of names, replacing the one before it. */
+/** The whole list of names, replacing the one before it. `expected_digest` is of the list the edit
+ *  began from: one changed since is refused with 409. */
 export function useSaveSaidNames(session: Session) {
-  return useTrainingMutation(session, (names: SaidName[]) =>
-    apiRequest<CompanyTraining>(session, `${BASE}/names`, { method: "PUT", body: { names } }),
+  return useTrainingMutation(session, (input: { names: SaidName[]; expected_digest: string }) =>
+    apiRequest<CompanyTraining>(session, `${BASE}/names`, { method: "PUT", body: input }),
   );
 }
 

@@ -50,11 +50,13 @@ export function ExperimentPanel({
   tenantId,
   agentId,
   slug,
+  agentTakesCalls,
   write,
 }: {
   tenantId: string;
   agentId: string;
   slug: string;
+  agentTakesCalls: boolean;
   write: ReturnType<typeof useAdminAccess>;
 }) {
   const target = { tenantId, agentId, slug };
@@ -129,7 +131,7 @@ export function ExperimentPanel({
               New script tests run on a campaign: use its opening test.
             </p>
           )}
-          {conclude.data && <SavedNote>{concludeMessage(conclude.data)}</SavedNote>}
+          {conclude.data && <SavedNote>{concludeMessage(conclude.data, agentTakesCalls)}</SavedNote>}
         </>
       )}
       {asking && (
