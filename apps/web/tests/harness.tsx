@@ -722,6 +722,7 @@ export const NOTHING_TO_HEAR = {
 
 /** `GET /v1/lead-stages` for a business that has named no stage. */
 export const PLATFORM_LEAD_STAGES = {
+  digest: "stages-1",
   stages: (["new", "contacted", "interested", "hot", "won", "lost"] as const).map((key) => {
     const label = key === "hot" ? "Goal reached" : key.charAt(0).toUpperCase() + key.slice(1);
     return { key, label, default_label: label, named: false };

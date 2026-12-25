@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
+import { LoadTheLatest } from "@/components/changedElsewhere";
 import { ModalDialog } from "@/components/modalDialog";
 import { FIELD, ProblemNotice, Skeleton } from "@/components/ui";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
@@ -51,6 +52,7 @@ export function StepEditDialog({
   mode,
   pending,
   error,
+  onLoadLatest,
   onClose,
   onSave,
 }: {
@@ -60,6 +62,8 @@ export function StepEditDialog({
   mode: EditMode;
   pending: boolean;
   error: unknown;
+  /** The way on when somebody else changed the Follow-up first; null for any other refusal. */
+  onLoadLatest: (() => Promise<void>) | null;
   onClose: () => void;
   onSave: (edit: FollowUpStepEditIn) => void;
 }) {
@@ -116,6 +120,7 @@ export function StepEditDialog({
           <AgentField step={step} onChange={setValue} onMissing={setMissing} tried={tried} />
         )}
         <ProblemNotice error={error} />
+        {onLoadLatest && <LoadTheLatest onLoad={onLoadLatest} />}
         {error instanceof ApiProblem && error.code === "follow_up_edit_invalid" && (
           <AskAssistant label={`Ask ${ASSISTANT_NAME} to change it`} prompt={`Change this step: “${step.summary}”. `} />
         )}

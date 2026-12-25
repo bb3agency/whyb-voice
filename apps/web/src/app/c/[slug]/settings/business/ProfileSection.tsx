@@ -1,21 +1,20 @@
 "use client";
 
 import { Check } from "lucide-react";
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import type { ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { toFirstWrong } from "@/components/businessProfile/fields";
 import { Section } from "@/components/console/section";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import {
-  draftFromProfile,
   fieldMessage,
-  pruneDraft,
-  takeSavedStep,
   toPatch,
+  useReloadBusinessProfile,
   useSaveBusinessProfile,
-  type ProfileDraft,
+  type ProfileEditing,
   type SectionCopy,
 } from "@/lib/api/businessProfile";
 import { useClientSession } from "@/lib/api/session";
@@ -25,21 +24,17 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
  *  differs from what is stored. */
 export function ProfileSection({
   step,
-  draft,
-  saved,
+  edit,
   canWrite,
-  onDraft,
   problem,
   mark,
   render,
 }: {
   step: SectionCopy;
-  draft: ProfileDraft;
-  saved: ProfileDraft;
+  /** Shared by every section: each writes back only its own part, so typing done in another
+   *  while this one saved is not replaced. */
+  edit: ProfileEditing;
   canWrite: boolean;
-  /** A state setter: the save writes back through an updater so typing done in another
-   *  section while this one saved is not replaced by the draft as it was at submit. */
-  onDraft: Dispatch<SetStateAction<ProfileDraft>>;
   problem: string | null;
   /** Whether this topic is answered, beside its name. */
   mark?: ReactNode;
@@ -47,9 +42,10 @@ export function ProfileSection({
 }) {
   const session = useClientSession();
   const save = useSaveBusinessProfile(session);
+  const reload = useReloadBusinessProfile(session);
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const dirty =
-    JSON.stringify(toPatch(draft, step.id)) !== JSON.stringify(toPatch(saved, step.id));
+    JSON.stringify(toPatch(edit.draft, step.id)) !== JSON.stringify(toPatch(edit.saved, step.id));
   useUnsavedGuard(dirty);
   const fields = save.error instanceof ApiProblem ? save.error.fields : undefined;
 
@@ -61,13 +57,11 @@ export function ProfileSection({
           event.preventDefault();
           const form = event.currentTarget;
           if (!dirty || problem) return;
-          // Blank rows are not sent, so they go here too: a refusal names a row by its number.
-          onDraft((current) => takeSavedStep(current, pruneDraft(current), step.id));
-          save.mutate(toPatch(draft, step.id), {
+          edit.prune(step.id);
+          save.mutate(edit.patchFor(step.id), {
             // The stored answer comes back tidied (ids assigned, text trimmed); take this topic
             // from it so the form shows exactly what the agents now say.
-            onSuccess: (profile) =>
-              onDraft((current) => takeSavedStep(current, draftFromProfile(profile), step.id)),
+            onSuccess: (profile) => edit.takeSaved(profile, step.id),
             onError: () => toFirstWrong(form),
           });
         }}
@@ -84,6 +78,14 @@ export function ProfileSection({
         )}
         {/* Each answer that needs a change says so under its own box. */}
         {save.error && <ProblemNotice error={save.error} shownAtField={fields?.map((f) => f.field)} />}
+        {isChangedElsewhere(save.error) && (
+          <LoadTheLatest
+            onLoad={async () => {
+              edit.ontoLatest(await reload(), step.id);
+              save.reset();
+            }}
+          />
+        )}
         {/* Save comes with the first change; once saved, the words stay and the button goes. */}
         {canWrite && dirty ? (
           <div className="flex flex-wrap items-center gap-3">

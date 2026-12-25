@@ -219,6 +219,10 @@ export function LeadDetailsScreen() {
               suggestions={stageSuggestions}
               canWrite={write.allowed}
               save={saveStages}
+              reload={async () => {
+                const read = await stages.refetch({ throwOnError: true });
+                return read.data ?? stages.data;
+              }}
             />
           )
         }

@@ -32,6 +32,8 @@ export function useLeadCalling(session: Session) {
   });
 }
 
+/** The whole plan, with the `digest` of the one the edit began from: a plan changed since is
+ *  refused (`lead_calling_changed_elsewhere`) rather than written over. */
 export function useSaveLeadCalling(session: Session) {
   const client = useQueryClient();
   return useMutation({

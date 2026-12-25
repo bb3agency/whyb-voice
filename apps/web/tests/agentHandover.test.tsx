@@ -5,6 +5,7 @@ import AgentDetailPage from "@/app/c/[slug]/agents/[agentId]/page";
 import { move, ontoLatest, toDraft } from "@/app/c/[slug]/agents/panels/handoverDraft";
 import type { Agent, HandoffOut } from "@/lib/api/agents";
 
+import { profileDigests } from "./businessProfileFixture";
 import { problem, renderClientPage } from "./harness";
 import {
   AGENT_SPEND_PATH,
@@ -202,6 +203,7 @@ const PROFILE = {
     { id: "c2", label: "Priya", phone_e164: "+919000000002", note: null },
   ],
   languages: [],
+  digests: profileDigests(),
   setup: { steps: [], started: true, dismissed: false, complete: false },
   blockers: [],
   updated_at: null,

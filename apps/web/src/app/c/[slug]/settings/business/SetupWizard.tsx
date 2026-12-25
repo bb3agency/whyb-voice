@@ -9,6 +9,7 @@ import { PageColumns, Panel } from "@/components/console/panel";
 import { SavedTick } from "@/components/console/savedTick";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProgressBar } from "@/components/interior/progress-bar";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { toFirstWrong } from "@/components/businessProfile/fields";
 import { SectionEditor, stepProblem } from "@/components/businessProfile/SectionEditor";
 import {
@@ -19,10 +20,6 @@ import {
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
 import { ApiProblem } from "@/lib/api/client";
 import {
-  draftFromProfile,
-  pruneDraft,
-  rebaseDraft,
-  takeSavedStep,
   fieldMessage,
   setupHref,
   stepStates,
@@ -30,10 +27,11 @@ import {
   toPatch,
   wordingFacts,
   useBusinessProfile,
+  useProfileEdit,
+  useReloadBusinessProfile,
   useSaveBusinessProfile,
   useSetupAction,
   type BusinessProfile,
-  type ProfileDraft,
   type StepId,
 } from "@/lib/api/businessProfile";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -144,15 +142,9 @@ function Wizard({
   const reduced = useReducedMotion();
   const moved = useRef(false);
 
-  // A refetch never overwrites what the client is typing, but a step nobody has touched
-  // follows the newer profile (`rebaseDraft`), so saving it cannot write an old copy back.
-  const [draft, setDraft] = useState<ProfileDraft>(() => draftFromProfile(profile));
-  const [loaded, setLoaded] = useState(() => ({ profile, draft: draftFromProfile(profile) }));
-  if (loaded.profile !== profile) {
-    const latest = draftFromProfile(profile);
-    setDraft(rebaseDraft(draft, loaded.draft, latest));
-    setLoaded({ profile, draft: latest });
-  }
+  const edit = useProfileEdit(profile);
+  const { draft, saved } = edit;
+  const reload = useReloadBusinessProfile(session);
   const steps = stepsFor(profile.wording);
   const requested = params.get("step");
   const firstTodo = profile.setup.steps.findIndex((step) => step.state === "todo");
@@ -195,11 +187,11 @@ function Wizard({
   const kept =
     step !== undefined &&
     states[step.id] === "done" &&
-    JSON.stringify(toPatch(draft, step.id)) === JSON.stringify(toPatch(loaded.draft, step.id));
+    JSON.stringify(toPatch(draft, step.id)) === JSON.stringify(toPatch(saved, step.id));
   const fields = save.error instanceof ApiProblem ? save.error.fields : undefined;
   const busy = save.isPending || setup.isPending;
   // Typing not yet saved on any step: a reload, or the switch to "All answers", would drop it.
-  useUnsavedGuard(JSON.stringify(draft) !== JSON.stringify(loaded.draft));
+  useUnsavedGuard(JSON.stringify(draft) !== JSON.stringify(saved));
 
   const form = useRef<HTMLFormElement>(null);
   const saveAndNext = () => {
@@ -207,12 +199,11 @@ function Wizard({
     if (kept) return go(index + 1);
     // One refusal at a time: the one for the button just pressed.
     setup.reset();
-    // Blank rows are not sent, so they go here too: a refusal names a row by its number.
-    setDraft((current) => takeSavedStep(current, pruneDraft(current), step.id));
-    save.mutate(toPatch(draft, step.id), {
-      onSuccess: (saved) => {
+    edit.prune(step.id);
+    save.mutate(edit.patchFor(step.id), {
+      onSuccess: (stored) => {
         setSavedAt(Date.now());
-        setDraft((current) => takeSavedStep(current, draftFromProfile(saved), step.id));
+        edit.takeSaved(stored, step.id);
         go(index + 1);
       },
       onError: () => toFirstWrong(form.current),
@@ -318,7 +309,7 @@ function Wizard({
                 <SectionEditor
                   step={step.id}
                   draft={draft}
-                  onChange={setDraft}
+                  onChange={edit.setDraft}
                   disabled={!canWrite}
                   readOnly={reason !== null}
                   errorAt={(path) => fieldMessage(fields, path)}
@@ -334,6 +325,14 @@ function Wizard({
               )}
               {/* Each answer that needs a change says so under its own box. */}
               {save.error && <ProblemNotice error={save.error} shownAtField={fields?.map((f) => f.field)} />}
+              {isChangedElsewhere(save.error) && (
+                <LoadTheLatest
+                  onLoad={async () => {
+                    edit.ontoLatest(await reload(), step.id);
+                    save.reset();
+                  }}
+                />
+              )}
               {setup.error && <ProblemNotice error={setup.error} />}
               {/* On a phone the main action comes first and fills the row, the ways round it under it. */}
               <div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">

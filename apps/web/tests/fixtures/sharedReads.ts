@@ -294,6 +294,7 @@ export function jobTeamAlert(kind: "campaign" | "line", id: string): JobTeamAler
     id,
     name: kind === "campaign" ? "Existing customers" : "Front desk",
     agent_id: "agent-1",
+    digest: "alerts-1",
     on_outcomes: ["ready"],
     on_fields: [],
     saved: false,

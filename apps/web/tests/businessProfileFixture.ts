@@ -23,6 +23,12 @@ export const NEUTRAL_WORDING: ProfileWording = {
   drafted: false,
 };
 
+/** The version of every part of the profile (`digests`), all at one `version`. */
+export function profileDigests(version = "1"): BusinessProfile["digests"] {
+  const parts = ["hours", "branches", "services", "faqs", "staff", "booking_rules", "facts", "contacts", "languages"];
+  return Object.fromEntries(parts.map((part) => [part, `${part}-${version}`]));
+}
+
 /**
  * A business profile as `GET /v1/business-profile` answers it (D-695): every setup step
  * answered and nothing blocking, so a screen that shows the setup checklist or the go-live
@@ -43,6 +49,7 @@ export function businessProfileFixture(over: Partial<BusinessProfile> = {}): Bus
     fact_slots: [],
     contacts: [{ id: "c1", label: "Front desk", phone_e164: "+919000000999", note: null }],
     languages: ["te-IN"],
+    digests: profileDigests(),
     setup: {
       steps: (["hours", "branches", "services", "faqs", "staff", "booking", "contacts", "languages"] as const).map(
         (id) => ({ id, state: "done" as const }),

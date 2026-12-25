@@ -29,6 +29,7 @@ import {
 } from "@tanstack/react-query";
 
 import { apiRequest, type Session } from "./client";
+import { useHeldKeys } from "./heldKeys";
 import { lensBody, rereadMovedLeads, type LeadLens } from "./leads";
 import { untilRefused } from "./queryRetry";
 import type { components } from "./schema";
@@ -110,19 +111,38 @@ export function useFollowUp(session: Session, id: string): UseQueryResult<Follow
   });
 }
 
+/** Read one Follow-up again now, for the screen showing it. Rejects when it cannot be read. */
+export function useReloadFollowUp(session: Session, id: string): () => Promise<FollowUpOut> {
+  const client = useQueryClient();
+  return () =>
+    client.fetchQuery({
+      queryKey: followUpKeys.one(session.orgSlug, id),
+      queryFn: () => apiRequest<FollowUpOut>(session, `${PATH}/${id}`),
+      staleTime: 0,
+    });
+}
+
 export function useCreateFollowUp(
   session: Session,
 ): UseMutationResult<FollowUpOut, Error, FollowUpCreateIn> {
   const client = useQueryClient();
+  const keys = useHeldKeys();
   return useMutation({
-    mutationFn: (body) => apiRequest<FollowUpOut>(session, PATH, { method: "POST", body }),
+    mutationFn: (body) =>
+      apiRequest<FollowUpOut>(session, PATH, {
+        method: "POST",
+        body,
+        idempotencyKey: keys.keyFor(JSON.stringify(body)),
+      }),
+    onSuccess: (_made, body) => keys.done(JSON.stringify(body)),
     // Settled: a 409 `follow_up_starter_exists` means the list it was offered from is stale.
     onSettled: () => refresh(client, session.orgSlug),
   });
 }
 
 /**
- * A small edit to the draft. A removal drops the step from the cached copy at once and
+ * A small edit to the draft. It names the `updated_at` the edit began from
+ * (`expected_updated_at`): a Follow-up changed since is a 409 `follow_up_changed`. A removal drops the step from the cached copy at once and
  * puts it back if the server refuses; every other edit waits for the server, whose answer
  * carries the step's new `summary`.
  */
@@ -163,8 +183,8 @@ export type FollowUpMove = "publish" | "pause" | "resume" | "turn-off";
 
 /**
  * Puts the draft back as it was before an edit (the Undo of "Step removed"). `after` is when the
- * edit being undone was saved: a draft changed again since then is left alone, because putting
- * back the older one would take that change with it.
+ * edit being undone was saved: the server refuses a draft changed again since then (409
+ * `follow_up_changed`), because putting back the older one would take that change with it.
  */
 export function useRestoreFollowUpDraft(
   session: Session,
@@ -173,10 +193,8 @@ export function useRestoreFollowUpDraft(
   const client = useQueryClient();
   const key = followUpKeys.one(session.orgSlug, id);
   return useMutation({
-    mutationFn: async ({ draft, after }) => {
-      const now = await apiRequest<FollowUpOut>(session, `${PATH}/${id}`);
-      if (now.updated_at !== after) throw new Error("It was changed again since. Nothing was put back.");
-      return apiRequest<FollowUpOut>(session, `${PATH}/${id}/draft`, {
+    mutationFn: ({ draft, after }) =>
+      apiRequest<FollowUpOut>(session, `${PATH}/${id}/draft`, {
         method: "PUT",
         body: {
           settings: draft.settings,
@@ -186,9 +204,9 @@ export function useRestoreFollowUpDraft(
             void summary;
             return step;
           }),
+          expected_updated_at: after,
         },
-      });
-    },
+      }),
     onSuccess: (data) => client.setQueryData(key, data),
     onSettled: () => refresh(client, session.orgSlug),
   });

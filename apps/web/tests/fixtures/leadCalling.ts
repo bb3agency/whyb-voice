@@ -1,5 +1,6 @@
 /** A client's lead-calling plan as `GET /v1/lead-calling` answers it with no plan saved. */
 export const LEAD_CALLING_DEFAULT = {
+  digest: "plan-1",
   hours_start: "09:00:00",
   hours_end: "21:00:00",
   days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
