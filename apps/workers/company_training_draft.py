@@ -56,6 +56,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents import company_training
 from apps.api.agents.assist_leg import account_assist_leg
+from apps.api.agents.draft_checks import clip_words
 from apps.api.agents.live_apply import lock_tenant_target
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.compliance.audit import write_audit
@@ -447,7 +448,9 @@ def figures_in(words: str) -> set[str]:
 
 
 def _quote(value: object) -> str:
-    return " ".join(value.split())[:_QUOTE_MAX] if isinstance(value, str) else ""
+    """A quote to look for in its source, cut after a whole word: `quoted_in` matches whole
+    words, so one cut inside a word is in no source and a true quote reads as invented."""
+    return clip_words(value, _QUOTE_MAX) if isinstance(value, str) else ""
 
 
 def checked(

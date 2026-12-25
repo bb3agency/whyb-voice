@@ -124,6 +124,7 @@ from apps.api.retrieval.embedding import (
 )
 from apps.api.retrieval.models import EMBED_READY, EMBED_REFUSED
 from apps.workers import chat, gemini_native
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.set_aside import (
     REFUSED_INPUT_SET_ASIDE,
     RefusalStreak,
@@ -611,7 +612,11 @@ async def embed_caller_chunks(ctx: dict[str, Any]) -> str:
     excluded = await set_aside_ids(_SET_ASIDE_SWEEP)
     embedded = 0
     failed = 0
-    for tenant_id in tenants:
+    # Each pass begins after the last account the one before finished. From the top every time,
+    # a few busy accounts at the front spend the whole budget on every tick and the calls of
+    # everybody behind them are never embedded.
+    walk = WalkBudget()
+    async for tenant_id in resumed_walk("caller_embed", tenants, walk):
         if budget <= 0:
             break
         tally = _Tally()
@@ -654,6 +659,7 @@ async def embed_caller_chunks(ctx: dict[str, Any]) -> str:
             "projected": projected,
             "embedded": embedded,
             "budget_left": budget,
+            "out_of_time": walk.exhausted,
         },
     )
     return f"projected={projected} embedded={embedded}"

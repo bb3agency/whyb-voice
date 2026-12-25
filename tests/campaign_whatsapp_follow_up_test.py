@@ -291,6 +291,24 @@ def test_a_figure_or_blank_the_material_lacks_is_refused() -> None:
     )
 
 
+def test_a_long_quote_from_the_material_is_found_there() -> None:
+    long = "Tell them to " + " and ".join(f"open screen {w} slowly" for w in ("one", "two") * 12)
+    assert long[299:301].strip() == long[299:301], "300 falls inside a word"
+    campaign = worker.Campaign(
+        id=uuid.uuid4(),
+        name="x",
+        main_task=long,
+        aims="",
+        classification="service",
+        language="en",
+        language_label="English",
+        outcomes=(),
+        source_ids=(),
+    )
+    answer = {"quote": long, "outcomes": [], "message": "Open the app slowly."}
+    assert worker.accepted(answer, campaign=campaign, material=long)
+
+
 async def test_nothing_starts_until_the_owner_turns_it_on_after_approval(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -77,7 +77,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import chat
 from apps.workers.background_leg import BackgroundLeg, background_leg
 from apps.workers.extraction import azure_credentials
-from apps.workers.fleet_walk import WalkBudget
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.set_aside import (
     REFUSED_INPUT_SET_ASIDE,
     RefusalStreak,
@@ -509,8 +509,10 @@ async def distil_copilot_memories(ctx: dict[str, Any]) -> str:
     facts_written = 0
     failed = 0
     excluded = await set_aside_ids(_SET_ASIDE_SWEEP)
-    for tenant_id in tenants:
-        if budget <= 0 or clock.spent():
+    # Begins after the last account the run before finished: from the top every night, the
+    # accounts behind the first `MAX_PEOPLE_PER_RUN` people are never read.
+    async for tenant_id in resumed_walk("copilot_distil", tenants, clock):
+        if budget <= 0:
             break
         try:
             async with tenant_session(tenant_id) as session:

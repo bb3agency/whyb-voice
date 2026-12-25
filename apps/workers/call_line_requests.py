@@ -132,15 +132,20 @@ async def notify_call_lines_request(ctx: dict[str, Any], payload: dict[str, Any]
         asked_by=asked_by,
         tenant_id=tenant_id,
     )
+    delivered = 0
     for address in operators:
-        if not await _send(address, message):
-            _retry(attempt, tenant_id=tenant_id)
+        delivered += await _send(address, message)
+    # Retried only when nobody got it: stopping at the first address that refuses would mail
+    # the ones before it again on every try and never reach the ones after it.
+    if not delivered:
+        _retry(attempt, tenant_id=tenant_id)
     log.info(
         "call_lines_request_notice_sent",
         extra={
             "tenant_id": str(tenant_id),
             "request_id": str(request_id),
             "operators": len(operators),
+            "delivered": delivered,
         },
     )
     return "sent"

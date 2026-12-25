@@ -555,15 +555,26 @@ def caller_english(turns: Sequence[tuple[str, str, str | None]], *, language: st
     )
 
 
+#: Words whose full stop ends no sentence, as English summaries of Indian calls write them.
+_ABBREVIATIONS: Final = frozenset(
+    {"dr", "mr", "mrs", "ms", "prof", "sri", "shri", "smt", "rs", "vs", "approx"}
+)
+_SENTENCE_STOP: Final = re.compile(r"(?P<word>[^\s.?!]*)(?P<mark>[.?!])(?=\s)")
+
+
+def _first_sentence(text: str) -> str:
+    for stop in _SENTENCE_STOP.finditer(text):
+        word = stop["word"].casefold().lstrip("(\"'")
+        if stop["mark"] == "." and (word in _ABBREVIATIONS or (len(word) == 1 and word.isalpha())):
+            continue
+        return text[: stop.end()]
+    return text
+
+
 def headline_from_summary(summary: str) -> str | None:
     """The headline drawn from an English summary when the model wrote none: its first
     sentence, redacted, clipped to one line."""
-    head = summary
-    for mark in (". ", "? ", "! "):
-        before, sep, _ = summary.partition(mark)
-        if sep:
-            head = before + mark.strip()
-            break
+    head = _first_sentence(summary)
     if not head.strip():
         return None
     return clip_headline(redact(head).text) or None

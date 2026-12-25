@@ -227,7 +227,7 @@ def _largest_image(images: list[tuple[bytes, str | None]]) -> tuple[bytes, str] 
 
 
 #: Elements whose text is never shown on a page.
-_HIDDEN_TAGS: Final = frozenset({"script", "style", "noscript", "template", "svg", "head"})
+_HIDDEN_TAGS: Final = frozenset({"script", "style", "noscript", "template", "svg", "title"})
 #: Elements that start a new block, so their text is a paragraph of its own.
 _BLOCK_TAGS: Final = frozenset(
     {

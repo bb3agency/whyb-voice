@@ -95,6 +95,7 @@ async def check_carrier_accounts(ctx: dict[str, Any]) -> str:
     async with admin_session() as directory:
         rows = (await directory.execute(text(_DIRECTORY_SQL))).all()
     finished = {UUID(str(row.id)): bool(row.finished) for row in rows}
+    crashed = 0
     async for tenant_id in resumed_walk("carrier_accounts", list(finished), WalkBudget()):
         try:
             if finished[tenant_id]:
@@ -112,7 +113,18 @@ async def check_carrier_accounts(ctx: dict[str, Any]) -> str:
             log.warning(
                 "carrier_account_unchecked", extra={"tenant_id": str(tenant_id), "code": exc.code}
             )
+        except Exception as exc:
+            # Raised here it would end the walk, and `resumed_walk` begins the next one at the
+            # client whose turn raised, so nobody after this one would ever be checked.
+            tally["failed"] += 1
+            crashed += 1
+            log.warning(
+                "carrier_account_check_crashed",
+                extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+            )
     log.info("carrier_accounts_checked", extra=tally)
+    if crashed:
+        raise RuntimeError(f"{crashed} client sub-account(s) could not be checked")
     return json.dumps(tally)
 
 

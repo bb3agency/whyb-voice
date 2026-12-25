@@ -109,12 +109,21 @@ async def koyal_upkeep(ctx: dict[str, Any]) -> str:
         tenants: list[UUID] = list(
             (await session.execute(text("SELECT id FROM organizations ORDER BY id"))).scalars()
         )
-    asked = 0
+    asked = crashed = 0
     async for tenant_id in resumed_walk("koyal_upkeep", tenants, WalkBudget()):
-        if await dictionaries.behind(tenant_id, ours):
-            async with tenant_session(tenant_id) as session:
-                await have_dictionary_synced(session, tenant_id)
-            asked += 1
+        try:
+            if await dictionaries.behind(tenant_id, ours):
+                async with tenant_session(tenant_id) as session:
+                    await have_dictionary_synced(session, tenant_id)
+                asked += 1
+        except Exception as exc:
+            # Raised here it would end the walk, and the next one begins at the client whose
+            # turn raised, so nobody after it would have their names brought up again.
+            crashed += 1
+            log.warning(
+                "koyal_upkeep_tenant_failed",
+                extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+            )
     here = set(tenants)
     dropped = 0
     try:
@@ -123,6 +132,8 @@ async def koyal_upkeep(ctx: dict[str, Any]) -> str:
     except ProblemError as exc:
         # What is left is taken away in an hour.
         log.warning("koyal_dictionary_not_deleted", extra={"reason": exc.code})
+    if crashed:
+        raise RuntimeError(f"{crashed} client(s) could not have their names checked")
     return f"asked:{asked},dropped:{dropped}"
 
 

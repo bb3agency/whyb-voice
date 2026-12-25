@@ -110,6 +110,7 @@ from apps.api.retrieval.embedding import (
     stored_vector_width,
 )
 from apps.workers import chat, gemini_native
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.kb_gloss import tenants_holding_knowledge
 from apps.workers.set_aside import (
     REFUSED_INPUT_SET_ASIDE,
@@ -531,7 +532,10 @@ async def embed_knowledge_chunks(ctx: dict[str, Any]) -> str:
     embedded = 0
     failed = 0
     excluded = await set_aside_ids(SET_ASIDE_SWEEP)
-    for tenant_id in tenants:
+    # Begins after the last account the pass before finished, for `caller_embeddings`' reason:
+    # from the top every time, the accounts behind a few large ones are never embedded.
+    walk = WalkBudget()
+    async for tenant_id in resumed_walk("kb_embed", tenants, walk):
         if budget <= 0:
             break
         try:
@@ -566,7 +570,12 @@ async def embed_knowledge_chunks(ctx: dict[str, Any]) -> str:
         )
     log.info(
         "kb_embed_tick",
-        extra={"tenants": len(tenants), "embedded": embedded, "budget_left": budget},
+        extra={
+            "tenants": len(tenants),
+            "embedded": embedded,
+            "budget_left": budget,
+            "out_of_time": walk.exhausted,
+        },
     )
     return f"embedded={embedded}"
 

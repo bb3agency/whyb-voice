@@ -35,6 +35,7 @@ from whyb_shared.languages import find_language
 from apps.api.agents import agent_pass
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.agents.call_outcomes import outcomes_in_use
+from apps.api.agents.draft_checks import clip_words
 from apps.api.agents.languages import LANGUAGE_LABELS
 from apps.api.billing.ai_quota import new_assist_ref, read_ai_quota
 from apps.api.core.errors import ProblemError
@@ -148,7 +149,8 @@ def accepted(raw: dict[str, Any], *, campaign: Campaign, material: str) -> Writt
     body = "\n".join(" ".join(line.split()) for line in message.strip().splitlines()).strip()
     if not body or len(body) > cw.MESSAGE_MAX or "{{" in body or "}}" in body:
         return None
-    if not quoted_in(" ".join(quote.split())[:_QUOTE_MAX], material):
+    # Cut after a whole word: `quoted_in` finds no quote that ends inside one.
+    if not quoted_in(clip_words(quote, _QUOTE_MAX), material):
         return None
     if not figures_in(body) <= figures_in(material):
         return None
