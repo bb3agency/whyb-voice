@@ -8,6 +8,7 @@ inside their tick, then brings it back and checks the calls settle.
 
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -419,6 +420,50 @@ async def test_after_an_outage_the_listing_starts_where_it_last_heard_the_platfo
     stored = await get_redis().get(pipeline._LISTING_HEARD_KEY.format(engine=engine.name))
     assert float(stored) >= began - 1
     assert "reconciliation_listing_incomplete" not in alerts.codes()
+
+
+async def test_calls_a_catch_up_did_not_get_through_are_listed_again(
+    lister: tuple[_Lister, _Alerts], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine, _alerts = lister
+    engine.down = False
+    started = datetime.now(UTC) - timedelta(hours=2)
+    row = ExecutionSnapshot(
+        engine_call_id=f"catch-up-{uuid.uuid4().hex[:8]}",
+        engine=engine.name,
+        engine_agent_ref="nobody",
+        direction="inbound",
+        status="completed",
+        raw_status="completed",
+        terminal=True,
+        billable_ready=True,
+        started_at=started,
+    )
+
+    async def _listing(*, since: datetime) -> ExecutionListing:
+        engine.since.append(since)
+        return ExecutionListing(snapshots=[row], complete=True, pages_fetched=1)
+
+    async def _stopped(*_args: object, **_kwargs: object) -> str:
+        raise asyncio.CancelledError
+
+    async def _unreadable(*_args: object, **_kwargs: object) -> str:
+        raise RuntimeError("the probe failed")
+
+    monkeypatch.setattr(engine, "list_executions", _listing)
+    await _heard(engine, timedelta(hours=3))
+
+    # The worker is stopped halfway through the rows.
+    monkeypatch.setattr(pipeline, "_pipeline_settled", _stopped)
+    with pytest.raises(asyncio.CancelledError):
+        await pipeline.reconcile_executions({})
+    # Then a run that cannot probe the call, and one more.
+    monkeypatch.setattr(pipeline, "_pipeline_settled", _unreadable)
+    await pipeline.reconcile_executions({})
+    await pipeline.reconcile_executions({})
+    assert all(since < started for since in engine.since), engine.since
+    # It does not stay there for ever over a call nobody can read.
+    assert engine.since[-1] > engine.since[-2]
 
 
 async def test_a_catch_up_longer_than_the_horizon_is_cut_there_and_alarmed(
