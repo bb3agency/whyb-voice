@@ -70,17 +70,21 @@ _OPTED_IN = text(
 )
 #: The claim: only the first run of the day moves the stamp.
 _CLAIM = text(
-    "UPDATE organizations SET owner_digest_sent_on = :day "
+    "UPDATE organizations SET owner_digest_sent_on = :day, owner_digest_covered_to = :end "
     "WHERE deleted_at IS NULL AND owner_digest_enabled AND owner_digest_slot = :slot "
     "AND owner_digest_sent_on IS DISTINCT FROM :day RETURNING owner_digest_sent_on"
 )
 #: The resumable walk of each slot; the evening keeps the name it had before mornings.
 _WALKS: Final[dict[str, str]] = {"evening": "owner_digests", "morning": "owner_digests_morning"}
 _RELEASE = text(
-    "UPDATE organizations SET owner_digest_sent_on = :previous "
+    "UPDATE organizations SET owner_digest_sent_on = :previous, "
+    "owner_digest_covered_to = :covered_to "
     "WHERE deleted_at IS NULL AND owner_digest_sent_on = :day"
 )
-_PREVIOUS = text("SELECT owner_digest_sent_on FROM organizations WHERE deleted_at IS NULL")
+_PREVIOUS = text(
+    "SELECT owner_digest_sent_on, owner_digest_covered_to FROM organizations "
+    "WHERE deleted_at IS NULL"
+)
 
 
 def compose_email(summary: DailySummary) -> Email:
@@ -126,8 +130,12 @@ async def _send_email(summary: DailySummary, recipients: list[str]) -> int:
 async def send_one(tenant_id: UUID, *, day: date, slot: Slot = "evening") -> str:
     """Claim `day`, build, send, and release the claim when nothing landed."""
     async with tenant_session(tenant_id) as session:
-        previous = (await session.execute(_PREVIOUS)).scalar()
-        claimed = (await session.execute(_CLAIM, {"day": day, "slot": slot})).first()
+        held = (await session.execute(_PREVIOUS)).first()
+        previous, covered_to = held if held is not None else (None, None)
+        window = window_for(day, slot, previous=previous, covered_to=covered_to)
+        claimed = (
+            await session.execute(_CLAIM, {"day": day, "slot": slot, "end": window.end})
+        ).first()
         if claimed is None:
             # Already claimed for that day, the switch is off, or the other slot is chosen.
             return "not_claimed"
@@ -136,7 +144,7 @@ async def send_one(tenant_id: UUID, *, day: date, slot: Slot = "evening") -> str
             tenant_id=tenant_id,
             day=day,
             slot=slot,
-            window=window_for(day, slot, previous=previous),
+            window=window,
         )
         recipients = await account_recipients(session, tenant_id=tenant_id)
         destination = await resolve_destination(session, tenant_id)
@@ -160,7 +168,9 @@ async def send_one(tenant_id: UUID, *, day: date, slot: Slot = "evening") -> str
         delivered += int(result.delivered)
     if not delivered:
         async with tenant_session(tenant_id) as session:
-            await session.execute(_RELEASE, {"day": day, "previous": previous})
+            await session.execute(
+                _RELEASE, {"day": day, "previous": previous, "covered_to": covered_to}
+            )
         return "undelivered"
     return "sent"
 
