@@ -12,6 +12,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.billing.disputes import DisputeFacts, apply_dispute_event
 from apps.api.billing.invoice_series import UNSETTLED_WAIT
 from apps.api.copilot.account_actions import _rupees
 from apps.api.copilot.actions import WriteRefusedError
@@ -21,6 +22,7 @@ from apps.api.engine import get_engine
 from apps.workers import invoices
 from sqlalchemy import text
 from tests.invoice_series_test import MONTH, NOW, _billed_tenant
+from tests.lapsed_credit_held_twice_test import _balance, _id, lapsed  # noqa: F401 (fixture)
 from tests.poller_guarantee_test import (  # noqa: F401 (fixtures)
     _age_beyond_the_listing_window,
     _artifacts,
@@ -136,3 +138,39 @@ def test_pip_takes_an_amount_to_the_paisa_as_the_screens_do() -> None:
     assert _rupees("₹1,499.95", field="cap_spend_inr") == Decimal("1499.95")
     with pytest.raises(WriteRefusedError):
         _rupees("1499.9999", field="cap_spend_inr")
+
+
+@pytest.mark.parametrize("outcome", ["won", "lost"])
+async def test_a_dispute_email_names_only_what_the_credit_lost(
+    lapsed: tuple[UUID, str],  # noqa: F811
+    outcome: str,
+) -> None:
+    """The disputed purchase had lapsed, so holding it took nothing from the credit still there."""
+    tenant_id, payment_id = lapsed
+    dispute_id = _id("disp")
+    for status in ("open", outcome):
+        async with tenant_session(tenant_id) as session:
+            await apply_dispute_event(
+                session,
+                tenant_id=tenant_id,
+                event=f"payment.dispute.{status}",
+                dispute=DisputeFacts(
+                    dispute_id=dispute_id,
+                    payment_id=payment_id,
+                    amount_inr=Decimal("1000"),
+                    status=status,
+                    phase="chargeback",
+                    reason_code=None,
+                    respond_by=None,
+                ),
+            )
+    assert await _balance(tenant_id) == Decimal("1000"), "nothing moved"
+    async with tenant_session(tenant_id) as session:
+        said = await session.scalar(
+            text(
+                "SELECT payload->>'amount_inr' FROM outbox_messages WHERE payload->>'tenant_id' "
+                "= :t AND payload->>'kind' = :k"
+            ),
+            {"t": str(tenant_id), "k": f"dispute_{outcome}"},
+        )
+    assert said == "0.00"
