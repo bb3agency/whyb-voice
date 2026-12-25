@@ -553,7 +553,7 @@ async def _two_clients() -> tuple[dict[str, str], uuid.UUID, dict[str, str], dic
     theirs = await _seed_one_of_everything(tenant_a, user_a)
     own = await _seed_one_of_everything(tenant_b, user_b)
     own["forwarded_line_id"], own["calls_view_id"] = str(uuid.uuid4()), str(uuid.uuid4())
-    theirs["dlt_template_id"] = str(uuid.uuid4())
+    theirs["dlt_template_id"], theirs["tenant_id"] = str(uuid.uuid4()), str(tenant_a)
     async with tenant_session(tenant_a) as session:
         await session.execute(
             text(
