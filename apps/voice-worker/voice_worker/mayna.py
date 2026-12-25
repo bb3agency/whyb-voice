@@ -89,7 +89,7 @@ _FINAL_WAIT_S: Final = 1.0
 _CUT_WAIT_S: Final = 1.5
 #: Words sent this shortly before their turn's end would lose it to the interruption they make
 #: (`keypad`).
-_INTERRUPTS_FOR_S: Final = 0.15
+INTERRUPTS_FOR_S: Final = 0.15
 
 #: This process's streams that failed lately. With as many as this from other calls inside the time,
 #: the trouble is Mayna's, and a new stream would only cost the caller its opening.
@@ -480,7 +480,7 @@ class Mayna(FrameProcessor):
             )
             self._heard_to(self._answered_to_s)
         text, language = " ".join(self._said), self._language()
-        lasting = time.monotonic() - self._words_at < _INTERRUPTS_FOR_S
+        lasting = time.monotonic() - self._words_at < INTERRUPTS_FOR_S
         self._turn = self._speaking = False
         self._said, self._partly, self._words_at = [], "", 0.0
         self._languages.clear()
@@ -512,4 +512,4 @@ class Mayna(FrameProcessor):
         )
 
 
-__all__ = ["Mayna", "TakesOver"]
+__all__ = ["INTERRUPTS_FOR_S", "Mayna", "TakesOver"]
