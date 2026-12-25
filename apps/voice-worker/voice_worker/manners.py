@@ -606,7 +606,10 @@ class Conductor:
         logger.info("machine_answered")
         self._machine = "machine"
         self.end_reason = self.end_reason or "voicemail"
-        if not self._manners.voicemail_message:
+        if self._closing_at is not None:
+            # The last line was among what has been dropped.
+            self._spawn(self._close())
+        elif not self._manners.voicemail_message:
             self._spawn(self.finish("voicemail"))
 
     async def greeting_over(self) -> None:
@@ -1013,6 +1016,9 @@ class Conductor:
 
     async def _tick_closing(self, now: float) -> None:
         assert self._closing_at is not None
+        if self._machine == "checking":
+            # The last line is held until the verdict too, which silence brings only when told so.
+            await self._tick_machine(now)
         silent = not self._agent_speaking and not self._ledger.speech_open()
         # A sound has ended since the closing began, and it was the last line's: the line was
         # queued behind whatever was being said.

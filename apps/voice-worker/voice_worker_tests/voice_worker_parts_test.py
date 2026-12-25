@@ -385,6 +385,27 @@ def a_conductor(clock: list[float], ledger: CallLedger, **session: Any) -> Condu
     )
 
 
+async def test_a_closing_call_that_met_a_mailbox_is_closed_at_once() -> None:
+    """Its last line was held with the rest and is dropped, so nothing keeps the line open."""
+
+    class Mailbox:
+        async def nothing_said(self) -> None:
+            """Told that nobody has spoken."""
+
+    class Queue:
+        async def queue_frame(self, _frame: Any) -> None:
+            """Taken."""
+
+    conductor = a_conductor([0.0], a_ledger(), manners={"voicemail_message": True})
+    conductor.connect(voice=Queue(), model=Queue(), speaker=Queue())
+    conductor.check_for_machine(cast("Any", Mailbox()), every_s=1)
+    await conductor.finish("shut_down", "trouble")
+    assert not conductor._hung_up
+    conductor.machine_answered()
+    await asyncio.sleep(0.01)
+    assert conductor._hung_up and conductor.end_reason == "shut_down"
+
+
 async def test_speech_whose_end_never_came_does_not_hold_the_line_open() -> None:
     clock, ledger = [0.0], a_ledger()
     conductor = a_conductor(clock, ledger, manners={"end_after_silence_s": 10})
