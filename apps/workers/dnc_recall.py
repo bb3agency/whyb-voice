@@ -73,7 +73,7 @@ DNC_RECALL_JOB = "recall_dials_for_dnc"
 #: a fleet-wide emergency stop, this one is "the dials to THESE numbers". A single number
 #: can have at most a handful queued — the outbound pool drains at the account's
 #: concurrency ceiling — so a run that reaches this cap is a bulk import of thousands of
-#: suppressions, where the cap is a floor to report rather than a limit to raise.
+#: suppressions, and it queues the next run for the dials it did not reach.
 DNC_RECALL_SCAN_LIMIT = 100
 
 #: An alert naming forty uuids is one nobody reads.
@@ -276,8 +276,9 @@ async def _recall_erased(tenant_id: UUID, call_ids: list[str], scope: str) -> st
     )
 
 
-async def _recall(phones: list[str], tenant_id: UUID | None, *, callback_reason: str) -> str:
-    """One suppression's worth of recall, and the verdict for each dial it reached."""
+async def _recall(phones: list[str], tenant_id: UUID | None, payload: dict[str, Any]) -> str:
+    """One suppression's worth of recall, and the verdict for each dial it reached. `payload`
+    is the job's own, sent again for the dials a full run did not reach."""
     engine = get_engine()
     dials = await _queued_dials_to(phones, tenant_id, DNC_RECALL_SCAN_LIMIT)
     if not dials:
@@ -290,7 +291,7 @@ async def _recall(phones: list[str], tenant_id: UUID | None, *, callback_reason:
         return "found=0"
 
     verdicts, refused, _rung = await _stop_dials(
-        engine, dials, unrung_only=False, callback_reason=callback_reason
+        engine, dials, unrung_only=False, callback_reason=_callback_reason(payload)
     )
 
     prevented = verdicts[RecallOutcome.PREVENTED]
@@ -302,6 +303,15 @@ async def _recall(phones: list[str], tenant_id: UUID | None, *, callback_reason:
         verdicts[RecallOutcome.ALREADY_RUNNING] + verdicts[RecallOutcome.UNKNOWN] + refused
     )
 
+    capped = len(dials) >= DNC_RECALL_SCAN_LIMIT
+    # Every dial with a verdict is stamped and leaves the scan, so the next run starts at the
+    # ones this one did not reach and the chain ends. A run in which every stop was refused
+    # would find the same dials again: that one is an alarm.
+    continued = capped and any(verdicts.values())
+    if continued:
+        async with untenanted_session() as session:
+            await enqueue_outbox(session, job=DNC_RECALL_JOB, payload=payload)
+
     log.info(
         "dnc_recall",
         extra={
@@ -312,11 +322,12 @@ async def _recall(phones: list[str], tenant_id: UUID | None, *, callback_reason:
             "already_running": len(verdicts[RecallOutcome.ALREADY_RUNNING]),
             "unknown": len(verdicts[RecallOutcome.UNKNOWN]),
             "refused": len(refused),
-            "capped": len(dials) >= DNC_RECALL_SCAN_LIMIT,
+            "capped": capped,
+            "continued": continued,
         },
     )
 
-    if len(dials) >= DNC_RECALL_SCAN_LIMIT:
+    if capped and not continued:
         # BEFORE the verdict alarm, because a
         # capped run's counts are a floor, and "prevented 100" off a scan that stopped
         # looking at 100 is the one wrong sentence to leave on this screen.
@@ -324,8 +335,9 @@ async def _recall(phones: list[str], tenant_id: UUID | None, *, callback_reason:
             "WORKER_STALL",
             "dnc_recall_incomplete",
             detail=(
-                f"the DNC recall scan hit its {DNC_RECALL_SCAN_LIMIT}-dial cap, so more "
-                "dials to these suppressed numbers may still be queued at the vendor"
+                f"the DNC recall scan hit its {DNC_RECALL_SCAN_LIMIT}-dial cap and none of "
+                "those dials could be stopped, so more dials to these suppressed numbers may "
+                "still be queued at the vendor"
             ),
         )
 
@@ -400,7 +412,7 @@ async def recall_dials_for_dnc(ctx: dict[str, Any], payload: dict[str, Any]) -> 
     try:
         if erasure and tenant_id is not None:
             return await _recall_erased(tenant_id, call_ids, str(erasure))
-        return await _recall(phones, tenant_id, callback_reason=_callback_reason(payload))
+        return await _recall(phones, tenant_id, payload)
     except Exception as exc:
         log.warning(
             "dnc_recall_job_failed",

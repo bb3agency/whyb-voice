@@ -29,7 +29,7 @@ from typing import Any
 
 import pytest
 from apps.api.compliance import dnc_recall as api_dnc_recall
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import dnc_recall
 from sqlalchemy import text
 from tests.dial_recall_test import _TENANTS, _quiet_platform, _tenant_with_dials
@@ -146,6 +146,62 @@ async def test_a_suppression_recalls_that_number_and_leaves_the_rest_queued(
     assert "prevented=1" in result
     assert fired == [], "a clean recall must not alarm"
     assert await _stamped(tenant_id, call_ids) == 1
+
+
+async def _next_run(phone: str) -> dict[str, Any] | None:
+    async with untenanted_session() as session:
+        row = (
+            await session.execute(
+                text(
+                    "DELETE FROM outbox_messages WHERE job = :job AND status = 'pending' "
+                    "AND payload->'phones' @> to_jsonb(CAST(:phone AS text)) RETURNING payload"
+                ),
+                {"job": dnc_recall.DNC_RECALL_JOB, "phone": phone},
+            )
+        ).first()
+    return None if row is None else dict(row[0])
+
+
+async def test_a_full_run_queues_the_next_until_every_dial_is_stopped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A dial past the cap is as much to a person who asked not to be called as the first."""
+    phone = f"+9198{uuid.uuid4().int % 10**8:08d}"
+    dials = [f"ex-{uuid.uuid4().hex[:8]}" for _ in range(5)]
+    tenant_id, call_ids = await _tenant_with_dials(
+        [{"engine_call_id": dial, "to": phone} for dial in dials]
+    )
+    monkeypatch.setattr(dnc_recall, "DNC_RECALL_SCAN_LIMIT", 2)
+    engine = _StubEngine()
+
+    _, fired = await _run(monkeypatch, engine, phones=[phone], tenant_id=tenant_id)
+    runs = 1
+    while (payload := await _next_run(phone)) is not None:
+        assert runs < 5
+        await dnc_recall.recall_dials_for_dnc({}, payload)
+        runs += 1
+
+    assert sorted(engine.stopped) == sorted(dials)
+    assert await _stamped(tenant_id, call_ids) == 5
+    assert fired == []
+
+
+async def test_a_full_run_that_stopped_nothing_alarms_and_does_not_go_round(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    phone = f"+9198{uuid.uuid4().int % 10**8:08d}"
+    dials = [f"ex-{uuid.uuid4().hex[:8]}" for _ in range(3)]
+    tenant_id, _ = await _tenant_with_dials(
+        [{"engine_call_id": dial, "to": phone} for dial in dials]
+    )
+    monkeypatch.setattr(dnc_recall, "DNC_RECALL_SCAN_LIMIT", 2)
+
+    _, fired = await _run(
+        monkeypatch, _StubEngine(refuse=set(dials)), phones=[phone], tenant_id=tenant_id
+    )
+
+    assert ("WORKER_STALL", "dnc_recall_incomplete") in fired
+    assert await _next_run(phone) is None
 
 
 async def test_a_global_suppression_reaches_every_tenant(monkeypatch: pytest.MonkeyPatch) -> None:
