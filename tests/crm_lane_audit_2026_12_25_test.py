@@ -16,10 +16,11 @@ from apps.api.actions.execution import CallFacts
 from apps.api.actions.service import LoadedTool
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
-from apps.api.crm import find, notes
+from apps.api.crm import find, notes, swipe
 from apps.api.crm import routes as crm_routes
 from apps.api.crm import service as crm
 from apps.api.db.session import tenant_session
+from apps.api.whatsapp import history, templates
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 from tests.lead_assignment_test import _client, _headers, _the_lead
@@ -212,3 +213,78 @@ async def test_a_callers_yes_is_only_for_the_number_they_are_on(
     )
     assert result.status == "not_opted_in"
     assert [s is not None for s in asked] == [answered]
+
+
+async def test_a_number_lists_only_the_messages_it_sent() -> None:
+    tenant_id, _, _ = await _make_tenant()
+    lead_id = await _the_lead(tenant_id)
+    accounts_of: list[uuid.UUID] = []
+    async with tenant_session(tenant_id) as session:
+        for n in range(2):
+            account_id = uuid.uuid4()
+            accounts_of.append(account_id)
+            await session.execute(
+                text(
+                    "INSERT INTO whatsapp_accounts (id, tenant_id, waba_id, onboarding, status, "
+                    "created_at, updated_at) VALUES (:i, :t, :w, 'new', 'connected', now(), now())"
+                ),
+                {"i": account_id, "t": tenant_id, "w": str(uuid.uuid4().int)[:15]},
+            )
+            template_id = await templates.insert_template(
+                session,
+                tenant_id=tenant_id,
+                account_id=account_id,
+                name=f"message_{n}",
+                language="en",
+                category="UTILITY",
+                body="Hello from us.",
+                variables=[],
+                origin="client",
+                purpose=None,
+            )
+            await swipe.record_whatsapp_on_timeline(
+                session,
+                lead_id=lead_id,
+                template=f"message_{n}",
+                out=swipe.WhatsAppSendOut(status="sent"),
+                actor="system",
+                template_id=template_id,
+            )
+        for n, account_id in enumerate(accounts_of):
+            shown = await history.recent(session, account_id=account_id, credential_id=uuid.uuid4())
+            assert [m.what for m in shown] == [f"message_{n}"]
+
+
+async def test_a_message_written_under_a_deleted_ones_name_is_the_owners_own() -> None:
+    """A ready-made message is sent by our code with its own list of values, so one the owner
+    wrote must not be taken for it."""
+    tenant_id, _, _ = await _make_tenant()
+    account_id = uuid.uuid4()
+
+    async def write(origin: str, purpose: str | None, session: Any) -> uuid.UUID | None:
+        return await templates.insert_template(
+            session,
+            tenant_id=tenant_id,
+            account_id=account_id,
+            name="whyb_missed_call",
+            language="en",
+            category="UTILITY",
+            body="Hello from us.",
+            variables=[],
+            origin=origin,
+            purpose=purpose,
+        )
+
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO whatsapp_accounts (id, tenant_id, waba_id, onboarding, status, "
+                "created_at, updated_at) VALUES (:i, :t, :w, 'new', 'connected', now(), now())"
+            ),
+            {"i": account_id, "t": tenant_id, "w": str(uuid.uuid4().int)[:15]},
+        )
+        first = await write("whyb", "missed_call", session)
+        await session.execute(text("UPDATE whatsapp_templates SET status = 'deleted'"))
+        assert await write("client", None, session) == first
+        row = (await session.execute(text("SELECT origin, purpose FROM whatsapp_templates"))).one()
+    assert tuple(row) == ("client", None)

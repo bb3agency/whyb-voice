@@ -17,6 +17,7 @@ after the edit is therefore what we record, and the webhook or our own check bri
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 from uuid import UUID
@@ -396,7 +397,11 @@ async def _took_it(row: Any, waba_id: str, token: str, parts: graph.MessageParts
         )
     except graph.GraphError:
         return False
-    return held is not None and held.parts is not None and held.parts.body == parts.body
+    return (
+        held is not None
+        and held.parts is not None
+        and replace(held.parts, examples=()) == replace(parts, examples=())
+    )
 
 
 async def _read_back(

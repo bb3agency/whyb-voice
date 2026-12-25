@@ -236,6 +236,8 @@ class ConnectOutcome:
     steps: dict[str, bool] = field(default_factory=dict)
     #: True when this signup re-sealed an account the client already had (Reconnect).
     reconnected: bool = False
+    #: Meta says the key does not reach what the failed step asked for.
+    out_of_reach: bool = False
 
 
 def _digits(value: str | None, *, what: str) -> str | None:
@@ -412,6 +414,7 @@ async def run_setup_steps(
     except graph.GraphError as exc:
         outcome.status = "needs_attention"
         outcome.failed_step = exc.step
+        outcome.out_of_reach = exc.out_of_reach
         if exc.token_dead:
             await token_health.mark_token_invalid(session, account_id=account_id, cause=exc.step)
             return outcome
@@ -506,6 +509,15 @@ async def connect(
         registered=registered,
         subscribed=subscribed,
     )
+    if existing is None and outcome.failed_step == "subscribe" and outcome.out_of_reach:
+        # The browser named the account and the key does not open it. Kept, it would hold an
+        # account that is somebody else's, and refuse them when they connect it.
+        raise ProblemError.business_rule(
+            "whatsapp_signup_account_not_shared",
+            "Meta did not give WHYB Voice access to that WhatsApp account.",
+            remediation="Press Connect WhatsApp again and choose your own account in Meta's "
+            "window.",
+        )
     await _read_token_expiry(session, tenant_id=tenant_id, account_id=account_id, token=token)
     if outcome.status == "connected":
         await queue_templates(session, account_id=account_id, tenant_id=tenant_id)

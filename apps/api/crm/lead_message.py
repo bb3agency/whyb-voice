@@ -83,6 +83,7 @@ async def send_lead_whatsapp(
             out=out,
             actor=actor or str(principal.user_id),
             message_id=message_id,
+            template_id=payload.template_id,
         )
         await complete_idempotency(
             record_session,

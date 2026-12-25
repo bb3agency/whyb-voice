@@ -747,6 +747,7 @@ async def record_whatsapp_on_timeline(
     out: WhatsAppSendOut,
     actor: str,
     message_id: str | None = None,
+    template_id: UUID | None = None,
 ) -> None:
     """One `notification` row on the lead's timeline, delivered or not: "we never followed
     up" is a fact the client is entitled to see (the hot-lead and escalation legs do the
@@ -758,14 +759,16 @@ async def record_whatsapp_on_timeline(
             "updated_at) SELECT :id, tenant_id, id, 'notification', jsonb_strip_nulls("
             "jsonb_build_object('channel', 'whatsapp', 'kind', 'client_follow_up', "
             "'status', CAST(:status AS text), 'template', CAST(:template AS text), "
-            "'rule', CAST(:rule AS text), 'message_ref', CAST(:mref AS text))), :actor, now(), "
-            "now() FROM leads WHERE id = :lid"
+            "'rule', CAST(:rule AS text), 'message_ref', CAST(:mref AS text), 'account_id', "
+            "(SELECT t.account_id FROM whatsapp_templates t WHERE t.id = :template_id))), "
+            ":actor, now(), now() FROM leads WHERE id = :lid"
         ),
         {
             "id": uuid7(),
             "lid": lead_id,
             "status": out.status,
             "template": template,
+            "template_id": template_id,
             "rule": out.rule,
             "mref": None if message_id is None else message_ref(message_id),
             "actor": actor,
