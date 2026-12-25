@@ -90,7 +90,7 @@ export function describeRetry(retry: { max_attempts: number; gaps_minutes?: numb
 export function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="space-y-4 border-t border-line pt-6 first:border-t-0 first:pt-0">
-      <h4 className="text-body font-semibold text-ink">{title}</h4>
+      <h3 className="text-body font-semibold text-ink">{title}</h3>
       {children}
     </div>
   );
@@ -119,7 +119,7 @@ export function SettledSettings({
     <section aria-label={title} className="border-y border-line py-3.5 last:border-b-0">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h4 className="text-body font-semibold text-ink">{title}</h4>
+          <h3 className="text-body font-semibold text-ink">{title}</h3>
           <p aria-live="polite" className="mt-0.5 text-meta text-ink-muted">
             {summary}
           </p>
