@@ -50,6 +50,7 @@ rather than being left with a feature that is quietly off.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
@@ -65,6 +66,7 @@ from apps.api.agents.business_hours import is_after_hours
 from apps.api.agents.live_apply import queue_live_apply
 from apps.api.agents.models import is_published
 from apps.api.agents.transfer_providers import PLATFORM_CANNOT_TRANSFER, transfer_blocked_reason
+from apps.api.core.edit_digest import assert_not_changed
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.ownership import assert_visible
@@ -490,6 +492,28 @@ class HandoffMemberWrite:
     note: str | None = None
 
 
+def config_of(
+    enabled: bool,
+    trigger: str | None,
+    members: Sequence[RosterMember | HandoffMemberWrite],
+) -> dict[str, Any]:
+    """What a save of the hand-over list replaces, as its digest reads it. Not the names and
+    numbers, which are the business profile's: renaming a contact changes no list."""
+    return {
+        "enabled": enabled,
+        "trigger": (trigger or "").strip() or None,
+        "members": [
+            {
+                "contact_id": None if m.contact_id is None else str(m.contact_id),
+                "active": m.active,
+                "hours": m.hours or None,
+                "note": m.note or None,
+            }
+            for m in members
+        ],
+    }
+
+
 async def replace_handoff(
     session: AsyncSession,
     *,
@@ -498,6 +522,7 @@ async def replace_handoff(
     enabled: bool,
     trigger: str | None,
     members: list[HandoffMemberWrite],
+    expected_digest: str | None = None,
 ) -> None:
     """Replace one agent's whole handover configuration, in the order given, and queue the
     agent's live apply: the write behind `PUT /v1/agents/{id}/handoff` and Pip's
@@ -510,15 +535,30 @@ async def replace_handoff(
     swap would meet the unique position index halfway through.
 
     Refused rather than normalised: the same contact twice (the second rung could never be
-    tried) and handovers switched on with nobody listed. The numbers are never logged.
+    tried), handovers switched on with nobody listed, and a list that changed since the
+    editor read it (`expected_digest`, of `config_of`). The numbers are never logged.
     """
     await assert_visible(session, "agent", agent_id)
     # Two saves at once (a double click, two tabs) would each delete only the rows they can
     # see and then collide on the position and contact unique indexes as a 500. Taking the
-    # agent row first runs them one after the other; the second replaces the first.
-    await session.execute(
-        text("SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"),
-        {"aid": agent_id},
+    # agent row first runs them one after the other.
+    held = (
+        await session.execute(
+            text(
+                "SELECT handoff_enabled, handoff_trigger FROM agents "
+                "WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"
+            ),
+            {"aid": agent_id},
+        )
+    ).first()
+    if held is None:
+        raise ProblemError.not_found("Agent")
+    assert_not_changed(
+        config_of(bool(held[0]), held[1], await roster(session, agent_id=agent_id)),
+        config_of(enabled, trigger, members),
+        expected_digest,
+        code="handoff_changed_elsewhere",
+        detail="Someone else changed who takes these calls while you were editing.",
     )
     chosen = [m.contact_id for m in members]
     if len(set(chosen)) != len(chosen):
@@ -618,6 +658,7 @@ __all__ = [
     "HandoffMemberWrite",
     "OnDuty",
     "RosterMember",
+    "config_of",
     "handoff_spec",
     "india_handoff_number",
     "on_duty",

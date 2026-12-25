@@ -97,6 +97,29 @@ async def test_an_owner_names_the_details_and_every_screen_reads_them() -> None:
 
 
 @pytest.mark.rls
+async def test_names_changed_meanwhile_are_not_saved_over() -> None:
+    """Two people naming the details: the second save used to put the first one's back."""
+    _, token = await _tenant("custom", "Rytu Khata")
+    path = "/v1/lead-fields/core-labels"
+    _, opened = await _call("GET", "/v1/lead-fields", token)
+    first = {"labels": {"need": "Crop issue"}, "expected_digest": opened["core_labels_digest"]}
+    code, saved = await _call("PUT", path, token, first)
+    assert code == 200, saved
+    second = {**first, "labels": {"notes": "Remarks"}}
+    code, refused = await _call("PUT", path, token, second)
+    assert code == 409, refused
+    assert refused["type"].endswith("/core_labels_changed_elsewhere")
+    # The same save again after a lost answer is no conflict with itself.
+    code, _ = await _call("PUT", path, token, first)
+    assert code == 200
+    code, saved = await _call(
+        "PUT", path, token, {**second, "expected_digest": saved["core_labels_digest"]}
+    )
+    assert code == 200, saved
+    assert {f["key"]: f["label"] for f in saved["core_fields"]}["notes"] == "Remarks"
+
+
+@pytest.mark.rls
 async def test_two_details_under_one_name_are_refused_by_name() -> None:
     _, token = await _tenant("custom")
     code, body = await _call(

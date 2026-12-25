@@ -3838,7 +3838,7 @@ export interface paths {
         get?: never;
         /**
          * Name one client's core lead details in its own words
-         * @description Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name.
+         * @description Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name. Refused (409) when the names changed since `expected_digest` was read.
          */
         put: operations["admin_put_core_labels_v1_admin_tenants__tenant_id__lead_fields_core_labels_put"];
         post?: never;
@@ -13857,7 +13857,7 @@ export interface paths {
         get?: never;
         /**
          * Name the details every lead carries in this business's own words
-         * @description Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name.
+         * @description Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name. Refused (409) when the names changed since `expected_digest` was read.
          */
         put: operations["put_core_labels_v1_lead_fields_core_labels_put"];
         post?: never;
@@ -25872,6 +25872,8 @@ export interface components {
             last_write: components["schemas"]["LastWriteOut"] | null;
             /** Overview */
             overview: string;
+            /** Overview Digest */
+            overview_digest: string;
             /** Overview Max */
             overview_max: number;
             /** Owner Edited */
@@ -25879,6 +25881,8 @@ export interface components {
             proposal: components["schemas"]["TrainingProposalOut"] | null;
             /** Said Names */
             said_names: components["schemas"]["SaidNameIO"][];
+            /** Said Names Digest */
+            said_names_digest: string;
             /** Said Names Max */
             said_names_max: number;
             /** Training */
@@ -27466,6 +27470,8 @@ export interface components {
          *     detail shows the platform's name.
          */
         CoreLabelsIn: {
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Labels */
             labels: {
                 [key: string]: string;
@@ -31685,6 +31691,8 @@ export interface components {
         HandoffIn: {
             /** Enabled */
             enabled: boolean;
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Members */
             members?: components["schemas"]["HandoffMemberIn"][];
             /** Trigger */
@@ -31747,6 +31755,8 @@ export interface components {
              * Format: uuid
              */
             agent_id: string;
+            /** Digest */
+            digest: string;
             /** Effective Trigger */
             effective_trigger: string;
             /** Enabled */
@@ -34320,6 +34330,8 @@ export interface components {
             };
             /** Core Fields */
             core_fields: components["schemas"]["ExtractionField"][];
+            /** Core Labels Digest */
+            core_labels_digest: string;
             draft: components["schemas"]["LeadFieldsDraftOut"] | null;
             /** Has Standard Set */
             has_standard_set: boolean;
@@ -37367,6 +37379,8 @@ export interface components {
         };
         /** OverviewIn */
         OverviewIn: {
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Overview */
             overview: string;
         };
@@ -42235,6 +42249,8 @@ export interface components {
         };
         /** SaidNamesIn */
         SaidNamesIn: {
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Names */
             names: components["schemas"]["SaidNameIO"][];
         };

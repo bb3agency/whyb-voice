@@ -101,3 +101,44 @@ async def test_stopping_a_draft_clears_it_and_a_second_stop_finds_nothing() -> N
     assert code == 404
     code, unknown = await _call(token, "DELETE", f"/proposal/{uuid.uuid4()}")
     assert code == 404, unknown
+
+
+@pytest.mark.parametrize(
+    ("path", "field", "code", "first", "second"),
+    [
+        ("/overview", "overview", "overview_changed_elsewhere", "We sell flats.", "We sell plots."),
+        (
+            "/names",
+            "names",
+            "said_names_changed_elsewhere",
+            [{"word": "Asha", "say_as": "Aasha"}],
+            [{"word": "Ongole", "say_as": "Vongolu"}],
+        ),
+    ],
+)
+async def test_words_changed_meanwhile_are_not_saved_over(
+    path: str, field: str, code: str, first: Any, second: Any
+) -> None:
+    """Two people on one screen: the second save used to replace the first unseen."""
+    _tenant_id, token = await _tenant("custom", "Sunrise Homes Two")
+    shown = "overview" if field == "overview" else "said_names"
+    _, opened = await _call(token, "GET", "")
+    digest = opened[f"{shown}_digest"]
+    status, saved = await _call(token, "PUT", path, json={field: first, "expected_digest": digest})
+    assert status == 200, saved
+    status, refused = await _call(
+        token, "PUT", path, json={field: second, "expected_digest": digest}
+    )
+    assert status == 409, refused
+    assert refused["type"].endswith(f"/{code}")
+    _, now = await _call(token, "GET", "")
+    assert now[shown] == first
+    # The same save again after a lost answer is no conflict with itself.
+    status, _ = await _call(token, "PUT", path, json={field: first, "expected_digest": digest})
+    assert status == 200
+    latest = {field: second, "expected_digest": now[f"{shown}_digest"]}
+    status, saved = await _call(token, "PUT", path, json=latest)
+    assert (status, saved[shown]) == (200, second)
+    # A client that sends no digest is answered as before.
+    status, _ = await _call(token, "PUT", path, json={field: first})
+    assert status == 200

@@ -40,6 +40,7 @@ from whyb_shared.lead_fields import business_only, clean_core_labels
 
 from apps.api.agents.extraction_routes import validate_fields, write_schema
 from apps.api.agents.starter_plans import business_known
+from apps.api.core.edit_digest import assert_not_changed
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
@@ -448,11 +449,27 @@ NAME_CORE_JOB: Final = "name_core_details"
 
 
 async def save_core_labels(
-    session: AsyncSession, *, tenant_id: UUID, labels: dict[str, str | None]
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    labels: dict[str, str | None],
+    expected_digest: str | None = None,
 ) -> dict[str, str]:
     """Replace the client's names for the core details; a blank or default name is the
-    platform's again. Stamps the one AI naming as taken, so it never writes over these."""
+    platform's again. Stamps the one AI naming as taken, so it never writes over these.
+    Refused when the names changed since the editor read them (`expected_digest`, the digest
+    of `core_labels`), the AI naming landing on them included."""
     named = clean_core_labels({k: v for k, v in labels.items() if v is not None})
+    await session.execute(
+        text("SELECT 1 FROM organizations WHERE id = :tid FOR UPDATE"), {"tid": tenant_id}
+    )
+    assert_not_changed(
+        await core_labels(session, tenant_id=tenant_id),
+        named,
+        expected_digest,
+        code="core_labels_changed_elsewhere",
+        detail="Someone else changed these names while you were editing.",
+    )
     await session.execute(
         text(
             "UPDATE organizations SET core_field_labels = CAST(:labels AS jsonb), "

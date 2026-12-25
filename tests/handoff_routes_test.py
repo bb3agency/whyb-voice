@@ -286,3 +286,35 @@ async def test_saving_the_list_keeps_who_took_each_past_call() -> None:
         ("Ravi", 1, True),
     ]
     assert [attempt["member"] for attempt in body["recent"]] == ["Ravi", "Priya", None]
+
+
+async def test_a_list_changed_meanwhile_is_not_saved_over() -> None:
+    """Two people editing one list: the second save used to put the first one's change back."""
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001")
+    priya = await _member(tenant_id, "Priya", "+919000000002")
+    path = f"/v1/agents/{agent_id}/handoff"
+    async with _client() as client:
+        opened = (await client.get(path, headers=headers)).json()["digest"]
+        first = {"enabled": True, "members": [ravi], "expected_digest": opened}
+        saved = await client.put(path, json=first, headers=headers)
+        assert saved.status_code == 200, saved.text
+
+        second = {"enabled": True, "members": [priya], "expected_digest": opened}
+        refused = await client.put(path, json=second, headers=headers)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["type"].endswith("/handoff_changed_elsewhere")
+        now = (await client.get(path, headers=headers)).json()
+        assert [m["label"] for m in now["members"]] == ["Ravi"]
+
+        # The same save again after a lost answer is no conflict with itself.
+        assert (await client.put(path, json=first, headers=headers)).status_code == 200
+        # A contact renamed on the business profile changes no list.
+        async with tenant_session(tenant_id) as session:
+            await session.execute(text("UPDATE agent_handoff_members SET label = 'Ravi Kumar'"))
+        latest = {**second, "expected_digest": now["digest"]}
+        assert (await client.put(path, json=latest, headers=headers)).status_code == 200
+        # A client that sends no digest is answered as before.
+        assert (
+            await client.put(path, json={"enabled": False, "members": []}, headers=headers)
+        ).status_code == 200

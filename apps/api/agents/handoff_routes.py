@@ -56,6 +56,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
+from apps.api.core.edit_digest import digest_of
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
@@ -127,6 +128,9 @@ class HandoffIn(Strict):
     members: list[HandoffMemberIn] = Field(
         default_factory=list, max_length=handoff_service.MAX_HANDOFF_MEMBERS
     )
+    #: The `digest` of the list the edit began from. Sent, a save over a list changed since is
+    #: refused (409), because the body is the whole list.
+    expected_digest: str | None = Field(default=None, max_length=64)
 
 
 class HandoffMemberOut(Strict):
@@ -216,6 +220,8 @@ class HandoffOut(Strict):
     #: say that an engine which holds the destination itself has today's on-duty member; only
     #: the read-back can (`EngineDrift.handoff_applied`).
     published: bool
+    #: Sent back with a save, so a list changed meanwhile is refused.
+    digest: str
 
 
 #: The hours are the BUSINESS's, from its one profile (D-695); `agents.business_hours` is
@@ -284,6 +290,7 @@ async def _render(session: AsyncSession, agent_id: UUID) -> HandoffOut:
         unavailable_reason=duty.reason,
         remediation=duty.remediation,
         published=is_published(row[5]),
+        digest=digest_of(handoff_service.config_of(bool(row[1]), row[2], members)),
     )
 
 
@@ -405,6 +412,7 @@ async def put_handoff(
             )
             for member in payload.members
         ],
+        expected_digest=payload.expected_digest,
     )
     # AUDITED, AND THE COUNT IS THE WHOLE RECORD. Who a client's callers get handed to is
     # a decision somebody should be able to answer for months later; the numbers themselves

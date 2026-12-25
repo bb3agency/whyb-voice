@@ -21092,6 +21092,10 @@
             "title": "Overview",
             "type": "string"
           },
+          "overview_digest": {
+            "title": "Overview Digest",
+            "type": "string"
+          },
           "overview_max": {
             "title": "Overview Max",
             "type": "integer"
@@ -21116,6 +21120,10 @@
             },
             "title": "Said Names",
             "type": "array"
+          },
+          "said_names_digest": {
+            "title": "Said Names Digest",
+            "type": "string"
           },
           "said_names_max": {
             "title": "Said Names Max",
@@ -21148,6 +21156,7 @@
         },
         "required": [
           "overview",
+          "overview_digest",
           "training",
           "version",
           "updated_at",
@@ -21155,6 +21164,7 @@
           "last_write",
           "owner_edited",
           "said_names",
+          "said_names_digest",
           "said_names_max",
           "overview_max",
           "training_max"
@@ -25217,6 +25227,18 @@
         "additionalProperties": false,
         "description": "The client's names for the core details, every one at once. A blank or omitted\ndetail shows the platform's name.",
         "properties": {
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "labels": {
             "additionalProperties": {
               "maxLength": 40,
@@ -36979,6 +37001,18 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "members": {
             "items": {
               "$ref": "#/components/schemas/HandoffMemberIn"
@@ -37155,6 +37189,10 @@
             "title": "Agent Id",
             "type": "string"
           },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
           "effective_trigger": {
             "title": "Effective Trigger",
             "type": "string"
@@ -37242,7 +37280,8 @@
           "unavailable_reason",
           "remediation",
           "recent",
-          "published"
+          "published",
+          "digest"
         ],
         "title": "HandoffOut",
         "type": "object"
@@ -44225,6 +44264,10 @@
             "title": "Core Fields",
             "type": "array"
           },
+          "core_labels_digest": {
+            "title": "Core Labels Digest",
+            "type": "string"
+          },
           "draft": {
             "anyOf": [
               {
@@ -44270,6 +44313,7 @@
           "business_type_label",
           "core_fields",
           "core_default_labels",
+          "core_labels_digest",
           "need_key",
           "standard_fields",
           "has_standard_set",
@@ -52892,6 +52936,18 @@
       "OverviewIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "overview": {
             "maxLength": 4000,
             "title": "Overview",
@@ -67120,6 +67176,18 @@
       "SaidNamesIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "names": {
             "items": {
               "$ref": "#/components/schemas/SaidNameIO"
@@ -100161,7 +100229,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/lead-fields/core-labels": {
       "put": {
-        "description": "Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name.",
+        "description": "Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name. Refused (409) when the names changed since `expected_digest` was read.",
         "operationId": "admin_put_core_labels_v1_admin_tenants__tenant_id__lead_fields_core_labels_put",
         "parameters": [
           {
@@ -126486,7 +126554,7 @@
     },
     "/v1/lead-fields/core-labels": {
       "put": {
-        "description": "Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name.",
+        "description": "Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name. Refused (409) when the names changed since `expected_digest` was read.",
         "operationId": "put_core_labels_v1_lead_fields_core_labels_put",
         "requestBody": {
           "content": {
