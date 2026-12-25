@@ -699,7 +699,7 @@ class TenantCredentialRewrap:
     complete: bool
 
 
-async def _rewrap_after(kek_id: str) -> str | None:
+async def _rewrap_after(kek_id: int) -> str | None:
     try:
         after = await get_redis().get(_REWRAP_CURSOR.format(kek_id=kek_id))
     except Exception as exc:
@@ -708,7 +708,7 @@ async def _rewrap_after(kek_id: str) -> str | None:
     return after if isinstance(after, str) and after else None
 
 
-async def _keep_rewrap_after(kek_id: str, tenant_id: uuid.UUID | None) -> None:
+async def _keep_rewrap_after(kek_id: int, tenant_id: uuid.UUID | None) -> None:
     """`None` when the pass reached the end: the next one starts over."""
     name = _REWRAP_CURSOR.format(kek_id=kek_id)
     try:
