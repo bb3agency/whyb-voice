@@ -31,6 +31,7 @@ from apps.api.billing.payments import (
 from apps.api.billing.service import LotRates, find_topup, get_balance, record_entry
 from apps.api.core.errors import ProblemError
 from apps.api.core.stepup import StepUp
+from apps.api.crm.service import list_calls
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
@@ -103,6 +104,19 @@ async def test_the_statement_the_dashboard_and_the_wallet_show_one_total() -> No
     assert usage["month_charges_inr"] == paid
     assert usage["clear_charges_inr"] + usage["studio_charges_inr"] == paid
     assert spend.period_charge_inr == paid
+
+
+async def test_a_calls_cost_on_the_call_list_is_the_one_in_the_wallet() -> None:
+    tenant_id, agent_id = await _tenant()
+    call_id = await _charged_call(tenant_id, agent_id, minutes="0.5", voice="studio")
+    async with tenant_session(tenant_id) as session:
+        rows = await list_calls(session, include_credits=True)
+        debit = await billing.read_entry_by_ref(
+            session, tenant_id=tenant_id, reason="usage", ref=str(call_id)
+        )
+    assert debit is not None
+    shown = next(row for row in rows if row.id == call_id)
+    assert shown.credits_used_inr == str(billing.to_paise(-debit.amount_inr)) == "4.13"
 
 
 # --- money the bank or the client takes back ---------------------------------------------------

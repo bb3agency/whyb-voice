@@ -53,6 +53,7 @@ from apps.api.agents.call_outcomes import outcome_lead_move
 from apps.api.agents.languages import platform_default_language
 from apps.api.billing.caps import read_spend_counters
 from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
+from apps.api.billing.service import to_paise
 from apps.api.callbacks.service import booked_by as callbacks_booked_by
 from apps.api.callbacks.service import time_from as callbacks_time_from
 from apps.api.campaigns.job_ref import job_of_call
@@ -346,7 +347,7 @@ async def list_calls(
             test_call=bool(r[15]),
             callback=_callback_out(r[16:21], key=r[30], next_try=r[31]),
             lead_name=_caller_name(r[21], agent_name=r[2], business_name=r[29]),
-            credits_used_inr=f"{r[22]:.2f}" if r[22] is not None and r[22] > 0 else None,
+            credits_used_inr=str(to_paise(r[22])) if r[22] is not None and r[22] > 0 else None,
             captured_preview=previews.get(r[0], []),
             campaign=_holder_ref(r[32], r[33]),
             inbound_line=_holder_ref(r[34], r[35]),
