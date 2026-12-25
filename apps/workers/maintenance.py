@@ -763,7 +763,15 @@ async def _complete(window: MaintenanceWindow, *, budget: WalkBudget) -> str:
     way in: the load-shed mode goes back FIRST so clients have their portal while the fleet
     work runs, because that work is minutes of vendor round trips and none of it is a
     reason to keep anybody locked out.
+
+    A completed window is never read as open again, so nothing may be left for "after the
+    commit" that a dead worker could lose: the fleet work is recorded as owed before it, and
+    the mode goes back inside it.
     """
+    try:
+        await get_redis().set(COMPLETION_OWED_KEY, str(window.id), ex=_RESTORE_TTL_S)
+    except Exception as exc:
+        log.warning("maintenance_completion_unrecorded", extra={"error": type(exc).__name__})
     async with untenanted_session() as session:
         if not await complete_window(session, window_id=window.id):
             return "complete_lost_race"
@@ -780,12 +788,20 @@ async def _complete(window: MaintenanceWindow, *, budget: WalkBudget) -> str:
         # we would be down at midnight is owed the correction whether or not the outage
         # they were promised actually happened.
         await _fan_out(session, window=window, kind="ended")
+        # Only the mode this window set: one that ended while draining never set any, and an
+        # operator's own slowdown is not the window's to lift. Last, so the row an
+        # operator's halt writes is not held through the fan-out.
+        await session.execute(
+            text(
+                "UPDATE platform_state SET load_shed_mode = :mode, load_shed_reason = NULL, "
+                "changed_by = NULL, changed_at = now() "
+                "WHERE id = 1 AND load_shed_mode = 'maintenance'"
+            ),
+            {"mode": _restore_mode(window.restore_load_shed_mode)},
+        )
 
-    await set_platform_status(mode=_restore_mode(window.restore_load_shed_mode), actor_id=None)
-    try:
-        await get_redis().set(COMPLETION_OWED_KEY, str(window.id), ex=_RESTORE_TTL_S)
-    except Exception as exc:
-        log.warning("maintenance_completion_unrecorded", extra={"error": type(exc).__name__})
+    # Writes the reopened state through the cache every process reads.
+    await get_platform_status(force_refresh=True)
     return await _restore_fleet(window, budget=budget, verb="completed")
 
 
