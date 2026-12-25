@@ -1184,6 +1184,12 @@ async def _sweep_in_batches(
     Returns (rows, deferred). Every statement below narrows through a LIMITed,
     oldest-first subselect and leaves its rows no longer matching its own predicate, so
     the loop makes progress and terminates.
+
+    A statement whose clock can move takes its rows `FOR UPDATE SKIP LOCKED` in that
+    subselect. Without it the outer statement waits for whoever is writing the row and then
+    empties it on the age it had before: a lead whose person has just rung again, or an old
+    knowledge version somebody is putting back live. One skipped tonight is asked again
+    tomorrow.
     """
     done = 0
     while done < TENANT_ROW_BUDGET:
@@ -1381,7 +1387,7 @@ WHERE id IN (
   SELECT g.id FROM knowledge_gaps g
   WHERE g.last_seen_at < :cutoff
     AND (g.example_question_redacted <> :mark OR g.example_answer_redacted <> :mark)
-  ORDER BY g.last_seen_at LIMIT :batch)
+  ORDER BY g.last_seen_at LIMIT :batch FOR UPDATE SKIP LOCKED)
 """
 
 # THE HANDOVER BRIEF, on the transcript's clock (`DERIVED_COPIES`). `workers/handoff.py`
@@ -1425,7 +1431,8 @@ UPDATE leads SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12), na
   data = '{}'::jsonb, deleted_at = COALESCE(deleted_at, now()), updated_at = now()
 WHERE id IN (
   SELECT id FROM leads WHERE updated_at < :cutoff
-    AND left(phone_e164, length(:anon)) <> :anon ORDER BY updated_at LIMIT :batch)
+    AND left(phone_e164, length(:anon)) <> :anon
+  ORDER BY updated_at LIMIT :batch FOR UPDATE SKIP LOCKED)
 """
 
 # The team's notes on a lead (W7.2) end with the lead: once `_LEAD_SQL` has anonymized it,
@@ -1556,7 +1563,7 @@ UPDATE call_extractions
 WHERE id IN (
   SELECT e.id FROM call_extractions e WHERE (e.updated_at < :cutoff
     OR {_READING_OF_THE_ERASED}) AND {_reading_holds_words("e.")}
-  ORDER BY e.updated_at LIMIT :batch)
+  ORDER BY e.updated_at LIMIT :batch FOR UPDATE OF e SKIP LOCKED)
 """
 
 
@@ -1628,7 +1635,7 @@ WHERE id IN (
   SELECT id FROM campaign_contacts
   WHERE created_at < :cutoff AND left(phone_e164, length(:anon)) <> :anon
     AND status <> 'dialing'
-  ORDER BY created_at LIMIT :batch)
+  ORDER BY created_at LIMIT :batch FOR UPDATE SKIP LOCKED)
 """
 
 #: What a client reads on a call-back this sweep stopped. A DIFFERENT SENTENCE from
@@ -1679,7 +1686,7 @@ SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12),
 WHERE id IN (
   SELECT id FROM scheduled_callbacks
   WHERE requested_at < :cutoff AND left(phone_e164, length(:anon)) <> :anon
-  ORDER BY requested_at LIMIT :batch)
+  ORDER BY requested_at LIMIT :batch FOR UPDATE SKIP LOCKED)
 """
 
 
@@ -1740,7 +1747,7 @@ _KB_EXPIRE_SQL = f"""
 DELETE FROM kb_sources WHERE id IN (
   SELECT s.id FROM kb_sources s
   WHERE {_KB_EXPIRABLE} AND s.updated_at < :cutoff
-  ORDER BY s.updated_at LIMIT :batch)
+  ORDER BY s.updated_at LIMIT :batch FOR UPDATE SKIP LOCKED)
 """
 
 

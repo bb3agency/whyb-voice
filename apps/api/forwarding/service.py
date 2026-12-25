@@ -441,7 +441,11 @@ async def delete_line(
     phone; the screen shows the codes for that before the button."""
     # Refused while its test is placing or ringing: the delete cascades the test away, so
     # the settle finds nothing (our legs' minutes are never metered) and the arrival is
-    # billed to the client and filed as a lead.
+    # billed to the client and filed as a lead. Locked in a statement of its own first: the
+    # delete would otherwise wait for a test that is just starting and then not see it.
+    await session.execute(
+        text("SELECT 1 FROM forwarded_lines WHERE id = :id FOR UPDATE"), {"id": line_id}
+    )
     deleted = (
         await session.execute(
             text(

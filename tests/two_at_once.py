@@ -1,0 +1,55 @@
+"""Two transactions on one row, in a known order: the second is started while the first still
+holds the row, and the first commits only once the second waits for it (or has finished)."""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from collections.abc import Awaitable, Callable
+
+from apps.api.db.session import tenant_session, untenanted_session
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+#: Under the ten seconds a statement may wait for a lock (`db_statement_timeout_ms`).
+_GIVE_UP_S = 8.0
+
+
+async def _waits_for(pid: int) -> bool:
+    async with untenanted_session() as session:
+        return bool(
+            await session.scalar(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
+                    "WHERE :pid = ANY(pg_blocking_pids(pid)))"
+                ),
+                {"pid": pid},
+            )
+        )
+
+
+async def beside[T](
+    tenant_id: uuid.UUID,
+    first: Callable[[AsyncSession], Awaitable[object]],
+    second: Callable[[], Awaitable[T]],
+) -> T:
+    """`second`, begun while `first`'s writes are held and not yet committed."""
+
+    async def run() -> T:
+        return await second()
+
+    async with asyncio.timeout(_GIVE_UP_S + 20):
+        async with tenant_session(tenant_id) as holder:
+            await first(holder)
+            pid = int((await holder.execute(text("SELECT pg_backend_pid()"))).scalar_one())
+            task = asyncio.create_task(run())
+            async with asyncio.timeout(_GIVE_UP_S):
+                # Only Postgres knows that one backend waits for another, so it is asked.
+                while not task.done():
+                    if await _waits_for(pid):
+                        break
+                    await asyncio.sleep(0.01)
+        return await task
+
+
+__all__ = ["beside"]

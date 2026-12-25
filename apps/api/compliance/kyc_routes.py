@@ -710,9 +710,8 @@ async def upload_document(
     # Ciphertext only; the store's SSE applies on top (`_put_document`).
     await store_kyc_document(key=key, data=sealed.ciphertext, content_type=_CIPHERTEXT_TYPE)
     # Written and COMMITTED in its own transaction, as `review_kyc` does, rather than on the
-    # request session: that one commits only after the response's background tasks have run,
-    # and the task below must find the superseded rows committed (and must never delete a
-    # file a rolled-back supersede would have left current).
+    # request session: a failure must take the stored object down with it (below), and the
+    # request session commits only once this function has returned.
     #
     # The object is stored before its row exists, and no sweep looks for an object with no
     # row, so a failure from here on (the audit write, the commit) takes the object down with

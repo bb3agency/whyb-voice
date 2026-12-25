@@ -600,15 +600,20 @@ async def delete_draft(session: AsyncSession, *, campaign_id: UUID) -> Literal["
     append-only evidence row (`preference_scrub_runs`), which the ledger trigger refuses.
     It is archived instead (`campaigns/archive`, F-10).
 
-    The row is locked first, so a concurrent launch either finds it gone or waits.
+    The row is locked first, in a statement of its own, so a concurrent launch either finds
+    it gone or waits. The history is asked for afterwards: a statement that waited for a lock
+    reads every other table as it was before the wait.
     """
+    await session.execute(
+        text("SELECT 1 FROM campaigns WHERE id = :cid FOR UPDATE"), {"cid": campaign_id}
+    )
     row = (
         await session.execute(
             text(
                 "SELECT c.status, c.launched_at IS NOT NULL "
                 "  OR EXISTS (SELECT 1 FROM calls k WHERE k.campaign_id = c.id) "
                 "  OR EXISTS (SELECT 1 FROM preference_scrub_runs p WHERE p.campaign_id = c.id) "
-                "FROM campaigns c WHERE c.id = :cid FOR UPDATE OF c"
+                "FROM campaigns c WHERE c.id = :cid"
             ),
             {"cid": campaign_id},
         )
