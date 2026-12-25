@@ -43,10 +43,10 @@ export function useKnowsChip(agent: Agent): string | undefined {
   const questions = useTeachQuestions(session, agent.id);
   const mistakes = useAgentMistakes(session, agent.id);
   const tests = useTestConversations(session, agent.id);
-  const open = questions.data?.open_count ?? 0;
-  if (open > 0) return formatCountOf(open, "question");
-  const wrong = mistakes.data?.items.length ?? 0;
-  if (wrong > 0) return formatCountOf(wrong, "mistake");
+  if (questions.data && questions.data.open_count > 0) return formatCountOf(questions.data.open_count, "question");
+  if (mistakes.data && mistakes.data.items.length > 0) return formatCountOf(mistakes.data.items.length, "mistake");
+  // Said on the folded row: without it a failed read looks like nothing waiting.
+  if (questions.isError || mistakes.isError) return "Some did not load";
   const latest = tests.data?.latest;
   if (latest?.status === "done" && latest.improvement) return "Fixes to check";
   return undefined;

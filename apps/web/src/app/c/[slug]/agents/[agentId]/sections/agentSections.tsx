@@ -15,6 +15,7 @@
  */
 
 import type { Agent } from "@/lib/api/agents";
+import { lookup } from "@/lib/lookup";
 
 /** The rows' names. `apps/api/copilot/screens.py` tells Pip the same list, and its test reads it here. */
 export const AGENT_TABS = {
@@ -78,10 +79,10 @@ const ANCHOR_ROW: Readonly<Record<string, AgentRow>> = {
 
 /** The row an address names. The anchor decides where it names one: it is the more exact of the two. */
 export function rowFor(section: string | null, anchor: string): AgentRow | null {
-  if (Object.hasOwn(ANCHOR_ROW, anchor)) return ANCHOR_ROW[anchor];
+  const named = lookup(ANCHOR_ROW, anchor);
+  if (named) return named;
   if (section === null) return null;
-  if (Object.hasOwn(LEGACY_SECTIONS, section)) return LEGACY_SECTIONS[section];
-  return Object.hasOwn(AGENT_TABS, section) ? (section as AgentRow) : null;
+  return lookup(LEGACY_SECTIONS, section) ?? (Object.hasOwn(AGENT_TABS, section) ? (section as AgentRow) : null);
 }
 
 /** Where an agent's words are written: its inbound line, or the campaigns that call. */

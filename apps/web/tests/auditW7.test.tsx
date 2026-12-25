@@ -5,6 +5,9 @@ import IntegrationsPage from "@/app/c/[slug]/integrations/page";
 
 import { TEMPLATES, WHATSAPP_CONNECTED, WHATSAPP_DETAIL_ROUTES } from "./fixtures/whatsapp";
 import { renderClientPage, type Routes } from "./harness";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /** Frontend audit lane W7 (8 Nov 2026): first agent, numbers, KYC, settings sub-pages. */
 

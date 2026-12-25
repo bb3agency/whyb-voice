@@ -185,7 +185,7 @@ describe("the account's default model tier", () => {
     await renderClientPage(settingsPage, settingsRoutes());
 
     for (const [name, rest] of [
-      ["Usage tab of Billing", "What you paid this month"],
+      ["Overview of Billing", "What you paid this month"],
       ["Agents", "Want one agent on a different model?"],
     ] as const) {
       const link = await screen.findByRole("link", { name });
@@ -648,8 +648,8 @@ describe("each fact is said once", () => {
     expect(text).not.toContain("In force now");
     expect(text).not.toContain("Use the WHYB Voice default");
     expect(text).not.toContain("The tier we run by default");
-    // Once on the follow row and once on Standard, and nowhere else.
-    expect(text.split("No extra charge")).toHaveLength(3);
+    // Once on the follow row, once on Standard, and where the words themselves are explained.
+    expect(text.split("No extra charge")).toHaveLength(4);
     expect(follow.closest("label")?.textContent).toContain("No extra charge");
     expect(standard.closest("label")?.textContent).toContain("No extra charge");
   });

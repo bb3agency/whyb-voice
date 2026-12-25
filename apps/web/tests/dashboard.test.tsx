@@ -1580,7 +1580,7 @@ describe("proof on the home screen (D-944)", () => {
     expect(within(row).getByText("Cost per lead, 7 days")).toBeTruthy();
     expect(within(row).getByText("₹30")).toBeTruthy();
     expect(screen.getByRole("link", { name: /4 leads for ₹120/ }).getAttribute("href")).toBe(
-      "/c/acme/billing?tab=usage",
+      "/c/acme/billing?tab=usage#cost-per-result",
     );
   });
 
