@@ -1224,12 +1224,10 @@ health_url() {
   esac
 }
 
-wait_healthy() {
+# Polls a component's page for the whole window; false when it never answered.
+answers() {
   local component=$1 url attempt
-  if ! url=$(health_url "$component"); then
-    wait_settled "$component"
-    return 0
-  fi
+  url=$(health_url "$component")
   log "waiting for $component at $url (${HEALTH_ATTEMPTS}x${HEALTH_INTERVAL_S}s)"
   for (( attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt++ )); do
     if curl -fsS --max-time 5 "$url" >/dev/null 2>&1; then
@@ -1238,7 +1236,16 @@ wait_healthy() {
     fi
     sleep "$HEALTH_INTERVAL_S"
   done
-  die "$component never became healthy at $url within
+  return 1
+}
+
+wait_healthy() {
+  local component=$1
+  if ! health_url "$component" >/dev/null; then
+    wait_settled "$component"
+    return 0
+  fi
+  answers "$component" || die "$component never became healthy at $(health_url "$component") within
      $(( HEALTH_ATTEMPTS * HEALTH_INTERVAL_S ))s. It is running the NEW image and failing.
      Logs:  docker compose -p $COMPOSE_PROJECT -f $COMPOSE_FILE logs --tail=200 $component
      Then:  runbooks/deploy-failed.md §4"
@@ -1420,8 +1427,30 @@ deploy_web() {
     pm2 start "$ROOT/apps/web/ecosystem.config.cjs" --update-env
     pm2 save
   fi
-  wait_healthy web
+  if ! answers web; then put_web_back "$web"; fi
   rm -rf "$web/.next-prev"
+}
+
+# The new web build does not answer, so every page of the site is down while the build that
+# served them a moment ago is still on disk. Put that one back, then stop the deploy. The API it
+# talks to is already the new one, as in the minutes of every deploy before this step.
+put_web_back() {
+  local web=$1 logs="Logs:  pm2 logs whyb-web --lines 200 --nostream
+     Then:  runbooks/deploy-failed.md §5"
+  [[ -d "$web/.next-prev" ]] || die "the web never answered at $(health_url web), and there is no
+     earlier build on this server to put back. The site is down.
+     $logs"
+  warn "the new web build does not answer; putting the previous one back"
+  mv "$web/.next" "$web/.next-build"
+  mv "$web/.next-prev" "$web/.next"
+  pm2 reload whyb-web --update-env
+  answers web || die "neither the new web build nor the previous one answers at $(health_url web).
+     The site is down. The new build is in $web/.next-build.
+     $logs"
+  die "the new web build never answered, so the PREVIOUS one was put back and serves the site.
+     Everything else in this deploy is live on the new release. The build that failed is in
+     $web/.next-build until the next deploy.
+     $logs"
 }
 
 # The CI build carries the commit it was made from (`.whyb-commit`, written by the

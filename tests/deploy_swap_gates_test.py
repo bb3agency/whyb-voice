@@ -67,7 +67,7 @@ def _run(body: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-_HEALTH = _functions("health_url", "wait_healthy", "wait_settled")
+_HEALTH = _functions("health_url", "answers", "wait_healthy", "wait_settled")
 
 
 @pytest.mark.parametrize("state", ["restarting 1", "running 3", "exited 0"])
@@ -321,6 +321,54 @@ def test_every_revision_in_the_tree_has_the_shape_the_deploy_accepts() -> None:
     assert not odd, f"revision ids vps-deploy.sh would refuse: {odd}"
 
 
+def _web_after_a_build_that_does_not_answer(tmp_path: Path, answering: str, had: bool) -> str:
+    """Run `deploy_web` where only the build named `answering` serves; return how it ended."""
+    web = tmp_path / "apps" / "web"
+    (web / ".next").mkdir(parents=True)
+    (web / ".next" / "which").write_text("old", encoding="utf-8")
+    result = _run(
+        _functions("health_url", "answers", "put_web_back", "deploy_web")
+        + ("" if had else f'\nrm -rf "{web}/.next"\n')
+        + f"""
+ROOT={tmp_path}
+WEB_BUILD=""; WEB_BUILD_HEAP_MB=2048; SERVING=
+nice() {{ shift 2; "$@"; }}
+ionice() {{ shift 2; "$@"; }}
+pnpm() {{ if [[ "$*" == *build* ]]; then echo new > "{web}/.next-build/which"; fi; }}
+pm2() {{ if [[ "$1" == reload ]]; then SERVING=$(cat "{web}/.next/which"); fi; }}
+curl() {{ [[ "$SERVING" == "{answering}" ]]; }}
+mkdir -p "{web}/.next-build"
+deploy_web
+"""
+    )
+    (tmp_path / "exit").write_text(str(result.returncode), encoding="utf-8")
+    return result.stdout + result.stderr
+
+
+def test_a_web_build_that_does_not_answer_is_replaced_by_the_one_before_it(tmp_path: Path) -> None:
+    said = _web_after_a_build_that_does_not_answer(tmp_path, answering="old", had=True)
+    web = tmp_path / "apps" / "web"
+    assert (tmp_path / "exit").read_text() == "1", "the deploy still fails"
+    assert (web / ".next" / "which").read_text().strip() == "old", said
+    assert (web / ".next-build" / "which").read_text().strip() == "new"
+    assert "PREVIOUS one was put back" in said
+    assert "pm2 logs" in said, "the web runs under pm2; `docker compose logs web` finds nothing"
+
+
+def test_a_web_build_that_answers_is_kept(tmp_path: Path) -> None:
+    said = _web_after_a_build_that_does_not_answer(tmp_path, answering="new", had=True)
+    web = tmp_path / "apps" / "web"
+    assert (tmp_path / "exit").read_text() == "0", said
+    assert (web / ".next" / "which").read_text().strip() == "new"
+    assert not (web / ".next-prev").exists()
+
+
+def test_a_first_web_build_that_does_not_answer_has_nothing_to_go_back_to(tmp_path: Path) -> None:
+    said = _web_after_a_build_that_does_not_answer(tmp_path, answering="old", had=False)
+    assert (tmp_path / "exit").read_text() == "1"
+    assert "no\n     earlier build" in said
+
+
 def _web_build_invocations(extra: str = "") -> list[str]:
     """Run `deploy_web` with pnpm, pm2, nice and ionice stubbed; return what each recorded."""
     result = _run(
@@ -335,7 +383,7 @@ ionice() { printf 'ionice %s\n' "$1 $2" >> "$LOG"; shift 2; "$@"; }
 pnpm() { printf 'pnpm %s | NODE_OPTIONS=%s | BUILD=%s\n' "$*" "${NODE_OPTIONS:-}" \
   "${WHYB_DEPLOY_BUILD:-}" >> "$LOG"; }
 pm2() { return 0; }
-wait_healthy() { :; }
+answers() { return 0; }
 deploy_web
 cat "$LOG"
 rm -f "$LOG"

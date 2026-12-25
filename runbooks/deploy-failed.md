@@ -437,6 +437,11 @@ Containers are already swapped and healthy; this is the tail of the deploy.
   into swap. Re-run with a larger value only if `free -m` shows the room for it, e.g.
   `WEB_BUILD_HEAP_MB=2560 scripts/vps-deploy.sh web`. The build runs under `nice -n 19`
   and `ionice -c 3` so the api is scheduled first; slower is expected.
+- **`the new web build never answered, so the PREVIOUS one was put back`**: the site is up on the
+  build from before, and the api, workers and voice-runtime are on the new release. Read
+  `pm2 logs whyb-web --lines 200 --nostream`, fix it, and deploy again. The build that failed is in
+  `apps/web/.next-build` until then. `neither ... answers` means the site is down: the same log says
+  why, and the way back is `scripts/vps-deploy.sh --checkout <previous-sha> --all` (§4).
 - **`nginx -t` failed**: nothing was reloaded — nginx keeps the previous config until a
   successful reload — **and the previous files have been put back on disk.** That second
   half is not cosmetic. `nginx -t` reads `/etc/nginx`, so a candidate config has to be
