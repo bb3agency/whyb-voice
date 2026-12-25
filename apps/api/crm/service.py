@@ -3853,8 +3853,12 @@ async def _calls_through_a_line(
 
 
 async def _spoken_to_since(session: AsyncSession, call_id: UUID) -> bool:
-    """Is the person of this campaign call, which we cut short, filed as spoken with since
-    (`campaigns/cut_short.settle_spoken`)?"""
+    """Has somebody spoken with the person of this call, which we cut short, since? A campaign's
+    is filed so (`campaigns/cut_short.settle_spoken`); anybody else's is read from the calls."""
+    from apps.api.crm.cut_short_people import SPOKEN_SINCE_SQL
+
+    if await session.scalar(text(SPOKEN_SINCE_SQL), {"cid": call_id}):
+        return True
     return bool(
         (
             await session.execute(

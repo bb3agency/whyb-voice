@@ -78,6 +78,8 @@ from apps.api.compliance.trial_access import (
     TRIAL_REFUSALS,
 )
 from apps.api.core.logging import get_logger
+from apps.api.crm import cut_short_people
+from apps.api.crm.cut_short_people import WAITING_OTHERS_SQL
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
 from apps.api.crm.schemas import AttentionKind
 from apps.api.crm.stage_labels import stage_labels
@@ -1119,6 +1121,9 @@ async def calls_needing_you(
                 f"  AND {REAL_CALL_SQL} "
                 # Named once: `calls_cut_short` has the same person, with what to do.
                 f"  AND c.id NOT IN ({WAITING_CALLS_SQL}) "
+                f"  AND c.id NOT IN ({WAITING_OTHERS_SQL}) "
+                "  AND NOT EXISTS (SELECT 1 FROM scheduled_callbacks s WHERE "
+                f"    s.source_call_id = c.id AND s.last_call_id IN ({WAITING_OTHERS_SQL})) "
                 "  AND c.created_at > now() - make_interval(days => :window) "
                 "ORDER BY c.created_at DESC, c.id LIMIT :limit"
             ),
@@ -1144,27 +1149,53 @@ async def calls_needing_you(
     return AttentionSource(kind="call_needs_you", items=items, total=_matching(rows))
 
 
+#: What the owner reads of somebody no campaign rang.
+CUT_SHORT_THEY_RANG: Final = "They rang you, and a fault on our side cut the call short."
+CUT_SHORT_WE_RANG: Final = "Your agent rang them, and a fault on our side cut the call short."
+
+
 async def calls_cut_short(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> AttentionSource:
-    """People whose campaign call a fault of ours cut short, until the owner calls them again or
-    says there is no need (D-1149). Nothing rings them by itself."""
+    """People whose call a fault of ours cut short, until the owner calls them again or says there
+    is no need: a campaign's (D-1149), and everybody else, whoever rang whom (D-1216). None of
+    them is rung by itself; one a call is booked to is not here."""
     total, people = await cut_short.people(session, limit=limit)
-    words = await caller_words_for(session, await session_tenant(session)) if people else None
-    return AttentionSource(
-        kind="call_cut_short",
-        items=[
-            AttentionItem(
-                kind="call_cut_short",
-                id=str(person.call_id),
-                title=f"Call {person.name or f'a {(words or CallerWords()).caller}'} again",
-                detail=f"A fault on our side cut the call short. From {person.campaign_name}.",
-                rule=None,
-                occurred_at=person.at,
-                href=f"/campaigns/{person.campaign_id}",
-            )
-            for person in people
-        ],
-        total=total,
-    )
+    more, others = await cut_short_people.people(session, limit=limit)
+    words = await caller_words_for(session, await session_tenant(session)) if total + more else None
+
+    def item(
+        call_id: UUID, name: str | None, detail: str, at: datetime, href: str
+    ) -> AttentionItem:
+        return AttentionItem(
+            kind="call_cut_short",
+            id=str(call_id),
+            title=f"Call {name or f'a {(words or CallerWords()).caller}'} again",
+            detail=detail,
+            rule=None,
+            occurred_at=at,
+            href=href,
+        )
+
+    items = [
+        item(
+            p.call_id,
+            p.name,
+            f"A fault on our side cut the call short. From {p.campaign_name}.",
+            p.at,
+            f"/campaigns/{p.campaign_id}",
+        )
+        for p in people
+    ] + [
+        item(
+            p.call_id,
+            p.name,
+            CUT_SHORT_THEY_RANG if p.they_rang else CUT_SHORT_WE_RANG,
+            p.at,
+            f"/calls/{p.call_id}",
+        )
+        for p in others
+    ]
+    items.sort(key=lambda found: found.occurred_at, reverse=True)
+    return AttentionSource(kind="call_cut_short", items=items[:limit], total=total + more)
 
 
 async def failed_calls(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> AttentionSource:

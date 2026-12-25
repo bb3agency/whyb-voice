@@ -43,7 +43,7 @@ from apps.api.callbacks import on_call
 from apps.api.callbacks.service import book as book_callback
 from apps.api.compliance.service import NO_CONSENT_RECORD_RULE
 from apps.api.core.logging import get_logger
-from apps.api.crm.outcomes import normalise, said_no_sql
+from apps.api.crm.outcomes import normalise, said_no_sql, unserved_sql
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.follow_ups import definition as d
@@ -914,7 +914,7 @@ async def _spoken_since_missed(session: AsyncSession, run_id: UUID) -> bool:
                 "  OR k.to_e164 = r.phone_e164) "
                 "WHERE r.id = :rid AND m.direction = 'inbound' AND m.outcome_tag = :missed "
                 "AND k.status = 'completed' AND NOT k.trial_call AND NOT k.paid_test_call "
-                "AND k.outcome_tag IS DISTINCT FROM :missed "
+                f"AND k.outcome_tag IS DISTINCT FROM :missed AND NOT {unserved_sql('k')} "
                 f"AND (k.outcome_tag IS DISTINCT FROM 'hung_up_early' OR {said_no_sql('k')}))"
             ),
             {"rid": run_id, "missed": MISSED},
@@ -978,7 +978,11 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
     """The runs this finished call moves on. Returns the ids to drive."""
     call = (
         await session.execute(
-            text("SELECT status, not_placed_reason FROM calls WHERE id = :cid"), {"cid": call_id}
+            text(
+                f"SELECT c.status, c.not_placed_reason, {unserved_sql('c')} FROM calls c "
+                "WHERE c.id = :cid"
+            ),
+            {"cid": call_id},
         )
     ).first()
     if call is None:
@@ -987,7 +991,11 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
         wait = LINES_FULL_RETRY if call[1] == "lines_full" else NOT_RUNG_RETRY
         await _keep_step(session, call_id=call_id, wait=wait)
         return []
-    answered = str(call[0]) == "completed"
+    picked_up = str(call[0]) == "completed"
+    # They picked up and a fault of ours ended it before the agent spoke: nobody answered them,
+    # so the step goes on as if they had not answered (D-1215).
+    silent = picked_up and bool(call[2])
+    answered = picked_up and not silent
     # A call-back is matched only while the run is still at the step that booked it: once
     # the run has moved on, a second pass for the same call (a job retry) would otherwise
     # record this call as the outcome of the NEXT step and skip it.
@@ -1016,7 +1024,7 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
         step = d.step_by_id(follow.steps, run.step_id)
         if not isinstance(step, d.CallStep):
             continue
-        result = "answered" if answered else "no_answer"
+        result = OUR_FAULT if silent else "answered" if answered else "no_answer"
         if not await record(
             session,
             run,
@@ -1055,7 +1063,10 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
                 {"rid": run.id, "attempt": attempt + 1, "cid": call_id},
             )
             continue
-        if attempt < step.retries and await _paused(session, run.follow_up_id):
+        in_its_place = (
+            silent and attempt >= step.retries and await _one_call_of_ours_failed(session, run.id)
+        )
+        if (attempt < step.retries or in_its_place) and await _paused(session, run.follow_up_id):
             # The pause called the booked next try off; the run keeps its tries rather than
             # leaving the step as if every try was spent. Due now, so it books that try the
             # moment the Follow-up is live again: the claim and the tick skip a paused one,
@@ -1069,9 +1080,58 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
                 {"rid": run.id, "attempt": attempt + 1, "cid": call_id},
             )
             continue
+        if in_its_place and await _book_in_its_place(session, run, step, attempt=attempt):
+            await session.execute(
+                text(
+                    "UPDATE follow_up_runs SET attempt = :attempt, waiting_call_id = NULL, "
+                    "last_call_id = :cid, updated_at = now() WHERE id = :rid"
+                ),
+                {"rid": run.id, "attempt": attempt + 1, "cid": call_id},
+            )
+            continue
         await advance(session, run, follow.steps, exit_name="not_reached", call_id=call_id)
         moved.append(run.id)
     return moved
+
+
+#: A try's result when they picked up and a fault of ours ended the call before the agent spoke.
+OUR_FAULT: Final = "our_fault"
+
+
+async def _one_call_of_ours_failed(session: AsyncSession, run_id: UUID) -> bool:
+    """Is the one just recorded the run's first `OUR_FAULT`? The step may have no try left (the
+    "Call new leads" every client has makes one), so the first gets one more in its place. Only
+    the first of a run: a fault that lasts must not ring one person again and again, and somebody
+    who has picked up to silence twice is the owner's to call (`crm/cut_short_people`)."""
+    ours = await session.scalar(
+        text(
+            "SELECT count(*) FROM follow_up_run_events WHERE run_id = :rid "
+            "AND kind = 'call' AND result = :ours"
+        ),
+        {"rid": run_id, "ours": OUR_FAULT},
+    )
+    return int(ours or 0) == 1
+
+
+async def _book_in_its_place(
+    session: AsyncSession, run: Run, step: d.CallStep, *, attempt: int
+) -> bool:
+    """One more try after the step's own, booked as they are: the step's wait between tries,
+    inside the account's calling hours, dialled through the gate. False when none can be."""
+    agent_id = await _calling_agent(session, step, run)
+    if agent_id is None:
+        return False
+    booked = await book_retry(
+        session,
+        tenant_id=run.tenant_id,
+        run_id=run.id,
+        step=step.model_copy(update={"retries": attempt + 1}),
+        lead_id=run.lead_id,
+        agent_id=agent_id,
+        phone_e164=run.phone_e164,
+        attempt=attempt,
+    )
+    return booked is not None
 
 
 async def _paused(session: AsyncSession, follow_up_id: UUID) -> bool:
