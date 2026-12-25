@@ -486,6 +486,57 @@ async def test_a_last_line_the_stand_in_said_is_counted_as_the_stand_ins(
     assert clear is not None and not clear.stand_in
 
 
+@pytest.mark.parametrize(
+    "nonsense",
+    [
+        httpx.Response(200, json={"audios": None}),
+        httpx.Response(200, json=["audios"]),
+        httpx.Response(200, json={"audios": [""]}),
+    ],
+    ids=["no-sounds", "another-shape", "an-empty-sound"],
+)
+async def test_an_answer_without_sound_is_no_last_line(
+    nonsense: httpx.Response, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next way is asked: played, an empty sound would leave the caller in silence until the
+    line's own limit closed it."""
+    import base64
+
+    said = base64.b64encode(b"\0\0" * 80).decode()
+    answers = [nonsense, httpx.Response(200, json={"audios": [said]})]
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        providers.httpx,
+        "AsyncClient",
+        lambda **_: real(transport=httpx.MockTransport(lambda _: answers.pop(0))),
+    )
+    cfg, session = worker_settings("http://voices"), a_session("te-IN", "sarvam")
+    heard = await providers.last_words(cfg, session, voice_lines.said("trouble", "te-IN").text)
+    assert heard is not None and len(heard.sound) == 160
+    assert not answers
+
+
+async def test_a_studio_voice_that_answers_with_no_sound_is_stood_in_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import base64
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if "cartesia" in request.url.path:
+            return httpx.Response(200, content=b"")
+        return httpx.Response(200, json={"audios": [base64.b64encode(b"\0\0" * 80).decode()]})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        providers.httpx,
+        "AsyncClient",
+        lambda **_: real(transport=httpx.MockTransport(answer)),
+    )
+    cfg, session = worker_settings("http://voices"), a_session("te-IN", "cartesia")
+    heard = await providers.last_words(cfg, session, voice_lines.said("trouble", "te-IN").text)
+    assert heard is not None and heard.stand_in
+
+
 @pytest.mark.parametrize("provider", ["sarvam", "cartesia"])
 async def test_the_last_line_is_spoken_in_its_own_language(
     provider: Literal["sarvam", "cartesia"], monkeypatch: pytest.MonkeyPatch
