@@ -142,21 +142,24 @@ async def dial_estimate(
     at: datetime | None = None,
 ) -> plans.Estimate:
     """What `calls` answered calls by this agent would cost at most: the account's average
-    answered-call length over 30 days, at what this account pays for a minute on the agent's
+    billed length over 30 days (each call in the steps it is billed in), at what this account pays
+    for a minute on the agent's
     voice: the price kept on the credit the next minute is drawn from (`lots.voice_tier_rates`, as
     a campaign's estimate reads), or what credit bought now would cost while it holds none.
     "Not known" without both."""
     from apps.api.agents.voices import voice_tier
     from apps.api.billing.lots import voice_tier_rates
+    from apps.api.billing.rates import CLIENT_PULSE_SECONDS
     from apps.api.billing.service import rate_card_at
 
     minutes = (
         await session.execute(
             text(
-                "SELECT avg(ceil(duration_s / 60.0)) FROM calls WHERE status = 'completed' "
-                "AND duration_s > 0 AND forwarding_test_id IS NULL "
+                "SELECT avg(ceil(CAST(duration_s AS numeric) / :step) * :step) / 60 FROM calls "
+                "WHERE status = 'completed' AND duration_s > 0 AND forwarding_test_id IS NULL "
                 "AND created_at > now() - interval '30 days'"
-            )
+            ),
+            {"step": CLIENT_PULSE_SECONDS},
         )
     ).scalar_one_or_none()
     if minutes is None:

@@ -325,19 +325,23 @@ async def _owe_outcome_notice(
 ) -> None:
     """Promise the client's "your dispute is resolved" email, the one `DISPUTE_HOLD_REASON`
     tells them to expect. The amount is what this dispute took from or gave back to their
-    credit: zero for a platform-fee payment, which never reached the wallet. Keyed on the
+    credit: zero for a platform-fee payment, which never reached the wallet, and without the
+    part that had lapsed before, which was no longer theirs to lose or get back. Keyed on the
     phase too, so a won chargeback challenged again and decided again is told again."""
-    hold = (
-        await session.execute(
-            text("SELECT hold_inr FROM payment_disputes WHERE dispute_id = :did"),
-            {"did": dispute.dispute_id},
-        )
-    ).scalar_one()
+    moved = await session.scalar(
+        text(
+            "SELECT -delta - COALESCE(CAST(meta->>'expiry_restated_inr' AS numeric), 0) "
+            "FROM credit_ledger WHERE tenant_id = :tid AND reason = 'adjustment' "
+            "AND meta->>'kind' = :kind AND meta->>'dispute_ref' = :did "
+            "ORDER BY occurred_at DESC, id DESC LIMIT 1"
+        ),
+        {"tid": tenant_id, "kind": DISPUTE_HOLD_KIND, "did": dispute.dispute_id},
+    )
     await owe_dispute_outcome_notice(
         session,
         tenant_id=tenant_id,
         status=dispute.status,
-        amount_inr=Decimal(str(hold)),
+        amount_inr=Decimal(str(moved or 0)),
         dedupe_key=(
             f"dispute-outcome:{dispute.dispute_id}:{dispute.phase or 'chargeback'}:{dispute.status}"
         ),

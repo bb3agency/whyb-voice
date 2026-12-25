@@ -248,6 +248,7 @@ from apps.api.billing.service import (
     grant_ref,
     lock_tenant_credits,
     low_balance_line,
+    payments_left_inr,
     purchase_lot_of_entry,
     rate_card_at,
     read_correctable_entry,
@@ -1930,6 +1931,9 @@ async def read_credits(
             tenant_id=tenant_id,
             payment_refs=sorted({str(row[6]) for row in rows if row[6] is not None}),
         )
+        left_of_payment = await payments_left_inr(
+            scoped, tenant_id=tenant_id, payment_refs=list(payments)
+        )
         refundable = {
             ref: await _refundable_of(scoped, tenant_id=tenant_id, payment_ref=ref)
             for ref in payments
@@ -1970,6 +1974,9 @@ async def read_credits(
                         reason=str(row[2]),
                         reversed_inr=reversed_by_entry.get(UUID(str(row[0])), Decimal("0")),
                         kind=None if row[7] is None else str(row[7]),
+                        payment_left_inr=(
+                            None if row[6] is None else left_of_payment.get(str(row[6]))
+                        ),
                     ).reversible_inr
                 ),
             )

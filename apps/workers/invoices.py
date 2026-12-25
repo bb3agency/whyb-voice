@@ -82,6 +82,8 @@ async def issue_tenant(
             )
         if outcome == "issued":
             counts["issued"] += 1
+        elif outcome == "waiting":
+            log.info("invoice_issue_waiting", extra={"tenant_id": str(tenant_id), "month": month})
         elif outcome == "blocked":
             counts["blocked"] += 1
             log.warning(

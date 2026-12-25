@@ -491,14 +491,16 @@ async def record_entry(
     # it charges) stamps its entry EARLIER than a top-up that started later and
     # committed first — even though the advisory lock correctly serialized them. The
     # ledger then reads back out of write order and `_newest_balance` returns a balance
-    # that is missing a real entry. `clock_timestamp()` is the moment of the INSERT,
-    # and because the lock is held across read-decide-write it is strictly increasing
-    # per tenant.
+    # that is missing a real entry. `clock_timestamp()` is the moment of the INSERT. It can
+    # step back (a clock correction, a restored server), and an entry dated before the last
+    # one would be missing from every balance after it, so each is dated past the last.
     await session.execute(
         text(
             "INSERT INTO credit_ledger (id, tenant_id, delta, reason, ref, balance_after, "
             "occurred_at, meta, created_at) VALUES (:id, :tid, :delta, :reason, :ref, "
-            ":balance, clock_timestamp(), CAST(:meta AS jsonb), clock_timestamp())"
+            ":balance, GREATEST(clock_timestamp(), (SELECT max(occurred_at) FROM credit_ledger "
+            "WHERE tenant_id = :tid) + interval '1 microsecond'), CAST(:meta AS jsonb), "
+            "clock_timestamp())"
         ),
         {
             "id": uuid7(),
@@ -838,6 +840,9 @@ class CorrectableEntry:
     reversed_inr: Decimal
     #: The entry's `meta.kind`, which says what an `adjustment` row is.
     kind: str | None = None
+    #: For a payment's entry, what of the payment is still ours to take back
+    #: (`payments_left_inr`); None for any other entry.
+    payment_left_inr: Decimal | None = None
 
     @property
     def settles_itself(self) -> bool:
@@ -871,7 +876,10 @@ class CorrectableEntry:
         """
         if self.settles_itself:
             return Decimal("0")
-        return max(Decimal("0"), abs(self.delta) - self.reversed_inr)
+        left = abs(self.delta) - self.reversed_inr
+        if self.payment_left_inr is not None:
+            left = min(left, self.payment_left_inr)
+        return max(Decimal("0"), left)
 
     def compensating_delta(self, amount_inr: Decimal) -> Decimal:
         """The signed delta that takes `amount_inr` of this entry back.
@@ -914,6 +922,51 @@ async def reversed_amounts(
     return {UUID(str(row[0])): Decimal(str(row[1])) for row in rows}
 
 
+async def payments_left_inr(
+    session: AsyncSession, *, tenant_id: UUID, payment_refs: Sequence[str]
+) -> dict[str, Decimal]:
+    """What of each payment an operator can still take back by hand: what it credited, less what
+    was refunded or charged back or is set aside for either, less what corrections of its entries
+    took. Without the middle term a refunded payment could be taken back a second time, out of the
+    client's other credit.
+
+    `lock_tenant_credits` must be held when a write depends on it."""
+    if not payment_refs:
+        return {}
+    binds = {"tid": tenant_id, "refs": list(payment_refs)}
+    entries = (
+        await session.execute(
+            text(
+                f"SELECT {PAYMENT_REF_SQL}, id, delta FROM credit_ledger "
+                "WHERE tenant_id = :tid AND reason = 'topup' "
+                f"AND {PAYMENT_REF_SQL} = ANY(CAST(:refs AS text[]))"
+            ),
+            binds,
+        )
+    ).all()
+    returned = (
+        await session.execute(
+            text(
+                "SELECT meta->>'payment_ref', -SUM(delta) FROM credit_ledger "
+                "WHERE tenant_id = :tid AND reason IN ('refund', 'adjustment') "
+                "AND meta->>'payment_ref' = ANY(CAST(:refs AS text[])) GROUP BY 1"
+            ),
+            binds,
+        )
+    ).all()
+    corrected = await reversed_amounts(
+        session, tenant_id=tenant_id, entry_ids=[UUID(str(entry[1])) for entry in entries]
+    )
+    left: dict[str, Decimal] = {}
+    for ref, entry_id, delta in entries:
+        still = Decimal(str(delta)) - corrected.get(UUID(str(entry_id)), Decimal("0"))
+        left[str(ref)] = left.get(str(ref), Decimal("0")) + still
+    for ref, amount in returned:
+        if str(ref) in left:
+            left[str(ref)] -= Decimal(str(amount))
+    return left
+
+
 async def read_correctable_entry(
     session: AsyncSession, *, tenant_id: UUID, entry_id: UUID
 ) -> CorrectableEntry | None:
@@ -929,7 +982,7 @@ async def read_correctable_entry(
     row = (
         await session.execute(
             text(
-                "SELECT id, delta, reason, meta->>'kind' FROM credit_ledger "
+                f"SELECT id, delta, reason, meta->>'kind', {PAYMENT_REF_SQL} FROM credit_ledger "
                 "WHERE tenant_id = :tid AND id = :eid"
             ),
             {"tid": tenant_id, "eid": entry_id},
@@ -938,12 +991,17 @@ async def read_correctable_entry(
     if row is None:
         return None
     already = await reversed_amounts(session, tenant_id=tenant_id, entry_ids=[entry_id])
+    payment_ref = None if row[4] is None else str(row[4])
+    left = await payments_left_inr(
+        session, tenant_id=tenant_id, payment_refs=[payment_ref] if payment_ref else []
+    )
     return CorrectableEntry(
         entry_id=UUID(str(row[0])),
         delta=Decimal(str(row[1])),
         reason=str(row[2]),
         reversed_inr=already.get(entry_id, Decimal("0")),
         kind=None if row[3] is None else str(row[3]),
+        payment_left_inr=left.get(payment_ref) if payment_ref else None,
     )
 
 
@@ -3324,6 +3382,7 @@ async def usage_summary(
     trial, trial_active = window.trial, window.trial_active
     period_on_us = window.period_on_us
     voices = lot_charges.by_voice
+    voice_charges, _extra = lot_charges.in_paise()
     tier_minutes = totals.by_rung
     minutes = sum(tier_minutes.values(), _ZERO_PAISE)
     calls, plan, included = p.calls, p.plan, p.included
@@ -3581,10 +3640,10 @@ async def usage_summary(
         # browser, for the reason every money figure here is: a second copy in TypeScript
         # is how the two drift and a client meets both names.
         "clear_minutes": to_paise(voices[VALUE_VOICE_TIER].minutes),
-        "clear_charges_inr": to_paise(voices[VALUE_VOICE_TIER].charged_inr),
+        "clear_charges_inr": voice_charges[VALUE_VOICE_TIER],
         "clear_label": VOICE_TIER_LABELS[VALUE_VOICE_TIER],
         "studio_minutes": to_paise(voices[PREMIUM_VOICE_TIER].minutes),
-        "studio_charges_inr": to_paise(voices[PREMIUM_VOICE_TIER].charged_inr),
+        "studio_charges_inr": voice_charges[PREMIUM_VOICE_TIER],
         "studio_label": VOICE_TIER_LABELS[PREMIUM_VOICE_TIER],
     }
 
@@ -3739,6 +3798,17 @@ class LotCharges:
         """Every rupee of calling this month, whatever split kind carried it."""
         return sum((voice.charged_inr for voice in self.by_voice.values()), self.extra_inr)
 
+    def in_paise(self) -> tuple[dict[str, Decimal], Decimal]:
+        """Each voice's charge and the rest as every screen and the statement print them: whole
+        paise that add up to `to_paise(total_inr)`. Rounded one by one, two half minutes at
+        ₹2.125 and ₹4.125 read ₹6.26 where the wallet paid ₹6.25."""
+        tiers = list(self.by_voice)
+        *voices, extra = allocate_paise(
+            [*(self.by_voice[tier].charged_inr for tier in tiers), self.extra_inr],
+            to_paise(self.total_inr),
+        )
+        return dict(zip(tiers, voices, strict=True)), extra
+
 
 async def voice_tier_usage(
     session: AsyncSession, *, tenant_id: UUID, month: str, since: datetime | None = None
@@ -3844,7 +3914,8 @@ async def prepaid_call_statement_lines(
     carried (D-455's `ai_assist` split on a call row, `_CALL_EXTRA_SPLIT_SQL`). The lines
     sum to `voice_tier_usage(...).total_inr` over the same whole-month window — the credit
     the month's calling actually drew — and that is the figure a prepaid statement must
-    reconcile to.
+    reconcile to. Each voice's lines sum to what the dashboard shows for it
+    (`LotCharges.in_paise`), so a line may be a paisa from its own rounding.
 
     **THE AMOUNT IS THE DEBIT, NOT `qty x unit`.** Each call was debited
     `round(minutes x rate)` on its own, and a lot that ran out mid-call reports its minutes
@@ -3875,26 +3946,26 @@ async def prepaid_call_statement_lines(
             minutes + Decimal(str(row_minutes or 0)),
             charged + Decimal(str(row_charged or 0)),
         )
+    by_voice, extra = (await voice_tier_usage(session, tenant_id=tenant_id, month=month)).in_paise()
     lines: list[dict[str, Any]] = []
-    for (tier, rate), (minutes, charged) in sorted(merged.items()):
-        amount = to_paise(charged)
-        if amount == 0:
-            continue
-        qty = to_paise(minutes)
-        unit = rate_to_display(rate)
-        lines.append(
-            {
-                "description": (
-                    f"Call minutes, {VOICE_TIER_LABELS[tier]} voice ({qty} min at ₹{unit}/min)"
-                ),
-                "qty": qty,
-                "unit_inr": unit,
-                "amount_inr": amount,
-            }
-        )
-    extra = to_paise(
-        Decimal(str((await session.execute(text(_CALL_EXTRA_SPLIT_SQL), binds)).scalar_one() or 0))
-    )
+    for tier in sorted({tier for tier, _rate in merged}):
+        rates = sorted(rate for held, rate in merged if held == tier)
+        amounts = allocate_paise([merged[tier, rate][1] for rate in rates], by_voice[tier])
+        for rate, amount in zip(rates, amounts, strict=True):
+            if amount == 0:
+                continue
+            qty = to_paise(merged[tier, rate][0])
+            unit = rate_to_display(rate)
+            lines.append(
+                {
+                    "description": (
+                        f"Call minutes, {VOICE_TIER_LABELS[tier]} voice ({qty} min at ₹{unit}/min)"
+                    ),
+                    "qty": qty,
+                    "unit_inr": unit,
+                    "amount_inr": amount,
+                }
+            )
     if extra != 0:
         lines.append(
             {
@@ -4397,6 +4468,7 @@ __all__ = [
     "margin_pct",
     "month_charges_inr",
     "overage_rungs",
+    "payments_left_inr",
     "plan_tier_of",
     "platform_low_balance_line",
     "prepaid_call_statement_lines",

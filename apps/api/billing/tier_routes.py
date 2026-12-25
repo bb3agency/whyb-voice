@@ -147,6 +147,7 @@ async def voice_tiers(session: Session, principal: BillingReader) -> VoiceTierCo
     runway = await lots.runway(session, tenant_id=tenant_id)
     has_lots = any(rate is not None for rate in yours.values())
     usage = await voice_tier_usage(session, tenant_id=tenant_id, month=current_billing_month())
+    charged, _extra = usage.in_paise()
     columns: dict[VoiceTier, tuple[str, str]] = {
         "clear": ("clear_inr_per_min", "clear_minutes"),
         "studio": ("studio_inr_per_min", "studio_minutes"),
@@ -166,7 +167,7 @@ async def voice_tiers(session: Session, principal: BillingReader) -> VoiceTierCo
                 your_inr_per_min=yours.get(tier),
                 minutes_left=int(runway[minutes_key]) if has_lots else None,
                 minutes_this_month=spoken.minutes if spoken else Decimal("0"),
-                charged_this_month_inr=to_paise(spoken.charged_inr if spoken else Decimal("0")),
+                charged_this_month_inr=charged.get(tier, Decimal("0.00")),
                 includes=list(TIER_INCLUDES[tier]),
                 best_for=TIER_BEST_FOR[tier],
             )
