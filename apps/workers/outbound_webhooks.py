@@ -2,10 +2,10 @@
 
 The outbox has already guaranteed the event is real and committed. This job's only
 question is whether the client's endpoint accepted it, and its only outputs are a
-delivery row and — on a retryable failure — the next attempt: for a signed webhook a
-`retrying` row with `next_attempt_at` on `service.WEBHOOK_RETRY_SCHEDULE` (about a day,
-waited out in the database and re-enqueued by `retry_outbound_deliveries`), for a Sheets
-append an `arq.Retry` that the shared ladder walks.
+delivery row and — on a retryable failure — the next attempt: for a signed webhook or a
+LeadSquared write a `retrying` row with `next_attempt_at` on
+`service.WEBHOOK_RETRY_SCHEDULE` (about a day, waited out in the database and re-enqueued by
+`retry_outbound_deliveries`), for a Sheets append an `arq.Retry` that the shared ladder walks.
 
 **Both D-23 endpoint kinds land here.** A signed POST (`kind='webhook'`) and a Google
 Sheets append (`kind='google_sheets'`) differ only in the transport at the end: the
@@ -159,7 +159,12 @@ async def _deliver_to_endpoint(
         # An upsert matched on the phone, so a retry lands on the lead the first attempt
         # wrote; it needs neither the sheets read-back nor the webhook envelope.
         return await leadsquared_sync.push_event(
-            endpoint=endpoint, tenant_id=tenant_id, event=event, data=data
+            endpoint=endpoint,
+            tenant_id=tenant_id,
+            event=event,
+            data=data,
+            delivery_id=delivery_id,
+            attempt=attempt,
         )
 
     if kind == service.WEBHOOK_KIND:
@@ -440,17 +445,12 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         result=result,
     )
 
-    # A signed webhook waits for its next attempt as a row (`service.
+    # A signed webhook and a LeadSquared write wait for their next attempt as a row (`service.
     # WEBHOOK_RETRY_SCHEDULE`); a Sheets append keeps arq's shared ladder below.
+    kind = _kind_of(endpoint)
     transient = not result.delivered and _is_transient(result)
-    scheduled = (
-        _kind_of(endpoint) == service.WEBHOOK_KIND
-        and transient
-        and attempt < service.WEBHOOK_MAX_ATTEMPTS
-    )
-    arq_retry = (
-        transient and _kind_of(endpoint) != service.WEBHOOK_KIND and arq_try < service.MAX_ATTEMPTS
-    )
+    scheduled = kind != service.SHEET_KIND and transient and attempt < service.WEBHOOK_MAX_ATTEMPTS
+    arq_retry = transient and kind == service.SHEET_KIND and arq_try < service.MAX_ATTEMPTS
     next_attempt_at = (
         datetime.now(UTC) + service.WEBHOOK_RETRY_SCHEDULE[attempt - 1] if scheduled else None
     )

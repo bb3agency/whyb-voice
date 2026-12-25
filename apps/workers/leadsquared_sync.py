@@ -72,12 +72,45 @@ async def _context(
     return credential, phone, name if isinstance(name, str) else None
 
 
+#: Events about the same lead that reached this destination after this delivery was first tried.
+_NEWER_SENT_SQL: Final = (
+    "SELECT m.payload ->> 'event', m.payload -> 'data' FROM webhook_deliveries d "
+    "JOIN outbox_messages m ON m.id = d.outbox_message_id "
+    "WHERE d.endpoint_id = :eid AND d.direction = 'out' AND NOT d.is_test "
+    "AND d.status = 'delivered' AND m.payload -> 'data' ->> 'lead_id' = :lead "
+    "AND d.first_at > (SELECT o.first_at FROM webhook_deliveries o WHERE o.id = :id) "
+    "ORDER BY d.first_at DESC LIMIT 50"
+)
+
+
+async def _written_since(
+    *, tenant_id: UUID, endpoint: dict[str, Any], delivery_id: UUID, lead_id: Any, fields: Any
+) -> frozenset[str]:
+    """The lead's details a newer event has already written there, which this one must not take
+    back: a retry may be hours old."""
+    if not lead_id:
+        return frozenset()
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text(_NEWER_SENT_SQL),
+            {"eid": endpoint["id"], "id": delivery_id, "lead": str(lead_id)},
+        )
+        newer = [(str(event), data) for event, data in rows if isinstance(data, dict)]
+    bodies = (
+        lsq.capture_body(event=event, data=data, phone_e164="", fields=fields)
+        for event, data in newer
+    )
+    return frozenset().union(*(lsq.written_attributes(body) for body in bodies if body))
+
+
 async def push_event(
     *,
     endpoint: dict[str, Any],
     tenant_id: UUID,
     event: str,
     data: dict[str, Any],
+    delivery_id: UUID | None = None,
+    attempt: int = 1,
     client: httpx.AsyncClient | None = None,
 ) -> service.DeliveryResult:
     """One event → one Lead.Capture. Raises nothing; the caller owns the ladder.
@@ -96,12 +129,12 @@ async def push_event(
     if phone is None:
         return _refused(lsq.NO_PHONE_REASON)
     chosen = mapping.get("fields")
-    fields: dict[str, Any] = chosen if isinstance(chosen, dict) else {}
+    fields = {str(k): str(v) for k, v in chosen.items()} if isinstance(chosen, dict) else {}
     body = lsq.capture_body(
         event=event,
         data={**data, "name": name},
         phone_e164=phone,
-        fields={str(k): str(v) for k, v in fields.items()},
+        fields=fields,
     )
     if body is None:
         return service.DeliveryResult(
@@ -111,6 +144,18 @@ async def push_event(
             channel=lsq.CHANNEL,
             transient=False,
         )
+    if attempt > 1 and delivery_id is not None:
+        written = await _written_since(
+            tenant_id=tenant_id,
+            endpoint=endpoint,
+            delivery_id=delivery_id,
+            lead_id=data.get("lead_id"),
+            fields=fields,
+        )
+        ours = lsq.written_attributes(body)
+        if ours and ours <= written:
+            return _refused(lsq.NEWER_SENT_REASON)
+        body = [row for row in body if row["Attribute"] not in written]
     query = urlencode({"accessKey": keys.access_key, "secretKey": keys.secret_key})
     url = f"https://{host}{lsq.CAPTURE_PATH}?{query}"
 

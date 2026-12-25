@@ -276,7 +276,8 @@ Four rules that matter:
   delivery shows as `retrying` with its `next_attempt_at`; the wait is kept in our
   database, so a restart on our side loses none of them. After the 8th failed attempt the
   delivery is marked `failed`, we stop, and our on-call is alerted that your integration
-  is broken. A Google Sheets destination keeps a shorter schedule: 3 attempts, 30 seconds
+  is broken. A LeadSquared destination has the same schedule, and a late retry never writes
+  over a detail a newer event has written there since. A Google Sheets destination keeps a shorter schedule: 3 attempts, 30 seconds
   then 2 minutes apart.
 - **Send again.** A `failed` delivery can be sent once more from the Integrations screen,
   or with `POST /v1/integrations/deliveries/{id}/resend` (`202`): same envelope `id`, same
