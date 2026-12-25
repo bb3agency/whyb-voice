@@ -26,6 +26,7 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import AsyncIterator
+from typing import Any
 from unittest import mock
 
 import httpx
@@ -38,6 +39,7 @@ from apps.api.core.settings import get_settings
 from apps.api.core.stepup import StepUp
 from apps.api.db.session import untenanted_session
 from apps.api.main import app
+from apps.api.ops import secret_routes, secret_service
 from apps.api.ops.secret_routes import (
     REWRAP_CONFIRMATION,
     SecretSetIn,
@@ -1183,3 +1185,63 @@ def test_the_split_is_scoped_to_resend_and_not_a_new_default() -> None:
     for key, probe in PROBES.items():
         if key not in ("resend_api_key", "gemini_api_key", "brave_search_api_key"):
             assert probe.refusal_statuses == (401, 403), key
+
+
+async def test_a_pasted_key_is_tested_and_stored_without_the_space_around_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A key copied with its trailing space or line break is refused by the vendor on every
+    call, while the screen shows the right last four. FAILS IF either route keeps it."""
+    token = await _make_admin()
+    tested: list[str] = []
+    probe = secret_routes.probe_credential
+
+    async def seen(key: str, value: str) -> Any:
+        tested.append(value)
+        return await probe(key, value)
+
+    monkeypatch.setattr(secret_routes, "probe_credential", seen)
+    async with _client() as http:
+        await http.post(
+            f"/v1/ops/secrets/{KEY}/test", headers=_auth(token), json={"value": f" {SECRET}\n"}
+        )
+        saved = await http.put(
+            f"/v1/ops/secrets/{KEY}",
+            headers=_auth(token, secret_confirmation(KEY)),
+            json={"value": f" {SECRET}\n", "reason": "Pasted from the vendor's page"},
+        )
+    assert saved.status_code == 200, saved.text
+    assert tested == [SECRET]
+    await pc.refresh(force=True)
+    assert getattr(get_settings(), KEY) == SECRET
+
+
+async def test_a_rewrap_that_runs_out_of_time_goes_on_where_it_stopped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The console says to run it again until it is complete. FAILS IF every run spends its
+    time on the same first clients, so the last ones stay under the key about to be removed."""
+    clients = sorted((uuid.uuid4() for _ in range(3)), key=str)
+    walked: list[uuid.UUID] = []
+
+    async def directory() -> list[uuid.UUID]:
+        return list(clients)
+
+    async def nothing(
+        _session: Any, tenant_id: uuid.UUID, _ring: Any
+    ) -> tuple[int, int, list[str]]:
+        walked.append(tenant_id)
+        return 0, 0, []
+
+    monkeypatch.setattr(secret_service, "_tenant_directory", directory)
+    monkeypatch.setattr(secret_service, "_rewrap_rows", nothing)
+    monkeypatch.setattr(secret_service, "_rewrap_lead_sources", nothing)
+    done = [
+        (await secret_service.rewrap_tenant_credentials(budget_s=-1.0)).complete for _ in range(3)
+    ]
+    assert list(dict.fromkeys(walked)) == clients
+    assert done == [False, False, True]
+    # The pass is finished, so the next one starts at the first client again.
+    walked.clear()
+    await secret_service.rewrap_tenant_credentials()
+    assert list(dict.fromkeys(walked)) == clients

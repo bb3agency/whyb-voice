@@ -172,6 +172,13 @@ class SecretsOut(BaseModel):
     secrets: list[SecretOut]
 
 
+def _pasted(value: str) -> str:
+    """A pasted credential without the space or line break that came with it. The vendor refuses
+    the key with one, and the last four characters on the screen would look right. Applied to
+    the test and to the save, so what was tested is what is stored."""
+    return value.strip()
+
+
 class SecretSetIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -315,7 +322,8 @@ async def test_secret(
     what, to which vendor, when" has to be answerable. The row records the key and the
     outcome — never the candidate.
     """
-    result = await probe_credential(key, payload.value)
+    candidate = _pasted(payload.value)
+    result = await probe_credential(key, candidate)
     await write_audit(
         session,
         action="platform.secret_tested",
@@ -328,7 +336,7 @@ async def test_secret(
             "config_key": key,
             "outcome": result.outcome,
             "vendor_status": result.status,
-            "candidate_last_four": last_four(payload.value),
+            "candidate_last_four": last_four(candidate),
         },
     )
     return SecretTestOut(
@@ -337,7 +345,7 @@ async def test_secret(
         status=result.status,
         detail=result.detail,
         verified=result.verified,
-        candidate_last_four=last_four(payload.value) or MASKED,
+        candidate_last_four=last_four(candidate) or MASKED,
     )
 
 
@@ -385,7 +393,7 @@ async def set_secret_route(
     record = await install_secret(
         session,
         key=key,
-        value=payload.value,
+        value=_pasted(payload.value),
         reason=payload.reason,
         principal=principal,
         request=request,
