@@ -159,7 +159,9 @@ const CONVENTIONS: readonly { term: string; detail: string }[] = [
     term: "Retries",
     detail:
       "Placing a call and sending a lead need an Idempotency-Key header. The same key twice " +
-      "is the same request, so a retry never calls anyone a second time.",
+      "is the same request, so a retry never calls anyone a second time. A key is at most " +
+      "255 characters, such as a UUID; a longer one is refused with 400 and the code " +
+      "idempotency_key_too_long.",
   },
   {
     term: "Errors",

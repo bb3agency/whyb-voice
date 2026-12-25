@@ -13,7 +13,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { isDeleted } from "@/lib/agentState";
 import { useAgentLifecycle, useAgents, type Agent } from "@/lib/api/agents";
-import { LifecycleError } from "../agents/AgentLifecycle";
+import { LifecycleError, switchedOn } from "../agents/AgentLifecycle";
 import {
   useDismissGoLive,
   useFinishGoLive,
@@ -587,7 +587,10 @@ function SwitchRow({
 }) {
   const { session } = useClientRealm();
   const lifecycle = useAgentLifecycle(session, agent.id);
-  const lifecycleFeedback = useActionFeedback(lifecycle, { errorDisplay: "inline" });
+  const lifecycleFeedback = useActionFeedback(lifecycle, {
+    errorDisplay: "inline",
+    successToast: (result, key) => (key === "activate" ? switchedOn(result) : null),
+  });
   const client = useQueryClient();
   const isLive = agent.status === "live";
   return (

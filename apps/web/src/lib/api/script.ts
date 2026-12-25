@@ -347,19 +347,20 @@ export type OpeningWhen = components["schemas"]["OpeningLineIn"]["when"];
  * Replace an opening line in the script callers hear and put it live, keeping the rest
  * (D-846). The way back from a notice switch the opening line refused, and with `when:
  * "calls"` the way to set a "both" agent's line for the calls it places (D-920). Awaits the
- * agent reads too, so a retried switch is checked against the new line.
+ * agent reads too, so a retried switch is checked against the new line. `expectedVersion` is the
+ * script version whose line was on screen: a line changed since is refused with 409.
  */
 export function useReplaceOpeningLine(
   session: Session,
   agentId: string,
   when: OpeningWhen = "answers",
-): UseMutationResult<OpeningLineOut, Error, string> {
+): UseMutationResult<OpeningLineOut, Error, { line: string; expectedVersion?: number }> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (openingLine: string) =>
+    mutationFn: ({ line, expectedVersion }) =>
       apiRequest<OpeningLineOut>(session, `${base(agentId)}/opening-line`, {
         method: "PUT",
-        body: { opening_line: openingLine, when },
+        body: { opening_line: line, when, expected_version: expectedVersion },
       }),
     onSuccess: () =>
       Promise.all([

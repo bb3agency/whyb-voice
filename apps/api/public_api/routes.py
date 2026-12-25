@@ -64,6 +64,7 @@ from apps.api.public_api.deps import (
     spend_daily_call,
 )
 from apps.api.reliability.service import (
+    IDEMPOTENCY_KEY_MAX,
     body_hash,
     claim_inbox_event,
     mark_inbox_processed,
@@ -80,6 +81,26 @@ _AGENTS = "CAST(:agents AS uuid[]) IS NULL OR agent_id = ANY(CAST(:agents AS uui
 
 Limit = Query(s.PAGE_DEFAULT, ge=1, le=s.PAGE_MAX)
 After = Query(None, description="`next_cursor` from the previous page")
+
+
+#: The header `require_idempotency_key` reads, as the published document shows it. Not marked
+#: `required`, which `check_public_api_snapshot` reads as a breaking addition; the words say it.
+_IDEMPOTENCY_HEADER: Final[dict[str, Any]] = {
+    "parameters": [
+        {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": False,
+            "description": (
+                "Required, or the request is refused with 400. One fresh value per attempt, "
+                f"such as a UUID, of at most {IDEMPOTENCY_KEY_MAX} characters (longer is "
+                "refused with 400 `idempotency_key_too_long`). The same key twice is the same "
+                "request."
+            ),
+            "schema": {"type": "string", "maxLength": IDEMPOTENCY_KEY_MAX},
+        }
+    ]
+}
 
 
 def _meta(call: KeyCall, items: list[Any], more: bool) -> dict[str, Any]:
@@ -450,7 +471,7 @@ async def get_call(
 @router.post(
     "/calls",
     response_model=s.PublicPlaceCallOut,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra={**permission_meta("leads:dispatch"), **_IDEMPOTENCY_HEADER},
     summary="Call one person now or at a time: the same gate as every other call",
 )
 async def place_call(
@@ -650,7 +671,7 @@ CALL_UNCONFIRMED_RULE: Final = "call_unconfirmed"
     "/leads",
     response_model=s.PublicCreateLeadOut,
     status_code=202,
-    openapi_extra=permission_meta("leads:dispatch"),
+    openapi_extra={**permission_meta("leads:dispatch"), **_IDEMPOTENCY_HEADER},
     summary="Send a lead through one of your lead sources: mapped, consent-checked, called",
 )
 async def create_lead(

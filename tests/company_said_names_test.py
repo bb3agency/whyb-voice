@@ -102,6 +102,10 @@ async def test_the_owner_saves_the_names_on_the_screen() -> None:
     assert (saved["version"], saved["updated_at"]) == (0, None), "the training itself is untouched"
     async with tenant_session(tenant) as session:
         written = await session.execute(
-            text("SELECT count(*) FROM audit_log WHERE action = 'company_training.names_saved'")
+            text(
+                "SELECT count(*) FROM audit_log "
+                "WHERE action = 'company_training.names_saved' AND tenant_id = :t"
+            ),
+            {"t": tenant},
         )
         assert written.scalar_one() == 1

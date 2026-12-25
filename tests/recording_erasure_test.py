@@ -740,6 +740,7 @@ async def test_after_an_erasure_the_subject_is_absent_from_every_store_that_may_
         document = await export.build_subject_export(session, tenant_id=tenant_id, phone_e164=phone)
     assert document["counts"] == {
         "leads": 0,
+        "notes": 0,
         "calls": 0,
         "transcript_turns": 0,
         "consent_records": 0,

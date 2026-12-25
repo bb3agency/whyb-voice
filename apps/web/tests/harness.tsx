@@ -833,13 +833,13 @@ export async function renderClientPage(
  * Not async, unlike `renderClientPage`: there is no Suspense boundary here and no
  * `use(params)` promise on the screens this renders. `findBy*` still awaits the query.
  */
-export function renderAdminPage(ui: ReactElement, routes: Routes): ClientPageRender {
+export function renderAdminPage(ui: ReactElement, routes: Routes): ClientPageRender & { client: QueryClient } {
   const calls = stubApi(routes);
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   const result = render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
-  return Object.assign(result, { calls });
+  return Object.assign(result, { calls, client });
 }
 
 /**

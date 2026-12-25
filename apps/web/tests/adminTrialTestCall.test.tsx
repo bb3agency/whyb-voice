@@ -84,6 +84,7 @@ function trial(over: Partial<TrialStatus> = {}): TrialStatus {
     erasure_filed_at: null,
     started_by: OPERATOR.user_id,
     cost_to_us_inr: "12.50",
+    unpriced_rows: 0,
     free_minutes: 15,
     minutes_used: 2,
     ...over,

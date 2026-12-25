@@ -274,6 +274,9 @@ class LifecycleResult:
     #: How many of this agent's numbers the engine was told to stop answering. Zero on a
     #: draft (nothing was ever bound) and on an engine that cannot route numbers at all.
     numbers_released: int
+    #: A restored agent's own voice was gone, so it came back with another
+    #: (`engine_voices.replace_gone_voice`).
+    voice_replaced: bool = False
     #: False while a live line or campaign in its voice refused what was published and goes on
     #: as before until the retry succeeds (`live_apply.retry_refused_holders`).
     engine_synced: bool = True
@@ -1198,10 +1201,11 @@ async def restore_agent(
         extra_set="archived_at = NULL",
         visible_where=_VISIBLE,
     )
+    voice_replaced = False
     took = True
     if moved:
         # Its voice may have been taken away while nobody could edit it.
-        await replace_gone_voice(session, tenant_id=tenant_id, agent_id=agent_id)
+        voice_replaced = await replace_gone_voice(session, tenant_id=tenant_id, agent_id=agent_id)
         # After the move: the publish refuses to write an archived row.
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         took = await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
@@ -1210,6 +1214,7 @@ async def restore_agent(
         status="paused",
         changed=moved,
         numbers_released=0,
+        voice_replaced=voice_replaced,
         engine_synced=took,
     )
 

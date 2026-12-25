@@ -233,6 +233,8 @@ class TeamMemberRemovedOut(BaseModel):
     #: number can move between the screen being drawn and the button being pressed, and
     #: this one was counted inside the removing transaction.
     leads_still_assigned: int
+    #: Their emails and numbers that were told about callers ("Tell my team") and are not now.
+    alerts_stopped: int
 
 
 async def _roster(
@@ -443,24 +445,22 @@ async def remove_tenant_member(
     async with tenant_session(tenant_id) as scoped:
         if not await service.tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
-        previous, still_assigned = await members_service.remove_member(
+        done = await members_service.remove_member(
             scoped, actor_user_id=None, target_user_id=user_id
         )
         await write_audit(
             scoped,
             # The role they HELD when access was taken away — the fact a later reader
             # needs, and the one the deleted row can no longer supply.
-            action=f"admin.member_removed:{previous}",
+            action=f"admin.member_removed:{done.previous_role}",
             actor=principal,
             tenant_id=tenant_id,
             object_type="membership",
             object_id=str(user_id),
             ip=client_request_ip(request),
-            summary={"leads_still_assigned": still_assigned},
+            summary={"leads_still_assigned": done.leads_still_assigned},
         )
-    return TeamMemberRemovedOut(
-        user_id=user_id, previous_role=previous, leads_still_assigned=still_assigned
-    )
+    return TeamMemberRemovedOut(user_id=user_id, **done._asdict())
 
 
 __all__ = ["MEMBER_LIMIT", "remove_member_confirmation", "router"]

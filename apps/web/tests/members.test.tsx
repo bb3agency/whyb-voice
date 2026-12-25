@@ -124,6 +124,7 @@ async function renderTeam(
       user_id: STAFF.id,
       previous_role: "staff",
       leads_still_assigned: 0,
+      alerts_stopped: 0,
     } satisfies MemberRemoved,
   });
 }
@@ -330,6 +331,7 @@ describe("what a click actually sends", () => {
         user_id: STAFF.id,
         previous_role: "staff",
         leads_still_assigned: 4,
+        alerts_stopped: 1,
       },
     });
 
@@ -348,6 +350,8 @@ describe("what a click actually sends", () => {
     await waitFor(() =>
       expect(container.textContent).toContain("4 leads are still assigned"),
     );
+    // Their address was on "Tell my team": the owner is told it hears of no more callers.
+    expect(container.textContent).toContain("Alerts about callers no longer go to them.");
     // Their row is gone and the answer is above it, off a phone's screen: it takes the focus.
     await waitFor(() => expect(document.activeElement?.textContent).toContain("can no longer sign in"));
   });

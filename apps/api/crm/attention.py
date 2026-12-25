@@ -520,6 +520,7 @@ DELIVERY_NOT_SENT_WORDS: dict[str, str] = {
     ),
     "recording_opt_in_withdrawn": "You stopped sending recording links to this destination.",
     "recording_unavailable": "The recording is no longer kept, so there was no link to send.",
+    "person_erased": "This person asked for their details to be deleted, so this was not sent.",
 }
 
 

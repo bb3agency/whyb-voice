@@ -33,6 +33,9 @@ these webhooks share them.
   (draft-ietf-httpapi-ratelimit-headers-11): the key's own per-minute bucket (`"per-key"`)
   and, on a call, the account's calls placed through the API today (`"calls-today"`, IST
   day). A refusal is `429` with `Retry-After`.
+- **`Idempotency-Key` is required** to place a call and to send a lead: one fresh value per
+  attempt, such as a UUID, and the same key again is the same request. A key is at most 255
+  characters; a longer one is refused (`400 idempotency_key_too_long`).
 - **Keys** are `cvk_live_…`, sent as `Authorization: Bearer`. They work only on
   `/api/v1/`, only from a server (a request carrying `Origin` or a browser's
   `Sec-Fetch-Site` is refused), and never with more than their maker's own permissions.

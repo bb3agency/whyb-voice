@@ -10,7 +10,7 @@ no provider (D-679).
 
 `GET /v1/billing/credit-usage` — what entered and left the wallet this IST month and over
 the wallet's whole life, in the drawdown buckets the statements already use
-(`wallet.DRAWDOWN_BUCKETS_SQL`, `wallet.CREDIT_ADDED_SQL`).
+(`wallet.DRAWDOWN_BUCKETS_SQL`, `wallet.CREDIT_ADDED_SQL`, `wallet.REFUNDED_SQL`).
 
 Both `billing:read`: spend is an owner's business (SEC-COMP §5), the same as `/v1/usage`.
 """
@@ -37,7 +37,7 @@ from apps.api.billing.service import (
     to_paise,
     voice_tier_usage,
 )
-from apps.api.billing.wallet import CREDIT_ADDED_SQL, DRAWDOWN_BUCKETS_SQL
+from apps.api.billing.wallet import CREDIT_ADDED_SQL, DRAWDOWN_BUCKETS_SQL, REFUNDED_SQL
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
@@ -201,6 +201,9 @@ class CreditUsagePeriodOut(Strict):
     adjustments_inr: Decimal
     #: Credit that lapsed unused ("Credit expired"); not part of `spent_inr`.
     expired_inr: Decimal
+    #: Money returned, or set aside to be returned, to the client's own card or bank; not part
+    #: of `spent_inr`. Below zero in a period that only gives a set-aside back.
+    refunded_inr: Decimal
 
 
 class CreditUsageOut(Strict):
@@ -211,7 +214,7 @@ class CreditUsageOut(Strict):
 
 
 _CREDIT_USAGE_SQL: Final = (
-    f"SELECT {CREDIT_ADDED_SQL}, {DRAWDOWN_BUCKETS_SQL} FROM credit_ledger "
+    f"SELECT {CREDIT_ADDED_SQL}, {DRAWDOWN_BUCKETS_SQL}, {REFUNDED_SQL} FROM credit_ledger "
     "WHERE tenant_id = :tid AND (CAST(:start AS timestamptz) IS NULL OR occurred_at >= :start) "
     "AND (CAST(:end AS timestamptz) IS NULL OR occurred_at < :end)"
 )
@@ -231,7 +234,7 @@ async def _period(
             {"tid": tenant_id, "start": start, "end": end, "ai_kind": OVERAGE_META_KIND},
         )
     ).one()
-    added, calls, ai, adjustments, rental, expired = (Decimal(str(v)) for v in row)
+    added, calls, ai, adjustments, rental, expired, refunded = (Decimal(str(v)) for v in row)
     # The parts are allocated against the rounded total, so the lines printed under
     # "spent" add up to it: call debits carry sub-paisa digits.
     spent = to_paise(calls + ai + adjustments + rental)
@@ -245,6 +248,7 @@ async def _period(
         number_rental_inr=rental_p,
         adjustments_inr=adjustments_p,
         expired_inr=to_paise(expired),
+        refunded_inr=to_paise(refunded),
     )
 
 

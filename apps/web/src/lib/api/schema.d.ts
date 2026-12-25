@@ -593,7 +593,7 @@ export interface paths {
         put?: never;
         /**
          * Lead push from IndiaMART, a property portal or LeadSquared (D-942)
-         * @description For senders that post to a URL and cannot add a header. The secret travels in the `token` query parameter of the address shown once when the source is created; the `X-Ingest-Secret` header is accepted too. Every verified push is answered 200, including the leads we could not use, which appear in the delivery log with the reason.
+         * @description For senders that post to a URL and cannot add a header. The secret travels in the `token` query parameter of the address shown once when the source is created; the `X-Ingest-Secret` header is accepted too. A verified push is answered 200, including the leads we could not use, which appear in the delivery log with the reason. A push with more than 50 new leads is answered 503 `lead_push_too_many` once that many are saved: sending the same push again takes the rest.
          */
         post: operations["ingest_push_hooks_v1_ingest_push__webhook_id__post"];
         delete?: never;
@@ -2114,7 +2114,7 @@ export interface paths {
          *
          *     Send `null` to put the account back on the platform's model. A model this platform does not run is refused with `llm_model_not_available`; one it supports but cannot serve yet with `llm_model_not_deployed`. Recorded in the audit ledger against the client's account, because it changes what their calls cost and how their agents answer.
          *
-         *     Every LIVE agent that has not chosen a model of its own is re-published to the voice platform in the same transaction, so the change reaches the phone line and not only this record. If that push fails, nothing is saved. Agents that have chosen a model of their own are untouched — this sets what the others follow.
+         *     The choice is saved at once. Every LIVE agent that has not chosen a model of its own is then re-published to the voice platform in the background, within moments, and tried again by itself when that is refused. Agents that have chosen a model of their own are untouched: this sets what the others follow.
          */
         put: operations["admin_set_llm_default_v1_admin_organizations__org_id__llm_defaults_put"];
         post?: never;
@@ -2462,7 +2462,7 @@ export interface paths {
          * Set the per-agent max call length — the cost-runaway guard (§2b:107)
          * @description The operator's door onto the same write, for onboarding and for support acting as themselves. A client sets their own agent's cap on `PATCH /v1/agents/{agent_id}/call-cap`.
          *
-         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If that push fails nothing is saved. It binds the NEXT call — a call already in progress runs to its own cap.
+         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If the agent's own publish is refused, nothing is saved. An inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then. It binds the NEXT call: a call already in progress runs to its own cap.
          *
          *     `null` restores the platform default; it never means unlimited. Out-of-range values are refused with `call_cap_out_of_range`.
          */
@@ -2563,7 +2563,10 @@ export interface paths {
         /** Prompt version history, newest first — `active` is the pointer, not a flag */
         get: operations["prompt_history_v1_admin_tenants__tenant_id__agents__agent_id__prompt_get"];
         put?: never;
-        /** Write a new immutable prompt version; a LIVE agent is re-published */
+        /**
+         * Write a new prompt version; on a live agent it waits for Apply
+         * @description On a live agent the version is staged: callers keep hearing the applied one until `POST /v1/admin/tenants/{tenant_id}/agents/{agent_id}/apply`. Any other agent takes it at once, and one the voice platform already holds is re-published with it.
+         */
         post: operations["write_prompt_v1_admin_tenants__tenant_id__agents__agent_id__prompt_post"];
         delete?: never;
         options?: never;
@@ -2923,8 +2926,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a client's draft that never made a call, with a reason; the client is told
-         * @description Deletes only a draft that never dialled; anything else is refused with `campaign_has_history` (archive it instead). Needs `X-Confirm-Action: delete_campaign:<campaign_id>` and a recent second factor.
+         * Delete a client's campaign, with a reason; the client is told
+         * @description Deletes a draft that never dialled. While deleting started campaigns is switched on for this server, it also deletes an archived campaign that has finished or was stopped; its calls, recordings and charges are kept. Refused with `campaign_has_history` for any other campaign, `campaign_not_archived` for a finished one not archived yet, and `campaign_has_scrub_record` for one with a do-not-disturb check on record. Needs `X-Confirm-Action: delete_campaign:<campaign_id>` and a recent second factor.
          */
         delete: operations["admin_delete_v1_admin_tenants__tenant_id__campaigns__campaign_id__delete"];
         options?: never;
@@ -3838,7 +3841,7 @@ export interface paths {
         get?: never;
         /**
          * Name one client's core lead details in its own words
-         * @description Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name.
+         * @description Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name. Refused (409) when the names changed since `expected_digest` was read.
          */
         put: operations["admin_put_core_labels_v1_admin_tenants__tenant_id__lead_fields_core_labels_put"];
         post?: never;
@@ -4554,7 +4557,7 @@ export interface paths {
         head?: never;
         /**
          * Rename an agent, change its calling direction or language, or pick its model
-         * @description Applies immediately. A live agent is re-published to the voice platform in the same transaction — including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up — and if that push fails nothing is saved.
+         * @description Applies immediately. A live agent is re-published to the voice platform in the same transaction — including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up. If the agent's own publish is refused, nothing is saved; an inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then.
          *
          *     `reply_languages` sets the languages the agent replies in, in order, at most four; the first becomes its main language and the one it falls back to when it cannot tell which language a caller is speaking.
          *
@@ -4758,7 +4761,7 @@ export interface paths {
          * How long one of your calls may run before it is ended (D-586)
          * @description The cost-runaway guard on one of your own agents — the screen's "Longest one call may run". `worst_case_call_cost_inr` on the response is what one call that runs the whole cap costs YOU, struck at the dearest minute this account can be charged.
          *
-         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If that push fails nothing is saved. It binds the NEXT call — a call already in progress runs to its own cap.
+         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If the agent's own publish is refused, nothing is saved. An inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then. It binds the NEXT call: a call already in progress runs to its own cap.
          *
          *     `null` restores the platform default; it never means unlimited. Out-of-range values are refused with `call_cap_out_of_range`.
          */
@@ -4996,7 +4999,7 @@ export interface paths {
          *
          *     Switching on also gives the agent the "Give callers time" silence settings and longest call wherever they are still the default (`give_callers_time_settings` names them).
          *
-         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction, and if that push fails nothing is saved.
+         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction. If the agent's own publish is refused, nothing is saved. An inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then.
          */
         patch: operations["set_caller_screen_route_v1_agents__agent_id__caller_screen_patch"];
         trace?: never;
@@ -5288,7 +5291,7 @@ export interface paths {
         get?: never;
         /**
          * Replace an opening line in the script callers hear, and put it live
-         * @description For changing the opening line in place (D-846), and for setting the line an agent that answers and places calls opens the calls it places with (`when: calls`, D-920). The rest of the script is kept. Refused while other script changes are waiting to go live.
+         * @description For changing the opening line in place (D-846), and for setting the line an agent that answers and places calls opens the calls it places with (`when: calls`, D-920). The rest of the script is kept. Refused while other script changes are waiting to go live, and (409) when the line changed since `expected_version`.
          */
         put: operations["replace_opening_line_v1_agents__agent_id__script_opening_line_put"];
         post?: never;
@@ -13857,7 +13860,7 @@ export interface paths {
         get?: never;
         /**
          * Name the details every lead carries in this business's own words
-         * @description Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name.
+         * @description Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name. Refused (409) when the names changed since `expected_digest` was read.
          */
         put: operations["put_core_labels_v1_lead_fields_core_labels_put"];
         post?: never;
@@ -18051,7 +18054,7 @@ export interface paths {
          *
          *     Send `null` to go back to following WHYB Voice's default. A tier that is not switched on yet is refused with `llm_tier_not_available`. Choosing the tier the account is already on changes nothing. Where `tier_choosable` is false (a voice platform that runs its own models, whose model is included in the per-minute price) any tier is refused with `llm_tier_not_chosen_here`; `null` is still accepted.
          *
-         *     Every LIVE agent that has not chosen a model of its own is re-published to the voice platform in the same transaction, so the change reaches the phone line and not only this record. If that push fails, nothing is saved. Agents that have chosen a model of their own are untouched — this sets what the others follow.
+         *     The choice is saved at once. Every LIVE agent that has not chosen a model of its own is then re-published to the voice platform in the background, within moments, and tried again by itself when that is refused. Agents that have chosen a model of their own are untouched: this sets what the others follow.
          */
         put: operations["set_organization_llm_default_v1_organization_llm_defaults_put"];
         post?: never;
@@ -20008,6 +20011,8 @@ export interface components {
             agent_id: string;
             /** Changed */
             changed: boolean;
+            /** Engine Synced */
+            engine_synced: boolean;
             /** Numbers Released */
             numbers_released: number;
             /**
@@ -20015,6 +20020,8 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "live" | "paused" | "archived";
+            /** Voice Replaced */
+            voice_replaced: boolean;
         };
         /**
          * AgentLlmModelOut
@@ -20633,6 +20640,125 @@ export interface components {
             purpose?: ("sales" | "support") | null;
             /** Reply Languages */
             reply_languages?: ("te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN")[] | null;
+        };
+        /**
+         * AgentUpdatedOut
+         * @description The agent as it stands after an edit, and whether its calls have all taken it.
+         */
+        AgentUpdatedOut: {
+            /** Ai Disclosure Enabled */
+            ai_disclosure_enabled: boolean;
+            /** Ai Disclosure Line */
+            ai_disclosure_line: string;
+            /** Archived At */
+            archived_at: string | null;
+            /**
+             * Caller Has Screen
+             * @default false
+             */
+            caller_has_screen: boolean;
+            /**
+             * Caller Memory Available
+             * @default true
+             */
+            caller_memory_available: boolean;
+            /** Caller Memory Enabled */
+            caller_memory_enabled: boolean;
+            /** Caller Memory Notice Line */
+            caller_memory_notice_line: string;
+            /**
+             * Caller Memory Paused
+             * @default false
+             */
+            caller_memory_paused: boolean;
+            /** Caller Memory Statement */
+            caller_memory_statement?: string | null;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "inbound" | "outbound" | "both";
+            /** Disclosure Line */
+            disclosure_line: string;
+            /** Engine */
+            engine: string | null;
+            /** Engine Model Id */
+            engine_model_id?: string | null;
+            /** Engine Synced */
+            engine_synced: boolean;
+            /** Engine Voice Id */
+            engine_voice_id?: string | null;
+            /**
+             * Extraction Fields
+             * @default []
+             */
+            extraction_fields: components["schemas"]["ExtractionField"][];
+            /**
+             * First Words
+             * @default
+             */
+            first_words: string;
+            /** First Words When Calling */
+            first_words_when_calling?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inbound Number Count */
+            inbound_number_count: number;
+            /**
+             * Language Primary
+             * @enum {string}
+             */
+            language_primary: "te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN";
+            /** Llm Surcharged */
+            llm_surcharged: boolean;
+            /** Llm Tier */
+            llm_tier: ("standard" | "plus" | "pro") | null;
+            /**
+             * Llm Tier Effective
+             * @enum {string}
+             */
+            llm_tier_effective: "standard" | "plus" | "pro";
+            /** Llm Tier Label */
+            llm_tier_label: string;
+            /**
+             * Llm Tier Source
+             * @enum {string}
+             */
+            llm_tier_source: "agent" | "organization" | "platform";
+            /** Name */
+            name: string;
+            /** Opening Line */
+            opening_line: string;
+            /** Published */
+            published: boolean;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "sales" | "support";
+            /** Recording Notice Enabled */
+            recording_notice_enabled: boolean;
+            /** Recording Notice Line */
+            recording_notice_line: string;
+            /** Reply Languages */
+            reply_languages: ("te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN")[];
+            /**
+             * Script Opening Line
+             * @default
+             */
+            script_opening_line: string;
+            /** Script Outbound Opening Line */
+            script_outbound_opening_line?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "live" | "paused" | "archived";
+            /** Truthful Answer Rule */
+            truthful_answer_rule: string;
         };
         /**
          * AgentVoiceOut
@@ -25872,6 +25998,8 @@ export interface components {
             last_write: components["schemas"]["LastWriteOut"] | null;
             /** Overview */
             overview: string;
+            /** Overview Digest */
+            overview_digest: string;
             /** Overview Max */
             overview_max: number;
             /** Owner Edited */
@@ -25879,6 +26007,8 @@ export interface components {
             proposal: components["schemas"]["TrainingProposalOut"] | null;
             /** Said Names */
             said_names: components["schemas"]["SaidNameIO"][];
+            /** Said Names Digest */
+            said_names_digest: string;
             /** Said Names Max */
             said_names_max: number;
             /** Training */
@@ -27466,6 +27596,8 @@ export interface components {
          *     detail shows the platform's name.
          */
         CoreLabelsIn: {
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Labels */
             labels: {
                 [key: string]: string;
@@ -28063,6 +28195,8 @@ export interface components {
              * @enum {string}
              */
             period: "this_month" | "all_time";
+            /** Refunded Inr */
+            refunded_inr: string;
             /** Spent Inr */
             spent_inr: string;
         };
@@ -31685,6 +31819,8 @@ export interface components {
         HandoffIn: {
             /** Enabled */
             enabled: boolean;
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Members */
             members?: components["schemas"]["HandoffMemberIn"][];
             /** Trigger */
@@ -31747,6 +31883,8 @@ export interface components {
              * Format: uuid
              */
             agent_id: string;
+            /** Digest */
+            digest: string;
             /** Effective Trigger */
             effective_trigger: string;
             /** Enabled */
@@ -34320,6 +34458,8 @@ export interface components {
             };
             /** Core Fields */
             core_fields: components["schemas"]["ExtractionField"][];
+            /** Core Labels Digest */
+            core_labels_digest: string;
             draft: components["schemas"]["LeadFieldsDraftOut"] | null;
             /** Has Standard Set */
             has_standard_set: boolean;
@@ -36002,6 +36142,8 @@ export interface components {
         };
         /** MemberRemovedOut */
         MemberRemovedOut: {
+            /** Alerts Stopped */
+            alerts_stopped: number;
             /** Leads Still Assigned */
             leads_still_assigned: number;
             /** Previous Role */
@@ -36917,6 +37059,8 @@ export interface components {
         };
         /** OpeningLineIn */
         OpeningLineIn: {
+            /** Expected Version */
+            expected_version?: number | null;
             /** Opening Line */
             opening_line: string;
             /**
@@ -36928,6 +37072,8 @@ export interface components {
         };
         /** OpeningLineOut */
         OpeningLineOut: {
+            /** Engine Synced */
+            engine_synced: boolean;
             /** Opening Line */
             opening_line: string;
             /** Version */
@@ -37367,6 +37513,8 @@ export interface components {
         };
         /** OverviewIn */
         OverviewIn: {
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Overview */
             overview: string;
         };
@@ -42235,6 +42383,8 @@ export interface components {
         };
         /** SaidNamesIn */
         SaidNamesIn: {
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Names */
             names: components["schemas"]["SaidNameIO"][];
         };
@@ -44514,6 +44664,8 @@ export interface components {
             /** Headline */
             headline?: string | null;
             insights: components["schemas"]["CallInsightsOut"] | null;
+            /** Moments */
+            moments: components["schemas"]["SubjectExportMomentOut"][];
             /** Next Step */
             next_step?: string | null;
             /** Outcome Tag */
@@ -44619,6 +44771,8 @@ export interface components {
             handoffs: number;
             /** Leads */
             leads: number;
+            /** Notes */
+            notes: number;
             /** Recordings Available */
             recordings_available: number;
             /** Remembered Facts */
@@ -44751,6 +44905,33 @@ export interface components {
             updated_at: string | null;
         };
         /**
+         * SubjectExportMomentOut
+         * @description One point marked in a call's recording (`call_extractions.moments`).
+         */
+        SubjectExportMomentOut: {
+            /** At Ms */
+            at_ms: number | null;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * SubjectExportNoteOut
+         * @description A note one of the business's people typed about the subject (`lead_notes`). `body` has
+         *     any other phone number masked; who wrote it is not said.
+         */
+        SubjectExportNoteOut: {
+            /** Body */
+            body: string;
+            /** Call Id */
+            call_id: string | null;
+            /** Edited At */
+            edited_at: string | null;
+            /** Written At */
+            written_at: string | null;
+        };
+        /**
          * SubjectExportOut
          * @description The whole disclosure, and therefore the whole output whitelist
          *     (BACKEND-PATTERNS §1).
@@ -44776,6 +44957,8 @@ export interface components {
             lead: components["schemas"]["SubjectExportLeadOut"] | null;
             /** Leads */
             leads: components["schemas"]["SubjectExportLeadOut"][];
+            /** Notes */
+            notes: components["schemas"]["SubjectExportNoteOut"][];
             /** Phone E164 */
             phone_e164: string;
             /** Remembered */
@@ -45352,6 +45535,8 @@ export interface components {
          *     nobody regenerated.
          */
         TeamMemberRemovedOut: {
+            /** Alerts Stopped */
+            alerts_stopped: number;
             /** Leads Still Assigned */
             leads_still_assigned: number;
             /** Previous Role */
@@ -47341,6 +47526,8 @@ export interface components {
              * Format: uuid
              */
             trial_id: string;
+            /** Unpriced Rows */
+            unpriced_rows: number;
         };
         /** TryChatIn */
         TryChatIn: {
@@ -48850,7 +49037,7 @@ export interface components {
         };
         /**
          * VoiceUsageOut
-         * @description The non-deleted agents in every account set to one voice, by how they use it (D-880).
+         * @description The agents in every account set to one voice, by how they use it (D-880).
          */
         VoiceUsageOut: {
             /** Live */
@@ -50019,6 +50206,8 @@ export interface components {
             agent_id: string;
             /** Engine Agent Ref */
             engine_agent_ref: string | null;
+            /** Engine Synced */
+            engine_synced: boolean;
             /** Status */
             status: string;
         };
@@ -50262,7 +50451,10 @@ export interface operations {
     place_call_api_v1_calls_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required, or the request is refused with 400. One fresh value per attempt, such as a UUID, of at most 255 characters (longer is refused with 400 `idempotency_key_too_long`). The same key twice is the same request. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -50882,7 +51074,10 @@ export interface operations {
     create_lead_api_v1_leads_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required, or the request is refused with 400. One fresh value per attempt, such as a UUID, of at most 255 characters (longer is refused with 400 `idempotency_key_too_long`). The same key twice is the same request. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -58757,7 +58952,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentOut"];
+                    "application/json": components["schemas"]["AgentUpdatedOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -64212,6 +64407,8 @@ export interface operations {
                 inbound_line_id?: string | null;
                 follow_up?: ("done" | "not_done") | null;
                 callback_open?: boolean | null;
+                /** @description True: only the one-off calls a person placed (Make a call) */
+                placed_by_person?: boolean;
             };
             header?: {
                 "X-Confirm-Action"?: string | null;

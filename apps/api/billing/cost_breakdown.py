@@ -39,7 +39,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.ai_quota import AiUsage, read_ai_usage_between
 from apps.api.billing.models import AI_ASSIST_UNIT_TYPES, PLATFORM_ABSORBED_UNIT_TYPES
 from apps.api.billing.plans import ist_month_window
-from apps.api.billing.service import _NOT_AI_UNITS, _ROW_COST_SQL, allocate_paise, to_paise
+from apps.api.billing.service import (
+    _NOT_AI_UNITS,
+    _ROW_COST_SQL,
+    UNPRICED_ROW_SQL,
+    allocate_paise,
+    to_paise,
+)
 
 #: The absorbed units that are not dashboard AI: the console's speech-to-text, the calls we
 #: place to check a client's forwarding and the WhatsApp messages we send for them (D-746).
@@ -125,6 +131,24 @@ async def read_cost_breakdown(
         ai=ai,
         absorbed_other_inr=Decimal(str(row[3] or 0)),
     )
+
+
+#: Every unit, the AI's included: `CostBreakdown.total_inr` sums them all.
+_UNPRICED_SQL = (
+    "SELECT count(*) FROM usage_events WHERE tenant_id = :tid "
+    f"AND occurred_at >= :start AND occurred_at < :end AND {UNPRICED_ROW_SQL}"
+)
+
+
+async def unpriced_rows_between(
+    session: AsyncSession, *, tenant_id: UUID, start: datetime, end: datetime
+) -> int:
+    """How many rows of the window `read_cost_breakdown` counts at ₹0 because nobody recorded
+    a rate for them: above zero, its total is a floor."""
+    found = await session.execute(
+        text(_UNPRICED_SQL), {"tid": tenant_id, "start": start, "end": end}
+    )
+    return int(found.scalar_one())
 
 
 async def read_month_cost_breakdown(

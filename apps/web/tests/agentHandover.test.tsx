@@ -2,9 +2,10 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import AgentDetailPage from "@/app/c/[slug]/agents/[agentId]/page";
+import { move, ontoLatest, toDraft } from "@/app/c/[slug]/agents/panels/handoverDraft";
 import type { Agent, HandoffOut } from "@/lib/api/agents";
 
-import { renderClientPage } from "./harness";
+import { problem, renderClientPage } from "./harness";
 import {
   AGENT_SPEND_PATH,
   LANES,
@@ -244,6 +245,7 @@ function handoff(over: Partial<HandoffOut> = {}): HandoffOut {
       }),
     ],
     recent: [],
+    digest: "h1",
     on_duty_member_id: "m1",
     unavailable_reason: null,
     remediation: null,
@@ -435,6 +437,69 @@ describe("recent handovers and saving the list", () => {
       // ONE REQUEST CARRYING THE WHOLE ORDER — never a PATCH per row.
       expect(body.members.map((row) => row.contact_id)).toEqual(["c2", "c1"]);
     });
+  });
+
+  it("says somebody else changed the list, then saves what was changed onto the latest", async () => {
+    // Elsewhere: Priya taken off, Sunil added. Here: Ravi switched off.
+    const theirs = handoff({
+      digest: "h2",
+      members: [member(), member({ id: "m3", contact_id: "c3", position: 1, label: "Sunil", on_duty: false })],
+    });
+    let elsewhere = false;
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        [HANDOFF_PATH]: () => (elsewhere ? theirs : handoff()),
+        [`PUT ${HANDOFF_PATH}`]: () => {
+          if (elsewhere) return theirs;
+          elsewhere = true;
+          return problem(409, {
+            type: "https://whybvoice.com/problems/handoff_changed_elsewhere",
+            title: "Conflict",
+            status: 409,
+            kind: "conflict",
+            detail: "Someone else changed who takes these calls while you were editing.",
+          });
+        },
+      }),
+    );
+    await panelHeading();
+    const add = screen.getAllByRole("button", { name: /^Add a note about / })[0];
+    await waitFor(() => expect(add.matches(":disabled")).toBe(false));
+    fireEvent.click(add);
+    fireEvent.change(screen.getByRole("textbox", { name: "Note for this agent (optional)" }), { target: { value: "Mornings" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
+    expect(await screen.findByText(/Someone else changed who takes/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Load the latest" }));
+    await waitFor(() => expect(screen.queryByText(/Someone else changed who takes/)).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
+    await waitFor(() => {
+      const puts = calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}"));
+      expect(puts.map((put) => put.expected_digest)).toEqual(["h1", "h2"]);
+      expect(puts[1].members.map((m: { contact_id: string; note: string | null }) => [m.contact_id, m.note])).toEqual([
+        ["c1", "Mornings"],
+        ["c3", null],
+      ]);
+    });
+  });
+
+  it("puts each side's change onto one list, whichever of them moved, added or took off", () => {
+    const saved = (ids: string[], over: Partial<HandoffOut["members"][number]> = {}) => ({
+      enabled: true,
+      members: ids.map((id, position) => member({ id: `m-${id}`, contact_id: id, position, ...over })),
+    });
+    const base = saved(["a", "b", "c"]);
+    const rows = toDraft(base.members);
+    const ids = (edit: { rows: { contact_id: string }[] }) => edit.rows.map((row) => row.contact_id);
+    // Nothing moved here: their order and their switch stand.
+    const theirs = { ...saved(["c", "a", "d"]), enabled: false };
+    expect(ontoLatest(base, { enabled: true, rows }, theirs)).toMatchObject({ enabled: false });
+    expect(ids(ontoLatest(base, { enabled: true, rows }, theirs))).toEqual(["c", "a", "d"]);
+    // Moved here: this order stands, and what they added goes behind it.
+    expect(ids(ontoLatest(base, { enabled: true, rows: move(rows, 2, 0) }, saved(["a", "b", "c", "d"])))).toEqual(["c", "a", "b", "d"]);
+    // Taken off here, changed there: back on the list, as they left it.
+    const off = ontoLatest(base, { enabled: true, rows: rows.slice(1) }, saved(["a", "b", "c"], { active: false }));
+    expect(off.rows.find((row) => row.contact_id === "a")?.active).toBe(false);
   });
 
   it("keeps the hours a person already has when the list is saved", async () => {

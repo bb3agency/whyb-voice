@@ -88,6 +88,13 @@ async def test_credit_usage_this_month_and_all_time_is_the_accounts_own() -> Non
             reason="adjustment",
             ref="test-adjust",
         )
+        await record_entry(
+            session,
+            tenant_id=tenant_id,
+            delta=Decimal("-250.00"),
+            reason="refund",
+            ref="test-refund",
+        )
 
     async with _client() as http:
         mine = await http.get(
@@ -109,6 +116,10 @@ async def test_credit_usage_this_month_and_all_time_is_the_accounts_own() -> Non
         assert body[period]["added_inr"] == "1000.00"
         assert body[period]["spent_inr"] == "100.00"
         assert body[period]["adjustments_inr"] == "100.00"
+        # Money back to the client's bank is not spending, and the balance is not explained
+        # without it.
+        assert body[period]["refunded_inr"] == "250.00"
+        assert body[period]["expired_inr"] == "0.00"
     assert theirs.json()["all_time"]["added_inr"] == "0.00"
     assert staff.status_code == 403
     assert other_id != tenant_id

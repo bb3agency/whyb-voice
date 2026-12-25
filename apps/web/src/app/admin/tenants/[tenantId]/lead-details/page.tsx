@@ -62,6 +62,11 @@ export default function TenantLeadDetailsPage({
   // Inline: `LeadDetailsView` draws each write's refusal beside its own button.
   useActionFeedback(draft, { errorDisplay: "inline-only" });
   const replaceFeedback = useActionFeedback(replace, { errorDisplay: "inline" });
+  const reload = async () => {
+    const read = await fields.refetch({ throwOnError: true });
+    if (!read.data) throw new Error("No answer yet.");
+    return read.data;
+  };
   const jobs = fields.data?.jobs;
   // The type's own example rows: an operator has no client copy to read.
   const examples = useMemo(
@@ -147,7 +152,7 @@ export default function TenantLeadDetailsPage({
             audience="operator"
             canWrite={write.allowed}
             writeReason={write.reason}
-            writes={{ draft, replace, nameCore }}
+            writes={{ draft, replace, nameCore, reload }}
             source={source}
             links={null}
             // The operator-only tool stands beside the lists, under "Always captured" on a phone.

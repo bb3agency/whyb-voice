@@ -279,6 +279,24 @@ describe("the Approvals inbox", () => {
     );
   });
 
+  it("draws a change of several lines as a list, not one run-on paragraph", async () => {
+    await renderClientPage(
+      <WithSession>{(session) => <ApprovalsInbox session={session} />}</WithSession>,
+      {
+        ...workspaceRoutes(),
+        [`/v1/copilot/approvals/${PENDING_APPROVAL.id}/preview`]: {
+          ...PREVIEW,
+          current: "Wait a day",
+          proposed: "Wait an hour\nCall again",
+        },
+      },
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /do-not-call list so no campaign/ }));
+    expect((await screen.findByText("Call again")).tagName).toBe("LI");
+    expect(screen.getByText("Wait an hour").tagName).toBe("LI");
+    expect(screen.getByText("Wait a day").tagName).toBe("DD");
+  });
+
   it("waits for one answer before it takes the other, on a plan", async () => {
     const planned = { ...PENDING_APPROVAL, plan_id: PLAN_ID, summary: "Set 140 leads to contacted" };
     await renderClientPage(

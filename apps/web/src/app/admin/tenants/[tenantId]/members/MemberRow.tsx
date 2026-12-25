@@ -256,6 +256,7 @@ export function MemberRow({
                   {remove.data.leads_still_assigned === 0
                     ? "They had no leads."
                     : `${formatCountOf(remove.data.leads_still_assigned, "lead")} ${remove.data.leads_still_assigned === 1 ? "is" : "are"} still assigned to them.`}
+                  {remove.data.alerts_stopped > 0 && " Alerts about callers no longer go to them."}
                 </p>
               </NoticeBox>
               {remove.data.leads_still_assigned > 0 && slug !== undefined && (

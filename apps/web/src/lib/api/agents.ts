@@ -258,6 +258,8 @@ export type AgentUpdateIn = components["schemas"]["AgentUpdateIn"];
  * console's type silently became `apps__api__admin__routes__LifecycleOut` and broke from a
  * change in a module it does not import. Both aliases here read the plain names again.
  */
+/** The agent after an edit, and whether every line and campaign has taken it. */
+export type AgentUpdated = components["schemas"]["AgentUpdatedOut"];
 export type LifecycleResult = components["schemas"]["AgentLifecycleOut"];
 export type AgentStats = components["schemas"]["AgentStatsOut"];
 
@@ -370,11 +372,11 @@ export function useCreateAgent(session: Session): UseMutationResult<Agent, Error
 export function useUpdateAgent(
   session: Session,
   agentId: string,
-): UseMutationResult<Agent, Error, AgentUpdateIn> {
+): UseMutationResult<AgentUpdated, Error, AgentUpdateIn> {
   const refresh = useAgentRefresh(session, agentId);
   return useMutation({
     mutationFn: (patch: AgentUpdateIn) =>
-      apiRequest<Agent>(session, `/v1/agents/${agentId}`, { method: "PATCH", body: patch }),
+      apiRequest<AgentUpdated>(session, `/v1/agents/${agentId}`, { method: "PATCH", body: patch }),
     onSuccess: refresh,
   });
 }

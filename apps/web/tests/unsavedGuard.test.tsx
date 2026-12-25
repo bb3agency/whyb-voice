@@ -124,6 +124,7 @@ const HANDOFF: HandoffOut = {
   enabled: true,
   trigger: null,
   effective_trigger: "Hand the call to a person when the caller asks.",
+  digest: "h1",
   spoken_line: "Putting you through now.",
   members: [
     {

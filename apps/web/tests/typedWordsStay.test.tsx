@@ -289,6 +289,13 @@ describe("a list of names saved in two tabs", () => {
     const began = [name("Ongole", "On-go-lu")];
     expect(withOtherChanges([name("Ongole", "Vongo-lu")], began, [])).toEqual([name("Ongole", "Vongo-lu")]);
   });
+
+  it("takes the other tab's correction of a name nobody touched here", () => {
+    const began = [name("Ongole", "On-go-lu")];
+    const now = [name("Ongole", "Vongo-lu")];
+    expect(withOtherChanges(began, began, now)).toEqual(now);
+    expect(withOtherChanges([name("Ongole", "Ongol")], began, now)).toEqual([name("Ongole", "Ongol")]);
+  });
 });
 
 describe("About the business, written in two tabs", () => {

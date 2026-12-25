@@ -54,6 +54,7 @@ import { plainWords } from "@/lib/plainWords";
 import { LiveBadge, VoiceTierBadge } from "./AgentBadge";
 import { TRY_PANEL_ANCHOR } from "./[agentId]/sections/agentSections";
 import { DeleteAgentDialog } from "./AgentDialogs";
+import { broughtBack } from "./AgentLifecycle";
 import { Facts } from "./facts";
 import { ReadinessScore } from "./AgentReadiness";
 
@@ -136,7 +137,7 @@ export function Roster({
   const back = useAgentLifecycle(session, target?.id ?? "");
   const backFeedback = useActionFeedback(back, {
     errorTitle: `${target?.name ?? "The agent"} was not brought back`,
-    successToast: `${target?.name ?? "The agent"} is back, switched off`,
+    successToast: (result) => broughtBack(`${target?.name ?? "The agent"} is back, switched off`, result),
   });
   const askToDelete = (agent: Agent) => {
     move.reset();

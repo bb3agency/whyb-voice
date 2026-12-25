@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from apps.api.api_keys import tokens
+from apps.api.core.ratelimit import PROFILES
 from apps.api.db.session import tenant_session, untenanted_session
 from sqlalchemy import text
 from tests.conftest import add_receptionist_for_tests
@@ -459,3 +460,17 @@ async def test_another_account_sees_none_of_these_keys_or_requests() -> None:
         bare = (await session.execute(text("SELECT count(*) FROM api_keys"))).scalar_one()
     assert own_keys == 1 and own_logs >= 1
     assert keys == 0 and logs == 0 and bare == 0
+
+
+async def test_a_key_is_offered_no_more_a_minute_than_it_can_have() -> None:
+    """A higher number was accepted, kept and changed nothing."""
+    _tenant_id, _agent, slug, headers = await _dialable_tenant()
+    most = PROFILES["public_api"].per_client
+    await make_key(headers, slug, rate_per_minute=most)
+    async with _client() as http:
+        refused = await http.post(
+            "/v1/api-keys",
+            json={"name": "k", "scopes": READ, "rate_per_minute": most + 1},
+            headers={**headers, "X-Confirm-Action": f"create_api_key:{slug}"},
+        )
+    assert refused.status_code == 422, refused.text

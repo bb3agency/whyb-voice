@@ -282,6 +282,7 @@ export function AgentPromptScreen({ tenantId, agentId }: { tenantId: string; age
                   tenantId={tenantId}
                   agentId={agentId}
                   slug={slug}
+                  agentTakesCalls={pending.data?.agent_status === "live"}
                   write={write}
                 />
               );

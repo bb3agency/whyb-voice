@@ -56,6 +56,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
+from apps.api.core.edit_digest import digest_of
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
@@ -131,6 +132,8 @@ class LeadFieldsOut(_Out):
     core_fields: list[ExtractionField]
     #: The platform's name for each core detail, by key: what a cleared name goes back to.
     core_default_labels: dict[str, str]
+    #: Sent back with a save of the names, so names changed meanwhile are refused.
+    core_labels_digest: str
     #: The core field that says what the caller wants.
     need_key: str
     #: The standard set for this business type; empty for a custom business.
@@ -201,11 +204,13 @@ async def _render(session: AsyncSession, *, tenant_id: UUID) -> LeadFieldsOut:
     starting = await service.starting_business_fields(
         session, tenant_id=tenant_id, vertical=vertical
     )
+    named = await service.core_labels(session, tenant_id=tenant_id)
     return LeadFieldsOut(
         business_type=vertical,
         business_type_label=service.business_type_label(vertical),
-        core_fields=core_fields(await service.core_labels(session, tenant_id=tenant_id)),
+        core_fields=core_fields(named),
         core_default_labels={f.key: f.label for f in CORE_LEAD_FIELDS},
+        core_labels_digest=digest_of(named),
         need_key=NEED_KEY,
         standard_fields=service.standard_fields(vertical) if standard else [],
         has_standard_set=standard,
@@ -381,6 +386,9 @@ class CoreLabelsIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     labels: dict[CoreKey, Annotated[str, Field(max_length=CORE_LABEL_MAX_CHARS)]]
+    #: The `core_labels_digest` the edit began from. Sent, a save over names changed since is
+    #: refused (409), because the body is every name at once.
+    expected_digest: str | None = Field(default=None, max_length=64)
 
 
 def _checked_labels(labels: dict[str, str]) -> dict[str, str]:
@@ -405,13 +413,15 @@ async def _save_labels(
         session,
         tenant_id=tenant_id,
         labels=dict(_checked_labels({str(k): v for k, v in payload.labels.items()})),
+        expected_digest=payload.expected_digest,
     )
 
 
 _CORE_LABELS_NOTE = (
     "Only the name shown on this client's screens, lists and exports changes; what each "
     "detail holds, and the instruction the call reader follows, stay the platform's. A blank "
-    "name shows the platform's again. Two details may not share a name."
+    "name shows the platform's again. Two details may not share a name. Refused (409) when the "
+    "names changed since `expected_digest` was read."
 )
 
 

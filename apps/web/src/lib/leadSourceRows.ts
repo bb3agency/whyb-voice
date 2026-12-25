@@ -56,6 +56,7 @@ const DELIVERY_PROBLEM: Record<string, string> = {
   ingest_no_phone: "No phone number came with this lead, so there was no one to call.",
   ingest_no_agent: "No agent is set to call leads from this source.",
   agent_not_published: "The agent for this source is not live yet.",
+  ingest_person_erased: "This person asked for their details to be deleted, so this was not saved.",
   push_not_a_lead: "This did not look like a lead, so nothing was saved.",
   meta_lead_retrieval_unavailable: "We could not read this lead yet. Finish Meta setup to fetch it.",
   meta_page_token_not_configured: "We could not read this lead yet. Finish Meta setup to fetch it.",

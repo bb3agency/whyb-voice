@@ -17,6 +17,7 @@ import type { DraftFrame } from "@/lib/copilot/liveEvents";
 import type { CopilotProposal } from "@/lib/copilot/types";
 
 import { PlanCard } from "./PlanCard";
+import { Steps, isLines } from "./stepLines";
 import { AI_CEILING_CODE } from "@/lib/copilot/useCopilotConversation";
 
 /**
@@ -468,39 +469,6 @@ const CONSEQUENTIAL: Record<string, boolean> = {
   follow_up_resume: true,
   follow_up_turn_off: true,
 };
-
-/** A value the server sent as one line per item (a Follow-up's step summaries). */
-function isLines(value: string): boolean {
-  return value.includes("\n");
-}
-
-/**
- * Multi-line values as lists rather than a run-on pair: a Follow-up draft's card says what
- * the steps are now and what they would become, one server-written line per step.
- */
-function Steps({ current, proposed }: { current: string | null; proposed: string }) {
-  return (
-    <div className="mt-2 space-y-1.5 text-meta">
-      {current !== null && <StepList label="Now" text={current} />}
-      <StepList label="After" text={proposed} />
-    </div>
-  );
-}
-
-function StepList({ label, text }: { label: string; text: string }) {
-  return (
-    <div>
-      <p className="text-ink-faint">{label}</p>
-      <ul className="mt-0.5 space-y-0.5">
-        {text.split("\n").map((line, index) => (
-          <li key={index} className="break-words font-semibold text-ink [overflow-wrap:anywhere]">
-            {line}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 /**
  * How long a Confirm stays inert after the card appears.

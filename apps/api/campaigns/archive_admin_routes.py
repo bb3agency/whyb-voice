@@ -2,9 +2,10 @@
 
 The same service as the client's buttons and Pip (`campaigns/archive`), so the rules are the
 same: archive anything (a running campaign is paused first), restore to paused or draft and
-never to running, delete only a draft that never dialled. What the operator adds is a reason,
-required, and a notice to the client in the app, by email and, where the owner opted in, on
-WhatsApp (`workers/campaign_archive_notice`), promised in the same transaction as the act.
+never to running, delete only what `archive.delete_campaign` allows. What the operator adds is
+a reason, required, and a notice to the client in the app, by email and, where the owner opted
+in, on WhatsApp (`workers/campaign_archive_notice`), promised in the same transaction as the
+act.
 
 Admin realm, `admin:tenants`, and step-up on the two that take something away from the client
 (archive and delete): the `X-Confirm-Action` value names the act and the campaign, so a
@@ -179,10 +180,14 @@ async def admin_restore(
     "/{campaign_id}",
     response_model=AdminArchiveOut,
     openapi_extra=permission_meta("admin:tenants"),
-    summary="Delete a client's draft that never made a call, with a reason; the client is told",
+    summary="Delete a client's campaign, with a reason; the client is told",
     description=(
-        "Deletes only a draft that never dialled; anything else is refused with "
-        "`campaign_has_history` (archive it instead). Needs "
+        "Deletes a draft that never dialled. While deleting started campaigns is switched on "
+        "for this server, it also deletes an archived campaign that has finished or was "
+        "stopped; its calls, recordings and charges are kept. Refused with "
+        "`campaign_has_history` for any other campaign, `campaign_not_archived` for a finished "
+        "one not archived yet, and `campaign_has_scrub_record` for one with a do-not-disturb "
+        "check on record. Needs "
         "`X-Confirm-Action: delete_campaign:<campaign_id>` and a recent second factor."
     ),
 )

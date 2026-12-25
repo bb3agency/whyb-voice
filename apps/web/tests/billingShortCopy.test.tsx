@@ -140,6 +140,7 @@ const FIGURES = {
   ai_assist_inr: "0.00",
   adjustments_inr: "0.00",
   expired_inr: "0.00",
+  refunded_inr: "0.00",
   spent_inr: "2809.00",
   added_inr: "2000.00",
 };

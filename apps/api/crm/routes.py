@@ -11,7 +11,6 @@ raw transcript, recording link, and "call this lead".
 
 from __future__ import annotations
 
-from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any
@@ -183,9 +182,8 @@ async def get_calls(
         inbound_line_id=inbound_line_id,
         follow_up=follow_up,
         callback_open=callback_open,
+        placed_by_person=placed_by_person,
     )
-    if placed_by_person:
-        filters = replace(filters, placed_by_person=True)
     return await service.list_calls(
         session,
         limit=limit,
@@ -211,6 +209,7 @@ def _call_filters(
     inbound_line_id: UUID | None = None,
     follow_up: FollowUpFilter | None = None,
     callback_open: bool | None = None,
+    placed_by_person: bool = False,
 ) -> lens.CallFilters:
     for instant in (since, until):
         if instant is not None and instant.tzinfo is None:
@@ -233,6 +232,7 @@ def _call_filters(
         inbound_line_id=inbound_line_id,
         follow_up=follow_up,
         callback_open=callback_open,
+        placed_by_person=placed_by_person,
     )
 
 
@@ -320,6 +320,9 @@ async def export_calls(
     inbound_line_id: UUID | None = None,
     follow_up: FollowUpFilter | None = None,
     callback_open: bool | None = None,
+    placed_by_person: bool = Query(
+        False, description="True: only the one-off calls a person placed (Make a call)"
+    ),
     x_confirm_action: ConfirmAction = None,
 ) -> Response:
     await _require_export_code(code, principal, request, x_confirm_action, "export_calls")
@@ -335,6 +338,7 @@ async def export_calls(
         inbound_line_id=inbound_line_id,
         follow_up=follow_up,
         callback_open=callback_open,
+        placed_by_person=placed_by_person,
     )
     export = await service.export_calls_csv(session, filters)
     await write_audit(
@@ -355,6 +359,7 @@ async def export_calls(
             "inbound_line_id": str(inbound_line_id) if inbound_line_id else None,
             "follow_up": follow_up,
             "callback_open": callback_open,
+            "placed_by_person": placed_by_person,
         },
     )
     return Response(

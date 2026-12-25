@@ -502,6 +502,7 @@ describe("the client detail screen", () => {
       erasure_filed_at: null,
       started_by: null,
       cost_to_us_inr: "1.08",
+      unpriced_rows: 0,
       cost_breakdown: breakdown,
       free_minutes: 1000,
       minutes_used: 0,

@@ -168,7 +168,8 @@ export function usePersonDesktopAlerts(
 // --- PHONE ALERTS (D-1054) ---------------------------------------------------------------
 //
 // Web Push from an installed web app: the service worker at `/sw.js` shows each alert the
-// server sends, even with every tab closed. The server half is `lib/api/pushAlerts.ts`.
+// server sends, even with every tab closed. The server half is `lib/api/pushAlerts.ts`; which
+// business this browser is on for, and turning it off, are `lib/phoneDevice.ts`.
 //
 // iPhone and iPad give a page Push only once it is added to the Home Screen and opened from
 // there (iOS/iPadOS 16.4+, "Web Push for Web Apps on iOS and iPadOS", webkit.org/blog/13878),
@@ -176,7 +177,6 @@ export function usePersonDesktopAlerts(
 // "add it to your Home Screen first" rather than "not supported".
 
 export const SERVICE_WORKER_PATH = "/sw.js";
-const DEVICE_KEY = (slug: string) => `whyb.phoneDevice.${slug}`;
 
 export type PhoneAlertSupport = "supported" | "needs-install" | "unsupported";
 
@@ -282,55 +282,4 @@ export async function subscribeThisDevice(publicKey: string): Promise<DeviceSubs
     keys: { p256dh: json.keys?.p256dh ?? "", auth: json.keys?.auth ?? "" },
     label: deviceLabel(),
   };
-}
-
-export async function unsubscribeThisDevice(): Promise<void> {
-  const registration = await navigator.serviceWorker?.getRegistration("/");
-  const subscription = await registration?.pushManager.getSubscription();
-  await subscription?.unsubscribe();
-}
-
-/** The id the server gave this browser's subscription, kept so the list can say "this device". */
-export function thisDeviceId(slug: string): string | null {
-  try {
-    return window.localStorage.getItem(DEVICE_KEY(slug));
-  } catch {
-    return null;
-  }
-}
-
-export function rememberThisDevice(slug: string, id: string): void {
-  try {
-    window.localStorage.setItem(DEVICE_KEY(slug), id);
-  } catch {
-    // Storage blocked: the list cannot mark this device, and alerts still arrive.
-  }
-}
-
-/**
- * Whether another business on this browser still has phone alerts on. The push subscription
- * belongs to the browser, not to a business, so every business this login turned alerts on
- * for shares one endpoint; dropping it for one would silence the others.
- */
-export function otherBusinessUsesThisDevice(slug: string): boolean {
-  try {
-    const storage = window.localStorage;
-    const prefix = DEVICE_KEY("");
-    for (let i = 0; i < storage.length; i += 1) {
-      const key = storage.key(i);
-      if (key !== null && key.startsWith(prefix) && key !== DEVICE_KEY(slug)) return true;
-    }
-    return false;
-  } catch {
-    // Storage unreadable: keep the subscription rather than risk another business's alerts.
-    return true;
-  }
-}
-
-export function forgetThisDevice(slug: string): void {
-  try {
-    window.localStorage.removeItem(DEVICE_KEY(slug));
-  } catch {
-    // Nothing was kept.
-  }
 }

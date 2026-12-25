@@ -1159,6 +1159,9 @@ class OpeningLineIn(BaseModel):
     #: "both" agent opens the calls it places with (`CallScript.outbound_opening_line`,
     #: D-920), refused for an agent of one direction.
     when: Literal["answers", "calls"] = "answers"
+    #: The script version whose line the editor was showing. Sent, a save over a line changed
+    #: since is refused (409).
+    expected_version: int | None = Field(default=None, ge=0)
 
 
 class OpeningLineOut(BaseModel):
@@ -1168,6 +1171,9 @@ class OpeningLineOut(BaseModel):
     when: Literal["answers", "calls"] = "answers"
     #: The new version of the script, or null when it already had this line.
     version: int | None
+    #: False when an inbound line or campaign has not taken the change yet; it is tried again
+    #: by itself.
+    engine_synced: bool
 
 
 @router.put(
@@ -1179,7 +1185,7 @@ class OpeningLineOut(BaseModel):
         "For changing the opening line in place (D-846), and for setting the line an agent "
         "that answers and places calls opens the calls it places with (`when: calls`, D-920). "
         "The rest of the script is kept. Refused while other script changes are waiting to go "
-        "live."
+        "live, and (409) when the line changed since `expected_version`."
     ),
 )
 async def replace_opening_line(
@@ -1194,6 +1200,7 @@ async def replace_opening_line(
             opening_line=payload.opening_line,
             created_by=principal.user_id,
             placed=payload.when == "calls",
+            expected_version=payload.expected_version,
         )
         if done.version is not None:
             await write_audit(
@@ -1210,7 +1217,12 @@ async def replace_opening_line(
                     "engine_synced": done.engine_synced,
                 },
             )
-    return OpeningLineOut(opening_line=done.opening_line, when=payload.when, version=done.version)
+    return OpeningLineOut(
+        opening_line=done.opening_line,
+        when=payload.when,
+        version=done.version,
+        engine_synced=done.engine_synced,
+    )
 
 
 class PutBackOpeningIn(BaseModel):
@@ -1257,7 +1269,12 @@ async def put_back_opening_line(
                 "engine_synced": done.engine_synced,
             },
         )
-    return OpeningLineOut(opening_line=done.opening_line, when=payload.when, version=done.version)
+    return OpeningLineOut(
+        opening_line=done.opening_line,
+        when=payload.when,
+        version=done.version,
+        engine_synced=done.engine_synced,
+    )
 
 
 class ApplyScriptIn(BaseModel):

@@ -68,6 +68,7 @@ function leadFields(over: Partial<LeadFields> = {}): LeadFields {
     business_type_label: "Something else",
     core_fields: [field("name", "Name"), field("need", "What they want")],
     core_default_labels: { name: "Name", need: "What they want" },
+    core_labels_digest: "n1",
     need_key: "need",
     standard_fields: [],
     has_standard_set: false,
@@ -329,10 +330,48 @@ describe("the core in the business's own words", () => {
     await waitFor(() => {
       const put = calls.find((c) => c.method === "PUT");
       expect(put?.path).toBe("/v1/lead-fields/core-labels");
-      expect(JSON.parse(put?.body ?? "{}")).toEqual({ labels: { name: "", need: "Crop issue" } });
+      expect(JSON.parse(put?.body ?? "{}")).toEqual({ labels: { name: "", need: "Crop issue" }, expected_digest: "n1" });
     });
     expect(await screen.findByText("Crop issue")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save names" })).toBeNull();
+  });
+
+  it("says somebody else renamed them, then saves what was typed onto the latest", async () => {
+    const theirs = leadFields({
+      core_fields: [field("name", "Farmer"), field("need", "What they want")],
+      core_labels_digest: "n2",
+    });
+    let elsewhere = false;
+    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes(),
+      "/v1/lead-fields": () => (elsewhere ? theirs : leadFields()),
+      "PUT /v1/lead-fields/core-labels": () => {
+        if (elsewhere) return theirs;
+        elsewhere = true;
+        return problem(409, {
+          type: "https://whybvoice.com/problems/core_labels_changed_elsewhere",
+          title: "Conflict",
+          status: 409,
+          kind: "conflict",
+          detail: "Someone else changed these names while you were editing.",
+        });
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Rename" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /What they want, or why they called/ }), {
+      target: { value: "Crop issue" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save names" }));
+    expect(await screen.findByText(/Someone else changed these names/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Load the latest" }));
+    expect(await screen.findByDisplayValue("Farmer")).toBeTruthy();
+    expect(screen.getByDisplayValue("Crop issue")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save names" }));
+    await waitFor(() => {
+      const puts = calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}"));
+      expect(puts[1]).toEqual({ labels: { name: "Farmer", need: "Crop issue" }, expected_digest: "n2" });
+    });
   });
 
   it("offers no rename to someone who may not change the details", async () => {
@@ -347,6 +386,18 @@ describe("the core in the business's own words", () => {
 });
 
 describe("how calls end (D-836)", () => {
+  it("offers no deleted agent to choose", async () => {
+    const deleted = { ...STARTING_AGENT, id: "a2", name: "Old counter", status: "archived" };
+    await renderClientPage(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/lead-fields": leadFields(),
+      "/v1/call-outcomes": callOutcomes({ agents: [STARTING_AGENT, { ...STARTING_AGENT, id: "a3", name: "Sales desk" }, deleted] }),
+    });
+    await screen.findByRole("heading", { name: "How calls end" });
+    expect(screen.getByRole("button", { name: /Sales desk/ })).toBeTruthy();
+    expect(screen.queryByText("Old counter")).toBeNull();
+  });
+
   it("says the general outcomes are in use while the agent's own are written", async () => {
     await renderClientPage(<LeadDetailsScreen />, {
       "/v1/me": OWNER,

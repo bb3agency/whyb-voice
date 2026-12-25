@@ -166,6 +166,37 @@ async def test_a_zero_token_ai_leg_costs_nothing_on_the_trial_panel() -> None:
     assert body["cost_breakdown"]["knowledge_requests"] == 1
 
 
+async def test_a_cost_nobody_priced_is_counted_beside_the_trials_cost_and_never_reads_as_free() -> (
+    None
+):
+    tenant_id, expected = await _trial_client_with_prod_rows()
+    async with tenant_session(tenant_id) as session:
+        # The second row's minute is billed inside another's, so it is priced, not missing.
+        for unit, meta in (("platform_min", "{}"), ("telephony_s", '{"billed_minutes": "1"}')):
+            await session.execute(
+                text(
+                    "INSERT INTO usage_events (id, tenant_id, call_id, unit_type, qty, "
+                    "unit_cost_paid, ref, occurred_at, meta, created_at) VALUES (:id, :tid, "
+                    "NULL, :unit, 1, NULL, :ref, now(), CAST(:meta AS jsonb), now())"
+                ),
+                {
+                    "id": uuid7(),
+                    "tid": tenant_id,
+                    "unit": unit,
+                    "ref": f"x:{uuid7()}",
+                    "meta": meta,
+                },
+            )
+    token = await _admin_token()
+    async with _client() as http:
+        trial = await http.get(
+            f"/v1/admin/tenants/{tenant_id}/trial", headers={"Authorization": f"Bearer {token}"}
+        )
+    assert trial.status_code == 200, trial.text
+    assert trial.json()["unpriced_rows"] == 1
+    assert Decimal(trial.json()["cost_to_us_inr"]) == expected.quantize(Decimal("0.01"))
+
+
 def test_the_breakdown_lines_add_up_to_the_total_printed_under_them() -> None:
     """Per-thousand-token AI prices leave sub-paisa digits on every line; rounding each
     line on its own printed ₹1.08 + ₹0.00 above a total of ₹1.09."""

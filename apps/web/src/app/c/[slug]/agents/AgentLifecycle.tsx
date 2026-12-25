@@ -44,8 +44,9 @@ import {
   ProblemNotice,
   SECONDARY_BUTTON,
 } from "@/components/ui";
-import type { LifecycleMove } from "@/lib/api/agents";
+import type { LifecycleMove, LifecycleResult } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
+import { laterOnLines } from "@/lib/laterOnLines";
 import { useFromHere } from "@/lib/useWayBack";
 import { ApiProblem } from "@/lib/api/client";
 import { ProfileBlockers, blockersFromProblem } from "@/components/businessProfile/ProfileBlockers";
@@ -124,6 +125,18 @@ export const MOVE_COPY: Record<LifecycleMove, MoveCopy> = {
     icon: Undo2,
   },
 };
+
+/** Said once an agent is switched on, only when something waits: a line or campaign in its voice
+ *  refused what went live and is being tried again. The switch itself says the rest. */
+export function switchedOn(result: Pick<LifecycleResult, "engine_synced">): string | null {
+  return result.engine_synced === false ? laterOnLines("Switched on", result) : null;
+}
+
+/** A restore's toast, which also says when the agent came back with another voice: its own was
+ *  taken away while nobody could change it, and the owner should hear the new one first. */
+export function broughtBack(said: string, result: Pick<LifecycleResult, "voice_replaced">): string {
+  return result.voice_replaced ? `${said}. Its old voice is gone, so check its new one` : said;
+}
 
 /**
  * A refused lifecycle move, as the screen shows it. A go-live refused for missing business

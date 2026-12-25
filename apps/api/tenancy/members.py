@@ -43,7 +43,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 from uuid import UUID
 
 from sqlalchemy import text
@@ -403,10 +403,19 @@ async def assign_member_role(
     return current
 
 
+class MemberRemoval(NamedTuple):
+    #: The role they held.
+    previous_role: str
+    #: Leads that still name them: removing somebody unassigns nothing.
+    leads_still_assigned: int
+    #: Their emails and numbers taken off "Tell my team".
+    alerts_stopped: int
+
+
 async def remove_member(
     session: AsyncSession, *, actor_user_id: UUID | None, target_user_id: UUID
-) -> tuple[str, int]:
-    """Take someone off the account. Returns (role they held, leads still assigned).
+) -> MemberRemoval:
+    """Take someone off the account, and say what that left behind.
 
     ## Removal is not deletion
 
@@ -475,12 +484,12 @@ async def remove_member(
         text("DELETE FROM push_subscriptions WHERE user_id = :u"), {"u": target_user_id}
     )
     # And their mailbox and phone hear about no more callers, if they were on "Tell my team".
-    await stop_alerts_to_person(session, user_id=target_user_id)
+    alerts_stopped = await stop_alerts_to_person(session, user_id=target_user_id)
     # Their API keys are revoked, not merely suspended by the missing membership: that check
     # lifts if they are invited back, and the keys they hold would work again.
     await revoke_keys_made_by(session, creator=target_user_id, revoked_by=actor_user_id)
     await _withdraw_invitations_from(session, target_user_id)
-    return role, int(still_assigned)
+    return MemberRemoval(role, int(still_assigned), alerts_stopped)
 
 
 async def create_team_invitation(

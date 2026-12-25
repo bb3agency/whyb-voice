@@ -215,12 +215,13 @@ class HostedVoiceAgentsOut(Strict):
 
 
 class VoiceUsageOut(Strict):
-    """The non-deleted agents in every account set to one voice, by how they use it (D-880)."""
+    """The agents in every account set to one voice, by how they use it (D-880)."""
 
     live: int
     #: Published and not taking calls (D-838): its test calls speak the voice.
     ready: int
-    #: Drafts, and agents paused before they were published. Deleted agents do not count.
+    #: Drafts, agents paused before they were published, and ones their owner deleted, which
+    #: can be brought back onto it.
     not_published: int
     total: int
 

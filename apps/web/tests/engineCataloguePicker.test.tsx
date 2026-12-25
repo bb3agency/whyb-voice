@@ -188,6 +188,17 @@ describe("the platform voice picker", () => {
     await waitFor(() => expect(screen.queryByText(/not on offer to your account any more/)).toBeNull());
   });
 
+  it("says when a line or campaign has not taken the new voice yet", async () => {
+    await renderClientPage(<ToastProvider><Picker /></ToastProvider>, {
+      [ENGINE_CATALOGUE_PATH]: CATALOGUE,
+      [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT, engine_voice_id: "engine:3b7e" }),
+      [`PATCH ${AGENT_PATH}`]: { ...agentRow({ id: AGENT, engine_voice_id: "engine:kiran" }), engine_synced: false },
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: /Kiran/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Use this voice" }));
+    expect(await screen.findByText("Voice saved: Kiran. A line or campaign gets it a little later")).toBeTruthy();
+  });
+
   it("names the saved voice and puts focus on it, since the save bar goes", async () => {
     let held = "engine:3b7e";
     await renderClientPage(<ToastProvider><Picker /></ToastProvider>, {

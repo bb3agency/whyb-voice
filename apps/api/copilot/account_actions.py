@@ -839,16 +839,19 @@ async def _execute_member_remove(
     from apps.api.tenancy.members import remove_member
 
     parsed = parse_args(_UserArgs, args)
-    previous, still_assigned = await remove_member(
-        session, actor_user_id=actor.user_id, target_user_id=parsed.user_id
-    )
+    done = await remove_member(session, actor_user_id=actor.user_id, target_user_id=parsed.user_id)
     detail = "They are removed."
-    if still_assigned:
-        detail += f" {still_assigned} lead(s) still name them; reassign them on Leads."
+    if done.alerts_stopped:
+        detail += " Alerts about callers no longer go to them."
+    if done.leads_still_assigned:
+        detail += f" {done.leads_still_assigned} lead(s) still name them; reassign them on Leads."
     return Executed(
         applied=True,
         detail=detail,
-        audit_summary={"previous_role": previous, "leads_still_assigned": still_assigned},
+        audit_summary={
+            "previous_role": done.previous_role,
+            "leads_still_assigned": done.leads_still_assigned,
+        },
     )
 
 

@@ -259,9 +259,11 @@ def _push_body(raw: bytes, content_type: str) -> Any:
     description=(
         "For senders that post to a URL and cannot add a header. The secret travels in the "
         "`token` query parameter of the address shown once when the source is created; the "
-        "`X-Ingest-Secret` header is accepted too. Every verified push is answered 200, "
+        "`X-Ingest-Secret` header is accepted too. A verified push is answered 200, "
         "including the leads we could not use, which appear in the delivery log with the "
-        "reason."
+        "reason. A push with more than "
+        f"{portals.MAX_RECORDS_PER_PUSH} new leads is answered 503 `lead_push_too_many` once "
+        "that many are saved: sending the same push again takes the rest."
     ),
 )
 async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:

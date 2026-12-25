@@ -45,6 +45,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { FoldPanel } from "@/components/console/foldPanel";
@@ -79,41 +80,8 @@ import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { TRANSFER_ANCHOR } from "../[agentId]/sections/agentSections";
+import { move, ontoLatest, toDraft, type HandoverDraft } from "./handoverDraft";
 import { HandoverRow } from "./handoverRow";
-
-/** One row of the draft. `key` is local and only ever identifies a row while editing. */
-export type HandoverDraft = {
-  key: string;
-  contact_id: string;
-  active: boolean;
-  note: string;
-  /** This person's own hours, set outside this panel and kept by its save. */
-  hours: HandoffOut["members"][number]["hours"];
-};
-
-function toDraft(members: HandoffOut["members"]): HandoverDraft[] {
-  return members.flatMap((member, index) =>
-    member.contact_id
-      ? [
-          {
-            key: `${member.id}-${index}`,
-            contact_id: member.contact_id,
-            active: member.active,
-            note: member.note ?? "",
-            hours: member.hours,
-          },
-        ]
-      : [],
-  );
-}
-
-function move(rows: HandoverDraft[], from: number, to: number): HandoverDraft[] {
-  if (to < 0 || to >= rows.length) return rows;
-  const next = [...rows];
-  const [row] = next.splice(from, 1);
-  next.splice(to, 0, row);
-  return next;
-}
 
 export function Handover({ agent }: { agent: Agent }) {
   const { session, href: realmHref } = useClientRealm();
@@ -127,6 +95,9 @@ export function Handover({ agent }: { agent: Agent }) {
   const [enabled, setEnabled] = useState(false);
   const [rows, setRows] = useState<HandoverDraft[]>([]);
   const [dirty, setDirty] = useState(false);
+  // The list the rows were opened on. A save names its digest, so one changed elsewhere since is
+  // refused rather than written over.
+  const [base, setBase] = useState<HandoffOut | null>(null);
   const [adding, setAdding] = useState("");
 
   /*
@@ -136,6 +107,7 @@ export function Handover({ agent }: { agent: Agent }) {
    */
   useEffect(() => {
     if (!handoff.data || dirty) return;
+    setBase(handoff.data);
     setEnabled(handoff.data.enabled);
     setRows(toDraft(handoff.data.members));
   }, [handoff.data, dirty]);
@@ -171,16 +143,28 @@ export function Handover({ agent }: { agent: Agent }) {
     setDirty(true);
     setRows(next);
   };
+  const began = base ?? data;
   const payload: HandoffIn = {
     enabled,
     // The trigger stays as the account has it: this panel does not edit it.
-    trigger: data.trigger,
+    trigger: began.trigger,
+    expected_digest: began.digest,
     members: rows.map((row) => ({
       contact_id: row.contact_id,
       active: row.active,
       note: row.note.trim() || null,
       hours: row.hours,
     })),
+  };
+
+  const loadLatest = async () => {
+    const latest = (await handoff.refetch({ throwOnError: true })).data;
+    if (!latest) return;
+    const next = ontoLatest(began, { enabled, rows }, latest);
+    setBase(latest);
+    setEnabled(next.enabled);
+    setRows(next.rows);
+    save.reset();
   };
 
   /*
@@ -348,7 +332,8 @@ export function Handover({ agent }: { agent: Agent }) {
         </div>
       </fieldset>
       {(dirty || save.isPending) && (
-        <div className="mt-4">
+        <div className="mt-4 space-y-3">
+          {isChangedElsewhere(save.error) && <LoadTheLatest onLoad={loadLatest} />}
           <SaveBar
             label="Save the list"
             status={saveFeedback.status}

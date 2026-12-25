@@ -46,15 +46,12 @@ export function useCallOutcomes(session: Session): UseQueryResult<CallOutcomes> 
 }
 
 /** One agent's whole list, with the `digest` of the list the editor was showing: a list changed
- *  since is refused (`CALL_OUTCOMES_CHANGED`) rather than written over. */
+ *  since is refused (`call_outcomes_changed_elsewhere`) rather than written over. */
 export type SaveCallOutcomes = UseMutationResult<
   CallOutcomesAgent,
   Error,
   { agentId: string; outcomes: CallOutcomeIn[]; expectedDigest: string }
 >;
-
-/** The 409 a save gets when somebody else changed the list meanwhile. */
-export const CALL_OUTCOMES_CHANGED = "call_outcomes_changed_elsewhere";
 
 export function useSaveCallOutcomes(
   session: Session,

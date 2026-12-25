@@ -62,7 +62,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { LiveBadge, liveState } from "../../AgentBadge";
 import { SwitchOffDialog } from "../../AgentDialogs";
-import { LifecycleError, MOVE_COPY } from "../../AgentLifecycle";
+import { LifecycleError, MOVE_COPY, broughtBack, switchedOn } from "../../AgentLifecycle";
 import { Facts } from "../../facts";
 import { SCRIPT_FIELD, stagedScript, voiceTierLine } from "../../panels/publishing";
 import { PromoWarning } from "../script/PromoWarning";
@@ -99,7 +99,14 @@ export function AgentHeader({
      A refusal stays inline (`LifecycleError`). */
   const moveFeedback = useActionFeedback(move, {
     errorDisplay: "inline",
-    successToast: (_, key) => (key === "restore" || key === "prepare" ? MOVE_COPY[key].done : null),
+    successToast: (result, key) =>
+      key === "restore"
+        ? broughtBack(MOVE_COPY.restore.done, result)
+        : key === "prepare"
+          ? MOVE_COPY.prepare.done
+          : key === "activate"
+            ? switchedOn(result)
+            : null,
   });
   // Started from the ⋯ menu, which closes: the result is said in a toast.
   const undoFeedback = useActionFeedback(undo, {
@@ -450,6 +457,7 @@ function PutLiveButton({
   const script = useScript(session, agent.id);
   const putLive = usePutLive(session, agent.id);
   const [done, setDone] = useState<string | null>(null);
+  const agentOn = agent.published && agent.status === "live";
   const waiting = changes !== undefined && changes.some((change) => change.field === SCRIPT_FIELD);
   if (!script.data) {
     // The notice on the first tab says a change is waiting, so a failed read here is said too.
@@ -490,7 +498,7 @@ function PutLiveButton({
       </ActionButton>
       {asking && (
         <PutLiveDialog
-          agentOn={agent.published && agent.status === "live"}
+          agentOn={agentOn}
           voiceLine={voiceLine}
           changes={changes}
           changesUnread={changesUnread}
@@ -505,7 +513,13 @@ function PutLiveButton({
           onConfirm={() =>
             putLive.run(out, (r) => {
               setAsking(false);
-              setDone(r.live ? "Live from the next call" : "Saved. Callers hear it once it is on");
+              setDone(
+                r.live
+                  ? "Live from the next call"
+                  : agentOn
+                    ? "Saved. We are still putting it live"
+                    : "Saved. Callers hear it once it is on",
+              );
             })
           }
         />

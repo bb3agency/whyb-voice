@@ -106,6 +106,7 @@ function runningTrial(): TrialStatus {
     erasure_filed_at: null,
     started_by: null,
     cost_to_us_inr: "0.00",
+    unpriced_rows: 0,
     free_minutes: 30,
     minutes_used: 0,
   };

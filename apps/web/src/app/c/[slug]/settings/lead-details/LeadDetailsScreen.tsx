@@ -54,7 +54,16 @@ export function LeadDetailsScreen() {
   useActionFeedback(replaceFields, { errorDisplay: "inline" });
   useActionFeedback(nameCore, { errorDisplay: "inline" });
   useActionFeedback(saveStages, { errorDisplay: "inline" });
-  const writes = { review: reviewDraft, replace: replaceFields, nameCore };
+  const writes = {
+    review: reviewDraft,
+    replace: replaceFields,
+    nameCore,
+    reload: async () => {
+      const read = await fields.refetch({ throwOnError: true });
+      if (!read.data) throw new Error("No answer yet.");
+      return read.data;
+    },
+  };
   const links: JobLinks = {
     open: (kind, id) => href(kind === "campaign" ? `/c/${slug}/campaigns/${id}` : `/c/${slug}/inbound/${id}`),
     create: (kind) => href(kind === "campaign" ? `/c/${slug}/campaigns/new` : `/c/${slug}/inbound`),

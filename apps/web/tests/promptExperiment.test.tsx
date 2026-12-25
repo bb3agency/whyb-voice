@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AgentPromptPage from "@/app/admin/tenants/[tenantId]/agents/[agentId]/prompt/page";
+import { concludeMessage } from "@/app/admin/tenants/[tenantId]/agents/[agentId]/prompt/experimentCopy";
 import type { Experiment, ExperimentState } from "@/lib/api/publishing";
 
 import { renderAdminRoute, routeParams } from "./adminRoute";
@@ -84,6 +85,27 @@ const PENDING_PATH = `/v1/agents/${AGENT}/pending`;
 const LANES_PATH = "/v1/agents/lanes";
 const EXPERIMENT_PATH = `/v1/agents/${AGENT}/experiment`;
 const CONCLUDE_PATH = `/v1/admin/tenants/${TENANT}/agents/${AGENT}/experiment/conclude`;
+const CAP_PATH = `/v1/admin/tenants/${TENANT}/agents/${AGENT}/call-cap`;
+
+/** `GET /v1/agents/{id}/pending` of a live agent with nothing waiting. */
+const PENDING = {
+  agent_id: AGENT,
+  agent_status: "live",
+  published: true,
+  has_pending: false,
+  pending: [],
+  effective_call_cap_s: 600,
+  call_cap_is_platform_default: true,
+  worst_case_call_cost_inr: null,
+  precedence_rule: "Script decides content.",
+  engine_verification: {
+    state: "applied",
+    confirmed: true,
+    verified_at: "2026-08-15T09:20:00Z",
+    headline:
+      "The voice platform was read back and is running this script and voice.",
+  },
+};
 
 const RULES = {
   metrics: [
@@ -184,24 +206,7 @@ function render(routes: Partial<Routes> = {}) {
       ...teamAlertReads(AGENT),
       [`/v1/admin/tenants/${TENANT}/agents/${AGENT}/reply-length`]: agentReplyLength(AGENT),
       [`/v1/admin/tenants/${TENANT}/agents/${AGENT}/turn-detection`]: agentTurnDetection(AGENT),
-      [PENDING_PATH]: {
-        agent_id: AGENT,
-        agent_status: "live",
-        published: true,
-        has_pending: false,
-        pending: [],
-        effective_call_cap_s: 600,
-        call_cap_is_platform_default: true,
-        worst_case_call_cost_inr: null,
-        precedence_rule: "Script decides content.",
-        engine_verification: {
-          state: "applied",
-          confirmed: true,
-          verified_at: "2026-08-15T09:20:00Z",
-          headline:
-            "The voice platform was read back and is running this script and voice.",
-        },
-      },
+      [PENDING_PATH]: PENDING,
       [LANES_PATH]: {
         precedence_rule: "Script decides content.",
         lanes: [],
@@ -594,6 +599,12 @@ describe("the A/B script test panel", () => {
 
     await screen.findByText(/Version B is now v3\./);
     expect(screen.getByText(/Callers hear it now\./)).toBeTruthy();
+    // The same promotion, before one of the live agent's lines has taken it.
+    const waiting = concludeMessage(
+      { experiment_id: EXPERIMENT_ID, promoted_label: "B", new_version: 3, applied: true, engine_synced: false, changed: true },
+      true,
+    );
+    expect(waiting).toContain("A line or campaign has not taken it yet.");
   });
 
   it("does not report a promotion for a conclude that ended nothing", async () => {
@@ -642,6 +653,25 @@ describe("the call cap", () => {
    * were reading different sentences about one number. Both now come from
    * `components/ui.tsx::formatCallCap`; `agents.test.tsx` pins the client half.
    */
+  it.each([
+    ["live", true, "Callers get it now."],
+    ["live", false, "A line or campaign has not taken it yet. We are trying it again."],
+    ["paused", true, "The agent is off, so no caller hears it yet."],
+    ["draft", false, "The agent is off, so no caller hears it yet."],
+  ])("says of a %s agent, taken %s: %s", async (agent_status, engine_synced, said) => {
+    await render({
+      [PENDING_PATH]: { ...PENDING, agent_status, published: agent_status !== "draft" },
+      [`PATCH ${CAP_PATH}`]: { effective_call_cap_s: 300, is_platform_default: false, engine_synced },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Change the longest call" }));
+    const box = screen.getByLabelText("Longest call");
+    fireEvent.change(box, { target: { value: "300" } });
+    fireEvent.blur(box);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const note = await screen.findByText(/^Saved\. 5 minutes a call/);
+    expect(note.textContent).toContain(said);
+  });
+
   it("reads the cap the way the client's own screen reads it", async () => {
     const { container } = await render();
 

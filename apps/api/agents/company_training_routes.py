@@ -19,6 +19,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
+from apps.api.core.edit_digest import digest_of
 from apps.api.core.rbac import permission_meta
 
 router = APIRouter(prefix="/v1/company-training", tags=["company-training"])
@@ -79,6 +80,8 @@ class SaidNameIO(BaseModel):
 
 class CompanyTrainingOut(_Out):
     overview: str
+    #: Sent back with a save of the overview, so words changed meanwhile are refused.
+    overview_digest: str
     #: What every agent is given, ahead of its own script.
     training: str
     #: Moves on every save of the training; 0 before the first.
@@ -91,6 +94,8 @@ class CompanyTrainingOut(_Out):
     owner_edited: bool
     #: How every agent says the business's names. A name an agent's own script teaches wins there.
     said_names: list[SaidNameIO]
+    #: Sent back with a save of the names, so a list changed meanwhile is refused.
+    said_names_digest: str
     said_names_max: int
     overview_max: int
     training_max: int
@@ -133,6 +138,7 @@ async def _out(session: AsyncSession, tenant_id: UUID) -> CompanyTrainingOut:
     t = await training_rules.read_training(session, tenant_id)
     return CompanyTrainingOut(
         overview=t.overview,
+        overview_digest=digest_of(t.overview),
         training=t.training,
         version=t.version,
         updated_at=t.updated_at,
@@ -140,6 +146,7 @@ async def _out(session: AsyncSession, tenant_id: UUID) -> CompanyTrainingOut:
         last_write=_last_write(t.last_write),
         owner_edited=t.owner_edited,
         said_names=[SaidNameIO(word=w, say_as=s) for w, s in t.said_names],
+        said_names_digest=digest_of(t.said_names),
         said_names_max=training_rules.SAID_NAMES_MAX,
         overview_max=training_rules.OVERVIEW_MAX,
         training_max=training_rules.TRAINING_MAX,
@@ -164,6 +171,9 @@ async def read_company_training(session: Session, principal: Reader) -> CompanyT
 class OverviewIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     overview: str = Field(max_length=training_rules.OVERVIEW_MAX)
+    #: The `overview_digest` the edit began from. Sent, a save over words changed since is
+    #: refused (409).
+    expected_digest: str | None = Field(default=None, max_length=64)
 
 
 @router.put(
@@ -176,7 +186,9 @@ async def save_overview(
     payload: OverviewIn, session: Session, principal: Writer
 ) -> CompanyTrainingOut:
     tenant_id = _tenant(principal)
-    await training_rules.save_overview(session, tenant_id, payload.overview)
+    await training_rules.save_overview(
+        session, tenant_id, payload.overview, expected_digest=payload.expected_digest
+    )
     return await _out(session, tenant_id)
 
 
@@ -220,6 +232,9 @@ async def save_training(
 class SaidNamesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     names: list[SaidNameIO] = Field(max_length=training_rules.SAID_NAMES_MAX)
+    #: The `said_names_digest` the edit began from. Sent, a save over a list changed since is
+    #: refused (409), because the body is the whole list.
+    expected_digest: str | None = Field(default=None, max_length=64)
 
 
 @router.put(
@@ -233,7 +248,10 @@ async def save_said_names(
 ) -> CompanyTrainingOut:
     tenant_id = _tenant(principal)
     changed = await training_rules.save_said_names(
-        session, tenant_id, [(n.word, n.say_as) for n in payload.names]
+        session,
+        tenant_id,
+        [(n.word, n.say_as) for n in payload.names],
+        expected_digest=payload.expected_digest,
     )
     if changed:
         await write_audit(

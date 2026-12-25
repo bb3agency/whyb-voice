@@ -13,7 +13,6 @@ where `business_outcomes` is still NULL.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -34,6 +33,7 @@ from whyb_shared.business_outcomes import (
 
 from apps.api.agents.lead_fields import MAX_AGENTS
 from apps.api.copilot.consent import account_content_may_reach_models
+from apps.api.core.edit_digest import assert_not_changed, digest_of
 from apps.api.core.errors import ProblemError
 from apps.api.reliability.service import enqueue_outbox
 
@@ -56,12 +56,6 @@ def stored_outcomes(raw: object) -> list[BusinessOutcome] | None:
         except ValidationError:
             continue
     return out
-
-
-def digest_of(raw: object) -> str:
-    """The list as stored, as an editor sends it back with a save. No list yet (None) and an
-    owner's empty one are two states: calls read the starting set only in the first."""
-    return hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()
 
 
 def outcomes_in_use(raw: object) -> tuple[list[BusinessOutcome], bool]:
@@ -185,6 +179,8 @@ def _agent_row(r: Sequence[Any]) -> dict[str, Any]:
         "outcomes": outcomes,
         "starting": starting,
         "draft": None if r[5] is None else str(r[5]),
+        # As stored: no list yet (None) and an owner's empty one are two states, because
+        # calls read the starting set only in the first.
         "digest": digest_of(r[4]),
     }
 
@@ -238,16 +234,16 @@ async def save_outcomes(
     if row is None:
         raise ProblemError.not_found("Agent")
     outcomes = with_keys(items, current=stored_outcomes(row[0]) or list(STARTING_OUTCOMES))
-    # Asked before the compare-and-set: a list that already holds exactly what is sent loses
-    # nobody's change, and it is what a retry after a lost answer sends.
-    if [o.model_dump() for o in outcomes] == row[0]:
+    wanted = [o.model_dump() for o in outcomes]
+    if wanted == row[0]:
         return outcomes
-    if expected_digest is not None and digest_of(row[0]) != expected_digest:
-        raise ProblemError.conflict(
-            "call_outcomes_changed_elsewhere",
-            "Someone else changed how this agent's calls end while you were editing.",
-            remediation="Load the latest list, then save your change again.",
-        )
+    assert_not_changed(
+        row[0],
+        wanted,
+        expected_digest,
+        code="call_outcomes_changed_elsewhere",
+        detail="Someone else changed how this agent's calls end while you were editing.",
+    )
     await session.execute(
         text(
             "UPDATE agents SET business_outcomes = CAST(:outcomes AS jsonb), updated_at = now() "
@@ -327,7 +323,6 @@ __all__ = [
     "OutcomeDraft",
     "agent_with_outcomes",
     "agents_with_outcomes",
-    "digest_of",
     "dump_outcomes",
     "outcomes_in_use",
     "queue_draft",

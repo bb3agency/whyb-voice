@@ -13,6 +13,8 @@ import type { useAdminAccess } from "@/app/admin/access";
 import { useSetCallCap, useTenantLanes, type PendingState } from "@/lib/api/publishing";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { notHeardYet } from "../notHeardYet";
+
 /**
  * The cost-runaway guard (§2b:107): the longest one call may run, and what that costs.
  *
@@ -132,9 +134,11 @@ export function CallCapRows({
             <SavedNote>
               Saved. {formatCallCap(save.data.effective_call_cap_s)} a call
               {save.data.is_platform_default ? ", the platform default" : ""}.
-              {save.data.engine_synced
+              {/* The cap of an agent that is off is on the voice platform too, so the agent's own
+                  state says whether a caller meets it. */}
+              {pending.agent_status === "live" && save.data.engine_synced
                 ? " Callers get it now."
-                : " The agent is off, so no caller hears it yet."}
+                : ` ${notHeardYet(pending.agent_status === "live")}`}
             </SavedNote>
           </div>
         )}

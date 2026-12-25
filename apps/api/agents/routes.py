@@ -136,6 +136,9 @@ class PublishOut(BaseModel):
     #: through its live inbound lines and running campaigns.
     engine_agent_ref: str | None
     status: str
+    #: False when an inbound line or campaign has not taken the change yet; it is tried again
+    #: by itself.
+    engine_synced: bool
 
 
 @router.get(
@@ -670,6 +673,14 @@ class AgentUpdateIn(BaseModel):
         return self
 
 
+class AgentUpdatedOut(AgentOut):
+    """The agent as it stands after an edit, and whether its calls have all taken it."""
+
+    #: False when an inbound line or campaign has not taken the change yet; it is tried again
+    #: by itself.
+    engine_synced: bool
+
+
 class AgentLifecycleOut(BaseModel):
     """The result of a lifecycle move, as the screen that pressed the button needs it.
 
@@ -694,6 +705,12 @@ class AgentLifecycleOut(BaseModel):
     #: Zero on an agent that was never published and on an engine that cannot route
     #: numbers; always zero on activate and restore, which bind nothing by themselves.
     numbers_released: int
+    #: True only on a restore: the agent's own voice was taken away while it was archived, so
+    #: it came back with another.
+    voice_replaced: bool
+    #: False when an inbound line or campaign has not taken the change yet; it is tried again
+    #: by itself.
+    engine_synced: bool
 
 
 async def _agent_row(session: AsyncSession, agent_id: UUID) -> AgentOut:
@@ -792,14 +809,15 @@ async def create_agent_route(
 
 @router.patch(
     "/v1/agents/{agent_id}",
-    response_model=AgentOut,
+    response_model=AgentUpdatedOut,
     openapi_extra=permission_meta("org:manage"),
     summary="Rename an agent, change its calling direction or language, or pick its model",
     description=(
         "Applies immediately. A live agent is re-published to the voice platform in the "
         "same transaction — including the numbers it answers, so switching a two-way "
-        "agent to outbound-only really does stop it picking up — and if that push fails "
-        "nothing is saved.\n\n"
+        "agent to outbound-only really does stop it picking up. If the agent's own publish is "
+        "refused, nothing is saved; an inbound line or campaign that refuses it is tried again "
+        "by itself, and `engine_synced` is false until then.\n\n"
         "`reply_languages` sets the languages the agent replies in, in order, at most four; "
         "the first becomes its main language and the one it falls back to when it cannot "
         "tell which language a caller is speaking.\n\n"
@@ -828,7 +846,7 @@ async def update_agent_route(
     session: Session,
     request: Request,
     principal: Principal = Depends(requires("org:manage")),
-) -> AgentOut:
+) -> AgentUpdatedOut:
     assert principal.tenant_id is not None
     # BEFORE the write, so an unavailable tier costs a 422 and no republish.
     llm_model: str | None = None
@@ -841,7 +859,7 @@ async def update_agent_route(
         if payload.set_engine_model_id
         else None
     )
-    await lifecycle.update_agent(
+    took = await lifecycle.update_agent(
         session,
         tenant_id=principal.tenant_id,
         agent_id=agent_id,
@@ -891,7 +909,8 @@ async def update_agent_route(
             else {"fields": ",".join(sorted(payload.model_fields_set))}
         ),
     )
-    return _for_reader(await _agent_row(session, agent_id), principal)
+    agent = _for_reader(await _agent_row(session, agent_id), principal)
+    return AgentUpdatedOut(**agent.model_dump(), engine_synced=took)
 
 
 @router.post(
@@ -1056,13 +1075,18 @@ async def _audited_move(
             object_type="agent",
             object_id=str(result.agent_id),
             ip=client_request_ip(request),
-            summary={"numbers_released": result.numbers_released},
+            summary={
+                "numbers_released": result.numbers_released,
+                "engine_synced": result.engine_synced,
+            },
         )
     return AgentLifecycleOut(
         agent_id=result.agent_id,
         status=result.status,
         changed=result.changed,
         numbers_released=result.numbers_released,
+        voice_replaced=result.voice_replaced,
+        engine_synced=result.engine_synced,
     )
 
 
@@ -1112,7 +1136,7 @@ async def publish(
             ip=client_request_ip(request),
             summary={"engine_synced": took},
         )
-    return PublishOut(agent_id=agent_id, engine_agent_ref=ref, status="live")
+    return PublishOut(agent_id=agent_id, engine_agent_ref=ref, status="live", engine_synced=took)
 
 
 class DisclosureIn(BaseModel):
@@ -1438,7 +1462,9 @@ class CallerScreenOut(BaseModel):
         "longest call wherever they are still the default (`give_callers_time_settings` "
         "names them).\n\n"
         "Applies immediately: a live agent is re-published to the voice platform in the "
-        "same transaction, and if that push fails nothing is saved."
+        "same transaction. If the agent's own publish is refused, nothing is saved. An inbound "
+        "line or campaign that refuses it is tried again by itself, and `engine_synced` is "
+        "false until then."
     ),
 )
 async def set_caller_screen_route(

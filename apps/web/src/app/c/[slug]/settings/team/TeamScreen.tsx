@@ -117,7 +117,7 @@ export function TeamScreen() {
   const handoverFeedback = useActionFeedback(handover, { errorDisplay: "inline" });
   // Who was removed last, until the notice is closed. How many leads are still theirs is read
   // again after a refusal: "9 leads match now, not 8" can only be answered with the new number.
-  const [removed, setRemoved] = useState<{ id: string; name: string; leads: number } | null>(null);
+  const [removed, setRemoved] = useState<{ id: string; name: string; leads: number; alerts: number } | null>(null);
   // The row and its Remove button are gone, and on a phone the answer is above the screen.
   const answer = useRef<HTMLDivElement>(null);
   const removedId = removed?.id;
@@ -370,6 +370,7 @@ export function TeamScreen() {
             : leadsLeft > 0
               ? `${formatCount(leadsLeft)} ${leadsLeft === 1 ? "lead is" : "leads are"} still assigned to them.`
               : null}
+          {removed.alerts > 0 && <span className="block">Alerts about callers no longer go to them.</span>}
           {/* One notice that changes its words: a second bar inside this one would say two
               things are wrong. */}
           {handover.error != null && (
@@ -494,6 +495,7 @@ export function TeamScreen() {
                   id: done.user_id,
                   name: removing.name ?? "This member",
                   leads: done.leads_still_assigned,
+                  alerts: done.alerts_stopped,
                 });
                 setRemoving(null);
               },

@@ -1,5 +1,7 @@
 import type { ConcludeExperimentOut, ExperimentVariant } from "@/lib/api/publishing";
 
+import { notHeardYet } from "./notHeardYet";
+
 /*
  * The A/B section's sentences, kept free of React so a test can drive them without a
  * render (UX-DOCTRINE §6: pull the arithmetic out of the JSX).
@@ -25,7 +27,7 @@ import type { ConcludeExperimentOut, ExperimentVariant } from "@/lib/api/publish
  * be running now. That is what makes "reload" honest advice; before the id, the reply
  * could be describing a test the operator had not looked at.
  */
-export function concludeMessage(data: ConcludeExperimentOut): string {
+export function concludeMessage(data: ConcludeExperimentOut, agentTakesCalls: boolean): string {
   if (!data.promoted_label) {
     // True of an ending with no promotion whether or not this call made it: either way
     // the script in use before the test is what callers keep hearing.
@@ -42,7 +44,7 @@ export function concludeMessage(data: ConcludeExperimentOut): string {
     (data.applied
       ? data.engine_synced
         ? " Callers hear it now."
-        : " The agent is off, so no caller hears it yet."
+        : ` ${notHeardYet(agentTakesCalls)}`
       : " It waits for Apply to live calls, in Publishing.")
   );
 }

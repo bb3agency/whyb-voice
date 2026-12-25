@@ -3684,6 +3684,10 @@
             "title": "Changed",
             "type": "boolean"
           },
+          "engine_synced": {
+            "title": "Engine Synced",
+            "type": "boolean"
+          },
           "numbers_released": {
             "title": "Numbers Released",
             "type": "integer"
@@ -3697,13 +3701,19 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "voice_replaced": {
+            "title": "Voice Replaced",
+            "type": "boolean"
           }
         },
         "required": [
           "agent_id",
           "status",
           "changed",
-          "numbers_released"
+          "numbers_released",
+          "voice_replaced",
+          "engine_synced"
         ],
         "title": "AgentLifecycleOut",
         "type": "object"
@@ -5572,6 +5582,308 @@
           }
         },
         "title": "AgentUpdateIn",
+        "type": "object"
+      },
+      "AgentUpdatedOut": {
+        "additionalProperties": false,
+        "description": "The agent as it stands after an edit, and whether its calls have all taken it.",
+        "properties": {
+          "ai_disclosure_enabled": {
+            "title": "Ai Disclosure Enabled",
+            "type": "boolean"
+          },
+          "ai_disclosure_line": {
+            "title": "Ai Disclosure Line",
+            "type": "string"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "caller_has_screen": {
+            "default": false,
+            "title": "Caller Has Screen",
+            "type": "boolean"
+          },
+          "caller_memory_available": {
+            "default": true,
+            "title": "Caller Memory Available",
+            "type": "boolean"
+          },
+          "caller_memory_enabled": {
+            "title": "Caller Memory Enabled",
+            "type": "boolean"
+          },
+          "caller_memory_notice_line": {
+            "title": "Caller Memory Notice Line",
+            "type": "string"
+          },
+          "caller_memory_paused": {
+            "default": false,
+            "title": "Caller Memory Paused",
+            "type": "boolean"
+          },
+          "caller_memory_statement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caller Memory Statement"
+          },
+          "direction": {
+            "enum": [
+              "inbound",
+              "outbound",
+              "both"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "disclosure_line": {
+            "title": "Disclosure Line",
+            "type": "string"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "engine_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Model Id"
+          },
+          "engine_synced": {
+            "title": "Engine Synced",
+            "type": "boolean"
+          },
+          "engine_voice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Voice Id"
+          },
+          "extraction_fields": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExtractionField"
+            },
+            "title": "Extraction Fields",
+            "type": "array"
+          },
+          "first_words": {
+            "default": "",
+            "title": "First Words",
+            "type": "string"
+          },
+          "first_words_when_calling": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Words When Calling"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inbound_number_count": {
+            "title": "Inbound Number Count",
+            "type": "integer"
+          },
+          "language_primary": {
+            "enum": [
+              "te-IN",
+              "hi-IN",
+              "en-IN",
+              "ta-IN",
+              "kn-IN",
+              "ml-IN",
+              "mr-IN"
+            ],
+            "title": "Language Primary",
+            "type": "string"
+          },
+          "llm_surcharged": {
+            "title": "Llm Surcharged",
+            "type": "boolean"
+          },
+          "llm_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "standard",
+                  "plus",
+                  "pro"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Tier"
+          },
+          "llm_tier_effective": {
+            "enum": [
+              "standard",
+              "plus",
+              "pro"
+            ],
+            "title": "Llm Tier Effective",
+            "type": "string"
+          },
+          "llm_tier_label": {
+            "title": "Llm Tier Label",
+            "type": "string"
+          },
+          "llm_tier_source": {
+            "enum": [
+              "agent",
+              "organization",
+              "platform"
+            ],
+            "title": "Llm Tier Source",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "opening_line": {
+            "title": "Opening Line",
+            "type": "string"
+          },
+          "published": {
+            "title": "Published",
+            "type": "boolean"
+          },
+          "purpose": {
+            "enum": [
+              "sales",
+              "support"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "recording_notice_enabled": {
+            "title": "Recording Notice Enabled",
+            "type": "boolean"
+          },
+          "recording_notice_line": {
+            "title": "Recording Notice Line",
+            "type": "string"
+          },
+          "reply_languages": {
+            "items": {
+              "enum": [
+                "te-IN",
+                "hi-IN",
+                "en-IN",
+                "ta-IN",
+                "kn-IN",
+                "ml-IN",
+                "mr-IN"
+              ],
+              "type": "string"
+            },
+            "title": "Reply Languages",
+            "type": "array"
+          },
+          "script_opening_line": {
+            "default": "",
+            "title": "Script Opening Line",
+            "type": "string"
+          },
+          "script_outbound_opening_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Script Outbound Opening Line"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "live",
+              "paused",
+              "archived"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truthful_answer_rule": {
+            "title": "Truthful Answer Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "direction",
+          "status",
+          "archived_at",
+          "language_primary",
+          "reply_languages",
+          "disclosure_line",
+          "ai_disclosure_line",
+          "ai_disclosure_enabled",
+          "recording_notice_line",
+          "recording_notice_enabled",
+          "caller_memory_notice_line",
+          "caller_memory_enabled",
+          "purpose",
+          "opening_line",
+          "truthful_answer_rule",
+          "engine",
+          "published",
+          "inbound_number_count",
+          "llm_tier",
+          "llm_tier_effective",
+          "llm_tier_label",
+          "llm_tier_source",
+          "llm_surcharged",
+          "engine_synced"
+        ],
+        "title": "AgentUpdatedOut",
         "type": "object"
       },
       "AgentVoiceOut": {
@@ -21092,6 +21404,10 @@
             "title": "Overview",
             "type": "string"
           },
+          "overview_digest": {
+            "title": "Overview Digest",
+            "type": "string"
+          },
           "overview_max": {
             "title": "Overview Max",
             "type": "integer"
@@ -21116,6 +21432,10 @@
             },
             "title": "Said Names",
             "type": "array"
+          },
+          "said_names_digest": {
+            "title": "Said Names Digest",
+            "type": "string"
           },
           "said_names_max": {
             "title": "Said Names Max",
@@ -21148,6 +21468,7 @@
         },
         "required": [
           "overview",
+          "overview_digest",
           "training",
           "version",
           "updated_at",
@@ -21155,6 +21476,7 @@
           "last_write",
           "owner_edited",
           "said_names",
+          "said_names_digest",
           "said_names_max",
           "overview_max",
           "training_max"
@@ -25217,6 +25539,18 @@
         "additionalProperties": false,
         "description": "The client's names for the core details, every one at once. A blank or omitted\ndetail shows the platform's name.",
         "properties": {
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "labels": {
             "additionalProperties": {
               "maxLength": 40,
@@ -25741,7 +26075,7 @@
           "rate_per_minute": {
             "anyOf": [
               {
-                "maximum": 600.0,
+                "maximum": 120.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -26955,6 +27289,11 @@
             "title": "Period",
             "type": "string"
           },
+          "refunded_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Refunded Inr",
+            "type": "string"
+          },
           "spent_inr": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Spent Inr",
@@ -26969,7 +27308,8 @@
           "ai_assist_inr",
           "number_rental_inr",
           "adjustments_inr",
-          "expired_inr"
+          "expired_inr",
+          "refunded_inr"
         ],
         "title": "CreditUsagePeriodOut",
         "type": "object"
@@ -36979,6 +37319,18 @@
             "title": "Enabled",
             "type": "boolean"
           },
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "members": {
             "items": {
               "$ref": "#/components/schemas/HandoffMemberIn"
@@ -37155,6 +37507,10 @@
             "title": "Agent Id",
             "type": "string"
           },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
           "effective_trigger": {
             "title": "Effective Trigger",
             "type": "string"
@@ -37242,7 +37598,8 @@
           "unavailable_reason",
           "remediation",
           "recent",
-          "published"
+          "published",
+          "digest"
         ],
         "title": "HandoffOut",
         "type": "object"
@@ -44225,6 +44582,10 @@
             "title": "Core Fields",
             "type": "array"
           },
+          "core_labels_digest": {
+            "title": "Core Labels Digest",
+            "type": "string"
+          },
           "draft": {
             "anyOf": [
               {
@@ -44270,6 +44631,7 @@
           "business_type_label",
           "core_fields",
           "core_default_labels",
+          "core_labels_digest",
           "need_key",
           "standard_fields",
           "has_standard_set",
@@ -49016,6 +49378,10 @@
       "MemberRemovedOut": {
         "additionalProperties": false,
         "properties": {
+          "alerts_stopped": {
+            "title": "Alerts Stopped",
+            "type": "integer"
+          },
           "leads_still_assigned": {
             "title": "Leads Still Assigned",
             "type": "integer"
@@ -49033,7 +49399,8 @@
         "required": [
           "user_id",
           "previous_role",
-          "leads_still_assigned"
+          "leads_still_assigned",
+          "alerts_stopped"
         ],
         "title": "MemberRemovedOut",
         "type": "object"
@@ -51481,6 +51848,18 @@
       "OpeningLineIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version"
+          },
           "opening_line": {
             "maxLength": 1000,
             "minLength": 1,
@@ -51506,6 +51885,10 @@
       "OpeningLineOut": {
         "additionalProperties": false,
         "properties": {
+          "engine_synced": {
+            "title": "Engine Synced",
+            "type": "boolean"
+          },
           "opening_line": {
             "title": "Opening Line",
             "type": "string"
@@ -51533,7 +51916,8 @@
         },
         "required": [
           "opening_line",
-          "version"
+          "version",
+          "engine_synced"
         ],
         "title": "OpeningLineOut",
         "type": "object"
@@ -52892,6 +53276,18 @@
       "OverviewIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "overview": {
             "maxLength": 4000,
             "title": "Overview",
@@ -67120,6 +67516,18 @@
       "SaidNamesIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "names": {
             "items": {
               "$ref": "#/components/schemas/SaidNameIO"
@@ -72987,6 +73395,13 @@
               }
             ]
           },
+          "moments": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectExportMomentOut"
+            },
+            "title": "Moments",
+            "type": "array"
+          },
           "next_step": {
             "anyOf": [
               {
@@ -73065,7 +73480,8 @@
           "goal_reason",
           "insights",
           "captured",
-          "said"
+          "said",
+          "moments"
         ],
         "title": "SubjectExportCallOut",
         "type": "object"
@@ -73282,6 +73698,10 @@
             "title": "Leads",
             "type": "integer"
           },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          },
           "recordings_available": {
             "title": "Recordings Available",
             "type": "integer"
@@ -73297,6 +73717,7 @@
         },
         "required": [
           "leads",
+          "notes",
           "calls",
           "transcript_turns",
           "consent_records",
@@ -73644,6 +74065,89 @@
         "title": "SubjectExportLeadOut",
         "type": "object"
       },
+      "SubjectExportMomentOut": {
+        "additionalProperties": false,
+        "description": "One point marked in a call's recording (`call_extractions.moments`).",
+        "properties": {
+          "at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Ms"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at_ms",
+          "kind",
+          "label"
+        ],
+        "title": "SubjectExportMomentOut",
+        "type": "object"
+      },
+      "SubjectExportNoteOut": {
+        "additionalProperties": false,
+        "description": "A note one of the business's people typed about the subject (`lead_notes`). `body` has\nany other phone number masked; who wrote it is not said.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "written_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written At"
+          }
+        },
+        "required": [
+          "call_id",
+          "body",
+          "written_at",
+          "edited_at"
+        ],
+        "title": "SubjectExportNoteOut",
+        "type": "object"
+      },
       "SubjectExportOut": {
         "additionalProperties": false,
         "description": "The whole disclosure, and therefore the whole output whitelist\n(BACKEND-PATTERNS \u00a71).",
@@ -73727,6 +74231,13 @@
             "title": "Leads",
             "type": "array"
           },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectExportNoteOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "phone_e164": {
             "title": "Phone E164",
             "type": "string"
@@ -73752,6 +74263,7 @@
           "erasure",
           "lead",
           "leads",
+          "notes",
           "calls",
           "transcripts",
           "consent",
@@ -75281,6 +75793,10 @@
         "additionalProperties": false,
         "description": "What the removal did, in the words the operator has to read back to the client.\n\nNAMED `Team...` RATHER THAN `MemberRemovedOut`, which is what it was called for one\ncommit. `tenancy/routes.py` already exports a model of that name and a structurally\nidentical shape, and two same-named models make the generator emit BOTH under\ncollision-qualified keys (`apps__api__tenancy__routes__MemberRemovedOut`) \u2014 which\nsilently breaks every `components[\"schemas\"][\"MemberRemovedOut\"]` alias already\nwritten in `lib/api/members.ts`. That is the exact failure `scripts/\ncheck_openapi_fresh.py` records in its own docstring, and it is invisible to\n`tsc` on the branch that causes it, because the frontend compiles against a snapshot\nnobody regenerated.",
         "properties": {
+          "alerts_stopped": {
+            "title": "Alerts Stopped",
+            "type": "integer"
+          },
           "leads_still_assigned": {
             "title": "Leads Still Assigned",
             "type": "integer"
@@ -75298,7 +75814,8 @@
         "required": [
           "user_id",
           "previous_role",
-          "leads_still_assigned"
+          "leads_still_assigned",
+          "alerts_stopped"
         ],
         "title": "TeamMemberRemovedOut",
         "type": "object"
@@ -80551,6 +81068,10 @@
             "format": "uuid",
             "title": "Trial Id",
             "type": "string"
+          },
+          "unpriced_rows": {
+            "title": "Unpriced Rows",
+            "type": "integer"
           }
         },
         "required": [
@@ -80569,6 +81090,7 @@
           "started_by",
           "free_minutes",
           "cost_to_us_inr",
+          "unpriced_rows",
           "minutes_used"
         ],
         "title": "TrialStatusOut",
@@ -84751,7 +85273,7 @@
       },
       "VoiceUsageOut": {
         "additionalProperties": false,
-        "description": "The non-deleted agents in every account set to one voice, by how they use it (D-880).",
+        "description": "The agents in every account set to one voice, by how they use it (D-880).",
         "properties": {
           "live": {
             "title": "Live",
@@ -88295,6 +88817,10 @@
             ],
             "title": "Engine Agent Ref"
           },
+          "engine_synced": {
+            "title": "Engine Synced",
+            "type": "boolean"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -88303,7 +88829,8 @@
         "required": [
           "agent_id",
           "engine_agent_ref",
-          "status"
+          "status",
+          "engine_synced"
         ],
         "title": "PublishOut",
         "type": "object"
@@ -88936,6 +89463,18 @@
       "post": {
         "description": "`Idempotency-Key` is required: the request rings a real phone, and a retry of the\nsame attempt is answered from its record rather than dialled again.",
         "operationId": "place_call_api_v1_calls_post",
+        "parameters": [
+          {
+            "description": "Required, or the request is refused with 400. One fresh value per attempt, such as a UUID, of at most 255 characters (longer is refused with 400 `idempotency_key_too_long`). The same key twice is the same request.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -89912,6 +90451,18 @@
       "post": {
         "description": "`leads:dispatch` because a lead source may call the person at once. The source's\nown consent field decides whether it may; a missing answer keeps the lead and holds\nthe call, as on the source's webhook.",
         "operationId": "create_lead_api_v1_leads_post",
+        "parameters": [
+          {
+            "description": "Required, or the request is refused with 400. One fresh value per attempt, such as a UUID, of at most 255 characters (longer is refused with 400 `idempotency_key_too_long`). The same key twice is the same request.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -90391,7 +90942,7 @@
     },
     "/hooks/v1/ingest/push/{webhook_id}": {
       "post": {
-        "description": "For senders that post to a URL and cannot add a header. The secret travels in the `token` query parameter of the address shown once when the source is created; the `X-Ingest-Secret` header is accepted too. Every verified push is answered 200, including the leads we could not use, which appear in the delivery log with the reason.",
+        "description": "For senders that post to a URL and cannot add a header. The secret travels in the `token` query parameter of the address shown once when the source is created; the `X-Ingest-Secret` header is accepted too. A verified push is answered 200, including the leads we could not use, which appear in the delivery log with the reason. A push with more than 50 new leads is answered 503 `lead_push_too_many` once that many are saved: sending the same push again takes the rest.",
         "operationId": "ingest_push_hooks_v1_ingest_push__webhook_id__post",
         "parameters": [
           {
@@ -94543,7 +95094,7 @@
         "x-whyb-permission": "admin:tenants"
       },
       "put": {
-        "description": "The language model one client's agents run when the agent itself names none, with the real model identifiers the client realm never sees (it reads tiers).\n\nEach row carries TWO figures of different kinds. `client_surcharge_inr_per_minute` is what choosing that model ADDS to the client's bill per minute. `platform_cost_inr_per_minute` is what the language leg costs WHYB VOICE at list price, per minute of a 5-minute call. `tier` is the word the client reads for the model. `agents` lists each agent with the model it runs and the level that chose it.\n\nA row with `is_available: false` cannot be chosen; `unavailable_reason` says what is missing.\n\nSend `null` to put the account back on the platform's model. A model this platform does not run is refused with `llm_model_not_available`; one it supports but cannot serve yet with `llm_model_not_deployed`. Recorded in the audit ledger against the client's account, because it changes what their calls cost and how their agents answer.\n\nEvery LIVE agent that has not chosen a model of its own is re-published to the voice platform in the same transaction, so the change reaches the phone line and not only this record. If that push fails, nothing is saved. Agents that have chosen a model of their own are untouched \u2014 this sets what the others follow.",
+        "description": "The language model one client's agents run when the agent itself names none, with the real model identifiers the client realm never sees (it reads tiers).\n\nEach row carries TWO figures of different kinds. `client_surcharge_inr_per_minute` is what choosing that model ADDS to the client's bill per minute. `platform_cost_inr_per_minute` is what the language leg costs WHYB VOICE at list price, per minute of a 5-minute call. `tier` is the word the client reads for the model. `agents` lists each agent with the model it runs and the level that chose it.\n\nA row with `is_available: false` cannot be chosen; `unavailable_reason` says what is missing.\n\nSend `null` to put the account back on the platform's model. A model this platform does not run is refused with `llm_model_not_available`; one it supports but cannot serve yet with `llm_model_not_deployed`. Recorded in the audit ledger against the client's account, because it changes what their calls cost and how their agents answer.\n\nThe choice is saved at once. Every LIVE agent that has not chosen a model of its own is then re-published to the voice platform in the background, within moments, and tried again by itself when that is refused. Agents that have chosen a model of their own are untouched: this sets what the others follow.",
         "operationId": "admin_set_llm_default_v1_admin_organizations__org_id__llm_defaults_put",
         "parameters": [
           {
@@ -95667,7 +96218,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-cap": {
       "patch": {
-        "description": "The operator's door onto the same write, for onboarding and for support acting as themselves. A client sets their own agent's cap on `PATCH /v1/agents/{agent_id}/call-cap`.\n\nApplies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If that push fails nothing is saved. It binds the NEXT call \u2014 a call already in progress runs to its own cap.\n\n`null` restores the platform default; it never means unlimited. Out-of-range values are refused with `call_cap_out_of_range`.",
+        "description": "The operator's door onto the same write, for onboarding and for support acting as themselves. A client sets their own agent's cap on `PATCH /v1/agents/{agent_id}/call-cap`.\n\nApplies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If the agent's own publish is refused, nothing is saved. An inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then. It binds the NEXT call: a call already in progress runs to its own cap.\n\n`null` restores the platform default; it never means unlimited. Out-of-range values are refused with `call_cap_out_of_range`.",
         "operationId": "set_call_cap_v1_admin_tenants__tenant_id__agents__agent_id__call_cap_patch",
         "parameters": [
           {
@@ -96016,6 +96567,7 @@
         "x-whyb-permission": "agents:write"
       },
       "post": {
+        "description": "On a live agent the version is staged: callers keep hearing the applied one until `POST /v1/admin/tenants/{tenant_id}/agents/{agent_id}/apply`. Any other agent takes it at once, and one the voice platform already holds is re-published with it.",
         "operationId": "write_prompt_v1_admin_tenants__tenant_id__agents__agent_id__prompt_post",
         "parameters": [
           {
@@ -96067,7 +96619,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Write a new immutable prompt version; a LIVE agent is re-published",
+        "summary": "Write a new prompt version; on a live agent it waits for Apply",
         "tags": [
           "admin"
         ],
@@ -97115,7 +97667,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/campaigns/{campaign_id}": {
       "delete": {
-        "description": "Deletes only a draft that never dialled; anything else is refused with `campaign_has_history` (archive it instead). Needs `X-Confirm-Action: delete_campaign:<campaign_id>` and a recent second factor.",
+        "description": "Deletes a draft that never dialled. While deleting started campaigns is switched on for this server, it also deletes an archived campaign that has finished or was stopped; its calls, recordings and charges are kept. Refused with `campaign_has_history` for any other campaign, `campaign_not_archived` for a finished one not archived yet, and `campaign_has_scrub_record` for one with a do-not-disturb check on record. Needs `X-Confirm-Action: delete_campaign:<campaign_id>` and a recent second factor.",
         "operationId": "admin_delete_v1_admin_tenants__tenant_id__campaigns__campaign_id__delete",
         "parameters": [
           {
@@ -97183,7 +97735,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Delete a client's draft that never made a call, with a reason; the client is told",
+        "summary": "Delete a client's campaign, with a reason; the client is told",
         "tags": [
           "admin"
         ],
@@ -100161,7 +100713,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/lead-fields/core-labels": {
       "put": {
-        "description": "Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name.",
+        "description": "Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name. Refused (409) when the names changed since `expected_digest` was read.",
         "operationId": "admin_put_core_labels_v1_admin_tenants__tenant_id__lead_fields_core_labels_put",
         "parameters": [
           {
@@ -102296,7 +102848,7 @@
         "x-whyb-permission": "agents:read"
       },
       "patch": {
-        "description": "Applies immediately. A live agent is re-published to the voice platform in the same transaction \u2014 including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up \u2014 and if that push fails nothing is saved.\n\n`reply_languages` sets the languages the agent replies in, in order, at most four; the first becomes its main language and the one it falls back to when it cannot tell which language a caller is speaking.\n\n`llm_tier` is the one field where sending `null` MEANS something: it clears this agent's own AI model tier so it follows the account default again. Omit the field entirely to leave the current choice alone. A tier that is not switched on yet is refused with `llm_tier_not_available` \u2014 `GET /v1/organization/llm-defaults` marks those tiers `is_available: false`. Choosing the tier the agent is already on changes nothing. Where that read says `tier_choosable: false`, any tier is refused with `llm_tier_not_chosen_here` and only `null` is accepted.\n\n`engine_voice_id` and `engine_model_id` choose from the voice platform's own list (`GET /v1/agents/engine-catalogue`, whose model ids are opaque) where it supplies one; `null` clears a choice that has not yet been published. An entry that list marks unavailable is refused with its reason.\n\n`purpose` is what the agent is for: `sales` (selling) or `support` (helping customers). A support agent never marks a caller interested on their tone alone; the outcomes you set still move callers as you set them. Changing only `purpose` does not republish the agent.\n\nAn archived agent is refused: restore it first.",
+        "description": "Applies immediately. A live agent is re-published to the voice platform in the same transaction \u2014 including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up. If the agent's own publish is refused, nothing is saved; an inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then.\n\n`reply_languages` sets the languages the agent replies in, in order, at most four; the first becomes its main language and the one it falls back to when it cannot tell which language a caller is speaking.\n\n`llm_tier` is the one field where sending `null` MEANS something: it clears this agent's own AI model tier so it follows the account default again. Omit the field entirely to leave the current choice alone. A tier that is not switched on yet is refused with `llm_tier_not_available` \u2014 `GET /v1/organization/llm-defaults` marks those tiers `is_available: false`. Choosing the tier the agent is already on changes nothing. Where that read says `tier_choosable: false`, any tier is refused with `llm_tier_not_chosen_here` and only `null` is accepted.\n\n`engine_voice_id` and `engine_model_id` choose from the voice platform's own list (`GET /v1/agents/engine-catalogue`, whose model ids are opaque) where it supplies one; `null` clears a choice that has not yet been published. An entry that list marks unavailable is refused with its reason.\n\n`purpose` is what the agent is for: `sales` (selling) or `support` (helping customers). A support agent never marks a caller interested on their tone alone; the outcomes you set still move callers as you set them. Changing only `purpose` does not republish the agent.\n\nAn archived agent is refused: restore it first.",
         "operationId": "update_agent_route_v1_agents__agent_id__patch",
         "parameters": [
           {
@@ -102325,7 +102877,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AgentOut"
+                  "$ref": "#/components/schemas/AgentUpdatedOut"
                 }
               }
             },
@@ -102799,7 +103351,7 @@
     },
     "/v1/agents/{agent_id}/call-cap": {
       "patch": {
-        "description": "The cost-runaway guard on one of your own agents \u2014 the screen's \"Longest one call may run\". `worst_case_call_cost_inr` on the response is what one call that runs the whole cap costs YOU, struck at the dearest minute this account can be charged.\n\nApplies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If that push fails nothing is saved. It binds the NEXT call \u2014 a call already in progress runs to its own cap.\n\n`null` restores the platform default; it never means unlimited. Out-of-range values are refused with `call_cap_out_of_range`.",
+        "description": "The cost-runaway guard on one of your own agents \u2014 the screen's \"Longest one call may run\". `worst_case_call_cost_inr` on the response is what one call that runs the whole cap costs YOU, struck at the dearest minute this account can be charged.\n\nApplies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If the agent's own publish is refused, nothing is saved. An inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then. It binds the NEXT call: a call already in progress runs to its own cap.\n\n`null` restores the platform default; it never means unlimited. Out-of-range values are refused with `call_cap_out_of_range`.",
         "operationId": "set_my_agent_call_cap_v1_agents__agent_id__call_cap_patch",
         "parameters": [
           {
@@ -103296,7 +103848,7 @@
     },
     "/v1/agents/{agent_id}/caller-screen": {
       "patch": {
-        "description": "For an agent that walks callers through an app or a website while they hold the phone: on, it may name what is on their screen, gives one step at a time and waits until they say it is done, says a step again more shortly when they could not do it, and spells a web address letter by letter. Off for every agent unless switched on.\n\nSwitching on also gives the agent the \"Give callers time\" silence settings and longest call wherever they are still the default (`give_callers_time_settings` names them).\n\nApplies immediately: a live agent is re-published to the voice platform in the same transaction, and if that push fails nothing is saved.",
+        "description": "For an agent that walks callers through an app or a website while they hold the phone: on, it may name what is on their screen, gives one step at a time and waits until they say it is done, says a step again more shortly when they could not do it, and spells a web address letter by letter. Off for every agent unless switched on.\n\nSwitching on also gives the agent the \"Give callers time\" silence settings and longest call wherever they are still the default (`give_callers_time_settings` names them).\n\nApplies immediately: a live agent is re-published to the voice platform in the same transaction. If the agent's own publish is refused, nothing is saved. An inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then.",
         "operationId": "set_caller_screen_route_v1_agents__agent_id__caller_screen_patch",
         "parameters": [
           {
@@ -104104,7 +104656,7 @@
     },
     "/v1/agents/{agent_id}/script/opening-line": {
       "put": {
-        "description": "For changing the opening line in place (D-846), and for setting the line an agent that answers and places calls opens the calls it places with (`when: calls`, D-920). The rest of the script is kept. Refused while other script changes are waiting to go live.",
+        "description": "For changing the opening line in place (D-846), and for setting the line an agent that answers and places calls opens the calls it places with (`when: calls`, D-920). The rest of the script is kept. Refused while other script changes are waiting to go live, and (409) when the line changed since `expected_version`.",
         "operationId": "replace_opening_line_v1_agents__agent_id__script_opening_line_put",
         "parameters": [
           {
@@ -110414,6 +110966,18 @@
                 }
               ],
               "title": "Callback Open"
+            }
+          },
+          {
+            "description": "True: only the one-off calls a person placed (Make a call)",
+            "in": "query",
+            "name": "placed_by_person",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "True: only the one-off calls a person placed (Make a call)",
+              "title": "Placed By Person",
+              "type": "boolean"
             }
           },
           {
@@ -126486,7 +127050,7 @@
     },
     "/v1/lead-fields/core-labels": {
       "put": {
-        "description": "Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name.",
+        "description": "Only the name shown on this client's screens, lists and exports changes; what each detail holds, and the instruction the call reader follows, stay the platform's. A blank name shows the platform's again. Two details may not share a name. Refused (409) when the names changed since `expected_digest` was read.",
         "operationId": "put_core_labels_v1_lead_fields_core_labels_put",
         "requestBody": {
           "content": {
@@ -137508,7 +138072,7 @@
         "x-whyb-permission": "org:read"
       },
       "put": {
-        "description": "The AI model tier this account's agents run when the agent itself names none: `standard`, `plus` or `pro`. Which model answers each tier is WHYB Voice's, and is not part of this response.\n\nResolution is three levels: the agent's own choice, then this account default, then WHYB Voice's default. `effective_tier` is what an agent that has chosen nothing runs.\n\n`client_surcharge_inr_per_minute` on each tier is what choosing it ADDS to this account's bill for every minute it runs \u2014 the plan's own model surcharge, `0` when the plan quotes none and `0` on a tier that is not an upgrade. `in_force_surcharge_inr_per_minute` is what the tier in force adds now; following WHYB Voice's default is never surcharged.\n\nA tier with `is_available: false` cannot be chosen yet; `unavailable_reason` says so.\n\nSend `null` to go back to following WHYB Voice's default. A tier that is not switched on yet is refused with `llm_tier_not_available`. Choosing the tier the account is already on changes nothing. Where `tier_choosable` is false (a voice platform that runs its own models, whose model is included in the per-minute price) any tier is refused with `llm_tier_not_chosen_here`; `null` is still accepted.\n\nEvery LIVE agent that has not chosen a model of its own is re-published to the voice platform in the same transaction, so the change reaches the phone line and not only this record. If that push fails, nothing is saved. Agents that have chosen a model of their own are untouched \u2014 this sets what the others follow.",
+        "description": "The AI model tier this account's agents run when the agent itself names none: `standard`, `plus` or `pro`. Which model answers each tier is WHYB Voice's, and is not part of this response.\n\nResolution is three levels: the agent's own choice, then this account default, then WHYB Voice's default. `effective_tier` is what an agent that has chosen nothing runs.\n\n`client_surcharge_inr_per_minute` on each tier is what choosing it ADDS to this account's bill for every minute it runs \u2014 the plan's own model surcharge, `0` when the plan quotes none and `0` on a tier that is not an upgrade. `in_force_surcharge_inr_per_minute` is what the tier in force adds now; following WHYB Voice's default is never surcharged.\n\nA tier with `is_available: false` cannot be chosen yet; `unavailable_reason` says so.\n\nSend `null` to go back to following WHYB Voice's default. A tier that is not switched on yet is refused with `llm_tier_not_available`. Choosing the tier the account is already on changes nothing. Where `tier_choosable` is false (a voice platform that runs its own models, whose model is included in the per-minute price) any tier is refused with `llm_tier_not_chosen_here`; `null` is still accepted.\n\nThe choice is saved at once. Every LIVE agent that has not chosen a model of its own is then re-published to the voice platform in the background, within moments, and tried again by itself when that is refused. Agents that have chosen a model of their own are untouched: this sets what the others follow.",
         "operationId": "set_organization_llm_default_v1_organization_llm_defaults_put",
         "requestBody": {
           "content": {

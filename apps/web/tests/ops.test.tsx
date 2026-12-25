@@ -56,7 +56,7 @@ import { PIPECAT_CLOUD_PATH } from "@/lib/api/pipecatCloud";
 
 import { formatISTInput, istInputToInstant } from "@/components/ui";
 
-import { problem, renderAdminPage, type Routes } from "./harness";
+import { noReply, problem, renderAdminPage, type Routes } from "./harness";
 import { InCallDataUsePanel } from "@/app/admin/ops/InCallDataUsePanel";
 import { OPS_RATE_CARD_PATH } from "@/lib/api/opsRateCard";
 import { OPS_RATE_CARD } from "./fixtures/opsRateCard";
@@ -3488,6 +3488,29 @@ describe("a first key", () => {
       const sent = calls.find((r) => r.method === "PUT" && r.path.endsWith("/gemini_api_key"));
       expect(JSON.parse(sent?.body ?? "null")).toEqual({ value: "AIza-first-key", reason: "First set-up" });
     });
+  });
+
+  it("pasted with a space at its end is known as stored once its answer was lost", async () => {
+    let stored = false;
+    const { client } = renderAdminPage(<OpsConfigPage />, {
+      ...configRoutes(SUPERADMIN, {}),
+      [OPS_SECRETS_PATH]: () =>
+        stored
+          ? secretsList({ secrets: [{ ...GEMINI_ROW, version: 1, last_four: "-key" }] })
+          : fresh({})[OPS_SECRETS_PATH],
+      [`PUT ${OPS_SECRETS_PATH}/gemini_api_key`]: () => {
+        stored = true;
+        return noReply();
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Save Gemini API Key" }));
+    fireEvent.change(screen.getByLabelText(/^Key/), { target: { value: "AIza-first-key " } });
+    fireEvent.click(within(screen.getByLabelText(/^Key/).closest("form")!).getByRole("button", { name: "Save" }));
+    await screen.findByText("We could not confirm that went through.");
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    await waitFor(() => expect(screen.queryByText("We could not confirm that went through.")).toBeNull());
   });
 
   it("of our own making is made here, and says where else it goes", async () => {

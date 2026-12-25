@@ -49,6 +49,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.call_script import business_names_section
 from whyb_shared.engine import AgentConfig
 
+from apps.api.core.edit_digest import assert_not_changed
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox
@@ -505,11 +506,21 @@ def _clean(value: str, *, limit: int, field: str) -> str:
     return cleaned
 
 
-async def save_overview(session: AsyncSession, tenant_id: UUID, value: str) -> str:
+async def save_overview(
+    session: AsyncSession, tenant_id: UUID, value: str, *, expected_digest: str | None = None
+) -> str:
     """The owner's own words about the business. Pip reads them; agents do not. A change
-    queues a rewrite."""
+    queues a rewrite. Refused when they changed since the editor read them
+    (`expected_digest`, the digest of `Training.overview`)."""
     row = await _locked(session, tenant_id)
     overview = _clean(value, limit=OVERVIEW_MAX, field="overview")
+    assert_not_changed(
+        row.overview or "",
+        overview,
+        expected_digest,
+        code="overview_changed_elsewhere",
+        detail="Someone else changed this while you were writing.",
+    )
     await session.execute(
         text("UPDATE company_trainings SET overview = :o, updated_at = now() WHERE tenant_id = :t"),
         {"o": overview or None, "t": tenant_id},
@@ -537,10 +548,15 @@ def _clean_name(value: str, *, limit: int) -> str:
 
 
 async def save_said_names(
-    session: AsyncSession, tenant_id: UUID, names: Sequence[tuple[str, str]]
+    session: AsyncSession,
+    tenant_id: UUID,
+    names: Sequence[tuple[str, str]],
+    *,
+    expected_digest: str | None = None,
 ) -> bool:
     """The whole list, replacing the one before it. Live agents are brought onto it. Returns
-    whether anything changed; the same list again changes nothing and queues nothing."""
+    whether anything changed; the same list again changes nothing and queues nothing. Refused
+    when it changed since the editor read it (`expected_digest`, of `Training.said_names`)."""
     from apps.api.agents.live_apply import queue_live_apply
 
     held: dict[str, tuple[str, str]] = {}
@@ -558,8 +574,16 @@ async def save_said_names(
         )
     row = await _locked(session, tenant_id)
     wanted = tuple(held.values())
-    if wanted == _names(row.said_names):
+    stored = _names(row.said_names)
+    if wanted == stored:
         return False
+    assert_not_changed(
+        stored,
+        wanted,
+        expected_digest,
+        code="said_names_changed_elsewhere",
+        detail="Someone else changed these names while you were editing.",
+    )
     await session.execute(
         text("UPDATE company_trainings SET said_names = CAST(:n AS jsonb) WHERE tenant_id = :t"),
         {
