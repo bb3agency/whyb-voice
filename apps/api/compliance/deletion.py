@@ -1292,7 +1292,13 @@ _EMPTIED_SQL: Final[dict[str, str]] = {
 
 
 async def was_emptied(session: AsyncSession, *, kind: str, record_id: str) -> bool:
-    """True when the call or lead this file would be kept for has been emptied."""
+    """True when the call or lead this file would be kept for has been emptied. An id that is
+    not one of ours names no row, like a row that is not there: asked of the database it would
+    raise, and end the delivery on every one of its tries."""
+    try:
+        UUID(record_id)
+    except ValueError:
+        return False
     params = {"id": record_id} | ({"anon": ANONYMIZED_PREFIX} if kind == "lead" else {})
     return bool(await session.scalar(text(_EMPTIED_SQL[kind]), params))
 

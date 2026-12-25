@@ -22,6 +22,7 @@ from typing import Any
 
 import httpx
 import pytest
+from apps.api.compliance.deletion import was_emptied
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.integrations import service
@@ -573,3 +574,10 @@ async def test_a_rejected_delivery_is_not_retried_at_all(monkeypatch) -> None:
     assert outcome == "rejected 400", "a permanent rejection returns rather than retrying"
     assert [code for code, _ in fired] == ["outbound_webhook_exhausted"]
     assert "permanent" in (fired[0][1] or ""), "and the alert says WHY we stopped"
+
+
+async def test_an_id_that_is_not_ours_does_not_end_a_delivery() -> None:
+    """A body made by hand, or by an older version, on its second try."""
+    async with tenant_session(uuid7()) as session:
+        for kind in ("lead", "call"):
+            assert await was_emptied(session, kind=kind, record_id="1") is False
