@@ -36,6 +36,7 @@ from apps.api.campaigns import routes as campaign_routes
 from apps.api.campaigns.notes import account_fields
 from apps.api.compliance import dnc
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.dnc import SHOWN_TO_CLIENT_SQL
 from apps.api.compliance.service import credits_exhausted
 from apps.api.core.auth import client_request_ip, requires_key
 from apps.api.core.context import Principal, request_facts_var
@@ -742,7 +743,7 @@ async def list_dnc(
         await session.execute(
             text(
                 "SELECT id, phone_e164, scope, source, added_at FROM dnc_list d "
-                f"WHERE ({_AFTER}) AND {dnc.SHOWN_TO_CLIENT_SQL} ORDER BY id DESC LIMIT :n"
+                f"WHERE ({_AFTER}) AND {SHOWN_TO_CLIENT_SQL} ORDER BY id DESC LIMIT :n"
             ),
             {"after": after, "n": limit + 1},
         )
