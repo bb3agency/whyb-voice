@@ -6808,8 +6808,9 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
     pipeline is late by the SLO's own definition and the poller is what repairs it.
 
     A CALL THAT REACHED NOBODY (`busy`, `no_answer`, `voicemail`, `failed`) owes no
-    conversation, so it is asked the two things its pipeline always leaves: the outcome on
-    its row, and its campaign contact off `dialing`. Read as "no completed call row", every
+    conversation, so it is asked the things its pipeline always leaves: the outcome on its
+    row, its campaign contact off `dialing`, and its charge where the engine's record says one
+    is due (a voicemail's minutes are billed). Read as "no completed call row", every
     unanswered dial was re-driven whole on each tick of the listing window and counted as a
     lost webhook.
 
@@ -6916,7 +6917,8 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
     finished_at = ended_at or snapshot.ended_at
     late = finished_at is not None and datetime.now(UTC) - finished_at >= PIPELINE_STALL_AFTER
     if status != "completed":
-        return "unfinished_pipeline" if late and not unreached_settled else "settled"
+        owed = not unreached_settled or (_owes_usage(snapshot) and not present["usage"])
+        return "unfinished_pipeline" if late and owed else "settled"
 
     expected = _expected_artifacts(
         snapshot, extraction_owed=bool(extraction_owed), crm_fanout_owed=bool(crm_fanout_owed)
@@ -7171,10 +7173,12 @@ _OUTSTANDING_CALLS_SQL = (
     "FROM calls c "
     "WHERE COALESCE(c.started_at, c.created_at) < now() - :after "
     "AND COALESCE(c.started_at, c.created_at) > now() - :horizon "
-    "AND (c.status <> ALL(:terminal) OR (c.status = 'completed' "
+    # A voicemail is talk time and billed like an answered call; it owes no reading.
+    "AND (c.status <> ALL(:terminal) OR (c.status IN ('completed', 'voicemail') "
     "  AND COALESCE(c.ended_at, c.created_at) < now() - :after "
     "  AND (NOT EXISTS (SELECT 1 FROM usage_events u WHERE u.call_id = c.id) "
-    "    OR (NOT EXISTS (SELECT 1 FROM call_extractions e WHERE e.call_id = c.id) "
+    "    OR (c.status = 'completed' "
+    "      AND NOT EXISTS (SELECT 1 FROM call_extractions e WHERE e.call_id = c.id) "
     f"      AND {EXTRACTION_OWED_SQL})))) "
     "AND NOT (c.engine_call_id = ANY(CAST(:set_aside AS text[]))) "
     # A dial the engine never named holds our placeholder, which no engine can answer for:

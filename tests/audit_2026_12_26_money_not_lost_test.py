@@ -1,0 +1,75 @@
+"""Money that a stopped worker or an early statement would leave out.
+
+A voicemail is talk time on the client's bill like any call, so a sweep must find one whose
+charge was never written. A month's statement is kept for good once issued, so it waits a little
+for a call of that month still being settled. And Pip takes the same amounts the screens take."""
+
+from __future__ import annotations
+
+from typing import Any
+from uuid import UUID
+
+import pytest
+from apps.api.db.session import tenant_session
+from apps.api.engine import get_engine
+from sqlalchemy import text
+from tests.poller_guarantee_test import (  # noqa: F401 (fixtures)
+    _age_beyond_the_listing_window,
+    _artifacts,
+    _drain,
+    _ingest_only,
+    _Repairs,
+    _staged,
+    _stub_storage,
+    _sweep_one_tenant,
+    repairs,
+)
+
+pytestmark = [pytest.mark.rls]
+
+
+async def _unmetered_voicemail(label: str, monkeypatch: pytest.MonkeyPatch) -> tuple[UUID, str]:
+    """A voicemail whose pipeline wrote the outcome and then failed at its charge."""
+    tenant_id, agent_ref, execution_id = await _staged(label)
+    await _ingest_only(tenant_id, agent_ref, execution_id)
+    get_engine()._calls[execution_id]["status"] = "voicemail"  # type: ignore[attr-defined]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE calls SET status = 'voicemail', outcome_tag = 'missed' "
+                "WHERE engine_call_id = :e"
+            ),
+            {"e": execution_id},
+        )
+    engine = get_engine()
+    real = engine.get_execution
+
+    async def _settled(call_id: str) -> Any:
+        """Our own loop's record: a settled voicemail is ready to be billed for its minutes."""
+        snapshot = await real(call_id)
+        cost = engine._cost_for(60)  # type: ignore[attr-defined]
+        return snapshot.model_copy(
+            update={"billable_ready": True, "transcript": [], "cost": cost, "duration_s": 60}
+        )
+
+    monkeypatch.setattr(engine, "get_execution", _settled)
+    return tenant_id, execution_id
+
+
+async def test_a_voicemail_that_was_never_charged_is_found_and_charged(
+    repairs: _Repairs,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, execution_id = await _unmetered_voicemail("vmunpaid", monkeypatch)
+    assert (await _artifacts(tenant_id, execution_id))["usage"] == 0
+    await _age_beyond_the_listing_window(tenant_id, execution_id)
+    repairs.forget()
+
+    await _sweep_one_tenant(monkeypatch, tenant_id)
+    assert execution_id in repairs.executions()
+    await _drain(repairs)
+    assert (await _artifacts(tenant_id, execution_id))["usage"] > 0
+
+    repairs.forget()
+    await _sweep_one_tenant(monkeypatch, tenant_id)
+    assert execution_id not in repairs.executions(), "charged once, it is left alone"
