@@ -23,8 +23,9 @@ queues the job, the job itself, and the re-decision at the end of every publish.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 import pytest
@@ -42,7 +43,7 @@ from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import DEFAULT_FAKE_CAPABILITIES, FakeEngine
 from apps.api.tenancy import business_copy
-from apps.workers import pipeline
+from apps.workers import inbound_cutover, pipeline
 from apps.workers.inbound_cutover import apply_inbound_credit_state
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
@@ -659,6 +660,53 @@ async def test_a_refused_restore_alerts_in_the_other_direction(
         "believes this paid-up client's phone is answering while its callers are still "
         "hearing the apology"
     )
+
+
+async def test_a_paid_up_clients_phone_comes_back_by_itself_after_an_outage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The top-up that brings the phone back happens once. The quick tries last under two
+    minutes, and a voice platform away for longer left the client's callers hearing the apology
+    until a person acted."""
+    import apps.api.engine as engine_module
+    from arq import Retry
+
+    tenant_id, agent_id = await _tenant()
+    await _publish(tenant_id, agent_id)
+    await _spend(tenant_id, "-50.00")
+    await _reconcile(tenant_id)
+    assert await _silenced_at(tenant_id, agent_id) is not None
+    await _topup(tenant_id, "500.00")
+
+    queued: list[tuple[str, dict[str, Any], timedelta]] = []
+
+    async def _enqueue(
+        job: str, payload: dict[str, Any], *, job_id: str, _defer_by: timedelta
+    ) -> str:
+        queued.append((job, payload, _defer_by))
+        return job_id
+
+    monkeypatch.setattr(inbound_cutover, "enqueue", _enqueue)
+    payload: dict[str, Any] = {"tenant_id": str(tenant_id)}
+    previous = dict(engine_module._instances)
+    engine_module._instances["fake"] = _UnpublishableEngine()
+    try:
+        for attempt in (1, 2):
+            with pytest.raises(Retry):
+                await apply_inbound_credit_state({"job_try": attempt}, payload)
+        assert await apply_inbound_credit_state({"job_try": 3}, payload) == "again_later:1"
+        last = {**payload, "asked_again": inbound_cutover.AGAIN_TIMES}
+        assert await apply_inbound_credit_state({"job_try": 3}, last) == "abandoned:1"
+    finally:
+        engine_module._instances.clear()
+        engine_module._instances.update(previous)
+
+    ((job, again, wait),) = queued
+    assert job == INBOUND_CUTOVER_JOB and wait == inbound_cutover.AGAIN_AFTER
+    assert await apply_inbound_credit_state({"job_try": 1}, again) == (
+        "silenced=0 restored=1 unchanged=0"
+    )
+    assert await _silenced_at(tenant_id, agent_id) is None
 
 
 async def test_a_publish_on_an_engine_that_cannot_swap_a_script_does_not_pretend() -> None:

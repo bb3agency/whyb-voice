@@ -25,7 +25,7 @@ the entry that takes it back UP are each published in the SAME TRANSACTION as th
 row that earned them (BACKEND-PATTERNS §4), so a rolled-back charge cannot leave a phone
 silent and a committed top-up cannot lose the job that brings it back.
 
-**RECOVERY IS THE HALF THAT FAILS SILENTLY, SO IT HAS TWO PATHS TO IT.** A client who tops
+**RECOVERY IS THE HALF THAT FAILS SILENTLY, SO IT HAS THREE PATHS TO IT.** A client who tops
 up at 9pm must not find their phone still dead in the morning, and the failure mode of the
 top-up edge is that nobody notices for a night. So besides the upward crossing:
 
@@ -34,7 +34,8 @@ top-up edge is that nobody notices for a night. So besides the upward crossing:
   agent's real script from silently undoing the cutover;
 * the post-call pipeline enqueues one of these jobs, at most once per call, whenever it
   meters a call for a tenant it finds exhausted — which is what catches an edge that never
-  moved the ledger at all (a trial ending, a plan tier changing under a zero wallet).
+  moved the ledger at all (a trial ending, a plan tier changing under a zero wallet);
+* a restore the voice platform would not take is asked for again every `AGAIN_AFTER`.
 
 **THIS JOB MAY RUN TWICE AND THAT IS ACCEPTED.** The outbox is at-least-once and
 `reconcile_inbound_answering` is idempotent by construction: `agents.inbound_silenced_at`
@@ -46,7 +47,8 @@ phone number, no balance.
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
@@ -58,7 +60,7 @@ from apps.api.campaigns.controls import resume_campaigns_after_credit
 from apps.api.compliance.service import credits_exhausted
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
-from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 
@@ -70,6 +72,31 @@ log = get_logger(__name__)
 #: wait five minutes and a phone line that is answering calls its owner cannot pay for, or
 #: refusing calls its owner HAS paid for, cannot.
 RETRY_BACKOFF_S: tuple[float, ...] = (15.0, 60.0)
+
+#: This job's own name, for the pass it queues for itself (`billing.service.INBOUND_CUTOVER_JOB`).
+JOB_NAME: Final = "apply_inbound_credit_state"
+
+#: A line still off for a client who has credit is asked for again this often once the quick
+#: tries are spent, and this many times (a day). The crossing that brought us here never comes
+#: again, so without this one outage of a few minutes left a paid-up client's phone off until a
+#: person acted. A line still ON for a client with none needs no such pass: the next call it
+#: answers queues one (`workers/pipeline`).
+AGAIN_AFTER: Final = timedelta(minutes=10)
+AGAIN_TIMES: Final = 144
+
+
+async def _again_later(tenant_id: UUID, *, asked: int) -> bool:
+    """Queue one more pass. The id is the slot's, so two chains for one client become one."""
+    if asked >= AGAIN_TIMES:
+        return False
+    slot = int((datetime.now(UTC) + AGAIN_AFTER).timestamp() // AGAIN_AFTER.total_seconds())
+    await enqueue(
+        JOB_NAME,
+        {"tenant_id": str(tenant_id), "asked_again": asked + 1},
+        job_id=job_id_for(JOB_NAME, str(tenant_id), "again", str(slot)),
+        _defer_by=AGAIN_AFTER,
+    )
+    return True
 
 
 async def apply_inbound_credit_state(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -132,6 +159,14 @@ async def apply_inbound_credit_state(ctx: dict[str, Any], payload: dict[str, Any
         attempt = job_try(ctx)
         if attempt < WORKER_MAX_TRIES:
             raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
+        if not exhausted and await _again_later(
+            tenant_id, asked=int(payload.get("asked_again") or 0)
+        ):
+            log.warning(
+                "inbound_cutover_put_off",
+                extra={"tenant_id": str(tenant_id), "failed": outcome.failed},
+            )
+            return f"again_later:{outcome.failed}"
         log.error(
             "inbound_cutover_abandoned",
             extra={"tenant_id": str(tenant_id), "failed": outcome.failed},

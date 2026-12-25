@@ -22,6 +22,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.carrier import ENGINE_NUMBER_PROVIDER
 from whyb_shared.config import EngineName
 
 from apps.api.campaigns.carrier_accounts import (
@@ -39,6 +40,7 @@ from apps.api.campaigns.new_numbers import (
     start,
     tell_client,
 )
+from apps.api.campaigns.number_accounts import clients_buy_on
 from apps.api.compliance.kyc import KycRecord, read_kyc
 from apps.api.compliance.kyc_documents import open_document
 from apps.api.core.errors import ProblemError
@@ -361,6 +363,34 @@ async def _say_what_is_next(
         await tell_client(
             session, tenant_id=tenant_id, certificate=kind, note=FRESH_CERTIFICATE_NOTE
         )
+
+
+#: An open account approved where numbers are sold, with no number from there ever, and never
+#: told that it can choose one.
+_NEVER_TOLD_SQL: Final = (
+    "SELECT EXISTS (SELECT 1 FROM number_applications a JOIN organizations o "
+    "ON o.id = a.tenant_id WHERE a.tenant_id = :tid AND a.account = :account "
+    "AND a.status = 'accepted' AND o.closed_at IS NULL AND o.deleted_at IS NULL) "
+    "AND NOT EXISTS (SELECT 1 FROM phone_numbers WHERE tenant_id = :tid AND provider = :from) "
+    "AND NOT EXISTS (SELECT 1 FROM new_number_tasks WHERE tenant_id = :tid "
+    "AND told_step = 'number')"
+)
+
+
+async def tell_it_can_choose(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Tell a client approved before numbers were on sale that it can choose one now, as its
+    phone-number page says we will. `_say_what_is_next` speaks only when the approval arrives,
+    and says nothing while no price is attested or no number is sold here."""
+    on = clients_buy_on()
+    if on is None or not await session.scalar(
+        text(_NEVER_TOLD_SQL),
+        {"tid": tenant_id, "account": papers_account(on), "from": ENGINE_NUMBER_PROVIDER[on]},
+    ):
+        return False
+    if not (await read_journey(session, tenant_id=tenant_id)).buys_for_itself:
+        return False
+    await tell_client(session, tenant_id=tenant_id)
+    return True
 
 
 def files_itself(account: PapersAccount) -> bool:
@@ -704,4 +734,5 @@ __all__ = [
     "record_refusal",
     "refresh_unaccepted",
     "send_papers",
+    "tell_it_can_choose",
 ]
