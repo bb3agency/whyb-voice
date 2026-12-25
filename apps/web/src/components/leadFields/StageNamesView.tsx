@@ -16,10 +16,12 @@ import { Pencil } from "lucide-react";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { FIELD, FilterChip, ProblemNotice, SECONDARY_BUTTON, StageDot } from "@/components/ui";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
-import type { LeadStages, StageKey, StageSuggestions } from "@/lib/api/leadStages";
+import type { LeadStages, LeadStagesIn, StageKey, StageSuggestions } from "@/lib/api/leadStages";
+import { fieldsOntoLatest } from "@/lib/ontoLatest";
 
 /** `crm.lead_definition.STAGE_LABEL_MAX_CHARS`. */
 export const STAGE_LABEL_MAX = 30;
@@ -34,25 +36,35 @@ const STAGE_MEANING: Readonly<Record<StageKey, string>> = {
   lost: "Your team let it go",
 };
 
+/** The business's own names as the form holds them: a stage it never named is an empty box. */
+const namesOf = (data: LeadStages): Record<string, string> =>
+  Object.fromEntries(data.stages.map((s) => [s.key, s.named ? s.label : ""]));
+
 export function StageNamesView({
   data,
   suggestions,
   canWrite,
   save,
+  reload,
 }: {
   data: LeadStages;
   suggestions: UseQueryResult<StageSuggestions>;
   canWrite: boolean;
-  save: UseMutationResult<LeadStages, Error, Partial<Record<StageKey, string>>>;
+  save: UseMutationResult<LeadStages, Error, LeadStagesIn>;
+  /** Read the names again now. Rejects when it cannot. */
+  reload: () => Promise<LeadStages>;
 }) {
   const [names, setNames] = useState<Record<string, string> | null>(null);
+  // The names this edit was opened on, which a save says it is changing.
+  const [began, setBegan] = useState(data);
   const saving = useActionFeedback(save, { errorDisplay: "inline", successToast: "Names saved" });
   const editing = names !== null;
-  useUnsavedGuard(editing && data.stages.some((s) => (names?.[s.key] ?? "").trim() !== (s.named ? s.label : "")));
+  useUnsavedGuard(editing && Object.entries(namesOf(began)).some(([key, name]) => (names?.[key] ?? "").trim() !== name));
   const offered = Object.fromEntries((suggestions.data?.suggestions ?? []).map((s) => [s.key, s.names]));
   const start = () => {
     save.reset();
-    setNames(Object.fromEntries(data.stages.map((s) => [s.key, s.named ? s.label : ""])));
+    setBegan(data);
+    setNames(namesOf(data));
   };
   const submit = () => {
     if (!names) return;
@@ -63,7 +75,13 @@ export function StageNamesView({
         return [s.key, typed === s.default_label ? "" : typed];
       }),
     ) as Partial<Record<StageKey, string>>;
-    save.mutate(labels, { onSuccess: () => setNames(null) });
+    save.mutate({ labels, expected_digest: began.digest }, { onSuccess: () => setNames(null) });
+  };
+  const loadLatest = async () => {
+    const latest = await reload();
+    setNames((typed) => typed && fieldsOntoLatest(namesOf(began), typed, namesOf(latest)));
+    setBegan(latest);
+    save.reset();
   };
   return (
     <Section
@@ -119,6 +137,7 @@ export function StageNamesView({
           </ul>
           <p className="text-meta text-ink-muted">Leave one empty to use the usual name.</p>
           {save.error ? <ProblemNotice error={save.error} /> : null}
+          {isChangedElsewhere(save.error) ? <LoadTheLatest onLoad={loadLatest} /> : null}
           <div className="flex flex-wrap items-center gap-3">
             <ActionButton type="submit" status={saving.status} pendingLabel="Saving…">
               Save names

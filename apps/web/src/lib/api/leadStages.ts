@@ -24,6 +24,7 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 
 export type LeadStages = Schemas["LeadStagesOut"];
+export type LeadStagesIn = Schemas["LeadStagesIn"];
 export type LeadStage = Schemas["StageOut"];
 export type StageSuggestions = Schemas["StageSuggestionsOut"];
 export type StageKey = LeadStage["key"];
@@ -50,12 +51,12 @@ export function useStageSuggestions(session: Session, enabled: boolean): UseQuer
   });
 }
 
-export function useSaveLeadStages(
-  session: Session,
-): UseMutationResult<LeadStages, Error, Partial<Record<StageKey, string>>> {
+/** All the names, with the `digest` of the ones the edit began from: names changed since are
+ *  refused (`stage_names_changed_elsewhere`) rather than written over. */
+export function useSaveLeadStages(session: Session): UseMutationResult<LeadStages, Error, LeadStagesIn> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (labels) => apiRequest<LeadStages>(session, "/v1/lead-stages", { method: "PUT", body: { labels } }),
+    mutationFn: (body) => apiRequest<LeadStages>(session, "/v1/lead-stages", { method: "PUT", body }),
     onSuccess: (data) => {
       client.setQueryData(leadStagesKeys.client(session.orgSlug), data);
     },
