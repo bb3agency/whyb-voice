@@ -10,6 +10,7 @@ from apps.api.agents.live_apply import MAINTENANCE_CODE
 from apps.api.core.errors import ProblemError
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.db.session import tenant_session
+from apps.api.teach.pinned import RECOMPILE_JOB
 from apps.workers import pinned_facts as worker
 from arq import Retry
 from sqlalchemy import text
@@ -99,3 +100,7 @@ async def test_a_maintenance_window_longer_than_the_tries_starts_them_afresh(
     assert await _run(tenant_id, WORKER_MAX_TRIES) == "maintenance"
     assert await queued() == before + 1
     assert not alerts
+
+
+def test_the_job_a_fact_change_queues_is_this_one() -> None:
+    assert worker.JOB_NAME == RECOMPILE_JOB

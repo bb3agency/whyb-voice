@@ -21,11 +21,12 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session
 from apps.api.kb.service import lock_tenant_knowledge
 from apps.api.reliability.service import enqueue_outbox
-from apps.api.teach.pinned import RECOMPILE_JOB, recompile_agent
+from apps.api.teach.pinned import recompile_agent
 
 log = get_logger(__name__)
 
-JOB_NAME: Final = RECOMPILE_JOB
+#: `teach.pinned.RECOMPILE_JOB`, as a literal: `scripts.check_job_wiring` reads the name here.
+JOB_NAME: Final = "recompile_pinned_facts"
 #: Seconds before each retry for the agents that could not take the facts.
 RETRY_AFTER_S: Final = (30.0, 180.0)
 #: A maintenance window refuses every publish until it closes.
