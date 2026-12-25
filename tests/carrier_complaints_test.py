@@ -678,6 +678,56 @@ async def test_the_sweep_records_what_no_callback_brought(
     assert await jobs.sweep_carrier_complaints({}) == "no_carrier_account"
 
 
+async def test_one_complaint_that_cannot_be_kept_leaves_the_rest_recorded(
+    mailbox: Mailbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id = await _tenant()
+    number = await _holding(tenant_id)
+    broken, after = _complaint(number), _complaint(number)
+    install_carrier_complaints(Listing([broken, after]))  # type: ignore[arg-type]
+    real = complaints.record_complaint
+
+    async def record(complaint: CarrierComplaint) -> Any:
+        if complaint.reference_id == broken.reference_id:
+            raise RuntimeError("a row the database refused")
+        return await real(complaint)
+
+    monkeypatch.setattr(jobs, "record_complaint", record)
+    with pytest.raises(RuntimeError, match="1 of 2"):
+        await jobs.sweep_carrier_complaints({})
+    assert (await _row(tenant_id, after.reference_id)).status == "open"
+    assert len(mailbox.sent) == 1
+
+
+async def test_an_owner_a_dead_run_never_mailed_is_mailed_by_the_next_sweep(
+    mailbox: Mailbox,
+) -> None:
+    tenant_id = await _tenant()
+    complaint = _complaint(await _holding(tenant_id))
+    # Recorded, and the worker was stopped before the mail.
+    assert await complaints.record_complaint(complaint) is not None
+    install_carrier_complaints(Listing([complaint]))  # type: ignore[arg-type]
+    await jobs.sweep_carrier_complaints({})
+    await jobs.sweep_carrier_complaints({})
+    assert [m["to"] for m in mailbox.sent] == ["accounts@example.com"]
+
+
+async def test_the_operator_reads_a_proof_deadline_in_ist(monkeypatch: pytest.MonkeyPatch) -> None:
+    tenant_id = await _tenant()
+    complaint = _complaint(await _holding(tenant_id), registered=datetime.now(UTC))
+    await complaints.record_complaint(complaint)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE carrier_complaints SET proof_due_at = :due WHERE reference_id = :r"),
+            {"due": datetime(2026, 1, 1, 20, 0, tzinfo=UTC), "r": complaint.reference_id},
+        )
+    said: list[str] = []
+    monkeypatch.setattr(jobs, "alert", lambda *_a, detail="", **_kw: said.append(detail))
+    await jobs.check_complaint_deadlines({})
+    [mine] = [line for line in said if complaint.reference_id in line]
+    assert "02 Jan 01:30 IST" in mine and "UTC" not in mine
+
+
 async def test_complaints_near_or_past_their_deadline_page_until_proof_is_sent() -> None:
     tenant_id = await _tenant()
     number = await _holding(tenant_id)

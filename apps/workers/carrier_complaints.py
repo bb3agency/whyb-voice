@@ -26,6 +26,7 @@ from whyb_shared.calling_window import IST
 from apps.api.compliance.carrier_complaints import (
     BELL_KIND,
     CLIENT_HREF,
+    Recorded,
     every_complaint,
     record_complaint,
 )
@@ -94,9 +95,16 @@ async def _settle(payload: Mapping[str, Any]) -> str:
     recorded = await record_complaint(complaint)
     if recorded is None:
         return "unowned"
-    if recorded.fresh:
-        await tell_owner(recorded.tenant_id, recorded.complaint_id)
+    await _tell_if_owed(recorded)
     return recorded.status
+
+
+async def _tell_if_owed(recorded: Recorded) -> None:
+    """Mail the owner about a complaint they were never mailed about. Asked on every sight of
+    one still owed proof, not only the first: a run that died between recording a complaint and
+    mailing it leaves a complaint that is never fresh again. `tell_owner` mails once."""
+    if recorded.fresh or recorded.status in AWAITING_PROOF:
+        await tell_owner(recorded.tenant_id, recorded.complaint_id)
 
 
 async def sweep_carrier_complaints(ctx: dict[str, Any]) -> str:
@@ -106,14 +114,23 @@ async def sweep_carrier_complaints(ctx: dict[str, Any]) -> str:
         return "no_carrier_account"
     since = datetime.now(UTC) - timedelta(days=SWEEP_DAYS)
     found, cut_short = await carrier_complaints().listing(since=since, most=SWEEP_MOST)
-    fresh = unowned = 0
+    fresh = unowned = failed = 0
     for complaint in found:
-        recorded = await record_complaint(complaint)
-        if recorded is None:
-            unowned += 1
-        elif recorded.fresh:
-            fresh += 1
-            await tell_owner(recorded.tenant_id, recorded.complaint_id)
+        # One complaint that cannot be kept must not leave the ones after it unrecorded: each
+        # has its own seven days, and its own person still being called.
+        try:
+            recorded = await record_complaint(complaint)
+            if recorded is None:
+                unowned += 1
+                continue
+            fresh += recorded.fresh
+            await _tell_if_owed(recorded)
+        except Exception as exc:
+            failed += 1
+            log.warning(
+                "carrier_complaint_unrecorded",
+                extra={"reference_id": complaint.reference_id, "error": type(exc).__name__},
+            )
     if cut_short:
         alert(
             "WORKER_STALL",
@@ -122,7 +139,9 @@ async def sweep_carrier_complaints(ctx: dict[str, Any]) -> str:
             "carrier's complaints dashboard for the rest",
         )
     summary = {"read": len(found), "fresh": fresh, "unowned": unowned}
-    log.info("carrier_complaints_swept", extra=summary)
+    log.info("carrier_complaints_swept", extra={**summary, "failed": failed})
+    if failed:
+        raise RuntimeError(f"{failed} of {len(found)} complaint(s) could not be recorded")
     return json.dumps(summary)
 
 
@@ -142,8 +161,8 @@ async def check_complaint_deadlines(ctx: dict[str, Any]) -> str:
         near += not late
         detail = (
             f"complaint {complaint.reference_id}: proof is due "
-            f"{complaint.proof_due_at:%d %b %H:%M} UTC and none has been accepted; upload it on "
-            "the admin Call complaints page"
+            f"{complaint.proof_due_at.astimezone(IST):%d %b %H:%M} IST and none has been accepted; "
+            "upload it on the admin Call complaints page"
         )
         if late:
             alert(
