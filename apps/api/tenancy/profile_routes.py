@@ -46,7 +46,7 @@ from apps.api.tenancy.setup_nudges import NudgeCause, on_dashboard, setup_nudges
 router = APIRouter(prefix="/v1/business-profile", tags=["business-profile"])
 admin_router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/business-profile", tags=["admin"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
 AdminReader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]

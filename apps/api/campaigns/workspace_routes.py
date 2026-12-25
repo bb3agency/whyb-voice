@@ -72,7 +72,7 @@ from apps.workers.read_apart import ReadStoppedError, read_apart
 log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/campaigns", tags=["campaigns"])
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
 Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch"))]
 KbWriter = Annotated[Principal, Depends(requires_kb_curation())]

@@ -25,7 +25,7 @@ from apps.api.core.rbac import permission_meta
 
 router = APIRouter(prefix="/v1/numbers", tags=["campaigns"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # `Annotated` alias rather than a `Depends(...)` default: B008 is waived only for
 # `**/routes.py` and this module is `provisioning_routes.py`.
 NumberManager = Annotated[Principal, Depends(requires("org:manage"))]

@@ -87,8 +87,8 @@ log = get_logger(__name__)
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 client_router = APIRouter(prefix="/v1/billing/spend", tags=["billing"])
 
-Session = Annotated[AsyncSession, Depends(db)]
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for
 # `**/routes.py` and this is `spend_routes.py`, which is exactly how `cap_routes.py`,
 # `credit_routes.py` and `ai_quota_routes.py` already declare theirs.

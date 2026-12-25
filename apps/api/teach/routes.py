@@ -46,7 +46,7 @@ from apps.api.teach.models import (
 
 router = APIRouter(tags=["teach"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 # --- what it knows -----------------------------------------------------------------

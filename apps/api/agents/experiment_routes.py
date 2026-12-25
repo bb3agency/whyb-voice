@@ -78,7 +78,7 @@ router = APIRouter(tags=["agents"])
 
 ExperimentReader = Annotated[Principal, Depends(requires("agents:read"))]
 ExperimentWriter = Annotated[Principal, Depends(requires("agents:write", realm="admin"))]
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 
 
 class MetricOut(Strict):

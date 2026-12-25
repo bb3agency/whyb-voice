@@ -64,7 +64,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/numbers/own", tags=["campaigns"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 NumberBuyer = Annotated[Principal, Depends(requires("org:manage"))]
 #: Buying or giving up a number spends the client's money and changes their phone line, so
 #: those two writes are declared on the CLIENT realm: a view-as session meets

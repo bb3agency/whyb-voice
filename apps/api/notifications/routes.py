@@ -47,7 +47,7 @@ SAMPLE_EVERY_MINUTES: Final = 5
 
 router = APIRouter(prefix="/v1/notifications", tags=["notifications"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read", realm="client"))]
 #: Marking the bell read writes a per-person row, so it needs a mutating permission (D-22);
 #: `leads:write` is the one every client role that works the queue holds.

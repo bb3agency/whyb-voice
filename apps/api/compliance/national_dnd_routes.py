@@ -68,8 +68,8 @@ campaign_router = APIRouter(
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for
 # `**/routes.py`, and this module is `national_dnd_routes.py` — the same situation and
 # the same resolution as `dnc_routes.py`.
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 TenantOperator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 

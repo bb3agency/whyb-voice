@@ -45,7 +45,7 @@ router = APIRouter(prefix="/v1/admin/compliance/holds", tags=["admin"])
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for
 # `**/routes.py`, and this module is `holds_routes.py` — same situation and same
 # resolution as `kyc_routes.py`.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 QueueReader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]
 
 

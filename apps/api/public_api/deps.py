@@ -41,7 +41,7 @@ async def key_db(call: KeyCall) -> AsyncIterator[AsyncSession]:
         yield session
 
 
-KeyDb = Annotated[AsyncSession, Depends(key_db)]
+KeyDb = Annotated[AsyncSession, Depends(key_db, scope="function")]
 
 
 def bound_agents(call: ApiKeyCall) -> list[UUID] | None:

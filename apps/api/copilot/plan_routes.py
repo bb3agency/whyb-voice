@@ -40,7 +40,7 @@ router = APIRouter(prefix="/v1", tags=["copilot"])
 
 _USE: Permission = "copilot:use"
 CopilotUser = Annotated[Principal, Depends(requires(_USE))]
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 def _user(principal: Principal) -> UUID:

@@ -66,7 +66,7 @@ from apps.api.core.schemas import Strict
 
 router = APIRouter(prefix="/v1/compliance/deletion-requests", tags=["compliance"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # The `Annotated` alias form rather than a `Depends()` default: B008 is only waived for
 # `**/routes.py`, and this module is `deletion_routes.py` — same situation, and same
 # resolution, as `export_routes.py` and `dnc_routes.py`.

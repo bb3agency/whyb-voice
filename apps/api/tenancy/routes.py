@@ -42,7 +42,7 @@ from apps.api.tenancy import members as members_service
 
 router = APIRouter(prefix="/v1", tags=["tenancy"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 class OrganizationOut(BaseModel):

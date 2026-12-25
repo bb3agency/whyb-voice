@@ -20,7 +20,7 @@ from apps.api.core.deps import db
 from apps.api.core.rbac import permission_meta, role_has
 
 router = APIRouter(prefix="/v1/improve", tags=["improve"])
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
 
 HolderKind = Literal["campaign", "inbound_line"]

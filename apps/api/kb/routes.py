@@ -37,7 +37,7 @@ from apps.api.kb.withdrawn import scripts_holding, words_of
 
 router = APIRouter(prefix="/v1/kb", tags=["knowledge-base"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 #: Knowledge belongs to the CLIENT and every agent answers from it (D-689), so a submission

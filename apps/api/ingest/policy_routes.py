@@ -30,7 +30,7 @@ from apps.api.ingest.lead_policy import LeadCallPlan
 
 router = APIRouter(prefix="/v1/lead-calling", tags=["lead-ingest"])
 
-SessionDep = Annotated[AsyncSession, Depends(db)]
+SessionDep = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Manager = Annotated[Principal, Depends(requires("org:manage"))]
 

@@ -35,7 +35,7 @@ from apps.api.public_api.version import CURRENT_VERSION, SUPPORTED_VERSIONS
 
 router = APIRouter(prefix="/v1/api-keys", tags=["api-keys"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Owner = Annotated[Principal, Depends(requires("org:manage", realm="client"))]
 Reader = Annotated[Principal, Depends(requires("org:manage"))]
 ConfirmAction = Annotated[str | None, Header(alias="X-Confirm-Action")]

@@ -65,7 +65,7 @@ from apps.api.engine import engine_named
 
 router = APIRouter(prefix="/v1/agents/{agent_id}/handoff", tags=["agents"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("agents:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
 

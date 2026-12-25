@@ -121,11 +121,11 @@ OUTCOME_TAGS: tuple[str, ...] = get_args(OutcomeTag)
 # different path spaces.
 router = APIRouter(tags=["agents"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # Reads the tenant DIRECTORY cross-tenant so the audit row can be written on it; it
 # unlocks no agent rows. The publish itself runs under `tenant_session`, in that
 # tenant's own RLS scope.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 
 
 class PublishOut(BaseModel):

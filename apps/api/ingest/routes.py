@@ -71,7 +71,7 @@ router = APIRouter(prefix="/hooks/v1", tags=["lead-ingest"])
 # machines, and a user-session endpoint does not belong on it.
 sources_router = APIRouter(prefix="/v1/lead-sources", tags=["lead-ingest"])
 
-SessionDep = Annotated[AsyncSession, Depends(db)]
+SessionDep = Annotated[AsyncSession, Depends(db, scope="function")]
 
 SECRET_HEADER = "X-Ingest-Secret"
 

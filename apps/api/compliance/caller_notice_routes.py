@@ -54,7 +54,7 @@ router = APIRouter(prefix="/v1/compliance/caller-notice", tags=["compliance"])
 # The `Annotated` alias form rather than a `Depends()` default: B008 is waived only for
 # `**/routes.py`, and this module is `caller_notice_routes.py` — same situation and same
 # resolution as `deletion_routes.py`.
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 NoticeReader = Annotated[Principal, Depends(requires("org:read"))]
 
 

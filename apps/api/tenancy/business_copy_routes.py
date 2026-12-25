@@ -25,7 +25,7 @@ from apps.api.tenancy import business_copy as service
 
 router = APIRouter(prefix="/v1/business-copy", tags=["account"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 
 

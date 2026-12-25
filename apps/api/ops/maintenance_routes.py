@@ -72,7 +72,7 @@ log = get_logger(__name__)
 router = APIRouter(prefix="/v1/ops/maintenance", tags=["ops"])
 client_router = APIRouter(prefix="/v1/maintenance", tags=["maintenance"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 #: THE ANNOTATED FORM, and it is not a style preference. `Depends(...)` in an argument
 #: DEFAULT is the FastAPI dependency-injection API and ruff's B008 forbids it; the
 #: per-file-ignore in `pyproject.toml` covers `**/routes.py` and this file is

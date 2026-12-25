@@ -55,7 +55,7 @@ tenant_router = APIRouter(
     prefix="/v1/admin/tenants/{tenant_id}/calling-number-filings", tags=["admin"]
 )
 
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 BoardReader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]
 Filer = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 

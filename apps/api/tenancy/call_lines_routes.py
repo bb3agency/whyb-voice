@@ -59,7 +59,7 @@ Operator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin")
 #: The bell's list is a read; `admin:tenants` is in `MUTATING_PERMISSIONS` and D-22 forbids
 #: gating a GET on one (`admin/holds_routes.py` argues it). Both admin roles hold `org:read`.
 QueueReader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 
 router = APIRouter(tags=["admin"])
 

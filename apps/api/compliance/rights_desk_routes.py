@@ -31,7 +31,7 @@ from apps.api.reliability.once import make_once
 
 router = APIRouter(prefix="/v1/compliance/rights-requests", tags=["compliance"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 DeskReader = Annotated[Principal, Depends(requires("org:read"))]
 DeskWriter = Annotated[Principal, Depends(requires("org:manage"))]
 

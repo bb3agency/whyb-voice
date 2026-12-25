@@ -34,7 +34,7 @@ from apps.api.core.stepup import StepUpGate
 
 router = APIRouter(prefix="/v1/admin/number-pricing", tags=["admin"])
 
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 PricingOperator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 
 #: The step-up string. A price that reaches every client's bill is confirmed with a fresh

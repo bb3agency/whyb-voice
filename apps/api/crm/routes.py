@@ -117,7 +117,7 @@ router = APIRouter(prefix="/v1", tags=["crm"])
 
 _STATUS_FILTER = "One call status, or `missed`: no answer, busy, voicemail and failed together"
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 @router.get(

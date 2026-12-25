@@ -162,13 +162,13 @@ from apps.workers.recording_watch import RecopyRefusal, enqueue_recopy, recopy_t
 
 router = APIRouter(prefix="/v1/ops", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 # THE TENANT-DIRECTORY SESSION, and the only route in this file that needs one. Every
 # other lever here reads platform state; the reply-time report enumerates tenants so
 # `call_reply_scan` can enter each one under its own RLS context. `admin_db` takes the
 # admin principal as a dependency, so the widened policy is unreachable without a
 # verified admin token.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 
 #: The recall arm of the big red switch (D-432) lives in `ops/halt.py`, shared with the
 #: admin assistant's `platform_halt_outbound`; re-exported here for the callers that name it.

@@ -41,7 +41,7 @@ REMOVED_SETTING: Final = "A setting that has since been removed"
 #: `platform_prompt:<revision>`, which no setting carries, so it is not a removed setting.
 PLATFORM_PROMPT_LABEL: Final = "WHYB Voice's own call wording, changed by a release"
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 ConfigReader = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 
 

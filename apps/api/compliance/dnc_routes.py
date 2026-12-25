@@ -43,7 +43,7 @@ from apps.api.core.schemas import Strict
 
 router = APIRouter(prefix="/v1/dnc", tags=["compliance"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is only waived for
 # `**/routes.py`, and this module is `dnc_routes.py` (same situation as
 # `agents/prompt_routes.py`).

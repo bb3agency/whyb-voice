@@ -39,7 +39,7 @@ from apps.api.integrations import service as integrations
 from apps.api.integrations.service import HELD_SECRET_SQL
 
 router = APIRouter(prefix="/v1/job-integrations", tags=["actions"])
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
 Owner = Annotated[Principal, Depends(requires("org:manage", realm="client"))]

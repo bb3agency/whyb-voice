@@ -131,7 +131,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/compliance/kyc", tags=["compliance"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for
 # `**/routes.py` and this module is `kyc_routes.py` — same situation, same resolution as
 # `registration_routes.py`, `dnc_routes.py` and `deletion_routes.py`.

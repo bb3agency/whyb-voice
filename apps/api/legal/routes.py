@@ -76,7 +76,7 @@ from apps.api.legal import service as legal_service
 
 router = APIRouter(prefix="/v1/legal", tags=["legal"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # NO `realm=` ON THE READ, and that is the whole point of choosing `org:read` for it.
 # `requires(..., realm="client")` refuses a request carrying `X-Impersonate-Org` OUTRIGHT
 # (`core/auth.current_principal`), before any permission is considered — so declaring the

@@ -57,7 +57,7 @@ router = APIRouter(prefix="/v1/compliance/messaging-consent", tags=["compliance"
 # separate audit actions; ONE writer underneath (`consent._append_consent_row`).
 call_router = APIRouter(prefix="/v1/compliance/call-consent", tags=["compliance"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is only waived for
 # `**/routes.py`, and this module is `consent_routes.py` — same situation, and same
 # resolution, as `dnc_routes.py` and `registration_routes.py`.

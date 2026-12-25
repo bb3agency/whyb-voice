@@ -86,7 +86,7 @@ class RetirementRunOut(BaseModel):
 async def run_retirement(
     tenant_id: UUID,
     payload: RetirementIn,
-    session: Annotated[AsyncSession, Depends(admin_db)],
+    session: Annotated[AsyncSession, Depends(admin_db, scope="function")],
     request: Request,
     principal: Operator,
     step_up: StepUpGate,

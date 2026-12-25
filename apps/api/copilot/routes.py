@@ -1012,7 +1012,7 @@ Requires `copilot:use`, and the tool's own permission on top of it.\
 )
 async def confirm_copilot_proposal(
     payload: Annotated[CopilotConfirmIn, Body()],
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     request: Request,
     code: ClientActionCode,
     principal: Principal = Depends(requires("copilot:use")),
@@ -1096,7 +1096,7 @@ Requires `copilot:use`.\
     description=_CONVERSATION_DESCRIPTION,
 )
 async def load_copilot_conversation(
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: Principal = Depends(requires("copilot:use")),
     limit: Annotated[int, Query(ge=1, le=transcript.PAGE_MAX)] = transcript.PAGE_DEFAULT,
     before: Annotated[str | None, Query()] = None,
@@ -1210,7 +1210,7 @@ def _may_turn_pip_on(principal: Principal) -> bool:
 )
 async def accept_copilot_consent(
     payload: CopilotConsentIn,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     request: Request,
     principal: Principal = Depends(requires("org:manage", realm="client")),
 ) -> CopilotConsentOut:
@@ -1258,7 +1258,7 @@ async def accept_copilot_consent(
     ),
 )
 async def read_copilot_consent(
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: Principal = Depends(requires("copilot:use", realm="client")),
 ) -> CopilotConsentOut:
     assert principal.tenant_id is not None
@@ -1284,7 +1284,7 @@ async def read_copilot_consent(
     ),
 )
 async def withdraw_copilot_consent(
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     request: Request,
     principal: Principal = Depends(requires("org:manage", realm="client")),
 ) -> CopilotConsentOut:
@@ -1475,7 +1475,7 @@ def job_out(job: jobs.JobRow) -> CopilotJobOut:
     summary="What the assistant did for you — newest first, with Undo where it still applies",
 )
 async def list_copilot_actions(
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: Principal = Depends(requires("copilot:use")),
     limit: Annotated[int, Query(ge=1, le=action_log.PAGE_MAX)] = action_log.PAGE_DEFAULT,
     before: Annotated[datetime | None, Query()] = None,
@@ -1499,7 +1499,7 @@ async def list_copilot_actions(
 )
 async def undo_copilot_action(
     action_id: UUID,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     request: Request,
     principal: Principal = Depends(requires("copilot:use")),
 ) -> CopilotUndoOut:
@@ -1527,7 +1527,7 @@ async def undo_copilot_action(
     summary="The Approvals inbox — what your background jobs are waiting for you to approve",
 )
 async def list_copilot_approvals(
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: Principal = Depends(requires("copilot:use")),
     limit: Annotated[int, Query(ge=1, le=action_log.PAGE_MAX)] = action_log.PAGE_DEFAULT,
 ) -> CopilotActionPageOut:
@@ -1550,7 +1550,7 @@ async def list_copilot_approvals(
 )
 async def approve_copilot_action(
     action_id: UUID,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     request: Request,
     code: ClientActionCode,
     principal: Principal = Depends(requires("copilot:use")),
@@ -1582,7 +1582,7 @@ async def approve_copilot_action(
 )
 async def reject_copilot_action(
     action_id: UUID,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: Principal = Depends(requires("copilot:use")),
 ) -> CopilotActionOut:
     _, user_id = _client_ids(principal)
@@ -1600,7 +1600,7 @@ async def reject_copilot_action(
     summary="Your recent background jobs",
 )
 async def list_copilot_jobs(
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: Principal = Depends(requires("copilot:use")),
     limit: Annotated[int, Query(ge=1, le=jobs.JOBS_PAGE_MAX)] = jobs.JOBS_PAGE_MAX,
 ) -> CopilotJobPageOut:
@@ -1625,7 +1625,7 @@ async def _own_job(session: AsyncSession, job_id: UUID, principal: Principal) ->
 )
 async def read_copilot_job(
     job_id: UUID,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: Principal = Depends(requires("copilot:use")),
 ) -> CopilotJobOut:
     return job_out(await _own_job(session, job_id, principal))
@@ -1639,7 +1639,7 @@ async def read_copilot_job(
 )
 async def cancel_copilot_job(
     job_id: UUID,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: Principal = Depends(requires("copilot:use")),
 ) -> CopilotJobOut:
     """Stops it before its next step. What it has already done stays done (and stays

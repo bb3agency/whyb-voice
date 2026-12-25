@@ -51,7 +51,7 @@ router = APIRouter(prefix="/v1/compliance/autodialer-notice", tags=["compliance"
 
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for
 # `**/routes.py`, and this module is not one.
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Recorder = Annotated[Principal, Depends(requires("org:manage"))]
 

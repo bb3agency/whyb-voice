@@ -34,8 +34,8 @@ router = APIRouter(prefix="/v1", tags=["copilot"])
 ClientReader = Annotated[Principal, Depends(requires("org:read"))]
 ClientWriter = Annotated[Principal, Depends(requires("copilot:use"))]
 AdminUser = Annotated[Principal, Depends(requires("copilot:admin", realm="admin"))]
-TenantSession = Annotated[AsyncSession, Depends(db)]
-DirectorySession = Annotated[AsyncSession, Depends(admin_db)]
+TenantSession = Annotated[AsyncSession, Depends(db, scope="function")]
+DirectorySession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 
 
 class PinOut(BaseModel):

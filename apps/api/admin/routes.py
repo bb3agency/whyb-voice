@@ -93,10 +93,10 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 # Reads the tenant DIRECTORY (organizations) cross-tenant; nothing else.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
-TenantSession = Annotated[AsyncSession, Depends(db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
+TenantSession = Annotated[AsyncSession, Depends(db, scope="function")]
 
 #: The two account columns the directory may be narrowed by, as the wire spells them.
 #:

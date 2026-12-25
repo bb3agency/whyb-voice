@@ -174,7 +174,7 @@ GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 #: ZERO rows from it — a count read there would silently be "nobody", which is the worst
 #: possible answer to put next to a Record button. `admin_db` takes the admin principal as
 #: a dependency and widens `USING` on `organizations` alone (`db/session.admin_session`).
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 # The permission, once, as an `Annotated` alias — the house pattern for a `*_routes.py`
 # module (`billing/cap_routes.py`, `admin/holds_routes.py`). The boot assertion walks the
 # whole dependency tree, so a permission reached through a shared alias counts exactly

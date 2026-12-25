@@ -38,7 +38,7 @@ from apps.api.core.rbac import permission_meta
 
 router = APIRouter(prefix="/v1/compliance/outbound-pledge", tags=["compliance"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 PledgeReader = Annotated[Principal, Depends(requires("org:read"))]
 PledgeWriter = Annotated[Principal, Depends(requires("org:manage"))]
 

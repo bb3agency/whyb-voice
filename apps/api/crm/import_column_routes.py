@@ -28,7 +28,7 @@ IMPORT_COLUMNS_AUDIT: Final = "organization.contact_import_columns_set"
 
 router = APIRouter(prefix="/v1/contact-import", tags=["campaigns"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch", realm="client"))]
 
 

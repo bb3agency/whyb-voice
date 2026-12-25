@@ -46,7 +46,7 @@ from apps.api.core.schemas import Strict
 
 router = APIRouter(prefix="/v1/billing", tags=["billing"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 BillingReader = Annotated[Principal, Depends(requires("billing:read", realm="client"))]
 
 

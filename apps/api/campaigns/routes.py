@@ -59,7 +59,7 @@ from apps.api.reliability.once import make_once
 
 router = APIRouter(prefix="/v1/campaigns", tags=["campaigns"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 _HHMM = r"^(?:[01]\d|2[0-3]):[0-5]\d$"

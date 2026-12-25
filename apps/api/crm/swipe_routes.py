@@ -28,7 +28,7 @@ from apps.api.reliability.service import (
 
 router = APIRouter(prefix="/v1", tags=["crm"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Writer = Annotated[Principal, Depends(requires("leads:write"))]
 Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch"))]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]

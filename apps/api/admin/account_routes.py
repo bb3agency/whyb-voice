@@ -71,7 +71,7 @@ router = APIRouter(prefix="/v1/admin/tenants", tags=["admin"])
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for
 # `**/routes.py`, and this module is `account_routes.py` — the resolution `holds_routes.py`
 # and `kyc_routes.py` reached for the same reason.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 AccountReader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]
 #: The operator's credits page reads the same wallet under `billing:read`; this is the same
 #: money, so it takes the same permission.

@@ -72,7 +72,7 @@ from apps.api.teach.teaching import MAX_VOICE_BYTES, VOICE_CONTENT_TYPES
 
 router = APIRouter(prefix="/v1/first-run", tags=["first-run"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]
 
 _MANAGE = permission_meta("org:manage")

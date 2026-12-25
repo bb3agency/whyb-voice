@@ -38,9 +38,9 @@ from apps.api.reliability.call_claims import callback_address
 admin_router = APIRouter(prefix="/v1/admin/call-complaints", tags=["admin"])
 router = APIRouter(prefix="/v1/call-complaints", tags=["compliance"])
 
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
-Session = Annotated[AsyncSession, Depends(db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 #: As the set-up page's `answer-address`, which shows the same key.
 Configurer = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]

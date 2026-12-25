@@ -66,7 +66,7 @@ from apps.api.integrations.egress_guard import egress_client
 log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1", tags=["actions"])
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 #: Storing, replacing or removing a credential is the client's own act, so it is declared on
 #: the CLIENT realm and a view-as session meets `impersonation_not_available_here` before
 #: anything is read (D-730), as a top-up does.

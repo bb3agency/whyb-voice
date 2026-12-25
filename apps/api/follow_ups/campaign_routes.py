@@ -26,7 +26,7 @@ from apps.api.core.schemas import Strict
 from apps.api.follow_ups import campaign_whatsapp as cw
 from apps.api.whatsapp.templates import TEMPLATE_PERMISSION
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
 Writer = Annotated[Principal, Depends(requires("leads:dispatch"))]
 TemplateWriter = Annotated[Principal, Depends(requires(TEMPLATE_PERMISSION))]

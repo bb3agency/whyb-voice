@@ -35,7 +35,7 @@ STAGE_LABELS_AUDIT: Final = "organization.stage_labels_set"
 
 router = APIRouter(prefix="/v1/lead-stages", tags=["leads"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 StageKey = Literal["new", "contacted", "interested", "hot", "won", "lost"]
 
 

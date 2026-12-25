@@ -42,7 +42,7 @@ from apps.api.whatsapp import (
 from apps.api.whatsapp.signup import CONNECTED_ACTION, RECONNECTED_ACTION
 
 router = APIRouter(prefix="/v1/whatsapp", tags=["whatsapp"])
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 #: Meta's own pricing pages, which the client reads instead of a rate we would have to keep
 #: current. Both read 15 Oct 2026; India's INR figures are in Meta's rate-card download.

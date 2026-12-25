@@ -27,7 +27,7 @@ from apps.api.core.schemas import Strict
 
 router = APIRouter(prefix="/v1/compliance", tags=["compliance"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 AgentReader = Annotated[Principal, Depends(requires("agents:read"))]
 CampaignReader = Annotated[Principal, Depends(requires("leads:read"))]
 

@@ -84,7 +84,7 @@ from apps.api.crm.schemas import CallInsightsOut
 
 router = APIRouter(prefix="/v1/compliance/subject-export", tags=["compliance"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # The `Annotated` alias form rather than a `Depends()` default: this file is
 # `export_routes.py`, not `routes.py`, so it sits outside the B008 per-file ignore in
 # pyproject — same situation, and same resolution, as `agents/prompt_routes.py`.

@@ -44,7 +44,7 @@ from apps.api.quality import service
 
 router = APIRouter(prefix="/v1/quality", tags=["quality"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 @router.get(

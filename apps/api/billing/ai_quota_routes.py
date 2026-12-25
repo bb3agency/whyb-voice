@@ -59,7 +59,7 @@ from apps.api.core.schemas import Strict
 
 router = APIRouter(prefix="/v1/billing/ai-quota", tags=["billing"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # Annotated dependencies rather than `Depends()` in a default: this file is not
 # `routes.py`, so it is not covered by the B008 per-file ignore.
 QuotaReader = Annotated[Principal, Depends(requires("billing:read", realm="client"))]

@@ -34,7 +34,7 @@ from apps.api.core.schemas import Strict
 
 router = APIRouter(prefix="/v1/compliance/remembered-callers", tags=["compliance"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("calls:read", realm="client"))]
 # Erasure's own permission (`deletion_routes.ErasureRequester`): forgetting a caller files
 # the same irreversible erasure.

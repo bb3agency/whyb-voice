@@ -50,7 +50,7 @@ from apps.api.follow_ups.schemas import (
     StepResultOut,
 )
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
 Writer = Annotated[Principal, Depends(requires("leads:dispatch"))]
 

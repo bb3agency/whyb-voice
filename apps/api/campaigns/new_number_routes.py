@@ -58,8 +58,8 @@ from apps.api.ops.engine_switch import ENGINE_LABELS
 router = APIRouter(prefix="/v1/new-number", tags=["campaigns"])
 admin_router = APIRouter(prefix="/v1/admin/new-numbers", tags=["admin"])
 
-Session = Annotated[AsyncSession, Depends(db)]
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
 Operator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]

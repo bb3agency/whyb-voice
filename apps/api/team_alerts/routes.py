@@ -45,7 +45,7 @@ from apps.api.team_alerts import service
 from apps.api.team_alerts import whatsapp as team_whatsapp
 from apps.api.team_alerts.service import MAX_FIELD_TRIGGERS, FieldTrigger, Rule
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 OrgReader = Annotated[Principal, Depends(requires("org:read"))]
 AgentReader = Annotated[Principal, Depends(requires("agents:read"))]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]

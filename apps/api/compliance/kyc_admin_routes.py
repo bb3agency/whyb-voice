@@ -73,7 +73,7 @@ router = APIRouter(prefix="/v1/admin", tags=["admin"])
 #: Most records the review queue returns in one read, oldest submission first.
 KYC_QUEUE_PAGE = 200
 
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 KycOperator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 
 

@@ -57,7 +57,7 @@ from apps.api.db.session import tenant_session
 router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/invoice", tags=["admin"])
 client_router = APIRouter(prefix="/v1/billing/invoice", tags=["billing"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for
 # `**/routes.py`, and this IS routes.py — but the client handler reads better with the
 # alias and it matches `kyc_routes.py`, so both realms declare their reader the same way.
