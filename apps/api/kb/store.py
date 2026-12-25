@@ -33,8 +33,8 @@ from apps.api.core.settings import get_settings
 from apps.api.kb import uploads
 from apps.api.kb.models import READ_COPY_KINDS, READ_FAILED, READ_READING
 from apps.api.kb.service import (
-    reject_invisible_characters,
     publish_source,
+    reject_invisible_characters,
     upload_reaches_agents,
     withdraw_source,
 )
