@@ -212,9 +212,10 @@ async def negative_since(session: AsyncSession, *, tenant_id: UUID) -> datetime 
         },
     )
     # A dispute that is lost writes nothing on the ledger, so the day it was lost is asked for
-    # beside it: the wallet was sound until then if the dispute was all that held it down.
+    # beside it: the wallet was sound until then if the dispute was all that held it down. One that
+    # was won did write its credit back, which the query above has read.
     for lost in taken:
-        if lost.until is None or (since is not None and lost.until <= since):
+        if lost.until is None or lost.returned or (since is not None and lost.until <= since):
             continue
         at = lost.until
         left = Decimal(str(await session.scalar(text(_BALANCE_AT), {"tid": tenant_id, "at": at})))

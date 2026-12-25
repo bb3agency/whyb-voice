@@ -611,6 +611,30 @@ async def test_an_owner_who_joins_late_gets_the_whole_trial(
     assert [row[4] for row in await _trials(tenant_id)] == [False, False]
 
 
+async def test_an_account_that_has_an_owner_already_gets_no_second_trial(
+    made: list[UUID], post: Post
+) -> None:
+    """Its owner came as staff and was made the owner. The first owner INVITED as one is then the
+    second owner, and the trial the business has been using is not given again (D-1206)."""
+    operator, email, second = await _admin_headers(), _address("first"), _address("second")
+    account = await _account_we_make(operator, email)
+    tenant_id = UUID(account["id"])
+    made.append(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE invitations SET role = 'staff'"))
+    await _joins(account["slug"], email)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE memberships SET role = 'owner'"))
+        await session.execute(
+            text("UPDATE tenant_trials SET started_at = started_at - interval '2 days'")
+        )
+        _invitation, token = await create_invitation(
+            session, tenant_id=tenant_id, email=second, role="owner", created_by=None
+        )
+    await _joins(account["slug"], second, token=token)
+    assert [row[4] for row in await _trials(tenant_id)] == [False]
+
+
 async def test_the_gift_trial_of_a_paid_account_keeps_the_dates_we_chose(
     made: list[UUID], post: Post
 ) -> None:

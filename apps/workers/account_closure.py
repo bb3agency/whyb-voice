@@ -57,6 +57,7 @@ from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.actions.grants import held_grants, withdraw
 from apps.api.compliance.audit import write_audit
+from apps.api.compliance.service import account_dial_blockers, credits_exhausted
 from apps.api.compliance.tenant_erasure import request_tenant_erasure
 from apps.api.core.alerting import alert
 from apps.api.core.brand import PRODUCT
@@ -231,17 +232,22 @@ def _reopened(
     )
 
 
-def _suspension(*, business: str, slug: str, reason: str | None) -> Email:
+def _suspension(*, business: str, slug: str, reason: str | None, out_of_credit: bool) -> Email:
     """The email that says we stopped a client's outgoing calls, in the operator's own words for
     why. It is the client's only warning before a call is refused."""
     return product_email(
         subject=f"Outgoing calls are stopped on your {PRODUCT} account",
-        preheader="Incoming calls are still answered.",
+        preheader="Your team can still sign in."
+        if out_of_credit
+        else "Incoming calls are still answered.",
         heading="We have stopped your outgoing calls",
         lines=[
             f"We have suspended the account for {business}. It makes no outgoing calls and runs no "
             "campaigns until we lift this.",
-            "Your agents still answer incoming calls, and your team can still sign in.",
+            "Your team can still sign in. Your calling credit has run out too, so incoming calls "
+            "are not answered until you add credit."
+            if out_of_credit
+            else "Your agents still answer incoming calls, and your team can still sign in.",
             "To put this right, or if you think it is a mistake, reply to this email.",
         ],
         facts=[("Reason", reason)] if reason else [],
@@ -251,7 +257,22 @@ def _suspension(*, business: str, slug: str, reason: str | None) -> Email:
     )
 
 
-def _suspension_lifted(*, business: str, slug: str) -> Email:
+def _suspension_lifted(*, business: str, slug: str, also_stopped: str | None) -> Email:
+    """`also_stopped`: what else keeps outgoing calls stopped, in the dial gate's words, which
+    lifting the suspension does not change."""
+    if also_stopped is not None:
+        return product_email(
+            subject=f"We lifted the suspension on your {PRODUCT} account",
+            preheader="One more thing keeps outgoing calls stopped.",
+            heading="The suspension is lifted",
+            lines=[
+                f"We have lifted the suspension on the account for {business}.",
+                f"Outgoing calls are still stopped, for another reason: {also_stopped}",
+            ],
+            cta="Open your dashboard",
+            url=f"{CONSOLE_BASE}/c/{slug}",
+            reason=account_reason(business),
+        )
     return product_email(
         subject=f"Your {PRODUCT} account can call out again",
         preheader="The suspension is lifted.",
@@ -283,6 +304,8 @@ def _compose(
     paused_campaigns: int = 0,
     cancelled_starts: int = 0,
     paused_follow_ups: int = 0,
+    out_of_credit: bool = False,
+    also_stopped: str | None = None,
 ) -> Email:
     """The email, in the client's terms and with nothing they cannot act on.
 
@@ -311,9 +334,9 @@ def _compose(
             paused_follow_ups=paused_follow_ups,
         )
     if event == NOTICE_SUSPENDED:
-        return _suspension(business=business, slug=slug, reason=reason)
+        return _suspension(business=business, slug=slug, reason=reason, out_of_credit=out_of_credit)
     if event == NOTICE_SUSPENSION_LIFTED:
-        return _suspension_lifted(business=business, slug=slug)
+        return _suspension_lifted(business=business, slug=slug, also_stopped=also_stopped)
     if event == NOTICE_ADDRESS_CHANGED:
         # NO ADDRESSES IN THE BODY, neither the old nor the new. This message goes to the
         # address being replaced, so it already knows which one it is; naming the NEW one
@@ -430,6 +453,12 @@ async def account_recipients(
     return [seen[key] for key in sorted(seen)]
 
 
+async def _also_stopped(session: AsyncSession, *, tenant_id: UUID) -> str | None:
+    """The first thing that still refuses this account's outgoing calls, or None."""
+    others = await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
+    return others[0][1] if others else None
+
+
 async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Tell one client that their account closed — or that it has been reopened.
 
@@ -536,6 +565,11 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             paused_campaigns=int(payload.get("paused_campaigns") or 0),
             cancelled_starts=int(payload.get("cancelled_starts") or 0),
             paused_follow_ups=int(payload.get("paused_follow_ups") or 0),
+            out_of_credit=event == NOTICE_SUSPENDED
+            and await credits_exhausted(session, tenant_id=tenant_id),
+            also_stopped=await _also_stopped(session, tenant_id=tenant_id)
+            if event == NOTICE_SUSPENSION_LIFTED
+            else None,
         )
         transport = get_transport(
             EmailPurpose.SECURITY if event == NOTICE_ADDRESS_CHANGED else EmailPurpose.NOTIFICATIONS

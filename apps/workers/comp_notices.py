@@ -32,6 +32,7 @@ from apps.api.announcements import service as announcements
 from apps.api.announcements.schemas import AnnouncementIn
 from apps.api.billing.comp_notices import COMP_NOTICE_JOB
 from apps.api.billing.display import display_inr
+from apps.api.billing.number_rental import is_prepaid
 from apps.api.billing.service import get_balance, to_paise
 from apps.api.core.alerting import alert
 from apps.api.core.brand import PRODUCT
@@ -78,9 +79,15 @@ def notice_text(*, kind: str, amount: Decimal | None, needs_credit: bool = False
 
 
 def client_email(
-    *, kind: str, amount: Decimal | None, balance: Decimal, business: str, slug: str
+    *,
+    kind: str,
+    amount: Decimal | None,
+    balance: Decimal,
+    business: str,
+    slug: str,
+    needs_credit: bool = False,
 ) -> Email:
-    """The owner's email."""
+    """The owner's email. `needs_credit` as in `notice_text`."""
     facts = [("Amount", _inr(amount)), ("Balance now", _inr(balance))] if amount is not None else []
     if kind == "grant":
         assert amount is not None
@@ -100,7 +107,7 @@ def client_email(
             "Your trial limits are lifted: you can verify your business, get your own phone "
             "number, answer calls and run campaigns.",
         ]
-        if balance <= 0:
+        if needs_credit:
             lines.append(
                 "Calls and phone numbers are paid from calling credit, and you have none yet. "
                 "Add some to start."
@@ -113,9 +120,9 @@ def client_email(
         heading=heading,
         lines=lines,
         facts=facts,
-        cta="Add credit" if kind != "grant" and balance <= 0 else "Open your dashboard",
+        cta="Add credit" if kind != "grant" and needs_credit else "Open your dashboard",
         url=f"{CONSOLE_BASE}/c/{slug}"
-        + ("/billing?tab=credits" if kind != "grant" and balance <= 0 else ""),
+        + ("/billing?tab=credits" if kind != "grant" and needs_credit else ""),
         reason=billing_reason(business),
     )
 
@@ -227,6 +234,8 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             )
         ).first()
         balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
+        # An account we invoice has no use for credit, and is what "converted" is for.
+        needs_credit = balance <= 0 and await is_prepaid(session, tenant_id=tenant_id)
         owner_address = await account_alert_address(session, tenant_id=tenant_id)
     if org is None:
         return "no_account"
@@ -265,7 +274,7 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 
     posted = await _post_notice(
         tenant_id,
-        notice_text(kind=kind, amount=amount, needs_credit=balance <= 0),
+        notice_text(kind=kind, amount=amount, needs_credit=needs_credit),
         retry=attempt > 1,
     )
 
@@ -297,7 +306,12 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
 
     if owner_address:
         message = client_email(
-            kind=kind, amount=amount, balance=balance, business=business, slug=slug
+            kind=kind,
+            amount=amount,
+            balance=balance,
+            business=business,
+            slug=slug,
+            needs_credit=needs_credit,
         )
         if not await _send(owner_address, message, purpose=EmailPurpose.BILLING):
             if not last_try:

@@ -181,7 +181,7 @@ Footer reason lines:
 | N1 | Your {Product} account is closed | Your account is closed | What has stopped; the erasure date and how to reopen or get a copy before it, or that no erasure is scheduled; the operator's reason; what happens to rented numbers. | (none: nobody can sign in, so a reply is the way back) |
 | N2 | Your {Product} account is open again | Your account is open again | The team can sign in, agents can be published and answer again, the erasure is cancelled; what came back paused and where to start it again; what the closing ended for good. | Open your dashboard |
 | N1b | Outgoing calls are stopped on your {Product} account | We have stopped your outgoing calls | What stopped, that incoming calls are still answered, the operator's reason, reply to put it right. | Open your dashboard |
-| N1c | Your {Product} account can call out again | Your outgoing calls are back on | The suspension is lifted; running campaigns carry on by themselves. | Open your dashboard |
+| N1c | Your {Product} account can call out again | Your outgoing calls are back on | The suspension is lifted; running campaigns carry on by themselves. When something else still stops outgoing calls, the subject is "We lifted the suspension on your {Product} account" and it says what. | Open your dashboard |
 | N3 | Your free trial has started | Your trial has started | How long it runs and until when; what is free; what happens after. An account that has not paid is told its trial is test calls only, and how to go live. | Add credit, or Open your dashboard for an invoiced account |
 | N4 | Your free trial ends in about a day | Your trial ends soon | The end time; what happens to calls then. | as N3 |
 | N5 | Your free test minutes are used | Your test minutes are used | The minutes used, that the trial has ended, how calls carry on. | as N3 |
@@ -215,7 +215,7 @@ Footer reason lines:
 | B2b | Your calling credit has run out | Your calls have stopped | Both outgoing and incoming stopped; what callers hear; adding credit restarts both. | Add credit |
 | B3 | Some of your credit lapses on {date} | Credit lapsing soon | Amount, date, not refunded, oldest credit is used first. No amount in the subject (lock screens). | See your credit |
 | B4a | Topping up your balance: {amount} | Top-up in progress | Why, the bank's notice before money is taken, one to two days, how to stop it. | Open billing |
-| B4b | Payment received: {amount} | Payment received | Added to calling credit; the receipt is on the billing page. | Open billing |
+| B4b | Payment received: {amount} | Payment received | Added to calling credit; the receipt is on the billing page. On a closed account: the money arrived, reply to have it returned, and no button. | Open billing |
 | B4c | Your automatic top-up didn't go through | Top-up failed | The balance has not changed; add credit or check the payment method. | Add credit |
 | B4d | Auto-recharge is off | Auto-recharge is off | The reason, and how to turn it on again. | Open billing |
 | B5a | Automatic top-ups approved | Your payment method is approved | Approval does not switch auto-recharge on; the owner turns it on and chooses amounts. | Open billing |
