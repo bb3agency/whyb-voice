@@ -104,6 +104,7 @@ from apps.api.ops.maintenance import (
 )
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.members import account_is_open
+from apps.workers.account_closure import account_recipients
 from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget
 
@@ -1034,7 +1035,7 @@ async def notify_maintenance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         ).first()
         if row is None:
             return "tenant_missing"
-        recipients = await _recipients(session, tenant_id=tenant_id)
+        recipients = await account_recipients(session, tenant_id=tenant_id)
 
     if not recipients:
         alert(
@@ -1089,34 +1090,6 @@ async def notify_maintenance(ctx: dict[str, Any], payload: dict[str, Any]) -> st
         tenant_id=str(tenant_id),
     )
     raise RuntimeError("maintenance notice undelivered")
-
-
-async def _recipients(session: AsyncSession, *, tenant_id: UUID) -> list[str]:
-    """The billing address plus every ACTIVE owner, de-duplicated, stably ordered.
-
-    Lifted verbatim in shape from `workers/account_closure.account_recipients` and for its
-    reason: the billing mailbox is often an accountant who does not read it daily, and the
-    owner is the person who reschedules their morning around a maintenance window. A
-    deactivated user is excluded — a removed owner must not keep receiving the business's
-    account notices.
-    """
-    rows = (
-        await session.execute(
-            text(
-                "SELECT o.billing_email FROM organizations o WHERE o.id = :tid "
-                "UNION "
-                "SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id "
-                "WHERE m.tenant_id = :tid AND m.role = 'owner' AND u.deactivated_at IS NULL"
-            ),
-            {"tid": tenant_id},
-        )
-    ).all()
-    seen: dict[str, str] = {}
-    for row in rows:
-        address = str(row[0] or "").strip()
-        if address:
-            seen.setdefault(address.lower(), address)
-    return [seen[key] for key in sorted(seen)]
 
 
 __all__ = [
