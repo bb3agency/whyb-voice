@@ -2,7 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 
-import { LIGHT, lightPart, THUMB_ROW, THUMB_WIDTH, TRAY, WORDS } from "./frame";
+import type { LightName } from "@/lib/light/palettes";
+
+import { lightTray, THUMB_ROW, THUMB_WIDTH, TRAY, WORDS } from "./frame";
 import {
   AnswerPicture,
   EnquiryPicture,
@@ -22,43 +24,50 @@ import { MockStage } from "./mockups/stage";
  * beside them. The words are in the page once either way, so nothing is said twice to a
  * search engine or a screen reader.
  */
-const TYPES: readonly { name: string; words: string; piece: ReactNode }[] = [
+const TYPES: readonly { name: string; words: string; piece: ReactNode; light: LightName }[] = [
   {
     name: "Answers your phone",
     words: "It answers from what you told it, and writes down what the caller wanted.",
     piece: <AnswerPicture />,
+    light: "sea",
   },
   {
     name: "Calls back missed calls",
     // One call, five minutes on, no retries: `follow_ups/starters._missed_call_steps`.
     words: "It calls the person back once, five minutes later, in calling hours.",
     piece: <MissedPicture />,
+    light: "festival",
   },
   {
     name: "Calls new enquiries",
     // The call step's `retries` is the owner's and starts at none (`follow_ups/definition`).
     words: "It calls people who fill in your form. You choose how many times it tries.",
     piece: <EnquiryPicture />,
+    light: "evening",
   },
   {
     name: "Calls a list",
     words: "Add your list and press start. It tries again when no one picks up.",
     piece: <ListPicture />,
+    light: "garden",
   },
   {
     name: "Sends reminders",
     words: "It calls before an appointment or a due date, and notes who is coming.",
     piece: <ReminderPicture />,
+    light: "sunrise",
   },
   {
     name: "Passes calls to you",
     words: "When a caller asks for a person, it puts them through to your phone.",
     piece: <HandoverPicture />,
+    light: "green",
   },
   {
     name: "Speaks three languages",
     words: "Telugu, Hindi and English. It changes when the caller does.",
     piece: <LanguagesPicture />,
+    light: "sea",
   },
 ];
 
@@ -68,7 +77,7 @@ export function CallTypes() {
     <ul
       className={`relative flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1.5 ${THUMB_ROW} [scrollbar-width:none] sm:px-8 lg:block lg:min-h-[33rem] lg:overflow-visible lg:pt-4 lg:pb-8 [&::-webkit-scrollbar]:hidden`}
     >
-      {TYPES.map(({ name, words, piece }, i) => {
+      {TYPES.map(({ name, words, piece, light }, i) => {
         const on = i === chosen;
         return (
           <li
@@ -91,10 +100,10 @@ export function CallTypes() {
               <p className={`${WORDS} max-w-sm mt-1.5 ${on ? "" : "lg:hidden"}`}>{words}</p>
             </div>
             <MockStage
-              style={lightPart(i)}
+              style={lightTray(light, i)}
               // A phone draws each picture as it comes near: the tray holds its height, so nothing
               // moves, and the letters of a language are not fetched before a line in it is close.
-              className={`${TRAY} ${LIGHT} flex justify-center p-4 max-lg:min-h-[19.5rem] max-lg:flex-1 max-lg:rounded-none max-lg:border-0 max-lg:[content-visibility:auto] lg:absolute lg:top-0 lg:right-3 lg:bottom-3 lg:h-auto lg:w-[calc(50%-1rem)] lg:bg-[length:150%_auto] lg:p-8 lg:transition-opacity lg:duration-(--duration-base) lg:ease-out ${
+              className={`${TRAY} flex justify-center p-4 max-lg:min-h-[19.5rem] max-lg:flex-1 max-lg:rounded-none max-lg:border-0 max-lg:[content-visibility:auto] lg:absolute lg:top-0 lg:right-3 lg:bottom-3 lg:h-auto lg:w-[calc(50%-1rem)] lg:p-8 lg:transition-opacity lg:duration-(--duration-base) lg:ease-out ${
                 on ? "" : "lg:invisible lg:opacity-0"
               }`}
             >
