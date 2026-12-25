@@ -263,7 +263,11 @@ async def _send(
     req = client.build_request(
         request.method,
         vetted.url,
-        headers=request.headers or None,
+        # As UTF-8 bytes: httpx encodes a text value as ASCII and raises on a Telugu name.
+        headers=[
+            (key.encode("ascii"), value.encode("utf-8"))
+            for key, value in (request.headers or {}).items()
+        ],
         json=request.json_body,
         data=request.form_body,
         timeout=REQUEST_TIMEOUT_S,
@@ -292,7 +296,7 @@ def _with_query(url: str, query: dict[str, str]) -> str:
 def _json(response: httpx.Response) -> Any:
     try:
         return response.json()
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
 
 
@@ -358,6 +362,9 @@ async def execute_action(
         # A refusal of ours mid-action (the platform's sign-in app was removed, a builder
         # refused a config): an answer the agent can say, never a 500 on a live call.
         result = _refused(exc.code)
+    except UnicodeError:
+        # A header name or a value that cannot be written as a request at all.
+        result = _refused("misconfigured")
     except httpx.HTTPError as exc:
         # The error TYPE is safe to surface; the URL/body never are (hard rule 6).
         result = ExecutionResult(
@@ -640,7 +647,8 @@ async def _run_custom_api(
 ) -> ExecutionResult:
     config = CustomApiConfig.model_validate(tool.config)
     headers = {
-        f.key: _stringify(values.get(f.param))
+        # One line: a header cannot hold a line break, which would refuse the whole request.
+        f.key: " ".join(_stringify(values.get(f.param)).split())
         for f in config.headers
         if values.get(f.param) is not None
     }
@@ -888,11 +896,13 @@ def _rfc3339(value: Any) -> datetime | None:
 def _busy(body: Any, calendar_id: str) -> list[tuple[datetime, datetime]] | None:
     """The busy intervals freeBusy answered, or None when it answered an error for the
     calendar (a calendar we cannot read is not a free one)."""
-    entry = body.get("calendars", {}).get(calendar_id, {}) if isinstance(body, dict) else {}
-    if not isinstance(entry, dict) or entry.get("errors"):
+    calendars = body.get("calendars") if isinstance(body, dict) else None
+    entry = calendars.get(calendar_id) if isinstance(calendars, dict) else None
+    rows = entry.get("busy", []) if isinstance(entry, dict) and not entry.get("errors") else None
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
         return None
     out: list[tuple[datetime, datetime]] = []
-    for row in entry.get("busy") or []:
+    for row in rows:
         start, end = _rfc3339(row.get("start")), _rfc3339(row.get("end"))
         if start is not None and end is not None:
             out.append((start, end))
@@ -1496,9 +1506,12 @@ def _amount(raw: Any) -> Decimal | None:
     cleaned = _stringify(raw).replace(",", "").replace("₹", "").replace("Rs.", "").replace("Rs", "")
     try:
         amount = Decimal(cleaned.strip())
+        # `quantize` refuses too, for an amount with more digits than a Decimal keeps.
+        return (
+            amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if amount.is_finite() else None
+        )
     except InvalidOperation:
         return None
-    return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP) if amount.is_finite() else None
 
 
 async def _run_payment_link(
