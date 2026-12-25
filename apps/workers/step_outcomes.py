@@ -63,6 +63,7 @@ from whyb_shared.call_script import (
 )
 
 from apps.api.agents import agent_pass
+from apps.api.agents.draft_checks import clip_words
 from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.campaigns import script_history
 from apps.api.campaigns.step_outcomes import (
@@ -462,7 +463,8 @@ def judged(raw: dict[str, Any], request: Request) -> tuple[Written, list[str]]:
                 f"in {', '.join(left)} too; write what is true for every case"
             )
             continue
-        if not quoted_in(" ".join(quote.split())[:_QUOTE_MAX], material):
+        # Cut after a whole word: `quoted_in` finds no quote that ends inside one.
+        if not quoted_in(clip_words(quote, _QUOTE_MAX), material):
             problems.append(f"step {step}: the quote is not word for word in the material")
             continue
         if not figures_in(sentence) <= figures or not provider_words(sentence) <= named:
