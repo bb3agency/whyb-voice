@@ -138,3 +138,13 @@ def test_the_screen_is_told_what_is_missing() -> None:
     assert shown is not None and shown.missing == ["business", "offer"]
     older = _last_write({"at": datetime.now(UTC).isoformat()})
     assert older is not None and older.missing == ()
+
+
+def test_a_true_line_longer_than_one_item_holds_is_kept() -> None:
+    branches = " ".join(f"Branch {n} opens at nine and closes at eight." for n in range(40))
+    for start in ("", "A", "An", "All"):
+        # Wherever the cut falls, inside a word or after one.
+        long = f"{start} {branches}".strip()
+        built = written(_answer(business=[{"text": long, "quote": long}]), long)
+        assert built.unsourced == 0, start
+        assert "Branch 1 opens at nine" in built.text

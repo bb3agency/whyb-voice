@@ -121,11 +121,13 @@ TICK_SECONDS = frozenset({0, 15, 30, 45})
 #: reads it as open, so without this the agents past the cut kept telling callers the
 #: platform was down and the campaigns past it stayed paused, for good. Ticks with no open
 #: window carry the restoration on from `_RESTORE_CURSOR_KEY` until it reaches the end.
-#: Redis, as a hint: losing it loses the continuation, never a step already done, and the
-#: truncation has already alerted.
+#: Written before the window is completed, so a worker stopped anywhere after that is carried
+#: on too. Redis, as a hint: losing it loses the continuation, never a step already done.
 COMPLETION_OWED_KEY = "whyb:maintenance:completion-owed"
 _RESTORE_CURSOR_KEY = "whyb:maintenance:restore:{window_id}:{step}"
 _RESTORE_TTL_S = 7 * 24 * 3600
+#: What an operator reads as the cause of the live apply an unrestored agent is owed.
+RESTORE_RETRY_REASON: Final = "maintenance_ended"
 
 #: The outbox job that mails one client. Named here because the enqueue and the
 #: registration in `settings.FUNCTIONS` must be the same string — `check_job_wiring`
@@ -425,8 +427,10 @@ async def _restore_scripts(window: MaintenanceWindow, budget: WalkBudget) -> Eng
     as nobody looked. `publish_agent` is the one path that verifies (D-64).
 
     Failures are counted and alerted, never raised: a restore that could not reach three
-    agents must not abandon the rest, and the window is over either way.
+    agents must not abandon the rest, and the window is over either way. An agent that failed
+    is owed a live apply, which tries it again.
     """
+    from apps.api.agents.live_apply import queue_live_apply, retry_refused_holders
     from apps.api.agents.service import publish_agent
 
     applied = 0
@@ -447,9 +451,23 @@ async def _restore_scripts(window: MaintenanceWindow, budget: WalkBudget) -> Eng
             try:
                 async with tenant_session(tenant_id) as session:
                     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
-            except Exception:
+                    await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
+            except Exception as exc:
                 failed += 1
-                log.warning("maintenance_restore_failed", extra={"agent_id": str(agent_id)})
+                log.warning(
+                    "maintenance_restore_failed",
+                    extra={"agent_id": str(agent_id), "error": type(exc).__name__},
+                )
+                # The cursor moves past this tenant, so nothing here comes back to the agent.
+                # Its own live apply has the retries and records a refusal it cannot change.
+                async with tenant_session(tenant_id) as session:
+                    await queue_live_apply(
+                        session,
+                        scope="agent",
+                        reason=RESTORE_RETRY_REASON,
+                        tenant_id=tenant_id,
+                        agent_id=agent_id,
+                    )
             else:
                 applied += 1
         await _restore_reached(cursor, tenant_id)
@@ -641,6 +659,8 @@ async def _tick_scheduled(window: MaintenanceWindow, *, now: datetime, budget: W
         if now >= window.starts_at - advance_notice_lead():
             async with untenanted_session() as session:
                 sent = await _fan_out(session, window=window, kind="advance")
+        # The next window may be booked while the last one's restoration is unfinished.
+        await _continue_completion(budget)
         return f"scheduled notices={sent}"
 
     async with untenanted_session() as session:
@@ -687,6 +707,9 @@ async def _tick_draining(window: MaintenanceWindow, *, now: datetime, budget: Wa
     if now >= window.ends_at:
         return await _complete(window, budget=budget)
 
+    # Again, though the opening edge did it: a worker stopped there, or a walk its budget cut,
+    # left campaigns running with nothing else to pause or, at the end, resume them.
+    await _pause_campaigns(window, budget)
     in_flight = await probe_in_flight(budget)
     async with untenanted_session() as session:
         await record_probe(session, window_id=window.id, in_flight=in_flight)
@@ -904,9 +927,9 @@ def _alert_engine_outcome(
             detail=(
                 f"{outcome.failed} agent(s) did not take the {edge} script change "
                 f"({outcome.applied} did). The DRAINING pass is re-run when the window "
-                "goes active, so a blip on the first edge usually clears itself; a "
-                "failure on the COMPLETED edge does not, and leaves those agents telling "
-                "callers the platform is down"
+                "goes active, so a blip on the first edge usually clears itself; an "
+                "agent that failed on the COMPLETED edge is tried again by its own live "
+                "apply, and tells callers the platform is down until that takes"
             ),
         )
 

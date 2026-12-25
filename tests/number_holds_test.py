@@ -12,6 +12,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.agents.service import InboundRouting
 from apps.api.billing.plans import IST
 from apps.api.campaigns import engine_numbers
 from apps.api.campaigns import number_holds as holds
@@ -236,6 +237,35 @@ async def test_a_closed_accounts_number_is_held_and_a_reopening_gives_it_back() 
     [hold] = await _hold_rows(tenant_id)
     assert hold.end_reason == "resumed"
     assert await _released_at(tenant_id, number_id) is None
+
+
+@pytest.mark.parametrize("how", ["refused", "raised"])
+async def test_a_number_the_platform_did_not_take_back_is_given_back_later(
+    how: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id, agent_id = await _tenant()
+    number_id = await _rented(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await closure.close_account(session, tenant_id=tenant_id, reason="test", closed_by=None)
+    await jobs.settle_tenant(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await closure.restore_account(session, tenant_id=tenant_id)
+
+    asked: list[UUID] = []
+
+    async def _route(_session: Any, *, number_id: UUID) -> InboundRouting:
+        asked.append(number_id)
+        if len(asked) == 1 and how == "raised":
+            raise ConnectionError
+        return InboundRouting(bound=1, released=0, failed=int(len(asked) == 1), unsupported=0)
+
+    monkeypatch.setattr(jobs, "route_number", _route)
+    first, failed = await jobs.settle_tenant(tenant_id)
+    assert (first["resumed"], failed) == (0, 1)
+    second, failed = await jobs.settle_tenant(tenant_id)
+    assert (second["resumed"], failed) == (1, 0)
+    await jobs.settle_tenant(tenant_id)
+    assert asked == [number_id, number_id]
 
 
 async def test_a_due_hold_releases_the_number_once(monkeypatch: pytest.MonkeyPatch) -> None:

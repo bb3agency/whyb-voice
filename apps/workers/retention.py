@@ -698,6 +698,28 @@ _FORGET_REWORDING = (
     "draft_source_kind = NULL, draft_source_label = NULL, updated_at = now()"
 )
 
+
+def _reading_holds_words(row: str = "") -> str:
+    """Whether a `call_extractions` row still holds anything of the call, asked by every path that
+    empties one. A call that gave no detail can still carry a key moment, a sentence on what the
+    caller said."""
+    return (
+        f"({row}data <> '{{}}'::jsonb OR {row}unlisted IS NOT NULL "
+        f"OR COALESCE({row}moments, '[]'::jsonb) <> '[]'::jsonb "
+        f"OR {row}errors IS NOT NULL OR {row}needs_review IS NOT NULL)"
+    )
+
+
+#: Readings due whatever their age: their caller, or the whole account, has been erased, and
+#: something of the call is still in them.
+_READING_OF_THE_ERASED: Final = (
+    "(EXISTS (SELECT 1 FROM calls ec WHERE ec.id = e.call_id "
+    "AND ec.erased_subject_ref IS NOT NULL) "
+    "OR EXISTS (SELECT 1 FROM organizations eo WHERE eo.id = e.tenant_id "
+    "AND eo.deleted_at IS NOT NULL))"
+)
+
+
 # The probe. ONE statement that reads the tenant's policies AND answers "is there
 # anything expired under this policy?" for each of them, so a tenant with nothing to do
 # costs a single round trip instead of four blind UPDATEs that match zero rows.
@@ -790,8 +812,8 @@ SELECT r.data_category, r.ttl_days, r.action,
         AND left(l.phone_e164, length(:anon)) <> :anon)
       OR EXISTS (
       SELECT 1 FROM call_extractions e
-      WHERE e.updated_at < now() - make_interval(days => r.ttl_days)
-        AND (e.data <> '{{}}'::jsonb OR e.unlisted IS NOT NULL))
+      WHERE (e.updated_at < now() - make_interval(days => r.ttl_days)
+        OR {_READING_OF_THE_ERASED}) AND {_reading_holds_words("e.")})
       OR EXISTS (
       -- Scoped THROUGH `outbound_webhooks`, never by RLS: `webhook_deliveries` has no
       -- policy of its own (engine webhooks arrive before a tenant is resolved), so this
@@ -1350,8 +1372,9 @@ DELETE FROM lead_notes WHERE id IN (
 # to be called again", and, for a model-authored one, a sentence quoting them. Leaving it
 # behind after the extraction is emptied would be a second copy of the erased thing,
 # surviving under a column nobody thought of: the D-126 shape, on a column added later.
-# The predicate still keys on `data` alone so the sweep's batching is unchanged and a row
-# whose data is already empty is not re-visited forever.
+# So a reading that captured no detail and still holds a moment is due too
+# (`_reading_holds_words`); the statement empties every column the predicate asks about, so an
+# emptied row is not visited again.
 #
 # `scrubbed_at` IS THE FACT THIS SWEEP CREATES, so this sweep records it (f2a6d81b39c4).
 # An emptied row is byte-identical to one where the agent ran and captured nothing, and
@@ -1453,14 +1476,14 @@ WHERE id IN (
 """
 
 
-_EXTRACTION_SQL = """
+_EXTRACTION_SQL = f"""
 UPDATE call_extractions
-   SET data = '{}'::jsonb, moments = NULL, errors = NULL, needs_review = NULL,
+   SET data = '{{}}'::jsonb, moments = NULL, errors = NULL, needs_review = NULL,
        unlisted = NULL, scrubbed_at = now(), updated_at = now()
 WHERE id IN (
-  SELECT id FROM call_extractions WHERE updated_at < :cutoff
-    AND (data <> '{}'::jsonb OR unlisted IS NOT NULL)
-  ORDER BY updated_at LIMIT :batch)
+  SELECT e.id FROM call_extractions e WHERE (e.updated_at < :cutoff
+    OR {_READING_OF_THE_ERASED}) AND {_reading_holds_words("e.")}
+  ORDER BY e.updated_at LIMIT :batch)
 """
 
 
@@ -3252,7 +3275,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                     "UPDATE call_extractions SET data = '{}'::jsonb, moments = NULL, "
                     "errors = NULL, needs_review = NULL, unlisted = NULL, scrubbed_at = now(), "
                     "updated_at = now() "
-                    "WHERE call_id = ANY(:ids) AND (data <> '{}'::jsonb OR unlisted IS NOT NULL)"
+                    f"WHERE call_id = ANY(:ids) AND {_reading_holds_words()}"
                 ),
                 {"ids": list(calls)},
             )
@@ -3944,7 +3967,7 @@ async def _erase_tenant_calls(
                 "UPDATE call_extractions SET data = '{}'::jsonb, moments = NULL, "
                 "errors = NULL, needs_review = NULL, unlisted = NULL, scrubbed_at = now(), "
                 "updated_at = now() "
-                "WHERE call_id = ANY(:ids) AND (data <> '{}'::jsonb OR unlisted IS NOT NULL)"
+                f"WHERE call_id = ANY(:ids) AND {_reading_holds_words()}"
             ),
             {"ids": call_ids},
         )

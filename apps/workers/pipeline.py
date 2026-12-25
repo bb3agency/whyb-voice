@@ -7666,7 +7666,6 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
             episode=engine.name,
         )
         return "engine_unavailable"
-    await _remember_listing_heard(engine.name, now)
     if capped:
         alert(
             "WORKER_DELIVERY",
@@ -7764,6 +7763,13 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
 
     if repaired:
         log.warning("reconciliation_repaired", extra={"count": repaired})
+    # Only now: remembered before the rows were gone through, a catch-up whose worker stopped
+    # halfway, or that could not probe some of them, left those calls in no later listing. With
+    # rows unprobed the start moves on by one tick instead of staying, so one that can never be
+    # read is listed again a few times and not for the rest of the day.
+    await _remember_listing_heard(
+        engine.name, min(now, since + 2 * LISTING_OVERLAP) if unreached else now
+    )
     if unreached:
         # LOUD, because the alternative is the failure mode this whole block exists to
         # remove. A sweep that skipped executions reports a SMALLER repair count, which
@@ -7775,8 +7781,8 @@ async def reconcile_executions(ctx: dict[str, Any]) -> str:
             detail=(
                 f"{unreached} of {examined} execution(s) could not be probed or "
                 f"re-driven, so repaired={repaired} is a floor rather than a total. "
-                "Their calls are recoverable only while they stay inside the 30-minute "
-                "listing window — check the worker log for reconciliation_probe_failed."
+                "The next listings hold them for a while longer: check the worker log for "
+                "reconciliation_probe_failed."
             ),
             engine=engine.name,
         )

@@ -139,6 +139,23 @@ def test_a_case_neutral_outcome_is_kept_and_its_quote_may_come_from_the_main_tas
     assert "ALTERNATIVES THE CALL NAMES\nAndroid / iPhone" in request.text
 
 
+def test_a_long_quote_from_the_material_is_found_there() -> None:
+    long = "Help them " + " and ".join(f"open screen {w} slowly" for w in ("one", "two") * 12)
+    assert " " not in long[299:301], "300 falls inside a word"
+    request = worker.request_text(
+        _holder(_device_script(), main_task=long), business="", documents=""
+    )
+    answer = {
+        "subject": "person",
+        "alternatives": [],
+        "outcomes": [_row(1, "The person has the screen open.", long)],
+    }
+
+    written, _problems = worker.judged(answer, request)
+
+    assert set(written.outcomes) == {1}
+
+
 def test_alternatives_the_model_declares_count_only_where_the_material_has_them() -> None:
     script = _device_script()
     request = worker.request_text(
