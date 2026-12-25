@@ -1762,9 +1762,6 @@ async def route_number(session: AsyncSession, *, number_id: UUID) -> InboundRout
         ).first()
         if found is not None and found[0] and found[1]:
             target, answers, agent_id = str(found[0]), bool(found[3]), found[2]
-        elif found is not None and found[4]:
-            # A draft line's number is answered by its voice agent, as `route_line_numbers`.
-            target, answers, agent_id = str(found[4]), bool(found[3] and found[5]), found[2]
     elif agent_id is not None:
         own = (
             await session.execute(

@@ -63,10 +63,6 @@ async def test_a_line_put_live_answers_its_numbers_and_a_draft_gives_them_back()
     assert engine.inbound_agent_for("num_hold_1") == await _agent_ref(tenant_id, agent_id), (
         "a number moved onto a draft line stayed on the other line's engine agent"
     )
-    # The same number routed on its own (a hold on it ended, its handle was corrected).
-    async with tenant_session(tenant_id) as session:
-        await agents_service.route_number(session, number_id=number_id)
-    assert engine.inbound_agent_for("num_hold_1") == await _agent_ref(tenant_id, agent_id)
 
 
 async def test_the_drift_sweep_compares_a_line_against_the_lines_own_config() -> None:
