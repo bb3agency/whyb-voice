@@ -77,6 +77,7 @@ from apps.api.billing.floor_inputs import floor_inputs
 from apps.api.billing.list_rates import (
     CARD_NOTICE_DAYS,
     PACK_RATE_KEY_PREFIX,
+    PRICE_NOTICE_ACCOUNTS,
     SELF_SERVE_PER_MIN,
     cancel_card,
     card_at,
@@ -1168,22 +1169,10 @@ _CARD_EFFECTIVE_FROM = (
 #: beside the Record button, so an operator knows the size of what they are about to send
 #: BEFORE they send it rather than from the mailbox afterwards.
 #:
-#: THE PREDICATE IS THE FAN-OUT'S, DELIBERATELY, and it is spelled from the same constant
-#: rather than from a literal: `apps/workers/rate_card_notice._WALLET_TENANTS` selects
-#: every organization with an address of record and then keeps the ones whose plan tier is
-#: in `rates.PREPAID_TIERS` — the managed (invoiced) accounts are excluded because the
-#: credit-pack card does not price them, so telling them their prices are changing would
-#: be false. Two spellings of "who has a wallet" is how one of them drifts, so this asks
-#: the same two questions in one statement and the tier list is the shared constant.
-#:
 #: It is an ESTIMATE OF THE BOOK AT READ TIME and the panel says so: the fan-out runs when
 #: the card is recorded and reads the directory again, so a client who signs up in between
 #: is notified and is not in this number.
-_NOTICE_RECIPIENTS = (
-    "SELECT count(*) FROM organizations "
-    "WHERE billing_email IS NOT NULL AND billing_email <> '' "
-    "AND plan_tier = ANY(:tiers)"
-)
+_NOTICE_RECIPIENTS = f"SELECT count(*) FROM organizations WHERE {PRICE_NOTICE_ACCOUNTS}"
 
 #: The ARQ function name registered in `apps/workers/settings.FUNCTIONS`. The outbox
 #: dispatcher publishes `job` verbatim, so this string IS the contract with the worker

@@ -326,6 +326,23 @@ async def account_addresses(session: AsyncSession, tenant_id: UUID) -> set[str]:
     return {str(a) for a in rows.scalars()}
 
 
+#: The addresses of one account whose reader has shown it is theirs: people who sign in with it,
+#: and a team address confirmed by a code. An invitation, a team address still waiting for its
+#: code and the billing address are what somebody typed, and can be anybody's.
+_CONFIRMED_ADDRESSES: Final = (
+    "SELECT lower(btrim(u.email)) FROM memberships m JOIN users u ON u.id = m.user_id "
+    "WHERE m.tenant_id = :tid AND u.email IS NOT NULL AND u.deactivated_at IS NULL "
+    "UNION SELECT lower(btrim(c.address)) FROM team_alert_contacts c "
+    "WHERE c.tenant_id = :tid AND c.channel = 'email' AND c.verified_at IS NOT NULL "
+    "AND c.removed_at IS NULL"
+)
+
+
+async def confirmed_addresses(session: AsyncSession, tenant_id: UUID) -> set[str]:
+    rows = await session.execute(text(_CONFIRMED_ADDRESSES), {"tid": tenant_id})
+    return {str(a) for a in rows.scalars()}
+
+
 async def clear_by_owner(session: AsyncSession, address: str) -> bool:
     """The owner says the mailbox works again: send to it again. False if it was not blocked.
 
@@ -362,6 +379,7 @@ __all__ = [
     "apply_outcome",
     "blocked_among",
     "clear_by_owner",
+    "confirmed_addresses",
     "outcomes",
     "purpose_of",
     "slim",

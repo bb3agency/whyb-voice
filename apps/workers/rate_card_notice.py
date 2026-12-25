@@ -69,7 +69,7 @@ from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.calling_window import IST
 
 from apps.api.billing.display import exact_inr
-from apps.api.billing.list_rates import card_is_withdrawn
+from apps.api.billing.list_rates import PRICE_NOTICE_ACCOUNTS, card_is_withdrawn
 from apps.api.billing.rates import PREPAID_TIERS, VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.billing.service import plan_tier_of, rate_card_at
 from apps.api.compliance.audit import write_audit
@@ -111,17 +111,13 @@ FANOUT_BUDGET: Final = 2000
 #: thirty days out.
 RETRY_BACKOFF_S: tuple[float, ...] = (60.0, 300.0)
 
-#: Every live tenant that has a wallet, with the address of record. Ordered by id so a
-#: budget that truncates truncates the same way twice and an operator comparing two ticks
-#: is comparing the same list. The wallet filter is in SQL, ahead of the LIMIT: filtered
-#: after it, managed accounts used up the budget and the prepaid clients past it were
-#: never told.
+#: Ordered by id so a budget that truncates truncates the same way twice and an operator
+#: comparing two ticks is comparing the same list. The wallet filter is in SQL, ahead of the
+#: LIMIT: filtered after it, managed accounts used up the budget and the prepaid clients past it
+#: were never told. An account without a billing address is on the list: the notice goes to its
+#: owner (`account_alert_address`), and one that reaches nobody alarms.
 _WALLET_TENANTS = (
-    "SELECT id FROM organizations "
-    "WHERE billing_email IS NOT NULL AND billing_email <> '' AND deleted_at IS NULL "
-    "AND status <> 'churned' "
-    "AND plan_tier = ANY(CAST(:tiers AS text[])) "
-    "ORDER BY id LIMIT :limit"
+    f"SELECT id FROM organizations WHERE {PRICE_NOTICE_ACCOUNTS} ORDER BY id LIMIT :limit"
 )
 
 _ORG = "SELECT slug, name FROM organizations WHERE id = :tid"

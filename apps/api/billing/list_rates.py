@@ -431,6 +431,14 @@ async def card_at(
 #: vendor page was read for this figure (hard rule 11), and none is cited as if it had been.
 CARD_NOTICE_DAYS: Final = 30
 
+#: Which rows of `organizations` a new card is announced to: open accounts that pay from credit.
+#: The card does not price an invoiced account, so telling one that its prices change would be
+#: false. The fan-out (`workers/rate_card_notice`) and the count beside the Record button both
+#: read it.
+PRICE_NOTICE_ACCOUNTS: Final = (
+    "deleted_at IS NULL AND status <> 'churned' AND plan_tier = ANY(CAST(:tiers AS text[]))"
+)
+
 #: How many scheduled cards one console read will list. A pending card can only be minted by
 #: a step-up-confirmed operator write, so this is a sanity ceiling and not a page size —
 #: there is no cursor, because a card ladder read one page at a time is the thing an operator
@@ -633,6 +641,7 @@ __all__ = [
     "CARD_NOTICE_DAYS",
     "PACK_RATE_KEY_PREFIX",
     "PENDING_CARD_LIMIT",
+    "PRICE_NOTICE_ACCOUNTS",
     "SELF_SERVE_PER_MIN",
     "PendingCard",
     "cancel_card",

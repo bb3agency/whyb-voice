@@ -335,12 +335,24 @@ async def _account_addresses(session: AsyncSession, principal: Principal) -> lis
 
 
 async def _email_health(session: AsyncSession, principal: Principal) -> EmailHealthOut:
+    assert principal.tenant_id is not None
     blocked = await email_events.blocked_among(
         session, await _account_addresses(session, principal)
     )
+    # What its reader did with our email is told only of an address somebody here has confirmed:
+    # any address can be typed as an invitation or a team address.
+    confirmed = (
+        await email_events.confirmed_addresses(session, principal.tenant_id) if blocked else set()
+    )
     return EmailHealthOut(
         bouncing=[
-            BouncingAddressOut(address=b.address, reason=_REASONS[b.state], since=b.since)
+            BouncingAddressOut(
+                address=b.address,
+                reason=_REASONS[b.state]
+                if b.state != "complaint" or b.address in confirmed
+                else "blocked",
+                since=b.since,
+            )
             for b in blocked
             if b.state in _REASONS
         ][:MAX_EMAIL_HEALTH_ADDRESSES]
@@ -384,6 +396,18 @@ async def retry_email(
             code="email_address_unknown",
             title="Not one of this account's addresses",
             detail="Only an address this account sends to can be tried again.",
+        )
+    held = await email_events.blocked_among(session, [wanted])
+    if any(b.state != "hard_bounce" for b in held) and wanted not in (
+        await email_events.confirmed_addresses(session, principal.tenant_id)
+    ):
+        # A bounce is a fact about a mailbox and may be over. The other two say that its reader,
+        # or our email service for them, wants no email from us: for every account, so an account
+        # that only typed the address cannot undo it.
+        raise ProblemError.business_rule(
+            "email_address_not_confirmed",
+            "Our emails to this address were stopped, and nobody here has confirmed it is theirs.",
+            remediation="Use another address, or ask us to look at this one.",
         )
     if await email_events.clear_by_owner(session, wanted):
         await write_audit(
