@@ -35,10 +35,10 @@ export const THUMB_ROW = "max-sm:-mx-[13px] max-sm:px-[19px] max-sm:scroll-px-[1
 export const THUMB_WIDTH = "max-lg:w-[min(20rem,84vw)]";
 
 /**
- * The light of the hero, behind a card's picture, a different part of it on each card. It is our
- * voice drawing without its grain, which turns to blotches when a phone enlarges it.
+ * The light of the hero, behind a card's picture, a different part of it on each card. Each width
+ * uses the file its hero has already fetched.
  */
-export const LIGHT = "bg-[url(/brand/home/light.webp)] bg-[length:190%_auto]";
+export const LIGHT = "bg-[url(/brand/home/voice-small.webp)] bg-[length:190%_auto] sm:bg-[url(/brand/home/voice.webp)]";
 const PARTS = ["0% 30%", "55% 100%", "100% 45%", "30% 0%", "100% 100%", "10% 80%", "70% 20%"] as const;
 export const lightPart = (i: number) => ({ backgroundPosition: PARTS[i % PARTS.length] });
 
