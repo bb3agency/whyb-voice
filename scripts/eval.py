@@ -1185,6 +1185,9 @@ async def main_async(
         )
 
     results, meta = await run_suite(client, vertical)
+    if not results:
+        print(f"CANNOT SCORE — {FIXTURES.name} holds no case to run, so nothing was measured")
+        return CANNOT_RUN
     model = str(meta["model"])
 
     if update_baseline:
