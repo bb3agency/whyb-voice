@@ -49,7 +49,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Final, Literal, cast
 
 import httpx
-from whyb_shared.provider_credit import out_of_credit
+from whyb_shared.provider_credit import out_of_credit, refuses_our_key
 
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
@@ -137,7 +137,17 @@ SERVICE_OF_PROVIDER: Final[dict[str, str]] = {"google": "gemini", "sarvam": "sar
 
 def key_refused(exc: BaseException) -> bool:
     """The provider answered that it does not take our key."""
-    return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in (401, 403)
+    return isinstance(exc, httpx.HTTPStatusError) and refuses_our_key(
+        exc.response.status_code, _said(exc.response)
+    )
+
+
+def _said(response: httpx.Response) -> str:
+    """Read to tell one refusal from another, and never kept or logged."""
+    try:
+        return response.text
+    except httpx.ResponseNotRead:
+        return ""
 
 
 async def note_key_refused(provider: str, exc: BaseException) -> None:
@@ -204,11 +214,7 @@ async def _doubt_the_account(provider: str, exc: BaseException) -> None:
     service = SERVICE_OF_PROVIDER.get(provider)
     if service is None or not isinstance(exc, httpx.HTTPStatusError):
         return
-    try:
-        said = exc.response.text
-    except httpx.ResponseNotRead:
-        said = ""
-    if not out_of_credit(exc.response.status_code, said):
+    if not out_of_credit(exc.response.status_code, _said(exc.response)):
         return
     from apps.api.reliability.service_refusals import doubt
 
@@ -282,6 +288,20 @@ async def note_success(leg: AiLeg, provider: str) -> None:
         resolve_alert("CORE_LOGIC", ALARM_CODE, episode=f"key:{provider}")
 
 
+async def is_failing(leg: AiLeg, provider: str) -> bool:
+    """Is this leg's alarm open: is the provider failing whoever asks, rather than one request?
+    False when Redis cannot say."""
+    try:
+        opened = _keys(leg, provider)[2]
+        return bool(await _eval("return redis.call('EXISTS', KEYS[1])", [opened], []))
+    except Exception as failure:
+        log.warning(
+            "provider_health_unavailable",
+            extra={"leg": leg, "provider": provider, "error": type(failure).__name__},
+        )
+        return False
+
+
 @asynccontextmanager
 async def watch(leg: AiLeg, provider: str, *, model: str | None = None) -> AsyncIterator[None]:
     """Wrap ONE main-leg provider call: an `httpx.HTTPError` or `TimeoutError` out of the
@@ -306,6 +326,7 @@ __all__ = [
     "KEY_OF_PROVIDER",
     "AiLeg",
     "failure_fields",
+    "is_failing",
     "key_refused",
     "note_failure",
     "note_key_refused",

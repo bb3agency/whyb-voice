@@ -78,10 +78,11 @@ NO_CREDENTIAL_REASON: Final = "leadsquared_not_connected"
 NO_PHONE_REASON: Final = "leadsquared_no_phone"
 NOTHING_TO_WRITE_REASON: Final = "leadsquared_nothing_to_write"
 NOT_IN_THIS_CALL_REASON: Final = "leadsquared_not_in_this_call"
+NEWER_SENT_REASON: Final = "leadsquared_newer_sent"
 #: Facts about one call, not about the connection: it had no number to match, or none of the
 #: details the client chose. Counted as failures they told the owner their connection was
 #: broken, and three days of them paused it.
-SKIPPED_REASONS: Final = frozenset({NO_PHONE_REASON, NOT_IN_THIS_CALL_REASON})
+SKIPPED_REASONS: Final = frozenset({NO_PHONE_REASON, NOT_IN_THIS_CALL_REASON, NEWER_SENT_REASON})
 
 #: A LeadSquared schema name: `FirstName`, `mx_Call_Outcome`.
 _ATTRIBUTE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
@@ -171,6 +172,11 @@ def capture_body(
     ]
 
 
+def written_attributes(body: list[dict[str, str]]) -> frozenset[str]:
+    """The lead's own details a capture writes, without the two it is matched by."""
+    return frozenset(row["Attribute"] for row in body if not match_attribute(row["Attribute"]))
+
+
 def capture_ok(body: object) -> bool:
     return isinstance(body, dict) and body.get("Status") == "Success"
 
@@ -251,6 +257,7 @@ __all__ = [
     "KIND",
     "MATCH_ATTRIBUTES",
     "METADATA_PATH",
+    "NEWER_SENT_REASON",
     "NOTHING_TO_WRITE_REASON",
     "NOT_IN_THIS_CALL_REASON",
     "NO_CREDENTIAL_REASON",
@@ -269,4 +276,5 @@ __all__ = [
     "phone_value",
     "seal_keys",
     "valid_attribute",
+    "written_attributes",
 ]

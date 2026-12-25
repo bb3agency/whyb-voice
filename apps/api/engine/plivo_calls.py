@@ -34,6 +34,7 @@ from whyb_shared.events import CallDirection
 
 from apps.api.engine.carriers import PlivoCarrier
 from apps.api.engine.pipecat import CARRIER_LIMIT_MAX_S
+from apps.api.engine.vendor_http import listed_rows, unreadable_answer
 from apps.api.reliability.call_claims import plus
 
 #: The most rows one list request returns ("Maximum 20 results per request").
@@ -125,7 +126,10 @@ async def listed_call_ids(plivo: PlivoCarrier, status: ListedStatus) -> list[str
             params={"status": status, "limit": PAGE, "offset": page * PAGE},
             absent_is_success=True,
         )
-        ids = [str(i) for i in (answered or {}).get("calls") or () if i]
+        calls = (answered or {"calls": ()}).get("calls")
+        if calls is None:
+            raise unreadable_answer("a list of calls without its calls")
+        ids = [str(i) for i in calls if i]
         fresh = [i for i in ids if i not in seen]
         seen.update(dict.fromkeys(fresh))
         # A short page is the last; a page with nothing new means `offset` was not honoured.
@@ -254,7 +258,7 @@ async def call_records(
         },
         absent_is_success=True,
     )
-    rows = [row for row in (answered or {}).get("objects") or () if isinstance(row, Mapping)]
+    rows = listed_rows(answered, "objects") if answered else []
     records = [_record(row) for row in rows if row.get("call_uuid")]
     meta = (answered or {}).get("meta") or {}
     total = meta.get("total_count") if isinstance(meta, Mapping) else None

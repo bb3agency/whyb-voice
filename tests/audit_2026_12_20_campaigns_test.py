@@ -343,7 +343,7 @@ async def test_a_finished_action_is_remembered_past_the_last_reading_of_its_call
     call_id, tool_id = uuid7(), uuid7()
     assert await client_actions._mark_after_call_done(call_id, tool_id)
     left = await get_redis().ttl(client_actions._after_call_done_key(call_id, tool_id))
-    last = max(extraction_reread.KEY_REFUSED_WINDOW, extraction_reread.REREAD_WINDOW)
+    last = max(extraction_reread.PROVIDER_WINDOW, extraction_reread.REREAD_WINDOW)
     assert left > last.total_seconds(), "a thank-you would go out a second time"
 
 

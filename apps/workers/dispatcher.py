@@ -48,7 +48,7 @@ from apps.api.reliability.service import (
     sweep_unconsumed_outbox,
 )
 from apps.workers.extraction import MODEL_FAILURE
-from apps.workers.extraction_reread import REREAD_FINISHED_SQL, WAITS_FOR_A_KEY_SQL
+from apps.workers.extraction_reread import REREAD_FINISHED_SQL, WAITS_FOR_THE_PROVIDER_SQL
 from apps.workers.fleet_walk import FLEET_WALK_DEADLINE, WalkBudget, resumed_walk
 from apps.workers.pipeline import EXTRACTION_OWED_SQL, PIPELINE_STALL_AFTER, callable_tenants
 
@@ -268,7 +268,7 @@ async def _stalled_calls(session: AsyncSession) -> tuple[int, UUID | None]:
     `extraction_reread` is still trying to give the call one (D-841). Once its tries are
     spent (`REREAD_FINISHED_SQL`) nothing automatic will change the call, so it belongs to
     `extraction_reread_exhausted`, which names it, and not to this page (D-857). One that waits
-    for a working key of ours belongs to the key's own alarm (D-1150).
+    for the provider belongs to the provider's own alarm (D-1150).
     """
     row = (
         await session.execute(
@@ -279,7 +279,7 @@ async def _stalled_calls(session: AsyncSession) -> tuple[int, UUID | None]:
                 "AND c.ended_at > now() - make_interval(hours => :window) "
                 "AND NOT EXISTS (SELECT 1 FROM call_extractions e WHERE e.call_id = c.id "
                 "  AND ((e.errors ->> :model_failure) IS NULL "
-                f"       OR {REREAD_FINISHED_SQL} OR {WAITS_FOR_A_KEY_SQL})) "
+                f"       OR {REREAD_FINISHED_SQL} OR {WAITS_FOR_THE_PROVIDER_SQL})) "
                 f"AND {EXTRACTION_OWED_SQL}"
             ),
             {

@@ -149,6 +149,12 @@ OUT_OF_REACH: Final = (100, 33)
 TEMPLATE_EXISTS_SUBCODE: Final = 2388024
 
 
+#: "Try again" or "try again later" on Meta's error page, for a message it did not take
+#: (documentation/business-messaging/whatsapp/support/error-codes, read 19 Dec 2026). Told from the
+#: code, not from the HTTP status, which is 400 for several of them.
+TRY_AGAIN_CODES: Final = frozenset({4, 80007, 130429, 131000, 131016, 131056, 131057})
+
+
 def token_refused(status: int, body: Any) -> bool:
     """`GraphError.token_dead` for an answer read outside `_call` (an in-call send)."""
     return status == 401 or _meta_code(body) == TOKEN_EXPIRED_CODE
@@ -670,6 +676,7 @@ __all__ = [
     "PIN_MISMATCH_CODE",
     "TEMPLATE_EXISTS_SUBCODE",
     "TOKEN_EXPIRED_CODE",
+    "TRY_AGAIN_CODES",
     "GraphError",
     "HeldTemplate",
     "MessageParts",

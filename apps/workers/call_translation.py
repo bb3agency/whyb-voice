@@ -109,9 +109,9 @@ BACKFILL_MINUTE: Final = 37
 #: The backfill tries each call ONCE. A call whose second attempt also fails keeps its
 #: "Try again" for the owner rather than being retried at our cost every hour; the marker
 #: outlives the window, so a call cannot age back into the batch.
-#: What `translate_call` answers for a call left `failed` because our key was refused: a try that
-#: was no try, whoever asked for it.
-KEY_REFUSED_STATE: Final = "key_refused"
+#: What `translate_call` answers for a call left `failed` because the provider answered nobody (our
+#: key refused, or an outage): a try that was no try, whoever asked for it.
+NO_TRY_STATE: Final = "no_try"
 _ATTEMPTED_KEY: Final = "call_translation:backfilled:{call_id}"
 _ATTEMPTED_TTL_S: Final = int((BACKFILL_WINDOW + timedelta(days=1)).total_seconds())
 
@@ -380,7 +380,7 @@ async def translate_call(
     # The call-language summary a restatement replaces (`_settle_row`), when there was one.
     restated_local: str | None = None
     usage: TokenUsage | None = None
-    incomplete = key_refused = False
+    incomplete = no_try = False
     if not (pending or want_local or want_english):
         state = "ready" if already_english else "not_needed"
     elif not (api_key := get_settings().sarvam_api_key):
@@ -399,8 +399,8 @@ async def translate_call(
             summary_romanised=redact(romanised).text if romanised else "",
             business_name=business_name,
         )
-        usage, key_refused = done.usage, done.key_refused
-        final = final or key_refused
+        usage, no_try = done.usage, done.key_refused or done.service_away
+        final = final or done.key_refused
         turns_en = {
             idx: spell_business_name(line, business_name)
             for idx, line in call_language.english_lines(pending, done).items()
@@ -545,7 +545,7 @@ async def translate_call(
         "call_translation_settled",
         extra={"call_id": str(call_id), "state": state, "turns": len(turns_en)},
     )
-    return KEY_REFUSED_STATE if key_refused and state == "failed" else state
+    return NO_TRY_STATE if no_try and state == "failed" else state
 
 
 async def _claim_for_backfill(tenant_id: UUID, call_id: UUID) -> bool:
@@ -656,8 +656,8 @@ async def _translate(attempt: int, payload: dict[str, Any]) -> str:
     if state == "pending":
         log.info("call_translation_retry", extra={"call_id": str(call_id), "attempt": attempt})
         raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
-    if state == KEY_REFUSED_STATE:
-        # The key's own alarm has said so. The hourly backfill tries the call again until it works.
+    if state == NO_TRY_STATE:
+        # The provider's own alarm has said so. The hourly backfill tries the call again.
         await get_redis().delete(_ATTEMPTED_KEY.format(call_id=call_id))
         return "failed"
     if state == "failed":

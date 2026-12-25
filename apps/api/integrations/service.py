@@ -281,9 +281,9 @@ LEGACY_HEADER_PREFIX = "X-Calevate-"
 DELIVERY_TIMEOUT_S = 10.0
 MAX_ATTEMPTS = WORKER_MAX_TRIES
 
-#: A signed webhook's own retry schedule: the wait before each retry, indexed by the
-#: attempt that just failed: eight attempts over about 27.6 hours. The first six waits are
-#: the Standard Webhooks recommended schedule (5s, 5m, 30m, 2h, 5h, 10h; spec/standard-
+#: The retry schedule of a signed webhook and of a LeadSquared write: the wait before each retry,
+#: indexed by the attempt that just failed: eight attempts over about 27.6 hours. The first six
+#: waits are the Standard Webhooks recommended schedule (5s, 5m, 30m, 2h, 5h, 10h; spec/standard-
 #: webhooks.md "Retry schedule", read 26 Oct 2026), which then goes on to 14h, 20h and 24h;
 #: we stop after one more 10h, so a receiver down for a day still gets every lead and a
 #: dead one is reported the next day rather than the third. The

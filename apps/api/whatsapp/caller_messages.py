@@ -115,10 +115,7 @@ _REFUSAL_OF: Final[dict[State, str]] = {
     "not_connected": NOT_CONNECTED,
 }
 
-#: "Try again" or "try again later" on Meta's error page, for a message it did not take
-#: (documentation/business-messaging/whatsapp/support/error-codes, read 19 Dec 2026).
-_TRY_AGAIN: Final = frozenset({4, 80007, 130429, 131000, 131016, 131056, 131057})
-#: The template is missing, paused or disabled (same page).
+#: The template is missing, paused or disabled (Meta's error page, as `graph.TRY_AGAIN_CODES`).
 _TEMPLATE_CODES: Final = frozenset({132001, 132015, 132016})
 
 
@@ -529,7 +526,7 @@ def _read_refusal(provider: Provider, status: int, body: Any) -> Answer:
         return Answer("refused", NOT_READY)
     if code in _TEMPLATE_CODES:
         return Answer("refused", TEMPLATE_REFUSED)
-    if status == 429 or code in _TRY_AGAIN:
+    if status == 429 or code in graph.TRY_AGAIN_CODES:
         return Answer("retry", NOT_REACHED)
     if status >= 500:
         # With Meta's own error in it, Meta answered and did not take the message. Without,

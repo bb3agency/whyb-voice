@@ -15,6 +15,12 @@ and, when the job raises anything arq will not retry and no `alert()` fired insi
 raises one `job_failed_unreported` naming the job and the exception class. It re-raises,
 so arq's own bookkeeping is unchanged.
 
+One failure is tried again instead: the database could not be reached (`_never_connected`). A
+database restarting takes seconds, and a job begun in them was thrown away with whatever it was
+to write, a note a caller was told had been taken among it. A connection cut in the middle of a
+statement or at a commit is not tried again here: what the job had already asked of somebody else
+may have been done.
+
 `TimeoutError` is left to the log handler (`job_killed_at_timeout`), which sees the
 cancellation this wrapper cannot outlive.
 """
@@ -28,9 +34,13 @@ from uuid import UUID
 
 from arq import Retry
 from arq.worker import RetryJob
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.core.alerting import alert, alert_scope
 from apps.api.core.logging import get_logger
+from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import untenanted_session
 from apps.api.reliability.service import mark_inbox_failed
 
@@ -43,9 +53,24 @@ ALARM_CODE: Final = "job_failed_unreported"
 #: Attribute set on a wrapped job, so registration can be checked from outside.
 MARK: Final = "alerts_unreported_failure"
 
+_DATABASE_BACK_S: Final = (20.0, 120.0)
 
-def alert_unreported_failure[Job: Callable[..., Awaitable[Any]]](job: Job) -> Job:
-    """Wrap an arq job so a terminal exception with no `alert()` behind it alarms once."""
+
+def _never_connected(exc: BaseException) -> bool:
+    """A session that was never opened: no free connection, or a server that refused one.
+    SQLAlchemy names no statement for it, and marks a connection lost later as invalidated."""
+    return isinstance(exc, PoolTimeoutError) or (
+        isinstance(exc, OperationalError)
+        and exc.statement is None
+        and not exc.connection_invalidated
+    )
+
+
+def alert_unreported_failure[Job: Callable[..., Awaitable[Any]]](
+    job: Job, *, tries: int = WORKER_MAX_TRIES
+) -> Job:
+    """Wrap an arq job so a terminal exception with no `alert()` behind it alarms once. `tries` is
+    how many times arq runs it, so the last of them alarms too."""
     name = getattr(job, "__name__", "job")
 
     @functools.wraps(job)
@@ -56,6 +81,9 @@ def alert_unreported_failure[Job: Callable[..., Awaitable[Any]]](job: Job) -> Jo
             except _NOT_TERMINAL_HERE:
                 raise
             except Exception as exc:
+                if not raised and _never_connected(exc) and (attempt := job_try(ctx)) < tries:
+                    log.warning("job_database_away", extra={"job": name, "attempt": attempt})
+                    raise Retry(defer=ladder_delay_s(_DATABASE_BACK_S, attempt)) from exc
                 if not raised:
                     alert(
                         "WORKER_TERMINAL",

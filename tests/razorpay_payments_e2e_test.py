@@ -1040,6 +1040,39 @@ async def test_a_debit_request_that_may_have_reached_the_bank_is_not_started_aga
     assert state.month_charged_inr == Decimal("2000.00"), "it still counts against the cap"
 
 
+async def test_a_provider_too_busy_to_ask_the_bank_is_not_the_clients_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A 429 was read as the bank's refusal: the owner was mailed that we could not collect, and
+    a few of them switched the top-ups off."""
+    api = RazorpayApi(
+        key_id=KEY_ID,
+        key_secret=KEY_SECRET,
+        client=httpx.AsyncClient(
+            transport=httpx.MockTransport(lambda _r: httpx.Response(429)),
+            base_url="https://api.razorpay.com",
+        ),
+    )
+    tenant_id = await _tenant()
+    await _confirmed_mandate(tenant_id)
+
+    class Busy(FakeApi):
+        async def create_recurring_payment(self, **kwargs: Any) -> str:
+            self.recurring.append(kwargs)
+            return await api.create_recurring_payment(**kwargs)
+
+    fake = Busy()
+    monkeypatch.setattr(auto_recharge, "razorpay_api", lambda: fake)
+    for _ in range(2):
+        with pytest.raises(auto_recharge.RechargeNotOpenedError):
+            await auto_recharge.maybe_start_recharge(tenant_id)
+    assert len(fake.recurring) == 2, "the next sweep starts again"
+    async with tenant_session(tenant_id) as session:
+        state = await auto_recharge.read_auto_recharge(session, tenant_id=tenant_id)
+    assert (state.enabled, state.consecutive_failures) == (True, 0)
+    assert state.pending_charge_inr is None
+
+
 async def test_token_events_move_the_mandate_and_a_cancel_switches_it_off() -> None:
     tenant_id = await _tenant()
     token_id = await _confirmed_mandate(tenant_id)

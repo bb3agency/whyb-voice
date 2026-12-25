@@ -51,6 +51,7 @@ __all__ = [
     "DocumentUnreadableError",
     "ExtractedText",
     "IngestKind",
+    "OcrUnansweredError",
     "OcrUnavailableError",
     "OcrUnusableError",
     "TextProvenance",
@@ -368,6 +369,20 @@ class OcrUnavailableError(DocumentRefusedError):
             ),
         )
         self.reason = reason
+
+
+class OcrUnansweredError(OcrUnavailableError):
+    """The reader did not answer, so nothing is known about the photo: it may be perfectly good.
+
+    It passes by itself, unlike its parent (a reader that is switched off) and unlike
+    `OcrUnusableError` (a photo that was looked at and could not be read)."""
+
+    def __init__(self) -> None:
+        super().__init__(reason="no_answer")
+        self.code = "ingest_ocr_unanswered"
+        self.title = "We could not read that photo just now"
+        self.detail = "Reading photos is not working at the moment. Your photo is fine."
+        self.remediation = "Upload it again later, or type the wording in."
 
 
 # --- THE ONE ROW RENDERER ------------------------------------------------------------

@@ -217,7 +217,8 @@ class RazorpayApi(RazorpayOrders):
         A 5xx is kept apart from a 4xx because only the 4xx is a verdict on the request: a
         server error can follow a request the provider already acted on, so a caller that
         moves money (`auto_recharge.CHARGE_MAY_HAVE_MOVED_CODES`) must not read it as
-        "nothing happened" — the same reading `payments.create_refund` gives a 5xx."""
+        "nothing happened" — the same reading `payments.create_refund` gives a 5xx. A 429 is
+        `payment_provider_busy`: nothing was done, and nobody refused anything."""
         headers = {"User-Agent": USER_AGENT}
         if json is not None:
             headers["Content-Type"] = "application/json"
@@ -252,6 +253,14 @@ class RazorpayApi(RazorpayOrders):
                 "razorpay_request_rejected",
                 extra={"status": response.status_code, "method": method},
             )
+            if response.status_code == 429:
+                raise ProblemError(
+                    kind="dependency",
+                    code="payment_provider_busy",
+                    title="The payment provider is busy",
+                    detail="The payment provider is taking no more requests just now.",
+                    remediation="Try again in a few minutes.",
+                )
             if response.status_code >= 500:
                 raise ProblemError(
                     kind="dependency",

@@ -30,13 +30,14 @@ from typing import Any
 import httpx
 import pytest
 from apps.api.actions import credentials as creds
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
 from apps.api.ingest import portals
 from apps.api.ingest.routes import PUSH_UNREADABLE_REASON, SECRET_HEADER
 from apps.api.integrations import leadsquared as lsq
 from apps.api.integrations import service as integrations_service
 from apps.api.main import app
+from apps.api.reliability.service import enqueue_outbox
 from apps.workers import leadsquared_sync, outbound_webhooks
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
@@ -734,6 +735,78 @@ async def test_a_call_with_nothing_for_leadsquared_is_not_a_failed_delivery(
             )
         ).one()
     assert tuple(row) == (status, reason)
+
+
+async def test_a_leadsquared_outage_is_waited_out_and_a_late_retry_takes_nothing_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It gave up after two and a half minutes, so an hour's outage lost every lead of it."""
+    tenant_id, endpoint, lead_id = await _lsq_context(
+        fields={"mx_Stage": "status", "mx_City": "city"}
+    )
+    endpoint_id = uuid.uuid4()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO outbound_webhooks (id, tenant_id, kind, url, secret_ref, events, "
+                "mapping, active, created_at, updated_at) VALUES (:id, :t, 'leadsquared', "
+                "'https://api-in21.leadsquared.com', :secret, ARRAY['lead.updated'], "
+                "CAST(:mapping AS jsonb), true, now(), now())"
+            ),
+            {
+                "id": endpoint_id,
+                "t": tenant_id,
+                "secret": endpoint["secret"],
+                "mapping": json.dumps(endpoint["mapping"]),
+            },
+        )
+    up = False
+    written: list[dict[str, str]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if not up:
+            return httpx.Response(503)
+        written.append({a["Attribute"]: a["Value"] for a in json.loads(request.content)})
+        return httpx.Response(200, json={"Status": "Success"})
+
+    monkeypatch.setattr(
+        leadsquared_sync,
+        "egress_client",
+        lambda **_kw: httpx.AsyncClient(transport=httpx.MockTransport(answer)),
+    )
+
+    async def send(delivery_id: uuid.UUID, attempt: int = 1, **data: str) -> str:
+        payload = {
+            "tenant_id": str(tenant_id),
+            "endpoint_id": str(endpoint_id),
+            "event": "lead.updated",
+            "delivery_id": str(delivery_id),
+            "data": {"lead_id": str(lead_id), "phone": "+919876500000", **data},
+        }
+        async with untenanted_session() as session:
+            message = await enqueue_outbox(session, job="deliver_outbound_webhook", payload=payload)
+        return await outbound_webhooks.deliver_outbound_webhook(
+            {"job_try": 1, "job_id": f"deliver_outbound_webhook:{message}"},
+            {**payload, "attempt": attempt},
+        )
+
+    first = uuid.uuid4()
+    for attempt in range(1, 5):
+        assert (await send(first, attempt, status="new", city="Guntur")).startswith("retry")
+    up = True
+    assert (await send(uuid.uuid4(), status="hot")).startswith("delivered")
+    assert (await send(first, 5, status="new", city="Guntur")).startswith("delivered")
+    assert [("mx_Stage" in w, w.get("mx_City")) for w in written] == [
+        (True, None),
+        (False, "Guntur"),
+    ]
+
+    only_old = uuid.uuid4()
+    up = False
+    assert (await send(only_old, status="new")).startswith("retry")
+    up = True
+    await send(uuid.uuid4(), status="won")
+    assert await send(only_old, 2, status="new") == f"skipped {lsq.NEWER_SENT_REASON}"
 
 
 async def test_no_keys_or_an_unlisted_host_sends_nothing() -> None:

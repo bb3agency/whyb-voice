@@ -20,6 +20,7 @@ import zipfile
 from collections.abc import Callable
 from typing import Any
 
+import httpx
 import pytest
 from apps.api.billing import ai_quota
 from apps.api.core.settings import get_settings
@@ -369,3 +370,73 @@ def test_the_collector_holds_at_most_its_cap_of_pictures() -> None:
         collector.offer(_png(width, 200), anchor=1, where="page 1")
     assert len(collector.kept) == 2
     assert collector.not_read == [("page 1", document_pictures.NOT_READ_OVER_CAP)]
+
+
+# --- the reader does not answer ---------------------------------------------------------
+
+
+async def _shown(tenant_id: uuid.UUID, upload_id: object) -> dict[str, Any]:
+    async with tenant_session(tenant_id) as session:
+        return await uploads.get_upload(session, uuid.UUID(str(upload_id)))
+
+
+def _silent_reader(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """The reader is set up and every request to it times out. Answers the jobs queued again."""
+
+    async def _times_out(*_: Any, **__: Any) -> Any:
+        raise httpx.ReadTimeout("no answer")
+
+    queued: list[dict[str, Any]] = []
+
+    async def _enqueue(job: str, payload: dict[str, Any], **how: Any) -> str:
+        queued.append({"job": job, "payload": payload, **how})
+        return "queued"
+
+    monkeypatch.setattr(document_ocr, "client_content_data_use_reason", lambda _p: None)
+    monkeypatch.setattr(document_ocr, "unofferable_reason", lambda _m, **_k: None)
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "gk-test", raising=False)
+    monkeypatch.setattr(chat, "complete", _times_out)
+    monkeypatch.setattr(kb_ingest, "enqueue", _enqueue, raising=False)
+    return queued
+
+
+async def test_a_photo_the_reader_did_not_answer_for_is_read_later_by_itself(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    queued = _silent_reader(monkeypatch)
+    tenant_id, _agent = await _tenant_with_published_agent()
+    row = await _upload(tenant_id, _png(), "menu.png")
+    payload = {
+        "tenant_id": str(tenant_id),
+        "source_id": str(row["source_id"]),
+        "may_self_approve": True,
+    }
+    assert await kb_ingest.ingest_kb_source({"job_try": 1}, payload) == "reader_not_answering"
+    waiting = await _shown(tenant_id, row["id"])
+    assert waiting["ingest_status"] == "converting"
+    assert "by ourselves" in waiting["ingest_detail"]
+    assert queued[0]["payload"] == {**payload, "waited": 1}, "the approval goes with it"
+
+    last = {**payload, "waited": kb_ingest.READER_WAITS_MAX}
+    assert await kb_ingest.ingest_kb_source({"job_try": 1}, last) == "refused"
+    ended = await _shown(tenant_id, row["id"])
+    assert ended["ingest_status"] == "conversion_failed"
+    assert "Your photo is fine" in ended["ingest_detail"]
+    assert len(queued) == 1
+
+
+async def test_a_scan_or_a_picture_nobody_answered_for_is_not_said_to_have_no_words(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _silent_reader(monkeypatch)
+    tenant_id, _agent = await _tenant_with_published_agent()
+    scan = await _ingest(
+        tenant_id, await _upload(tenant_id, _pdf((None, [_png(800, 1000)])), "scan.pdf")
+    )
+    assert (scan["read_state"], scan["read_detail"]) == ("failed", kb_read.OCR_OFF_DETAIL)
+    menu = await _ingest(
+        tenant_id, await _upload(tenant_id, _docx("Our menu:", _png()), "menu.docx")
+    )
+    assert menu["read_detail"] == (
+        "1 picture was not read just now. Upload the file again later to add its words."
+    )

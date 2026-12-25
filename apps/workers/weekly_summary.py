@@ -142,6 +142,8 @@ async def summarise_tenant(tenant_id: UUID, *, leg: BackgroundLeg, moment: datet
                 required=weekly_summary.REQUIRED_FACTS,
                 pairs=weekly_summary.PAIRED_FACTS,
             )
+            if not chat.ended_by_itself(outcome.finish_reason):
+                problems.append("It stopped before its end: write it whole, and shorter.")
             if not problems:
                 summary, result = candidate, "written" if attempt == 0 else "repaired"
                 break

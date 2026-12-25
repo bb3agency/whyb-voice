@@ -515,6 +515,10 @@ DELIVERY_NOT_SENT_WORDS: dict[str, str] = {
     "leadsquared_not_in_this_call": (
         "This call did not capture any of the details you chose to send to LeadSquared."
     ),
+    "leadsquared_newer_sent": (
+        "Newer details of this lead already reached LeadSquared, so these were not written over "
+        "them."
+    ),
     "endpoint_paused": (
         "This destination is paused after three days of failures. Resume it to send this."
     ),

@@ -174,7 +174,12 @@ class HttpxTransport:
                 headers={"Authorization": f"Bearer {self._api_key}"},
             )
             response.raise_for_status()
+        try:
             body = response.json()
+        except ValueError:
+            # A page from something in front of the store. Left to itself it is caught by no
+            # caller, and the question fails instead of being answered from our own store.
+            raise SupermemoryWireMismatchError("the response body was not JSON") from None
         if not isinstance(body, dict):
             raise SupermemoryWireMismatchError(
                 f"the response body was {type(body).__name__}, not a JSON object"

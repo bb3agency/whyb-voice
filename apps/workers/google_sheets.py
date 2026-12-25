@@ -332,9 +332,8 @@ class GoogleSheetsTransport:
             if classified.status is AppendStatus.TRANSPORT_FAILED:
                 return None, AppendResult(AppendStatus.TRANSPORT_FAILED, reason=PROBE_FAILED_REASON)
             return None, classified
-        try:
-            values: list[list[Any]] = response.json().get("values") or []
-        except ValueError:
+        values = _values_of(response)
+        if values is None:
             return None, AppendResult(AppendStatus.TRANSPORT_FAILED, reason=PROBE_FAILED_REASON)
         if not values:
             return [], None
@@ -358,10 +357,10 @@ class GoogleSheetsTransport:
             return AppendResult(AppendStatus.TRANSPORT_FAILED, reason=type(exc).__name__)
         if response.status_code != 200:
             return _classify(response.status_code)
-        try:
-            existing = response.json().get("values") or []
-        except ValueError:
-            existing = []
+        existing = _values_of(response)
+        if existing is None:
+            # Not "row 1 is empty": writing headings on a guess would take the client's first row.
+            return AppendResult(AppendStatus.TRANSPORT_FAILED, reason=PROBE_FAILED_REASON)
         if existing:
             # The client's sheet already has a first row. It is THEIR document; we do not
             # decide their headings are wrong, we just stop checking.
@@ -383,6 +382,16 @@ class GoogleSheetsTransport:
             return _classify(written.status_code)
         log.info("sheet_header_written", extra={"worksheet": request.worksheet})
         return None
+
+
+def _values_of(response: httpx.Response) -> list[list[Any]] | None:
+    """The cells Google read, `[]` for none, or None for an answer we cannot read."""
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    values = body.get("values") or [] if isinstance(body, dict) else None
+    return values if isinstance(values, list) else None
 
 
 def _classify(status: int) -> AppendResult:

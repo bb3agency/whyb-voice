@@ -343,6 +343,50 @@ async def test_a_job_that_raises_without_reporting_alarms_once(
     assert fired == [], "a job that alerted, a retry, and a timeout are reported elsewhere"
 
 
+async def test_a_job_that_never_reached_the_database_is_tried_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The database restarting threw away every job begun while it was gone. A connection lost
+    half way is not tried again here: what the job asked of somebody else may have been done."""
+    from apps.api.db.session import untenanted_session
+    from apps.workers import job_failure
+    from arq import Retry
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    fired: list[str] = []
+    monkeypatch.setattr(job_failure, "alert", lambda _stage, code, **_kw: fired.append(code))
+    nobody_there = create_async_engine("postgresql+psycopg://nobody@127.0.0.1:1/none")
+
+    async def begun_while_it_was_gone(ctx: dict[str, object]) -> str:
+        async with nobody_there.connect():
+            return "written"
+
+    async def cut_half_way(ctx: dict[str, object]) -> str:
+        async with untenanted_session() as session:
+            pid = await session.scalar(text("SELECT pg_backend_pid()"))
+            async with untenanted_session() as other:
+                await other.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": pid})
+        return "written"
+
+    away = job_failure.alert_unreported_failure(begun_while_it_was_gone)
+    for attempt in (1, 2):
+        with pytest.raises(Retry) as again:
+            await away({"job_try": attempt})
+        assert again.value.defer_score and fired == []
+    with pytest.raises(OperationalError):
+        await away({"job_try": 3})
+    assert fired == [job_failure.ALARM_CODE]
+
+    once = job_failure.alert_unreported_failure(begun_while_it_was_gone, tries=1)
+    with pytest.raises(OperationalError):
+        await once({"job_try": 1})
+    with pytest.raises(OperationalError):
+        await job_failure.alert_unreported_failure(cut_half_way)({"job_try": 1})
+    assert fired == [job_failure.ALARM_CODE] * 3
+
+
 def test_every_registered_job_and_cron_carries_the_unreported_failure_alarm() -> None:
     from apps.workers import job_failure
 

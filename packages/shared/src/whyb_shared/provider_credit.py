@@ -1,4 +1,4 @@
-"""Is a provider refusing us because our account there has no credit left?
+"""Is a provider refusing us because our account there has no credit left, or for our key?
 
 That lasts until somebody pays, so nothing is asked again; too many requests passes by itself. The
 status does not always tell them apart:
@@ -40,4 +40,21 @@ def out_of_credit(status: int | None, said: str = "") -> bool:
     return any(word in words for word in _SAYS_NO_CREDIT)
 
 
-__all__ = ["PAYMENT_REQUIRED", "out_of_credit"]
+#: Google answers a wrong or expired key 400, and 400 also for a wrong request.
+_SAYS_BAD_KEY: Final = (
+    "api_key_invalid",
+    "api key not valid",
+    "api key expired",
+    "invalid_api_key",
+)
+
+
+def refuses_our_key(status: int | None, said: str = "") -> bool:
+    """`said` as in `out_of_credit`. Such a refusal says nothing about what was asked."""
+    if status in (401, 403):
+        return True
+    words = said.lower()
+    return status == 400 and any(word in words for word in _SAYS_BAD_KEY)
+
+
+__all__ = ["PAYMENT_REQUIRED", "out_of_credit", "refuses_our_key"]

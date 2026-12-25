@@ -21,6 +21,7 @@ from apps.api.core.alarm_severity import REPEAT_WHILE_OPEN_S, severity_of
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
+from apps.workers import chat
 from sqlalchemy import text
 
 OPERATOR = "sri@whybvoice.com"
@@ -285,7 +286,7 @@ async def test_the_extraction_failure_log_carries_the_status_and_no_body(
     caplog.set_level(logging.WARNING)
     for _ in range(3):
         output = await extraction.extract_call(spec, "hello", extractor=FailingSarvam("key"))
-        assert output.errors[extraction.MODEL_FAILURE] == "HTTPStatusError"
+        assert not extraction.model_answered(output)
     _drain()
 
     failed = [r for r in caplog.records if r.getMessage() == "extraction_failed"]
@@ -331,3 +332,28 @@ def test_the_gate_refuses_a_reminder_on_a_code_that_cannot_mail() -> None:
     assert "REPEATS, NEVER MAILS" in joined
     assert "REPEATS, NEVER RAISED" in joined
     assert "REPEATS TOO OFTEN" in joined
+
+
+def _google_400(message: str) -> httpx.HTTPStatusError:
+    request = httpx.Request("POST", "https://provider.example/v1")
+    body = {"error": {"code": 400, "message": message, "status": "INVALID_ARGUMENT"}}
+    return httpx.HTTPStatusError(
+        "refused", request=request, response=httpx.Response(400, json=body, request=request)
+    )
+
+
+async def test_googles_400_for_a_bad_key_is_the_keys_and_not_the_texts(
+    transport: RecordingTransport,
+) -> None:
+    """Read as the text's, a sweep gives up on good passages for as long as the key is broken."""
+    bad_key = _google_400("API key not valid. Please pass a valid API key.")
+    assert not chat.refused_this_input(bad_key)
+    with pytest.raises(httpx.HTTPStatusError):
+        async with provider_health.watch("kb_gloss", "google"):
+            raise bad_key
+    _drain()
+    assert "gemini_api_key" in transport.sent[0]["body"]
+
+    too_long = _google_400("The input token count exceeds the maximum.")
+    assert chat.refused_this_input(too_long)
+    assert not provider_health.key_refused(too_long)

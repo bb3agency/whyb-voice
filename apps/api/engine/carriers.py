@@ -63,6 +63,7 @@ from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
     EngineRateLimitedError,
     EngineRejectedError,
+    listed_rows,
     vendor_request,
 )
 from apps.api.reliability.call_claims import (
@@ -1037,7 +1038,7 @@ class PlivoCarrier:
             if subaccount is not None:
                 params["subaccount"] = subaccount
             page = await self.request("GET", "/Number/", route="/Number/", params=params)
-            found = [r for r in page.get("objects") or () if isinstance(r, dict)]
+            found = listed_rows(page, "objects")
             rows.extend(found)
             offset += len(found)
             total = (page.get("meta") or {}).get("total_count")
@@ -1111,7 +1112,7 @@ class PlivoCarrier:
             page = await self.request(
                 "GET", "/Application/", route="/Application/", params={**params, "offset": offset}
             )
-            rows = [row for row in page.get("objects") or () if isinstance(row, dict)]
+            rows = listed_rows(page, "objects")
             for row in rows:
                 if (
                     row.get("app_name") == name

@@ -104,6 +104,7 @@ import socket
 import ssl
 import zlib
 from collections.abc import AsyncIterator, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Final
 from urllib.parse import urlsplit
@@ -236,6 +237,12 @@ class VettedDestination:
     url: str
 
 
+#: The threads that look these names up. A look-up cannot be stopped, only left behind at
+#: `DNS_TIMEOUT_S`, and the name server may be the address owner's own: a few that never answer
+#: would hold the loop's shared pool, which also checks passwords and finds our own vendors.
+_NAME_THREADS: Final = ThreadPoolExecutor(max_workers=32, thread_name_prefix="whyb-names")
+
+
 async def resolve_addresses(host: str, port: int) -> tuple[str, ...]:
     """Every address `host` resolves to right now, deduplicated, order preserved.
 
@@ -245,13 +252,16 @@ async def resolve_addresses(host: str, port: int) -> tuple[str, ...]:
     DNS. Nothing else about the guard moves with it: the substitute returns addresses,
     and every judgement below is still made here.
 
-    `loop.getaddrinfo` rather than `socket.getaddrinfo`: this runs on the API's event
-    loop at registration, and a blocking lookup against a nameserver the TENANT operates
-    would stall every other request in the process for as long as they cared to make it.
+    Off the event loop, on threads of its own (`_NAME_THREADS`): this runs in the API at
+    registration, and a blocking lookup against a nameserver the TENANT operates would stall
+    every other request in the process for as long as they cared to make it.
     """
     loop = asyncio.get_running_loop()
     infos = await asyncio.wait_for(
-        loop.getaddrinfo(host, port, type=socket.SOCK_STREAM),
+        loop.run_in_executor(
+            _NAME_THREADS,
+            functools.partial(socket.getaddrinfo, host, port, type=socket.SOCK_STREAM),
+        ),
         timeout=DNS_TIMEOUT_S,
     )
     seen: dict[str, None] = {}

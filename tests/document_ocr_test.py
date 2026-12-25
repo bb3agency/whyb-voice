@@ -40,6 +40,7 @@ from whyb_shared.document_ingest import (
     MAX_IMAGE_BYTES,
     MAX_OCR_IMAGES,
     DocumentTooLargeError,
+    OcrUnansweredError,
     OcrUnavailableError,
     OcrUnusableError,
 )
@@ -204,11 +205,34 @@ async def test_a_refusal_after_the_provider_answered_carries_what_the_reads_cost
 async def test_a_refusal_with_no_answered_read_claims_no_cost() -> None:
     """Nothing reached a billing provider (every page was refused at the door), so there
     is nothing to meter and the plain refusal is the honest one."""
-    client, _ = _client(503, 503)
+    client, _ = _client(400, 400)
     async with client:
         with pytest.raises(OcrUnusableError) as refusal:
             await ocr_images([_image(1), _image(2)], client=client)
     assert not isinstance(refusal.value, PaidOcrUnusableError)
+
+
+@pytest.mark.parametrize("status", [429, 500, 503])
+async def test_a_reader_that_does_not_answer_says_nothing_about_the_photo(status: int) -> None:
+    client, _ = _client(status)
+    async with client:
+        with pytest.raises(OcrUnansweredError) as refusal:
+            await ocr_images([_image(1)], client=client)
+    assert "light" not in refusal.value.remediation
+
+
+@pytest.mark.parametrize("finish", ["length", "content_filter", "recitation", "SAFETY"])
+async def test_a_page_the_reader_did_not_finish_is_not_kept(finish: str) -> None:
+    """Half a price list reads like a whole one."""
+    client, _ = _client(_reply("Idli 40\nDosa 60\nVada", finish=finish))
+    async with client:
+        with pytest.raises(OcrUnusableError):
+            await ocr_images([_image(1)], client=client)
+    half = "=== PICTURE 1 ===\nIdli 40\nDosa 60\n=== PICTURE 2 ===\nVada 30\nPoori"
+    client, _ = _client(_reply(half, finish=finish))
+    async with client:
+        read = await ocr_pictures([_image(1), _image(2)], client=client)
+    assert [p.reason for p in read.pictures] == [None, "truncated"]
 
 
 async def test_an_illegible_upload_is_still_metered_when_the_ingest_refuses_it(

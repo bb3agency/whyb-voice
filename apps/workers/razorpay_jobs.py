@@ -163,6 +163,10 @@ async def reconcile_razorpay(
     try:
         report = await reconcile()
     except ProblemError as exc:
+        # Once a day is the only time a payment whose delivery never came is credited, so one
+        # moment without an answer is not left until tomorrow.
+        if job_try(ctx) < WORKER_MAX_TRIES:
+            raise Retry(defer=ladder_delay_s(_RETRY_S, job_try(ctx))) from exc
         alert("WORKER_DELIVERY", "razorpay_reconciliation_failed", problem_code=exc.code)
         raise
     return {

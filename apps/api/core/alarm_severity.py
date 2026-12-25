@@ -260,6 +260,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "payment_provider_unreachable": "attention",
     "payment_provider_rejected": "attention",
     "payment_provider_server_error": "attention",
+    "payment_provider_busy": "attention",
     "payment_order_unreadable": "attention",
     "payment_provider_unreadable": "attention",
     "refund_rejected": "attention",
@@ -451,6 +452,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Calls still without a reading after every automatic re-read (D-841): the call and
     # its lead stand, only the reading is missing, so the console.
     "extraction_reread_exhausted": "attention",
+    # Each caller tries again by itself; what it needs is somebody at the store or its key.
+    "object_store_failing": "attention",
     # A dial the vendor accepted whose own row could not be stamped or linked (D-841): the
     # call is ringing and was not dialled again, the row is reaped like any unconfirmed one.
     "dial_bookkeeping_failed": "attention",
@@ -1119,6 +1122,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "kyc_decision_notice_no_address": "attention",
     # D-1117: a client's way to its new number.
     "new_number_notice_no_address": "attention",
+    "number_applications_unread": "attention",
     "number_application_turned_down": "attention",
     "number_application_suspension_lifted": "attention",
     # A client's papers that go with nobody pressing (D-1134): not taken, not got through, or a
@@ -1141,6 +1145,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "carrier_account_disabled": "page",
     "carrier_account_missing": "page",
     "carrier_account_not_created": "attention",
+    "carrier_accounts_unchecked": "attention",
     "carrier_account_still_holds_numbers": "attention",
     # The DigiLocker provider refused or did not answer a client's start or return (D-692).
     # The client sees the refusal and can retry or upload documents instead; nothing is

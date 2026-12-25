@@ -57,7 +57,7 @@ import asyncio
 import json
 import random
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 import httpx
@@ -70,13 +70,18 @@ from apps.api.engine.answering import (
     record_answer,
 )
 from apps.api.engine.health import record_engine_failure
-from apps.api.integrations.egress_guard import read_capped
+from apps.api.integrations.egress_guard import CappedResponse, read_capped
 
 log = get_logger(__name__)
 
 #: Every vendor call in this package. Long enough for a control-plane write, short enough
 #: that an adapter reached from a request handler cannot hold one open for a minute.
 REQUEST_TIMEOUT_S = 10.0
+
+#: How much longer than its own timeout one whole answer may take. httpx applies a timeout to each
+#: read, so an answer that arrives a few bytes at a time never meets it, and would hold the caller's
+#: database connection and worker slot for as long as the vendor went on.
+WHOLE_ANSWER_EXTRA_S: Final = 20.0
 
 # --- Throttle handling (SURFACES §3.3) ---------------------------------------
 # A 429 refuses the request rather than performing it. A vendor answers one when the account
@@ -224,6 +229,16 @@ def unreadable_answer(what: str) -> ProblemError:
     ("a created agent without its id"), never a value from the answer."""
     log.warning("engine_unreadable_answer", extra={"what": what})
     return unreadable_problem()
+
+
+def listed_rows(payload: Mapping[str, Any], key: str) -> list[dict[str, Any]]:
+    """The rows of one page of a list. A page without its list (an error told under a 200, a
+    changed answer) RAISES: read as "there are none", it makes a second account, deletes one that
+    still holds numbers, or calls a person again."""
+    rows = payload.get(key)
+    if not isinstance(rows, list):
+        raise unreadable_answer(f"a page without its {key}")
+    return [row for row in rows if isinstance(row, dict)]
 
 
 def request_never_sent(exc: BaseException) -> bool:
@@ -657,6 +672,19 @@ def assert_safe_vendor_path(path: str) -> None:
         )
 
 
+async def _whole_answer(
+    client: httpx.AsyncClient, request: httpx.Request, *, max_bytes: int
+) -> CappedResponse:
+    """One exchange, bounded as a whole. Running out reads as the read timeout it is."""
+    each = request.extensions.get("timeout", {}).get("read") or REQUEST_TIMEOUT_S
+    try:
+        return await read_capped(
+            client, request, max_bytes=max_bytes, deadline_s=each + WHOLE_ANSWER_EXTRA_S
+        )
+    except TimeoutError as exc:
+        raise httpx.ReadTimeout("the answer took too long to arrive", request=request) from exc
+
+
 async def _vendor_response(
     client: httpx.AsyncClient,
     method: str,
@@ -675,7 +703,7 @@ async def _vendor_response(
     assert_safe_vendor_path(path)
     for attempt in range(THROTTLE_MAX_ATTEMPTS):
         try:
-            capped = await read_capped(
+            capped = await _whole_answer(
                 client, client.build_request(method, path, **kwargs), max_bytes=max_bytes
             )
         except httpx.HTTPError as exc:
@@ -918,6 +946,9 @@ async def vendor_request(
     if response is None:
         return {}
     if not response.content:
+        if method.upper() == "GET":
+            # Asked what it holds and told nothing: not "I hold nothing", which callers act on.
+            raise unreadable_answer(f"an empty answer to {route}")
         # A successful DELETE may answer 204/empty. `response.json()` raises on an
         # empty body, and a delete that "failed" only because the vendor said
         # nothing is the worst possible lie on this particular path.
@@ -1009,6 +1040,7 @@ __all__ = [
     "RefusalReader",
     "assert_safe_vendor_path",
     "lines_busy_error",
+    "listed_rows",
     "request_never_sent",
     "throttle_delay_s",
     "unreachable_error",

@@ -105,6 +105,7 @@ from apps.api.core.settings import (
     settings_scope,
     validate_bootstrap_env,
 )
+from apps.api.core.transport import email_job_scope, end_email_job_scope
 from apps.api.db.session import get_engine
 from apps.api.integrations.egress_guard import close_egress
 from apps.api.live.capture import LIVE_DRAIN_S, drain_in_flight, install_change_capture
@@ -1054,7 +1055,9 @@ def _cron(coroutine: Any, *, walk: WalkShape, **kwargs: Any) -> CronJob:
     that hole in the months after it was written. Registering without declaring a shape is
     now a `TypeError` at import.
     """
-    job = cron(alert_unreported_failure(coroutine), **kwargs)
+    # `cron()` runs a job once where no `max_tries` is given.
+    tries = kwargs.get("max_tries") or 1
+    job = cron(alert_unreported_failure(coroutine, tries=tries), **kwargs)
     WALK_SHAPES[job.name] = walk
     return job
 
@@ -2709,6 +2712,7 @@ _SCOPE_KEY = "_settings_pin"
 #: `fx_rate_observations` on its own poll — and folding one into the other would mean a
 #: config change silently re-resolving the rate, or the reverse.
 _FX_SCOPE_KEY = "_fx_pin"
+_EMAIL_SCOPE_KEY = "_email_scope"
 
 
 async def on_job_start(ctx: dict[str, Any]) -> None:
@@ -2743,6 +2747,7 @@ async def on_job_start(ctx: dict[str, Any]) -> None:
     fx = fx_scope()
     fx.__enter__()
     ctx[_FX_SCOPE_KEY] = fx
+    ctx[_EMAIL_SCOPE_KEY] = email_job_scope(ctx.get("job_id"))
 
 
 async def on_job_end(ctx: dict[str, Any]) -> None:
@@ -2750,6 +2755,9 @@ async def on_job_end(ctx: dict[str, Any]) -> None:
     is what stops a failed job leaking its pin into whatever the worker runs next."""
     # Innermost first, and each independently: a raising `__exit__` on one must not leak
     # the other into whatever this worker runs next.
+    email = ctx.pop(_EMAIL_SCOPE_KEY, None)
+    if email is not None:
+        end_email_job_scope(email)
     fx = ctx.pop(_FX_SCOPE_KEY, None)
     if fx is not None:
         fx.__exit__(None, None, None)

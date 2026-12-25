@@ -302,6 +302,20 @@ async def test_a_sheet_the_client_already_uses_keeps_its_own_first_row() -> None
     assert len(fake.appends) == 1
 
 
+@pytest.mark.parametrize("body", [b"<html>try later</html>", b"[]", b'{"values": 7}'])
+async def test_headings_are_never_written_over_a_first_row_we_could_not_read(body: bytes) -> None:
+    class Unreadable(FakeGoogle):
+        def handler(self, request: httpx.Request) -> httpx.Response:
+            if request.method == "GET":
+                return httpx.Response(200, content=body)
+            return super().handler(request)
+
+    fake = Unreadable()
+    result = await _append(fake)
+    assert result.status is AppendStatus.TRANSPORT_FAILED, "asked again, like any other blip"
+    assert (fake.header_writes, fake.appends) == ([], [])
+
+
 async def test_the_header_is_checked_once_per_process_not_once_per_lead() -> None:
     fake = FakeGoogle()
     async with fake.client() as client:

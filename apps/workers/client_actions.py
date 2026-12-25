@@ -303,9 +303,9 @@ def _after_call_done_ttl() -> timedelta:
     """How long an after-call action is remembered as done for its call: past the last time the
     call may be read again, which runs the job once more (`_reading_owed`), with a day for the
     sweep and the retry ladder behind it."""
-    from apps.workers.extraction_reread import KEY_REFUSED_WINDOW, REREAD_WINDOW
+    from apps.workers.extraction_reread import PROVIDER_WINDOW, REREAD_WINDOW
 
-    return max(KEY_REFUSED_WINDOW, REREAD_WINDOW) + timedelta(days=1)
+    return max(PROVIDER_WINDOW, REREAD_WINDOW) + timedelta(days=1)
 
 
 def _after_call_done_key(call_id: UUID, tool_id: UUID) -> str:

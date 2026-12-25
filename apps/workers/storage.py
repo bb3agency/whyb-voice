@@ -24,16 +24,18 @@ Presigned URLs only, 5-minute TTL, never public (TRD §2).
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import hashlib
 import json
 import math
 import os
 import threading
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
 import boto3
@@ -43,6 +45,7 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from apps.api.agents.models import CALL_CAP_MAX_S
+from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
 from apps.api.engine.recording_source import RecordingFetchRules
@@ -132,6 +135,53 @@ class StoreDeadlineError(BotoCoreError):  # type: ignore[misc]  # botocore ships
     fmt = "Object storage did not answer within {deadline_s:.0f}s"
 
 
+#: The threads store calls run on, and nothing else. A store that hangs keeps its threads long
+#: past the deadline, and the loop's own pool is `cpu + 4` threads shared with the password check
+#: of every sign-in, every email sent and every name looked up, so a stalled store stopped those.
+_STORE_THREADS: Final = ThreadPoolExecutor(max_workers=16, thread_name_prefix="whyb-store")
+
+
+#: How many store calls must fail in a row, in this process, before the store is alarmed: one is a
+#: blip its own caller tries again.
+STORE_ALARM_AFTER: Final = 3
+#: The refusals that are about us or the bucket, not about the object asked for.
+_STORE_REFUSALS: Final = frozenset(
+    {"AccessDenied", "InvalidAccessKeyId", "SignatureDoesNotMatch", "ExpiredToken", "NoSuchBucket"}
+)
+_store_failures = 0
+
+
+def _store_is_failing(exc: BaseException) -> bool:
+    """Is this failure the store's, rather than an answer about one object?"""
+    if isinstance(exc, ClientError):
+        error = exc.response.get("Error") or {}
+        status = (exc.response.get("ResponseMetadata") or {}).get("HTTPStatusCode")
+        return error.get("Code") in _STORE_REFUSALS or (isinstance(status, int) and status >= 500)
+    return isinstance(exc, BotoCoreError)
+
+
+def _note_store(failure: BaseException | None) -> None:
+    """Every caller has its own words and its own retry for a store that fails, so nothing said
+    that the store itself is down. Counted per process; the alarm is one for all of them."""
+    global _store_failures
+    if failure is None or not _store_is_failing(failure):
+        if _store_failures >= STORE_ALARM_AFTER:
+            resolve_alert("CORE_LOGIC", "object_store_failing")
+        _store_failures = 0
+        return
+    _store_failures += 1
+    if _store_failures >= STORE_ALARM_AFTER:
+        alert(
+            "CORE_LOGIC",
+            "object_store_failing",
+            detail=(
+                f"The file storage failed {_store_failures} times in a row "
+                f"({type(failure).__name__}). Recordings wait to be copied, and files cannot be "
+                "uploaded, opened or deleted until it answers."
+            ),
+        )
+
+
 async def _in_thread[T](work: Callable[[], T], *, deadline_s: float) -> T:
     """`work` (a blocking boto3 call) off the event loop, bounded as a whole.
 
@@ -140,9 +190,19 @@ async def _in_thread[T](work: Callable[[], T], *, deadline_s: float) -> T:
     read, a delete of named keys), so the retry that follows is safe."""
     try:
         async with asyncio.timeout(deadline_s):
-            return await asyncio.to_thread(work)
+            # In the caller's context, as `asyncio.to_thread` runs it: a job's settings pin.
+            done = await asyncio.get_running_loop().run_in_executor(
+                _STORE_THREADS, contextvars.copy_context().run, work
+            )
     except TimeoutError as exc:
-        raise StoreDeadlineError(deadline_s=deadline_s) from exc
+        late = StoreDeadlineError(deadline_s=deadline_s)
+        _note_store(late)
+        raise late from exc
+    except (BotoCoreError, ClientError) as exc:
+        _note_store(exc)
+        raise
+    _note_store(None)
+    return done
 
 
 def _store_config() -> Config:

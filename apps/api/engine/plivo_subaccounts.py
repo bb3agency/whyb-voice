@@ -29,6 +29,7 @@ from urllib.parse import quote
 from uuid import UUID
 
 from apps.api.core.errors import ProblemError
+from apps.api.engine.vendor_http import listed_rows
 
 Request = Callable[..., Awaitable[dict[str, Any]]]
 
@@ -99,7 +100,7 @@ class PlivoSubaccounts:
                 route=route,
                 params={**(params or {}), "limit": _PAGE, "offset": offset},
             )
-            rows = [row for row in page.get(key) or () if isinstance(row, dict)]
+            rows = listed_rows(page, key)
             for row in rows:
                 yield row
             offset += len(rows)

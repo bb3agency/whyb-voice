@@ -123,6 +123,16 @@ async def check_carrier_accounts(ctx: dict[str, Any]) -> str:
                 extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
             )
     log.info("carrier_accounts_checked", extra=tally)
+    if tally["failed"] > crashed:
+        alert(
+            "WORKER_DELIVERY",
+            "carrier_accounts_unchecked",
+            detail=(
+                f"Plivo would not let us check or close {tally['failed'] - crashed} client "
+                "sub-account(s) today. One switched off there takes no calls, and a closed "
+                "client's is kept until it can be deleted. Tomorrow's check tries again."
+            ),
+        )
     if crashed:
         raise RuntimeError(f"{crashed} client sub-account(s) could not be checked")
     return json.dumps(tally)
