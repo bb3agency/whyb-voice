@@ -465,7 +465,8 @@ async def _endpoint_rows(
                 "include_recording_url, include_transcript, include_raw_transcript, "
                 "CASE WHEN previous_secret_expires_at > now() THEN previous_secret_expires_at END, "
                 "mapping, auto_subscribe_new_events, paused_at, failing_since, "
-                "managed_by_key_id IS NOT NULL, every_call FROM outbound_webhooks " + tail
+                "managed_by_key_id IS NOT NULL, every_call, tenant_id FROM outbound_webhooks "
+                + tail
             ),
             params,
         )
@@ -478,7 +479,7 @@ async def _endpoint_rows(
             url=r[1],
             events=list(r[2] or []),
             active=bool(r[3]),
-            secret_fingerprint=service.secret_fingerprint(r[4]) if r[4] else None,
+            secret_fingerprint=service.held_fingerprint(r[4], tenant_id=r[17], endpoint_id=r[0]),
             include_recording_url=bool(r[7]),
             include_transcript=bool(r[8]),
             include_raw_transcript=bool(r[9]),
@@ -1256,7 +1257,10 @@ async def rotate_endpoint_secret(
 ) -> RotateEndpointSecretOut:
     assert principal.tenant_id is not None
     rotation = await service.rotate_endpoint_secret(
-        session, endpoint_id=endpoint_id, grace_minutes=payload.grace_minutes
+        session,
+        tenant_id=principal.tenant_id,
+        endpoint_id=endpoint_id,
+        grace_minutes=payload.grace_minutes,
     )
     await write_audit(
         session,

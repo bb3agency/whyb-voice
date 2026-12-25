@@ -44,6 +44,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import applies_rule, is_secret_key
 from apps.api.core.redis import get_redis
+from apps.api.core.sealed_text import is_sealed, rewrap_text, sealed_text_kek
 from apps.api.core.settings import ENV_ONLY_DISPLAY, ENV_ONLY_KEYS, env_declares, env_var_for
 from apps.api.db.result import rowcount_of
 from apps.api.ops.config_service import validated_value
@@ -691,8 +692,9 @@ async def rewrap_voice_consents(
 # `platform_secrets` is one store of several. Every other that keeps a sealed value for good is
 # listed here, because the console's `pending` reaching 0 is what an operator removes
 # `PLATFORM_KEK_RETIRED` on, and a store the walk does not reach is unreadable from that moment:
-# clients' saved credentials, their KYC files, the secrets their lead sources present, and the
-# secret each published agent's calls to us are checked with. The per-agent call-start secrets the
+# clients' saved credentials, their KYC files, the secrets their lead sources present, the ones we
+# sign deliveries to their own systems with, and the secret each published agent's calls to us are
+# checked with. The per-agent call-start secrets the
 # retired engine used are not walked: nothing reads them, and the next release drops them.
 #
 # What a caller's rows are filed under is no sealed value but a MAC made with the same key
@@ -808,9 +810,18 @@ _COUNT_SQL: Final = (
     "UNION ALL SELECT (dial_sealed->>'kek_id')::bigint FROM voice_calls "
     "WHERE tenant_id = :tid AND settled_at IS NULL AND dial_sealed IS NOT NULL) AS sealed"
 )
-_SOURCES_SQL: Final = (
-    "SELECT id, secret_ref, previous_secret_ref FROM inbound_webhooks "
-    "WHERE tenant_id = :tid ORDER BY id"
+#: The two stores that keep a sealed value in a text column, the present one and the one before
+#: (`core/sealed_text`): what a lead source presents to us, and what we sign for a client's system.
+_SEALED_TEXTS: Final[tuple[tuple[str, str, str], ...]] = tuple(
+    (
+        table,
+        f"SELECT id, secret_ref, previous_secret_ref FROM {table} "
+        "WHERE tenant_id = :tid ORDER BY id",
+        f"UPDATE {table} SET secret_ref = :new, previous_secret_ref = :before "
+        "WHERE id = :id AND secret_ref IS NOT DISTINCT FROM :held "
+        "AND previous_secret_ref IS NOT DISTINCT FROM :held_before",
+    )
+    for table in ("inbound_webhooks", "outbound_webhooks")
 )
 
 
@@ -842,7 +853,6 @@ async def count_tenant_credential_keks(
     import time
 
     from apps.api.db.session import tenant_session
-    from apps.api.ingest.sealed_secret import source_secret_kek
     from apps.api.retrieval.caller_refile import PENDING_SQL
 
     active = (kek_ring() if ring is None else ring).active.kek_id
@@ -859,14 +869,18 @@ async def count_tenant_credential_keks(
             row = (
                 await session.execute(text(_COUNT_SQL), {"active": active, "tid": tenant_id})
             ).one()
-            sources = (await session.execute(text(_SOURCES_SQL), {"tid": tenant_id})).all()
+            texts = [
+                value
+                for _, read, _ in _SEALED_TEXTS
+                for row_ in (await session.execute(text(read), {"tid": tenant_id})).all()
+                for value in row_[1:]
+            ]
             callers = int(
                 (
                     await session.execute(text(PENDING_SQL), {"active": active, "tid": tenant_id})
                 ).scalar_one()
             )
-        labels = [source_secret_kek(value) for source in sources for value in source[1:]]
-        held = [label for label in labels if label is not None]
+        held = [label for label in map(sealed_text_kek, texts) if label is not None]
         total += int(row[0]) + len(held) + callers
         pending += int(row[1]) + sum(kek != active for kek in held) + callers
     return TenantCredentialKekCounts(total=total, pending=pending, complete=complete)
@@ -907,7 +921,7 @@ async def rewrap_tenant_credentials(
             complete = False
             break
         async with tenant_session(tenant_id) as session:
-            for one in (_rewrap_rows, _rewrap_lead_sources):
+            for one in (_rewrap_rows, _rewrap_texts):
                 seen, moved, lost = await one(session, tenant_id, keys)
                 examined += seen
                 rewrapped += moved
@@ -997,17 +1011,39 @@ async def _rewrap_rows(
     return seen, moved, lost
 
 
-async def _rewrap_lead_sources(
+def _text_context(table: str, tenant_id: uuid.UUID, row_id: uuid.UUID) -> str:
+    from apps.api.ingest.sealed_secret import source_secret_context
+    from apps.api.integrations.sealed_signing import signing_secret_context
+
+    bind = source_secret_context if table == "inbound_webhooks" else signing_secret_context
+    return bind(tenant_id, row_id)
+
+
+async def _rewrap_texts(
     session: AsyncSession, tenant_id: uuid.UUID, keys: KekRing
 ) -> tuple[int, int, list[str]]:
-    """A lead source's present and previous secret, each one text value (`ingest/sealed_secret`)."""
-    from apps.api.ingest.sealed_secret import is_sealed, rewrap_source_secret
-
     seen = moved = 0
     lost: list[str] = []
-    for source_id, current, previous in (
-        await session.execute(text(_SOURCES_SQL), {"tid": tenant_id})
-    ).all():
+    for table, read, write in _SEALED_TEXTS:
+        one = await _rewrap_text_rows(session, tenant_id, keys, table=table, read=read, write=write)
+        seen += one[0]
+        moved += one[1]
+        lost += one[2]
+    return seen, moved, lost
+
+
+async def _rewrap_text_rows(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    keys: KekRing,
+    *,
+    table: str,
+    read: str,
+    write: str,
+) -> tuple[int, int, list[str]]:
+    seen = moved = 0
+    lost: list[str] = []
+    for row_id, current, previous in (await session.execute(text(read), {"tid": tenant_id})).all():
         fresh: list[str | None] = []
         for value in (current, previous):
             if not is_sealed(value):
@@ -1016,27 +1052,21 @@ async def _rewrap_lead_sources(
             seen += 1
             try:
                 fresh.append(
-                    rewrap_source_secret(
-                        value, tenant_id=tenant_id, webhook_id=source_id, ring=keys
-                    )
+                    rewrap_text(value, context=_text_context(table, tenant_id, row_id), ring=keys)
                 )
             except ProblemError:
-                _note_unreadable("inbound_webhook", tenant_id, source_id)
-                lost.append(str(source_id))
+                _note_unreadable(table, tenant_id, row_id)
+                lost.append(str(row_id))
                 fresh.append(value)
         changed = sum(new != old for new, old in zip(fresh, (current, previous), strict=True))
         if not changed:
             continue
         result = await session.execute(
-            text(
-                "UPDATE inbound_webhooks SET secret_ref = :new, previous_secret_ref = :before "
-                "WHERE id = :id AND secret_ref IS NOT DISTINCT FROM :held "
-                "AND previous_secret_ref IS NOT DISTINCT FROM :held_before"
-            ),
+            text(write),
             {
                 "new": fresh[0],
                 "before": fresh[1],
-                "id": source_id,
+                "id": row_id,
                 "held": current,
                 "held_before": previous,
             },

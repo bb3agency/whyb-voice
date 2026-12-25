@@ -21,6 +21,7 @@ import pytest
 from apps.api.actions import credentials as creds
 from apps.api.actions.credentials import credential_context
 from apps.api.agents import voice_consent
+from apps.api.core import sealed_text
 from apps.api.core.envelope import (
     Envelope,
     KekRing,
@@ -31,7 +32,6 @@ from apps.api.core.envelope import (
     unseal_bytes,
 )
 from apps.api.db.session import tenant_session
-from apps.api.ingest import sealed_secret
 from apps.api.ingest.sealed_secret import source_secret_context
 from apps.api.ops.secret_service import (
     count_tenant_credential_keks,
@@ -202,7 +202,7 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
     ref, source, call = f"kek-{uuid.uuid4().hex}", uuid.uuid4(), uuid.uuid4()
     action = seal("action", context=action_secret_context("bolna", ref), ring=old)
     held = [
-        sealed_secret._packed(seal(value, context=source_secret_context(tenant, source), ring=old))
+        sealed_text.pack(seal(value, context=source_secret_context(tenant, source), ring=old))
         for value in ("now", "before")
     ]
     async with tenant_session(tenant) as session:
@@ -270,7 +270,7 @@ async def test_a_rotation_moves_lead_source_and_agent_secrets_and_waits_for_live
         unseal(Envelope(*row), context=action_secret_context("bolna", ref), ring=only_new),
         *(
             unseal(
-                sealed_secret._unpacked(value),
+                sealed_text._unpacked(value),
                 context=source_secret_context(tenant, source),
                 ring=only_new,
             )
@@ -333,7 +333,7 @@ async def test_a_lead_source_no_key_opens_is_reported_and_left_as_it_was() -> No
     key is not retired on the strength of a count that skipped it."""
     tenant = await _tenant()
     source = uuid.uuid4()
-    stranger = sealed_secret._packed(
+    stranger = sealed_text.pack(
         seal("now", context=source_secret_context(tenant, source), ring=_ring(b"\x75"))
     )
     async with tenant_session(tenant) as session:

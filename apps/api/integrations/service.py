@@ -110,6 +110,7 @@ from apps.api.integrations.egress_guard import (
     egress_client,
 )
 from apps.api.integrations.payload import FIELDS_KEY, event_value
+from apps.api.integrations.sealed_signing import open_signing_secret, seal_signing_secret
 from apps.api.public_api.version import CURRENT_VERSION
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 
@@ -369,6 +370,18 @@ def secret_fingerprint(secret: str) -> str:
     length.
     """
     return hashlib.sha256(secret.encode()).hexdigest()[:8]
+
+
+def held_fingerprint(stored: str | None, *, tenant_id: UUID, endpoint_id: UUID) -> str | None:
+    """`secret_fingerprint` of what an endpoint's row holds. None when no key we have opens it:
+    the list still answers, so its owner can issue a new secret (`unseal` has raised the alarm)."""
+    if not stored:
+        return None
+    try:
+        secret = open_signing_secret(stored, tenant_id=tenant_id, endpoint_id=endpoint_id)
+    except ProblemError:
+        return None
+    return secret_fingerprint(secret or "")
 
 
 def _mac(secret: str, *, timestamp: str, body: str) -> str:
@@ -743,7 +756,7 @@ async def load_endpoint(session: AsyncSession, endpoint_id: UUID) -> dict[str, A
             text(
                 "SELECT id, url, secret_ref, mapping, active, kind, include_recording_url, "
                 "CASE WHEN previous_secret_expires_at > now() THEN previous_secret_ref END, "
-                "include_transcript, include_raw_transcript, paused_at "
+                "include_transcript, include_raw_transcript, paused_at, tenant_id "
                 "FROM outbound_webhooks WHERE id = :id"
             ),
             {"id": endpoint_id},
@@ -751,18 +764,18 @@ async def load_endpoint(session: AsyncSession, endpoint_id: UUID) -> dict[str, A
     ).first()
     if row is None or not row[4]:
         return None
-    # `secret` is the raw signing secret for a webhook and a secrets-manager REFERENCE
-    # for a sheet (DATA-MODEL §6) — the column holds whichever the kind implies, and
-    # neither is ever logged.
+    # `secret` is the signing secret itself for a webhook, opened here, and the id of the
+    # connection for a sheet or LeadSquared (DATA-MODEL §6). Neither is ever logged.
+    whose = {"tenant_id": row[11], "endpoint_id": row[0]}
     return {
         "id": row[0],
         "url": row[1],
-        "secret": row[2],
+        "secret": open_signing_secret(row[2], **whose),
         "mapping": row[3] or {},
         "kind": row[5],
         "include_recording_url": bool(row[6]),
         # The secret a rotation retired, while its window is open; None after it.
-        "previous_secret": row[7],
+        "previous_secret": open_signing_secret(row[7], **whose),
         "include_transcript": bool(row[8]),
         "include_raw_transcript": bool(row[9]),
         "include_raw_phone": sends_full_phone(str(row[5]), row[3]),
@@ -1069,7 +1082,7 @@ async def create_webhook_endpoint(
             "id": endpoint_id,
             "tid": tenant_id,
             "url": url,
-            "secret": secret,
+            "secret": seal_signing_secret(secret, tenant_id=tenant_id, endpoint_id=endpoint_id),
             "events": stored,
             "inc_recording": include_recording_url,
             "inc_transcript": include_transcript,
@@ -1342,7 +1355,7 @@ class SecretRotation:
 
 
 async def rotate_endpoint_secret(
-    session: AsyncSession, *, endpoint_id: UUID, grace_minutes: int
+    session: AsyncSession, *, tenant_id: UUID, endpoint_id: UUID, grace_minutes: int
 ) -> SecretRotation:
     """Give an active webhook endpoint a new signing secret, in place.
 
@@ -1375,7 +1388,11 @@ async def rotate_endpoint_secret(
                 "WHERE id = :id AND kind = 'webhook' AND active "
                 "RETURNING previous_secret_expires_at"
             ),
-            {"id": endpoint_id, "new": secret, "grace": grace_minutes},
+            {
+                "id": endpoint_id,
+                "new": seal_signing_secret(secret, tenant_id=tenant_id, endpoint_id=endpoint_id),
+                "grace": grace_minutes,
+            },
         )
     ).first()
     if row is None:
