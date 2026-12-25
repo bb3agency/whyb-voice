@@ -18,7 +18,7 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.agents import call_outcomes
+from apps.api.agents import call_outcomes, lifecycle
 from apps.api.billing import rates
 from apps.api.billing.models import (
     ABSORBED_ASSIST_FEATURES,
@@ -574,6 +574,22 @@ async def test_the_owner_reads_the_starting_set_and_saves_their_own() -> None:
         tenant_id, "SELECT business_outcomes FROM agents WHERE id = :a", a=agent_id
     )
     assert json.loads(json.dumps(stored))[1]["label"] == "Asked price only"
+
+
+async def test_a_deleted_agent_comes_after_the_ones_still_working() -> None:
+    """The editor opens on the first agent; a deleted one there could not be saved."""
+    tenant_id, slug, token = await _make_tenant()
+    oldest = await _agent_of(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        working = await lifecycle.create_agent(
+            session, tenant_id=tenant_id, name="Desk", direction="inbound", language_primary=None
+        )
+        await session.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :a"),
+            {"a": oldest},
+        )
+    got = (await _http("GET", "/v1/call-outcomes", token, slug)).json()
+    assert [agent["id"] for agent in got["agents"]] == [str(working), str(oldest)]
 
 
 async def test_a_save_over_a_list_changed_meanwhile_is_refused() -> None:

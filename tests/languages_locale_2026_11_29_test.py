@@ -17,6 +17,7 @@ import pytest
 from apps.api.agents import turn_checks
 from apps.api.agents.hosted_voices import accent_name
 from apps.api.agents.languages import default_primary_language
+from apps.api.agents.lifecycle import create_agent
 from apps.api.agents.routes import router as agents_router
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.settings import get_settings
@@ -83,6 +84,28 @@ async def test_the_business_profile_decides_the_next_agents_languages() -> None:
     assert body["new_agent_language"] == "hi-IN"
     assert _extra_of(body, "hi-IN") == ["en-IN"]
     assert _extra_of(body, "te-IN") == ["hi-IN", "en-IN"]
+
+
+async def test_agents_the_owner_deleted_do_not_choose_the_next_ones_language() -> None:
+    tenant_id, token = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        gone = [
+            await create_agent(
+                session,
+                tenant_id=tenant_id,
+                name=f"Old {n}",
+                direction="inbound",
+                language_primary="hi-IN",
+            )
+            for n in range(2)
+        ]
+    assert (await _languages(token))["new_agent_language"] == "hi-IN"
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = ANY(:ids)"),
+            {"ids": gone},
+        )
+    assert (await _languages(token))["new_agent_language"] == "te-IN"
 
 
 def test_the_agents_own_language_comes_after_the_profile_and_before_the_platform() -> None:

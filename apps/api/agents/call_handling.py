@@ -564,7 +564,7 @@ _ORG_ROW_FOR_UPDATE: Final = _ORG_ROW + " FOR UPDATE"
 _AGENTS_WITH_OWN: Final = (
     "SELECT id, name, "
     + ", ".join(SETTING_FIELDS)
-    + ", count(*) OVER () FROM agents WHERE deleted_at IS NULL AND ("
+    + ", count(*) OVER () FROM agents WHERE deleted_at IS NULL AND status <> 'archived' AND ("
     + " OR ".join(f"{f} IS NOT NULL" for f in SETTING_FIELDS)
     + ") ORDER BY lower(name), id LIMIT :limit"
 )
@@ -820,7 +820,7 @@ _LIVE_AGENTS_FOR_UPDATE: Final = (
 #: Per field: drop every agent's own value so the agent follows the account again.
 _CLEAR_AGENT_FIELD: Final = {
     f: f"UPDATE agents SET {f} = NULL, updated_at = now() "
-    f"WHERE deleted_at IS NULL AND {f} IS NOT NULL RETURNING id"
+    f"WHERE deleted_at IS NULL AND {f} IS NOT NULL RETURNING id, status <> 'archived'"
     for f in SETTING_FIELDS
 }
 
@@ -830,7 +830,8 @@ class AllAgentsCallHandling:
     organization: OrganizationCallHandling
     #: The account defaults that moved.
     moved: tuple[str, ...]
-    #: How many agents had a value of their own for a named setting, now dropped.
+    #: How many agents had a value of their own for a named setting, now dropped. A deleted
+    #: agent follows the account again too, in case it is restored, and is not counted.
     agents_reset: int
 
 
@@ -878,7 +879,7 @@ async def set_call_handling_for_all_agents(
     for field in SETTING_FIELDS:
         if field in cleaned:
             cleared = await session.execute(text(_CLEAR_AGENT_FIELD[field]))
-            reset.update(UUID(str(r[0])) for r in cleared.all())
+            reset.update(UUID(str(r[0])) for r in cleared.all() if r[1])
     if any(getattr(before, f) != getattr(after, f) for before in live_before for f in cleaned):
         await queue_live_apply(session, scope="tenant", tenant_id=tenant_id, reason="call_handling")
     log.info(

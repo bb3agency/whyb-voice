@@ -13,6 +13,7 @@ import pytest
 from apps.api.agents import lifecycle, prompts
 from apps.api.agents.call_handling import (
     END_CALL_ON_FINISH_DEFAULT,
+    read_agent_call_handling,
     resolve_end_call_on_finish,
     resolve_turn_silence,
 )
@@ -505,6 +506,29 @@ async def test_a_deleted_agent_is_not_named_as_overriding() -> None:
         got = (await client.get("/v1/organization/call-handling", headers=headers)).json()
     assert got["agents_with_own"] == []
     assert got["agents_with_own_total"] == 0
+
+
+async def test_an_agent_its_owner_deleted_is_not_named_as_overriding_or_counted() -> None:
+    """The console's Delete archives the agent (D-527) rather than stamping `deleted_at`."""
+    tenant_id, agent_id, headers = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE agents SET turn_silence_ms = 700, status = 'archived', "
+                "archived_at = now() WHERE id = :aid"
+            ),
+            {"aid": agent_id},
+        )
+    async with _client() as client:
+        got = (await client.get("/v1/organization/call-handling", headers=headers)).json()
+        assert (got["agents_with_own"], got["agents_with_own_total"]) == ([], 0)
+        saved = await client.post(ALL_AGENTS, headers=headers, json={"turn_silence_ms": 900})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["agents_reset"] == 0
+    # Restored later, it follows the account like the rest.
+    async with tenant_session(tenant_id) as session:
+        state = await read_agent_call_handling(session, agent_id)
+    assert state.own.turn_silence_ms is None
 
 
 # --- "All my agents" (founder, 27 Oct 2026) -------------------------------------------------

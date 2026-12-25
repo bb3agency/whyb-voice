@@ -193,7 +193,10 @@ async def agents_with_outcomes(session: AsyncSession) -> list[dict[str, Any]]:
     """Every agent that is not deleted, with the outcomes its calls are read against."""
     rows = (
         await session.execute(
-            text(_AGENT_COLUMNS + "WHERE deleted_at IS NULL ORDER BY created_at, id LIMIT :limit"),
+            text(
+                _AGENT_COLUMNS + "WHERE deleted_at IS NULL "
+                "ORDER BY (status = 'archived'), created_at, id LIMIT :limit"
+            ),
             {"limit": MAX_AGENTS, "stale_minutes": DRAFT_STALE_MINUTES},
         )
     ).all()
