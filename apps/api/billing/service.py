@@ -1591,11 +1591,18 @@ class CreditRemoval:
 #: reversal of that same purchase is being recorded (`remove_credit_from_lots`).
 CREDIT_EXPIRY_RESTATED_META_KIND: Final = "credit_expiry_restated"
 
+#: On the row that releases a hold: how much of the hold had been met from lapsed credit, and
+#: the lot it lapsed on. The release gives none of it back, so it is lapsed again.
+EXPIRY_RELAPSED_KEY: Final = "expiry_relapsed_inr"
+EXPIRY_RELAPSED_LOT_KEY: Final = "expiry_relapsed_lot_id"
+
 #: What an expiry took off one lot less everything already given back, and the expiry row.
 #: Given back is either a `credit_expiry_restated` row for the lot or an operator's
 #: credit-back naming the expiry row (`meta.corrects_entry_id`, the key `reversed_amounts`
 #: counts). Reading only the first let a lapse an operator had restored be given back a
-#: second time when its purchase was later refunded or disputed.
+#: second time when its purchase was later refunded or disputed. A hold met from the lapse and
+#: then released returns that part to the lapse (`EXPIRY_RELAPSED_KEY`, `credit_hold`), so it
+#: is there again for the next reversal of the same purchase.
 _LAPSED_UNRESTATED_SQL: Final = (
     "WITH lapse AS (SELECT id, -delta AS amount FROM credit_ledger WHERE tenant_id = :tid "
     "AND reason = 'adjustment' AND meta->>'kind' = :lapsed AND meta->>'lot_id' = :lot) "
@@ -1604,7 +1611,10 @@ _LAPSED_UNRESTATED_SQL: Final = (
     "AND g.reason = 'adjustment' AND g.delta > 0 AND ("
     "(g.meta->>'kind' = :restated AND g.meta->>'lot_id' = :lot) "
     "OR (g.meta->>'kind' IS DISTINCT FROM :restated "
-    "AND g.meta->>'corrects_entry_id' IN (SELECT CAST(id AS text) FROM lapse)))), 0), "
+    "AND g.meta->>'corrects_entry_id' IN (SELECT CAST(id AS text) FROM lapse)))), 0) "
+    "+ COALESCE((SELECT SUM(CAST(r.meta->>:relapsed AS numeric)) FROM credit_ledger r "
+    "WHERE r.tenant_id = :tid AND r.reason = 'adjustment' "
+    "AND r.meta->>:relapsed_lot = :lot), 0), "
     "(SELECT id FROM lapse LIMIT 1)"
 )
 
@@ -1625,6 +1635,8 @@ async def _restate_lapsed_credit(
                 "lot": str(lot_id),
                 "lapsed": CREDIT_EXPIRY_META_KIND,
                 "restated": CREDIT_EXPIRY_RESTATED_META_KIND,
+                "relapsed": EXPIRY_RELAPSED_KEY,
+                "relapsed_lot": EXPIRY_RELAPSED_LOT_KEY,
             },
         )
     ).one()

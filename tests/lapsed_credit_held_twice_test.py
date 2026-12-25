@@ -1,0 +1,104 @@
+"""Credit that lapsed is taken once, however often its purchase is held.
+
+A refund or a dispute of a purchase whose credit lapsed is met from the lapse first, so the
+client does not lose the same rupees twice. When that hold is released (the refund failed, the
+dispute was won) the credit is lapsed again, and the next hold of the same purchase must find it
+there. It found nothing, and took the client's other credit instead."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from uuid import UUID
+
+import pytest
+from apps.api.billing import credit_expiry, payments
+from apps.api.billing.disputes import DisputeFacts, apply_dispute_event
+from apps.api.billing.service import find_topup, get_balance
+from apps.api.core.settings import get_settings
+from apps.api.db.session import tenant_session
+from tests.credit_expiry_test import _accepts_terms
+from tests.credit_lots_helpers import make_tenant
+
+pytestmark = [pytest.mark.rls]
+
+
+def _id(prefix: str) -> str:
+    return f"{prefix}_{uuid.uuid4().hex[:14]}"
+
+
+async def _top_up(tenant_id: UUID) -> str:
+    payment = payments.CapturedPayment(_id("pay"), tenant_id, Decimal("1000"), "INR")
+    async with tenant_session(tenant_id) as session:
+        await payments.credit_captured_payment(session, payment=payment)
+    return payment.payment_id
+
+
+async def _balance(tenant_id: UUID) -> Decimal:
+    async with tenant_session(tenant_id) as session:
+        return (await get_balance(session, tenant_id=tenant_id)).amount_inr
+
+
+@pytest.fixture
+async def lapsed(monkeypatch: pytest.MonkeyPatch) -> tuple[UUID, str]:
+    """An account holding ₹1,000 of live credit, and the payment behind ₹1,000 that lapsed."""
+    monkeypatch.setattr(get_settings(), "credit_pack_expiry_months", 12)
+    assert credit_expiry.TERMS_REVISION_STATING_EXPIRY is not None
+    tenant_id = await make_tenant("relapse")
+    await _accepts_terms(tenant_id, credit_expiry.TERMS_REVISION_STATING_EXPIRY)
+    old = await _top_up(tenant_id)
+    later = datetime.now(UTC) + timedelta(days=370)
+    async with tenant_session(tenant_id) as session:
+        for lot_id in await credit_expiry.due_lots(session, now=later):
+            await credit_expiry.expire_lot(session, tenant_id=tenant_id, lot_id=lot_id, now=later)
+    await _top_up(tenant_id)
+    assert await _balance(tenant_id) == Decimal("1000")
+    return tenant_id, old
+
+
+async def test_a_won_dispute_challenged_again_takes_no_other_credit(
+    lapsed: tuple[UUID, str],
+) -> None:
+    tenant_id, payment_id = lapsed
+    dispute_id = _id("disp")
+    for status, phase in (
+        ("open", "chargeback"),
+        ("won", "chargeback"),
+        ("open", "pre_arbitration"),
+        ("lost", "pre_arbitration"),
+    ):
+        async with tenant_session(tenant_id) as session:
+            await apply_dispute_event(
+                session,
+                tenant_id=tenant_id,
+                event=f"payment.dispute.{status}",
+                dispute=DisputeFacts(
+                    dispute_id, payment_id, Decimal("1000"), status, phase, None, None
+                ),
+            )
+        assert await _balance(tenant_id) == Decimal("1000"), (status, phase)
+
+
+async def test_a_dashboard_refund_that_failed_and_was_made_again_takes_no_other_credit(
+    lapsed: tuple[UUID, str],
+) -> None:
+    tenant_id, payment_id = lapsed
+
+    async def _refund(amount: str) -> payments.RefundEvent:
+        refund = payments.RefundEvent(_id("rfnd"), payment_id, tenant_id, Decimal(amount), "INR")
+        async with tenant_session(tenant_id) as session:
+            paid = await find_topup(session, tenant_id=tenant_id, ref=payment_id)
+            assert paid is not None
+            assert await payments.hold_dashboard_refund(
+                session, refund=refund, paid_entry_id=paid.entry_id
+            )
+        return refund
+
+    failed = await _refund("400")
+    async with tenant_session(tenant_id) as session:
+        assert await payments.release_dashboard_refund_hold(session, refund=failed)
+    again = await _refund("1000")
+    async with tenant_session(tenant_id) as session:
+        await payments.credit_refund(session, refund=again)
+    assert await _balance(tenant_id) == Decimal("1000")
