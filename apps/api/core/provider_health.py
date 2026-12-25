@@ -49,7 +49,7 @@ from contextlib import asynccontextmanager
 from typing import Any, Final, Literal, cast
 
 import httpx
-from whyb_shared.provider_credit import out_of_credit
+from whyb_shared.provider_credit import out_of_credit, refuses_our_key
 
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
@@ -137,7 +137,17 @@ SERVICE_OF_PROVIDER: Final[dict[str, str]] = {"google": "gemini", "sarvam": "sar
 
 def key_refused(exc: BaseException) -> bool:
     """The provider answered that it does not take our key."""
-    return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in (401, 403)
+    return isinstance(exc, httpx.HTTPStatusError) and refuses_our_key(
+        exc.response.status_code, _said(exc.response)
+    )
+
+
+def _said(response: httpx.Response) -> str:
+    """Read to tell one refusal from another, and never kept or logged."""
+    try:
+        return response.text
+    except httpx.ResponseNotRead:
+        return ""
 
 
 async def note_key_refused(provider: str, exc: BaseException) -> None:
@@ -204,11 +214,7 @@ async def _doubt_the_account(provider: str, exc: BaseException) -> None:
     service = SERVICE_OF_PROVIDER.get(provider)
     if service is None or not isinstance(exc, httpx.HTTPStatusError):
         return
-    try:
-        said = exc.response.text
-    except httpx.ResponseNotRead:
-        said = ""
-    if not out_of_credit(exc.response.status_code, said):
+    if not out_of_credit(exc.response.status_code, _said(exc.response)):
         return
     from apps.api.reliability.service_refusals import doubt
 

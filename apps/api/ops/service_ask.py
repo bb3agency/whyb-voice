@@ -13,7 +13,7 @@ from typing import Any, Final, Literal
 
 import httpx
 from whyb_shared.engine import google_openai_compat_base_url
-from whyb_shared.provider_credit import PAYMENT_REQUIRED
+from whyb_shared.provider_credit import PAYMENT_REQUIRED, refuses_our_key
 
 from apps.api.billing.ai_quota import new_assist_ref
 from apps.api.billing.platform_ai import record_platform_ai_usage
@@ -30,8 +30,6 @@ Answer = Literal["works", "credit", "key_refused", "unknown"]
 
 #: An operator may be waiting on the page this is asked from.
 TIMEOUT_S: Final = 4.0
-#: Google answers a wrong key 400, and 400 also for a wrong request.
-_BAD_KEY_WORDS: Final = ("api_key_invalid", "api key not valid", "invalid_api_key")
 #: Who the one word is charged to in our own ledger.
 _ACTOR: Final = "service_ask"
 
@@ -43,9 +41,7 @@ def read_answer(status: int, said: str) -> Answer:
         return "works"
     if status == PAYMENT_REQUIRED:
         return "credit"
-    if status in (401, 403):
-        return "key_refused"
-    if status == 400 and any(word in said.lower() for word in _BAD_KEY_WORDS):
+    if refuses_our_key(status, said):
         return "key_refused"
     return "unknown"
 

@@ -491,6 +491,8 @@ async def _ask(
             "document_ocr_provider_error",
             extra={"status": failure.response.status_code, "model": DOCUMENT_OCR_MODEL},
         )
+        if provider_health.key_refused(failure):
+            return None, "provider_key_refused"
         return None, f"provider_rejected_{failure.response.status_code}"
     except httpx.HTTPError as failure:
         log.warning("document_ocr_transport_error", extra={"error": type(failure).__name__})

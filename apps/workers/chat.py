@@ -42,6 +42,7 @@ from typing import Any, Final, Literal
 
 import httpx
 
+from apps.api.core import provider_health
 from apps.api.core.logging import get_logger
 
 log = get_logger(__name__)
@@ -640,8 +641,8 @@ def provider_of(leg: ChatLeg) -> str:
 
 #: Statuses that are the provider's verdict on what was SENT (RFC 9110 §15.5.1, §15.5.14,
 #: §15.5.21): the identical request gets the identical answer. 401/403/404 are about the
-#: credential or the deployment, 408/409/429 and 5xx about the moment, so none of those
-#: says anything about one input.
+#: credential or the deployment (as is Google's 400 for a bad key), 408/409/429 and 5xx about
+#: the moment, so none of those says anything about one input.
 _INPUT_REFUSED_STATUSES: Final = frozenset({400, 413, 422})
 
 
@@ -667,6 +668,7 @@ def refused_this_input(exc: BaseException) -> bool:
     return (
         isinstance(exc, httpx.HTTPStatusError)
         and exc.response.status_code in _INPUT_REFUSED_STATUSES
+        and not provider_health.key_refused(exc)
     )
 
 
