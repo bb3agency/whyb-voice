@@ -318,6 +318,14 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
             data = await service.with_delivery_time_fields(
                 session, endpoint=endpoint, event=event, data=data
             )
+        # A try that waited its turn in the queue still holds the person's details, where an
+        # erasure cannot delete them, and its certificate says nothing waiting is sent. A first
+        # try is let through: the end of a call that was on when the person was erased is still
+        # told, once.
+        subject = service.body_subject(data) if attempt > 1 and not is_test else None
+        erased = subject is not None and await was_emptied(
+            session, kind=subject[0], record_id=subject[1]
+        )
 
     if endpoint is None:
         log.info("outbound_endpoint_gone", extra={"tenant_id": str(tenant_id)})
@@ -386,6 +394,8 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         if event == service.RECORDING_READY_EVENT
         else None
     )
+    if erased:
+        skip_reason = "person_erased"
     if skip_reason is not None:
         # Not a failure and not retried: the client withdrew the opt-in, or the recording
         # is gone (erased, aged out) and there is nothing left to link. Recorded with its

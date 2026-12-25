@@ -179,3 +179,21 @@ async def test_a_call_document_that_lands_after_the_erasure_does_not_stay(
         assert len(s3.objects) == 1
         await _erase()
     assert s3.objects == {}
+
+
+async def test_a_second_try_does_not_send_what_was_erased_since(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tenant_id, endpoint_id = await _tenant_with_endpoint()
+    lead_id, _call, request_id = await _erasure_fixture(tenant_id, _phone())
+    seen = _receiver(monkeypatch, status_code=503)
+    data = {"lead_id": str(lead_id), "name": "Priya"}
+    delivery_id, _outcome = await _run_delivery(tenant_id, endpoint_id, data=data)
+    assert len(seen) == 1
+    await execute_deletion_request({}, {"tenant_id": str(tenant_id), "request_id": str(request_id)})
+    _same, outcome = await _run_delivery(
+        tenant_id, endpoint_id, data=data, delivery_id=delivery_id, attempt=2
+    )
+    assert outcome == "skipped person_erased"
+    assert len(seen) == 1, "sent again after the certificate"
+    assert s3.objects == {}
