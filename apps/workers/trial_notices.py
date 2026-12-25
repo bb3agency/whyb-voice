@@ -322,6 +322,9 @@ async def notify_trial_minutes_used(ctx: dict[str, Any], payload: dict[str, Any]
         if trial is None or trial.id != trial_id:
             # Replaced by a newer trial since: this one's ending is no longer the news.
             return "trial_replaced"
+        if not await account_is_open(session, tenant_id):
+            # Nobody can sign in to add the credit it asks for.
+            return "account_closed"
         recipient = await _recipient(session, tenant_id)
     if recipient is None:
         return "tenant_missing"
