@@ -1081,7 +1081,9 @@ async def test_progress_says_when_a_scheduled_campaign_starts_and_why_it_has_not
             session, tenant_id=tenant_id, campaign_id=campaign_id, start_at=start
         )
         progress = await service.campaign_progress(session, campaign_id)
+        (row,) = await service.list_campaigns(session)
     assert datetime.fromisoformat(str(progress["scheduled_start_at"])) == start
+    assert row["scheduled_start_at"] == progress["scheduled_start_at"], "the list says the same"
     assert progress["schedule_blocked_rules"] == []
 
     async with tenant_session(tenant_id) as session:
