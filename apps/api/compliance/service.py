@@ -913,13 +913,13 @@ async def account_dial_blockers(
     return found
 
 
-async def person_level_refusal(
+async def number_never_dialled(
     session: AsyncSession, *, tenant_id: UUID, phone_e164: str
 ) -> DispatchDecision | None:
-    """The gate's questions about the PERSON at this number, in the gate's order, or None
-    when none refuses. `check_dispatch` asks them after the account and agent questions;
-    a caller that books a dial for later (the swipe's call-back, D-869) asks them now,
-    because no wait lifts them (`PERSON_LEVEL_REFUSALS`)."""
+    """Why this account may ring this number at no hour and for no reason, or None. The part of
+    `person_level_refusal` that not even the person's own yes lifts, so a call back they ask for
+    on a call is refused by it while they can still be told, and not at the time they were
+    promised."""
     # The India-only freeze, enforced at the destination. A non-+91 number is out of
     # scope for this product (LEGAL-OPS-PLAYBOOK §14/§18) and must never be dialled, on
     # any path — the campaign dispatch tick and the single-lead/callback paths all reach
@@ -963,7 +963,19 @@ async def person_level_refusal(
             rule="dnc",
             reason="This number is on the do-not-call list.",
         )
+    return None
 
+
+async def person_level_refusal(
+    session: AsyncSession, *, tenant_id: UUID, phone_e164: str
+) -> DispatchDecision | None:
+    """The gate's questions about the PERSON at this number, in the gate's order, or None
+    when none refuses. `check_dispatch` asks them after the account and agent questions;
+    a caller that books a dial for later (the swipe's call-back, D-869) asks them now,
+    because no wait lifts them (`PERSON_LEVEL_REFUSALS`)."""
+    never = await number_never_dialled(session, tenant_id=tenant_id, phone_e164=phone_e164)
+    if never is not None:
+        return never
     # Beside the DNC list because it is the same KIND of fact — this person, not this
     # account — and different in what it records: DNC is "stop calling me", this is
     # "never agreed to be called at all" (D-117).

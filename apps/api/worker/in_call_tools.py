@@ -72,6 +72,7 @@ from apps.api.compliance.call_backs import call_backs_off
 from apps.api.compliance.consent import reask_locked_until, record_callback_request_consent
 from apps.api.compliance.models import CALLBACK_PURPOSE
 from apps.api.compliance.optout import DETECTED_IN_CALL, record_call_optout
+from apps.api.compliance.service import number_never_dialled
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -236,6 +237,13 @@ _CALLBACK_REASK_LOCKED_SAY = (
     "That call-back was NOT booked. This caller asked recently not to be called, so do NOT "
     "offer a call-back again on this call. Tell them they are welcome to call the business "
     "whenever suits them."
+)
+#: The number may never be rung (`compliance.service.number_never_dialled`): it is on the
+#: do-not-call list, or not an Indian one.
+_CALLBACK_NEVER_DIALLED_SAY: Final = (
+    "That call-back was NOT booked: we cannot ring the number they are calling from. Tell them "
+    "that plainly, do NOT promise that anyone will call them, and say they are welcome to call "
+    "the business whenever suits them."
 )
 CALLBACK_NOT_BOOKABLE_RULE: Final = "not_bookable_now"
 CALLBACK_NOT_BOOKABLE_SAY: Final = (
@@ -457,6 +465,19 @@ async def book_callback_for(
                 extra={"tenant_id": str(tenant_id), "call_id": str(call.id), "ground": ground},
             )
             return CallbackToolOut(status="not_booked", reason=ground, say=_CALLBACK_NO_NUMBER_SAY)
+        never = await number_never_dialled(session, tenant_id=tenant_id, phone_e164=phone)
+        if never is not None:
+            log.info(
+                "worker_tool_callback_never_dialled",
+                extra={
+                    "tenant_id": str(tenant_id),
+                    "call_id": str(call.id),
+                    "rule": never.rule or "unknown",
+                },
+            )
+            return CallbackToolOut(
+                status="not_booked", reason=never.rule or "", say=_CALLBACK_NEVER_DIALLED_SAY
+            )
         # Before the promise, because the booking IS the consent row
         # (`record_callback_request_consent`), and that writer refuses it in the window.
         if await reask_locked_until(

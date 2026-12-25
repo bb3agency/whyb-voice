@@ -399,6 +399,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "voice_prompt_mismatch": "page",
     "voice_provider_failed": "page",
     "voice_call_broke": "page",
+    # Every caller may be talking to an agent that hears nothing (`worker/unheard`).
+    "callers_not_heard": "page",
     "voice_session_slow": "page",
     "voice_caller_not_let_go": "attention",
     "voice_call_refused": "attention",

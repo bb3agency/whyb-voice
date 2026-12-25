@@ -18,7 +18,8 @@ first pass read, and a re-read must not depend on the platform still holding the
 Each call gets at most `REREAD_MAX_ATTEMPTS`, at least `REREAD_SPACING` apart, until
 `REREAD_WINDOW` after it ended. The attempt is claimed by compare-and-swap on
 `call_extractions.reread_attempts` before the model is asked, so two runs cannot both spend
-one. A re-read that changes the call's outcome sends the client's CRM `call.updated`.
+one. A re-read that changes the call's outcome, or brings the summary or the details the client's
+CRM was told without, sends it `call.updated`.
 
 A READING THE PROVIDER GAVE NOBODY SPENDS NO ATTEMPT (`NO_FAULT_OF_THE_CALL`: our key was refused,
 or the provider is failing whoever asks). Nothing is wrong with the call, and the three tries were
@@ -80,6 +81,7 @@ from apps.workers.pipeline import (
     call_event_data,
     callable_tenants,
     extractor_transcript,
+    file_gaps_of_a_late_reading,
     lock_call_writes,
     outcome_to_tell,
     queue_language_pass,
@@ -472,6 +474,9 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
         data=extraction.data,
         labels={f.key: f.label for f in spec.fields},
     )
+
+    # What the caller doubted and was not answered is known only from this reading.
+    await file_gaps_of_a_late_reading(tenant_id, agent_id, call_id, snapshot.transcript)
 
     async with tenant_session(tenant_id) as session:
         await lock_call_writes(session, call_id)
