@@ -23,6 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.lots import LotSplit, read_lot, return_credits, split_meta
 from apps.api.billing.service import (
+    EXPIRY_RELAPSED_KEY,
+    EXPIRY_RELAPSED_LOT_KEY,
     EntryLot,
     LotRates,
     apply_credit_to_lots,
@@ -133,7 +135,22 @@ async def release_credit_hold(
             {"id": hold_entry_id},
         )
     ).one()
-    amount = abs(hold_amount_inr) - Decimal(str(restated or 0))
+    paid = await find_topup(session, tenant_id=tenant_id, ref=payment_id)
+    lot = (
+        None
+        if paid is None
+        else await purchase_lot_of_entry(
+            session, tenant_id=tenant_id, ledger_entry_id=paid.entry_id
+        )
+    )
+    from_lapse = Decimal(str(restated or 0))
+    amount = abs(hold_amount_inr) - from_lapse
+    if from_lapse > 0 and lot is not None:
+        meta = {
+            **meta,
+            EXPIRY_RELAPSED_KEY: str(from_lapse),
+            EXPIRY_RELAPSED_LOT_KEY: str(lot.lot_id),
+        }
     balance = await record_entry(
         session,
         tenant_id=tenant_id,
@@ -145,14 +162,6 @@ async def release_credit_hold(
     )
     released = await find_entry_by_ref(session, tenant_id=tenant_id, reason="adjustment", ref=ref)
     assert released is not None
-    paid = await find_topup(session, tenant_id=tenant_id, ref=payment_id)
-    lot = (
-        None
-        if paid is None
-        else await purchase_lot_of_entry(
-            session, tenant_id=tenant_id, ledger_entry_id=paid.entry_id
-        )
-    )
     # THE CREDIT GOES BACK WHERE THE HOLD TOOK IT FROM. A hold larger than what was left on
     # the purchase's lot was met from later lots too (`meta.lots`), and restating the whole
     # release onto the one lot moved that credit to that purchase's rates and left its lot

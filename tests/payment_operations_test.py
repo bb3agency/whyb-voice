@@ -307,6 +307,31 @@ async def test_a_late_opening_event_does_not_reopen_a_decided_dispute() -> None:
         assert await dispute_hold_active(session, tenant_id=tenant_id) is True
 
 
+async def test_an_earlier_challenge_redelivered_after_a_later_one_does_not_reopen_it() -> None:
+    """Only a LATER phase is a new challenge. A `pre_arbitration` event redelivered after the
+    arbitration was won set the row back to open and kept outgoing calls stopped."""
+    tenant_id = await _tenant()
+    payment_id = _id("pay")
+    await _fund(tenant_id, payment_id, "400.00")
+    dispute_id = _id("disp")
+
+    async def apply(status: str, phase: str) -> str:
+        async with tenant_session(tenant_id) as session:
+            return await apply_dispute_event(
+                session,
+                tenant_id=tenant_id,
+                event=f"payment.dispute.{'created' if status == 'open' else status}",
+                dispute=_facts(payment_id, status, dispute_id=dispute_id, phase=phase),
+            )
+
+    for phase in ("chargeback", "pre_arbitration", "arbitration"):
+        assert await apply("open", phase) == "held"
+        assert await apply("won", phase) == "released"
+    assert await apply("under_review", "pre_arbitration") == "stale"
+    async with tenant_session(tenant_id) as session:
+        assert await dispute_hold_active(session, tenant_id=tenant_id) is False
+
+
 async def test_a_dispute_lost_after_escalation_keeps_the_money_the_bank_took() -> None:
     """Won, then challenged again under the same dispute id and lost: the client's wallet
     ends one payment down, never back at its starting balance."""

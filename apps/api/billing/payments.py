@@ -123,6 +123,7 @@ from apps.api.billing.refund_hold import (
 )
 from apps.api.billing.service import (
     Balance,
+    LotRates,
     apply_credit_to_lots,
     find_entry_by_ref,
     find_topup,
@@ -487,6 +488,9 @@ class CapturedPayment:
     international: bool = False
     #: The recurring token a mandate's authorisation payment created.
     token_id: str | None = None
+    #: When the client paid (the payment's own `created_at`), which can be days before we hear
+    #: of it. None when the provider did not say.
+    paid_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -509,6 +513,16 @@ class TopUpResult:
 def sign_webhook(*, secret: str, body: bytes) -> str:
     """The signature Razorpay would send over `body`."""
     return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+
+def paid_at_of(created_at: Any) -> datetime | None:
+    """A payment's `created_at` (Unix seconds) as an instant, or None when it is not one."""
+    if isinstance(created_at, bool) or not isinstance(created_at, int) or created_at <= 0:
+        return None
+    try:
+        return datetime.fromtimestamp(created_at, UTC)
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 def verify_signature(*, secret: str, body: bytes, signature: str | None) -> bool:
@@ -1162,6 +1176,7 @@ def extract_captured_payment(envelope: Any, *, tenant_hint: UUID | None = None) 
         order_id=order_id.strip() if isinstance(order_id, str) and order_id.strip() else None,
         international=entity.get("international") is True,
         token_id=token_id.strip() if isinstance(token_id, str) and token_id.strip() else None,
+        paid_at=paid_at_of(entity.get("created_at")),
     )
 
 
@@ -1266,10 +1281,8 @@ async def credit_captured_payment(
         tenant_id=payment.tenant_id,
         credits_inr=payment.amount_inr,
         balance_after=balance.amount_inr,
-        rates=(
-            await rate_card_at(session, tenant_id=payment.tenant_id, at=datetime.now(UTC))
-        ).for_purchase(
-            pack_id=None if pack is None else pack.pack_id, amount_inr=payment.amount_inr
+        rates=await _purchase_rates(
+            session, payment=payment, pack_id=None if pack is None else pack.pack_id
         ),
         source="topup",
         pack_id=None if pack is None else pack.pack_id,
@@ -1317,6 +1330,32 @@ async def credit_captured_payment(
         return TopUpResult(entry_id=written.entry_id, balance=balance, recorded=True)
     return await _grant_pack_bonus(
         session, payment=payment, pack=pack, paid_entry_id=written.entry_id, ip=ip
+    )
+
+
+async def _purchase_rates(
+    session: AsyncSession, *, payment: CapturedPayment, pack_id: str | None
+) -> LotRates:
+    """The rates this payment's credit freezes: the card in force now, and never dearer than
+    the card in force when the client paid.
+
+    Terms 6.1 prices a purchase at the rates shown when it was made, and the price-change email
+    invites the client to buy at the old rate until the last moment. A capture or a webhook can
+    land after the change, or be found days later by the reconciliation. A price that FELL in
+    between, or an operator's lower one, is given to the client.
+    """
+    now = datetime.now(UTC)
+    rates = (await rate_card_at(session, tenant_id=payment.tenant_id, at=now)).for_purchase(
+        pack_id=pack_id, amount_inr=payment.amount_inr
+    )
+    if payment.paid_at is None or payment.paid_at >= now:
+        return rates
+    then = (
+        await rate_card_at(session, tenant_id=payment.tenant_id, at=payment.paid_at)
+    ).for_purchase(pack_id=pack_id, amount_inr=payment.amount_inr)
+    return LotRates(
+        clear_inr_per_min=min(rates.clear_inr_per_min, then.clear_inr_per_min),
+        studio_inr_per_min=min(rates.studio_inr_per_min, then.studio_inr_per_min),
     )
 
 
@@ -2631,6 +2670,7 @@ __all__ = [
     "issue_refund",
     "note",
     "online_payments_available",
+    "paid_at_of",
     "paise_to_inr",
     "payment_attempt_ids",
     "payment_capability",

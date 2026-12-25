@@ -60,7 +60,6 @@ from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 from whyb_shared.calling_window import IST
 
-from apps.api.billing.client_price import client_price_at
 from apps.api.billing.display import exact_inr
 from apps.api.billing.rates import PREPAID_TIERS, VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.billing.service import plan_tier_of, rate_card_at
@@ -251,12 +250,13 @@ async def notify_rate_card_change(ctx: dict[str, Any], payload: dict[str, Any]) 
         # The card being announced, at its own instant and at this client's own price where they
         # have one (D-1183): what a purchase made that morning will freeze.
         cells = (await rate_card_at(session, tenant_id=tenant_id, at=effective_from)).cells
-        if await client_price_at(session, tenant_id=tenant_id, at=effective_from) is not None:
-            before = await rate_card_at(
-                session, tenant_id=tenant_id, at=effective_from - timedelta(microseconds=1)
-            )
-            if before.cells == cells:
-                return "price_unchanged"
+        # Nothing changes for this client that day: their own price stays where it is, or the
+        # card was withdrawn after this notice was queued.
+        before = await rate_card_at(
+            session, tenant_id=tenant_id, at=effective_from - timedelta(microseconds=1)
+        )
+        if before.cells == cells:
+            return "price_unchanged"
     billing_email, slug, business = row
     if not billing_email:
         # NOT a retry: the row will be just as empty in five minutes, and burning the ladder

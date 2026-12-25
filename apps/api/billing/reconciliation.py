@@ -56,6 +56,7 @@ from apps.api.billing.payments import (
     credit_refund,
     hold_dashboard_refund,
     note,
+    paid_at_of,
     paise_to_inr,
     refunds_in_flight,
     release_dashboard_refund_hold,
@@ -482,6 +483,7 @@ async def _check_payment(
         order_id=payment.order_id,
         international=payment.international,
         token_id=payment.token_id,
+        paid_at=paid_at_of(payment.created_at),
     )
     try:
         result = await apply_captured(

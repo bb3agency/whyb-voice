@@ -666,6 +666,13 @@ ADJUSTMENT_REF_PREFIX: Final = "adjust"
 # reconciler made for `duplicate_ledger_entry`.
 ADJUSTMENT_META_KIND: Final = "operator_adjustment"
 
+#: `meta.kind` of credit set aside while a refund (`refund_hold`) or a dispute (`disputes`) is
+#: decided. Named here because the correction rules below refuse them and both writers import
+#: this module.
+REFUND_HOLD_KIND: Final = "refund_hold"
+DISPUTE_HOLD_KIND: Final = "dispute_hold"
+SET_ASIDE_KINDS: Final = frozenset({REFUND_HOLD_KIND, DISPUTE_HOLD_KIND})
+
 
 def adjustment_ref(*, entry_id: UUID, amount_inr: Decimal) -> str:
     """The compensating entry's own reference — traceable, distinct, and THE idempotency
@@ -829,6 +836,14 @@ class CorrectableEntry:
     reason: str
     #: The magnitude already taken back by adjustments naming this entry.
     reversed_inr: Decimal
+    #: The entry's `meta.kind`, which says what an `adjustment` row is.
+    kind: str | None = None
+
+    @property
+    def settles_itself(self) -> bool:
+        """Is this credit set aside for a refund or a dispute? Its own outcome gives it back or
+        keeps it, so an operator's credit-back would put the same rupees on the wallet twice."""
+        return self.reason == "adjustment" and self.kind in SET_ASIDE_KINDS
 
     @property
     def reversible_inr(self) -> Decimal:
@@ -854,6 +869,8 @@ class CorrectableEntry:
         a ceiling that is occasionally too tight refuses a correction, while one that is
         occasionally too loose lets somebody take back more than an entry ever put in.
         """
+        if self.settles_itself:
+            return Decimal("0")
         return max(Decimal("0"), abs(self.delta) - self.reversed_inr)
 
     def compensating_delta(self, amount_inr: Decimal) -> Decimal:
@@ -912,7 +929,8 @@ async def read_correctable_entry(
     row = (
         await session.execute(
             text(
-                "SELECT id, delta, reason FROM credit_ledger WHERE tenant_id = :tid AND id = :eid"
+                "SELECT id, delta, reason, meta->>'kind' FROM credit_ledger "
+                "WHERE tenant_id = :tid AND id = :eid"
             ),
             {"tid": tenant_id, "eid": entry_id},
         )
@@ -925,6 +943,7 @@ async def read_correctable_entry(
         delta=Decimal(str(row[1])),
         reason=str(row[2]),
         reversed_inr=already.get(entry_id, Decimal("0")),
+        kind=None if row[3] is None else str(row[3]),
     )
 
 
@@ -1572,11 +1591,18 @@ class CreditRemoval:
 #: reversal of that same purchase is being recorded (`remove_credit_from_lots`).
 CREDIT_EXPIRY_RESTATED_META_KIND: Final = "credit_expiry_restated"
 
+#: On the row that releases a hold: how much of the hold had been met from lapsed credit, and
+#: the lot it lapsed on. The release gives none of it back, so it is lapsed again.
+EXPIRY_RELAPSED_KEY: Final = "expiry_relapsed_inr"
+EXPIRY_RELAPSED_LOT_KEY: Final = "expiry_relapsed_lot_id"
+
 #: What an expiry took off one lot less everything already given back, and the expiry row.
 #: Given back is either a `credit_expiry_restated` row for the lot or an operator's
 #: credit-back naming the expiry row (`meta.corrects_entry_id`, the key `reversed_amounts`
 #: counts). Reading only the first let a lapse an operator had restored be given back a
-#: second time when its purchase was later refunded or disputed.
+#: second time when its purchase was later refunded or disputed. A hold met from the lapse and
+#: then released returns that part to the lapse (`EXPIRY_RELAPSED_KEY`, `credit_hold`), so it
+#: is there again for the next reversal of the same purchase.
 _LAPSED_UNRESTATED_SQL: Final = (
     "WITH lapse AS (SELECT id, -delta AS amount FROM credit_ledger WHERE tenant_id = :tid "
     "AND reason = 'adjustment' AND meta->>'kind' = :lapsed AND meta->>'lot_id' = :lot) "
@@ -1585,7 +1611,10 @@ _LAPSED_UNRESTATED_SQL: Final = (
     "AND g.reason = 'adjustment' AND g.delta > 0 AND ("
     "(g.meta->>'kind' = :restated AND g.meta->>'lot_id' = :lot) "
     "OR (g.meta->>'kind' IS DISTINCT FROM :restated "
-    "AND g.meta->>'corrects_entry_id' IN (SELECT CAST(id AS text) FROM lapse)))), 0), "
+    "AND g.meta->>'corrects_entry_id' IN (SELECT CAST(id AS text) FROM lapse)))), 0) "
+    "+ COALESCE((SELECT SUM(CAST(r.meta->>:relapsed AS numeric)) FROM credit_ledger r "
+    "WHERE r.tenant_id = :tid AND r.reason = 'adjustment' "
+    "AND r.meta->>:relapsed_lot = :lot), 0), "
     "(SELECT id FROM lapse LIMIT 1)"
 )
 
@@ -1606,6 +1635,8 @@ async def _restate_lapsed_credit(
                 "lot": str(lot_id),
                 "lapsed": CREDIT_EXPIRY_META_KIND,
                 "restated": CREDIT_EXPIRY_RESTATED_META_KIND,
+                "relapsed": EXPIRY_RELAPSED_KEY,
+                "relapsed_lot": EXPIRY_RELAPSED_LOT_KEY,
             },
         )
     ).one()

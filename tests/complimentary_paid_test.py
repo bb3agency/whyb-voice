@@ -391,6 +391,49 @@ async def test_a_refused_send_is_retried_rather_than_dropped(
         await comp_notices.notify_comp({"job_try": 1}, payload)
 
 
+async def test_one_super_admin_address_that_refuses_costs_nobody_else_the_email(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first address that refused ended the round: the super admins after it were never
+    told of the grant, and the client's email waited for the last try."""
+    before, refusing, after = (
+        f"{name}-{uuid.uuid4().hex[:6]}@example.com" for name in ("first", "refuses", "last")
+    )
+    for email in (before, refusing, after):
+        await _admin("superadmin", email=email)
+    tried: list[str] = []
+    fired: list[tuple[str, str]] = []
+
+    class _OneRefuses:
+        def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
+            tried.append(to)
+            return to != refusing
+
+    monkeypatch.setattr(comp_notices, "get_transport", lambda _purpose=None: _OneRefuses())
+    monkeypatch.setattr(
+        comp_notices, "alert", lambda _stage, code, **kw: fired.append((code, kw["detail"]))
+    )
+    tenant_id = await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET billing_email = 'owner@example.com' WHERE id = :t"),
+            {"t": tenant_id},
+        )
+    payload = {
+        "tenant_id": str(tenant_id),
+        "kind": "grant",
+        "amount_inr": "100.00",
+        "actor_id": None,
+        "reason": "one dead mailbox",
+    }
+    assert await comp_notices.notify_comp({"job_try": 1}, payload) == "undelivered:superadmin"
+    assert {before, refusing, after} <= set(tried)
+    assert tried[-1] == "owner@example.com" and tried.count("owner@example.com") == 1
+    [(code, detail)] = fired
+    assert code == "comp_notice_undelivered"
+    assert "1 of " in detail and refusing not in detail, "a count, never an address"
+
+
 def test_the_notice_job_is_registered() -> None:
     names = {getattr(f, "name", getattr(f, "__name__", "")) for f in WorkerSettings.functions}
     assert COMP_NOTICE_JOB in names and comp_notices.JOB_NAME == COMP_NOTICE_JOB

@@ -28,7 +28,7 @@ from uuid import UUID
 import pytest
 from apps.api.billing.credit_packs import PACK_CATALOGUE
 from apps.api.billing.display import exact_inr
-from apps.api.billing.list_rates import record_card
+from apps.api.billing.list_rates import cancel_card, card_with_rates, record_card
 from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
@@ -93,7 +93,7 @@ async def _tenant(
 async def _record_a_card(*, rise: str = "0.50") -> None:
     admin = await _make_admin()
     actor = UUID(admin.rsplit(":", 1)[1])
-    from apps.api.billing.list_rates import card_list_rate, card_with_rates
+    from apps.api.billing.list_rates import card_list_rate
 
     card = card_with_rates(
         {
@@ -295,6 +295,32 @@ async def test_one_client_is_sent_the_scheduled_cards_own_rates(
     assert _starts_on(CARD_AT) in body
 
 
+async def test_a_withdrawn_card_is_announced_to_nobody(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A card withdrawn while its notices were still queued (or being retried) was mailed as
+    "your rates are changing" beside the price the client already pays."""
+    at = datetime.now(UTC) + timedelta(days=40)
+    operator = UUID((await _make_admin()).rsplit(":", 1)[1])
+    async with untenanted_session() as session:
+        await record_card(
+            session,
+            card=card_with_rates(_catalogue_cells("0.50")),
+            effective_from=at,
+            self_serve_inr_per_min=Decimal("5.00"),
+            recorded_by=operator,
+            note="scheduled",
+        )
+    tenant_id = await _tenant("self_serve")
+    async with untenanted_session() as session:
+        assert await cancel_card(
+            session, effective_from=at, cancelled_by=operator, reason="typed wrong"
+        )
+    recorder = _Recorder()
+    monkeypatch.setattr(rate_card_notice, "get_transport", lambda _purpose=None: recorder)
+    payload = {"tenant_id": str(tenant_id), "effective_from": at.isoformat()}
+    assert await notify_rate_card_change({}, payload) == "price_unchanged"
+    assert recorder.sent == []
+
+
 async def test_a_managed_client_is_not_told_even_if_a_promise_reaches_this_job(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -321,6 +347,7 @@ async def test_a_client_with_no_address_is_alerted_and_not_retried(
     """NOT a retry: the row will be just as empty in five minutes, and burning the ladder to
     discover that hides the real problem — a client whose prices are changing has nobody to
     tell."""
+    await _record_a_card()
     tenant_id = await _tenant("self_serve", billing_email=None)
     alerted: list[str] = []
     monkeypatch.setattr(rate_card_notice, "alert", lambda channel, key: alerted.append(key))
@@ -332,6 +359,7 @@ async def test_a_client_with_no_address_is_alerted_and_not_retried(
 async def test_a_transport_that_refuses_asks_arq_to_retry(monkeypatch: pytest.MonkeyPatch) -> None:
     """`arq.Retry` and not a plain raise: anything else is terminal on the first attempt and
     `max_tries` decorative."""
+    await _record_a_card()
     tenant_id = await _tenant("self_serve")
     monkeypatch.setattr(
         rate_card_notice, "get_transport", lambda _purpose=None: _Recorder(delivered=False)
