@@ -209,13 +209,13 @@ export const LIFECYCLE_COPY: Record<LifecycleStatus, LifecycleCopy> = {
   active: {
     action: "Reactivate",
     consequence:
-      "Outgoing calls start again: campaigns, lead calls and callbacks.",
+      "Outgoing calls start again: campaigns, lead calls and callbacks. The client is emailed.",
     needsReason: false,
   },
   suspended: {
     action: "Suspend",
     consequence:
-      "Stops outgoing calls and campaigns. Incoming calls are still answered. Undo here.",
+      "Stops outgoing calls and campaigns. Incoming calls are still answered. The client is emailed. Undo here.",
     needsReason: true,
   },
 };

@@ -87,7 +87,11 @@ from apps.api.engine import reachable_among
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads as kb_uploads
 from apps.api.tenancy.signup import clean_business_name
-from apps.workers.account_closure import NOTICE_JOB, enqueue_notice_address_changed
+from apps.workers.account_closure import (
+    NOTICE_JOB,
+    enqueue_notice_address_changed,
+    enqueue_suspension_notice,
+)
 
 log = get_logger(__name__)
 
@@ -3475,7 +3479,7 @@ class LifecycleIn(BaseModel):
     #: operator may set — and the generated console client cannot offer a third — instead
     #: of a 409 that reads as "not from this state" and invites a retry from another one.
     status: Literal["active", "suspended"]
-    # Goes into the audit row verbatim. Required for the two stopping states.
+    # Goes into the audit row verbatim, and for a suspension into the email the client gets.
     reason: str | None = Field(default=None, min_length=3, max_length=500)
 
     @model_validator(mode="after")
@@ -3506,7 +3510,9 @@ class LifecycleOut(BaseModel):
         "refuses `account_suspended`, so the campaign tick, the 'call this lead' button "
         "and the lead-callback webhook all stop, and the campaign launch gate names the "
         "same rule. Inbound answering is deliberately unaffected — the caller initiated "
-        "it, and dropping it punishes them rather than the account. Idempotent: setting "
+        "it, and dropping it punishes them rather than the account. The client's owners and "
+        "billing address are emailed: a suspension with the `reason` as typed and how to "
+        "reply, and its lifting. Idempotent: setting "
         "the state an account is already in returns 200 and writes no audit row. **This "
         "route can no longer CLOSE an account**: `POST /v1/admin/tenants/{tenant_id}/"
         "closure` is the one way, because closing owes the client a notice, an erasure "
@@ -3566,6 +3572,14 @@ async def set_tenant_status(
     async with tenant_session(tenant_id) as scoped:
         if not await service.tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
+        # Locked, so it is still what the move was made from: an account set active for the
+        # first time was never suspended, and must not be told that it was.
+        before = (
+            await scoped.execute(
+                text("SELECT status FROM organizations WHERE id = :tid FOR UPDATE"),
+                {"tid": tenant_id},
+            )
+        ).scalar_one()
         changed = await transition_status(
             scoped,
             table="organizations",
@@ -3574,6 +3588,13 @@ async def set_tenant_status(
             to_status=payload.status,
             from_statuses=_LIFECYCLE_FROM[payload.status],
         )
+        if changed and "suspended" in (payload.status, before):
+            await enqueue_suspension_notice(
+                scoped,
+                tenant_id=tenant_id,
+                suspended=payload.status == "suspended",
+                reason=payload.reason,
+            )
         if changed:
             await write_audit(
                 scoped,
@@ -3584,10 +3605,8 @@ async def set_tenant_status(
                 object_id=str(tenant_id),
                 ip=client_request_ip(request),
                 # The reason verbatim — it is why somebody stopped a business's calls, and
-                # the whole value of the row. No prior status: `from_statuses` is a SET and
-                # the CAS does not report which member it matched, so any "from" here would
-                # be a second read's guess rather than the transition's own fact.
-                summary={"status": payload.status, "reason": payload.reason},
+                # the whole value of the row.
+                summary={"status": payload.status, "from": before, "reason": payload.reason},
             )
     return LifecycleOut(tenant_id=tenant_id, status=payload.status, changed=changed)
 

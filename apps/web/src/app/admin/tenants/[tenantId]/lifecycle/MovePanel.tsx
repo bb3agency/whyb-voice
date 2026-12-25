@@ -17,7 +17,7 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
 /** What a move did, said under the button. */
 const MOVED: Record<LifecycleStatus, string> = {
-  suspended: "Suspended. Outgoing calls stop from the next call.",
+  suspended: "Suspended. Outgoing calls stop from the next call, and the client is emailed.",
   active: "Active. Outgoing calls may start from the next call.",
 };
 
@@ -128,7 +128,7 @@ export function MovePanel({
               className={`${FIELD} block`}
             />
             <span className={FIELD_HINT}>
-              Required. Others will ask why it was stopped.
+              Required. The client&apos;s email quotes it, so write it for them.
             </span>
           </div>
         )}

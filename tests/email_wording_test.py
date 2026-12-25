@@ -117,6 +117,8 @@ EMAILS: Final[dict[str, tuple[Email, str | None]]] = {
     "closed": (_closure("closed", erase_on="6 Dec 2026", reason="Moved away"), None),
     "closed, nothing erased": (_closure("closed"), None),
     "restored": (_closure("restored"), "/c/acme"),
+    "suspended": (_closure("suspended", reason="Three complaints in a week"), "/c/acme"),
+    "suspension lifted": (_closure("suspension_lifted"), "/c/acme"),
     "address changed": (_closure("notice_address_changed"), None),
     "maintenance advance": (_maintenance("advance"), notices.STATUS_PAGE_URL),
     "maintenance amended": (_maintenance("amended"), notices.STATUS_PAGE_URL),
