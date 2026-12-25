@@ -45,6 +45,7 @@ from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.reliability.service import enqueue_outbox_once
+from apps.api.team_alerts.departed import account_alert_address
 from apps.api.tenancy.members import account_is_open
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, billing_reason, product_email
@@ -203,14 +204,15 @@ async def notify_credit_lapsing(ctx: dict[str, Any], payload: dict[str, Any]) ->
             return "nothing_to_lapse"
         row = (
             await session.execute(
-                text("SELECT billing_email, slug, name FROM organizations WHERE id = :tid"),
+                text("SELECT slug, name FROM organizations WHERE id = :tid"),
                 {"tid": tenant_id},
             )
         ).first()
+        address = await account_alert_address(session, tenant_id=tenant_id)
     if row is None:
         return "tenant_missing"
-    billing_email, slug, business = row
-    if not billing_email:
+    slug, business = row
+    if address is None:
         alert("WORKER_DELIVERY", "credit_lapse_notice_no_billing_email")
         log.warning("credit_lapse_notice_no_address", extra={"tenant_id": str(tenant_id)})
         return "no_billing_email"
@@ -221,7 +223,6 @@ async def notify_credit_lapsing(ctx: dict[str, Any], payload: dict[str, Any]) ->
         slug=str(slug),
     )
     transport = get_transport(EmailPurpose.BILLING)
-    address = str(billing_email)
     # Off the event loop: the SMTP transport is synchronous (`wallet_alerts`' reason).
     delivered = await asyncio.to_thread(
         lambda: transport.send(

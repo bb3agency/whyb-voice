@@ -144,9 +144,11 @@ async def departed_billing_address(session: AsyncSession, *, tenant_id: UUID) ->
     return address if departed else None
 
 
-async def caller_alert_address(session: AsyncSession, *, tenant_id: UUID) -> str | None:
-    """Where the account's own alerts about callers go: its billing address, or its first
-    owner's while that address belongs to somebody taken off the account."""
+async def account_alert_address(session: AsyncSession, *, tenant_id: UUID) -> str | None:
+    """Where an email for one reader of the account goes: its billing address, or its first owner's
+    while that address belongs to somebody taken off the account. Callers' details must not reach
+    them, and a warning that credit is running out or top-ups have ended would reach nobody who
+    can act on it. The address printed on an invoice is `organizations.billing_email` itself."""
     address, departed = await _billing_address(session, tenant_id)
     if not departed:
         return address or None
@@ -156,7 +158,7 @@ async def caller_alert_address(session: AsyncSession, *, tenant_id: UUID) -> str
 
 __all__ = [
     "CALLER_ALERT_PERMISSIONS",
-    "caller_alert_address",
+    "account_alert_address",
     "departed_billing_address",
     "stop_alerts_to_address",
     "stop_alerts_to_person",

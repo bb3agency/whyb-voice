@@ -50,6 +50,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.team_alerts.departed import account_alert_address
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, account_reason, billing_reason, product_email
@@ -211,7 +212,7 @@ async def settle_waiting_refunds(ctx: dict[str, Any]) -> dict[str, int]:
     return {"waiting": waiting, "failed": failed, "unreached": unreached}
 
 
-#: The notices about automatic top-ups, which go to the billing address alone.
+#: The notices about automatic top-ups, which go to one address (`account_alert_address`).
 _TOP_UP_KINDS: Final = frozenset(
     {
         "recharge_started",
@@ -355,14 +356,15 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     async with tenant_session(tenant_id) as session:
         row = (
             await session.execute(
-                text("SELECT billing_email, slug, name FROM organizations WHERE id = :tid"),
+                text("SELECT slug, name FROM organizations WHERE id = :tid"),
                 {"tid": tenant_id},
             )
         ).first()
+        address = await account_alert_address(session, tenant_id=tenant_id)
     if row is None:
         return "tenant_missing"
-    billing_email, slug, business = row
-    if not billing_email:
+    slug, business = row
+    if address is None:
         alert("WORKER_DELIVERY", "payment_notice_no_billing_email", tenant_id=str(tenant_id))
         return "no_billing_email"
     message = compose(
@@ -375,7 +377,7 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     transport = get_transport(EmailPurpose.BILLING)
     delivered = await asyncio.to_thread(
         lambda: transport.send(
-            to=str(billing_email),
+            to=address,
             subject=message.subject,
             body=message.text,
             html=message.html,

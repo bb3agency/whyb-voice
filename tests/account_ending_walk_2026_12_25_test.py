@@ -126,6 +126,13 @@ async def test_an_owner_closes_changes_their_mind_and_closes_again(
     kept = [mail for mail in told if mail["subject"] == "Calls to your number have stopped"]
     assert kept and all("ask us to reopen your account" in mail["body"] for mail in kept)
     assert not any("add credit" in mail["body"] for mail in told)
+    [closed, *_] = [mail for mail in told if "account is closed" in mail["subject"]]
+    day = await _run(
+        tenant_id,
+        "SELECT to_char(erase_after AT TIME ZONE 'Asia/Kolkata', 'FMDD Mon YYYY') "
+        "FROM organizations",
+    )
+    assert f"erased on {day.scalar_one()} unless" in closed["body"]
 
     # What was typed to the assistant goes with the closing, though the owner is still signed in.
     assert await _count(tenant_id) == 2
@@ -181,6 +188,10 @@ async def test_an_owner_closes_changes_their_mind_and_closes_again(
 
     # For good this time, with no wait: the sweep files it and the erasure runs.
     await _close(token, tenant_id, grace_days=0)
+    [closed, *_] = await _read_mail(tenant_id, mailbox)
+    assert "erased today" in closed["body"] and "cannot be undone" in closed["body"]
+    assert "unless the account is reopened" not in closed["body"]
+    assert "will email you the date" not in closed["body"]
     await account_closure.sweep_due_erasures({})
     [filed] = await _outbox("execute_tenant_erasure", tenant_id)
     assert (await execute_tenant_erasure({}, filed)).startswith("tenant erased")
@@ -201,6 +212,14 @@ async def test_a_reopened_account_whose_wallet_is_still_empty_is_told_to_add_cre
     tenant_id, agent_id = await _tenant()
     await _rented(tenant_id, agent_id)
     await _overdrawn(tenant_id, days=8)
+    await _run(
+        tenant_id,
+        "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status) "
+        "VALUES (:id, :tid, :aid, 'Diwali', 'service', 'running')",
+        id=uuid7(),
+        tid=tenant_id,
+        aid=agent_id,
+    )
     await _close(token, tenant_id)
     await hold_jobs.settle_tenant(tenant_id)
     await _read_mail(tenant_id, mailbox)
@@ -211,6 +230,9 @@ async def test_a_reopened_account_whose_wallet_is_still_empty_is_told_to_add_cre
     told = await _read_mail(tenant_id, mailbox)
     about_the_number = [mail for mail in told if "number" in mail["subject"]]
     assert about_the_number and all("add credit" in mail["body"] for mail in about_the_number)
+    # The campaign that was running rings people again by itself, so the email says so.
+    [again, *_] = [mail for mail in told if "open again" in mail["subject"]]
+    assert "One campaign was running" in again["body"]
     # Nothing was given up in the meantime, so nothing says so.
     assert not any("cannot be brought back" in mail["body"] for mail in told)
 
@@ -256,7 +278,7 @@ async def test_an_owner_who_was_removed_hears_no_more_about_the_accounts_calls(
     await _bill_to(t, theirs)
     await _removed_before_this_rule(t, founder)
     async with tenant_session(t.tenant_id) as session:
-        staying = await departed.caller_alert_address(session, tenant_id=t.tenant_id)
+        staying = await departed.account_alert_address(session, tenant_id=t.tenant_id)
         await session.execute(
             text("UPDATE agents SET status = 'live' WHERE id = :a"), {"a": t.agent_id}
         )
@@ -280,3 +302,29 @@ async def test_an_owner_who_was_removed_hears_no_more_about_the_accounts_calls(
     assert sent == [staying]
     assert maintenance.account_recipients is account_closure.account_recipients
     assert not hasattr(healer, "_owner_emails")
+
+
+async def test_warnings_that_calls_will_stop_reach_an_owner_who_is_still_there(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The owner who set the account up is removed; the billing address is still theirs. The
+    credit running out, and top-ups ending because they left, are for whoever stayed."""
+    from apps.workers import razorpay_jobs, wallet_alerts
+
+    t = await _lead_tenant()
+    founder, _ = await _colleague(t.tenant_id, role="owner")
+    theirs = await _email_of(founder)
+    await _bill_to(t, theirs)
+    await _removed_before_this_rule(t, founder)
+    async with tenant_session(t.tenant_id) as session:
+        staying = await departed.account_alert_address(session, tenant_id=t.tenant_id)
+        await session.execute(text("UPDATE organizations SET plan_tier = 'self_serve'"))
+
+    box = Mailbox()
+    monkeypatch.setattr(wallet_alerts, "get_transport", lambda _purpose=None: box)
+    monkeypatch.setattr(razorpay_jobs, "get_transport", lambda _purpose=None: box)
+    low = {"tenant_id": str(t.tenant_id), "level": "empty", "balance_inr": "0.00"}
+    assert await wallet_alerts.notify_low_balance({"job_try": 1}, low) == "sent"
+    ended = {"tenant_id": str(t.tenant_id), "kind": "mandate_ended", "reason": "They left."}
+    assert await razorpay_jobs.send_payment_notice({"job_try": 1}, ended) == "sent"
+    assert [mail["to"] for mail in box.sent] == [staying, staying] != [theirs, theirs]

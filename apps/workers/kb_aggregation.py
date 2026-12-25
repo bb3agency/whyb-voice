@@ -85,7 +85,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb.insights import insights_for_agent, render_digest
 from apps.api.kb.patterns import CallContentLeakError
 from apps.api.quality.sampling import ist_week_start
-from apps.api.team_alerts.departed import caller_alert_address
+from apps.api.team_alerts.departed import account_alert_address
 from apps.workers.email_render import Email, account_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
@@ -168,7 +168,7 @@ _LIVE_AGENTS_SQL = (
 )
 
 #: What the digest names: the agent, the business and its web address. Where it goes is
-#: `departed.caller_alert_address`, as every alert about what callers said.
+#: `departed.account_alert_address`, as every alert about what callers said.
 _AGENT_SQL = (
     "SELECT a.name, o.name, o.slug FROM agents a "
     "JOIN organizations o ON o.id = a.tenant_id "
@@ -342,7 +342,7 @@ async def _digest_one(target: _Target, *, since: datetime, until: datetime) -> s
             if agent is None:
                 return "skipped"
             agent_name, business, slug = agent
-            to = await caller_alert_address(session, tenant_id=target.tenant_id)
+            to = await account_alert_address(session, tenant_id=target.tenant_id)
             if to is None:
                 return "skipped"
 

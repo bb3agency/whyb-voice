@@ -47,6 +47,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import ist_day, ist_moment, month_words
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.team_alerts.departed import account_alert_address
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, billing_reason, product_email
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
@@ -180,10 +181,11 @@ async def settle_tenant(tenant_id: UUID, *, amount_inr: Decimal, now: datetime) 
         )
         row = (
             await session.execute(
-                text("SELECT billing_email, slug, name FROM organizations WHERE id = :tid"),
+                text("SELECT slug, name FROM organizations WHERE id = :tid"),
                 {"tid": tenant_id},
             )
         ).first()
+        address = await account_alert_address(session, tenant_id=tenant_id)
         charges = [
             charge
             for charge in await list_charges(session, tenant_id=tenant_id)
@@ -192,8 +194,7 @@ async def settle_tenant(tenant_id: UUID, *, amount_inr: Decimal, now: datetime) 
         ]
     if row is None:
         return "nothing"
-    address = str(row[0]) if row[0] else None
-    slug, business = str(row[1]), str(row[2])
+    slug, business = str(row[0]), str(row[1])
     due = [(charge, notice) for charge in charges if (notice := notice_due(charge, now=now))]
     if not due:
         return "exempt" if exempt else "issued" if issued else "nothing"

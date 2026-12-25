@@ -57,6 +57,7 @@ from apps.api.core.owner_text import ist_moment
 from apps.api.core.queue import job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session
+from apps.api.team_alerts.departed import account_alert_address
 from apps.api.tenancy.members import account_is_open
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, account_reason, product_email
@@ -222,7 +223,7 @@ def compose_ending(
 async def _recipient(session: AsyncSession, tenant_id: UUID) -> Recipient | None:
     row = (
         await session.execute(
-            text("SELECT billing_email, slug, name FROM organizations WHERE id = :tid"),
+            text("SELECT slug, name FROM organizations WHERE id = :tid"),
             {"tid": tenant_id},
         )
     ).first()
@@ -230,9 +231,9 @@ async def _recipient(session: AsyncSession, tenant_id: UUID) -> Recipient | None
         return None
     tier = await plan_tier_of(session, tenant_id)
     return Recipient(
-        billing_email=str(row[0]) if row[0] else None,
-        business=str(row[2]),
-        slug=str(row[1]),
+        billing_email=await account_alert_address(session, tenant_id=tenant_id),
+        business=str(row[1]),
+        slug=str(row[0]),
         prepaid=tier in PREPAID_TIERS,
         restricted=not await has_paid(session, tenant_id=tenant_id),
     )
