@@ -40,11 +40,13 @@ still renders and still says nothing.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 from uuid import UUID
 
 from arq import Retry
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import jittered_delay_s
 
 from apps.api.copilot import attachments, session_run, transcript
@@ -54,6 +56,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.db.transition import _identifier
+from apps.api.tenancy.members import account_is_open
 
 log = get_logger(__name__)
 
@@ -87,6 +90,14 @@ def _sweep_sql(realm: transcript.Realm) -> str:
     table = _identifier(realm.table, "table")
     owner = _identifier(realm.owner, "owner column")
     return f"DELETE FROM {table} WHERE {owner} <> ALL(:live)"
+
+
+async def _live_on(session: AsyncSession, tenant_id: UUID, live: Collection[UUID]) -> list[UUID]:
+    """Whose conversation with this account is still going: nobody's once the account is closed.
+    A person's session outlives a closure (they may belong to another business), but nobody can
+    open a closed account's assistant, and the DPA and the privacy policy promise that what was
+    typed and attached to it goes when the account closes, not a grace period later."""
+    return list(live) if await account_is_open(session, tenant_id) else []
 
 
 async def sweep_ended_conversations(ctx: dict[str, Any]) -> str:
@@ -129,18 +140,16 @@ async def sweep_ended_conversations(ctx: dict[str, Any]) -> str:
         # does not answer must not roll back the conversation's own deletion.
         try:
             async with tenant_session(tenant_id) as session:
-                files += await attachments.sweep_ended(
-                    session, attachments.CLIENT, live=list(live_clients)
-                )
+                live = await _live_on(session, tenant_id, live_clients)
+                files += await attachments.sweep_ended(session, attachments.CLIENT, live=live)
         except Exception as failure:
             log.warning(
                 "copilot_upload_sweep_tenant_failed", extra={"error": type(failure).__name__}
             )
         try:
             async with tenant_session(tenant_id) as session:
-                result = await session.execute(
-                    text(_sweep_sql(transcript.CLIENT)), {"live": list(live_clients)}
-                )
+                live = await _live_on(session, tenant_id, live_clients)
+                result = await session.execute(text(_sweep_sql(transcript.CLIENT)), {"live": live})
                 swept += int(rowcount_of(result) or 0)
         except Exception as failure:
             # A count and an exception TYPE. One tenant's failure is a line an operator can
