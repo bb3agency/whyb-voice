@@ -514,6 +514,33 @@ async def test_a_trial_ended_as_converted_is_told_like_any_account_made_paid(
     assert "/billing?tab=credits" in client_mail["body"]
 
 
+async def test_an_account_we_invoice_is_not_asked_for_credit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ "Converted" is for a client that pays us outside the wallet: one on a plan has no use for
+    credit, and its calls are not stopped by having none."""
+    await _admin("superadmin", email=f"boss-{uuid.uuid4().hex[:6]}@example.com")
+    tenant_id = await _tenant("managed")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET billing_email = 'owner@example.com' WHERE id = :t"),
+            {"t": tenant_id},
+        )
+    mailbox = _Mailbox()
+    monkeypatch.setattr(comp_notices, "get_transport", lambda _purpose=None: mailbox)
+    payload = {"tenant_id": str(tenant_id), "kind": "converted", "reason": "on a plan"}
+    assert await comp_notices.notify_comp({}, payload) == "sent"
+    client_mail = next(m for m in mailbox.sent if m["to"] == "owner@example.com")
+    assert "is now on a paid account" in client_mail["body"]
+    assert "Add some to start" not in client_mail["body"]
+    async with untenanted_session() as session:
+        line = await session.scalar(
+            text("SELECT message FROM platform_announcements WHERE target_tenant_id = :t"),
+            {"t": tenant_id},
+        )
+    assert "paid account" in str(line) and "Add credit" not in str(line)
+
+
 async def test_a_gift_trial_ended_on_a_paid_account_tells_nobody() -> None:
     superadmin = await _admin("superadmin")
     tenant_id = await _tenant()

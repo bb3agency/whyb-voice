@@ -8,6 +8,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.db.session import tenant_session
+from apps.workers import account_closure
 from sqlalchemy import text
 from tests.account_ending_walk_2026_12_25_test import Mailbox, _close, _read_mail, mailbox
 from tests.departed_alerts_test import _bill_to, _email_of, _removed_before_this_rule
@@ -35,7 +36,19 @@ async def _is(tenant_id: UUID, status: str) -> None:
         await session.execute(text("UPDATE organizations SET status = :s"), {"s": status})
 
 
-async def test_a_suspension_and_its_lifting_are_each_emailed_once(mailbox: Mailbox) -> None:
+async def _nothing_else(*_args: object, **_kwargs: object) -> list[tuple[str, str]]:
+    return []
+
+
+async def _has_credit(*_args: object, **_kwargs: object) -> bool:
+    return False
+
+
+async def test_a_suspension_and_its_lifting_are_each_emailed_once(
+    mailbox: Mailbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(account_closure, "account_dial_blockers", _nothing_else)
+    monkeypatch.setattr(account_closure, "credits_exhausted", _has_credit)
     token, tenant_id = await _admin(), await _tenant()
     await _is(tenant_id, "active")
     owner, _ = await _colleague(tenant_id, role="owner")
@@ -58,6 +71,25 @@ async def test_a_suspension_and_its_lifting_are_each_emailed_once(mailbox: Mailb
     actions = await _audit_actions(tenant_id)
     assert actions.count("tenant.notice_suspended") == 1
     assert actions.count("tenant.notice_suspension_lifted") == 1
+
+
+async def test_the_two_emails_say_only_what_is_so_for_this_account(mailbox: Mailbox) -> None:
+    """No credit and no identity check on file: nobody's call is answered while it is suspended,
+    and lifting the suspension starts no outgoing call."""
+    token, tenant_id = await _admin(), await _tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET status = 'active', plan_tier = 'prepaid'")
+        )
+    await _move(token, tenant_id, "suspended", WHY)
+    (told, *_) = await _read_mail(tenant_id, mailbox)
+    assert "still answer incoming calls" not in told["body"]
+    assert "not answered until you add credit" in " ".join(told["body"].split())
+
+    await _move(token, tenant_id, "active")
+    (told, *_) = await _read_mail(tenant_id, mailbox)
+    assert "can call out again" not in told["subject"]
+    assert "Outgoing calls are still stopped, for another reason" in " ".join(told["body"].split())
 
 
 async def test_an_account_going_live_for_the_first_time_was_never_suspended(
