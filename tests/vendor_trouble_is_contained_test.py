@@ -8,7 +8,10 @@ import threading
 import time
 from typing import Any
 
+import httpx
 import pytest
+from apps.api.core.errors import ProblemError
+from apps.api.engine import vendor_http
 from apps.api.integrations import egress_guard
 from apps.workers import storage
 
@@ -62,3 +65,23 @@ async def test_a_name_server_that_never_answers_stops_no_sign_in(
     finally:
         release.set()
         await asyncio.gather(*asked, return_exceptions=True)
+
+
+async def test_an_answer_that_never_ends_is_no_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Dripping(httpx.AsyncByteStream):
+        async def __aiter__(self) -> Any:
+            while True:
+                yield b" "
+                await asyncio.sleep(0.01)
+
+    monkeypatch.setattr(vendor_http, "WHOLE_ANSWER_EXTRA_S", 0.2)
+    async with httpx.AsyncClient(
+        base_url="https://vendor.example",
+        timeout=0.1,
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, stream=Dripping())),
+    ) as client:
+        asked = vendor_http.vendor_request(client, "GET", "/x", engine="pipecat", route="/x")
+        with pytest.raises(ProblemError) as raised:
+            await asyncio.wait_for(asked, timeout=5)
+    assert raised.value.code == vendor_http.ENGINE_UNREACHABLE_CODE
+    assert not vendor_http.request_never_sent(raised.value), "it may have been done"
