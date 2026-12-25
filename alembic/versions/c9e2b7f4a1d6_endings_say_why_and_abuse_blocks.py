@@ -1,7 +1,7 @@
 """why a reopened or departed pause happened, and who may not open a new account
 
 Revision ID: c9e2b7f4a1d6
-Revises: a6e3d9b1c258
+Revises: b7d4e9a2c613
 Create Date: 2026-12-26 09:30:00.000000
 
 * `campaigns.auto_pause_reason` also takes `account_reopened`: a campaign that was running
@@ -31,7 +31,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c9e2b7f4a1d6"
-down_revision: str | None = "a6e3d9b1c258"
+down_revision: str | None = "b7d4e9a2c613"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
