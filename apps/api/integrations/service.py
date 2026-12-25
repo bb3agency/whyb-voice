@@ -1024,6 +1024,32 @@ def expand_events(
     ]
 
 
+#: Places one business's events may go to at once. Every event is sent to each of them, so
+#: without a number one form filled in would be as many requests as a client cared to register,
+#: to an address of their choosing and ahead of every other client's.
+MAX_LIVE_ENDPOINTS: Final = 50
+
+
+async def assert_room_for_endpoint(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """Refuse one more than `MAX_LIVE_ENDPOINTS`. Holds the count until the caller commits."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:lock, 0))"),
+        {"lock": f"outbound-webhooks:{tenant_id}"},
+    )
+    live = (
+        await session.execute(
+            text("SELECT count(*) FROM outbound_webhooks WHERE tenant_id = :tid AND active"),
+            {"tid": tenant_id},
+        )
+    ).scalar_one()
+    if live >= MAX_LIVE_ENDPOINTS:
+        raise ProblemError.business_rule(
+            "endpoint_limit",
+            f"Your updates can go to at most {MAX_LIVE_ENDPOINTS} places at once.",
+            remediation="Remove one you no longer use, then add this one.",
+        )
+
+
 async def create_webhook_endpoint(
     session: AsyncSession,
     *,
@@ -1054,6 +1080,7 @@ async def create_webhook_endpoint(
     )
     assert_recording_ready_opt_in(events=stored, include_recording_url=include_recording_url)
     destination = await assert_public_http_url(url)
+    await assert_room_for_endpoint(session, tenant_id=tenant_id)
     endpoint_id = uuid7()
     secret = secrets.token_urlsafe(32)
     await session.execute(
@@ -2275,6 +2302,7 @@ __all__ = [
     "INBOUND_REFUSAL_ALERTS",
     "LEGACY_HEADER_PREFIX",
     "MAX_ATTEMPTS",
+    "MAX_LIVE_ENDPOINTS",
     "ONCE_PER_CALL_EVENTS",
     "RAW_TRANSCRIPT_INCLUDED_ACTION",
     "RECORDING_LINK_EVENTS",
@@ -2289,6 +2317,7 @@ __all__ = [
     "WEBHOOK_ONLY_EVENTS",
     "DeliveryResult",
     "apply_mapping",
+    "assert_room_for_endpoint",
     "body_subject",
     "build_envelope",
     "call_completed_payload",
