@@ -126,6 +126,7 @@ from apps.api.campaigns.scheduling import (
     release_unstarted_slot,
 )
 from apps.api.campaigns.service import (
+    ON_THE_LIST_SQL,
     campaign_dialable_now,
     campaign_hours_open,
     dispatch_blockers,
@@ -1621,7 +1622,7 @@ async def _settle_finished_campaign(
 # stamped a second time from the clock — two stamps for one event is two answers to
 # "when did it finish".
 _CAMPAIGN_COMPLETED_SQL = text(
-    "SELECT c.name, c.updated_at, count(cc.id) AS total, "
+    f"SELECT c.name, c.updated_at, count(cc.id) FILTER (WHERE {ON_THE_LIST_SQL}) AS total, "
     "  count(cc.id) FILTER (WHERE cc.status = 'connected') AS reached "
     "FROM campaigns c LEFT JOIN campaign_contacts cc ON cc.campaign_id = c.id "
     "WHERE c.id = :cid GROUP BY c.id, c.name, c.updated_at"

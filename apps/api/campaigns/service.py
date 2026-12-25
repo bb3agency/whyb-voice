@@ -43,7 +43,7 @@ INVALID_STATUS_TRANSITION, naming what was found), or no visible campaign has th
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from functools import wraps
@@ -297,6 +297,11 @@ NO_PROVENANCE_REASON = (
     "Record where this list's consent came from and when it was collected. A list we "
     "cannot trace to a consent cannot be dialled."
 )
+#: The same, for a campaign that has already called people: it cannot be recorded there now.
+STARTED_NO_PROVENANCE_REASON = (
+    "There is no record of where this list's consent came from, and it cannot be added once a "
+    "campaign has started. Make a copy of this campaign, add the people to it and record it there."
+)
 PURCHASED_LIST_REASON = (
     "This list is recorded as purchased. WHYB Voice does not dial bought or rented "
     "contact lists, because there is no record of the customers having agreed to be called."
@@ -321,6 +326,8 @@ class _CampaignFacts:
     the same question two different ways."""
 
     status: str
+    #: It has started at least once, so where its list came from can no longer be recorded.
+    launched: bool
     classification: str
     number_id: UUID | None
     #: The carrier the number is held on and the legs it was bought for: a campaign that
@@ -361,7 +368,7 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
                 # the tenant's own decision, and never a launch blocker.
                 "  a.status AS agent_status, a.ai_disclosure_line, "
                 "  a.direction AS agent_direction, a.deleted_at AS agent_deleted_at, "
-                "  c.consent_source, c.consent_collected_at "
+                "  c.consent_source, c.consent_collected_at, c.launched_at IS NOT NULL "
                 "FROM campaigns c "
                 "LEFT JOIN phone_numbers n ON n.id = c.number_id "
                 "JOIN agents a ON a.id = c.agent_id "
@@ -380,6 +387,7 @@ async def _campaign_facts(session: AsyncSession, campaign_id: UUID) -> _Campaign
     stood_in = row[2] is not None and await number_stayed_behind(session, row[2])
     return _CampaignFacts(
         status=str(row[0]),
+        launched=bool(row[12]),
         classification=str(row[1]),
         number_id=row[2],
         agent_id=row[3],
@@ -409,26 +417,35 @@ def _consent_blockers(facts: _CampaignFacts) -> list[LaunchBlocker]:
     inactive under D-692.
     """
     blockers: list[LaunchBlocker] = []
+    # What `declare_consent_provenance` accepts: past it, the way on is a copy.
+    recordable = consent_recordable(facts.status, launched=facts.launched)
 
     # SEC-COMP §3, fourth bullet: consent provenance for the list. NULL is "nobody has
     # said", which is what every campaign predating the columns honestly reports —
     # refused by name rather than defaulted into a consent nobody gave.
     if facts.consent_source is None:
-        blockers.append(LaunchBlocker("consent_provenance_missing", NO_PROVENANCE_REASON))
+        blockers.append(
+            LaunchBlocker(
+                "consent_provenance_missing",
+                NO_PROVENANCE_REASON if recordable else STARTED_NO_PROVENANCE_REASON,
+            )
+        )
     elif facts.consent_source in REFUSED_CONSENT_SOURCES:
         blockers.append(LaunchBlocker("consent_source_refused", PURCHASED_LIST_REASON))
     else:
         # Only once the source is present and permitted: telling a client their consent
         # is too old when they have not recorded one at all is the wrong next action, and
         # a purchased list is refused outright however recent it is.
-        stale = _consent_age_blocker(facts.consent_collected_at)
+        stale = _consent_age_blocker(facts.consent_collected_at, recordable=recordable)
         if stale is not None:
             blockers.append(stale)
 
     return blockers
 
 
-def _consent_age_blocker(collected_at: datetime | None) -> LaunchBlocker | None:
+def _consent_age_blocker(
+    collected_at: datetime | None, *, recordable: bool = True
+) -> LaunchBlocker | None:
     """Is this list's consent too old to dial on? SEC-COMP §3's fourth bullet, aged.
 
     **THE MECHANISM IS OURS; THE NUMBER IS NOT.** `campaigns.consent_collected_at` has
@@ -450,6 +467,9 @@ def _consent_age_blocker(collected_at: datetime | None) -> LaunchBlocker | None:
     inseparable — you cannot have one without the other — so by the time this runs a
     present source means a present date. A row that predates the columns has neither and
     is already refused by `consent_provenance_missing`, which is the accurate reason.
+
+    `recordable` false is a campaign that has started: its date cannot be changed any more
+    (`declare_consent_provenance`), so the sentence names the way that works, a copy.
     """
     max_age = get_settings().campaign_consent_max_age_days
     if max_age <= 0 or collected_at is None:
@@ -462,8 +482,13 @@ def _consent_age_blocker(collected_at: datetime | None) -> LaunchBlocker | None:
         # The AGE, never the date: a launch preview is a client-facing surface and the
         # actionable half is "re-collect it", not a timestamp they already have on file.
         f"The consent recorded for this list is more than {max_age} days old. WHYB Voice "
-        "does not dial a list on a permission that has aged out. Re-confirm the contacts' "
-        "consent and record the new date before launching.",
+        "does not dial a list on a permission that has aged out. "
+        + (
+            "Re-confirm the contacts' consent and record the new date before launching."
+            if recordable
+            else "Re-confirm the contacts' consent, make a copy of this campaign, add them to "
+            "it and record the new date there."
+        ),
     )
 
 
@@ -653,6 +678,26 @@ async def effective_concurrency(session: AsyncSession, *, tenant_id: UUID, slide
     ).scalar()
     lines = (await read_call_lines(session, tenant_id=tenant_id)).lines
     return min(slider, tenant_line_ceiling(configured, outbound_line_pool()), lines)
+
+
+#: A row of `campaign_contacts cc` counted as a person on the campaign's list, wherever a total
+#: is given (the list of campaigns, the campaign's page, `campaign.completed`): not somebody the
+#: owner switched off or left out before a first try, whom the campaign never calls.
+ON_THE_LIST_SQL: Final = "(cc.included OR cc.status <> 'pending' OR cc.attempts > 0)"
+
+
+async def people_to_call(session: AsyncSession, *, campaign_id: UUID) -> int:
+    """Who this campaign would still ring: waiting, and not switched off or left out."""
+    count = (
+        await session.execute(
+            text(
+                "SELECT count(*) FROM campaign_contacts WHERE campaign_id = :cid "
+                "AND status = 'pending' AND included"
+            ),
+            {"cid": campaign_id},
+        )
+    ).scalar_one()
+    return int(count)
 
 
 #: Why a paused campaign is paused, as one word, over `campaigns c` (D-773). The automatic
@@ -1189,6 +1234,12 @@ PRE_LAUNCH = ("draft", "scheduled")
 STARTABLE = ("draft", "scheduled", "cancelled", "completed")
 
 
+def consent_recordable(status: str, *, launched: bool) -> bool:
+    """May where the list came from still be recorded: only before the first call. One stopped
+    before its first start has called nobody either, and Start can still be pressed on it."""
+    return status in PRE_LAUNCH or (status == "cancelled" and not launched)
+
+
 async def add_contacts(
     session: AsyncSession,
     *,
@@ -1378,7 +1429,9 @@ async def declare_consent_provenance(
         text(
             "UPDATE campaigns SET consent_source = :source, consent_collected_at = :collected, "
             "updated_at = now() WHERE id = :cid AND tenant_id = :tid "
-            "AND status IN ('draft', 'scheduled')"
+            # `consent_recordable`.
+            "AND (status IN ('draft', 'scheduled') "
+            "  OR (status = 'cancelled' AND launched_at IS NULL))"
         ),
         {"source": source, "collected": collected_at, "cid": campaign_id, "tid": tenant_id},
     )
@@ -1889,26 +1942,18 @@ async def launch_campaign(
         session, campaign_ids=[campaign_id], change="started"
     )
 
-    dialable = (
-        await session.execute(
-            text(
-                "SELECT count(*) FROM campaign_contacts WHERE campaign_id = :cid "
-                "AND status = 'pending' AND included"
-            ),
-            {"cid": campaign_id},
-        )
-    ).scalar()
+    dialable = await people_to_call(session, campaign_id=campaign_id)
     log.info(
         "campaign_launched",
         extra={
             "campaign_id": str(campaign_id),
-            "dialable": int(dialable or 0),
+            "dialable": dialable,
             "dnc_scrubbed": rowcount_of(scrubbed),
         },
     )
     return {
         "status": "running",
-        "dialable": int(dialable or 0),
+        "dialable": dialable,
         "dnc_scrubbed": rowcount_of(scrubbed),
     }
 
@@ -2231,7 +2276,7 @@ async def list_campaigns(
         await session.execute(
             text(
                 "SELECT c.id, c.name, c.classification, c.status, c.launched_at, c.created_at, "
-                "  count(cc.id) AS contacts, "
+                f"  count(cc.id) FILTER (WHERE {ON_THE_LIST_SQL}) AS contacts, "
                 "  count(cc.id) FILTER (WHERE cc.status = 'connected') AS connected, "
                 "  CASE WHEN c.status IN ('draft', 'scheduled') THEN CASE "
                 "    WHEN c.consent_source IS NULL THEN 'consent_provenance_missing' "
@@ -2375,8 +2420,8 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
                 "SELECT CASE WHEN status = 'pending' AND NOT included THEN 'switched_off' "
                 "  ELSE status END AS bucket, count(*), count(*) FILTER (WHERE attempts > 0), "
                 "  min(next_attempt_at) FILTER (WHERE attempts > 0) "
-                "FROM campaign_contacts WHERE campaign_id = :cid "
-                "  AND (included OR status <> 'pending' OR attempts > 0) GROUP BY bucket"
+                f"FROM campaign_contacts cc WHERE cc.campaign_id = :cid AND {ON_THE_LIST_SQL} "
+                "GROUP BY bucket"
             ),
             {"cid": campaign_id},
         )
@@ -2546,6 +2591,16 @@ async def business_hours_view(session: AsyncSession) -> dict[str, Any]:
     }
 
 
+def calling_window_words(progress: Mapping[str, Any]) -> str:
+    """When a campaign calls, from its progress: its own hours and days, each else the
+    business's. "10:00 to 18:00 IST, mon tue wed"."""
+    business = progress["business_hours"]
+    hours = progress["calling_hours"] or business
+    days = progress["calling_days"] or business["days"]
+    window = f"{hours['start']} to {hours['end']} IST"
+    return window if len(days) == 7 else f"{window}, {' '.join(days)}"
+
+
 async def _people_and_holidays(session: AsyncSession, campaign_id: UUID) -> dict[str, Any]:
     """What the "Before it dials" receipt and the When section read beside the counts: who
     is still to be called, who the owner switched off or left out, and the business's
@@ -2580,9 +2635,11 @@ __all__ = [
     "DEFAULT_RETRY_POLICY",
     "DIALABLE_CAMPAIGN_CLASSIFICATIONS",
     "NO_PROVENANCE_REASON",
+    "ON_THE_LIST_SQL",
     "PAUSE_REASON_SQL",
     "PURCHASED_LIST_REASON",
     "RETRY_GAP_MENU",
+    "STARTED_NO_PROVENANCE_REASON",
     "START_NOT_READY_REASON",
     "START_NOT_READY_RULE",
     "TRANSACTIONAL_CAMPAIGN_REASON",
@@ -2591,12 +2648,14 @@ __all__ = [
     "add_contacts",
     "archived_count",
     "assert_agent_still_assignable",
+    "calling_window_words",
     "campaign_dialable_now",
     "campaign_hours_open",
     "campaign_progress",
     "campaign_status_counts",
     "campaign_window_open",
     "campaigns_stopped_by_their_number",
+    "consent_recordable",
     "create_campaign",
     "declare_consent_provenance",
     "dispatch_blockers",
@@ -2611,6 +2670,7 @@ __all__ = [
     "not_calling_reasons",
     "number_dial_refusal",
     "pause_campaigns_for_maintenance",
+    "people_to_call",
     "put_live_for_start",
     "record_dlt_registration",
     "register_dlt_template",
