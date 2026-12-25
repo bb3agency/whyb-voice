@@ -32,8 +32,10 @@ from pipecat.frames.frames import (
     ErrorFrame,
     Frame,
     InputAudioRawFrame,
+    InterimTranscriptionFrame,
     InterruptionFrame,
     LLMTextFrame,
+    ProposedUserStartedSpeakingFrame,
     ProposedUserStoppedSpeakingFrame,
     TranscriptionFrame,
     TTSAudioRawFrame,
@@ -62,7 +64,7 @@ from voice_worker.gemini_turns import Asking, GeminiTurns, Plan, why_it_failed
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
 from voice_worker.letters import ReplyLanguage, language_of
 from voice_worker.lines import stand_in_voice
-from voice_worker.mayna import Mayna, TakesOver
+from voice_worker.mayna import INTERRUPTS_FOR_S, Mayna, TakesOver
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
 from voice_worker.tls import shared_tls as _tls
 from voice_worker.voice_links import GnaniLink, KoyalLink, SarvamLink
@@ -197,6 +199,26 @@ class Hearing(_OwnSocket, SarvamRealtimeSTTService):  # type: ignore[misc]
         self._turn = bytearray()
         self._ended = b""
         self._outage_bytes = _OUTAGE_AUDIO_BYTES
+        #: When the first words came of what is being said; 0 before any have.
+        self._words_at = 0.0
+
+    async def push_frame(
+        self, frame: Frame, direction: FrameDirection = FrameDirection.DOWNSTREAM
+    ) -> None:
+        """What a caller said before the socket opened is heard all at once, so its end is told on
+        the heels of its first words. Those interrupt, and an interruption empties every stage's
+        queue of what may be interrupted: without the end, the caller is thought to be speaking
+        still and is not answered until they speak again."""
+        if isinstance(frame, ProposedUserStartedSpeakingFrame):
+            self._words_at = 0.0
+        elif isinstance(frame, InterimTranscriptionFrame):
+            self._words_at = self._words_at or time.monotonic()
+        elif (
+            isinstance(frame, (ProposedUserStoppedSpeakingFrame, TranscriptionFrame))
+            and time.monotonic() - self._words_at < INTERRUPTS_FOR_S
+        ):
+            frame.interruptible = False
+        await super().push_frame(frame, direction)
 
     async def _handle_speech_start(self, message: dict[str, Any]) -> None:
         del self._turn[:-_BEFORE_SPEECH_BYTES]
