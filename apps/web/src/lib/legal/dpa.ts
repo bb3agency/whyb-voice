@@ -488,8 +488,9 @@ export const DPA: LegalDocument = {
         {
           kind: "para",
           text:
-            "On termination, and for {{DATA_RETURN_WINDOW_DAYS}} days afterwards, you may " +
-            "export your data through the product. After that we erase it on your written " +
+            "On termination, and for {{DATA_RETURN_WINDOW_DAYS}} days afterwards, we will " +
+            "send you a copy of your data when you write to {{SUPPORT_EMAIL}}. After that we " +
+            "erase it on your written " +
             "instruction, and on our own initiative if you give none. The end-of-engagement " +
             "erasure has its own certificate, which enumerates what it does not erase " +
             "rather than leaving it to inference.",

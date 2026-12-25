@@ -613,8 +613,17 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:545c0d15d645ec3abf497f0f98bb9ac06b1765c94cfc7c35718771bbdd2e71f5",
       },
+      // Clause 14.3: a closed account's copy of its data is sent on request, not exported by the
+      // client, because nobody can sign in to a closed account. MATERIAL: how somebody gets
+      // their data back is what they agreed to.
+      {
+        revision: "25",
+        material: true,
+        contentHash:
+          "sha256:f3f6203f8206801345ba2bc3d0f70e0767d0edb480da2846f298cf4bb87bb1c3",
+      },
     ],
-    effectiveDate: "2026-12-19",
+    effectiveDate: "2026-12-26",
   },
   "acceptable-use": {
     title: "Acceptable Use",
@@ -876,8 +885,17 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:28108d588d95eae1c4782576dde265ce724ecfc1fd88e868ebe2108170fc4254",
       },
+      // Clause 8: a closed account's copy of its data is sent on request, not exported by the
+      // client, because nobody can sign in to a closed account. MATERIAL: how somebody gets
+      // their data back is what they agreed to.
+      {
+        revision: "22",
+        material: true,
+        contentHash:
+          "sha256:b5a640449881cfe92620348849096764df6fff86dfad55095ff508c0c0850f4f",
+      },
     ],
-    effectiveDate: "2026-12-18",
+    effectiveDate: "2026-12-26",
   },
   subprocessors: {
     title: "Sub-processors",

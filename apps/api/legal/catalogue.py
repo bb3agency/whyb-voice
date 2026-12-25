@@ -736,8 +736,15 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no "
                 "word changes.",
             ),
+            Revision(
+                "25",
+                True,
+                "Clause 14.3: for thirty days after the account closes we send the client a copy "
+                "of their data when they write to us. It said they could export it themselves, "
+                "and nobody can sign in to a closed account.",
+            ),
         ),
-        effective_date="2026-12-19",
+        effective_date="2026-12-26",
     ),
     LegalDocumentSpec(
         slug="acceptable-use",
@@ -1030,8 +1037,15 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no "
                 "word changes.",
             ),
+            Revision(
+                "22",
+                True,
+                "Clause 8: for thirty days after the account closes we send the client a copy "
+                "of their data when they write to us. It said they could export it themselves, "
+                "and nobody can sign in to a closed account.",
+            ),
         ),
-        effective_date="2026-12-18",
+        effective_date="2026-12-26",
     ),
     LegalDocumentSpec(
         slug="subprocessors",
