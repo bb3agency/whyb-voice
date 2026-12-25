@@ -1091,7 +1091,13 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
         ).all()
 
     failures: list[str] = []
+    # One clock for every arm below: a re-drive can read a document for minutes and a link can
+    # hold its whole deadline, and past `job_timeout` arq kills the sweep wherever it is. What
+    # is not started keeps its place for the next tick.
+    budget = WalkBudget()
     for tenant_id, source_id in stalled:
+        if budget.spent():
+            break
         # Through the JOB, not by calling the body: one path into ingestion, so a retry
         # cannot take a shortcut the first attempt did not.
         try:
@@ -1108,6 +1114,7 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
             )
         except Exception as exc:
             _sweep_item_failed(failures, "redrive", source_id, exc)
+            await _to_the_back(tenant_id, source_id)
             continue
         redriven += 1
 
@@ -1116,6 +1123,8 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
     # `ingest_kb_source`.
     published = 0
     for tenant_id, source_id in await _unpublished_typed_sources(now, closed):
+        if budget.spent():
+            break
         try:
             await publish_kb_source(ctx, {"tenant_id": str(tenant_id), "source_id": str(source_id)})
         except Exception as exc:
@@ -1128,13 +1137,15 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
     # file within a few ticks with nobody uploading anything.
     reparsed = 0
     for tenant_id, upload_id in await _stale_parses(closed):
+        if budget.spent():
+            break
         try:
             if await reparse_kb_upload(tenant_id=tenant_id, upload_id=upload_id) == "new_version":
                 reparsed += 1
         except Exception as exc:
             _sweep_item_failed(failures, "reparse", upload_id, exc)
 
-    caught_up = await _catch_up_agents(failures, closed)
+    caught_up = await _catch_up_agents(failures, closed, budget)
 
     names = await _due_link_sources(due)
 
@@ -1149,6 +1160,8 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
         name = names.get((UUID(str(row[1])), UUID(str(row[2]))))
         if name is None:
             skipped.setdefault(UUID(str(row[1])), []).append(UUID(str(row[0])))
+            continue
+        if budget.spent():
             continue
         checked += 1
         try:
@@ -1197,7 +1210,23 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
     )
 
 
-async def _catch_up_agents(failures: list[str], closed: frozenset[UUID]) -> int:
+async def _to_the_back(tenant_id: UUID, source_id: UUID) -> None:
+    """Put a re-drive that raised behind the other stalled uploads. The raise rolled its own
+    marks back, so without this it stays the oldest row and `MAX_RETRIES_PER_TICK` of them
+    would be the whole batch on every tick."""
+    try:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE kb_uploads SET updated_at = now() WHERE source_id = :sid"),
+                {"sid": source_id},
+            )
+    except Exception as exc:
+        log.warning("kb_redrive_not_moved", extra={"error": type(exc).__name__})
+
+
+async def _catch_up_agents(
+    failures: list[str], closed: frozenset[UUID], budget: WalkBudget | None = None
+) -> int:
     """Bring every agent of every tenant holding knowledge up to that knowledge (D-689).
 
     The sweep's arm of `kb/service.catch_up_agent`: an agent created or restored after its
@@ -1209,13 +1238,18 @@ async def _catch_up_agents(failures: list[str], closed: frozenset[UUID]) -> int:
     changed = 0
     visited = 0
     async for tenant_id in resumed_walk(
-        "kb_catch_up", await _open_tenants_holding_knowledge(closed), WalkBudget()
+        "kb_catch_up", await _open_tenants_holding_knowledge(closed), budget or WalkBudget()
     ):
         # Checked before the tenant is handled, so the next tick starts with it.
         if visited >= MAX_CATCH_UP_AGENTS_PER_TICK:
             break
-        async with tenant_session(tenant_id) as session:
-            agents = await kb_service.knowledge_agents(session, tenant_id=tenant_id)
+        try:
+            async with tenant_session(tenant_id) as session:
+                agents = await kb_service.knowledge_agents(session, tenant_id=tenant_id)
+        except Exception as exc:
+            # Named at the end with the rest; raised here, every later tick would stop here too.
+            _sweep_item_failed(failures, "catch_up", tenant_id, exc)
+            continue
         for agent_id in agents:
             visited += 1
             try:

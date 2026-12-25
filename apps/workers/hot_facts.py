@@ -54,6 +54,7 @@ async def recompute_hot_facts(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     async with tenant_session(tenant_id) as session:
         agent_ids = [UUID(str(r[0])) for r in (await session.execute(text(_AGENTS))).all()]
     counts = {"unchanged": 0, "changed": 0, "republished": 0, "not_applicable": 0, "refused": 0}
+    crashed = 0
     for agent_id in agent_ids:
         try:
             async with tenant_session(tenant_id) as session:
@@ -75,7 +76,19 @@ async def recompute_hot_facts(ctx: dict[str, Any], payload: dict[str, Any]) -> s
                 agent_id=str(agent_id),
                 reason=exc.code,
             )
-    log.info("hot_facts_recomputed", extra={"tenant_id": str(tenant_id), **counts})
+        except Exception as exc:
+            # The agents after this one still get their facts; the job raises at the end, so
+            # the failure alarms.
+            crashed += 1
+            log.warning(
+                "hot_facts_crashed",
+                extra={"agent_id": str(agent_id), "error": type(exc).__name__},
+            )
+    log.info(
+        "hot_facts_recomputed", extra={"tenant_id": str(tenant_id), "crashed": crashed, **counts}
+    )
+    if crashed:
+        raise RuntimeError(f"{crashed} agent(s) could not take their facts known by heart")
     return json.dumps(counts)
 
 

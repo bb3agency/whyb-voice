@@ -1005,19 +1005,38 @@ async def _wake_changed(tally: Counter[str]) -> None:
         result = await session.execute(_WAKE_SETTINGS, _parked_params())
         woken += int(getattr(result, "rowcount", 0) or 0)
     cursor = WalkCursor(WAKE_WALK)
+    failed: Exception | None = None
     for tenant_id in await rotating_page(WAKE_WALK, _wake_tenants, limit=WAKE_BATCH):
-        async with tenant_session(tenant_id) as session:
-            params = {**_parked_params(), "t": tenant_id}
-            result = await session.execute(_WAKE_CHANGED, params)
-            woken += int(getattr(result, "rowcount", 0) or 0)
-            if (await session.execute(_WAITS_ON_ALLOWANCE, params)).first() is not None:
-                quota = await read_ai_quota(session, tenant_id=tenant_id)
-                if not (quota.at_ceiling or quota.platform_paused):
-                    result = await session.execute(_WAKE_ALLOWANCE, params)
-                    woken += int(getattr(result, "rowcount", 0) or 0)
+        try:
+            woken += await _wake_tenant(tenant_id)
+        except Exception as exc:
+            # Kept for the end: raised here, the cursor would stay before this client and every
+            # tick would stop at it, so no incident of a client after it would be woken.
+            failed = exc
+            log.warning(
+                "healer_wake_failed",
+                extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+            )
         await cursor.reached(tenant_id)
     if woken:
         tally["woken"] += woken
+    if failed is not None:
+        raise failed
+
+
+async def _wake_tenant(tenant_id: UUID) -> int:
+    """One client's half of `_wake_changed`: how many of its parked incidents are due now."""
+    woken = 0
+    async with tenant_session(tenant_id) as session:
+        params = {**_parked_params(), "t": tenant_id}
+        result = await session.execute(_WAKE_CHANGED, params)
+        woken += int(getattr(result, "rowcount", 0) or 0)
+        if (await session.execute(_WAITS_ON_ALLOWANCE, params)).first() is not None:
+            quota = await read_ai_quota(session, tenant_id=tenant_id)
+            if not (quota.at_ceiling or quota.platform_paused):
+                result = await session.execute(_WAKE_ALLOWANCE, params)
+                woken += int(getattr(result, "rowcount", 0) or 0)
+    return woken
 
 
 #: The ledger steps that move an incident on. A look that only found it waiting is not one.
@@ -1708,11 +1727,20 @@ async def _engine_outage(incident: Incident) -> None:
     if incident.state in ("open", "mitigated") and incident.last_outcome != "restoring":
         held = failed = 0
         for tenant_id in await _platform_tenants():
-            async with tenant_session(tenant_id) as session:
-                if not await account_is_open(session, tenant_id):
-                    # Its numbers are already off its agents, and nobody there is to be told.
-                    continue
-                agents = await protection.live_answering_agents(session, engine=engine)
+            try:
+                async with tenant_session(tenant_id) as session:
+                    if not await account_is_open(session, tenant_id):
+                        # Its numbers are already off its agents, and nobody there is to be told.
+                        continue
+                    agents = await protection.live_answering_agents(session, engine=engine)
+            except Exception as exc:
+                # Every client after this one is still to be protected.
+                failed += 1
+                log.warning(
+                    "healer_outage_account_unread",
+                    extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+                )
+                continue
             for agent_id in agents:
                 try:
                     async with tenant_session(tenant_id) as session:
@@ -1765,6 +1793,21 @@ async def _engine_outage(incident: Incident) -> None:
     await _advance(incident, state="resolved", next_in_s=None, outcome="verified")
 
 
+async def _lines_held_by(incident: Incident, tenant_id: UUID) -> tuple[bool, list[UUID]]:
+    """The agents of one client this outage still holds, and whether giving them back may
+    publish: a closed account's publishes are refused, which would hold the incident open."""
+    async with tenant_session(tenant_id) as session:
+        publish = await account_is_open(session, tenant_id)
+        rows = await session.execute(
+            text(
+                "SELECT agent_id FROM heal_client_incidents WHERE incident_id = :iid "
+                "AND state = 'open' AND agent_id IS NOT NULL"
+            ),
+            {"iid": incident.id},
+        )
+        return publish, [UUID(str(row[0])) for row in rows.all()]
+
+
 async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UUID | None) -> int:
     """Give back every line this outage held, and only those: its own client rows. Returns
     how many could not be given back.
@@ -1775,21 +1818,16 @@ async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UU
     picks up exactly the lines still held."""
     restored = failed = 0
     for tenant_id in await _platform_tenants():
-        async with tenant_session(tenant_id) as session:
-            # A closed account's publishes are refused, which would hold the incident open.
-            publish = await account_is_open(session, tenant_id)
-            agents = [
-                UUID(str(r[0]))
-                for r in (
-                    await session.execute(
-                        text(
-                            "SELECT agent_id FROM heal_client_incidents WHERE incident_id = :iid "
-                            "AND state = 'open' AND agent_id IS NOT NULL"
-                        ),
-                        {"iid": incident.id},
-                    )
-                ).all()
-            ]
+        try:
+            publish, agents = await _lines_held_by(incident, tenant_id)
+        except Exception as exc:
+            # Counted, so the incident stays open and the next attempt reads this account again.
+            failed += 1
+            log.warning(
+                "healer_outage_account_unread",
+                extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
+            )
+            continue
         for agent_id in agents:
             try:
                 await _give_back(tenant_id, incident.id, agent_id, publish=publish)
