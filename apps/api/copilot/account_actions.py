@@ -68,6 +68,7 @@ from apps.api.copilot.actions import (
     account_code,
     action_schema,
     agent_name,
+    on_card,
     parse_args,
 )
 from apps.api.copilot.actions import (
@@ -1670,7 +1671,8 @@ async def _plan_held(session: AsyncSession, actor: ToolActor, args: Mapping[str,
     rows = (
         await session.execute(
             text(
-                "SELECT h.id, a.name FROM lead_call_holds h JOIN leads l ON l.id = h.lead_id "
+                "SELECT h.id, a.name, l.name, l.phone_e164 FROM lead_call_holds h "
+                "JOIN leads l ON l.id = h.lead_id "
                 "LEFT JOIN agents a ON a.id = h.agent_id "
                 "WHERE (h.id = :hid OR h.lead_id = :hid) AND h.status = 'held' "
                 "AND l.deleted_at IS NULL ORDER BY h.id = :hid DESC LIMIT 2"
@@ -1708,7 +1710,7 @@ async def _plan_held(session: AsyncSession, actor: ToolActor, args: Mapping[str,
             if call
             else "This lead leaves the waiting list and is not called; the lead is kept."
         ),
-        current="waiting",
+        current=f"{on_card(rows[0][2], str(rows[0][3]))}, waiting",
         proposed="to be called" if call else "not called",
         cost="Calls are billed per minute at your plan's rate." if call else None,
         reversal="A call cannot be taken back once it has started ringing."

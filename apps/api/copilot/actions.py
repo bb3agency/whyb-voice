@@ -171,6 +171,19 @@ async def agent_name(session: AsyncSession, agent_id: UUID) -> str:
     return strip_invisible(str(row[0]))
 
 
+#: The longest a lead's name is quoted on a card.
+_CARD_NAME_CHARS: Final = 60
+
+
+def on_card(name: str | None, phone: str) -> str:
+    """The person an action reaches, as its card names them: the name on file and the last two
+    digits, which tell two leads of one name apart. For `Plan.current` and `Plan.proposed`
+    only: a summary is also kept in the activity log and sent back to the model."""
+    known = strip_invisible((name or "").strip())[:_CARD_NAME_CHARS]
+    ending = f"number ending {phone[-2:]}"
+    return f"{known} ({ending})" if known else f"the {ending}"
+
+
 @dataclass(frozen=True, slots=True)
 class OnScreen:
     """The Inbound line or campaign whose page the person has open. Sent by the browser, so

@@ -122,6 +122,7 @@ from apps.api.copilot.actions import (
     actor_realm,
     assistant_closed_to,
     may_act,
+    on_card,
     parse_args,
     staged_approver,
 )
@@ -439,7 +440,7 @@ async def _plan_dnc_add(session: AsyncSession, actor: ToolActor, args: Mapping[s
     the sentence a person approves agrees with the gate that will enforce it.
     """
     parsed = parse_args(_DncAddArgs, args)
-    phone, _name = await crm_service.lead_phone(session, parsed.lead_id)
+    phone, name = await crm_service.lead_phone(session, parsed.lead_id)
     check = await dnc.check_number(session, tenant_id=actor.tenant_id, raw=phone)
     current = "Already on your do-not-call list" if check.suppressed else "Not suppressed"
     return Plan(
@@ -451,7 +452,7 @@ async def _plan_dnc_add(session: AsyncSession, actor: ToolActor, args: Mapping[s
             "Nothing changes until you confirm."
         ),
         current=current,
-        proposed="On your do-not-call list",
+        proposed=f"{on_card(name, phone)} on your do-not-call list",
         cost=None,
         # HONEST IN THE NEGATIVE DIRECTION. A suppression is removable, but the dials it
         # pulls back are gone from the queue, and a person told simply "reversible" would
@@ -670,9 +671,9 @@ async def _plan_propose_knowledge(
     can see is a fact about the world, and it is `crm_service.get_lead`'s 404 by another
     name.
 
-    THE SUMMARY QUOTES THE DRAFTED TITLE AND NOT THE BODY. The title is a handful of words
-    the person is about to own; the body is up to 4,000 characters and belongs in the card
-    the browser renders from `proposed`, not in a sentence that is also logged.
+    The summary quotes the drafted title and not the body: it is also logged, and the body
+    is up to 4,000 characters. The card shows the body as `proposed`, so what is confirmed is
+    what was read.
     """
     parsed = parse_args(_ProposeKnowledgeArgs, args)
     refusal = kb_proposals.proposable_refusal(parsed.name, parsed.body)
@@ -692,6 +693,7 @@ async def _plan_propose_knowledge(
         topic_key = None
     origin: kb_proposals.ProposalOrigin = parsed.origin if topic_key is not None else "copilot"
     name = strip_invisible(parsed.name.strip())
+    body = strip_invisible(parsed.body.strip())
     live = _goes_live(actor)
     return Plan(
         object_id=str(parsed.agent_id),
@@ -710,7 +712,8 @@ async def _plan_propose_knowledge(
         # `None` is the honest answer to "what is it now" rather than a sentence invented
         # to fill the field.
         current=None,
-        proposed=name,
+        # The words themselves: confirmed, they are what callers are told, with no review.
+        proposed=body,
         cost=None,
         reversal=(
             "You can edit or remove it on What your agents know afterwards."
@@ -721,7 +724,7 @@ async def _plan_propose_knowledge(
         args={
             "agent_id": str(parsed.agent_id),
             "name": name,
-            "body": strip_invisible(parsed.body.strip()),
+            "body": body,
             "origin": origin,
             "topic_key": topic_key,
         },

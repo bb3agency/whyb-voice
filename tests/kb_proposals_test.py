@@ -197,7 +197,8 @@ async def test_proposing_writes_nothing_and_confirming_takes_the_forms_door() ->
     assert proposal.tool == TOOL
     assert proposal.object_type == "agent"
     assert proposal.object_id == str(agent)
-    assert proposal.proposed == "Saturday hours"
+    assert "“Saturday hours”" in proposal.summary
+    assert proposal.proposed == BODY, "the words callers will be told are what is confirmed"
     assert proposal.current is None
     assert "without review" in proposal.summary, "the plan must say it goes live (D-658)"
 

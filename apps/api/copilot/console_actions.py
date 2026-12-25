@@ -59,6 +59,7 @@ from whyb_shared.spoken_guard import textbook_problem
 
 from apps.api.agents import lifecycle
 from apps.api.agents.languages import BUILT_LANGUAGES, LANGUAGE_LABELS, OfferedLanguage
+from apps.api.agents.publishing import ApplyResult
 from apps.api.billing.plans import IST
 from apps.api.callbacks.service import MAX_NOTE as CALLBACK_NOTE_MAX
 from apps.api.campaigns import controls as campaign_controls
@@ -78,11 +79,13 @@ from apps.api.copilot.actions import (
     WriteRefusedError,
     action_schema,
     language_refusal_in,
+    on_card,
     parse_args,
 )
 from apps.api.copilot.actions import (
     principal_of as _principal_of,
 )
+from apps.api.copilot.agent_actions import HOLDER_REFUSED_WORDS
 from apps.api.copilot.campaign_actions import (
     BRIEF_SCHEMA,
     brief_line,
@@ -370,12 +373,14 @@ class _DncRemoveArgs(BaseModel):
     lead_id: UUID
 
 
-async def _dnc_entry_for(session: AsyncSession, actor: ToolActor, lead_id: UUID) -> UUID:
+async def _dnc_entry_for(
+    session: AsyncSession, actor: ToolActor, lead_id: UUID
+) -> tuple[UUID, str]:
     """The do-not-call entry suppressing this lead's number — found by the server from the
     lead, so the model is never told a number — or a refusal that says which kind it is."""
     from apps.api.compliance import dnc
 
-    phone, _name = await crm_service.lead_phone(session, lead_id)
+    phone, name = await crm_service.lead_phone(session, lead_id)
     row = (
         await session.execute(
             text(
@@ -397,14 +402,14 @@ async def _dnc_entry_for(session: AsyncSession, actor: ToolActor, lead_id: UUID)
             "regulator or the platform-wide list, and that cannot be undone here — tell the "
             "person so, and that support can look at a genuine mistake"
         )
-    return UUID(str(row[0]))
+    return UUID(str(row[0])), on_card(name, phone)
 
 
 async def _plan_dnc_remove(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Plan:
     parsed = parse_args(_DncRemoveArgs, args)
-    entry_id = await _dnc_entry_for(session, actor, parsed.lead_id)
+    entry_id, who = await _dnc_entry_for(session, actor, parsed.lead_id)
     return Plan(
         object_id=str(entry_id),
         title="Allow calls to this lead again",
@@ -413,7 +418,7 @@ async def _plan_dnc_remove(
             "Campaigns and call-backs may call it again afterwards."
         ),
         current="On your do-not-call list",
-        proposed="Callable",
+        proposed=f"{who} can be called",
         cost=None,
         reversal="You can add the number back to the do-not-call list at any time.",
         args={"lead_id": str(parsed.lead_id), "entry_id": str(entry_id)},
@@ -494,15 +499,19 @@ async def _plan_call_place(
         raise WriteRefusedError("name the person by lead_id or by phone, exactly one of them")
     agent_name, _status = await _agent_name_status(session, parsed.agent_id)
     if parsed.lead_id is not None:
-        phone, _name = await crm_service.lead_phone(session, parsed.lead_id)
-        who = "this lead"
+        phone, name = await crm_service.lead_phone(session, parsed.lead_id)
+        who, reached = "this lead", on_card(name, phone)
     else:
         assert parsed.phone is not None
         try:
             phone = normalised_phone(parsed.phone)
         except ProblemError as bad:
             raise WriteRefusedError(f"{bad.detail} Ask the person for the number again") from bad
-        who = (strip_invisible(parsed.name.strip()) if parsed.name else "") or "this number"
+        given = strip_invisible(parsed.name.strip()) if parsed.name else ""
+        who = given or "this number"
+        # The whole number, as it will be dialled: Pip read it out of the person's words, and
+        # a digit read wrong rings a stranger.
+        reached = f"{given} on {phone}" if given else phone
     from apps.api.agents.dial_through import dial_through
 
     # The assignment the call would go through (D-1019), as `lead_dial.place_lead_call` finds.
@@ -532,7 +541,7 @@ async def _plan_call_place(
         title=f"Call {who} now",
         summary=f"“{agent_name}” calls {who} now. Their phone rings as soon as you confirm.",
         current=None,
-        proposed="A call now",
+        proposed=f"A call to {reached} now" + (f", about “{note}”" if note else ""),
         cost=_BILLED_PER_MINUTE,
         reversal="A call cannot be taken back once it has started ringing.",
         args={
@@ -677,7 +686,7 @@ async def _plan_callback_book(
     parsed = parse_args(_CallbackBookArgs, args)
     when = _callback_time(parsed.at, field="at")
     agent_name, _status = await _agent_name_status(session, parsed.agent_id)
-    phone, _name = await crm_service.lead_phone(session, parsed.lead_id)
+    phone, name = await crm_service.lead_phone(session, parsed.lead_id)
     await _refuse_standing(session, actor, agent_id=parsed.agent_id, phone=phone)
     note = None if parsed.note is None else (strip_invisible(parsed.note.strip()) or None)
     # Booking moves the lead's waiting call-back rather than adding a second one
@@ -698,7 +707,8 @@ async def _plan_callback_book(
             f"allows it.{moves}"
         ),
         current=waiting,
-        proposed=_ist_words(when),
+        proposed=f"A call to {on_card(name, phone)}, {_ist_words(when)}"
+        + (f", about “{note}”" if note else ""),
         cost=_BILLED_PER_MINUTE,
         reversal="You can cancel or move it from the Call-backs screen until it is placed.",
         args={
@@ -910,7 +920,7 @@ async def _plan_callback_reschedule(
         object_id=str(parsed.callback_id),
         title="Move this call-back",
         summary=f"Move the call-back from {current} to {_ist_words(when)}.",
-        current=current,
+        current=f"{on_card(row['name'], str(row['phone_e164']))}, {current}",
         proposed=_ist_words(when),
         cost=_BILLED_PER_MINUTE,
         reversal="You can move or cancel it again until it is placed.",
@@ -1037,7 +1047,7 @@ async def _plan_callback_cancel(
         object_id=str(parsed.callback_id),
         title="Cancel this call-back",
         summary=f"Cancel the call-back due {when}. The caller will not be called.",
-        current=f"Due {when}",
+        current=f"{on_card(row['name'], str(row['phone_e164']))}, due {when}",
         proposed="Cancelled",
         cost=None,
         reversal="A cancelled call-back cannot be restored; book a new one instead.",
@@ -2418,6 +2428,22 @@ class _AgentApplySigned(_AgentIdArgs):
     expected_version: int
 
 
+async def _applied_words(session: AsyncSession, agent_id: UUID, result: ApplyResult) -> str:
+    """What applying did for callers: only a live agent whose every line and campaign took the
+    script is on it now."""
+    if not result.applied:
+        return "Nothing was waiting to go live."
+    if result.engine_synced:
+        return f"Script version {result.live_version} is live."
+    _name, status = await _agent_name_status(session, agent_id)
+    if status == "live":
+        return f"Script version {result.live_version} is put live. {HOLDER_REFUSED_WORDS}"
+    return (
+        f"Script version {result.live_version} is ready. No caller hears it until the agent "
+        "is put on the phone."
+    )
+
+
 async def _execute_agent_changes_apply(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
@@ -2425,7 +2451,6 @@ async def _execute_agent_changes_apply(
     version the card showed as its CAS."""
     from apps.api.agents.publishing import apply_to_live
 
-    del session
     parsed = parse_args(_AgentApplySigned, args)
     result = await apply_to_live(
         tenant_id=actor.tenant_id,
@@ -2434,11 +2459,7 @@ async def _execute_agent_changes_apply(
     )
     return Executed(
         applied=result.applied,
-        detail=(
-            f"Script version {result.live_version} is live."
-            if result.applied
-            else "Nothing was waiting to go live."
-        ),
+        detail=await _applied_words(session, parsed.agent_id, result),
         audit_summary={"live_version": result.live_version, "engine_synced": result.engine_synced},
     )
 
@@ -3028,7 +3049,7 @@ async def _plan_knowledge_link(
             + ", and the page is re-read when it changes."
         ),
         current=None,
-        proposed=name or parts.hostname,
+        proposed=f"{name}: {url}" if name else url,
         cost=None,
         reversal="You can remove it from the What your agents know screen.",
         args={"name": name, "url": url},
@@ -3207,7 +3228,7 @@ async def _plan_test_call(session: AsyncSession, actor: ToolActor, args: Mapping
 
     parsed = parse_args(_TestCallArgs, args)
     agent_name, _status = await _agent_name_status(session, parsed.agent_id)
-    phone, _name = await crm_service.lead_phone(session, parsed.lead_id)
+    phone, name = await crm_service.lead_phone(session, parsed.lead_id)
     if not trial_calling_ready():
         raise WriteRefusedError(f"no test call was proposed — {NOT_READY_REASON}")
     decision = await check_dispatch(
@@ -3230,7 +3251,7 @@ async def _plan_test_call(session: AsyncSession, actor: ToolActor, args: Mapping
             f"“{agent_name}” calls this lead now as a test call from WHYB Voice's trial number."
         ),
         current=None,
-        proposed="A test call now",
+        proposed=f"A test call to {on_card(name, phone)} now",
         cost="It uses your trial's free minutes.",
         reversal="A call cannot be taken back once it has started ringing.",
         args={

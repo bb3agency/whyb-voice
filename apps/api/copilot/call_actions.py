@@ -43,6 +43,7 @@ from apps.api.copilot.actions import (
     UndoRefusedError,
     WriteRefusedError,
     action_schema,
+    on_card,
     parse_args,
     principal_of,
 )
@@ -51,6 +52,7 @@ from apps.api.copilot.sanitize import strip_invisible
 from apps.api.core.errors import ProblemError
 from apps.api.crm import lead_dial, lead_message, swipe, translation
 from apps.api.crm import lens as crm_lens
+from apps.api.crm import service as crm_service
 from apps.api.crm.models import CallFollowUpState
 from apps.api.db.ownership import assert_visible
 from apps.api.whatsapp import templates
@@ -84,6 +86,15 @@ async def _plan_call_back(session: AsyncSession, actor: ToolActor, args: Mapping
             f"{check.reason}. Tell the person exactly this",
             plain=check.reason,
         )
+    person = (
+        await session.execute(
+            text(
+                "SELECT l.name, l.phone_e164 FROM calls c JOIN leads l ON l.id = c.lead_id "
+                "AND l.deleted_at IS NULL WHERE c.id = :id"
+            ),
+            {"id": parsed.call_id},
+        )
+    ).first()
     return Plan(
         object_id=str(parsed.call_id),
         title="Call back about this call",
@@ -92,7 +103,8 @@ async def _plan_call_back(session: AsyncSession, actor: ToolActor, args: Mapping
             "call so it carries on where it left off."
         ),
         current=None,
-        proposed=f"Call-back #{check.follow_up_number}",
+        proposed=f"Call-back #{check.follow_up_number}"
+        + ("" if person is None else f" to {on_card(person[0], str(person[1]))}"),
         cost=_BILLED,
         reversal="A call cannot be taken back once it has started ringing.",
         args={"call_id": str(parsed.call_id)},
@@ -363,6 +375,7 @@ async def _plan_whatsapp(session: AsyncSession, actor: ToolActor, args: Mapping[
             "pick one approved message by its template_id and give one value per blank, in "
             "order: " + _template_menu(options.templates)
         )
+    phone, lead_name = await crm_service.lead_phone(session, parsed.lead_id)
     values = [strip_invisible(v).strip() for v in parsed.values]
     blanks = len(set(templates.blanks(chosen.body)))
     if len(values) != blanks or any(not v for v in values):
@@ -378,7 +391,7 @@ async def _plan_whatsapp(session: AsyncSession, actor: ToolActor, args: Mapping[
         title="Send a WhatsApp message",
         summary=f"Send “{strip_invisible(chosen.name)}” to this lead: {strip_invisible(filled)}",
         current=None,
-        proposed="One WhatsApp message",
+        proposed=f"One WhatsApp message to {on_card(lead_name, phone)}",
         cost="WhatsApp may charge your connected WhatsApp account for the message.",
         reversal="A sent message cannot be taken back.",
         args={
