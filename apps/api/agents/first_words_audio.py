@@ -182,11 +182,12 @@ _AGENT_SQL: Final = "SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL
 #: The agent's works an audition speaks the opening of, in the order tried: its oldest open
 #: line, then its newest campaign. The agent's own greeting is the last resort.
 _AGENT_WORKS_SQL: Final = (
-    "SELECT 'line' AS kind, id FROM ("
+    "SELECT 'line' AS kind, id, NULL AS language FROM ("
     "SELECT id FROM inbound_lines WHERE agent_id = :aid AND archived_at IS NULL "
     "ORDER BY created_at, id LIMIT 3) lines "
-    "UNION ALL SELECT 'campaign' AS kind, id FROM ("
-    "SELECT id FROM campaigns WHERE agent_id = :aid AND archived_at IS NULL "
+    "UNION ALL SELECT 'campaign' AS kind, id, language FROM ("
+    "SELECT id, settings_overrides->>'language_primary' AS language FROM campaigns "
+    "WHERE agent_id = :aid AND archived_at IS NULL "
     "ORDER BY created_at DESC, id LIMIT 3) campaigns"
 )
 
@@ -256,6 +257,8 @@ async def _audition(tenant_id: UUID, agent_id: UUID, voice_id: str) -> _Words:
                 campaign_id=work.id if work.kind == "campaign" else None,
             )
             if words:
+                # A campaign may speak another language than its agent (D-994).
+                language = str(work.language or language)
                 break
         if not words:
             words = await held_greeting(scoped, tenant_id=tenant_id, agent=agent)
