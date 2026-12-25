@@ -477,13 +477,17 @@ lives at real addresses: `/c/{slug}/campaigns` (paged list, status filter, searc
 
 ## 6. Post-Call Pipeline (worker jobs, keyed by call_id, idempotent)
 
-fetch_recording → redact_transcript → extract(schema) → upsert_lead(+repeat-caller flag on
-phone match) → meter_usage(write unit rows + update spend_state) → notify(the hot-lead list,
+fetch_recording → redact_transcript → meter_usage(write unit rows + update spend_state) →
+extract(schema) → upsert_lead(+repeat-caller flag on phone match) → notify(the hot-lead list,
 D-841, D-967: a call whose business outcome moves the lead to hot, or that the agent's own rule
 picks ⇒ the owner (email, WhatsApp once opted in) and every confirmed team address, within
 2 min, once per person per channel per call) →
 resolve_campaign_contact → outbound_sync(call.completed via the outbox, D-23) →
 language_pass(its own job, D-931).
+The charge comes before the reading, because a reading that fails every time must not leave the
+call unbilled; a charge that fails is tried again and costs the client neither the lead nor the
+alert. A call whose last step never ran is found by the reconciliation sweeps
+(`pipeline.UNFINISHED_SQL`) and run again.
 The pipeline starts by copying the engine's recording into our storage, beside the
 lead stages; resolve_campaign_contact and everything after it wait for the copy
 (`engine/recording_source.py`, §3 step 5).
@@ -526,7 +530,8 @@ stored as `call_extractions.errors._model` so the call, lead and metering still 
 most `REREAD_MAX_ATTEMPTS` (3) times, 30 minutes apart, within 24 hours of the call, each
 attempt claimed by CAS on `call_extractions.reread_attempts`. It re-runs only the
 extraction, summary, outcomes, lead and hot alert (no recording copy, transcript write,
-metering or `call.completed`); a changed outcome sends the client's CRM `call.updated`. A
+metering or `call.completed`); a changed outcome, or a summary or details `call.completed`
+could not carry, sends the client's CRM `call.updated`. A
 reading whose re-reads are spent leaves `postcall_pipeline_stalled` and is named by
 `extraction_reread_exhausted` instead (D-857). A reading the provider gave
 nobody (`_model: KeyRefused`, our key refused, D-1150; `ServiceAway`, the provider failing whoever

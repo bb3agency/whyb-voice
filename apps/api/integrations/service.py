@@ -523,25 +523,32 @@ def call_completed_event_id(call_id: UUID | str) -> UUID:
 async def enqueue_call_update(
     session: AsyncSession, *, tenant_id: UUID, data: dict[str, Any]
 ) -> int:
-    """`call.updated` when the call's result is not the one last told, and nothing when it is, or
-    when the call was never told at all.
+    """`call.updated` when the call's result is not the one last told, or when that told neither
+    what was said nor what was captured and this does: a call first told while its reading had
+    failed. Nothing when neither is so, or when the call was never told at all.
 
     Judged against the last event itself, in the transaction that writes the next: a run that
     stored a new result and died before telling it finds the old one still told, and tells it."""
     last = (
         await session.execute(
             text(
-                "SELECT data ->> 'outcome', data ->> 'business_outcome' FROM integration_events "
+                "SELECT data ->> 'outcome', data ->> 'business_outcome', data ->> 'summary', "
+                "data -> CAST(:fields AS text) FROM integration_events "
                 "WHERE call_id = :cid AND event_type = ANY(:events) "
                 "ORDER BY txid DESC, created_at DESC LIMIT 1"
             ),
             {
                 "cid": UUID(str(data["call_id"])),
                 "events": [CALL_COMPLETED_EVENT, CALL_UPDATED_EVENT],
+                "fields": FIELDS_KEY,
             },
         )
     ).first()
-    if last is None or (last[0], last[1]) == (data["outcome"], data["business_outcome"]):
+    if last is None:
+        return 0
+    outcome, business_outcome, summary, fields = last
+    filled = (data["summary"] and not summary) or (data.get(FIELDS_KEY) and not fields)
+    if (outcome, business_outcome) == (data["outcome"], data["business_outcome"]) and not filled:
         return 0
     return await enqueue_event(session, tenant_id=tenant_id, event=CALL_UPDATED_EVENT, data=data)
 

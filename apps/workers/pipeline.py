@@ -1,8 +1,8 @@
 """Post-call pipeline (TRD §8, FLOWS §6). Idempotent, keyed by call.
 
     ingest_engine_event → (authenticated fetch is the TRUTH)
-      persist call → recording copy → transcript + redaction → extraction →
-      lead upsert → metering → hot-lead notification
+      persist call → recording copy → transcript + redaction → metering → extraction →
+      lead upsert → hot-lead notification
 
 Three properties this file exists to guarantee:
 
@@ -361,6 +361,18 @@ AFTER_CALL_ACTIONS_JOB = "run_after_call_actions"
 LANGUAGE_PASS_JOB = "translate_call_job"
 #: Follow-ups after a finished call (D-940); `workers/follow_ups.follow_up_call_ended`.
 FOLLOW_UP_CALL_ENDED_JOB = "follow_up_call_ended"
+#: The pipeline of the completed call `c` never got to its last transaction. That one writes
+#: the feed's `call.completed` for every such call (kept 30 days, well past
+#: `OUTSTANDING_PROBE_HORIZON`), whether or not the account has a system to tell. Our own
+#: forwarding check is nobody's call and writes none; an erasure takes the event away, and
+#: running that call again would write its caller back.
+UNFINISHED_SQL: Final = (
+    "(c.status = 'completed' AND c.forwarding_test_id IS NULL "
+    "AND c.erased_subject_ref IS NULL "
+    "AND NOT EXISTS (SELECT 1 FROM tenant_erasure_requests e WHERE e.tenant_id = c.tenant_id) "
+    "AND NOT EXISTS (SELECT 1 FROM integration_events f WHERE f.call_id = c.id "
+    "AND f.event_type = 'call.completed'))"
+)
 
 # --- stage spans --------------------------------------------------------------
 #
@@ -1608,6 +1620,62 @@ async def _left_unanswered(
     return frozenset(at[idx] for idx in raised.doubts if idx in at), pairs
 
 
+async def _knowledge_gaps_stage(
+    tenant_id: UUID, agent_id: UUID, call_id: UUID, transcript: Sequence[TranscriptTurn]
+) -> None:
+    """STEP 3c: the questions this agent could not answer. An inline stage like STEP 2b/3b, no
+    model call: it matches strings and takes what STEP 3 and 3a already read of this call
+    (`_left_unanswered`, D-1154), so a call whose reading came late is asked again
+    (`workers/extraction_reread`).
+
+    Over the REDACTED turns, the same redaction STEP 2 wrote to `transcript_turns.text_redacted`
+    and never `turn.text`, so the caller-facing quotes it stores can never carry raw PII (hard
+    rule 6). Exactly once per call: `record_call_gaps` replaces this call's occurrence rows and
+    recomputes the aggregate (`apps/api/insights/service.py`), and queues the job that names the
+    topics from the business's context (`workers/gap_topics.py`)."""
+    redacted_turns = [
+        gap_detection.RedactedTurn(speaker=turn.speaker, text=redact(turn.text).text)
+        for turn in transcript
+    ]
+    raised, unanswered = await _left_unanswered(tenant_id, call_id, transcript)
+    with span("pipeline.knowledge_gaps", call_id=str(call_id), agent_id=str(agent_id)) as stage:
+        gap_count = await gap_service.record_call_gaps(
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            call_id=call_id,
+            turns=redacted_turns,
+            raised=raised,
+            unanswered=unanswered,
+        )
+        set_span_attributes(stage, gap_count=gap_count)
+
+
+async def file_gaps_of_a_late_reading(
+    tenant_id: UUID, agent_id: UUID, call_id: UUID, transcript: Sequence[TranscriptTurn]
+) -> None:
+    """`_knowledge_gaps_stage` for a reading made after the pipeline ended, isolated as
+    `_owner_insights_stage` is: a defect in it costs neither the lead nor what is told of it.
+    The mistakes are left as they stand: they are read with the fillers the call was given,
+    which only the engine's own record holds."""
+    if not transcript:
+        return
+    try:
+        await _knowledge_gaps_stage(tenant_id, agent_id, call_id, transcript)
+    except DBAPIError:
+        raise
+    except Exception as exc:
+        _insights_failed(call_id, exc)
+
+
+def _insights_failed(call_id: UUID, exc: Exception) -> None:
+    log.exception("pipeline_insights_failed", extra={"call_id": str(call_id)})
+    alert(
+        "CORE_LOGIC",
+        "pipeline_insights_failed",
+        detail=f"{type(exc).__name__} on call {call_id}",
+    )
+
+
 async def _owner_insights_stage(
     tenant_id: UUID,
     agent_id: UUID,
@@ -1623,34 +1691,8 @@ async def _owner_insights_stage(
     class only (hard rule 6), and the run goes on.
     """
     try:
-        # STEP 3c — knowledge gaps: the questions this agent could not answer (D-Knowledge-Gaps).
-        # An inline stage like STEP 2b/3b — no model call — that matches strings and takes what
-        # STEP 3 and 3a already read of this call (`_left_unanswered`, D-1154), over the
-        # REDACTED turns, so the caller-facing quotes it stores can never carry raw PII (hard
-        # rule 6). It reads `redact(turn.text).text`, the same redaction STEP 2 wrote to
-        # `transcript_turns.text_redacted`, and never `turn.text`. Exactly-once per call:
-        # `record_call_gaps` replaces this call's occurrence rows and recomputes the aggregate,
-        # so a re-drive cannot double-count (`apps/api/insights/service.py`), and queues the
-        # job that names the topics from the business's context (`workers/gap_topics.py`).
-        # Guarded on a transcript existing — a call with none implies no gaps.
         if snapshot.transcript:
-            redacted_turns = [
-                gap_detection.RedactedTurn(speaker=turn.speaker, text=redact(turn.text).text)
-                for turn in snapshot.transcript
-            ]
-            raised, unanswered = await _left_unanswered(tenant_id, call_id, snapshot.transcript)
-            with span(
-                "pipeline.knowledge_gaps", call_id=str(call_id), agent_id=str(agent_id)
-            ) as stage:
-                gap_count = await gap_service.record_call_gaps(
-                    tenant_id=tenant_id,
-                    agent_id=agent_id,
-                    call_id=call_id,
-                    turns=redacted_turns,
-                    raised=raised,
-                    unanswered=unanswered,
-                )
-                set_span_attributes(stage, gap_count=gap_count)
+            await _knowledge_gaps_stage(tenant_id, agent_id, call_id, snapshot.transcript)
 
         # STEP 3c' — mistakes on real calls (D-949): the practice-test turn checks, read on this
         # call, so the same mistake is counted across calls and a fixed one is caught coming
@@ -1712,12 +1754,7 @@ async def _owner_insights_stage(
     except DBAPIError:
         raise
     except Exception as exc:
-        log.exception("pipeline_insights_failed", extra={"call_id": str(call_id)})
-        alert(
-            "CORE_LOGIC",
-            "pipeline_insights_failed",
-            detail=f"{type(exc).__name__} on call {call_id}",
-        )
+        _insights_failed(call_id, exc)
 
 
 async def _run_post_call_stages(
@@ -1873,6 +1910,25 @@ async def _run_post_call_stages(
         outcome = await _maybe_record_opt_out(tenant_id, call_id, snapshot, opt_out_signal)
         set_span_attributes(stage, outcome=outcome)
 
+    # STEP 2f — metering. Append-only, written once per (call, unit), and it needs only what is
+    # stored by now: the transcript, the hand-over, and whether the call is our own forwarding
+    # test. BEFORE the reading, because a reading that fails every time (a script that no longer
+    # loads, a defect in a check) would otherwise leave the call unbilled for good. A failure
+    # here is kept and raised at the end, so it costs the client neither the lead nor the alert.
+    unmetered: Exception | None = None
+    if _owes_usage(snapshot):
+        try:
+            with span("pipeline.meter", call_id=str(call_id)) as stage:
+                set_span_attributes(
+                    stage, usage_row_count=await _meter(tenant_id, call_id, snapshot)
+                )
+        except Exception as exc:
+            log.warning(
+                "pipeline_meter_failed",
+                extra={"call_id": str(call_id), "error": type(exc).__name__},
+            )
+            unmetered = exc
+
     # STEP 2e — an in-call WhatsApp opt-in the agent reported (D-784) is checked against
     # what the caller actually said. A string match on turns already in hand, like 2b; an
     # unconfirmed one is audited and alarmed, never silently kept.
@@ -1998,11 +2054,6 @@ async def _run_post_call_stages(
             business_move=business_outcome.lead_status if business_outcome else None,
         )
         set_span_attributes(stage, lead_id=str(lead_id) if lead_id else "none")
-
-    # STEP 5 — metering. Append-only, written once per (call, unit).
-    if _owes_usage(snapshot):
-        with span("pipeline.meter", call_id=str(call_id)) as stage:
-            set_span_attributes(stage, usage_row_count=await _meter(tenant_id, call_id, snapshot))
 
     # STEP 5c — owner insights: knowledge gaps and mistakes on real calls. AFTER the lead and
     # the meter, and isolated, so a defect in a string check (a bad pattern, a turn shape it
@@ -2178,6 +2229,9 @@ async def _run_post_call_stages(
         # `crm_notified_at` says whether `call.completed` went out, which is how it decides
         # to send `call.updated` when it fills in a summary that went out blank.
         await queue_language_pass(session, tenant_id=tenant_id, call_id=call_id, reading=reading)
+
+    if unmetered is not None:
+        raise unmetered
 
     lag = time.perf_counter() - started
     record_pipeline_lag(lag, stage="post_call")
@@ -6697,34 +6751,13 @@ def _expected_artifacts(
       early only on an empty transcript.
     - `usage` — `_meter` writes rows for every call whose snapshot carries a cost, and
       returns early only when rows already exist. Cost present with no usage row is a
-      pipeline that did not reach step 5.
+      pipeline that did not reach step 2f, or a meter that failed.
     - `extraction` — owed exactly when `needs_extraction` would be true, which the
       caller resolves with `EXTRACTION_OWED_SQL` because half of it lives in the
       database rather than in the snapshot.
     - `crm_fanout` — the D-23 outbound sync, step 8 and therefore LAST. See below.
 
-    **THE FOURTH ONE CLOSES THE HOLE THAT MADE THIS LIST A GUARANTEE OF THE FIRST FIVE
-    STEPS RATHER THAN OF THE PIPELINE** (P6.4). `_post_call_stages` has eight steps and
-    this list covered three, all of them at or before step 5. Steps 6, 7 and 8 — the
-    hot-lead notification, the campaign-contact resolution and the CRM fan-out — run
-    AFTER metering, each in its own transaction. So a pipeline that died between step 5's
-    commit and step 8 left `usage_events` written, this probe answered `settled`, and the
-    poller never came back: **the client's CRM was never told about that call, and nothing
-    anywhere recorded that it was not told.** `report_stalled_pipeline` could not see it
-    either — `EXTRACTION_OWED_SQL` asks only about extraction.
-
-    The justification this docstring used to carry ("a pipeline that reached metering
-    reached the lead upsert") is true, and true of step 4, which PRECEDES metering. It
-    proves nothing about 6-8, and the two sentences had been read as one.
-
-    **WHY THE CRM FAN-OUT AND NOT ALL THREE.** It is the last step, so its presence
-    implies 6 and 7 ran; and it is the only one of the three with a durable artefact that
-    is not conditional on something this function cannot see. Step 6's notification is
-    skipped for a lead that is not hot, and step 7's is a no-op for a call that was not a
-    campaign dial — both legitimately leave nothing, which is exactly the ambiguity that
-    makes an artefact useless as a probe.
-
-    **AND WHY IT NEEDS `has_crm_endpoint`.** `integrations.enqueue_events` writes one
+    **WHY THE FAN-OUT NEEDS `crm_fanout_owed`.** `integrations.enqueue_events` writes one
     outbox row per SUBSCRIBED ACTIVE ENDPOINT and returns 0 when there are none — which
     is most tenants, most of the time. Expecting the artefact unconditionally would make
     every call on every tenant without a CRM integration read as `unfinished_pipeline`
@@ -6732,9 +6765,11 @@ def _expected_artifacts(
     That is precisely the failure this function's first paragraph exists to prevent, one
     artefact later.
 
-    NOT a lead: `_upsert_lead` returns None when the other party has no number, and that
-    is invisible from here without re-deriving the direction rule. Its absence is
-    covered transitively — a pipeline that reached metering reached the lead upsert.
+    NOT the lead, the hot-lead alert, the campaign's contact, the Follow-ups or the after-call
+    actions: each is legitimately absent on some calls (no number, not hot, no campaign), so
+    none can say that a step was skipped. That the last transaction ran at all says it for
+    all of them (`UNFINISHED_SQL`), and `_pipeline_settled` asks for it of any call that owes
+    something here.
 
     **THE SNAPSHOT MUST BE A COMPLETE ONE, AND THIS FUNCTION CANNOT CHECK THAT** (D-187).
     Everything above turns an ABSENCE in the engine's record into "nothing was owed",
@@ -6872,7 +6907,8 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
                     f"  {EXTRACTION_OWED_SQL} AS extraction_owed, "
                     "  c.status, (c.outcome_tag IS NOT NULL AND NOT EXISTS ("
                     "    SELECT 1 FROM campaign_contacts cc WHERE cc.last_call_id = c.id "
-                    "    AND cc.status = 'dialing')) AS unreached_settled "
+                    "    AND cc.status = 'dialing')) AS unreached_settled, "
+                    f"  {UNFINISHED_SQL} AS unfinished "
                     "FROM calls c "
                     "WHERE c.engine_call_id = :ecid AND c.tenant_id = :tid "
                     "AND c.status = ANY(:terminal) LIMIT 1"
@@ -6902,6 +6938,7 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
         extraction_owed,
         status,
         unreached_settled,
+        unfinished,
     ) = row
     present = {
         "transcript": bool(has_transcript),
@@ -6917,7 +6954,9 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
     finished_at = ended_at or snapshot.ended_at
     late = finished_at is not None and datetime.now(UTC) - finished_at >= PIPELINE_STALL_AFTER
     if status != "completed":
-        owed = not unreached_settled or (_owes_usage(snapshot) and not present["usage"])
+        owed = (
+            unfinished or not unreached_settled or (_owes_usage(snapshot) and not present["usage"])
+        )
         return "unfinished_pipeline" if late and owed else "settled"
 
     expected = _expected_artifacts(
@@ -6972,6 +7011,10 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
         )
 
     missing = [name for name in expected if not present[name]]
+    if expected and unfinished:
+        # The lead, the alerts, the campaign's contact, the Follow-ups and the client's own
+        # after-call actions come after the artefacts above and leave nothing every call has.
+        missing.append("finish")
     if not missing or not late:
         return "settled"
     log.warning(
@@ -7149,12 +7192,12 @@ _EXPIRED_CALLS_SQL = (
 #   * a row that never reached a terminal status — the terminal webhook was lost, so the
 #     call is stuck at `queued`/`ringing`/`in_progress` and NOTHING watches it:
 #     `EXTRACTION_OWED_SQL` only asks about calls already recorded `completed`;
-#   * a row recorded `completed` whose pipeline did not finish: no usage event, or an
-#     extraction owed and never stored. The listing reaches a call by when it STARTED and
-#     `_pipeline_settled` believes it late only ten minutes after it ENDED, so a call longer
-#     than about twenty minutes is never repaired there. A pipeline stopped at the job
-#     timeout (arq does not retry one) after writing the transcript left such a call with no
-#     lead and no charge for good.
+#   * a row recorded `completed` whose pipeline did not finish: no usage event, an extraction
+#     owed and never stored, or a last step never reached (`UNFINISHED_SQL`). The listing
+#     reaches a call by when it STARTED and `_pipeline_settled` believes it late only ten
+#     minutes after it ENDED, so a call longer than about twenty minutes is never repaired
+#     there. A pipeline stopped at the job timeout (arq does not retry one) after writing the
+#     transcript left such a call with no lead and no charge for good.
 #
 # A call still inside its ten minutes is not a candidate: asked about then, it would read as
 # settled and be set aside for `OUTSTANDING_PROBE_SET_ASIDE`.
@@ -7177,6 +7220,7 @@ _OUTSTANDING_CALLS_SQL = (
     "AND (c.status <> ALL(:terminal) OR (c.status IN ('completed', 'voicemail') "
     "  AND COALESCE(c.ended_at, c.created_at) < now() - :after "
     "  AND (NOT EXISTS (SELECT 1 FROM usage_events u WHERE u.call_id = c.id) "
+    f"    OR {UNFINISHED_SQL} "
     "    OR (c.status = 'completed' "
     "      AND NOT EXISTS (SELECT 1 FROM call_extractions e WHERE e.call_id = c.id) "
     f"      AND {EXTRACTION_OWED_SQL})))) "
