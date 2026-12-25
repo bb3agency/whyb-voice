@@ -2237,7 +2237,9 @@ async def list_campaigns(
                 "    WHEN c.consent_source IS NULL THEN 'consent_provenance_missing' "
                 "    WHEN c.consent_source = ANY(:refused) THEN 'consent_source_refused' "
                 "  END END AS consent_provenance_blocker, "
-                f"  {PAUSE_REASON_SQL} AS pause_reason, c.archived_at, c.scheduled_start_at "
+                f"  {PAUSE_REASON_SQL} AS pause_reason, c.archived_at, "
+                # As the campaign's own read: only while it still waits to start.
+                "  CASE WHEN c.status = 'scheduled' THEN c.schedule->>'start_at' END "
                 "FROM campaigns c LEFT JOIN campaign_contacts cc ON cc.campaign_id = c.id "
                 f"{where} "
                 # `id` breaks ties so OFFSET pages are a total order.
