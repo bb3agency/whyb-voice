@@ -79,6 +79,8 @@ from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm.performance import IST_ZONE
+from apps.api.db.ownership import assert_visible
+from apps.api.db.session import number_is_held
 from apps.api.engine import acting_on, engine_named, number_holder_in_reach
 from apps.api.engine.carriers import carrier, give_back_to_carrier
 from apps.api.engine.number_shapes import renting_carrier
@@ -211,16 +213,11 @@ async def buy_number(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
         {"key": f"number-buy:{e164}"},
     )
-    # UNDER THE LOCK. This probe runs under the tenant's RLS, so it sees only this tenant's
-    # live numbers; another tenant's live number is refused by `uq_phone_numbers_e164_live`
-    # at the INSERT in `provision_number`. A released row does not hold the number.
-    held = (
-        await session.execute(
-            text("SELECT 1 FROM phone_numbers WHERE e164 = :e AND released_at IS NULL"),
-            {"e": e164},
-        )
-    ).first()
-    if held is not None:
+    # Both asked before the money: past the vendor call a refusal leaves us renting a number
+    # nothing here points at. Under the lock, and across every client: a read under this
+    # client's own row security would not see a number another client holds.
+    await assert_visible(session, "agent", agent_id)
+    if await number_is_held(session, e164):
         raise ProblemError.conflict(
             "number_taken",
             "This number is already recorded against an account.",
