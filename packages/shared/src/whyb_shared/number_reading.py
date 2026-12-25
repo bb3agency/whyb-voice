@@ -34,7 +34,8 @@ _RUPEE_MARK: Final = re.compile(r"₹|(?<![A-Za-z])(?:Rs|INR)(?![A-Za-z])\.?", r
 #: What may stand between two parts of one number: "1 cr. 25 lakh", "5 lakh, 50 thousand".
 _BESIDE: Final = re.compile(r"[\s,.]*")
 _DASH: Final = re.compile(r"\s*[-\N{EN DASH}\N{EM DASH}]\s*")
-_NUKTA: Final = "\N{DEVANAGARI SIGN NUKTA}"
+#: The dot under a Hindi letter, which some write and some leave out.
+_NUKTA: Final = chr(0x093C)
 
 
 @dataclass(frozen=True, slots=True)

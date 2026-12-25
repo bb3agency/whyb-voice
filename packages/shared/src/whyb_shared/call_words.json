@@ -2747,6 +2747,7 @@
       "what now",
       "after that"
     ],
+    "turn_checks._EN_NEGATION": "n['’]t\\b|\\b(?:do|does|did|ca|wo|is|are|was|could|would|should)nt\\b|\\bcannot\\b|\\bno\\b|\\bnever\\b",
     "turn_checks._EN_NUMBER": "one|two|three|four|five|six|seven|eight|nine|ten|half|hundred|thousand",
     "turn_checks._EN_OPENERS": [
       "ok",
@@ -3290,6 +3291,7 @@
     "turn_checks._EN_AUXILIARIES": "English words that open a yes-or-no question.",
     "turn_checks._EN_INTERROGATIVES": "English question words that open a sentence.",
     "turn_checks._EN_NEXT_WORDS": "English words of a caller asking for the next step.",
+    "turn_checks._EN_NEGATION": "English words that say no to something. The verbs written without their apostrophe (\"dont\") are named one by one, because \"want\", \"payment\" and \"appointment\" end the same way and say no such thing.",
     "turn_checks._EN_NUMBER": "English number words in a figure said before.",
     "turn_checks._EN_OPENERS": "English words that may come before a question (\"so\", \"okay\").",
     "turn_checks._EN_QUESTION": "The first word of an English question.",

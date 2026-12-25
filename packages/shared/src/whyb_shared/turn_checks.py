@@ -2889,11 +2889,7 @@ def changed_choice(said: str, said_before: str) -> frozenset[str] | None:
 #: English negations `_NOT_THAT` leaves to the founder's words or does not need for a choice:
 #: "I don't know English" asks for nothing.
 #: The verbs written without their apostrophe are named, because "want" ends as "dont" does.
-_EN_NEGATION: Final = re.compile(
-    r"n['\u2019]t\b|\b(?:do|does|did|ca|wo|is|are|was|could|would|should)nt\b"
-    r"|\bcannot\b|\bno\b|\bnever\b",
-    re.IGNORECASE,
-)
+_EN_NEGATION: Final = _LivePattern(lambda: _say("turn_checks._EN_NEGATION"), re.IGNORECASE)
 
 
 #: Vowels "English" and its spellings by ear ("inglish") never open with.
