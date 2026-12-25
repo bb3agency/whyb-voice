@@ -1137,6 +1137,12 @@ RETENTION_WORKLIST_REASONS = (
     # untenanted reader tenant IDS and nothing else — which is exactly the cost
     # `retention._due_tenants` refused to pay by exempting a content table instead.
     "copilot_memory",
+    "copilot_transcript",
+    # An account planning its first campaign: an agent holds no engine agent of its own
+    # (D-1019), so nothing of it is in `engine_agent_routes` until that start fires, and it
+    # is `dispatch_scan()` that has to find it (migration b7d4e9a2c613, a trigger on
+    # `campaigns.schedule`).
+    "planned_campaign",
 )
 
 

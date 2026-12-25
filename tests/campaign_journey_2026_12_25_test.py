@@ -306,6 +306,17 @@ async def test_a_campaign_from_its_first_name_to_its_last_call() -> None:
 # --- a planned start that is refused ------------------------------------------------------------
 
 
+async def test_the_first_campaign_of_an_account_starts_when_it_was_planned_for() -> None:
+    """Before its first campaign starts, an account has nothing on the calling platform."""
+    account = await _ready()
+    campaign_id = await _campaign(account, contacts=2)
+    await _plan_start(account, campaign_id)
+    await _due(account, campaign_id, ago=timedelta(seconds=5))
+    assert len(await _tick(account)) == 2
+    row = await _one(account.tenant_id, "SELECT status FROM campaigns WHERE id = :c", c=campaign_id)
+    assert row[0] == "running"
+
+
 async def test_the_owner_is_told_when_a_planned_start_is_refused_and_when_it_is_given_up() -> None:
     account = await _ready()
     campaign_id = await _campaign(account, contacts=2)
