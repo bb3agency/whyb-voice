@@ -1189,7 +1189,9 @@ async def _sweep_in_batches(
     subselect. Without it the outer statement waits for whoever is writing the row and then
     empties it on the age it had before: a lead whose person has just rung again, or an old
     knowledge version somebody is putting back live. One skipped tonight is asked again
-    tomorrow.
+    tomorrow. It picks them in a MATERIALIZED CTE, because the planner may run an `IN`
+    subquery once per row, and each run then skips what the last one took: the batch and
+    the budget would mean nothing (`reliability.claim_outbox_batch`).
     """
     done = 0
     while done < TENANT_ROW_BUDGET:
@@ -1381,13 +1383,14 @@ UPDATE teach_questions SET {_FORGET_REWORDING} WHERE id IN (
 # takes the example from the most recent contributing call, so `last_seen_at` IS the age
 # of the sentence stored here.
 _GAP_EXAMPLE_SQL = """
-UPDATE knowledge_gaps SET example_question_redacted = :mark,
-  example_answer_redacted = :mark, updated_at = now()
-WHERE id IN (
+WITH picked AS MATERIALIZED (
   SELECT g.id FROM knowledge_gaps g
   WHERE g.last_seen_at < :cutoff
     AND (g.example_question_redacted <> :mark OR g.example_answer_redacted <> :mark)
   ORDER BY g.last_seen_at LIMIT :batch FOR UPDATE SKIP LOCKED)
+UPDATE knowledge_gaps SET example_question_redacted = :mark,
+  example_answer_redacted = :mark, updated_at = now()
+WHERE id IN (SELECT id FROM picked)
 """
 
 # THE HANDOVER BRIEF, on the transcript's clock (`DERIVED_COPIES`). `workers/handoff.py`
@@ -1427,12 +1430,13 @@ WHERE id IN (
 # every lead written in the same minute, and `uq_leads_tenant_id_phone_e164_agent_id`
 # refuses two of them on one placeholder (see `_erase_campaign_contacts`).
 _LEAD_SQL = """
-UPDATE leads SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12), name = NULL,
-  data = '{}'::jsonb, deleted_at = COALESCE(deleted_at, now()), updated_at = now()
-WHERE id IN (
+WITH picked AS MATERIALIZED (
   SELECT id FROM leads WHERE updated_at < :cutoff
     AND left(phone_e164, length(:anon)) <> :anon
   ORDER BY updated_at LIMIT :batch FOR UPDATE SKIP LOCKED)
+UPDATE leads SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12), name = NULL,
+  data = '{}'::jsonb, deleted_at = COALESCE(deleted_at, now()), updated_at = now()
+WHERE id IN (SELECT id FROM picked)
 """
 
 # The team's notes on a lead (W7.2) end with the lead: once `_LEAD_SQL` has anonymized it,
@@ -1557,15 +1561,17 @@ WHERE id IN (
 
 
 _EXTRACTION_SQL = (
-    """
-UPDATE call_extractions
-   SET data = '{}'::jsonb, moments = NULL, errors = NULL, needs_review = NULL,
-       unlisted = NULL, scrubbed_at = now(), updated_at = now()
-"""
-    + f"""WHERE id IN (
+    f"""
+WITH picked AS MATERIALIZED (
   SELECT e.id FROM call_extractions e WHERE (e.updated_at < :cutoff
     OR {_READING_OF_THE_ERASED}) AND {_reading_holds_words("e.")}
   ORDER BY e.updated_at LIMIT :batch FOR UPDATE OF e SKIP LOCKED)
+"""
+    + """
+UPDATE call_extractions
+   SET data = '{}'::jsonb, moments = NULL, errors = NULL, needs_review = NULL,
+       unlisted = NULL, scrubbed_at = now(), updated_at = now()
+WHERE id IN (SELECT id FROM picked)
 """
 )
 
@@ -1627,6 +1633,11 @@ UPDATE call_extractions
 #: inspected — it is whatever the client pasted beside the number, and we do not know what
 #: is in it.
 _CAMPAIGN_CONTACT_EXPIRE_SQL = """
+WITH picked AS MATERIALIZED (
+  SELECT id FROM campaign_contacts
+  WHERE created_at < :cutoff AND left(phone_e164, length(:anon)) <> :anon
+    AND status <> 'dialing'
+  ORDER BY created_at LIMIT :batch FOR UPDATE SKIP LOCKED)
 UPDATE campaign_contacts
 SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12),
     name = NULL,
@@ -1634,11 +1645,7 @@ SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12),
     status = CASE WHEN status = 'pending' THEN 'dnc_blocked' ELSE status END,
     next_attempt_at = NULL,
     updated_at = now()
-WHERE id IN (
-  SELECT id FROM campaign_contacts
-  WHERE created_at < :cutoff AND left(phone_e164, length(:anon)) <> :anon
-    AND status <> 'dialing'
-  ORDER BY created_at LIMIT :batch FOR UPDATE SKIP LOCKED)
+WHERE id IN (SELECT id FROM picked)
 """
 
 #: What a client reads on a call-back this sweep stopped. A DIFFERENT SENTENCE from
@@ -1677,6 +1684,10 @@ WHERE id IN (
 """
 
 _CALLBACK_EXPIRE_SQL = """
+WITH picked AS MATERIALIZED (
+  SELECT id FROM scheduled_callbacks
+  WHERE requested_at < :cutoff AND left(phone_e164, length(:anon)) <> :anon
+  ORDER BY requested_at LIMIT :batch FOR UPDATE SKIP LOCKED)
 UPDATE scheduled_callbacks
 SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12),
     note = NULL,
@@ -1686,10 +1697,7 @@ SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12),
     settled_at = coalesce(settled_at, now()),
     next_attempt_at = NULL,
     updated_at = now()
-WHERE id IN (
-  SELECT id FROM scheduled_callbacks
-  WHERE requested_at < :cutoff AND left(phone_e164, length(:anon)) <> :anon
-  ORDER BY requested_at LIMIT :batch FOR UPDATE SKIP LOCKED)
+WHERE id IN (SELECT id FROM picked)
 """
 
 
@@ -1747,10 +1755,11 @@ ORDER BY {_CLOCK} LIMIT :batch
 # `updated_at` is the clock, and on an archived row it IS the supersession instant:
 # `publish_source` stamps it in the UPDATE that flips `is_active` to false.
 _KB_EXPIRE_SQL = f"""
-DELETE FROM kb_sources WHERE id IN (
+WITH picked AS MATERIALIZED (
   SELECT s.id FROM kb_sources s
   WHERE {_KB_EXPIRABLE} AND s.updated_at < :cutoff
   ORDER BY s.updated_at LIMIT :batch FOR UPDATE SKIP LOCKED)
+DELETE FROM kb_sources WHERE id IN (SELECT id FROM picked)
 """
 
 

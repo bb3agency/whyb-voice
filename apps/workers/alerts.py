@@ -53,8 +53,7 @@ CLEAR_BATCH = 50
 #: there is no window between choosing the rows and claiming them, so two workers running
 #: this tick cannot both announce the same clear.
 _CLOSE_SQL = """
-UPDATE platform_alerts SET cleared_at = now()
-WHERE id IN (
+WITH picked AS MATERIALIZED (
     SELECT id FROM platform_alerts
     WHERE cleared_at IS NULL
       AND last_seen_at < now() - make_interval(secs => :quiet_s)
@@ -62,6 +61,8 @@ WHERE id IN (
     LIMIT :batch
     FOR UPDATE SKIP LOCKED
 )
+UPDATE platform_alerts SET cleared_at = now()
+WHERE id IN (SELECT id FROM picked)
 RETURNING code, stage, severity, service, occurrences, emailed, first_seen_at, last_seen_at
 """
 
