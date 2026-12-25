@@ -290,6 +290,7 @@ const HUB_WALLET = {
     spent_inr: "0.00",
     added_inr: "0.00",
     refunded_inr: "0.00",
+    disputed_inr: "0.00",
   },
 };
 

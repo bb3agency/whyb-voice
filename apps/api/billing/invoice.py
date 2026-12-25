@@ -58,6 +58,7 @@ from .service import (
     prepaid_call_statement_lines,
     to_paise,
     usage_summary,
+    voice_tier_usage,
 )
 
 # 18% GST on SaaS/telecom services. A constant (greppable by name) until pricing config
@@ -127,6 +128,12 @@ UNREGISTERED_TAX_NOTE = (
 #: issued (`billing/invoice_series.py`, D-1131). Earlier months keep the number they were
 #: shown with, from `legacy_invoice_number`.
 SERIES_START_MONTH: Final = "2027-01"
+
+#: What a statement remembers of the calling it stated, by month (`_charged_since`). Ours, not
+#: the client's: it is kept with the issued document and never sent.
+CALLING_STATED_KEY: Final = "calling_stated"
+#: Issued months asked for calls charged since. A charge comes at most days late.
+LATE_CALLS_MONTHS: Final = 3
 
 #: Base-36 characters of digest in a pre-series number's tenant suffix (~46.6 bits).
 _TENANT_SUFFIX_B36 = 9
@@ -211,6 +218,54 @@ _RUNG_WORDING: dict[str, str] = {
     BASE_OVERAGE_RUNG: "base rate",
     SECOND_OVERAGE_RUNG: "second rate",
 }
+
+
+async def _calling_inr(session: AsyncSession, *, tenant_id: UUID, month: str) -> Decimal:
+    """What a prepaid client's calls of one month took from the credit, as its statement says."""
+    usage = await voice_tier_usage(session, tenant_id=tenant_id, month=month)
+    return to_paise(usage.total_inr)
+
+
+async def _charged_since(
+    session: AsyncSession, *, tenant_id: UUID, before: str
+) -> list[tuple[str, Decimal]]:
+    """The calls of an issued month that were charged after its statement went out (D-1201), oldest
+    month first: what the month's calls cost now, less what issued statements have said of them.
+
+    Told by amounts and not by dates: a charge committed while the statement was being made has a
+    date on one side of the line and may be read on the other. Each issued document keeps what it
+    stated (`CALLING_STATED_KEY`), so one month's late calls are on exactly one later statement."""
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT month, document->'{CALLING_STATED_KEY}' FROM issued_invoices "
+                "WHERE tenant_id = :tid ORDER BY month"
+            ),
+            {"tid": tenant_id},
+        )
+    ).all()
+    stated: dict[str, Decimal] = {}
+    for _month, calling in rows:
+        for month, amount in (calling or {}).items():
+            stated[month] = stated.get(month, Decimal("0")) + Decimal(str(amount))
+    # A month whose statement was priced from a plan stated no calling of this kind.
+    issued = [str(month) for month, calling in rows if month < before and month in (calling or {})]
+    late: list[tuple[str, Decimal]] = []
+    for month in issued[-LATE_CALLS_MONTHS:]:
+        now = await _calling_inr(session, tenant_id=tenant_id, month=month)
+        if (amount := now - stated.get(month, Decimal("0"))) > 0:
+            late.append((month, amount))
+    return late
+
+
+def late_calls_line(month: str, amount: Decimal) -> dict[str, Any]:
+    ended = datetime.strptime(month, "%Y-%m")
+    return {
+        "description": f"Calls in {ended:%B %Y}, charged after that month's statement",
+        "qty": Decimal("1"),
+        "unit_inr": amount,
+        "amount_inr": amount,
+    }
 
 
 async def build_invoice(
@@ -320,10 +375,16 @@ async def build_invoice(
     # minutes. `calling_revenue_inr` takes the same figure for the same motion. A managed
     # account's calls take no debit, so the plan-priced lines below are its calling.
     prepaid = await plan_tier_of(session, tenant_id) in PREPAID_TIERS
+    #: The calling this document states, by the month the calls ended in (`_charged_since`).
+    calling: dict[str, Decimal] = {}
     if prepaid:
-        line_items.extend(
-            await prepaid_call_statement_lines(session, tenant_id=tenant_id, month=period)
-        )
+        calls = await prepaid_call_statement_lines(session, tenant_id=tenant_id, month=period)
+        line_items.extend(calls)
+        # Off the lines themselves, so what is remembered is what is printed.
+        calling[period] = sum((line["amount_inr"] for line in calls), Decimal("0.00"))
+        for late_month, amount in await _charged_since(session, tenant_id=tenant_id, before=period):
+            line_items.append(late_calls_line(late_month, amount))
+            calling[late_month] = amount
     # THE EXTRA AI HELP BLOCK the wallet paid for this month (prepaid only, one per month).
     line_items.extend(await ai_help_statement_lines(session, tenant_id=tenant_id, month=period))
 
@@ -513,6 +574,7 @@ async def build_invoice(
             "basis": place.basis,
         },
         "line_items": line_items,
+        CALLING_STATED_KEY: calling,
         "subtotal_inr": subtotal,
         # The rate APPLIED to this document: 18% on a tax invoice, 0 when unregistered
         # (no tax is charged, so no rate is applied).

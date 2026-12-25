@@ -195,6 +195,9 @@ class DrawdownOut(Strict):
     #: Credit that lapsed unused in the window ("Credit expired"). Left the balance, but was
     #: not spent, so it is not in `spent_inr`.
     expired_inr: Decimal
+    #: Credit set aside for a payment the client's bank is disputing, less what came back; in
+    #: neither `spent_inr` nor `refunded_inr`.
+    disputed_inr: Decimal
 
 
 class WalletOut(Strict):
@@ -450,6 +453,7 @@ def _drawdown_out(drawdown: Drawdown) -> DrawdownOut:
         added_inr=to_paise(drawdown.added_inr),
         refunded_inr=to_paise(drawdown.refunded_inr),
         expired_inr=to_paise(drawdown.expired_inr),
+        disputed_inr=to_paise(drawdown.disputed_inr),
     )
 
 

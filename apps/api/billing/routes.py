@@ -44,7 +44,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.gst import GST_STATUS_SENTENCE, supplier_identity
-from apps.api.billing.invoice import build_invoice
+from apps.api.billing.invoice import CALLING_STATED_KEY, build_invoice
 from apps.api.billing.invoice_series import issue_blockers
 from apps.api.core.auth import record_admin_tenant_read, requires
 from apps.api.core.context import Principal
@@ -228,7 +228,9 @@ class AdminInvoiceOut(InvoiceOut):
 def _out(invoice: dict[str, Any]) -> InvoiceOut:
     """`extra="forbid"`: a field `build_invoice` grows without the schema growing with it
     fails HERE rather than reaching a browser the generated client cannot type."""
-    return InvoiceOut.model_validate({k: _stringify(v) for k, v in invoice.items()})
+    return InvoiceOut.model_validate(
+        {k: _stringify(v) for k, v in invoice.items() if k != CALLING_STATED_KEY}
+    )
 
 
 @router.get(

@@ -37,7 +37,12 @@ from apps.api.billing.service import (
     to_paise,
     voice_tier_usage,
 )
-from apps.api.billing.wallet import CREDIT_ADDED_SQL, DRAWDOWN_BUCKETS_SQL, REFUNDED_SQL
+from apps.api.billing.wallet import (
+    CREDIT_ADDED_SQL,
+    DISPUTED_SQL,
+    DRAWDOWN_BUCKETS_SQL,
+    REFUNDED_SQL,
+)
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
@@ -205,6 +210,9 @@ class CreditUsagePeriodOut(Strict):
     #: Money returned, or set aside to be returned, to the client's own card or bank; not part
     #: of `spent_inr`. Below zero in a period that only gives a set-aside back.
     refunded_inr: Decimal
+    #: Credit set aside for a payment the client's bank is disputing, less what came back; not
+    #: part of `spent_inr`. Below zero in a period that only gives one back.
+    disputed_inr: Decimal
 
 
 class CreditUsageOut(Strict):
@@ -215,7 +223,8 @@ class CreditUsageOut(Strict):
 
 
 _CREDIT_USAGE_SQL: Final = (
-    f"SELECT {CREDIT_ADDED_SQL}, {DRAWDOWN_BUCKETS_SQL}, {REFUNDED_SQL} FROM credit_ledger "
+    f"SELECT {CREDIT_ADDED_SQL}, {DRAWDOWN_BUCKETS_SQL}, {REFUNDED_SQL}, {DISPUTED_SQL} "
+    "FROM credit_ledger "
     "WHERE tenant_id = :tid AND (CAST(:start AS timestamptz) IS NULL OR occurred_at >= :start) "
     "AND (CAST(:end AS timestamptz) IS NULL OR occurred_at < :end)"
 )
@@ -235,7 +244,9 @@ async def _period(
             {"tid": tenant_id, "start": start, "end": end, "ai_kind": OVERAGE_META_KIND},
         )
     ).one()
-    added, calls, ai, adjustments, rental, expired, refunded = (Decimal(str(v)) for v in row)
+    added, calls, ai, adjustments, rental, expired, refunded, disputed = (
+        Decimal(str(v)) for v in row
+    )
     # The parts are allocated against the rounded total, so the lines printed under
     # "spent" add up to it: call debits carry sub-paisa digits.
     spent = to_paise(calls + ai + adjustments + rental)
@@ -250,6 +261,7 @@ async def _period(
         adjustments_inr=adjustments_p,
         expired_inr=to_paise(expired),
         refunded_inr=to_paise(refunded),
+        disputed_inr=to_paise(disputed),
     )
 
 

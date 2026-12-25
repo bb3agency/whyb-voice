@@ -57,7 +57,8 @@ export function WhereItWent({ session }: { session: Session }) {
       ) : !hasNonZeroDigit(figures.spent_inr) &&
         !hasNonZeroDigit(figures.added_inr) &&
         !hasNonZeroDigit(figures.expired_inr) &&
-        !hasNonZeroDigit(figures.refunded_inr) ? (
+        !hasNonZeroDigit(figures.refunded_inr) &&
+        !hasNonZeroDigit(figures.disputed_inr) ? (
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
           message={period === "month" ? "Nothing has moved on your credit this month." : "Nothing has moved on your credit yet."}
@@ -98,6 +99,16 @@ export function WhereItWent({ session }: { session: Session }) {
               {figures.refunded_inr.startsWith("-") ? "Refund put back in your credit" : "Refunded to you"} {scope}:{" "}
               <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
                 {formatINR(figures.refunded_inr.replace("-", ""))}
+              </span>
+            </p>
+          ) : null}
+          {hasNonZeroDigit(figures.disputed_inr) ? (
+            <p className="text-body text-ink-muted">
+              {/* Below zero when a dispute was settled in the client's favour and the credit came back. */}
+              {figures.disputed_inr.startsWith("-") ? "Back in your credit after a payment dispute" : "Held for a payment dispute"}{" "}
+              {scope}:{" "}
+              <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
+                {formatINR(figures.disputed_inr.replace("-", ""))}
               </span>
             </p>
           ) : null}

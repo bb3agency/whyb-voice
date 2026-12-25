@@ -144,6 +144,7 @@ const HUB_ROUTES = {
       spent_inr: "0.00",
       added_inr: "0.00",
       refunded_inr: "0.00",
+      disputed_inr: "0.00",
     },
   },
   "/v1/billing/wallet/ledger?limit=50": { entries: [], payments: [] },

@@ -14,7 +14,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
-from apps.api.billing import credit_routes, wallet
+from apps.api.billing import credit_routes, history, tier_routes, wallet
 from apps.api.billing import service as billing
 from apps.api.billing.attribution import period_attribution
 from apps.api.billing.credit_routes import AdjustmentIn, credit_adjustment_confirmation
@@ -220,9 +220,31 @@ async def test_what_was_added_spent_lapsed_and_returned_is_the_balance() -> None
         balance = await _balance(tenant_id)
         assert balance == total
         assert calls == 0
-        assert seen.added_inr - seen.spent_inr - seen.expired_inr - seen.refunded_inr == balance, (
-            seen
+        left = seen.added_inr - seen.spent_inr - seen.expired_inr
+        assert left - seen.refunded_inr - seen.disputed_inr == balance, seen
+
+
+async def test_a_disputed_payment_is_neither_spent_nor_added_nor_returned() -> None:
+    """The bank holding ₹400 of a payment is not ₹400 of calls, and its return is no new credit
+    (D-1200)."""
+    tenant_id, _agent = await _tenant()
+    payment_id, dispute_id = await _pay(tenant_id, "1000.00"), f"disp_{uuid4().hex[:12]}"
+    await _dispute(tenant_id, payment_id, dispute_id, "open")
+    today = history.today_ist()
+    async with tenant_session(tenant_id) as session:
+        held = await _figures(session, tenant_id)
+        series = await history.spend_series(session, tenant_id=tenant_id, start=today, end=today)
+    assert (held.spent_inr, held.refunded_inr) == (Decimal(0), Decimal(0))
+    assert held.disputed_inr == Decimal("400.00")
+    assert series.spent_inr == Decimal("0.00")
+
+    await _dispute(tenant_id, payment_id, dispute_id, "won")
+    async with tenant_session(tenant_id) as session:
+        usage = await tier_routes._period(
+            session, tenant_id=tenant_id, period="all_time", start=None, end=None
         )
+    assert (usage.added_inr, usage.spent_inr) == (Decimal("1000.00"), Decimal("0.00"))
+    assert usage.disputed_inr == Decimal("0.00")
 
 
 async def _take_back(tenant_id: UUID, entry_id: UUID, amount: str) -> Decimal:

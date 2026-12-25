@@ -673,6 +673,8 @@ ADJUSTMENT_META_KIND: Final = "operator_adjustment"
 #: this module.
 REFUND_HOLD_KIND: Final = "refund_hold"
 DISPUTE_HOLD_KIND: Final = "dispute_hold"
+#: `meta.kind` of the entry giving a dispute's set-aside back.
+DISPUTE_RELEASE_KIND: Final = "dispute_release"
 SET_ASIDE_KINDS: Final = frozenset({REFUND_HOLD_KIND, DISPUTE_HOLD_KIND})
 
 

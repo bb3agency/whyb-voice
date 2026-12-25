@@ -28194,6 +28194,8 @@ export interface components {
             ai_assist_inr: string;
             /** Calls Inr */
             calls_inr: string;
+            /** Disputed Inr */
+            disputed_inr: string;
             /** Expired Inr */
             expired_inr: string;
             /** Number Rental Inr */
@@ -29142,6 +29144,8 @@ export interface components {
             ai_assist_inr: string;
             /** Calls Inr */
             calls_inr: string;
+            /** Disputed Inr */
+            disputed_inr: string;
             /** Expired Inr */
             expired_inr: string;
             /** Number Rental Inr */

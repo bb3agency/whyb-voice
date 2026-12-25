@@ -97,6 +97,7 @@ function wallet(over: Partial<Wallet> = {}): Wallet {
       spent_inr: "8700.00",
       added_inr: "12100.00",
       refunded_inr: "0.00",
+      disputed_inr: "0.00",
       expired_inr: "0.00",
     },
     ...over,
@@ -493,6 +494,7 @@ describe("an empty wallet: what stopped, and what emphatically did not", () => {
             spent_inr: "0.00",
             added_inr: "0.00",
             refunded_inr: "0.00",
+            disputed_inr: "0.00",
             expired_inr: "0.00",
           },
         }),
@@ -867,6 +869,7 @@ function creditUsage(
     adjustments_inr: "0.00",
     expired_inr: "0.00",
     refunded_inr: "0.00",
+    disputed_inr: "0.00",
     ...over,
   });
   return { month: "2026-10", this_month: period("this_month", thisMonth), all_time: period("all_time", allTime) };
@@ -922,6 +925,17 @@ describe("where the money went", () => {
     const panel = await card();
     await waitFor(() => expect(panel.textContent).toMatch(said));
     expect(within(panel).getByRole("table").textContent).not.toContain("Refund");
+  });
+
+  it.each([
+    ["250.00", /Held for a payment dispute in .*₹250/],
+    ["-250.00", /Back in your credit after a payment dispute in .*: ₹250/],
+  ])("shows %s of a payment dispute as its own line, never as spending", async (disputed_inr, said) => {
+    await renderBillingHub(routes({ [CREDIT_USAGE_PATH]: creditUsage({ calls_inr: "40.00", spent_inr: "40.00", disputed_inr }) }));
+    const panel = await card();
+    await waitFor(() => expect(panel.textContent).toMatch(said));
+    expect(panel.textContent).not.toContain("Refund");
+    expect(within(panel).getByRole("table").textContent).not.toContain("dispute");
   });
 
   it("switches to the wallet's whole life on All time", async () => {
@@ -1191,6 +1205,7 @@ describe("the ledger and its receipts", () => {
             spent_inr: "8400.00",
             added_inr: "12100.00",
             refunded_inr: "500.00",
+            disputed_inr: "0.00",
             expired_inr: "0.00",
           },
         }),

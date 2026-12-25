@@ -80,6 +80,8 @@ from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.billing.refund_hold import REFUND_HOLD_ROW_SQL
 from apps.api.billing.service import (
     CREDIT_EXPIRY_RESTATED_META_KIND,
+    DISPUTE_HOLD_KIND,
+    DISPUTE_RELEASE_KIND,
     Balance,
     CreditTotals,
     credit_totals,
@@ -167,6 +169,12 @@ _RESTORED_SQL: Final = (
     "WHERE x.tenant_id = :tid AND x.reason = 'adjustment' "
     f"AND x.meta->>'kind' = {_EXPIRY_KIND_SQL}), FALSE)"
 )
+#: Credit set aside for a payment the client's bank is disputing, and its way back (D-1200).
+#: Nothing was bought with it, and its return is no new credit.
+_DISPUTE_ROW_SQL: Final = (
+    "reason = 'adjustment' AND COALESCE(meta->>'kind', '') IN "
+    f"('{DISPUTE_HOLD_KIND}', '{DISPUTE_RELEASE_KIND}')"
+)
 DRAWDOWN_BUCKETS_SQL: Final = (
     "COALESCE(SUM(-delta) FILTER ("
     "  WHERE delta < 0 AND reason = 'usage'"
@@ -177,7 +185,7 @@ DRAWDOWN_BUCKETS_SQL: Final = (
     "  AND (meta->>'kind') = :ai_kind), 0), "
     "COALESCE(SUM(-delta) FILTER (WHERE delta < 0 AND reason = 'adjustment'"
     f"  AND (meta->>'kind') IS DISTINCT FROM {_EXPIRY_KIND_SQL}"
-    f"  AND NOT ({REFUND_HOLD_ROW_SQL})), 0), "
+    f"  AND NOT ({REFUND_HOLD_ROW_SQL}) AND NOT ({_DISPUTE_ROW_SQL})), 0), "
     "COALESCE(SUM(-delta) FILTER ("
     "  WHERE delta < 0 AND reason = 'usage'"
     f"  AND (meta->>'kind') = {_RENTAL_KIND_SQL}), 0), "
@@ -194,7 +202,8 @@ DRAWDOWN_BUCKETS_SQL: Final = (
 CREDIT_ADDED_SQL: Final = (
     "COALESCE(SUM(delta) FILTER ("
     "  WHERE delta > 0 AND reason IN ('topup', 'bonus', 'adjustment', 'grant')"
-    f"  AND NOT ({_RESTORED_SQL}) AND NOT ({REFUND_HOLD_ROW_SQL})), 0)"
+    f"  AND NOT ({_RESTORED_SQL}) AND NOT ({REFUND_HOLD_ROW_SQL})"
+    f"  AND NOT ({_DISPUTE_ROW_SQL})), 0)"
 )
 
 #: Money on its way back to, or returned to, the client's own card or bank: refunds, and
@@ -204,6 +213,11 @@ REFUNDED_SQL: Final = (
     "COALESCE(SUM(-delta) FILTER (WHERE (delta < 0 AND reason = 'refund') "
     f"OR ({REFUND_HOLD_ROW_SQL})), 0)"
 )
+
+#: Credit set aside for payments a bank is disputing, less what came back: below zero in a
+#: window that only gives one back. A dispute that is lost stays here, because the bank returned
+#: the money, not us.
+DISPUTED_SQL: Final = f"COALESCE(SUM(-delta) FILTER (WHERE {_DISPUTE_ROW_SQL}), 0)"
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,6 +275,9 @@ class Drawdown:
     #: Credit that lapsed unused in the window. It left the balance but was not spent, so
     #: it is not in `spent_inr`.
     expired_inr: Decimal = Decimal("0")
+    #: Credit set aside in the window for a payment the client's bank is disputing, less what
+    #: came back; in neither `spent_inr` nor `refunded_inr`.
+    disputed_inr: Decimal = Decimal("0")
 
 
 @dataclass(frozen=True, slots=True)
@@ -375,7 +392,7 @@ async def read_runway(
                 # (the same argument `read_credits` records), and because it makes the
                 # answer depend on the argument rather than on which session it was handed.
                 f"SELECT {DRAWDOWN_BUCKETS_SQL}, {CREDIT_ADDED_SQL}, "
-                f"{REFUNDED_SQL} "
+                f"{REFUNDED_SQL}, {DISPUTED_SQL} "
                 "FROM credit_ledger "
                 "WHERE tenant_id = :tid AND occurred_at >= :since"
             ),
@@ -386,8 +403,8 @@ async def read_runway(
     # other NUMERIC read in this tree keeps (`service._newest_balance` argues it): the day
     # a driver hands back a float, `Decimal(340.10)` carries the binary error into a figure
     # a client checks against their own books.
-    sums = tuple(Decimal(str(value)) for value in row) if row is not None else (Decimal("0"),) * 7
-    calls, ai_assist, adjustments, rental, expired, added, refunded = sums
+    sums = tuple(Decimal(str(value)) for value in row) if row is not None else (Decimal("0"),) * 8
+    calls, ai_assist, adjustments, rental, expired, added, refunded, disputed = sums
     drawdown = Drawdown(
         calls_inr=calls,
         ai_assist_inr=ai_assist,
@@ -401,6 +418,7 @@ async def read_runway(
         refunded_inr=refunded,
         number_rental_inr=rental,
         expired_inr=expired,
+        disputed_inr=disputed,
     )
 
     # HOW LONG WE HAVE BEEN WATCHING. The first entry on the wallet, floored to whole days
@@ -825,6 +843,7 @@ __all__ = [
     "ATTEMPT_LIMIT",
     "BURN_WINDOW_DAYS",
     "CREDIT_ADDED_SQL",
+    "DISPUTED_SQL",
     "DRAWDOWN_BUCKETS_SQL",
     "LEDGER_LIMIT",
     "LIVE_RATE_CALLS_LIMIT",

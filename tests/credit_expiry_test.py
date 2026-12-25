@@ -482,7 +482,7 @@ async def test_restored_lapsed_credit_reduces_credit_expired_not_credit_added(
 async def test_a_positive_adjustment_naming_no_entry_is_still_credit_added_after_a_lapse(
     expiry_on: None,
 ) -> None:
-    """A dispute release or any positive adjustment with no `corrects_entry_id` is credit
+    """A positive adjustment with no `corrects_entry_id` is credit
     added even once the account has an expiry row: `NULL IN (<expiry ids>)` is NULL, and a
     NULL inside `NOT (...)` drops the row from the sum instead of keeping it."""
     from apps.api.billing.history import statement_page
@@ -497,8 +497,8 @@ async def test_a_positive_adjustment_naming_no_entry_is_still_credit_added_after
             tenant_id=tenant_id,
             delta=Decimal("250"),
             reason="adjustment",
-            ref=f"DISPUTE-RELEASE-{uuid.uuid4().hex[:8]}",
-            meta={"kind": "dispute_release"},
+            ref=f"CORRECTION-{uuid.uuid4().hex[:8]}",
+            meta={"kind": "operator_adjustment"},
         )
     async with tenant_session(tenant_id) as session:
         page = await statement_page(session, tenant_id=tenant_id, limit=1, before=None)

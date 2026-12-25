@@ -27313,6 +27313,11 @@
             "title": "Calls Inr",
             "type": "string"
           },
+          "disputed_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Disputed Inr",
+            "type": "string"
+          },
           "expired_inr": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Expired Inr",
@@ -27351,7 +27356,8 @@
           "number_rental_inr",
           "adjustments_inr",
           "expired_inr",
-          "refunded_inr"
+          "refunded_inr",
+          "disputed_inr"
         ],
         "title": "CreditUsagePeriodOut",
         "type": "object"
@@ -29697,6 +29703,11 @@
             "title": "Calls Inr",
             "type": "string"
           },
+          "disputed_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Disputed Inr",
+            "type": "string"
+          },
           "expired_inr": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Expired Inr",
@@ -29726,7 +29737,8 @@
           "spent_inr",
           "added_inr",
           "refunded_inr",
-          "expired_inr"
+          "expired_inr",
+          "disputed_inr"
         ],
         "title": "DrawdownOut",
         "type": "object"

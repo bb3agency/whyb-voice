@@ -14,9 +14,12 @@ statement did not reconcile to the credit their calls drew. What is asserted:
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from apps.api.billing import invoice as invoice_module
+from apps.api.billing import invoice_series, routes
 from apps.api.billing import service as billing
 from apps.api.billing.invoice import build_invoice
 from apps.api.billing.lots import CallDemand
@@ -197,3 +200,62 @@ async def test_a_prepaid_plan_surcharge_is_not_priced_onto_the_statement_twice()
     ]
     assert invoice["subtotal_inr"] == Decimal("11.50"), "what the wallet was debited"
     assert usage["month_charges_inr"] == invoice["subtotal_inr"]
+
+
+def _late_lines(invoice: dict) -> list[tuple[str, str]]:
+    return [
+        (line["description"], str(line["amount_inr"]))
+        for line in invoice["line_items"]
+        if "charged after" in line["description"]
+    ]
+
+
+async def test_a_call_charged_after_its_months_statement_is_on_exactly_one_later_statement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An issued statement never changes, so the calls charged since go on the next one (D-1201)."""
+    for module in (invoice_module, invoice_series):
+        monkeypatch.setattr(module, "SERIES_START_MONTH", "2000-01")
+    tenant_id, agent_id = await _tenant()
+    month = current_billing_month()
+    first = datetime.strptime(month, "%Y-%m")
+    after = [f"{first + timedelta(days=days):%Y-%m}" for days in (32, 63, 94)]
+    monkeypatch.setattr(invoice_module, "current_billing_month", lambda: after[2])
+    monkeypatch.setattr(billing, "current_billing_month", lambda: after[2])
+
+    async def issue(which: str) -> str:
+        async with tenant_session(tenant_id) as session:
+            outcome, _blockers = await invoice_series.issue_invoice(
+                session, tenant_id=tenant_id, month=which, now=datetime.now(UTC) + timedelta(200)
+            )
+        return outcome
+
+    async def statement(which: str) -> dict:
+        async with tenant_session(tenant_id) as session:
+            return await build_invoice(session, tenant_id=tenant_id, month=which)
+
+    await _charged_call(tenant_id, agent_id, minutes="3", voice="clear")
+    assert await issue(month) == "issued"
+    assert _late_lines(await statement(after[0])) == []
+    assert await issue(after[0]) == "nothing_billed"
+
+    await _charged_call(tenant_id, agent_id, minutes="2", voice="clear", extra="1.50")
+    said = f"Calls in {first:%B %Y}, charged after that month's statement"
+    assert _late_lines(await statement(after[0])) == [(said, "11.50")]
+    assert await issue(after[0]) == "issued"
+    # Said once: neither the month itself nor a later one says it again.
+    assert (await statement(month))["subtotal_inr"] == "15.00"
+    assert (await statement(after[0]))["subtotal_inr"] == "11.50"
+    assert await issue(after[1]) == "nothing_billed"
+
+    await _charged_call(tenant_id, agent_id, minutes="1", voice="clear")
+    assert _late_lines(await statement(after[1])) == [(said, "5.00")]
+
+
+async def test_what_a_statement_remembers_is_not_sent_to_the_client() -> None:
+    tenant_id, agent_id = await _tenant()
+    await _charged_call(tenant_id, agent_id, minutes="3", voice="clear")
+    async with tenant_session(tenant_id) as session:
+        invoice = await build_invoice(session, tenant_id=tenant_id)
+    assert invoice[invoice_module.CALLING_STATED_KEY] == {current_billing_month(): Decimal("15.00")}
+    assert invoice_module.CALLING_STATED_KEY not in routes._out(invoice).model_dump()
