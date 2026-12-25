@@ -28,6 +28,7 @@ tenants and nothing asserts a global row count.
 
 from __future__ import annotations
 
+import pathlib
 import uuid
 from typing import Any, cast
 
@@ -44,6 +45,7 @@ from apps.api.main import app
 from fastapi import Request
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.adversarial_pass_test import _make_member, _seed_one_of_everything
 from tests.conftest import create_org_with_receptionist
 from tests.impersonation_grant_test import _make_admin, view_as_headers
 
@@ -528,6 +530,76 @@ def test_every_named_withheld_act_is_actually_guarded_somewhere() -> None:
 
 
 # ------------------------------------------- the acts that stay with the client, driven
+
+
+#: Every console button that runs the assistant on the account's own AI allowance, with a body
+#: the route accepts. Some routes look for the row first, so each is driven with a real one.
+_RUNS_ON_THE_ALLOWANCE: tuple[tuple[str, dict[str, Any] | None], ...] = (
+    ("/v1/calls/{call_id}/translation", None),
+    ("/v1/agents/{agent_id}/call-outcomes/draft", None),
+    ("/v1/agents/{agent_id}/script/tests", None),
+    ("/v1/agents/{agent_id}/try-chat", {"message": "Hello"}),
+    ("/v1/campaigns/{campaign_id}/rehearse", {"message": "Hello"}),
+    ("/v1/campaigns/{campaign_id}/script/proposal", None),
+    ("/v1/campaigns/{campaign_id}/lead-suggestions/check", None),
+    ("/v1/campaigns/{campaign_id}/whatsapp-follow-up", None),
+    ("/v1/inbound-lines/{line_id}/rehearse", {"message": "Hello"}),
+    ("/v1/inbound-lines/{line_id}/proposal", None),
+    ("/v1/inbound-lines/{line_id}/lead-suggestions/check", None),
+    ("/v1/company-training/proposal", None),
+    (
+        "/v1/whatsapp/wording",
+        {"account_id": str(uuid.uuid4()), "ask": "write", "language": "en", "purpose": "Hello"},
+    ),
+)
+
+#: The modules whose gate the rows above go through. `crm/resummarise` and `copilot/*` are
+#: reached only through Pip, which a view-as session cannot open (`copilot:use`).
+_GATED_MODULES = {
+    "agents/call_outcomes_routes.py",
+    "agents/company_training_routes.py",
+    "agents/field_suggestion_routes.py",
+    "agents/script_routes.py",
+    "campaigns/workspace_routes.py",
+    "crm/resummarise.py",
+    "crm/translation.py",
+    "follow_ups/campaign_whatsapp.py",
+    "inbound/routes.py",
+    "teach/try_chat.py",
+    "whatsapp/wording.py",
+}
+
+
+async def test_a_view_as_session_cannot_spend_the_accounts_ai_allowance() -> None:
+    """Support work is not billed to the client (`billing.ai_assist`)."""
+    _admin_id, token = await _make_admin()
+    org = await _make_org("va")
+    tenant_id = uuid.UUID(str(org["id"]))
+    owner_id, _owner = await _make_member(tenant_id)
+    ids = await _seed_one_of_everything(tenant_id, owner_id)
+    # Writing a message is refused with the rest of the WhatsApp set-up, before its cost.
+    refusals = {VIEW_AS_WITHHELD_ACTS[act] for act in ("billing.ai_assist", "integrations.connect")}
+    allowed: list[str] = []
+    async with _client() as http:
+        headers = await view_as_headers(http, token, str(org["slug"]))
+        for template, body in _RUNS_ON_THE_ALLOWANCE:
+            path = template.format_map(ids)
+            answer = await http.post(path, headers=headers, json=body)
+            told = answer.json().get("detail") if answer.content else None
+            if answer.status_code != 403 or told not in refusals:
+                allowed.append(f"{template}: {answer.status_code} {answer.text[:200]}")
+    assert not allowed, "\n".join(allowed)
+
+
+def test_every_module_that_asks_for_the_allowance_is_driven_above() -> None:
+    api = pathlib.Path(__file__).resolve().parents[1] / "apps" / "api"
+    gated = {
+        str(path.relative_to(api))
+        for path in api.rglob("*.py")
+        if not path.name.endswith("_test.py") and "await require_ai_assist(" in path.read_text()
+    }
+    unknown = {m for m in gated if not m.startswith("copilot/")} - _GATED_MODULES
+    assert not unknown, f"drive the button behind {unknown} in _RUNS_ON_THE_ALLOWANCE"
 
 
 async def test_a_view_as_session_cannot_own_a_saved_view() -> None:
