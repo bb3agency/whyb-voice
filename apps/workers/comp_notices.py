@@ -265,12 +265,16 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     message = superadmin_email(
         kind=kind, amount=amount, business=business, slug=slug, actor=actor, reason=reason
     )
+    # Every address is tried, whatever an earlier one answered. The job runs again only when
+    # nobody got it: one dead mailbox must neither mail the others on every try nor hold back
+    # the client's email.
+    refused = 0
     for address in supers:
-        if not await _send(address, message, purpose=EmailPurpose.OPERATOR):
-            if not last_try:
-                _retry(attempt, tenant_id=tenant_id, leg="superadmin")
-            undelivered.append("superadmin")
-            break
+        refused += not await _send(address, message, purpose=EmailPurpose.OPERATOR)
+    if refused:
+        if refused == len(supers) and not last_try:
+            _retry(attempt, tenant_id=tenant_id, leg="superadmin")
+        undelivered.append("superadmin")
     if not supers:
         alert("WORKER_DELIVERY", "comp_notice_no_superadmin_email", tenant_id=str(tenant_id))
 
@@ -290,8 +294,9 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
             "WORKER_DELIVERY",
             "comp_notice_undelivered",
             detail=(
-                f"the email about a complimentary grant was not accepted after {attempt} "
-                f"tries ({', '.join(undelivered)}); the dashboard notice is up"
+                f"the email about a complimentary grant was not accepted on try {attempt} "
+                f"({', '.join(undelivered)}; {refused} of {len(supers)} super admin(s)); the "
+                "dashboard notice is up"
             ),
             tenant_id=str(tenant_id),
         )
