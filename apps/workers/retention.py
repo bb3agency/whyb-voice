@@ -3120,6 +3120,14 @@ async def _count_unidentified_calls(session: AsyncSession) -> int:
     return int(matched or 0)
 
 
+#: Every call of one person, locked to commit, in one order so two erasures cannot block each
+#: other.
+_SUBJECT_CALLS_LOCK_SQL: Final = (
+    f"SELECT c.id FROM calls c WHERE {SUBJECT_CALLS_SQL} OR c.erased_subject_ref = :ref "
+    "ORDER BY c.id FOR NO KEY UPDATE OF c"
+)
+
+
 async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """DPDP erasure for one phone number, with a proof certificate (SEC-COMP §4).
 
@@ -3160,6 +3168,13 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # `compliance/deletion.refile_erasure_for_late_records`). Finding it again is the
         # difference between a standing instruction and one certificate.
         subject_handle = _hash(phone)
+        subject = {"phone": phone, "ref": subject_handle}
+        # The calls are locked before the leads are read. A call still being written up commits
+        # its lead first and asks for a completed erasure last
+        # (`deletion.refile_erasure_for_late_records`, which takes this lock too): it has either
+        # finished, and its lead is read below, or it waits for this certificate and files
+        # again. Read first, a lead committed while this ran was found by neither.
+        await session.execute(text(_SUBJECT_CALLS_LOCK_SQL), subject)
         leads = (
             (
                 await session.execute(
@@ -3169,19 +3184,8 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             .scalars()
             .all()
         )
-        calls = (
-            (
-                await session.execute(
-                    text(
-                        f"SELECT c.id FROM calls c WHERE {SUBJECT_CALLS_SQL} "
-                        "OR c.erased_subject_ref = :ref"
-                    ),
-                    {"phone": phone, "ref": subject_handle},
-                )
-            )
-            .scalars()
-            .all()
-        )
+        # Again, because a call that hides its caller is this person's only through its lead.
+        calls = (await session.execute(text(_SUBJECT_CALLS_LOCK_SQL), subject)).scalars().all()
 
         # Every subject a retained delivery body could be filed under, for THIS request.
         # The calls' own `lead_id` is unioned in as well as the phone-matched leads: a

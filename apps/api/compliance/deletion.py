@@ -1188,6 +1188,11 @@ async def refile_erasure_for_late_records(
     commit: the caller's transaction owns the row and the outbox job together, which is
     the property `request_erasure` is built on.
     """
+    # An erasure running now holds this call's row until it commits; waiting for it is what
+    # makes its `completed_at` visible below (`retention._SUBJECT_CALLS_LOCK_SQL`).
+    await session.execute(
+        text("SELECT 1 FROM calls WHERE id = :cid FOR NO KEY UPDATE"), {"cid": call_id}
+    )
     # The call's live lead is a subject of it too, exactly as `execute_deletion_request`
     # reaches a call through `lead_id`: a forward that showed the business's own number
     # (D-746) names its caller only by the call-back number filed as the lead, and an
