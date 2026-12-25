@@ -509,9 +509,11 @@ class Call:
                 if said == kept:
                     continue
                 last = clock.time()
-                if not await self._api.so_far(self._account(turns, recorded=False)):
+                taken = await self._api.so_far(self._account(turns, recorded=False))
+                if taken is False:
                     return
-                kept = said
+                if taken:
+                    kept = said
             except Exception as exc:
                 logger.opt(exception=exc).warning("so_far_failed")
 

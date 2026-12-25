@@ -607,6 +607,12 @@ async def failed_deliveries(
     return AttentionSource(kind="delivery_failed", items=items, total=_matching(rows))
 
 
+#: The next dial tick closes a campaign whose last call is over
+#: (`campaign_dispatch.TICK_INTERVAL_S`), so until it has had several of them one that has nobody
+#: left has just finished and is not stalled.
+STALLED_AFTER_MIN: Final = 5
+
+
 async def stalled_campaigns(
     session: AsyncSession, *, limit: int = DEFAULT_LIMIT
 ) -> AttentionSource:
@@ -643,8 +649,10 @@ async def stalled_campaigns(
                 # reading. HAVING runs BEFORE the window, so `matching` counts the
                 # campaigns that survive it, not the ones that were considered.
                 "HAVING c.status = 'paused' "
-                "   OR count(cc.id) FILTER (WHERE cc.status = 'dialing' "
+                "   OR (count(cc.id) FILTER (WHERE cc.status = 'dialing' "
                 "        OR (cc.status = 'pending' AND cc.included)) = 0 "
+                "       AND greatest(c.updated_at, max(cc.updated_at)) "
+                f"          < now() - interval '{STALLED_AFTER_MIN} minutes') "
                 "ORDER BY c.updated_at DESC LIMIT :limit"
             ),
             {"limit": limit},
