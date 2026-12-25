@@ -495,6 +495,10 @@ async def test_every_derived_copy_is_governed_by_a_category_a_tenant_actually_ha
         # the `lead` clock it would outlive the conversation it came from by three times,
         # which is the failure `DERIVED_COPIES` exists to prevent.
         "scheduled_callbacks.phone_e164+note",
+        # The caller's own lines in a test saved from their call, and in the runs that asked it.
+        "agent_test_cases.caller_lines+last_result",
+        "agent_test_runs.scenarios+results+trial_results",
+        "call_test_case_drafts.expected+title",
     )
     assert retention.DERIVED_COPIES["caller_memory"] == (
         "caller_chunks.tsv+embedding (caller memory scope)",
@@ -519,6 +523,11 @@ async def test_every_derived_copy_is_governed_by_a_category_a_tenant_actually_ha
         # A Follow-up run's copy of the number it calls (D-940): the lead's number, so the
         # lead's clock.
         "follow_up_runs.phone_e164",
+        "notification_deliveries.title+detail",
+        "team_alerts.reasons",
+        "outbox_messages.payload (failed)",
+        # Not before the account's longest period, so an erasure can still find the call.
+        "calls.from_e164+to_e164",
     )
 
 

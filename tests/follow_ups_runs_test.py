@@ -1337,7 +1337,7 @@ async def test_a_whatsapp_reply_becomes_an_event_that_carries_no_text() -> None:
     [event] = extract_events(payload)
     assert (event.kind, event.detail) == (
         "reply",
-        {"from_e164": "+919812345678", "message_ref": message_ref("wamid.1")},
+        {"from_e164": "+919812345678", "stop": "yes", "message_ref": message_ref("wamid.1")},
     )
     assert "STOP" not in json.dumps(event.payload())
     # The raw id encodes the sender's number; only its digest may ride the queued job.

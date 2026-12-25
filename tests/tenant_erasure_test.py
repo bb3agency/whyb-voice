@@ -32,6 +32,7 @@ randomised.
 
 from __future__ import annotations
 
+import json
 import uuid
 from typing import Any
 from uuid import UUID
@@ -1148,6 +1149,57 @@ async def test_open_subject_requests_close_with_the_account_and_the_roster_goes(
         assert completed_at is not None, "an open request keeps the overdue alarm paging"
         assert subject_hash == ref
     assert contacts == 0
+
+
+@pytest.mark.anyio
+async def test_no_copy_of_a_staff_members_name_or_number_outlives_the_account() -> None:
+    """The roster was deleted, while the business details, the old answer sheets and the record
+    of each handover kept the same people."""
+    tenant_id, agent_id, _ = await _tenant()
+    await _churn(tenant_id)
+    phone = _phone()
+    person = json.dumps([{"name": "Dr Anitha Rao", "phone": phone}])
+    writes = (
+        "INSERT INTO business_profiles (id, tenant_id, staff, merge_notes) VALUES (:id, :tid, "
+        "CAST(:who AS jsonb), CAST(:who AS jsonb)) ON CONFLICT (tenant_id) DO UPDATE SET "
+        "staff = EXCLUDED.staff, merge_notes = EXCLUDED.merge_notes",
+        "UPDATE organizations SET intake = jsonb_build_object('version', 1, 'answers', "
+        "jsonb_build_object('staff', CAST(:who AS jsonb))) WHERE id = :tid",
+        "UPDATE agents SET escalation_config = jsonb_build_object('to', CAST(:who AS jsonb)) "
+        "WHERE id = :aid",
+        "INSERT INTO handoff_attempts (id, tenant_id, agent_id, started_at, outcome, "
+        "source_execution_id, destination_e164) VALUES (:id, :tid, :aid, now(), 'started', "
+        "'exec_staff', :phone)",
+    )
+    values = {
+        "id": uuid.uuid4(),
+        "tid": tenant_id,
+        "aid": agent_id,
+        "who": person,
+        "phone": phone,
+    }
+    async with tenant_session(tenant_id) as session:
+        for write in writes:
+            await session.execute(text(write), values)
+    token = await _admin()
+    filed = await _post(token, tenant_id, confirm=_confirm(tenant_id))
+    assert "tenant erased" in await _run_worker(tenant_id, filed.json()["request_id"])
+
+    async with tenant_session(tenant_id) as session:
+        left = (
+            await session.execute(
+                text(
+                    "SELECT concat_ws(' ', "
+                    "(SELECT row_to_json(p)::text FROM business_profiles p), "
+                    "(SELECT row_to_json(o)::text FROM organizations o WHERE o.id = :tid), "
+                    "(SELECT string_agg(row_to_json(a)::text, ' ') FROM agents a), "
+                    "(SELECT string_agg(row_to_json(h)::text, ' ') FROM handoff_attempts h))"
+                ),
+                {"tid": tenant_id},
+            )
+        ).scalar_one()
+    assert "Anitha" not in left
+    assert phone not in left
 
 
 @pytest.mark.anyio

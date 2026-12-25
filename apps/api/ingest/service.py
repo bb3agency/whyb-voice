@@ -589,6 +589,30 @@ async def source_callers(
     }
 
 
+async def _refuse_what_was_erased(
+    session: AsyncSession,
+    *,
+    source: str,
+    mapped: dict[str, Any],
+    phone_e164: str,
+    submitted: datetime | None,
+) -> None:
+    """Refuse a form or enquiry sent before the person's details were deleted. A portal retries,
+    and "Recover unread leads" reads forms months old; saving one would put back the name and
+    number their erasure certificate says are gone. One that names no time is taken as new."""
+    from apps.api.compliance.deletion import erased_since
+
+    ground = portals.enquiry_ground(source, mapped)
+    sent = submitted or (ground.enquiry_at if ground is not None else None)
+    if sent is not None and await erased_since(session, phone_e164=phone_e164, at=sent):
+        raise ProblemError.business_rule(
+            "ingest_person_erased",
+            "This person's details were deleted at their request after they sent this, so it "
+            "was not saved.",
+            remediation="Nothing to do. If they contact you again, that is saved as usual.",
+        )
+
+
 async def ingest_lead(
     session: AsyncSession,
     *,
@@ -639,6 +663,10 @@ async def ingest_lead(
             detail="This lead did not include a phone number we could dial.",
             fields=[{"field": "phone", "rule": "required", "message": "missing or malformed"}],
         )
+    submitted = submission_instant(mapped, payload) or submitted_at
+    await _refuse_what_was_erased(
+        session, source=config.source, mapped=mapped, phone_e164=phone, submitted=submitted
+    )
     name = lead_name(mapped)
 
     # Which agent calls is `new_lead_caller`'s order; the wait and retries are the Follow-up's
@@ -761,7 +789,6 @@ async def ingest_lead(
 
     # 2. Consent provenance (FLOWS §4): if the config names a consent field, the
     # payload must affirm it. We keep the lead and refuse the CALL.
-    submitted = submission_instant(mapped, payload) or submitted_at
     consent_field = config.mapping.get("consent_field")
     if not (isinstance(consent_field, str) and consent_field) and require_form_consent:
         # The source asserts nothing about permission and the caller has told us that
@@ -1296,7 +1323,9 @@ async def _portal_ground(
     rule, ground, expires = portal_verdict(config.source, mapped, received_at=received_at)
     if rule is not None or ground is None or expires is None:
         return rule
-    received = datetime.fromtimestamp(received_at, UTC)
+    # When they enquired, not when we heard: a portal sends an enquiry late or again, and one made
+    # before the person said no must not read as their newer answer.
+    asked = expires - timedelta(days=INQUIRY_CONSENT_WINDOW_DAYS)
     await session.execute(
         text(
             "INSERT INTO consent_ledger (id, tenant_id, phone_e164, purpose, status, "
@@ -1308,7 +1337,7 @@ async def _portal_ground(
             "id": uuid7(),
             "tid": config.tenant_id,
             "phone": phone_e164,
-            "captured": received,
+            "captured": asked,
             "expires": expires,
             "evidence": json.dumps(ground.evidence(lead_source_id=str(config.id))),
         },

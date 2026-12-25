@@ -767,6 +767,14 @@ direction, towards what already ran and what was already published.
   publishes verbatim. The stale spec figures were the only outlier; the notice and the
   sweep already agreed, so nothing published to a client changed and no DPA amendment was
   needed.
+- Copies made from a call end with what they were made from (`retention.DERIVED_COPIES`).
+  On the transcript clock: a test the client saved from a call (`agent_test_cases`,
+  `call_test_case_drafts`) and every run that repeats a caller's words (`agent_test_runs`).
+  On the lead clock: the owner's alerts (`notification_deliveries`), what set off a team alert
+  (`team_alerts.reasons`) and a background job that never went through
+  (`outbox_messages`, `failed`). The two phone numbers on the call row go once the call is
+  past the longest of the account's periods and no lead in use is tied to it; not earlier,
+  because an erasure finds a call by its number.
 - `engine_payload` and `kb` (D-179) were never part of the divergence: this document
   promised nothing about either store. 90 days is the period
   `infra/object-lifecycle/policy.json` already assigned the `engine-payloads/` prefix, and

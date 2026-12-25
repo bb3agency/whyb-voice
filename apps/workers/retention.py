@@ -331,6 +331,11 @@ DERIVED_COPIES: Mapping[str, tuple[str, ...]] = {
         # three times longer than the transcript it paraphrases. That is the exact shape
         # `DERIVED_COPIES` exists to refuse.
         "scheduled_callbacks.phone_e164+note",
+        # A test the client saved from a call, and the runs that asked it or asked a question a
+        # caller had put: the caller's own lines, with the agent's answers to them.
+        "agent_test_cases.caller_lines+last_result",
+        "agent_test_runs.scenarios+results+trial_results",
+        "call_test_case_drafts.expected+title",
     ),
     # D-507. `caller_memories.fact` AND the caller-memory chunks used to sit in the
     # `transcript` tuple above, on the argument that a memory is distilled from what the
@@ -383,6 +388,14 @@ DERIVED_COPIES: Mapping[str, tuple[str, ...]] = {
         # lead's clock, from when the run started. Settled runs only; an open one ends
         # within its own `max_days` (at most `FOLLOW_UP_DAYS_CEILING`) and is taken next sweep.
         "follow_up_runs.phone_e164",
+        # What told the owner or their team about the person, and a job about them that never
+        # went through.
+        "notification_deliveries.title+detail",
+        "team_alerts.reasons",
+        "outbox_messages.payload (failed)",
+        # The number on the call itself, once no period of the account keeps the call any more
+        # (`_OLD_CALL_NUMBER`).
+        "calls.from_e164+to_e164",
     ),
 }
 
@@ -490,6 +503,10 @@ _EMPTY_TOTALS: Mapping[str, int] = {
     # rather than in columns, unlike `knowledge_gap_quotes`: both columns of one attempt
     # are one model's account of one conversation, and clearing them is one act.
     "handoff_briefs": 0,
+    #: Tests saved from a call, and the runs that asked them.
+    "agent_tests": 0,
+    "call_numbers": 0,
+    "alerts_and_failed_jobs": 0,
     "deferred": 0,
 }
 
@@ -699,6 +716,40 @@ _FORGET_REWORDING = (
 )
 
 
+#: A call (alias `c`) whose phone numbers have outlived every period the account keeps calls for:
+#: past the longest of them, with no lead still in use. Not on the lead period alone, because an
+#: erasure finds a call by its number, and an account may keep transcripts longer than leads.
+_OLD_CALL_NUMBER: Final = f"""
+(c.from_e164 IS NOT NULL OR c.to_e164 IS NOT NULL)
+  AND {_CLOCK} < now() - make_interval(days => (
+    SELECT max(p.ttl_days) FROM retention_policies p WHERE p.data_category <> 'consent_log'))
+  AND NOT EXISTS (SELECT 1 FROM leads l WHERE l.id = c.lead_id
+    AND left(l.phone_e164, length(:anon)) <> :anon)
+"""
+
+_PROBE_CUTOFF: Final = "now() - make_interval(days => r.ttl_days)"
+
+#: A row that belongs to a call past the period.
+_OLD_CALLS_OWN: Final = (
+    f"EXISTS (SELECT 1 FROM calls c WHERE c.id = {{call}} AND {_CLOCK} < {{cutoff}})"
+)
+
+#: The test key of a real call's question (`agents/test_conversations.real_key`), from its gap.
+_GAP_TEST_KEY: Final = "'real_' || right(replace(g.id::text, '-', ''), 12)"
+
+#: A run of an agent's tests (alias `r2`) that repeats what a caller said past the period: one
+#: made before the cutoff, one that asked a test saved from a call past it, or one that asked a
+#: question whose own quote has been emptied (`_GAP_EXAMPLE_SQL`).
+_OLD_TEST_RUN: Final = (
+    "(r2.created_at < {cutoff} OR EXISTS ("
+    "SELECT 1 FROM jsonb_array_elements(COALESCE(r2.scenarios, '[]'::jsonb)) s "
+    "WHERE EXISTS (SELECT 1 FROM agent_test_cases k JOIN calls c ON c.id = k.source_call_id "
+    f"WHERE k.id::text = s->>'case_id' AND {_CLOCK} < {{cutoff}}) "
+    "OR EXISTS (SELECT 1 FROM knowledge_gaps g WHERE g.agent_id = r2.agent_id "
+    f"AND {_GAP_TEST_KEY} = s->>'key' AND g.example_question_redacted = :mark)))"
+)
+
+
 def _reading_holds_words(row: str = "") -> str:
     """Whether a `call_extractions` row still holds anything of the call, asked by every path that
     empties one. A call that gave no detail can still carry a key moment, a sentence on what the
@@ -806,10 +857,32 @@ SELECT r.data_category, r.ttl_days, r.action,
       OR EXISTS (
       SELECT 1 FROM teach_questions q
       WHERE {_REWORDING_DUE.format(cutoff="now() - make_interval(days => r.ttl_days)")})
+      -- What a client saved from these calls to test the agent with (`_OLD_TEST_CASE`).
+      OR EXISTS (
+      SELECT 1 FROM agent_test_runs r2
+      WHERE {_OLD_TEST_RUN.format(cutoff=_PROBE_CUTOFF)})
+      OR EXISTS (
+      SELECT 1 FROM agent_test_cases k
+      WHERE {_OLD_CALLS_OWN.format(call="k.source_call_id", cutoff=_PROBE_CUTOFF)})
+      OR EXISTS (
+      SELECT 1 FROM call_test_case_drafts k
+      WHERE {_OLD_CALLS_OWN.format(call="k.call_id", cutoff=_PROBE_CUTOFF)})
     WHEN 'lead' THEN EXISTS (
       SELECT 1 FROM leads l
       WHERE l.updated_at < now() - make_interval(days => r.ttl_days)
         AND left(l.phone_e164, length(:anon)) <> :anon)
+      OR EXISTS (SELECT 1 FROM calls c WHERE {_OLD_CALL_NUMBER})
+      OR EXISTS (
+      SELECT 1 FROM notification_deliveries nd
+      WHERE nd.created_at < now() - make_interval(days => r.ttl_days))
+      OR EXISTS (
+      SELECT 1 FROM team_alerts ta
+      WHERE ta.created_at < now() - make_interval(days => r.ttl_days)
+        AND ta.reasons <> '[]'::jsonb)
+      OR EXISTS (
+      SELECT 1 FROM outbox_messages om
+      WHERE om.status = 'failed' AND om.created_at < now() - make_interval(days => r.ttl_days)
+        AND om.payload->>'tenant_id' = r.tenant_id::text)
       OR EXISTS (
       SELECT 1 FROM call_extractions e
       WHERE (e.updated_at < now() - make_interval(days => r.ttl_days)
@@ -1671,6 +1744,56 @@ DELETE FROM kb_sources WHERE id IN (
 """
 
 
+_OLD_TEST_RUN_SQL: Final = f"""
+DELETE FROM agent_test_runs WHERE id IN (
+  SELECT r2.id FROM agent_test_runs r2 WHERE {_OLD_TEST_RUN.format(cutoff=":cutoff")}
+  ORDER BY r2.created_at LIMIT :batch)
+"""
+
+#: A test saved from a call holds the caller's lines and what the agent answered them
+#: (`teach/test_cases`): a copy of the transcript, on its clock as in its erasure.
+_OLD_TEST_CASE_SQL: Final = f"""
+DELETE FROM agent_test_cases WHERE id IN (
+  SELECT k.id FROM agent_test_cases k
+  WHERE {_OLD_CALLS_OWN.format(call="k.source_call_id", cutoff=":cutoff")}
+  ORDER BY k.id LIMIT :batch)
+"""
+
+_OLD_TEST_DRAFT_SQL: Final = f"""
+DELETE FROM call_test_case_drafts WHERE id IN (
+  SELECT k.id FROM call_test_case_drafts k
+  WHERE {_OLD_CALLS_OWN.format(call="k.call_id", cutoff=":cutoff")}
+  ORDER BY k.id LIMIT :batch)
+"""
+
+_CALL_NUMBER_SQL: Final = f"""
+UPDATE calls SET from_e164 = NULL, to_e164 = NULL, updated_at = now() WHERE id IN (
+  SELECT c.id FROM calls c WHERE {_OLD_CALL_NUMBER} ORDER BY {_CLOCK} LIMIT :batch)
+"""
+
+#: An owner's alert can name the caller, and a team alert says which of their details set it off.
+_OWNER_ALERT_SQL: Final = """
+DELETE FROM notification_deliveries WHERE id IN (
+  SELECT id FROM notification_deliveries WHERE created_at < :cutoff
+  ORDER BY created_at LIMIT :batch)
+"""
+
+_TEAM_ALERT_SQL: Final = """
+UPDATE team_alerts SET reasons = '[]'::jsonb, updated_at = now() WHERE id IN (
+  SELECT id FROM team_alerts WHERE created_at < :cutoff AND reasons <> '[]'::jsonb
+  ORDER BY created_at LIMIT :batch)
+"""
+
+#: A job that never went through still holds the lead it was about, and
+#: `prune_reliability_tables` leaves it for an operator to send again. Past the lead's own period
+#: there is nothing left to send.
+_FAILED_JOB_SQL: Final = """
+DELETE FROM outbox_messages WHERE id IN (
+  SELECT id FROM outbox_messages WHERE status = 'failed' AND created_at < :cutoff
+    AND payload->>'tenant_id' = :tid ORDER BY created_at LIMIT :batch)
+"""
+
+
 async def _sweep_objects_in_batches(
     session: AsyncSession,
     *,
@@ -1968,6 +2091,13 @@ async def _apply_one(
             {"cutoff": cutoff, "anon": ANONYMIZED_PHONE[:9], "reason": CALLBACK_EXPIRED_REASON},
         )
         counts["deferred"] += int(deferred)
+        # The runs first: one that asked a saved test is found through it.
+        for statement in (_OLD_TEST_RUN_SQL, _OLD_TEST_CASE_SQL, _OLD_TEST_DRAFT_SQL):
+            swept, deferred = await _sweep_in_batches(
+                session, statement, {"cutoff": cutoff, "mark": REDACTED_MARK}
+            )
+            counts["agent_tests"] += swept
+            counts["deferred"] += int(deferred)
         return counts
 
     if category == MEMORY_RETENTION_CATEGORY:
@@ -2030,6 +2160,16 @@ async def _apply_one(
             session, _FOLLOW_UP_RUN_EXPIRE_SQL, {"cutoff": cutoff, "anon": ANONYMIZED_PHONE[:9]}
         )
         counts["deferred"] += int(deferred)
+        counts["call_numbers"], deferred = await _sweep_in_batches(
+            session, _CALL_NUMBER_SQL, {"anon": ANONYMIZED_PHONE[:9]}
+        )
+        counts["deferred"] += int(deferred)
+        for statement in (_OWNER_ALERT_SQL, _TEAM_ALERT_SQL, _FAILED_JOB_SQL):
+            swept, deferred = await _sweep_in_batches(
+                session, statement, {"cutoff": cutoff, "tid": str(tenant_id)}
+            )
+            counts["alerts_and_failed_jobs"] += swept
+            counts["deferred"] += int(deferred)
         return counts
 
     return counts
@@ -2755,6 +2895,42 @@ WHERE d.state IN ('sent', 'released') AND d.title IS DISTINCT FROM :mark
 """
 
 
+#: The runs (alias `r2`) of these calls' agents that hold what this caller said: one that asked
+#: a test saved from their call, or the question they put (`_GAP_TEST_KEY`). A test or a question
+#: that is no longer on file cannot say whose it was, so a run that asked one goes as well; a run
+#: can be made again.
+_TEST_RUN_ERASE_SQL: Final = f"""
+DELETE FROM agent_test_runs WHERE id IN (
+  SELECT r2.id FROM agent_test_runs r2
+  WHERE r2.agent_id IN (SELECT c.agent_id FROM calls c WHERE c.id = ANY(:ids))
+    AND EXISTS (
+      SELECT 1 FROM jsonb_array_elements(COALESCE(r2.scenarios, '[]'::jsonb)) s
+      WHERE (s->>'case_id' IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM agent_test_cases k WHERE k.id::text = s->>'case_id'
+            AND (k.source_call_id IS NULL OR k.source_call_id <> ALL(:ids))))
+        OR (s->>'source' = 'real' AND NOT EXISTS (
+          SELECT 1 FROM knowledge_gaps g WHERE {_GAP_TEST_KEY} = s->>'key'
+            AND NOT EXISTS (SELECT 1 FROM knowledge_gap_occurrences o
+              WHERE o.agent_id = g.agent_id AND o.topic_key = g.topic_key
+                AND o.call_id = ANY(:ids)))))
+  LIMIT :batch)
+"""
+
+
+async def _erase_saved_tests(session: AsyncSession, *, call_ids: Sequence[UUID]) -> None:
+    """The tests saved or prepared from these calls, and the runs that repeat their words. The
+    runs go first, while the test each names can still be matched."""
+    await _delete_in_batches(session, _TEST_RUN_ERASE_SQL, {"ids": list(call_ids)})
+    await session.execute(
+        text("DELETE FROM agent_test_cases WHERE source_call_id = ANY(:ids)"),
+        {"ids": list(call_ids)},
+    )
+    await session.execute(
+        text("DELETE FROM call_test_case_drafts WHERE call_id = ANY(:ids)"),
+        {"ids": list(call_ids)},
+    )
+
+
 async def _erase_owner_alerts(
     session: AsyncSession, *, lead_ids: Sequence[UUID], call_ids: Sequence[UUID]
 ) -> int:
@@ -3120,6 +3296,14 @@ async def _count_unidentified_calls(session: AsyncSession) -> int:
     return int(matched or 0)
 
 
+#: Every call of one person, locked to commit, in one order so two erasures cannot block each
+#: other.
+_SUBJECT_CALLS_LOCK_SQL: Final = (
+    f"SELECT c.id FROM calls c WHERE {SUBJECT_CALLS_SQL} OR c.erased_subject_ref = :ref "
+    "ORDER BY c.id FOR NO KEY UPDATE OF c"
+)
+
+
 async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """DPDP erasure for one phone number, with a proof certificate (SEC-COMP §4).
 
@@ -3160,28 +3344,28 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
         # `compliance/deletion.refile_erasure_for_late_records`). Finding it again is the
         # difference between a standing instruction and one certificate.
         subject_handle = _hash(phone)
+        subject = {"phone": phone, "ref": subject_handle}
+        # The calls are locked before the leads are read. A call still being written up commits
+        # its lead first and asks for a completed erasure last
+        # (`deletion.refile_erasure_for_late_records`, which takes this lock too): it has either
+        # finished, and its lead is read below, or it waits for this certificate and files
+        # again. Read first, a lead committed while this ran was found by neither.
+        await session.execute(text(_SUBJECT_CALLS_LOCK_SQL), subject)
         leads = (
             (
                 await session.execute(
-                    text("SELECT id FROM leads WHERE phone_e164 = :phone"), {"phone": phone}
-                )
-            )
-            .scalars()
-            .all()
-        )
-        calls = (
-            (
-                await session.execute(
                     text(
-                        f"SELECT c.id FROM calls c WHERE {SUBJECT_CALLS_SQL} "
-                        "OR c.erased_subject_ref = :ref"
+                        "SELECT id FROM leads WHERE phone_e164 = :phone ORDER BY id "
+                        "FOR NO KEY UPDATE"
                     ),
-                    {"phone": phone, "ref": subject_handle},
+                    {"phone": phone},
                 )
             )
             .scalars()
             .all()
         )
+        # Again, because a call that hides its caller is this person's only through its lead.
+        calls = (await session.execute(text(_SUBJECT_CALLS_LOCK_SQL), subject)).scalars().all()
 
         # Every subject a retained delivery body could be filed under, for THIS request.
         # The calls' own `lead_id` is unioned in as well as the phone-matched leads: a
@@ -3298,30 +3482,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             await _erase_team_alert_reasons(session, call_ids=list(calls))
             await _erase_voice_calls(session, call_ids=list(calls))
             await _erase_second_hearings(session, call_ids=list(calls))
-            # Test cases saved from these calls hold the caller's lines (`teach/test_cases`),
-            # a copy emptying the call does not reach. A test run that asked one of them
-            # copied its lines into `scenarios` and `results`, so the run goes first, while
-            # the case it names can still be matched.
-            await session.execute(
-                text(
-                    "DELETE FROM agent_test_runs r WHERE EXISTS ("
-                    " SELECT 1 FROM agent_test_cases c,"
-                    " jsonb_array_elements(COALESCE(r.scenarios, '[]'::jsonb)) s"
-                    " WHERE c.source_call_id = ANY(:ids) AND s->>'case_id' = c.id::text)"
-                ),
-                {"ids": list(calls)},
-            )
-            await session.execute(
-                text("DELETE FROM agent_test_cases WHERE source_call_id = ANY(:ids)"),
-                {"ids": list(calls)},
-            )
-            # A test Pip prepared from one of these calls would reopen its form on an
-            # erased call (D-822). Emptying a call does not delete it, so its CASCADE
-            # never fires.
-            await session.execute(
-                text("DELETE FROM call_test_case_drafts WHERE call_id = ANY(:ids)"),
-                {"ids": list(calls)},
-            )
+            await _erase_saved_tests(session, call_ids=list(calls))
         if leads:
             await session.execute(
                 text(
@@ -4444,6 +4605,27 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # The client's escalation roster (D-695): staff names and mobiles, whose numbers end
         # with the engagement. `agent_handoff_members` cascades from it.
         await session.execute(text("DELETE FROM business_contacts"))
+        # The same people where else the account kept them: named in its business details, and in
+        # two answer sheets those details were copied from and nothing reads any more.
+        await session.execute(
+            text(
+                "UPDATE business_profiles SET staff = '[]'::jsonb, merge_notes = NULL, "
+                "updated_at = now()"
+            )
+        )
+        await session.execute(
+            text(
+                "UPDATE agents SET escalation_config = NULL, updated_at = now() "
+                "WHERE escalation_config IS NOT NULL"
+            )
+        )
+        await session.execute(
+            text("UPDATE organizations SET intake = NULL WHERE id = :tid"), {"tid": tenant_id}
+        )
+        await session.execute(
+            text("UPDATE handoff_attempts SET destination_e164 = :anon, updated_at = now()"),
+            {"anon": ANONYMIZED_PHONE},
+        )
         # The team addresses that hear about calls (D-904, D-967): staff emails and WhatsApp
         # numbers, ending with the engagement as the roster does. The delivery records go
         # first because they reference the address (RESTRICT), then the rules.
@@ -4825,15 +5007,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
 # endpoint publishes counts only — so an unbounded outbox is an unbounded copy of tenant
 # personal data sitting OUTSIDE every retention policy a tenant can set.
 #
-# ⚠ **THE ERASURE HALF OF THAT SENTENCE IS NO LONGER TRUE AND USED TO READ "and outside
-# the DPDP erasure path, which walks tenant-scoped tables".** Both erasures now reach this
-# table by the tenant id INSIDE the payload — `_erase_outbox_messages` — so a §12 request
-# deletes the messages naming that person and an offboarding empties the account's queue.
-# What is still true is the RETENTION half, and it is the residue this comment now names:
-# the prune below only ever removes `published` rows, so a DEAD LETTER holding a lead is
-# forgotten by no clock at all. That is a deliberate operator contract (a `failed` row is
-# what a replay comes from) rather than an oversight, and it is why the erasure arm had to
-# exist: without a clock, the erasure is the only thing that can reach those rows.
+# Both erasures reach this table by the tenant id inside the payload
+# (`_erase_outbox_messages`), and a `failed` row goes on the tenant's own lead period
+# (`_FAILED_JOB_SQL`). The prune below removes only `published` rows.
 #
 # WHAT IS NEVER PRUNED, and both exclusions matter more than the floor:
 #
