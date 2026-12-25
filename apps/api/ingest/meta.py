@@ -236,15 +236,27 @@ PROVIDER_NOT_IMPLEMENTED_REASON: Final = "provider_not_implemented"
 RECORDED_OUTSIDE_LOCAL_REASON: Final = "meta_recorded_retriever_refused"
 NO_ANSWERS_REASON: Final = "meta_lead_had_no_answers"
 
-#: The recorded refusals that ATTACHING A CREDENTIAL makes readable — the ones a re-drive
-#: can act on (`POST /v1/lead-sources/{id}/meta/redrive`).
+#: The credential is dead: expired, revoked, or invalidated by a password change. Permanent
+#: until an operator replaces it, which is why it alerts (`graph.py`).
+TOKEN_INVALID_REASON: Final = "meta_page_token_invalid"
+#: The token is alive but may not read leads. Also permanent until someone acts.
+PERMISSION_DENIED_REASON: Final = "meta_leads_retrieval_denied"
+#: Meta throttled us, was down, or did not answer.
+RATE_LIMITED_REASON: Final = "meta_rate_limited"
+UNAVAILABLE_REASON: Final = "meta_graph_unavailable"
+UNREACHABLE_REASON: Final = "meta_graph_unreachable"
+#: Our own handling of the lead broke off part-way (`routes._absorb_leadgen`).
+INTERRUPTED_REASON: Final = "meta_lead_interrupted"
+
+#: The recorded refusals that are not about the lead: the ones a re-drive can act on
+#: (`POST /v1/lead-sources/{id}/meta/redrive`).
 #:
-#: Both are the capability selector saying "not configured", so both are undone by the
-#: operator step that configures it, and the lead behind them is intact at Meta's end:
-#: nothing was fetched, so nothing was lost. Everything else this module records is a
-#: VERDICT about the lead itself — deleted at Meta, no answers on the form, no dialable
-#: number, no published agent — and re-running one of those would spend a Graph call to
-#: reach the same refusal.
+#: In each the lead is intact at Meta's end and nothing was fetched. The first four are undone
+#: by an operator attaching, replacing or widening the Page access token; they were acked 200,
+#: so Meta never sends them again and this is their only way back. The rest Meta does send
+#: again, for about 36 hours. Everything else this module records is a VERDICT about the lead
+#: itself — deleted at Meta, no answers on the form, no dialable number, no published agent —
+#: and re-running one of those would spend a Graph call to reach the same refusal.
 #:
 #: Two of the selector's own reasons are deliberately NOT here.
 #: `RECORDED_OUTSIDE_LOCAL_REASON` and `PROVIDER_NOT_IMPLEMENTED_REASON` name a
@@ -253,7 +265,16 @@ NO_ANSWERS_REASON: Final = "meta_lead_had_no_answers"
 #: carries a `:provider` suffix so it is not an exact match at all — a `LIKE` in the
 #: candidate query for a state no deployment has been in is a wider predicate than the
 #: fix needs. Adding one is one line here plus one test.
-REDRIVABLE_REASONS: Final[tuple[str, ...]] = (NO_TOKEN_REASON, NO_RETRIEVER_REASON)
+REDRIVABLE_REASONS: Final[tuple[str, ...]] = (
+    NO_TOKEN_REASON,
+    NO_RETRIEVER_REASON,
+    TOKEN_INVALID_REASON,
+    PERMISSION_DENIED_REASON,
+    RATE_LIMITED_REASON,
+    UNAVAILABLE_REASON,
+    UNREACHABLE_REASON,
+    INTERRUPTED_REASON,
+)
 
 # Re-exported, not redefined: the rule belongs to the ingest flow that raises it
 # (`service.ingest_lead`), and two spellings of one rule name is how a support runbook
@@ -507,10 +528,7 @@ def _as_id(value: Any) -> str:
     if isinstance(value, str):
         return _keyable(value.strip())
     if isinstance(value, int) and not isinstance(value, bool):
-        # An `int` cannot be over-long or carry a control character, so it needs no
-        # filtering — running it through `_keyable` anyway would only invite the reader
-        # to think it might.
-        return str(value)
+        return _keyable(str(value))
     return ""
 
 
@@ -642,6 +660,7 @@ def inbox_provider(webhook_id: UUID) -> str:
 __all__ = [
     "GRAPH_PROVIDER",
     "HUB_MODE_SUBSCRIBE",
+    "INTERRUPTED_REASON",
     "LEADGEN_FIELD",
     "LEAD_RETRIEVAL_IMPLEMENTED",
     "MAX_BODY_BYTES",
@@ -652,12 +671,17 @@ __all__ = [
     "NO_RETRIEVER_REASON",
     "NO_TOKEN_REASON",
     "PAGE_OBJECT",
+    "PERMISSION_DENIED_REASON",
     "PROVIDER_NOT_IMPLEMENTED_REASON",
+    "RATE_LIMITED_REASON",
     "RECORDED_OUTSIDE_LOCAL_REASON",
     "RECORDED_PROVIDER",
     "REDRIVABLE_REASONS",
     "SIGNATURE_HEADER",
     "SIGNATURE_PREFIX",
+    "TOKEN_INVALID_REASON",
+    "UNAVAILABLE_REASON",
+    "UNREACHABLE_REASON",
     "LeadNotification",
     "LeadRetriever",
     "RetrievalCapability",

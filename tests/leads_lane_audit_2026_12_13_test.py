@@ -28,7 +28,7 @@ from apps.api.crm.attention import failed_calls
 from apps.api.crm.service import LINES_FULL_CAMPAIGN_WORDS, NOT_PLACED_WORDS, get_call
 from apps.api.db.session import tenant_session
 from apps.api.follow_ups import runner, service
-from apps.api.ingest.service import without_nul
+from apps.api.ingest.service import storable
 from apps.api.integrations import events
 from apps.api.public_api import routes as public_routes
 from apps.api.public_api.deps import calls_placed_today
@@ -453,4 +453,5 @@ async def test_a_nul_character_in_a_form_does_not_lose_the_lead() -> None:
     async with tenant_session(tenant_id) as session:
         row = (await session.execute(text("SELECT name, data->>'budget' FROM leads"))).one()
     assert tuple(row) == ("Asha", "40")
-    assert without_nul({"a\x00": ["b\x00", {"c": 1}]}) == {"a": ["b", {"c": 1}]}
+    assert storable({"a\x00": ["b\x00", {"c": 1}]}) == {"a": ["b", {"c": 1}]}
+    assert storable({"a": ["\ud83d ok", 1.5, float("nan")]}) == {"a": [" ok", 1.5, None]}

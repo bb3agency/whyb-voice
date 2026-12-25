@@ -595,6 +595,9 @@ lands the lead. After that window, `POST /v1/lead-sources/{webhook_id}/meta/redr
 path a live delivery takes, compliance gate included. It answers counts:
 `candidates`, `accepted`, `duplicate`, `refused`, `deferred` — where `deferred` means we
 could not reach Meta just now and those leads are still waiting, so press it again.
+The same press brings back leads that arrived while the Page access token was dead or not
+allowed to read leads (`meta_page_token_invalid`, `meta_leads_retrieval_denied`), once a
+working one is attached.
 
 A lead is called only within thirty minutes of the person sending the form, measured from
 Meta's `created_time` (for a recovered lead, from when Meta first told us). One that reaches
@@ -622,6 +625,8 @@ POST /hooks/v1/ingest/push/{webhook_id}?token=<secret>
 - **Answer**: always `200` with counts (`received`, `accepted`, `duplicate`, `refused`)
   once the token is right, including for leads we cannot use, which appear in the delivery
   log with the reason. IndiaMART switches a push off after 48 hours of other answers.
+  One push is worked for 50 new leads: a larger one is answered `503`
+  `lead_push_too_many` after those, and sending it again continues where it stopped.
 - **Duplicates**: deduplicated on the sender's own id (`UNIQUE_QUERY_ID`, `ProspectID`,
   `lead_id`), so a retry is one lead and one call.
 - **Calls**: a portal enquiry addressed to you is called and recorded as your permission

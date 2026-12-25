@@ -128,6 +128,11 @@ from apps.api.core.logging import get_logger
 from apps.api.ingest.meta import (
     GRAPH_PROVIDER,
     NO_TOKEN_REASON,
+    PERMISSION_DENIED_REASON,
+    RATE_LIMITED_REASON,
+    TOKEN_INVALID_REASON,
+    UNAVAILABLE_REASON,
+    UNREACHABLE_REASON,
     RetrievalStatus,
     RetrievedLead,
     flatten_field_data,
@@ -162,25 +167,14 @@ REQUEST_TIMEOUT_S: Final = 8.0
 
 # --- authored reason codes -----------------------------------------------------
 #
+# The two about the lead itself; the ones a re-drive can undo are the seam's (`meta.py`).
 # Never vendor prose. A Graph error string may quote the lead we just refused, and these
 # land in an alert, in `webhook_inbox_events.last_error` and in the client's own activity
 # view (hard rule 6, and the same rule `workers/google_sheets.py` states for Google).
 
-#: The credential is dead: expired, revoked, invalidated by a password change or an
-#: app-review downgrade. Permanent for this lead AND for every other one until an
-#: operator replaces the entry, which is why it alerts.
-TOKEN_INVALID_REASON: Final = "meta_page_token_invalid"
-#: The token is alive but not allowed to do this. Also permanent until someone acts.
-PERMISSION_DENIED_REASON: Final = "meta_leads_retrieval_denied"
 #: Meta will not give us this object: aged past the 90-day window, deleted, never ours,
 #: or a token without `leads_retrieval` (see the ambiguity note in the docstring).
 LEAD_NOT_READABLE_REASON: Final = "meta_lead_not_readable"
-#: Throttled. Transient — the request was refused, not performed.
-RATE_LIMITED_REASON: Final = "meta_rate_limited"
-#: Meta says it is having a problem. Transient.
-UNAVAILABLE_REASON: Final = "meta_graph_unavailable"
-#: We could not complete the round trip at all. Transient.
-UNREACHABLE_REASON: Final = "meta_graph_unreachable"
 #: A 200 whose body is not the document this endpoint documents. Permanent for this
 #: attempt: repeating a request that returned something we cannot parse gets the same
 #: thing back, and a wrong lead is worse than a refused one.

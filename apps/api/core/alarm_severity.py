@@ -779,6 +779,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # and has not re-pasted it, sometimes a prober. Read on the console, never paged.
     "lead_push_bad_token": "record",
     "meta_batch_over_cap": "attention",
+    "lead_push_over_cap": "attention",
     # ── The reliability path ──────────────────────────────────────────────────
     # arq accepted work for a job name no worker registered AND DROPPED IT. This is deploy
     # skew silently eating side effects.

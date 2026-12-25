@@ -285,12 +285,16 @@ async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:
             detail="The push body exceeds the accepted size.",
             status=413,
         )
-    body = service.without_nul(_push_body(raw, request.headers.get("content-type", "")))
+    body = service.storable(_push_body(raw, request.headers.get("content-type", "")))
     items = portals.records(config.source, body)
     outcomes: Counter[str] = Counter()
     if not items:
         outcomes[await _absorb_unreadable_push(config, raw)] += 1
-    for record in items:
+    waiting = 0
+    for position, record in enumerate(items):
+        if outcomes["accepted"] == portals.MAX_RECORDS_PER_PUSH:
+            waiting = len(items) - position
+            break
         outcomes[await _absorb_push_record(config, record, received_at=received_at)] += 1
     ack = PushAckOut(
         received=max(len(items), 1),
@@ -298,7 +302,25 @@ async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:
         duplicate=outcomes["duplicate"],
         refused=outcomes["refused"],
     )
-    log.info("lead_push_received", extra={"webhook_id": str(webhook_id), **ack.model_dump()})
+    log.info(
+        "lead_push_received",
+        extra={"webhook_id": str(webhook_id), **ack.model_dump(), "waiting": waiting},
+    )
+    if waiting:
+        # Not a 200: the sender would count the rest as delivered. On its retry the leads
+        # taken above answer as duplicates, so each attempt starts where the last stopped.
+        alert(
+            "ROUTE_HANDLER",
+            "lead_push_over_cap",
+            detail=f"{len(items)} leads in one push, {waiting} left for the sender's retry",
+            webhook_id=str(webhook_id),
+        )
+        raise ProblemError(
+            kind="transient",
+            code="lead_push_too_many",
+            title="Too many leads in one push",
+            detail=f"We took {portals.MAX_RECORDS_PER_PUSH} new leads. Send the same push again.",
+        )
     return ack
 
 
@@ -716,14 +738,10 @@ async def _absorb_leadgen(
         log.exception("meta_lead_absorb_crashed", extra={"webhook_id": str(webhook_id)})
         try:
             async with tenant_session(config.tenant_id) as session:
-                await mark_inbox_failed(session, row_id=claim.row_id, error=INTERRUPTED_REASON)
+                await mark_inbox_failed(session, row_id=claim.row_id, error=meta.INTERRUPTED_REASON)
         except Exception as release:
             log.warning("meta_lead_claim_unreleased", extra={"error": type(release).__name__})
         return _DEFERRED
-
-
-#: The reason a lead whose handling broke off is recorded under until Meta redelivers it.
-INTERRUPTED_REASON: Final = "meta_lead_interrupted"
 
 
 async def _absorb_claimed(
