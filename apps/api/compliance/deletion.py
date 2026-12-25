@@ -1261,6 +1261,20 @@ async def refile_erasure_for_late_records(
     return record.id
 
 
+async def erased_since(session: AsyncSession, *, phone_e164: str, at: datetime) -> bool:
+    """Whether this person was erased after `at`, or is about to be: what they sent before then
+    is covered by it, however late it reaches us. Same boundary as
+    `refile_erasure_for_late_records`: what they send afterwards is new."""
+    covered = await session.scalar(
+        text(
+            "SELECT EXISTS (SELECT 1 FROM deletion_requests WHERE subject_ref = :ref "
+            "AND COALESCE(completed_at, now()) >= :at)"
+        ),
+        {"ref": subject_ref(phone_e164), "at": at},
+    )
+    return bool(covered)
+
+
 #: Whether a call or a lead has been emptied, for a job about to keep a file made from it. The
 #: row is locked, so an erasure that is running is waited for. The account's own erasure empties
 #: both and is asked for too.
@@ -1387,6 +1401,7 @@ __all__ = [
     "DeletionRequestRecord",
     "DeletionRequestSummary",
     "ErasureLimitation",
+    "erased_since",
     "get_request",
     "list_requests",
     "own_business_numbers",
