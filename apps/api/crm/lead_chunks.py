@@ -98,6 +98,7 @@ from apps.api.retrieval.caller_projections import (
     content_digest,
     register_projection,
 )
+from apps.api.retrieval.models import EMBED_SUPERSEDED
 from apps.api.tenancy.core_labels import core_labels
 
 #: How many leads one discovery pass may look at before it filters. Deliberately larger
@@ -160,6 +161,17 @@ _TOUCH_SQL: Final = f"""
 UPDATE caller_chunks SET occurred_at = :occurred_at, updated_at = now()
 WHERE subject_kind = '{LEAD_SUBJECT_KIND}' AND subject_id = :sid
   AND scrubbed_at IS NULL AND occurred_at < :occurred_at
+"""
+
+#: The slots a lead no longer fills: what it said there is no longer among its details, so it
+#: is no longer found by it. `caller_projections._SUPERSEDE_SQL`, for a lead whose remaining
+#: chunks did not change and so are not stored again.
+_EMPTY_SQL: Final = f"""
+UPDATE caller_chunks
+   SET embedding = NULL, embed_model = NULL, embed_dim = NULL, tsv = ''::tsvector,
+       content_sha256 = '', embed_state = '{EMBED_SUPERSEDED}', updated_at = now()
+ WHERE subject_kind = '{LEAD_SUBJECT_KIND}' AND subject_id = :sid AND idx >= :filled
+   AND scrubbed_at IS NULL AND embed_state <> '{EMBED_SUPERSEDED}'
 """
 
 #: The schema the lead was CAPTURED under, by version; the latest when it names none.
@@ -237,7 +249,11 @@ async def discover_lead_chunks(session: AsyncSession, limit: int) -> Sequence[Pr
 async def _owed_by(
     session: AsyncSession, rows: Sequence[Any], limit: int
 ) -> Sequence[ProjectedChunk]:
-    """At most `limit` changed chunks of these candidates; the unchanged ones are stamped."""
+    """The chunks of the candidates that changed, stopping once there are `limit`; the unchanged
+    ones are stamped.
+
+    A lead is taken WHOLE: `store_chunks` empties every slot after the last one it is handed,
+    and a lead with its first chunk stored is no longer a candidate for the rest."""
     projected = await _project(session, rows)
     stored = {
         (UUID(str(r[0])), int(r[1])): str(r[2])
@@ -246,12 +262,11 @@ async def _owed_by(
 
     chunks: list[ProjectedChunk] = []
     for lead_id, (row, produced) in projected.items():
-        changed = [
-            (idx, body)
-            for idx, body, _keys in produced
-            if stored.get((lead_id, idx)) != content_digest(body)
-        ]
-        if not changed:
+        if any(
+            sid == lead_id and idx >= len(produced) and sha for (sid, idx), sha in stored.items()
+        ):
+            await session.execute(text(_EMPTY_SQL), {"sid": lead_id, "filled": len(produced)})
+        if all(stored.get((lead_id, idx)) == content_digest(body) for idx, body, _keys in produced):
             # Looked at, nothing owed — stamp the clock so this lead stops being a
             # candidate, and so its projection expires on the same instant it does.
             await session.execute(text(_TOUCH_SQL), {"sid": lead_id, "occurred_at": row[4]})
@@ -268,20 +283,19 @@ async def _owed_by(
                 phone_e164=str(row[2]),
                 occurred_at=row[4],
             )
-            for idx, body in changed
+            for idx, body, _keys in produced
         )
         if len(chunks) >= limit:
             break
-    kept = chunks[:limit]
     held = {
         UUID(str(r[0]))
         for r in (
             await session.execute(
-                text(_HOLD_SQL), {"ids": list({chunk.subject_id for chunk in kept})}
+                text(_HOLD_SQL), {"ids": list({chunk.subject_id for chunk in chunks})}
             )
         ).all()
     }
-    return [chunk for chunk in kept if chunk.subject_id in held]
+    return [chunk for chunk in chunks if chunk.subject_id in held]
 
 
 async def lead_chunk_content(
