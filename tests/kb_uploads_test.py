@@ -814,3 +814,20 @@ async def test_an_upload_waiting_for_review_does_not_hold_back_a_stalled_one(
                 {"s": [waiting, stalled]},
             )
     assert seen == [waiting, stalled]
+
+
+async def test_a_hidden_character_in_a_files_name_does_not_fail_the_upload(s3: FakeS3) -> None:
+    del s3
+    tenant_id, _ = await _tenant_with_published_agent()
+    async with tenant_session(tenant_id) as session:
+        made = await uploads.create_upload(
+            session,
+            tenant_id=tenant_id,
+            name=None,
+            filename="price\x00list/../old.txt",
+            content_type="text/plain",
+            data=b"Rice 50 kg costs Rs 2,400.",
+            submitted_by=None,
+            auto_approve=False,
+        )
+    assert made["filename"] == "price list .. old.txt"

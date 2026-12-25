@@ -507,6 +507,8 @@ async def create_upload(
     triad).
     """
     assert_within_limit(len(data))
+    # A NUL in the name a browser sends would fail the write; a path in it is the sender's.
+    filename = _UNSAFE_NAME.sub(" ", filename).strip()
     kind = classify_upload(filename=filename, content_type=content_type)
     if kind == "pdf":
         assert_pdf_signature(data)
