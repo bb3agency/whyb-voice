@@ -71,7 +71,27 @@ async def _tenant(
     if paid:
         # A paid account's trial is the billing gift; an unpaid one's is test calls only.
         await mark_paid_for_tests(tenant_id)
+    else:
+        await _owner_joins(tenant_id)
     return tenant_id
+
+
+async def _owner_joins(tenant_id: UUID) -> None:
+    """An unpaid account is written to once somebody has joined it (D-1206)."""
+    user_id = uuid.uuid4()
+    async with untenanted_session() as session:
+        await session.execute(
+            text("INSERT INTO users (id, email, name) VALUES (:id, :email, 'Owner')"),
+            {"id": user_id, "email": f"{user_id}@example.test"},
+        )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO memberships (id, tenant_id, user_id, role) "
+                "VALUES (:id, :tid, :uid, 'owner')"
+            ),
+            {"id": uuid.uuid4(), "tid": tenant_id, "uid": user_id},
+        )
 
 
 async def _open(tenant_id: UUID, *, days: int, at: datetime | None = None) -> UUID:

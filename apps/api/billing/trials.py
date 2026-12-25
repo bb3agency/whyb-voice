@@ -744,14 +744,15 @@ async def start_new_account_trial(
 async def restart_for_first_owner(session: AsyncSession, *, tenant_id: UUID) -> TrialState | None:
     """Give an account WE made its whole trial from the moment its owner joins (D-1206): opened
     when we made it, an owner who answered the invitation a week later found it over. None when
-    there is nothing to restart: a sign-up (its maker is its owner), a second owner, or a trial
-    that a sale or a person ended.
+    there is nothing to restart: a sign-up (its maker is its owner), a second owner, a paid
+    account (its trial is our gift, on dates we chose), or a trial a sale or a person ended.
 
     A new row on the same terms, not the old one's dates moved: a test call we placed before the
     owner joined is still settled as free by the trial it was placed in (`trial_covers`)."""
     first = await session.scalar(
         text(
-            "SELECT NOT EXISTS (SELECT 1 FROM users u WHERE u.id = o.created_by) "
+            "SELECT o.first_paid_at IS NULL "
+            "AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = o.created_by) "
             "AND (SELECT count(*) FROM invitations i WHERE i.tenant_id = o.id "
             "     AND i.role = 'owner' AND i.used_at IS NOT NULL) = 1 "
             "FROM organizations o WHERE o.id = :tid"
