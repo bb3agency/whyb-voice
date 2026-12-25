@@ -367,7 +367,8 @@ hostname we cannot resolve is `422 webhook_url_unresolvable`. A URL whose destin
 not the same under two standards-compliant readings of it — in practice a non-ASCII
 domain name, where IDNA 2003 and IDNA 2008 disagree about what it spells — is
 `422 webhook_url_ambiguous`; send the punycode (`xn--…`) form of the host instead, which
-is unambiguous. If your receiver runs
+is unambiguous. An address that is not written correctly, such as one with an unclosed
+`[`, is `422 webhook_url_unreadable`. If your receiver runs
 inside your own network, publish it through the reverse proxy or load balancer you
 already use — we cannot deliver to an address only you can reach, and a delivery
 attempted into a private range is an attack against our infrastructure whoever asked

@@ -590,6 +590,26 @@ async def test_an_address_we_cannot_parse_is_refused_and_not_a_500(
 
 
 @pytest.mark.parametrize(
+    ("url", "code"),
+    [
+        ("https://[", "webhook_url_unreadable"),
+        ("https://[::1", "webhook_url_unreadable"),
+        ("https://[crm.example]/hook", "webhook_url_unreadable"),
+        ("https://\u2100.example/hook", "webhook_url_unreadable"),
+        ("https://crm.example/\ud800", "webhook_url_ambiguous"),
+    ],
+)
+async def test_a_url_no_parser_can_read_is_refused_and_not_a_500(
+    monkeypatch: pytest.MonkeyPatch, url: str, code: str
+) -> None:
+    _deployed(monkeypatch)
+    _resolves(monkeypatch, (PUBLIC,))
+    with pytest.raises(EgressRefusedError) as excinfo:
+        await assert_public_http_url(url)
+    assert excinfo.value.code == code
+
+
+@pytest.mark.parametrize(
     "url", ["file:///etc/passwd", "gopher://crm.example/x", "ftp://crm.example/x", "crm.example"]
 )
 async def test_only_http_and_https_can_receive_a_lead(

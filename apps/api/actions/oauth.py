@@ -420,10 +420,14 @@ def zoho_accounts_server(raw: str | None) -> str | None:
     """`https://<host>` when `raw` names one of Zoho's accounts servers, else None."""
     if not raw:
         return None
-    parts = urlsplit(raw.strip())
+    try:
+        parts = urlsplit(raw.strip())
+        port = parts.port
+    except ValueError:
+        return None
     if parts.scheme != "https" or (parts.hostname or "") not in ZOHO_ACCOUNTS_HOSTS:
         return None
-    if parts.port is not None or parts.username or parts.password:
+    if port is not None or parts.username or parts.password:
         return None
     return f"https://{parts.hostname}"
 

@@ -166,6 +166,12 @@ def test_a_zoho_api_domain_outside_zoho_is_refused() -> None:
     assert crm.zoho_api_domain("https://www.zohoapis.in") == "https://www.zohoapis.in"
     assert crm.zoho_api_domain("https://evil.example") is None
     assert crm.zoho_api_domain("http://www.zohoapis.in") is None
+    assert crm.zoho_api_domain("https://[") is None
+
+
+@pytest.mark.parametrize("raw", ["https://[", "https://accounts.zoho.in:x/"])
+def test_an_unreadable_zoho_accounts_server_is_not_a_known_one(raw: str) -> None:
+    assert oauth.zoho_accounts_server(raw) is None
 
 
 def test_hubspot_search_drops_the_country_code() -> None:
