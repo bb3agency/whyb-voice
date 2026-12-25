@@ -18,10 +18,18 @@ import contextlib
 import inspect
 import json
 import logging
+import socket
+import ssl
+import threading
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 from whyb_shared.config import (
     NO_EMAIL_PROVIDER_REASON,
     NO_RESEND_API_KEY_REASON,
@@ -181,6 +189,70 @@ def test_smtp_failure_returns_false_rather_than_raising() -> None:
         host="127.0.0.1", port=1, username=None, password=None, sender="a@b.test"
     )
     assert transport.send(to=RECIPIENT, subject="x", body="y") is False
+
+
+class _MailServer(threading.Thread):
+    """A mail server that offers STARTTLS with a certificate nobody vouches for."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(daemon=True)
+        key = ec.generate_private_key(ec.SECP256R1())
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+        now = datetime.now(UTC)
+        certificate = (
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(name)
+            .public_key(key.public_key())
+            .serial_number(1)
+            .not_valid_before(now - timedelta(days=1))
+            .not_valid_after(now + timedelta(days=1))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False)
+            .sign(key, hashes.SHA256())
+        )
+        pem = folder / "mail.pem"
+        pem.write_bytes(
+            key.private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            )
+            + certificate.public_bytes(serialization.Encoding.PEM)
+        )
+        self._context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self._context.load_cert_chain(pem)
+        self._listener = socket.create_server(("127.0.0.1", 0))
+        self.port: int = self._listener.getsockname()[1]
+        self.told: list[str] = []
+
+    def run(self) -> None:
+        with self._listener, self._listener.accept()[0] as plain:
+            plain.settimeout(5)
+            plain.sendall(b"220 localhost\r\n")
+            plain.recv(1024)
+            plain.sendall(b"250-localhost\r\n250 STARTTLS\r\n")
+            plain.recv(1024)
+            plain.sendall(b"220 go\r\n")
+            try:
+                with self._context.wrap_socket(plain, server_side=True) as secure:
+                    secure.sendall(b"")
+                    said = secure.recv(1024)
+                    self.told.append(said.decode())
+                    secure.sendall(b"421 enough\r\n")
+            except OSError:
+                return
+
+
+def test_a_mail_server_nobody_vouches_for_is_told_nothing(tmp_path: Path) -> None:
+    """The login and every sign-in link would go to whoever answered in its place."""
+    server = _MailServer(tmp_path)
+    server.start()
+    transport = SmtpTransport(
+        host="localhost", port=server.port, username="u", password="p", sender="a@b.test"
+    )
+    assert transport.send(to=RECIPIENT, subject="x", body="y") is False
+    server.join(timeout=5)
+    assert [said for said in server.told if said] == []
 
 
 # --- the Resend adapter -------------------------------------------------------

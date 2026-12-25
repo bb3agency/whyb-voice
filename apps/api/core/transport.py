@@ -90,6 +90,7 @@ from __future__ import annotations
 import hashlib
 import json
 import smtplib
+import ssl
 from collections.abc import Mapping
 from email.message import EmailMessage
 from email.utils import formataddr, parseaddr
@@ -550,7 +551,9 @@ class SmtpTransport:
         try:
             with smtplib.SMTP(self._host, self._port, timeout=SMTP_TIMEOUT_S) as smtp:
                 if self._use_tls:
-                    smtp.starttls()
+                    # Without a context `smtplib` accepts any certificate, so whoever stands
+                    # between us and the mail server reads its password and every sign-in link.
+                    smtp.starttls(context=ssl.create_default_context())
                 if self._username and self._password:
                     smtp.login(self._username, self._password)
                 smtp.send_message(message)
