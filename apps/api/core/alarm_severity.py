@@ -123,6 +123,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "too_many_live_streams": "record",
     "too_many_attempts": "record",
     "resend_too_soon": "record",
+    "invitations_too_fast": "record",
     "service_load_shed": "record",
     "signup_load_shed": "record",
     "platform_maintenance": "record",
@@ -168,6 +169,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "copilot_attachments_unavailable": "record",
     "copilot_pdf_unavailable": "record",
     "recording_unavailable": "record",
+    # Often the first sign that the object store is down: no alarm watches the store itself.
+    "kyc_document_unavailable": "attention",
     "delivery_body_unavailable": "record",
     # A client's voice sample refused because the daily counter could not be read (D-843):
     # Redis down, which its own alarms already page; the refusal itself needs nobody.
