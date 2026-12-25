@@ -57,11 +57,12 @@ log = get_logger(__name__)
 CHECK_MINUTES: Final = frozenset({3, 14, 30, 52})
 _RETRY_S: Final = (60.0, 300.0, 900.0)
 
+_LONG_UNREAD: Final = "COALESCE(checked_at, sent_at) < now() - interval '2 days' AS long_unread"
 #: Each client's applications due a reading: one being decided on every tick, one decided daily.
 #: One being sent is left to the press that sends it until it must be over: not arrived yet, it
 #: would be read as one the account does not hold, and offered for sending a second time.
 _DUE_SQL: Final = (
-    "SELECT account, status FROM number_applications WHERE tenant_id = :tid "
+    f"SELECT account, status, {_LONG_UNREAD} FROM number_applications WHERE tenant_id = :tid "
     "AND (filed_by <> 'hand' OR vendor_ref IS NOT NULL) "
     "AND (status IN ('submitted', 'unknown') "
     "OR (status = 'sending' AND sent_at < now() - interval '10 minutes') "
@@ -72,7 +73,7 @@ _DUE_SQL: Final = (
 #: whatever its last reading, except one never sent or still being sent (left to its press, as
 #: above).
 _TOLD_SQL: Final = (
-    "SELECT account, status FROM number_applications WHERE tenant_id = :tid "
+    f"SELECT account, status, {_LONG_UNREAD} FROM number_applications WHERE tenant_id = :tid "
     "AND account = 'plivo' AND (filed_by <> 'hand' OR vendor_ref IS NOT NULL) "
     "AND (status IN ('submitted', 'unknown', 'accepted', 'suspended', 'rejected', 'expired') "
     "OR (status = 'sending' AND sent_at < now() - interval '10 minutes'))"
@@ -348,14 +349,17 @@ class _Tally:
     failed: int = 0
     #: Of `failed`, the clients whose reading raised: a fault of ours, not a company not answering.
     broken: int = 0
+    #: Of the failed, those whose papers nobody has managed to read for two days.
+    long_unread: int = 0
 
 
 async def _read_each(tenant_id: UUID, due: Sequence[Any], tally: _Tally) -> None:
-    for account, before in due:
+    for account, before, long_unread in due:
         try:
             state = await check_papers(tenant_id, account=account, keep_suspension=True)
         except ProblemError as exc:
             tally.failed += 1
+            tally.long_unread += bool(long_unread)
             log.warning(
                 "number_application_unread",
                 extra={"tenant_id": str(tenant_id), "account": account, "code": exc.code},
@@ -401,6 +405,17 @@ def _summed(ctx: dict[str, Any], tally: _Tally) -> str:
     log.info("number_applications_checked", extra=summary)
     if tally.failed and job_try(ctx) < WORKER_MAX_TRIES:
         raise Retry(defer=ladder_delay_s(_RETRY_S, job_try(ctx)))
+    if tally.long_unread:
+        alert(
+            "WORKER_DELIVERY",
+            "number_applications_unread",
+            detail=(
+                f"the business documents of {tally.long_unread} client(s) have not been readable "
+                "at the phone company for two days, so an approval, or a refusal, is not known "
+                "here and the client goes on waiting for its number. Look at them in Plivo's "
+                "console, then press Check on the client's New numbers page."
+            ),
+        )
     if tally.broken:
         # Fails the job, which is what tells an operator (`workers/job_failure`).
         raise RuntimeError(f"{tally.broken} client(s)' number papers could not be read")

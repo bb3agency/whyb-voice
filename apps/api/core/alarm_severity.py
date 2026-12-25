@@ -1122,6 +1122,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "kyc_decision_notice_no_address": "attention",
     # D-1117: a client's way to its new number.
     "new_number_notice_no_address": "attention",
+    "number_applications_unread": "attention",
     "number_application_turned_down": "attention",
     "number_application_suspension_lifted": "attention",
     # A client's papers that go with nobody pressing (D-1134): not taken, not got through, or a

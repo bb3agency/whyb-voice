@@ -40,6 +40,7 @@ from apps.api.compliance.kyc_documents import (
     seal_document,
 )
 from apps.api.compliance.kyc_review import decide_kyc_review
+from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
@@ -841,6 +842,35 @@ async def test_one_client_that_breaks_does_not_end_the_papers_walk(
     assert seen == [breaks, after]
     with pytest.raises(RuntimeError):
         await jobs.check_number_applications({"job_try": 3})
+
+
+async def test_papers_nobody_can_read_are_told_to_an_operator_after_two_days(
+    phones: Phones, store: dict[str, bytes], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only logged, an approval that could not be read left the client waiting for its number."""
+    tenant_id = await _client()
+    await _filed(tenant_id, store)
+    await _run_owed(tenant_id)
+
+    async def unreadable(*_args: Any, **_kwargs: Any) -> None:
+        raise ProblemError(kind="dependency", code="engine_bad_response", title="x", detail="x")
+
+    async def only_this(_walk: str, _tenants: Any, _budget: Any) -> Any:
+        yield tenant_id
+
+    monkeypatch.setattr(jobs, "check_papers", unreadable)
+    monkeypatch.setattr(jobs, "resumed_walk", only_this)
+    for days, said in ((1, []), (3, ["number_applications_unread"])):
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "UPDATE number_applications SET checked_at = now() - make_interval(days => :d)"
+                ),
+                {"d": days},
+            )
+        with alert_scope() as raised:
+            assert '"failed": 1' in await jobs.check_number_applications({"job_try": 3})
+        assert raised == said
 
 
 # --- buying ------------------------------------------------------------------------------------
