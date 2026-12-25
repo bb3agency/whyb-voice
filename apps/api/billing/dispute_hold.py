@@ -33,6 +33,8 @@ class DisputedCredit:
     amount_inr: Decimal
     #: When the bank decided; None while it has not.
     until: datetime | None
+    #: The credit came back: the bank decided for us, or the dispute was closed.
+    returned: bool
 
 
 #: `dispute_hold` and `dispute_release` rows share what follows the kind in their refs: the
@@ -43,7 +45,7 @@ _DISPUTED_CREDIT_SQL: Final = (
     "-h.delta - COALESCE(CAST(h.meta->>'expiry_restated_inr' AS numeric), 0), "
     "CASE WHEN r.id IS NOT NULL THEN r.occurred_at "
     "WHEN d.status IN ('open', 'under_review') THEN NULL "
-    "ELSE GREATEST(h.occurred_at, d.updated_at) END "
+    "ELSE GREATEST(h.occurred_at, d.updated_at) END, r.id IS NOT NULL "
     "FROM credit_ledger h LEFT JOIN payment_disputes d "
     "ON d.tenant_id = h.tenant_id AND d.dispute_id = h.meta->>'dispute_ref' "
     "LEFT JOIN credit_ledger r ON r.tenant_id = h.tenant_id AND r.reason = 'adjustment' "
@@ -56,7 +58,10 @@ _DISPUTED_CREDIT_SQL: Final = (
 async def read_disputed_credit(session: AsyncSession, *, tenant_id: UUID) -> list[DisputedCredit]:
     """Every round of every dispute that took credit from this wallet, oldest first."""
     rows = await session.execute(text(_DISPUTED_CREDIT_SQL), {"tid": tenant_id})
-    return [DisputedCredit(held_at=r[0], amount_inr=Decimal(str(r[1])), until=r[2]) for r in rows]
+    return [
+        DisputedCredit(held_at=r[0], amount_inr=Decimal(str(r[1])), until=r[2], returned=bool(r[3]))
+        for r in rows
+    ]
 
 
 async def dispute_hold_active(session: AsyncSession, *, tenant_id: UUID) -> bool:
