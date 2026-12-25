@@ -12,7 +12,8 @@
  */
 
 import {
-  Expand,
+  ChevronDown,
+  Maximize2,
   Plus,
   Redo2,
   Undo2,
@@ -24,13 +25,13 @@ import { createPortal } from "react-dom";
 
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, type ActionFeedback } from "@/components/arc/feedback";
-import type { MenuItem } from "@/components/arc/menu";
 import {
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   ScrollRegion,
 } from "@/components/ui";
 import { useFocusTrap } from "@/lib/focusTrap";
+import { keepInView } from "@/lib/keepInView";
 import type { CallScript } from "@/lib/api/script";
 import { useScript } from "@/lib/api/script";
 import { ChecksUnread } from "@/components/scriptChecks/ScriptNeedsFix";
@@ -66,6 +67,7 @@ import { addScenario, placed, withPipOutcomes, type Placed } from "./scenarioMod
 import { examplesAsk } from "../agents/[agentId]/script/stepExamples";
 import { languageName } from "./ScriptLanguages";
 
+const FOLD_KEY = "whyb:fold:call-flow";
 /** How many changes Undo can step back through. */
 const HISTORY = 100;
 /** Changes closer together than this (typing a sentence) undo as one. */
@@ -98,12 +100,7 @@ export function CampaignFlow({
   onRewriteOutcomes,
   onWriteExamples,
   onDirty,
-  children,
-  bar,
 }: {
-  /** The section's bar, given the flow's own actions for its menu, and where it is drawn. */
-  children: (actions: MenuItem[]) => ReactNode;
-  bar: HTMLElement | null;
   /** Whether steps are changed and not saved, so the page keeps them on screen. */
   onDirty?: (dirty: boolean) => void;
   /** Pip rewrites one part (its name as the part, a language, what to change): a scenario's
@@ -151,9 +148,24 @@ export function CampaignFlow({
   const desktop = useMedia(DESKTOP);
   const [draft, setDraft] = useState<CallScript>(script);
   const [selected, setSelected] = useState<string | null>(null);
-  // The row of steps on the page; the whole flow, with every reply and link, on the whole window.
+  // Folded or open is remembered per browser, like the Set up sections; full screen is not.
+  const [folded, setFoldedState] = useState(false);
   const [full, setFull] = useState(false);
-  const [versionsOpen, setVersionsOpen] = useState(false);
+  useEffect(() => {
+    try {
+      setFoldedState(window.localStorage.getItem(FOLD_KEY) === "closed");
+    } catch {
+      // No storage: it starts open.
+    }
+  }, []);
+  const setFolded = (next: boolean) => {
+    setFoldedState(next);
+    try {
+      window.localStorage.setItem(FOLD_KEY, next ? "closed" : "open");
+    } catch {
+      // Not remembered without storage.
+    }
+  };
   // Undo and Redo (founder, 16 Nov 2026): the drafts before and after this one, until Save.
   const [past, setPast] = useState<CallScript[]>([]);
   const [future, setFuture] = useState<CallScript[]>([]);
@@ -250,6 +262,7 @@ export function CampaignFlow({
       const request = showRequestOf(event);
       const opening = isOpeningFinding(request);
       if (!request.stageId && !opening) return;
+      setFoldedState(false);
       setSelected(request.stageId ?? OPENING_KEY);
       scrollToFirstFinding(() => root.current);
     };
@@ -291,70 +304,73 @@ export function CampaignFlow({
   };
 
   const [confirmRewrite, setConfirmRewrite] = useState(false);
-  const unsaved = "Save or discard your changes first.";
-  const actions: MenuItem[] = [
-    ...(onMapScenarios
-      ? [
-          {
-            id: "map",
-            label: mapping ? "Pip is planning…" : "Let Pip plan what callers might say",
-            disabled: readOnly || asking || dirty,
-            hint: dirty ? unsaved : refusal,
-            onSelect: onMapScenarios,
-          },
-        ]
-      : []),
-    ...(outcomesByOwner && onRewriteOutcomes
-      ? [
-          {
-            id: "outcomes",
-            label: "Let Pip rewrite every “Done when…”",
-            disabled: readOnly || dirty || outcomesPending,
-            hint: dirty ? unsaved : undefined,
-            onSelect: () => setConfirmRewrite(true),
-          },
-        ]
-      : []),
-    ...(versions && (versions.versions.length > 1 || versions.put_back.version !== null)
-      ? [{ id: "versions", label: "Versions", onSelect: () => setVersionsOpen(true) }]
-      : []),
-  ];
-  const history = !readOnly && (past.length > 0 || future.length > 0) && (
+  const toolbar = (
     <>
+      {!readOnly && (
+        <>
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            disabled={past.length === 0}
+            title="Undo (Ctrl+Z)"
+            onClick={undo}
+          >
+            <Undo2 aria-hidden className="h-3.5 w-3.5" />
+            <span className="max-sm:sr-only">Undo</span>
+          </button>
+          <button
+            type="button"
+            className={SECONDARY_BUTTON_SM}
+            disabled={future.length === 0}
+            title="Redo (Ctrl+Y)"
+            onClick={redo}
+          >
+            <Redo2 aria-hidden className="h-3.5 w-3.5" />
+            <span className="max-sm:sr-only">Redo</span>
+          </button>
+        </>
+      )}
+      {onMapScenarios && (
+        <button
+          type="button"
+          className={SECONDARY_BUTTON_SM}
+          disabled={readOnly || asking || dirty}
+          title={dirty ? "Save or discard your changes first." : refusal}
+          onClick={onMapScenarios}
+        >
+          {mapping ? "Pip is planning…" : "Let Pip plan what callers might say"}
+        </button>
+      )}
+      <ScriptVersions
+        versions={versions}
+        noun="flow"
+        readOnly={readOnly}
+        dirty={dirty}
+        restore={restore}
+        onRestore={onRestore}
+      />
+      {outcomesByOwner && onRewriteOutcomes && (
+        <button
+          type="button"
+          className={SECONDARY_BUTTON_SM}
+          disabled={readOnly || dirty || outcomesPending}
+          title={dirty ? "Save or discard your changes first." : undefined}
+          onClick={() => setConfirmRewrite(true)}
+        >
+          Let Pip rewrite every “Done when…”
+        </button>
+      )}
       <button
         type="button"
         className={SECONDARY_BUTTON_SM}
-        disabled={past.length === 0}
-        title="Undo (Ctrl+Z)"
-        onClick={undo}
+        disabled={readOnly || sections.length >= limits.maxSections}
+        title={refusal}
+        onClick={addStep}
       >
-        <Undo2 aria-hidden className="h-3.5 w-3.5" />
-        <span className="max-sm:sr-only">Undo</span>
-      </button>
-      <button
-        type="button"
-        className={SECONDARY_BUTTON_SM}
-        disabled={future.length === 0}
-        title="Redo (Ctrl+Y)"
-        onClick={redo}
-      >
-        <Redo2 aria-hidden className="h-3.5 w-3.5" />
-        <span className="max-sm:sr-only">Redo</span>
+        <Plus aria-hidden className="h-3.5 w-3.5" />
+        Add a step
       </button>
     </>
-  );
-  const addButton = (
-    <button
-      type="button"
-      className={SECONDARY_BUTTON_SM}
-      disabled={readOnly || sections.length >= limits.maxSections}
-      title={refusal}
-      aria-label="Add a step"
-      onClick={addStep}
-    >
-      <Plus aria-hidden className="h-3.5 w-3.5" />
-      Step
-    </button>
   );
 
   // The agent whose voice "Hear it" speaks in; chosen in Set up, prompted for here.
@@ -363,7 +379,8 @@ export function CampaignFlow({
     <ChooseAgentPrompt campaignId={campaignId} />,
   );
 
-  const body = (overview: boolean) => (
+  // The steps and the chosen scenario's editor; on a phone the steps stack.
+  const body = () => (
     <>
     {checks.isError && <ChecksUnread onRetry={() => void checks.refetch()} />}
     <ScenarioFlow
@@ -377,8 +394,6 @@ export function CampaignFlow({
       readOnly={readOnly}
       outcomesPending={outcomesPending}
       wide={desktop}
-      overview={overview}
-      onAll={() => setFull(true)}
       onSelect={setSelected}
       onChange={commit}
       onUndo={undo}
@@ -445,31 +460,62 @@ export function CampaignFlow({
 
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Ctrl+Z / Ctrl+Y for the buttons in it
-    <div ref={root} onKeyDown={onKeys}>
-      {bar ? createPortal(children(actions), bar) : null}
-      {!full && (
-        <div className="mt-4 rounded-xl bg-app p-3 sm:p-4.5">
-          {body(true)}
-          <div className="mt-3.5 flex flex-wrap items-center gap-2">
-            {addButton}
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setFull(true)}>
-              <Expand aria-hidden className="h-3.5 w-3.5" />
-              Full screen
+    <div ref={root} className="mt-6 border-t border-line pt-5" onKeyDown={onKeys}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-body font-semibold text-ink">
+            <button
+              type="button"
+              aria-expanded={!folded}
+              onClick={(e) => {
+                keepInView(e.currentTarget);
+                setFolded(!folded);
+              }}
+              className="relative inline-flex items-center gap-1.5 after:absolute after:-inset-x-1.5 after:-inset-y-1 after:rounded-md after:transition-colors after:duration-(--duration-fast) after:content-[''] hover:after:bg-ink/[0.05] touch:min-h-11 touch:after:-inset-y-0"
+            >
+              <ChevronDown
+                aria-hidden
+                className={`h-4 w-4 transition-transform ${folded ? "-rotate-90" : ""}`}
+              />
+              <Workflow aria-hidden className="h-4 w-4 text-ink-muted" />
+              <span>
+                Call steps{" "}
+                <span className="text-meta font-normal text-ink-muted">
+                  {flowCount(sections)}
+                </span>
+              </span>
             </button>
-            {history}
-          </div>
-          {saveBar()}
+          </h3>
+          {!folded && (
+            <p className="mt-0.5 text-meta text-ink-muted">
+              {desktop
+                ? "Each column is a step of the call; each box is something the caller might say."
+                : "Each box is something the caller might say, step by step."}{" "}
+              Choose a box to change it, then pick where it goes next.
+            </p>
+          )}
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {!folded && toolbar}
+          {desktop && (
+            <button
+              type="button"
+              className={SECONDARY_BUTTON_SM}
+              onClick={() => setFull(true)}
+            >
+              <Maximize2 aria-hidden className="h-3.5 w-3.5" />
+              Open full screen
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!folded && !full && (
+        <>
+          {body()}
+          {saveBar()}
+        </>
       )}
-      <ScriptVersions
-        versions={versions}
-        noun="flow"
-        readOnly={readOnly}
-        dirty={dirty}
-        list={{ open: versionsOpen, onOpenChange: setVersionsOpen, only: true }}
-        restore={restore}
-        onRestore={onRestore}
-      />
 
       {confirmRewrite && rewriteOutcomes && onRewriteOutcomes && (
         <ConfirmDialog
@@ -504,12 +550,9 @@ export function CampaignFlow({
             <p className="text-meta text-ink-muted">
               Choose a box to change it, then pick where it goes next. Save keeps the changes.
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              {history}
-              {addButton}
-            </div>
+            <div className="flex flex-wrap items-center gap-2">{toolbar}</div>
           </div>
-          {body(false)}
+          {body()}
           {saveBar()}
         </FullScreen>
       )}
@@ -576,4 +619,10 @@ function FullScreen({
     </div>,
     document.body,
   );
+}
+
+function flowCount(sections: ReturnType<typeof sectionsOf>): string {
+  const items = placed(sections);
+  const steps = new Set(items.map((p) => p.step)).size;
+  return `${steps} ${steps === 1 ? "step" : "steps"} · ${items.length} ${items.length === 1 ? "reply" : "replies"}`;
 }

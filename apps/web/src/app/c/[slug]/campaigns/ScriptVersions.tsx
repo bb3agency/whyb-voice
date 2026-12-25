@@ -57,9 +57,8 @@ export function ScriptVersions({
   readOnly: boolean;
   /** Unsaved changes on the page: a restore would throw them away, so it waits. */
   dirty: boolean;
-  /** Everything stays inside the Versions list, which the page opens too (a phone's ⋯ menu); `only`
-   *  leaves the way in to the page. */
-  list?: { open: boolean; onOpenChange: (open: boolean) => void; only?: boolean };
+  /** Everything stays inside the Versions list, which the page opens too (a phone's ⋯ menu). */
+  list?: { open: boolean; onOpenChange: (open: boolean) => void };
   restore: ActionFeedback<ScriptRestore>;
   onRestore: (input: ScriptRestore) => Promise<unknown>;
 }) {
@@ -93,7 +92,7 @@ export function ScriptVersions({
   return (
     <>
       {list || own === null ? null : putBack}
-      {versions.versions.length > 1 && !list?.only && (
+      {versions.versions.length > 1 && (
         <button
           type="button"
           className={`${SECONDARY_BUTTON_SM} ${list ? "max-sm:hidden" : ""}`}

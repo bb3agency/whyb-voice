@@ -960,7 +960,7 @@ describe("Pip on the campaign pages", () => {
       detail(progressFixture({ id: CAMPAIGN_ID, status: "draft" })),
     );
     // The next thing to do stands open: there is a goal and no script yet.
-    await screen.findByRole("button", { name: "Let Pip write it" });
+    await screen.findByRole("heading", { name: "Let Pip, our AI agent, write the script" });
     expect(rendered.calls.filter((c) => c.method !== "GET")).toEqual([]);
   });
 

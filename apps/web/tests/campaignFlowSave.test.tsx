@@ -1,5 +1,5 @@
 import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { CampaignWorkspace } from "@/app/c/[slug]/campaigns/CampaignWorkspace";
@@ -64,14 +64,8 @@ const routes = (put: unknown): Routes => ({
   [`PUT ${base}/script`]: put,
 });
 
-/** Each step's "Done when…" is on the whole picture; the page shows the steps as one row. */
-const showAll = async () => {
-  await openRows();
-  fireEvent.click(await screen.findByRole("button", { name: "Full screen" }));
-};
-
 const editOutcome = async () => {
-  await showAll();
+  await openRows();
   const box = (await screen.findByLabelText("Done when…, step 1")) as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: "The person is logged in." } });
 };
@@ -157,10 +151,8 @@ describe("steps changed and not saved", () => {
   it("stay on the page while Edit script is open", async () => {
     await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(noReply()));
     await editOutcome();
-    fireEvent.click(screen.getByRole("button", { name: "Close full screen" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
     expect(await screen.findByText("Edit your script")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
     expect((screen.getByLabelText("Done when…, step 1") as HTMLTextAreaElement).value).toBe("The person is logged in.");
     expect(screen.getByRole("button", { name: "Save flow" })).toBeTruthy();
     expect(hasOpenDrafts()).toBe(true);
@@ -169,9 +161,10 @@ describe("steps changed and not saved", () => {
   it("give way to Edit script when nothing in them is changed", async () => {
     await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(noReply()));
     await openRows();
-    fireEvent.click(await screen.findByRole("button", { name: "Edit script" }));
+    await screen.findByLabelText("Done when…, step 1");
+    fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
     expect(await screen.findByText("Edit your script")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "The steps of the call" })).toBeNull();
+    expect(screen.queryByLabelText("Done when…, step 1")).toBeNull();
   });
 });
 
@@ -210,8 +203,11 @@ describe("Show me on the compliance check's script line (C13-a)", () => {
     await waitFor(() => expect((show as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(show);
     expect(fold.getAttribute("aria-expanded")).toBe("true");
-    expect((await screen.findByRole("button", { name: /^Opening:/ })).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("complementary", { name: "Edit the first thing it says" })).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("region", { name: "First thing it says" })).getByRole("button", { expanded: true }),
+      ).toBeTruthy(),
+    );
   });
 
   it("opens Edit script on a part the flow does not hold", async () => {

@@ -13,9 +13,7 @@ import {
   scriptVersionsFixture,
   settingsFixture,
   workspaceFixture,
-  chooseIn,
   openRows,
-  SCRIPT_MENU,
 } from "./campaignFixtures";
 import { noReply, problem, renderClientPage, type ApiCall, type Routes } from "./harness";
 
@@ -137,14 +135,14 @@ describe("Pip writing a campaign's script", () => {
       [`${base}/workspace`]: workspaceFixture({ source_ids: [SOURCE_ID], script: SCRIPT }),
       [`/v1/agents/${FIXTURE_AGENT_ID}/script`]: noReply(),
     });
-    expect(await screen.findByRole("button", { name: /Write it again/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Write it again" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Let Pip write it" })).toBeNull();
   });
 
   it("sends the tone and the note with Generate", async () => {
     const rendered = await render({ [`POST ${base}/script/proposal`]: ready({ status: "drafting", script: null }) });
     fireEvent.change(await screen.findByLabelText("Tone"), { target: { value: "respectful" } });
-    await chooseIn(SCRIPT_MENU, "Add a note for Pip");
+    fireEvent.click(screen.getByRole("button", { name: "Add a note for Pip" }));
     fireEvent.change(screen.getByLabelText("Note for Pip"), { target: { value: "Say the price only when asked." } });
     fireEvent.click(screen.getByRole("button", { name: "Let Pip write it" }));
     await waitFor(() =>
@@ -154,7 +152,7 @@ describe("Pip writing a campaign's script", () => {
 
   it("takes a long note in a box that grows, counts what is left, and sends it whole", async () => {
     const rendered = await render({ [`POST ${base}/script/proposal`]: ready({ status: "drafting", script: null }) });
-    await chooseIn(SCRIPT_MENU, "Add a note for Pip");
+    fireEvent.click(await screen.findByRole("button", { name: "Add a note for Pip" }));
     const box = screen.getByLabelText("Note for Pip");
     expect(box.tagName).toBe("TEXTAREA");
     expect(box.getAttribute("maxLength")).toBe(String(INSTRUCTION_MAX));
@@ -180,9 +178,10 @@ describe("Pip writing a campaign's script", () => {
     await waitFor(() => expect(posted(rendered.calls)).toHaveLength(1));
   });
 
-  it("says on the folded row that no files are picked", async () => {
+  it("says when no sources are picked, with a button to pick them", async () => {
     await render({ [`${base}/workspace`]: workspaceFixture() });
-    expect(await screen.findByText("None picked")).toBeTruthy();
+    expect(await screen.findByText("No files or notes picked. Pip uses only what it is for.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pick files and notes" })).toBeTruthy();
   });
 
   it("points a used-up allowance to the AI usage page", async () => {

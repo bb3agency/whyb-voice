@@ -159,9 +159,6 @@ export async function chooseIn(trigger: string | RegExp, item: string | RegExp):
   return found;
 }
 
-/** The script's own menu: everything about it that is not Write, Edit or Rehearse. */
-export const SCRIPT_MENU = "More actions for the script";
-
 /** Opens one of a campaign's tabs (Script, People, Checks, Progress, ...), whatever count its label
  *  carries, and the rows in it. */
 export async function openTab(name: string): Promise<void> {

@@ -13,8 +13,6 @@ import {
   settingsFixture,
   workspaceFixture,
   openRows,
-  chooseIn,
-  SCRIPT_MENU,
 } from "./campaignFixtures";
 import { noReply, renderClientPage, type Routes } from "./harness";
 
@@ -63,11 +61,6 @@ const routes = (workspace: Routes[string]): Routes => ({
   [`/v1/agents/${FIXTURE_AGENT_ID}/script`]: noReply(),
 });
 
-const showAll = async () => {
-  await openRows();
-  fireEvent.click(await screen.findByRole("button", { name: "Full screen" }));
-};
-
 const outcomeBoxes = () => screen.getAllByRole("textbox", { name: /Done when…/ }) as HTMLTextAreaElement[];
 
 describe("a step's outcome, written by Pip", () => {
@@ -76,7 +69,7 @@ describe("a step's outcome, written by Pip", () => {
       <CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />,
       routes(workspaceFixture({ script: SCRIPT })),
     );
-    await showAll();
+    await openRows();
     await screen.findAllByRole("textbox", { name: /Done when…/ });
     for (const box of outcomeBoxes()) expect(box.placeholder).toBe(OUTCOME_PLACEHOLDER);
     expect(screen.queryByText(OUTCOME_WRITING)).toBeNull();
@@ -93,7 +86,7 @@ describe("a step's outcome, written by Pip", () => {
           : workspaceFixture({ script: setOutcome(SCRIPT, 1, WRITTEN), step_outcomes_pending: false });
       }),
     );
-    await showAll();
+    await openRows();
     const writing = await screen.findAllByText(OUTCOME_WRITING);
     expect(writing.length).toBeGreaterThan(0);
     expect(writing[0]?.getAttribute("role")).toBe("status");
@@ -155,7 +148,7 @@ describe("giving the outcomes back to Pip", () => {
       },
     );
     await openRows();
-    await chooseIn(SCRIPT_MENU, "Let Pip rewrite every “Done when…”");
+    fireEvent.click(await screen.findByRole("button", { name: "Let Pip rewrite every “Done when…”" }));
     await screen.findByRole("dialog");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Rewrite them" }));
@@ -170,8 +163,7 @@ describe("giving the outcomes back to Pip", () => {
       routes(workspaceFixture({ script: setOutcome(SCRIPT, 1, WRITTEN), step_outcomes_by_owner: false })),
     );
     await openRows();
-    fireEvent.keyDown(await screen.findByRole("button", { name: SCRIPT_MENU }), { key: "Enter" });
-    expect(await screen.findByRole("menuitem", { name: "Copy this script" })).toBeTruthy();
-    expect(screen.queryByRole("menuitem", { name: "Let Pip rewrite every “Done when…”" })).toBeNull();
+    await screen.findAllByRole("textbox", { name: /Done when…/ });
+    expect(screen.queryByRole("button", { name: "Let Pip rewrite every “Done when…”" })).toBeNull();
   });
 });

@@ -63,11 +63,9 @@ const routes = (script: CallScript): Routes => ({
   [`PUT ${base}/script`]: workspaceFixture({ script }),
 });
 
-/** On the whole picture, where each reply shows its marks and each step its "Done when…". */
 const render = async (script: CallScript = SCRIPT) => {
   const rendered = await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(script));
   await openRows();
-  fireEvent.click(await screen.findByRole("button", { name: "Full screen" }));
   return rendered;
 };
 
