@@ -61,6 +61,7 @@ from whyb_shared.document_ingest import (
     MAX_SOURCE_BYTES,
     DocumentEmptyError,
     DocumentRefusedError,
+    DocumentUnreadableError,
     ExtractedText,
     OcrUnavailableError,
 )
@@ -98,6 +99,7 @@ from apps.workers.document_ocr import OcrImage, PaidOcrUnusableError, ocr_images
 from apps.workers.document_pictures import read_pictures
 from apps.workers.document_text import assemble, read_document
 from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk
+from apps.workers.read_apart import ReadStoppedError, read_apart
 from apps.workers.storage import delete_objects, kb_upload_prefix, keys_under, read_kb_object
 
 log = get_logger(__name__)
@@ -158,14 +160,60 @@ LINK_FETCH_DEADLINE_S: Final = LINK_FETCH_TIMEOUT_S * (LINK_REDIRECT_LIMIT + 1)
 #: ENGINE scrapes, on its own clock; this reading never reaches a vendor and is never shown
 #: as the client's content. It exists to answer one question: is this page still the page
 #: they approved?
-_SCRIPT_STYLE = re.compile(rb"<(script|style)\b[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
-_TAGS = re.compile(rb"<[^>]+>")
+_SCRIPT_STYLE_OPEN = re.compile(rb"<(script|style)\b", re.IGNORECASE)
 _WHITESPACE = re.compile(rb"\s+")
 
 
+def _without_scripts(body: bytes) -> bytes:
+    """`body` with each `<script>` and `<style>` element, its contents included, as a space.
+
+    Found piece by piece rather than by one pattern: a pattern looks for the end of the page
+    again from every opening that is never closed, which on a 2 MB page is hours in which the
+    worker does nothing else.
+    """
+    lowered = body.lower()
+    out: list[bytes] = []
+    kept = at = 0
+    never_closed: set[bytes] = set()
+    while opening := _SCRIPT_STYLE_OPEN.search(lowered, at):
+        at = opening.end()
+        name = opening.group(1)
+        if name in never_closed:
+            continue
+        opened = lowered.find(b">", at)
+        if opened < 0:
+            break
+        closing = b"</" + name + b">"
+        closed = lowered.find(closing, opened + 1)
+        if closed < 0:
+            never_closed.add(name)
+            if len(never_closed) == 2:
+                break
+            continue
+        out += (body[kept : opening.start()], b" ")
+        kept = at = closed + len(closing)
+    return b"".join((*out, body[kept:]))
+
+
+def _without_tags(body: bytes) -> bytes:
+    """`body` with each tag as a space, for `_without_scripts`'s reason and in its way."""
+    out: list[bytes] = []
+    kept = at = 0
+    while (start := body.find(b"<", at)) >= 0:
+        end = body.find(b">", start + 2)
+        if end < 0:
+            break
+        if body[start + 1 : start + 2] == b">":
+            at = start + 1
+            continue
+        out += (body[kept:start], b" ")
+        kept = at = end + 1
+    return b"".join((*out, body[kept:]))
+
+
 def page_digest(body: bytes) -> str:
-    """A stable digest of a page's visible text. See `_SCRIPT_STYLE` for what it ignores."""
-    stripped = _TAGS.sub(b" ", _SCRIPT_STYLE.sub(b" ", body))
+    """A stable digest of a page's visible text: its scripts, styles and tags are left out."""
+    stripped = _without_tags(_without_scripts(body))
     return hashlib.sha256(_WHITESPACE.sub(b" ", stripped).strip().lower()).hexdigest()
 
 
@@ -345,6 +393,10 @@ async def _extract(
     return extracted
 
 
+#: The seconds a Word, Excel or CSV file may take to read. The largest honest ones take a few.
+MAX_DOCUMENT_READ_S: Final = 60.0
+
+
 async def _read_with_pictures(
     session: AsyncSession, *, tenant_id: UUID, upload_id: UUID, data: bytes, kind: str
 ) -> ExtractedText:
@@ -355,7 +407,20 @@ async def _read_with_pictures(
     the row through the publish, where `ingest_detail` is rewritten at every status. A
     file of pictures alone, on a deployment whose reader is off, is the reader's refusal
     (`conversion_unavailable`), not "no words": its words are there, unread."""
-    parts = read_document(data, kind)  # type: ignore[arg-type]
+    if kind == "txt":
+        parts = read_document(data, "txt")
+    else:
+        try:
+            parts = await read_apart("document", data, kind, seconds=MAX_DOCUMENT_READ_S)
+        except ReadStoppedError as stopped:
+            raise DocumentUnreadableError(
+                reason=f"read_stopped_{stopped.why}",
+                detail="That file takes more work to open than a document should, so we stopped.",
+                remediation=(
+                    "Open it on your computer, remove the pages or sheets your agent does not "
+                    "need, save a fresh copy and upload that one."
+                ),
+            ) from stopped
     pictures = await read_pictures(session, tenant_id=tenant_id, collector=parts.pictures)
     await session.execute(
         text("UPDATE kb_uploads SET read_detail = :detail WHERE id = :id"),

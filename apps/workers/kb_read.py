@@ -38,7 +38,6 @@ publish; a PDF with no words gives the agents nothing until "Read it again" find
 
 from __future__ import annotations
 
-import asyncio
 import io
 import time
 from dataclasses import dataclass, field
@@ -63,6 +62,7 @@ from apps.api.kb import service as kb_service
 from apps.api.kb.models import READ_COPY_KINDS, READ_FAILED, READ_READING, READ_READY
 from apps.api.kb.reading import READ_KB_UPLOAD_JOB
 from apps.workers.document_pictures import PictureCollector, read_pictures
+from apps.workers.read_apart import ReadStoppedError, read_apart
 
 log = get_logger(__name__)
 
@@ -75,11 +75,17 @@ MAX_PAGE_CHARS: Final = 20_000
 #: Scanned pages read by the Gemini reader per document: the photograph upload's own bound.
 #: Pictures on the other pages share it (`document_pictures`).
 MAX_OCR_PAGES: Final = MAX_OCR_IMAGES
-#: The wall-clock seconds one PDF's pages may take, checked before each page. `read_pdf` runs
-#: in a thread, which `asyncio` cannot cancel: when the job overruns `job_timeout` (300 s) the
-#: thread keeps parsing, and arq's retry starts a second one on the same file. A crafted page
-#: costs at most one page past this, not the remaining pages times the retries.
+#: The wall-clock seconds one PDF's pages may take, checked before each page: past it, the
+#: pages read so far are what we have.
 MAX_PDF_READ_S: Final = 60.0
+#: The seconds the page being read then may still take before the whole reading is stopped
+#: (`read_apart`). One page can be made to take minutes, and no check runs inside it.
+LAST_PAGE_S: Final = 15.0
+#: The client's sentence for a PDF whose reading was stopped.
+STOPPED_DETAIL: Final = (
+    "This PDF takes too long to read. Save it again from your computer, or split it into "
+    "smaller files, and send that."
+)
 #: The wall-clock seconds one reading's model calls (scanned pages, then pictures) may take
 #: together. Each scanned page is its own request of up to `OCR_TIMEOUT_S`, so twenty of them
 #: alone could run 900 s; past `job_timeout` arq cancels the job with no retry, the
@@ -487,7 +493,12 @@ async def read_saved_copy(
             )
             return "failed"
         try:
-            reading = await asyncio.to_thread(read_pdf, data)
+            reading: PdfReading = await read_apart(
+                "pdf", data, seconds=MAX_PDF_READ_S + LAST_PAGE_S
+            )
+        except ReadStoppedError:
+            await _mark(session, upload_id, READ_FAILED, detail=STOPPED_DETAIL)
+            return "failed"
         except UnreadablePdfError as unreadable:
             await _mark(session, upload_id, READ_FAILED, detail=unreadable.detail)
             return "failed"

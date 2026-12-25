@@ -15,11 +15,11 @@ import openpyxl
 import pytest
 from apps.api.campaigns import (
     agent_move,
+    contact_sheet,
     controls,
     routes,
     scheduling,
     workspace,
-    workspace_routes,
 )
 from apps.api.campaigns.scheduling import GRACE, DueSchedule, fire_schedule, schedule_campaign
 from apps.api.compliance import whatsapp_optin_routes
@@ -33,6 +33,7 @@ from tests.campaign_controls_test import _account, _audits, _campaign, _client
 from tests.campaign_schedule_test import _ready_campaign, _scheduled_due, _status
 from tests.public_api_test import _keyed
 from whyb_shared.call_script import CallScript
+from whyb_shared.document_ingest import DocumentBombError
 
 pytestmark = [pytest.mark.rls]
 
@@ -186,11 +187,13 @@ async def test_a_small_file_that_unpacks_to_gigabytes_is_never_unpacked(
         opened.append(True)
         raise ValueError
 
-    monkeypatch.setattr(workspace_routes.openpyxl, "load_workbook", unpacks)
+    monkeypatch.setattr(contact_sheet.openpyxl, "load_workbook", unpacks)
+    with pytest.raises(DocumentBombError):
+        contact_sheet.sheet_as_csv(packed.getvalue())
+    assert opened == []
     read = await _sheet(packed.getvalue())
     assert read.status_code == 422, read.text
     assert read.json()["type"].endswith("contact_sheet_unreadable")
-    assert opened == []
 
 
 # --- An agent's new name in its campaigns' scripts --------------------------------------------
