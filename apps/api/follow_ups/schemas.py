@@ -15,6 +15,8 @@ from apps.api.follow_ups import definition as d
 from apps.api.follow_ups.models import MAX_NAME_CHARS
 
 FollowUpStatus = Literal["draft", "live", "paused", "off"]
+#: Why a Follow-up is paused when no person paused it (`models.PAUSE_REASONS`).
+FollowUpPauseReason = Literal["account_reopened"]
 RunStatus = Literal["running", "waiting", "done", "stopped"]
 StarterKey = Literal[
     "call_new_leads",
@@ -105,6 +107,8 @@ class FollowUpOut(_Strict):
     id: UUID
     name: str
     status: FollowUpStatus
+    #: `account_reopened`: it was on when the account closed. None for a person's pause.
+    pause_reason: FollowUpPauseReason | None = None
     starter: MadeFrom | None
     trigger: d.Trigger
     settings: d.Settings
@@ -124,6 +128,8 @@ class FollowUpSummaryOut(_Strict):
     id: UUID
     name: str
     status: FollowUpStatus
+    #: `account_reopened`: it was on when the account closed. None for a person's pause.
+    pause_reason: FollowUpPauseReason | None = None
     starter: MadeFrom | None
     trigger: d.Trigger
     #: What starts it, as one plain line.

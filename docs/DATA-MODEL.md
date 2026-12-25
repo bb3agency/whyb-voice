@@ -203,6 +203,12 @@ business_profiles(id, tenant_id UNIQUE FK organizations, -- FORCEd tenant_isolat
 business_contacts(id, tenant_id FK, position, label, phone_e164 CHECK E.164,
   note TEXT,                          -- when to call, in the client's words
   UNIQUE (tenant_id, phone_e164) DEFERRABLE INITIALLY DEFERRED)   -- FORCEd tenant_isolation
+
+signup_blocks(id, tenant_id FK, kind IN (login, email), subject_ref, kek_id, lifted_at,
+  lifted_by, created_at, updated_at, UNIQUE (tenant_id, subject_ref) WHERE lifted_at IS NULL)
+  -- owners of an account closed for abuse, who may not open a new one (tenancy/signup_blocks.py).
+  -- subject_ref is a keyed HMAC, never the address; kept by the account's erasure. FORCEd
+  -- tenant_isolation, and a FOR SELECT policy for credential_session with no tenant set.
 ```
 
 ONE profile per client, the single source of what every agent says about the business:
@@ -381,6 +387,7 @@ team_alerts(id, tenant_id, agent_id, call_id FK calls, contact_id, trigger IN (a
   -- `agent_test_cases.caller_lines` to 1..20 lines (was 6) so a guided procedure can be a
   -- saved test.
 follow_ups(id, tenant_id, name 1..80, status IN (draft, live, paused, off) DEFAULT draft,
+  pause_reason NULL IN (account_reopened) -- NULL = a person paused it; read only while paused,
   trigger JSONB object, settings JSONB object, draft JSONB array NULL, live_version_id NULL
   FK follow_up_versions, starter NULL IN (call_new_leads, qualify_new_leads,
   missed_call_callback, appointment_reminder, payment_reminder, win_back), created_by NULL
@@ -803,7 +810,8 @@ campaigns(id, tenant_id, agent_id, name, classification ENUM[promotional,transac
     -- place backoff actually exists; the ARQ job ladder is flat (FLOWS §6). The client
     -- chooses it per campaign since D-773: 1–5 tries, each gap one of 15, 30, 60, 120,
     -- 240 or 1440 minutes (`campaigns.service.validated_retry_policy`).
-  auto_pause_reason TEXT NULL CHECK (IN complaint_spike, out_of_credit, spend_cap),
+  auto_pause_reason TEXT NULL CHECK (IN complaint_spike, out_of_credit, spend_cap,
+    account_reopened),
     -- which automatic safety paused it (migration e7a3c5d9b1f4, D-773); maintenance and
     -- the healer have their own marker columns. Cleared by any move a person makes.
   complaint_reviewed_at NULL,
@@ -879,6 +887,8 @@ outbound_webhooks(id, tenant_id, kind ENUM[webhook,google_sheets], url TEXT,
                                             -- rotation replaced, still signing until then
   every_call BOOL DEFAULT true,             -- false (D-1178): only the campaigns and lines
                                             -- that chose it, in `job_destinations`
+  paused_at, failing_since TIMESTAMPTZ NULL, -- held, not sent, until Resume (D-1049)
+  pause_reason NULL IN (key_maker_left),    -- NULL = three days of failures; read while paused
   mapping JSONB, active BOOL)               -- us → client's tools (D-23); table ships in M1,
                                             -- delivery starts M2; HMAC-signed, our envelope;
                                             -- deliveries logged in webhook_deliveries(direction=out)

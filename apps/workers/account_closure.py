@@ -102,7 +102,18 @@ NOTICE_RESTORED: Final = "restored"
 #: client something they can keep" requirement. A second job would be a second mailer for
 #: one message class (CLAUDE.md: one way per problem).
 NOTICE_ADDRESS_CHANGED: Final = "notice_address_changed"
-NOTICE_EVENTS: Final = (NOTICE_CLOSED, NOTICE_RESTORED, NOTICE_ADDRESS_CHANGED)
+#: An operator stopped this client's outgoing calls, or let them start again
+#: (`admin/routes.set_tenant_status`, the only writer of `suspended`). Here for the reason the
+#: address change is: an account notice, by the same mail to the same people.
+NOTICE_SUSPENDED: Final = "suspended"
+NOTICE_SUSPENSION_LIFTED: Final = "suspension_lifted"
+NOTICE_EVENTS: Final = (
+    NOTICE_CLOSED,
+    NOTICE_RESTORED,
+    NOTICE_ADDRESS_CHANGED,
+    NOTICE_SUSPENDED,
+    NOTICE_SUSPENSION_LIFTED,
+)
 
 #: Seconds before each retry, indexed by the attempt that just failed — one shorter than
 #: the budget, because the last attempt has nothing after it. Paced like the hot-lead
@@ -140,12 +151,13 @@ def _reopened(
     suspended: bool,
     numbers_lost: int,
     auto_recharge_ended: bool,
-    running_campaigns: int,
-    waiting_follow_ups: int,
+    paused_campaigns: int,
+    cancelled_starts: int,
+    paused_follow_ups: int,
 ) -> Email:
     """The email that says the account is open again, what the closing ended for good and what
-    starts by itself. Without it an owner looks for a number that is gone, waits for a top-up
-    that will never come, or finds an old campaign ringing people."""
+    waits for the owner (`tenancy/reopened`). Without it an owner looks for a number that is
+    gone, waits for a top-up that will never come, or wonders why nobody is being called."""
     lines = [
         f"The account for {business} is back. Your team can sign in, and your agents can be "
         "published and take calls again.",
@@ -157,26 +169,36 @@ def _reopened(
             "this email and we will tell you what to do."
         )
     changed: list[tuple[str, str]] = []
-    if running_campaigns and not suspended:
-        several = running_campaigns > 1
+    if paused_campaigns:
+        several = paused_campaigns > 1
         changed.append(
             (
                 "Campaigns",
-                (f"{running_campaigns} campaigns were" if several else "One campaign was")
-                + " running when the account closed and "
-                + ("carry" if several else "carries")
-                + " on calling now. Pause "
+                (f"{paused_campaigns} campaigns are" if several else "One campaign is")
+                + " paused and will not call anyone until you start "
                 + ("them" if several else "it")
-                + " on the Campaigns page if you do not want that.",
+                + " again on the Campaigns page.",
             )
         )
-    if waiting_follow_ups:
-        people = "1 person was" if waiting_follow_ups == 1 else f"{waiting_follow_ups} people were"
+    if cancelled_starts:
+        several = cancelled_starts > 1
+        changed.append(
+            (
+                "Planned starts",
+                (f"{cancelled_starts} campaigns were" if several else "One campaign was")
+                + " set to start on a day. "
+                + ("They are drafts" if several else "It is a draft")
+                + " again: set the day on the Campaigns page.",
+            )
+        )
+    if paused_follow_ups:
+        several = paused_follow_ups > 1
         changed.append(
             (
                 "Follow-ups",
-                f"{people} in the middle of a Follow-up and will get its next step now. Pause it "
-                "on the Follow-ups page if you do not want that.",
+                (f"{paused_follow_ups} Follow-ups are" if several else "One Follow-up is")
+                + " paused and will not call or message anyone until you press Resume on the "
+                "Follow-ups page.",
             )
         )
     if numbers_lost:
@@ -209,6 +231,43 @@ def _reopened(
     )
 
 
+def _suspension(*, business: str, slug: str, reason: str | None) -> Email:
+    """The email that says we stopped a client's outgoing calls, in the operator's own words for
+    why. It is the client's only warning before a call is refused."""
+    return product_email(
+        subject=f"Outgoing calls are stopped on your {PRODUCT} account",
+        preheader="Incoming calls are still answered.",
+        heading="We have stopped your outgoing calls",
+        lines=[
+            f"We have suspended the account for {business}. It makes no outgoing calls and runs no "
+            "campaigns until we lift this.",
+            "Your agents still answer incoming calls, and your team can still sign in.",
+            "To put this right, or if you think it is a mistake, reply to this email.",
+        ],
+        facts=[("Reason", reason)] if reason else [],
+        cta="Open your dashboard",
+        url=f"{CONSOLE_BASE}/c/{slug}",
+        reason=account_reason(business),
+    )
+
+
+def _suspension_lifted(*, business: str, slug: str) -> Email:
+    return product_email(
+        subject=f"Your {PRODUCT} account can call out again",
+        preheader="The suspension is lifted.",
+        heading="Your outgoing calls are back on",
+        lines=[
+            f"We have lifted the suspension on the account for {business}. It can make outgoing "
+            "calls again.",
+            "Campaigns that were running carry on by themselves. Pause them on the Campaigns page "
+            "if you do not want that.",
+        ],
+        cta="Open your dashboard",
+        url=f"{CONSOLE_BASE}/c/{slug}",
+        reason=account_reason(business),
+    )
+
+
 def _compose(
     *,
     event: str,
@@ -217,11 +276,13 @@ def _compose(
     erase_on: str | None,
     reason: str | None,
     erase_now: bool = False,
+    by_owner: bool = False,
     suspended: bool = False,
     numbers_lost: int = 0,
     auto_recharge_ended: bool = False,
-    running_campaigns: int = 0,
-    waiting_follow_ups: int = 0,
+    paused_campaigns: int = 0,
+    cancelled_starts: int = 0,
+    paused_follow_ups: int = 0,
 ) -> Email:
     """The email, in the client's terms and with nothing they cannot act on.
 
@@ -245,9 +306,14 @@ def _compose(
             suspended=suspended,
             numbers_lost=numbers_lost,
             auto_recharge_ended=auto_recharge_ended,
-            running_campaigns=running_campaigns,
-            waiting_follow_ups=waiting_follow_ups,
+            paused_campaigns=paused_campaigns,
+            cancelled_starts=cancelled_starts,
+            paused_follow_ups=paused_follow_ups,
         )
+    if event == NOTICE_SUSPENDED:
+        return _suspension(business=business, slug=slug, reason=reason)
+    if event == NOTICE_SUSPENSION_LIFTED:
+        return _suspension_lifted(business=business, slug=slug)
     if event == NOTICE_ADDRESS_CHANGED:
         # NO ADDRESSES IN THE BODY, neither the old nor the new. This message goes to the
         # address being replaced, so it already knows which one it is; naming the NEW one
@@ -309,6 +375,13 @@ def _compose(
             "retention periods already set on your account.",
         ]
         preheader = "What has stopped, and what happens to your records."
+    if by_owner:
+        # The code went to one owner's mailbox; this goes to all of them, so an account closed
+        # by somebody in the wrong mailbox is still heard about while it can be undone.
+        numbers = (
+            "An owner of the account did this from the dashboard. If it was not you, reply "
+            f"straight away and we will open it again.\n\n{numbers}"
+        )
     return product_email(
         subject=f"Your {PRODUCT} account is closed",
         preheader=preheader,
@@ -397,7 +470,8 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
     async with tenant_session(tenant_id) as session:
         org = (
             await session.execute(
-                text("SELECT name, slug FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+                text("SELECT name, slug, status FROM organizations WHERE id = :tid"),
+                {"tid": tenant_id},
             )
         ).first()
         if org is None:
@@ -411,7 +485,12 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
                 tenant_id=str(tenant_id),
             )
             return "tenant_missing"
-        business, slug = str(org[0]), str(org[1])
+        business, slug, status = str(org[0]), str(org[1]), str(org[2])
+        if (event == NOTICE_SUSPENDED and status != "suspended") or (
+            event == NOTICE_SUSPENSION_LIFTED and status != "active"
+        ):
+            # Moved again, or closed, before this ran: the later move sends its own email.
+            return "no_longer_true"
 
         # THE ADDRESS-CHANGE NOTICE GOES TO THE ADDRESS BEING REPLACED, which by the time
         # this job runs is no longer on the row — so it is carried in the payload and is
@@ -423,15 +502,21 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
         recipients = (
             [explicit]
             if explicit
-            else await account_recipients(session, tenant_id=tenant_id, with_departed=True)
+            else await account_recipients(
+                session,
+                tenant_id=tenant_id,
+                # Somebody removed from the team hears that the account closed or came back, and
+                # nothing about how it is run in between.
+                with_departed=event in (NOTICE_CLOSED, NOTICE_RESTORED),
+            )
         )
         if not recipients:
             alert(
                 "WORKER_TERMINAL",
                 "account_notice_no_channel",
                 detail=(
-                    "client has no billing address and no active owner, so the closure "
-                    "notice cannot be delivered — tell them another way"
+                    "client has no billing address and no active owner, so the account "
+                    f"notice ({event}) cannot be delivered — tell them another way"
                 ),
                 tenant_id=str(tenant_id),
             )
@@ -444,11 +529,13 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             erase_on=ist_day(date.fromisoformat(str(erase_on))) if erase_on else None,
             reason=str(reason) if reason else None,
             erase_now=bool(payload.get("erase_now")),
+            by_owner=bool(payload.get("by_owner")),
             suspended=bool(payload.get("suspended")),
             numbers_lost=int(payload.get("numbers_lost") or 0),
             auto_recharge_ended=bool(payload.get("auto_recharge_ended")),
-            running_campaigns=int(payload.get("running_campaigns") or 0),
-            waiting_follow_ups=int(payload.get("waiting_follow_ups") or 0),
+            paused_campaigns=int(payload.get("paused_campaigns") or 0),
+            cancelled_starts=int(payload.get("cancelled_starts") or 0),
+            paused_follow_ups=int(payload.get("paused_follow_ups") or 0),
         )
         transport = get_transport(
             EmailPurpose.SECURITY if event == NOTICE_ADDRESS_CHANGED else EmailPurpose.NOTIFICATIONS
@@ -477,7 +564,11 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             # to send it. Domains and a count, never addresses (hard rule 6).
             await write_audit(
                 session,
-                action=f"tenant.closure_notice_{event}",
+                action=(
+                    f"tenant.notice_{event}"
+                    if event in (NOTICE_SUSPENDED, NOTICE_SUSPENSION_LIFTED)
+                    else f"tenant.closure_notice_{event}"
+                ),
                 actor_type="system",
                 tenant_id=tenant_id,
                 object_type="organization",
@@ -529,7 +620,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
         "WORKER_DELIVERY",
         "account_notice_exhausted",
         detail=(
-            f"closure notice undelivered after {attempt} attempt(s); the client has not "
+            f"account notice ({event}) undelivered after {attempt} attempt(s); the client has not "
             "been told their account state changed"
         ),
         tenant_id=str(tenant_id),
@@ -655,11 +746,13 @@ async def enqueue_closure_notice(
     erase_on: str | None = None,
     reason: str | None = None,
     erase_now: bool = False,
+    by_owner: bool = False,
     suspended: bool = False,
     numbers_lost: int = 0,
     auto_recharge_ended: bool = False,
-    running_campaigns: int = 0,
-    waiting_follow_ups: int = 0,
+    paused_campaigns: int = 0,
+    cancelled_starts: int = 0,
+    paused_follow_ups: int = 0,
 ) -> None:
     """Promise the client's notice, in the caller's transaction.
 
@@ -676,9 +769,11 @@ async def enqueue_closure_notice(
     from a caller, and a notice with no closure is a client told their business was shut
     down when it was not.
 
-    `erase_on` is the IST day as `2027-01-24`; `erase_now` is a closing with no wait. The last
-    five belong to a reopening: whether outgoing calls are still stopped, and what changed or
-    starts by itself (`closure.since_closed`), read in the transaction that reopened it.
+    `erase_on` is the IST day as `2027-01-24`; `erase_now` is a closing with no wait;
+    `by_owner` one the owner made from the dashboard. The rest
+    belong to a reopening: whether outgoing calls are still stopped, what the closing ended
+    (`closure.since_closed`) and what came back paused (`reopened.keep_quiet`), read in the
+    transaction that reopened it.
     """
     await enqueue_outbox(
         session,
@@ -689,11 +784,29 @@ async def enqueue_closure_notice(
             "erase_on": erase_on,
             "reason": reason,
             "erase_now": erase_now,
+            "by_owner": by_owner,
             "suspended": suspended,
             "numbers_lost": numbers_lost,
             "auto_recharge_ended": auto_recharge_ended,
-            "running_campaigns": running_campaigns,
-            "waiting_follow_ups": waiting_follow_ups,
+            "paused_campaigns": paused_campaigns,
+            "cancelled_starts": cancelled_starts,
+            "paused_follow_ups": paused_follow_ups,
+        },
+    )
+
+
+async def enqueue_suspension_notice(
+    session: AsyncSession, *, tenant_id: UUID, suspended: bool, reason: str | None = None
+) -> None:
+    """Promise the client's email about a suspension, or its lifting, in the transaction that
+    makes it. `reason` is sent as the operator typed it, which the console says beside the box."""
+    await enqueue_outbox(
+        session,
+        job=NOTICE_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "event": NOTICE_SUSPENDED if suspended else NOTICE_SUSPENSION_LIFTED,
+            "reason": reason if suspended else None,
         },
     )
 
@@ -880,11 +993,14 @@ __all__ = [
     "NOTICE_EVENTS",
     "NOTICE_JOB",
     "NOTICE_RESTORED",
+    "NOTICE_SUSPENDED",
+    "NOTICE_SUSPENSION_LIFTED",
     "SWEEP_BUDGET",
     "SWEEP_MINUTE",
     "account_recipients",
     "enqueue_closure_notice",
     "enqueue_notice_address_changed",
+    "enqueue_suspension_notice",
     "notify_account_closed",
     "sweep_due_erasures",
 ]

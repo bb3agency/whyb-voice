@@ -4349,7 +4349,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # Follow-up runs (D-940): stopped, and their copy of each number anonymized.
         await _erase_follow_up_runs(session)
         await session.execute(
-            text("UPDATE follow_ups SET status = 'off', updated_at = now() WHERE status <> 'off'")
+            text(
+                "UPDATE follow_ups SET status = 'off', pause_reason = NULL, updated_at = now() "
+                "WHERE status <> 'off'"
+            )
         )
         # THE QUEUED AND DEAD-LETTERED JOBS (P6.7), which no arm above can see: the table
         # has no `tenant_id` and no RLS policy, so it is reached by the tenant id inside

@@ -370,7 +370,7 @@ D-935 troubleshooting and line-protection healer, D-936 proactive notes, D-937 P
 | setup | Skip / dismiss a wizard step | (none) | now | MISSING |
 | go-live | Finish / dismiss go-live guide | (none) | now | MISSING |
 | go-live | "What's left before going live?" | settings_find:verification_status | read | COVERED |
-| account | Delete the account | screen only | - | NEVER (deleting the account) |
+| account | Close the account (`/v1/account-closure`) | screen only | - | NEVER (closing the account: the owner, a code from their own email) |
 
 ### Routines (Pip), compliance screens, reports
 

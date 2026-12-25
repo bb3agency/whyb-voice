@@ -763,7 +763,7 @@ async def load_endpoint(session: AsyncSession, endpoint_id: UUID) -> dict[str, A
             text(
                 "SELECT id, url, secret_ref, mapping, active, kind, include_recording_url, "
                 "CASE WHEN previous_secret_expires_at > now() THEN previous_secret_ref END, "
-                "include_transcript, include_raw_transcript, paused_at, tenant_id "
+                "include_transcript, include_raw_transcript, paused_at, tenant_id, pause_reason "
                 "FROM outbound_webhooks WHERE id = :id"
             ),
             {"id": endpoint_id},
@@ -786,8 +786,9 @@ async def load_endpoint(session: AsyncSession, endpoint_id: UUID) -> dict[str, A
         "include_transcript": bool(row[8]),
         "include_raw_transcript": bool(row[9]),
         "include_raw_phone": sends_full_phone(str(row[5]), row[3]),
-        # Paused by the breaker (D-1049): the worker holds the delivery instead of sending.
+        # Paused (`integrations/breaker.py`): the worker holds the delivery instead of sending.
         "paused": row[10] is not None,
+        "pause_reason": row[12],
     }
 
 

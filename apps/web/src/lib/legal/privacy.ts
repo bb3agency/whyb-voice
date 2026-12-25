@@ -1574,6 +1574,11 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "is told how many of their documents mention you, and removing them is " +
                   "manual work on their side.",
                 "Backups age out on their own 35-day cycle.",
+                "If we close an account because our rules were broken, we keep a one-way " +
+                  "code made from each owner's sign-in and email address, so that the same " +
+                  "person cannot open another account. The address cannot be read from the " +
+                  "code. It is no longer used once we reverse the decision or the account " +
+                  "is opened again.",
                 "A client's conversations with the in-app assistant are searched for " +
                   "the number, and every stored question or answer that contains it is " +
                   "deleted. The notes the assistant distils from those conversations are " +

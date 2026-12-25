@@ -65,7 +65,7 @@ from apps.api.core.queue import enqueue, job_id_for, job_try
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.integrations import leadsquared, service
-from apps.api.integrations.breaker import HELD
+from apps.api.integrations.breaker import HELD, KEY_MAKER_LEFT
 from apps.api.reliability.service import outbox_message_id
 from apps.workers import leadsquared_sync, sheets_sync, storage
 
@@ -359,9 +359,9 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
         )
 
     if endpoint.get("paused"):
-        # The breaker paused this endpoint (D-1049, `integrations/breaker.py`): kept for
-        # Resume, which replays it in order, rather than sent to a receiver that has failed
-        # for three days. Not an attempt, so the count stays at the attempts made.
+        # Paused (`integrations/breaker.py`): kept for Resume, which replays it in order,
+        # rather than sent to a receiver that has failed for three days, or to the program of
+        # somebody who left the team. Not an attempt, so the count stays at the attempts made.
         async with tenant_session(tenant_id) as session:
             await service.record_delivery(
                 session,
@@ -371,7 +371,11 @@ async def deliver_outbound_webhook(ctx: dict[str, Any], payload: dict[str, Any])
                 status=HELD,
                 attempts=attempt - 1,
                 status_code=None,
-                reason="endpoint_paused",
+                reason=(
+                    "endpoint_maker_left"
+                    if endpoint["pause_reason"] == KEY_MAKER_LEFT
+                    else "endpoint_paused"
+                ),
                 outbox_message_id=message_id,
             )
         return "held"

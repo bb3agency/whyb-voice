@@ -65,6 +65,7 @@ from apps.api.core.settings import get_settings, resolve_hmac_key
 from apps.api.db.base import uuid7
 from apps.api.db.session import credential_session
 from apps.api.integrations.egress_guard import egress_client
+from apps.api.tenancy.signup_blocks import assert_may_open_account
 
 log = get_logger(__name__)
 
@@ -533,6 +534,8 @@ async def finish(
                     "No WHYB Voice account uses this Google account's email address.",
                     "Use the invitation your workspace owner sent, or write to us.",
                 )
+            if not invited:
+                await assert_may_open_account(email=email)
             name = str(id_claims.get("name") or "").strip()[:120] or None
             subject_id = await create_verified_client(email=email, name=name, at=at)
             if subject_id is None:

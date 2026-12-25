@@ -61,6 +61,7 @@ const OPEN: Closure = {
   erased_at: null,
   restorable: false,
   days_remaining: null,
+  signups_blocked: false,
   forfeited_credit_inr: "0.00",
 };
 

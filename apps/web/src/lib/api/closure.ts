@@ -69,12 +69,25 @@ export function useClosure(tenantId: string): UseQueryResult<Closure> {
 export function useCloseAccount(tenantId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ reason, graceDays }: { reason: string; graceDays: number | null }) =>
+    mutationFn: ({
+      reason,
+      graceDays,
+      forAbuse = false,
+    }: {
+      reason: string;
+      graceDays: number | null;
+      /** Its owners cannot open a new account, also after the erasure, until it is lifted. */
+      forAbuse?: boolean;
+    }) =>
       confirmedAdminRequest<Closure>(
         closurePath(tenantId),
         {
           method: "POST",
-          body: graceDays == null ? { reason } : { reason, grace_days: graceDays },
+          body: {
+            reason,
+            ...(graceDays == null ? {} : { grace_days: graceDays }),
+            ...(forAbuse ? { for_abuse: true } : {}),
+          },
           confirmAction: closureConfirmation(tenantId),
         },
         "Closing this client's account.",
@@ -94,6 +107,18 @@ export function useRestoreAccount(tenantId: string) {
   return useMutation({
     mutationFn: () =>
       apiRequest<Closure>(adminSession(), closurePath(tenantId), { method: "DELETE" }),
+    onSuccess: () => invalidate(client, tenantId),
+  });
+}
+
+/** Keep a closed account's owners from opening a new one (`true`), or let them again. */
+export function useSignupBlock(tenantId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (block: boolean) =>
+      apiRequest<Closure>(adminSession(), `${closurePath(tenantId)}/signup-block`, {
+        method: block ? "POST" : "DELETE",
+      }),
     onSuccess: () => invalidate(client, tenantId),
   });
 }

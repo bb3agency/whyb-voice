@@ -239,6 +239,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     ...SUMMARY,
     // Priced from the open credit, so a top-up moves it (W9.3).
     "wallet-live-rate",
+    // The unused credit an owner would lose by closing the account.
+    "account-closure",
     // The Performance summary's spend column (`/v1/analytics/summary`).
     "analytics",
     "wallet",
@@ -280,6 +282,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     // What an agent's action sent (`action_invocations`).
     "whatsapp-history",
     "agent",
+    // How many agents a closing would stop.
+    "account-closure",
     // An agent's memory switch decides who it may remember (W7.3).
     "remembered-callers",
     // How they speak, the training every agent is given (`company_trainings`, D-996).

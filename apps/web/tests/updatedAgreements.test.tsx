@@ -40,7 +40,7 @@ describe("agreements that changed", () => {
   it("asks the owner on opening the account, and accepts in place", async () => {
     const { calls } = await page(due("reacceptance_required"));
     const dialog = await screen.findByRole("dialog", { name: TITLE });
-    expect(dialog.textContent).toContain("A campaign that is already running carries on.");
+    expect(dialog.textContent).toContain("Running campaigns carry on.");
     fireEvent.click(await within(dialog).findByRole("checkbox"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Accept" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

@@ -119,6 +119,8 @@ _NULLABLE_STR: Final = {"anyOf": [{"type": "string"}, {"type": "null"}]}
 
 def _status(row: service.Row) -> str:
     word = _STATUS_WORDS.get(row.status, row.status)
+    if row.pause_reason is not None:
+        word += " since the account was opened again"
     if row.live_number is not None:
         word += f" (version {row.live_number})"
     if row.has_unpublished_changes and row.status != "draft":

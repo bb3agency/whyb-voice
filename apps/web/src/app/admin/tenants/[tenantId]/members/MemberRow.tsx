@@ -257,6 +257,11 @@ export function MemberRow({
                     ? "They had no leads."
                     : `${formatCountOf(remove.data.leads_still_assigned, "lead")} ${remove.data.leads_still_assigned === 1 ? "is" : "are"} still assigned to them.`}
                   {remove.data.alerts_stopped > 0 && " Alerts about callers no longer go to them."}
+                  {remove.data.webhooks_stopped > 0 &&
+                    " Sending to what their programs set up is paused until an owner resumes it on Integrations."}
+                  {remove.data.takes_calls_as
+                    ? ` Their phone is still on the client's list of people who take calls, as ${remove.data.takes_calls_as}. It comes off on the client's business profile.`
+                    : null}
                 </p>
               </NoticeBox>
               {remove.data.leads_still_assigned > 0 && slug !== undefined && (

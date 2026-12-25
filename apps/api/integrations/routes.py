@@ -299,6 +299,8 @@ class EndpointOut(Strict):
     auto_subscribe_new_events: bool = False
     # Paused by the breaker after three days of failures; deliveries are held until Resume.
     paused_at: datetime | None = None
+    # Why it is paused when it did not fail: the person whose API key made it left the team.
+    pause_reason: Literal["key_maker_left"] | None = None
     # When the failing streak began; Resume also re-sends what failed since then.
     failing_since: datetime | None = None
     # Created by an API key through `/api/v1` rather than by a person.
@@ -465,6 +467,7 @@ async def _endpoint_rows(
                 "include_recording_url, include_transcript, include_raw_transcript, "
                 "CASE WHEN previous_secret_expires_at > now() THEN previous_secret_expires_at END, "
                 "mapping, auto_subscribe_new_events, paused_at, failing_since, "
+                "CASE WHEN paused_at IS NOT NULL THEN pause_reason END, "
                 "managed_by_key_id IS NOT NULL, every_call, tenant_id FROM outbound_webhooks "
                 + tail
             ),
@@ -479,7 +482,7 @@ async def _endpoint_rows(
             url=r[1],
             events=list(r[2] or []),
             active=bool(r[3]),
-            secret_fingerprint=service.held_fingerprint(r[4], tenant_id=r[17], endpoint_id=r[0]),
+            secret_fingerprint=service.held_fingerprint(r[4], tenant_id=r[18], endpoint_id=r[0]),
             include_recording_url=bool(r[7]),
             include_transcript=bool(r[8]),
             include_raw_transcript=bool(r[9]),
@@ -489,8 +492,9 @@ async def _endpoint_rows(
             auto_subscribe_new_events=bool(r[12]),
             paused_at=r[13],
             failing_since=r[14],
-            managed_by_api_key=bool(r[15]),
-            every_call=bool(r[16]),
+            pause_reason=r[15],
+            managed_by_api_key=bool(r[16]),
+            every_call=bool(r[17]),
             chosen_by=[
                 DestinationJobOut(kind="campaign" if k == "campaign" else "line", id=i, name=n)
                 for k, i, n in chosen.get(r[0], [])
@@ -1339,7 +1343,8 @@ class EndpointResumeOut(Strict):
     openapi_extra=permission_meta("org:manage"),
     summary="Resume a paused endpoint and send what it missed, oldest first",
     description=(
-        "An endpoint whose every delivery failed for three days is paused, not deactivated: "
+        "An endpoint whose every delivery failed for three days, or whose API key's maker "
+        "left the team, is paused, not deactivated: "
         "what it would have been sent is kept (`status: held`). Resume sends every held "
         "delivery and every delivery that failed since the failures began, oldest first, "
         "each under its own envelope `id`. Idempotent: an endpoint that is not paused "

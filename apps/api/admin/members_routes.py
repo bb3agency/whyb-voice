@@ -235,6 +235,12 @@ class TeamMemberRemovedOut(BaseModel):
     leads_still_assigned: int
     #: Their emails and numbers that were told about callers ("Tell my team") and are not now.
     alerts_stopped: int
+    #: Destinations their programs had set up with their API keys: paused, and sent nothing,
+    #: until an owner presses Resume on Integrations.
+    webhooks_stopped: int
+    #: The name their phone is under on the business's list of people callers are handed to, if
+    #: it is there. It STAYS there: taking it off could leave callers with nobody to talk to.
+    takes_calls_as: str | None
 
 
 async def _roster(

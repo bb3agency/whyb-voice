@@ -104,7 +104,7 @@ describe("a client's page whose re-read failed", () => {
   it("keeps the reason for closing it", async () => {
     const open = {
       tenant_id: TENANT, status: "active", closed_at: null, erase_after: null, reason: null, closed_by: null,
-      erased_at: null, restorable: false, days_remaining: null, forfeited_credit_inr: "0.00",
+      erased_at: null, restorable: false, days_remaining: null, signups_blocked: false, forfeited_credit_inr: "0.00",
     } satisfies Closure;
     let answer: unknown = open;
     await renderAdminRoute(<ClosurePage params={routeParams({ tenantId: TENANT })} />, {

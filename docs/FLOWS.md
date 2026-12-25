@@ -693,6 +693,17 @@ presigned) → retention countdown per policy → deletion_requests execution (o
 engine records via adapter) → proof certificate → org status churned; number released or
 ported per client wish.
 
+- **An owner closes the account themselves (Terms cl. 11), or an operator does.** Both are
+  `tenancy/closing.close_and_tell`: the same 30 days, the same email to every owner, the same undo.
+  The owner's page is `/c/{slug}/settings/close-account` (`tenancy/closure_routes.py`): an owner
+  only, never a view-as session or Pip, the business's name typed, and a code emailed to them for
+  exactly this. The audit row names them, and the email tells every owner that one of them did it.
+- **Closed for abuse.** An operator's tick on the closing, or a button on the closing page of an
+  account closed already (an owner may have closed it first), keeps its owners' logins and email
+  addresses from opening a new account: by the emailed code, by Google, with a login they still
+  have, or by an invitation to be an owner. They are told so only once they have proved the
+  address, and to contact us. Being invited as staff is not refused. It outlives the erasure, and
+  ends when an operator lifts it or reopens the account (`tenancy/signup_blocks.py`).
 - **A stopped client's rented numbers are held, then released (D-860).** Stopped = the
   account closed, or the prepaid wallet below zero for `number_hold_after_negative_days`
   (console, default 7, proposed and not confirmed by the founder). Each number we rent for
@@ -717,7 +728,10 @@ ported per client wish.
   and the status switch has no way out of `churned`; the one door back is the undo on the
   client's Closure page (`tenancy/closure.restore_account`). It cannot bring back a number given
   up meanwhile or the approval for automatic top-ups, and the email that says the account is
-  open again names both. An erased client is a 404 on the status switch rather than a 409: it is
+  open again names both. Its running campaigns and live Follow-ups come back paused, a campaign
+  waiting for its day comes back as a draft, and none of our own jobs resumes any of them; the
+  owner does, and the same email says where (`tenancy/reopened.py`). Incoming calls are
+  answered at once. An erased client is a 404 on the status switch rather than a 409: it is
   not a client any more, and coming back is a new account.
 - **A closed account stops answering (D-671).** The close detaches every number from its
   agent (`agents/lifecycle.release_account_numbers`) and the undo re-attaches
