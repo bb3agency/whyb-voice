@@ -491,14 +491,16 @@ async def record_entry(
     # it charges) stamps its entry EARLIER than a top-up that started later and
     # committed first — even though the advisory lock correctly serialized them. The
     # ledger then reads back out of write order and `_newest_balance` returns a balance
-    # that is missing a real entry. `clock_timestamp()` is the moment of the INSERT,
-    # and because the lock is held across read-decide-write it is strictly increasing
-    # per tenant.
+    # that is missing a real entry. `clock_timestamp()` is the moment of the INSERT. It can
+    # step back (a clock correction, a restored server), and an entry dated before the last
+    # one would be missing from every balance after it, so each is dated past the last.
     await session.execute(
         text(
             "INSERT INTO credit_ledger (id, tenant_id, delta, reason, ref, balance_after, "
             "occurred_at, meta, created_at) VALUES (:id, :tid, :delta, :reason, :ref, "
-            ":balance, clock_timestamp(), CAST(:meta AS jsonb), clock_timestamp())"
+            ":balance, GREATEST(clock_timestamp(), (SELECT max(occurred_at) FROM credit_ledger "
+            "WHERE tenant_id = :tid) + interval '1 microsecond'), CAST(:meta AS jsonb), "
+            "clock_timestamp())"
         ),
         {
             "id": uuid7(),
