@@ -240,6 +240,24 @@ async def place_holds(
     return placed
 
 
+async def restate_reason(session: AsyncSession, *, reason: NumberHoldReason) -> int:
+    """Make this tenant's open holds say why it is stopped NOW, and owe the first email again for
+    each that changed. An account closed while its empty wallet already held its numbers, or
+    reopened with the wallet still empty, would otherwise go on being told the way to keep them
+    that no longer works: adding credit nobody can sign in to add, or a reopening that has
+    happened. The release date stays: it follows the rent day, not the reason."""
+    rows = (
+        await session.execute(
+            text(
+                "UPDATE phone_number_holds SET reason = :reason, start_notice_at = NULL, "
+                "updated_at = now() WHERE ended_at IS NULL AND reason <> :reason RETURNING id"
+            ),
+            {"reason": reason},
+        )
+    ).all()
+    return len(rows)
+
+
 async def queue_hold_settlement(session: AsyncSession, *, tenant_id: UUID) -> None:
     """Owe this tenant a pass of the hold job, in the caller's transaction: a closure, a
     reopening and a wallet climbing back to zero each act on the phone at once rather than
@@ -436,6 +454,7 @@ __all__ = [
     "release_instant",
     "reminder_instant",
     "renewal_days",
+    "restate_reason",
     "resume_holds",
     "stopped_reason",
 ]
