@@ -113,8 +113,9 @@ the restore, and an agent that did not take the restore **is still telling every
 platform is down**. This is the only failure in this feature that a client feels after the
 window is over.
 
-Read the ops engine-drift panel, find the named agents, and republish each from its own
-screen. `sweep_engine_drift` will also report them against our record.
+Each one is tried again by itself: its live apply, listed in the ops console with the cause
+`maintenance_ended`. Republish from its own screen any agent that list shows as failed, once
+the code beside it is dealt with. `sweep_engine_drift` also reports them against our record.
 
 ## 6. Publishing an agent is refused while a window is open
 
