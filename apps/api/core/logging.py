@@ -94,7 +94,11 @@ _PHONE_RE = re.compile(r"\+?\d[\d\s-]{7,}\d")
 # the domain is the business, and a log line needs neither. `recipient_domain` is the
 # extra that exists for when an operator does need the second half (`auth_email.py`),
 # and it carries no `@`, so it is untouched by this.
-_EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
+#
+# IT STARTS ONLY WHERE A RUN OF SUCH CHARACTERS STARTS. With `\b` there, "a-a-a-..." tries
+# every letter and reads to the end from each: 0.2 s for the 8 KB path a stranger may put in
+# a request, 17 s for 64 KB, with the event loop held.
+_EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+\b")
 # A uuid is digits and hyphens too, and uuid_v7 is TIME-PREFIXED, so its leading
 # segments are mostly decimal — `019fef30-ef78-7420-900b-c603a569b465` contains
 # `78-7420-900`, which the phone pattern matches. Masking it corrupts the one thing a

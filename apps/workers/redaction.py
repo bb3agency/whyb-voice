@@ -90,9 +90,11 @@ _MAX_GROUPS = 4  # a country code plus at most three national groups
 _OTP_RE = re.compile(
     r"\b(?:otp|o\.?t\.?p|code|pin|password)\b[^0-9]{0,20}(\d{4,8})\b", re.IGNORECASE
 )
-_EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
+# These two start only where a run of their characters starts. With `\b` there, a long text of
+# "a-a-a-..." is read to its end from every letter: 28 s for 64 KB, with the event loop held.
+_EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+\b")
 # UPI ids look like `name@bank` but must not swallow emails; checked after email.
-_UPI_RE = re.compile(r"\b[\w.-]{2,}@(?:ok\w+|paytm|ybl|axl|upi|apl|ibl)\b", re.IGNORECASE)
+_UPI_RE = re.compile(r"(?<![\w.-])[\w.-]{2,}@(?:ok\w+|paytm|ybl|axl|upi|apl|ibl)\b", re.IGNORECASE)
 
 # Digit words in Latin letters: English, and Telugu and Hindi as a transliterating recogniser
 # writes them. Our own call loop asks for each language's own letters (`voice_worker/providers`,

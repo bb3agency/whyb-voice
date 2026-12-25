@@ -22,15 +22,18 @@ from apps.api.retrieval.cache import QuestionNotCacheableError, normalise
 #: The most of one page, and of all of them, an agent reads while a caller waits.
 PAGE_CHARS: Final = 500
 ALL_CHARS: Final = 1200
+#: Of a page's text, what is cleaned at all: far more than the `PAGE_CHARS` kept.
+_READ_CHARS: Final = 4000
 
 _SPACE: Final = re.compile(r"\s+")
 #: Zero-width and direction marks, which hide a number from the patterns below.
 _HIDDEN: Final = re.compile(r"[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 _ADDRESS: Final = re.compile(
     r"(?:https?://|www\.)\S+"
-    # An email or a UPI id, and a bare domain with whatever follows it.
-    r"|[\w.+-]+@[\w.-]+"
-    r"|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b(?:/\S*)?",
+    # An email or a UPI id, and a bare domain with whatever follows it. Each starts only where
+    # a run of its characters starts, or a long run is read to its end from every letter.
+    r"|(?<![\w.+-])[\w.+-]+@[\w.-]+"
+    r"|(?<![a-z0-9-])(?<![a-z0-9-]\.)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b(?:/\S*)?",
     re.IGNORECASE,
 )
 _DATE: Final = re.compile(
@@ -99,7 +102,7 @@ def passages(extracts: Sequence[Extract], *, today: date, must_be_dated: bool) -
     for extract in extracts:
         if must_be_dated and extract.dated is None:
             continue
-        words = cleaned(extract.text)[: min(PAGE_CHARS, room)].strip()
+        words = cleaned(extract.text[:_READ_CHARS])[: min(PAGE_CHARS, room)].strip()
         if not words:
             continue
         when = (

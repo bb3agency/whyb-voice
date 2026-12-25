@@ -2727,7 +2727,8 @@ _DASH: Final = (
 )
 _ZERO_WIDTH: Final = "".join(map(chr, (0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF)))
 _MARKER_GAP: Final = rf"(?:[^\S\r\n]|[{_ZERO_WIDTH}])*"
-_MARKER_OPENING: Final = re.compile(rf"{_DASH}{{3,}}(?={_MARKER_GAP}\w)")
+#: From the first dash of a run only: from every dash in it, a run of 60,000 takes minutes.
+_MARKER_OPENING: Final = re.compile(rf"(?<!{_DASH}){_DASH}{{3,}}(?={_MARKER_GAP}\w)")
 _MARKER_CLOSING: Final = re.compile(rf"(\w{_MARKER_GAP}){_DASH}{{3,}}")
 
 
@@ -3344,7 +3345,7 @@ ADDRESS_RULE: Final = (
     "only if they ask you to spell it."
 )
 #: A web address written in a script or step: a word, a dot, then letters, no space.
-_WEB_ADDRESS: Final = re.compile(r"\b[A-Za-z0-9-]{2,}\.[A-Za-z]{2,24}\b")
+_WEB_ADDRESS: Final = re.compile(r"(?<![A-Za-z0-9-])[A-Za-z0-9-]{2,}\.[A-Za-z]{2,24}\b")
 
 
 def screen_steps_bullet(language: str | None, verb: ScreenVerb = "tap") -> str:
