@@ -696,6 +696,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Loud in the console, not in the inbox.
     "hot_lead_notification_exhausted": "attention",
     "hot_lead_no_channel": "attention",
+    # The bell still says the campaign finished; its email went to nobody.
+    "campaign_finished_undelivered": "attention",
     # Tell my team (D-904): a caller the agent promised a person to, whose team was never
     # told, and a team address that never got its code.
     "team_alert_exhausted": "attention",
@@ -780,6 +782,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "lead_push_bad_token": "record",
     "meta_batch_over_cap": "attention",
     "lead_push_over_cap": "attention",
+    # The 503 that push is answered with, relayed as every 5xx is; the row above is the alarm.
+    "lead_push_too_many": "record",
     # ── The reliability path ──────────────────────────────────────────────────
     # arq accepted work for a job name no worker registered AND DROPPED IT. This is deploy
     # skew silently eating side effects.

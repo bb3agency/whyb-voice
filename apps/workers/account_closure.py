@@ -67,6 +67,7 @@ from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, _domain, get_transport
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.reliability.service import enqueue_outbox
+from apps.api.team_alerts.departed import departed_billing_address
 from apps.api.tenancy.closure import (
     ERASURE_STUCK_AFTER,
     due_erasures,
@@ -223,7 +224,9 @@ def _compose(
     )
 
 
-async def account_recipients(session: AsyncSession, *, tenant_id: UUID) -> list[str]:
+async def account_recipients(
+    session: AsyncSession, *, tenant_id: UUID, with_departed: bool = False
+) -> list[str]:
     """Every address that must hear about this, de-duplicated case-insensitively.
 
     Both the billing address on the organisation AND the account's live owners, and the
@@ -232,8 +235,11 @@ async def account_recipients(session: AsyncSession, *, tenant_id: UUID) -> list[
     a date on it. `notify_hot_lead` reaches for `billing_email` alone because a hot lead is
     a sales nudge; a closure notice is the account itself ending.
 
-    Deactivated users are excluded — a removed owner must not receive the business's
-    account notices — and the ordering is stable so a retry composes the same list.
+    Deactivated and removed owners are excluded — neither may go on receiving the business's
+    account notices, also while the billing address is still theirs — and the ordering is
+    stable so a retry composes the same list. `with_departed` keeps that billing address: the
+    notice that the account is closing goes there too, so an owner somebody removed first
+    still hears of it.
     """
     rows = (
         await session.execute(
@@ -246,10 +252,11 @@ async def account_recipients(session: AsyncSession, *, tenant_id: UUID) -> list[
             {"tid": tenant_id},
         )
     ).all()
+    left = None if with_departed else await departed_billing_address(session, tenant_id=tenant_id)
     seen: dict[str, str] = {}
     for row in rows:
         address = str(row[0] or "").strip()
-        if address:
+        if address and address != left:
             seen.setdefault(address.lower(), address)
     return [seen[key] for key in sorted(seen)]
 
@@ -318,7 +325,9 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
         # losing the account's notices, while it still can object.
         explicit = str(payload.get("to") or "").strip()
         recipients = (
-            [explicit] if explicit else await account_recipients(session, tenant_id=tenant_id)
+            [explicit]
+            if explicit
+            else await account_recipients(session, tenant_id=tenant_id, with_departed=True)
         )
         if not recipients:
             alert(

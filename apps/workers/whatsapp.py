@@ -156,6 +156,7 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
 from apps.api.reliability.service import enqueue_outbox_once
 from apps.api.team_alerts import service as team_alerts
+from apps.api.tenancy.members import account_is_open
 
 log = get_logger(__name__)
 
@@ -556,6 +557,8 @@ async def notify_hot_lead_whatsapp(ctx: dict[str, Any], payload: dict[str, Any])
         return "disabled"
 
     async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            return "account_closed"
         if await _already_delivered(session, lead_id=lead_id, call_id=call_id):
             return "duplicate"
 

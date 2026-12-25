@@ -821,7 +821,8 @@ async def _plan_member_remove(
         title="Remove a team member",
         summary=(
             f"{name} loses access to this account at once, and invitations they sent that "
-            "nobody has used stop working. Leads they own keep their name."
+            "nobody has used stop working. Alerts about callers to their own email or WhatsApp "
+            "number stop too. Leads they own keep their name."
         ),
         current=held,
         proposed="Removed",
@@ -916,7 +917,8 @@ async def _plan_invitation(
         summary=(
             f"Email {email} a new link; the old one stops working and the 72 hours restart."
             if resend
-            else f"The link sent to {email} stops working."
+            else f"The link sent to {email} stops working. If that address is on your list for "
+            "caller alerts, it comes off."
         ),
         current="pending",
         proposed="sent again" if resend else "cancelled",
