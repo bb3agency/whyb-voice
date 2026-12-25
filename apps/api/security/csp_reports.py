@@ -79,6 +79,7 @@ _SAFE_SEGMENT = re.compile(r"[A-Za-z0-9._~-]{1,64}")
 _SAFE_HOST = re.compile(r"[A-Za-z0-9._:\[\]-]{1,120}")
 
 _LINE_DIGITS = re.compile(r"[0-9]{1,8}")
+_DIRECTIVE = re.compile(r"[A-Za-z][A-Za-z-]{1,40}")
 
 #: The CSP source keywords that appear in `blocked-uri` instead of a URL. Kept verbatim
 #: because they are our vocabulary — `inline` is the single most useful value this
@@ -254,16 +255,26 @@ def _disposition(value: object) -> str | None:
     return value if isinstance(value, str) and value in ("enforce", "report") else None
 
 
+def _directive(*sent: object) -> str | None:
+    """The first of `sent` that names a directive, which is letters and hyphens. It is quoted in
+    an alarm, and anybody may post a report."""
+    for value in sent:
+        name = (_clip(value) or "").split(" ", 1)[0]
+        if _DIRECTIVE.fullmatch(name):
+            return name
+    return None
+
+
 def _from_report_uri_body(body: dict[str, Any]) -> CspViolation | None:
     """The legacy `application/csp-report` shape: kebab-case, under `csp-report`."""
-    directive = _clip(body.get("effective-directive")) or _clip(body.get("violated-directive"))
+    directive = _directive(body.get("effective-directive"), body.get("violated-directive"))
     if directive is None:
         return None
     return CspViolation(
         # `violated-directive` historically carried the whole source list on some
         # browsers ("script-src 'self' https://…"); the directive NAME is the first token
         # and the rest is a copy of our own policy.
-        effective_directive=directive.split(" ", 1)[0],
+        effective_directive=directive,
         blocked_origin=origin_only(body.get("blocked-uri")),
         document_realm=document_realm(body.get("document-uri")),
         source_origin=origin_only(body.get("source-file")),
@@ -274,11 +285,11 @@ def _from_report_uri_body(body: dict[str, Any]) -> CspViolation | None:
 
 def _from_reporting_api_body(body: dict[str, Any]) -> CspViolation | None:
     """The Reporting API shape: camelCase, inside an envelope's `body`."""
-    directive = _clip(body.get("effectiveDirective"))
+    directive = _directive(body.get("effectiveDirective"))
     if directive is None:
         return None
     return CspViolation(
-        effective_directive=directive.split(" ", 1)[0],
+        effective_directive=directive,
         blocked_origin=origin_only(body.get("blockedURL")),
         document_realm=document_realm(body.get("documentURL")),
         source_origin=origin_only(body.get("sourceFile")),

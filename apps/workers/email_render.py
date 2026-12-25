@@ -219,6 +219,9 @@ _NAME_MAX: Final = 60
 
 #: A mail client turns these into a link wherever they stand.
 _LINKABLE: Final = re.compile(r"://|@|\b[\w-]+\.[a-z]{2,}", re.ASCII)
+#: "SHOP.COM" and an address in Indian letters become links too, and look like "Dr.Rao" and
+#: "K.Ramesh", so a name is given the space that keeps it a name.
+_DOTTED: Final = re.compile(r"(?<=\S)\.(?=[^\W\d_][^\s.])")
 
 
 def _name(value: str | None) -> str:
@@ -228,6 +231,7 @@ def _name(value: str | None) -> str:
     line = " ".join((value or "").split())
     if _LINKABLE.search(line):
         return ""
+    line = _DOTTED.sub(". ", line)
     return line if len(line) <= _NAME_MAX else line[: _NAME_MAX - 1].rstrip() + "…"
 
 
