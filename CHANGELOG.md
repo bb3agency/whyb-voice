@@ -8,6 +8,13 @@ and rises by itself with every release (`apps/web/next.config.ts`). Dates are IS
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
+- **Money, dates and busy moments were checked a third time.** Statements and the wallet agree to the
+  paisa, "call me later today" is today, low credit is said again in the morning and not at midnight,
+  and a slow outside service no longer holds up everybody else.
+- **Two people can edit the same thing.** Stage names, calling hours, business details and follow-ups
+  say when somebody else saved first, and keep what was typed.
+- **Billing tells disputed money apart.** Credit held for a payment dispute is not counted as spent
+  (D-1200), and a call charged after its month's statement is on the next one (D-1201).
 - **Calls, money and follow-ups were checked end to end.** Two rounds over everything behind the
   screens, with 240 faults put right: calls that ended wrongly, reminders and campaigns that could
   stop without a word, figures that did not agree, and messages that did not say what to do.
