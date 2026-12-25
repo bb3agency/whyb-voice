@@ -221,11 +221,13 @@ async def claim_due(session: AsyncSession, *, limit: int) -> list[Incident]:
     rows = (
         await session.execute(
             text(
-                "UPDATE heal_incidents SET next_attempt_at = now() + make_interval(secs => "
-                ":lease) WHERE id IN (SELECT id FROM heal_incidents WHERE resolved_at IS NULL "
+                "WITH picked AS MATERIALIZED ("
+                "SELECT id FROM heal_incidents WHERE resolved_at IS NULL "
                 "AND (next_attempt_at IS NULL OR next_attempt_at <= now()) "
                 "ORDER BY next_attempt_at NULLS FIRST, opened_at LIMIT :limit "
-                f"FOR UPDATE SKIP LOCKED) RETURNING {_COLUMNS}"
+                "FOR UPDATE SKIP LOCKED) "
+                "UPDATE heal_incidents SET next_attempt_at = now() + make_interval(secs => "
+                f":lease) WHERE id IN (SELECT id FROM picked) RETURNING {_COLUMNS}"
             ),
             {"limit": limit, "lease": CLAIM_LEASE_S},
         )

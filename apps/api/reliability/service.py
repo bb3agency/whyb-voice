@@ -938,14 +938,16 @@ async def sweep_unconsumed_outbox(session: AsyncSession) -> UnconsumedSweep:
     rows = (
         await session.execute(
             text(
+                "WITH picked AS MATERIALIZED ("
+                "  SELECT id FROM outbox_messages WHERE status = 'published' "
+                "  AND consumed_at IS NULL AND consume_by IS NOT NULL AND consume_by < now() "
+                "  ORDER BY consume_by LIMIT :batch FOR UPDATE SKIP LOCKED) "
                 "UPDATE outbox_messages SET "
                 "status = CASE WHEN attempt_count >= :max THEN 'failed' ELSE 'pending' END, "
                 "last_error = 'published ' || to_char(published_at AT TIME ZONE "
                 "'Asia/Kolkata', 'YYYY-MM-DD HH24:MI') || ' IST; no run succeeded', "
                 "consume_by = NULL, locked_until = NULL, updated_at = now() "
-                "WHERE id IN (SELECT id FROM outbox_messages WHERE status = 'published' "
-                "  AND consumed_at IS NULL AND consume_by IS NOT NULL AND consume_by < now() "
-                "  ORDER BY consume_by LIMIT :batch FOR UPDATE SKIP LOCKED) "
+                "WHERE id IN (SELECT id FROM picked) "
                 "AND status = 'published' AND consumed_at IS NULL "
                 "RETURNING job, status"
             ),

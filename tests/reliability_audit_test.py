@@ -994,7 +994,7 @@ async def test_a_raising_job_is_actually_retried_by_a_real_worker(
             "tenant_id": str(uuid7()),
             "endpoint_id": str(uuid7()),
             "event": "lead.created",
-            "data": {"lead_id": "1"},
+            "data": {"lead_id": str(uuid7())},
             "delivery_id": str(uuid7()),
         },
         max_tries=WORKER_MAX_TRIES,

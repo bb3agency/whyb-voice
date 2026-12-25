@@ -32,7 +32,7 @@ from apps.api.main import app
 from apps.workers import kyc_notices, trial_notices
 from apps.workers.trials import _close_if_expired, close_if_minutes_used
 from sqlalchemy import text
-from tests.conftest import PDF_BYTES, FakeS3
+from tests.conftest import PDF_BYTES, FakeS3, mark_paid_for_tests
 from tests.kyc_two_paths_test import PNG_BYTES, _admin_headers, confirmed
 from tests.signup_support import signup_terms_body
 
@@ -609,3 +609,26 @@ async def test_an_owner_who_joins_late_gets_the_whole_trial(
         )
     await _joins(account["slug"], second, token=token)
     assert [row[4] for row in await _trials(tenant_id)] == [False, False]
+
+
+async def test_the_gift_trial_of_a_paid_account_keeps_the_dates_we_chose(
+    made: list[UUID], post: Post
+) -> None:
+    """Only a free trial waits for its owner (D-1206): the notice of a gift's end goes out with
+    nobody in the account yet, and the owner joining gives no second gift."""
+    operator, email = await _admin_headers(), _address("gift")
+    account = await _account_we_make(operator, email)
+    tenant_id = UUID(account["id"])
+    made.append(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE tenant_trials SET started_at = started_at - interval '6 days', "
+                "ends_at = ends_at - interval '6 days 1 hour'"
+            )
+        )
+    await mark_paid_for_tests(tenant_id)
+    told = await trial_notices.notify_ending_if_due(tenant_id, now=datetime.now(UTC))
+    assert told != "nobody_joined"
+    await _joins(account["slug"], email)
+    assert [row[4] for row in await _trials(tenant_id)] == [False]
