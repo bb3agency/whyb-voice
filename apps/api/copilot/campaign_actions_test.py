@@ -24,6 +24,8 @@ from apps.api.copilot.write_tools_test import (
     _principal,
     _user_of,
 )
+from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.main import app
 
@@ -245,6 +247,29 @@ async def test_delete_removes_a_draft_and_refuses_a_launched_one() -> None:
     with pytest.raises(write_tools.WriteRefusedError) as refused:
         await _propose(tenant_id, token, "campaign_delete", {"campaign_id": str(running)})
     assert "campaign_archive" in refused.value.reason
+
+
+async def test_a_draft_that_ran_after_the_card_is_not_deleted_as_a_draft(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With `campaign_delete_started` on, the delete takes an archived campaign that has run;
+    the card promised only a draft that called nobody."""
+    monkeypatch.setattr(get_settings(), "campaign_delete_started", True)
+    tenant_id, _slug, token = await _make_tenant()
+    draft = await _make_campaign(tenant_id, status="draft")
+    proposal = await _propose(tenant_id, token, "campaign_delete", {"campaign_id": str(draft)})
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE campaigns SET status = 'completed', archived_at = now(), "
+                "archived_by_realm = 'client' WHERE id = :i"
+            ),
+            {"i": draft},
+        )
+    with pytest.raises(ProblemError) as refused:
+        await _confirm(tenant_id, _user_of(token), proposal.token)
+    assert "started since this was shown" in refused.value.detail
+    assert await _row(tenant_id, "SELECT 1 FROM campaigns WHERE id = :i", i=draft) is not None
 
 
 async def test_archive_pauses_and_puts_away_and_restore_brings_it_back_paused() -> None:

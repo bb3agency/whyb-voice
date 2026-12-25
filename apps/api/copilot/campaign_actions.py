@@ -678,11 +678,18 @@ async def _execute_delete(
     """`campaigns.archive.delete_campaign`, the one delete every door calls (F-10)."""
     del actor
     parsed = parse_args(_IdArgs, args)
-    await campaign_archive.delete_campaign(session, campaign_id=parsed.campaign_id)
+    deleted = await campaign_archive.delete_campaign(session, campaign_id=parsed.campaign_id)
+    if deleted.status_before != "draft":
+        # The person said yes to a draft that called nobody. One launched, ended and archived
+        # since then holds results, and the refusal rolls the delete back.
+        raise WriteRefusedError(
+            f"that campaign is {deleted.status_before} now, no longer the draft that was shown",
+            plain="That campaign has started since this was shown, so it was not deleted.",
+        )
     return Executed(
         applied=True,
         detail="The draft is deleted.",
-        audit_summary={"outcome": "deleted", "from": "draft"},
+        audit_summary={"outcome": "deleted", "from": deleted.status_before},
     )
 
 
