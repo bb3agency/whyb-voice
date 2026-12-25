@@ -211,7 +211,9 @@ _COUNTS = text(
     " AND NOT " + TURNED_AWAY_SQL + " AND (CAST(:aid AS uuid) IS NULL OR c.agent_id = :aid))"
     " SELECT a.id, count(c.id),"
     " count(c.id) FILTER (WHERE c.status = 'completed' AND coalesce(c.duration_s, 0) < :short"
-    "   AND NOT " + SILENT_CALL_SQL + "),"
+    # Counted once: a short call the caller heard fail is in the next count, and the two are
+    # added together as the broken share.
+    "   AND NOT " + HEARD_SQL + "),"
     " count(c.id) FILTER (WHERE c.status = 'failed' OR " + HEARD_SQL + "),"
     " count(c.id) FILTER (WHERE (c.engine_quality ->> 'reply_ms_p90')::float8 > :slow"
     "   OR EXISTS (SELECT 1 FROM call_engine_signals s WHERE s.engine_call_id = c.engine_call_id"
@@ -395,17 +397,27 @@ async def verdict_for(session: AsyncSession, *, agent_id: UUID, now: datetime) -
     return judge(agent_id, rows)
 
 
-async def calls_since(session: AsyncSession, *, agent_id: UUID, since: datetime) -> tuple[int, int]:
-    """Real calls on this agent since `since`, and how many of them were broken."""
+_SINCE = (
+    "SELECT count(*), count(*) FILTER (WHERE c.status = 'failed' OR (c.status = 'completed' "
+    "AND coalesce(c.duration_s, 0) < :short) OR " + HEARD_SQL + ") FROM calls c "
+    "WHERE c.agent_id = :aid AND c.created_at >= :since AND NOT c.trial_call "
+    "AND c.status IN ('completed', 'failed')"
+)
+
+
+async def calls_since(
+    session: AsyncSession, *, agent_id: UUID, since: datetime, while_held: bool = False
+) -> tuple[int, int]:
+    """Real calls on this agent since `since`, and how many of them were broken.
+
+    Broken means what `_COUNTS` means by it, or a line opened for calls the caller heard fail
+    would be closed as repaired while they go on. `while_held` counts the calls of a line that
+    is held but still answered by the agent (callers handed on to the backup phone); every
+    other caller asks about the agent's own calls, so callers turned away are left out."""
     row = (
         await session.execute(
-            text(
-                "SELECT count(*), count(*) FILTER (WHERE status = 'failed' OR (status = "
-                "'completed' AND coalesce(duration_s, 0) < :short)) FROM calls WHERE agent_id "
-                "= :aid AND created_at >= :since AND NOT trial_call AND status IN "
-                "('completed', 'failed')"
-            ),
-            {"aid": agent_id, "since": since, "short": SHORT_CALL_S},
+            text(_SINCE + ("" if while_held else " AND NOT " + TURNED_AWAY_SQL)),
+            {**call_check_params(), "aid": agent_id, "since": since, "short": SHORT_CALL_S},
         )
     ).one()
     return int(row[0]), int(row[1])

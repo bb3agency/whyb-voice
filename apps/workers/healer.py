@@ -1590,7 +1590,7 @@ async def _held_step(incident: Incident, *, now: datetime) -> None:
         # fall back to the plain unavailable message.
         async with tenant_session(incident.tenant_id) as session:
             calls, broken = await health.calls_since(
-                session, agent_id=incident.agent_id, since=held_at
+                session, agent_id=incident.agent_id, since=held_at, while_held=True
             )
         if health.looks_broken(calls, broken):
             hold = await _hold(incident, forward=False)
