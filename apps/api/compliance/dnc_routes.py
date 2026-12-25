@@ -139,7 +139,7 @@ async def add_numbers(
     "",
     response_model=list[DncEntryOut],
     openapi_extra=permission_meta("leads:read"),
-    summary="The suppression list — this tenant's entries and the global ones",
+    summary="The suppression list: your entries, and the global ones of people you have",
 )
 async def list_entries(
     session: Session,

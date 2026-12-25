@@ -69,7 +69,7 @@ export const API_GROUPS: readonly ApiGroup[] = [
     id: "dnc",
     title: "Do-not-call",
     operations: [
-      { method: "GET", path: "/api/v1/dnc", permission: "leads:read", summary: "Numbers no agent may call: your account's and the global ones" },
+      { method: "GET", path: "/api/v1/dnc", permission: "leads:read", summary: "Numbers no agent may call: your account's, and the global ones of people you have" },
       { method: "POST", path: "/api/v1/dnc", permission: "leads:dispatch", summary: "Stop calling these numbers: in force before the next call goes out" },
       { method: "POST", path: "/api/v1/dnc/check", permission: "leads:read", summary: "May this number be called? (POST, so the number is never in a URL)" },
       { method: "DELETE", path: "/api/v1/dnc/{entry_id}", permission: "leads:dispatch", summary: "Undo a number you added by hand; a person's own request cannot be undone" },

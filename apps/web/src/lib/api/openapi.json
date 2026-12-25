@@ -89970,7 +89970,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Numbers no agent may call: your account's and the global ones",
+        "summary": "Numbers no agent may call: your account's, and the global ones of people you have",
         "tags": [
           "public-api"
         ],
@@ -119660,7 +119660,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "The suppression list \u2014 this tenant's entries and the global ones",
+        "summary": "The suppression list: your entries, and the global ones of people you have",
         "tags": [
           "compliance"
         ],

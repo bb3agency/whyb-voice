@@ -13,6 +13,7 @@ import asyncio
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 import pytest
 from apps.api.compliance import dnc
@@ -418,12 +419,58 @@ async def test_checking_a_number_is_a_post_and_answers_what_the_gate_would() -> 
     assert as_a_get.status_code == 405, "there must be no GET form to leak into a log"
 
 
-async def test_a_global_suppression_is_visible_to_a_tenant_and_not_removable() -> None:
+async def _have(tenant_id: UUID, agent_id: UUID, phone: str, how: str) -> None:
+    """The client has this person: as a lead, on a campaign's list, or from a call."""
+    statement = {
+        "lead": "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, source, status) "
+        "VALUES (:id, :t, :a, :p, 'manual', 'new')",
+        "caller": "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
+        "from_e164) VALUES (:id, :t, :a, CAST(:id AS text), 'inbound', 'completed', :p)",
+        "called": "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
+        "to_e164) VALUES (:id, :t, :a, CAST(:id AS text), 'outbound', 'completed', :p)",
+        "contact": "WITH made AS (INSERT INTO campaigns (id, tenant_id, agent_id, name, "
+        "classification) VALUES (:id, :t, :a, 'Offers', 'service') RETURNING id) "
+        "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164) "
+        "SELECT :id, :t, id, :p FROM made",
+    }[how]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(statement), {"id": uuid.uuid4(), "t": tenant_id, "a": agent_id, "p": phone}
+        )
+
+
+async def test_a_platform_wide_number_is_shown_only_to_a_client_that_has_the_person() -> None:
+    """D-1197: the people on it asked some OTHER business not to be called. The gate and
+    "Check a number" still know every one of them."""
+    tenant_id, agent_id, slug, token = await _tenant()
+    neighbour, neighbours_agent, _slug, _token = await _tenant()
+    stranger, elsewhere = _number(), _number()
+    for phone in (stranger, elsewhere):
+        await _insert_global(phone)
+    await _have(neighbour, neighbours_agent, elsewhere, "lead")
+    known = {how: _number() for how in ("lead", "contact", "caller", "called")}
+    for how, phone in known.items():
+        await _insert_global(phone)
+        await _have(tenant_id, agent_id, phone, how)
+
+    async with _client() as http:
+        listed = await http.get("/v1/dnc?limit=500", headers=_headers(token, slug))
+        checked = await http.post(
+            "/v1/dnc/check", json={"phone": stranger}, headers=_headers(token, slug)
+        )
+
+    shown = {entry["phone_e164"] for entry in listed.json()}
+    assert shown == set(known.values())
+    assert checked.json()["suppressed"] is True and checked.json()["scope"] == "global"
+
+
+async def test_a_global_suppression_of_a_person_the_client_has_is_not_removable() -> None:
     """Visible because a nationally suppressed number a client cannot see is a number
     they will keep re-adding to campaigns; not removable because it is not theirs."""
-    _tenant_id, _agent_id, slug, token = await _tenant()
+    tenant_id, agent_id, slug, token = await _tenant()
     phone = _number()
     entry_id = await _insert_global(phone)
+    await _have(tenant_id, agent_id, phone, "lead")
 
     async with _client() as http:
         listed = await http.get("/v1/dnc", headers=_headers(token, slug))

@@ -729,7 +729,7 @@ async def create_lead(
     "/dnc",
     response_model=s.PublicDncList,
     openapi_extra=permission_meta("leads:read"),
-    summary="Numbers no agent may call: your account's and the global ones",
+    summary="Numbers no agent may call: your account's, and the global ones of people you have",
 )
 async def list_dnc(
     call: KeyCall,
@@ -741,8 +741,8 @@ async def list_dnc(
     rows = (
         await session.execute(
             text(
-                "SELECT id, phone_e164, scope, source, added_at FROM dnc_list "
-                f"WHERE ({_AFTER}) ORDER BY id DESC LIMIT :n"
+                "SELECT id, phone_e164, scope, source, added_at FROM dnc_list d "
+                f"WHERE ({_AFTER}) AND {dnc.SHOWN_TO_CLIENT_SQL} ORDER BY id DESC LIMIT :n"
             ),
             {"after": after, "n": limit + 1},
         )

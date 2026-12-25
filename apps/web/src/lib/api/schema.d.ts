@@ -240,7 +240,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Numbers no agent may call: your account's and the global ones */
+        /** Numbers no agent may call: your account's, and the global ones of people you have */
         get: operations["list_dnc_api_v1_dnc_get"];
         put?: never;
         /** Stop calling these numbers: in force before the next call goes out */
@@ -11180,7 +11180,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The suppression list — this tenant's entries and the global ones */
+        /** The suppression list: your entries, and the global ones of people you have */
         get: operations["list_entries_v1_dnc_get"];
         put?: never;
         /** Suppress numbers — live before the next dispatch tick (hard rule 5) */

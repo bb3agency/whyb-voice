@@ -57,7 +57,7 @@ under-block it, so the direction of any mistake here is safe.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy import text
@@ -292,15 +292,29 @@ async def add_numbers(
     )
 
 
+#: Which entries (alias `d`) a client is shown: its own, and a platform-wide one only for a person
+#: it already has as a lead, a campaign contact or a call (D-1197). The others asked some other
+#: business not to be called, and their numbers are not this client's to read. Shown and not
+#: blocked: the gate and "Check a number" read the whole list. Row security scopes the three
+#: tables to the session's client.
+SHOWN_TO_CLIENT_SQL: Final = (
+    "(d.tenant_id IS NOT NULL "
+    "OR EXISTS (SELECT 1 FROM leads l WHERE l.phone_e164 = d.phone_e164 AND l.deleted_at IS NULL) "
+    "OR EXISTS (SELECT 1 FROM campaign_contacts cc WHERE cc.phone_e164 = d.phone_e164) "
+    "OR EXISTS (SELECT 1 FROM calls c WHERE c.from_e164 = d.phone_e164) "
+    "OR EXISTS (SELECT 1 FROM calls c WHERE c.to_e164 = d.phone_e164))"
+)
+
+
 async def list_entries(session: AsyncSession, *, limit: int = 100) -> list[DncEntryView]:
-    """Newest first. RLS hands back this tenant's rows plus the global ones, which is
-    exactly what a client needs to see: a number they cannot un-suppress is still a
-    number they should know is suppressed."""
+    """Newest first: this client's entries, and the platform-wide ones of people it has
+    (`SHOWN_TO_CLIENT_SQL`). A number they cannot un-suppress is still one they should know is
+    suppressed, or they keep adding it to campaigns."""
     rows = (
         await session.execute(
             text(
-                "SELECT id, phone_e164, scope, source, added_at FROM dnc_list "
-                "ORDER BY added_at DESC, id DESC LIMIT :n"
+                "SELECT d.id, d.phone_e164, d.scope, d.source, d.added_at FROM dnc_list d "
+                f"WHERE {SHOWN_TO_CLIENT_SQL} ORDER BY d.added_at DESC, d.id DESC LIMIT :n"
             ),
             {"n": min(limit, MAX_LIST)},
         )
@@ -990,6 +1004,7 @@ __all__ = [
     "RESTORE_NEVER_ASKED",
     "RESTORE_NOTE_MAX",
     "RESTORE_NOTE_MIN",
+    "SHOWN_TO_CLIENT_SQL",
     "SOURCES",
     "AddResult",
     "CheckResult",

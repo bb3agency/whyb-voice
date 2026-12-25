@@ -230,6 +230,21 @@ async def test_balance_is_a_string_of_rupees() -> None:
     )
 
 
+async def test_a_platform_wide_number_of_a_stranger_is_checked_but_not_listed() -> None:
+    """D-1197, through a key as on the screen (`dnc_test`)."""
+    from tests.dnc_test import _insert_global
+
+    _t, _a, _h, key = await _keyed()
+    stranger = f"+91{_number()}"
+    await _insert_global(stranger)
+    async with _client() as http:
+        listed = await http.get("/api/v1/dnc", headers=key)
+        checked = await http.post("/api/v1/dnc/check", json={"phone": stranger}, headers=key)
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["data"] == []
+    assert checked.json()["suppressed"] is True
+
+
 async def test_do_not_call_add_check_and_remove_with_a_reason() -> None:
     tenant_id, _a, _h, key = await _keyed()
     number = _number()
