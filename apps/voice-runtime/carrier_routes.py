@@ -296,6 +296,22 @@ def _reject(carrier: CarrierName, why: str) -> NoReturn:
     raise ProblemError.unauthorized("This caller is not permitted to post events.")
 
 
+def _twice(request: Request) -> bool:
+    """Whether the address says one of our own names twice. FastAPI gives a handler the last of
+    a name and Plivo's signature is over the first. Plivo adds names of its own, never ours."""
+    ours = {p.alias for p in request.scope["route"].dependant.query_params}
+    said = [name for name, _ in parse_qsl(request.url.query, keep_blank_values=True)]
+    return any(said.count(name) > 1 for name in (CALLBACK_SECRET_PARAM, *ours))
+
+
+def _form(raw: bytes) -> dict[str, str]:
+    """A form body, the first of each name: the one a signature covers is the one believed."""
+    form: dict[str, str] = {}
+    for name, value in parse_qsl(raw.decode("utf-8", "replace"), keep_blank_values=True):
+        form.setdefault(name, value)
+    return form
+
+
 async def _signed_by_plivo(request: Request) -> bool:
     """Plivo signs "the final request URL (the full URL with the scheme, port, and query
     string)" and, on a POST, every form field after it (plivo.com/docs/voice/concepts/
@@ -316,6 +332,8 @@ async def _signed_by_plivo(request: Request) -> bool:
             detail="Calls cannot be taken right now. Try again in a minute.",
             status=503,
         )
+    if _twice(request):
+        return False
     base = urlsplit(get_settings().webhook_base_url)
     url = urlunsplit(
         (base.scheme, base.netloc, base.path.rstrip("/") + request.url.path, request.url.query, "")
@@ -323,10 +341,7 @@ async def _signed_by_plivo(request: Request) -> bool:
     readings: list[dict[str, str] | None] = [None]
     if request.method != "GET":
         raw = await _body(request)
-        form: dict[str, str] = {}
-        for name, value in parse_qsl(raw.decode("utf-8", "replace"), keep_blank_values=True):
-            form.setdefault(name, value)
-        readings = [form]
+        readings = [_form(raw)]
         if _content_kind(request.headers) == "application/json":
             readings.append(_json_params(raw))
     return any(
@@ -392,12 +407,12 @@ def _named(fields: dict[str, Any]) -> dict[str, Any]:
 async def carrier_fields(request: Request) -> dict[str, Any]:
     """What the phone company said: the query, then the body in whichever of the three forms it
     came (Exotel posts multipart unless asked otherwise). An unreadable body is no fields."""
-    query = {
-        key: value
-        for key, value in request.query_params.items()
-        if key not in (CALLBACK_SECRET_PARAM, "ref", "claim", "signature", "transfer")
-    }
-    raw = await _body(request)
+    query: dict[str, Any] = {}
+    for key, value in request.query_params.multi_items():
+        if key not in (CALLBACK_SECRET_PARAM, "ref", "claim", "signature", "transfer"):
+            query.setdefault(key, value)
+    # A GET is signed by its address alone, so a body sent with one says nothing.
+    raw = b"" if request.method == "GET" else await _body(request)
     kind = _content_kind(request.headers)
     body: dict[str, Any] = {}
     if kind == "application/json":
@@ -409,7 +424,7 @@ async def carrier_fields(request: Request) -> dict[str, Any]:
     elif kind == "multipart/form-data":
         body = await _multipart(request.headers, raw)
     elif raw:
-        body = dict(parse_qsl(raw.decode("utf-8", "replace"), keep_blank_values=True))
+        body = _form(raw)
     return _named({**query, **body})
 
 

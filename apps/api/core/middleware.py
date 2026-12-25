@@ -23,6 +23,7 @@ a server span still carries the correlation id.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 import uuid
@@ -399,6 +400,13 @@ class BodyLimitMiddleware:
 #: A `\u0000` escape in JSON text, counted only when the backslash that opens it is not
 #: itself escaped: `\\u0000` is a literal backslash followed by the letters "u0000".
 _JSON_NUL_ESCAPE = re.compile(rb"(?<!\\)(?:\\\\)*\\u0000")
+#: What a body must hold before it can be one PostgreSQL refuses: a NUL, half of a surrogate
+#: pair (escaped, or as raw bytes, which `json.loads` admits), a NUL byte (UTF-16 text), or a
+#: number past any float. An emoji written as two escapes and the word "NaN" in a sentence
+#: match too, so a match is only what sends the body to `_unstorable`.
+_MAY_BE_UNSTORABLE = re.compile(
+    rb"\\u(?:0000|[dD][89a-fA-F])|\xed[\xa0-\xbf]|\x00|NaN|Infinity|[eE]\+?[0-9]{3}"
+)
 #: Vendor-to-us channels, left as they were: each verifies a signature over the exact bytes
 #: and answers with the status its sender's retry policy expects, and a 422 here would turn
 #: a delivery that is retried into one that is dropped.
@@ -419,6 +427,37 @@ def _nul_character() -> ProblemError:
     )
 
 
+def _unreal_number() -> ProblemError:
+    return ProblemError(
+        kind="validation",
+        code="number_not_storable",
+        title="A number we cannot save",
+        detail="One of the numbers is too large, or is not a number.",
+        status=422,
+        remediation="Correct the number and try again.",
+    )
+
+
+def _unstorable(body: bytes) -> ProblemError | None:
+    """Why PostgreSQL would refuse what this JSON says, or None. A body that is not JSON is
+    None too: the route answers that one."""
+    if not _MAY_BE_UNSTORABLE.search(body):
+        return None
+    try:
+        said = json.loads(body)
+    except (ValueError, RecursionError):
+        return None
+    try:
+        plain = json.dumps(said, ensure_ascii=False, allow_nan=False).encode()
+    except UnicodeEncodeError:
+        return _nul_character()
+    except ValueError:
+        return _unreal_number()
+    except RecursionError:
+        return None
+    return _nul_character() if _JSON_NUL_ESCAPE.search(plain) else None
+
+
 def _is_json_body(content_type: str | None) -> bool:
     """The bodies FastAPI decodes as JSON: no content type at all, `application/json`, or
     `application/<anything>+json` (`fastapi.routing.get_request_handler`)."""
@@ -430,14 +469,16 @@ def _is_json_body(content_type: str | None) -> bool:
 
 
 class NulCharacterMiddleware:
-    """Refuse a NUL character in the path, the query string or a JSON body, with a 422.
+    """Refuse a NUL character in the path, the query string or a JSON body, with a 422, and
+    in a JSON body half a surrogate pair or a number that is not one (`_unstorable`).
 
     PostgreSQL cannot store one: `text` refuses it and `jsonb` refuses the `\\u0000` escape
-    (https://www.postgresql.org/docs/current/datatype-json.html, table 8.23). Pydantic's
-    `str` admits it, so any signed-in person could send one in a lead-view name, a fact or
-    an agent name and get a 500 that raised an `attention` alarm — a pager anybody with an
-    account could ring at will, from at least eight routes found by driving every client
-    route with one (OWASP ASVS 4.0.3 5.1.3/5.1.4: input is validated at the boundary).
+    (https://www.postgresql.org/docs/current/datatype-json.html, table 8.23). Half a pair is an
+    emoji cut in two; it cannot be written as UTF-8, so neither the database nor our own
+    refusal could hold it. Pydantic's `str` admits a NUL and its `list[str]` admits half a pair,
+    so any signed-in person could send one in a lead-view name, a fact or an agent name and get
+    a 500 that raised an `attention` alarm — a pager anybody with an account could ring at will
+    (OWASP ASVS 4.0.3 5.1.3/5.1.4: input is validated at the boundary).
 
     REJECTED: mapping psycopg's `DataError` to a 422 in the error handler. By the time the
     write fails the handler may already have pushed the same text to the voice platform or
@@ -483,16 +524,27 @@ class NulCharacterMiddleware:
             if not message.get("more_body", False):
                 break
         body = b"".join(parts)
-        if _JSON_NUL_ESCAPE.search(body):
-            await self._refuse(scope, receive, send, path, "body")
+        problem = _unstorable(body)
+        if problem is not None:
+            await self._refuse(scope, receive, send, path, "body", problem)
             return
         replayed: Message = {"type": "http.request", "body": body, "more_body": False}
         await self.app(scope, _replay(replayed, receive), send)
 
     @staticmethod
-    async def _refuse(scope: Scope, receive: Receive, send: Send, path: str, where: str) -> None:
-        log.warning("nul_character_refused", extra={"route": path, "where": where})
-        await problem_response(_nul_character(), path)(scope, receive, send)
+    async def _refuse(
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+        path: str,
+        where: str,
+        problem: ProblemError | None = None,
+    ) -> None:
+        refusal = problem or _nul_character()
+        log.warning(
+            "unstorable_refused", extra={"route": path, "where": where, "code": refusal.code}
+        )
+        await problem_response(refusal, path)(scope, receive, send)
 
 
 def _replay(first: Message, receive: Receive) -> Receive:

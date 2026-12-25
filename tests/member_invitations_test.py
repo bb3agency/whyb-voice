@@ -25,6 +25,7 @@ from __future__ import annotations
 import uuid
 
 import httpx
+import pytest
 from apps.api.db.session import tenant_session, untenanted_session
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
@@ -479,3 +480,33 @@ async def test_staff_cannot_resend_and_another_tenant_cannot_see_it() -> None:
             )
         ).scalar()
     assert sends == 1, "tenant B's invitation was not sent again"
+
+
+async def test_invitations_past_the_hours_number_are_refused_before_one_is_made(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.tenancy import members
+
+    monkeypatch.setattr(members, "INVITATIONS_PER_HOUR", 2)
+    _, slug, token = await _make_tenant("owner")
+    _, other_slug, other_token = await _make_tenant("owner")
+
+    async def invite(http: httpx.AsyncClient, slug: str, token: str) -> int:
+        sent = await http.post(
+            "/v1/invitations",
+            json={"email": f"{uuid.uuid4().hex[:10]}@example.com", "role": "staff"},
+            headers=_headers(slug, token),
+        )
+        if sent.status_code == 429:
+            assert sent.json()["type"].endswith("/invitations_too_fast"), sent.text
+        return sent.status_code
+
+    async with _client() as http:
+        first = [await invite(http, slug, token) for _ in range(3)]
+        listed = (await http.get("/v1/invitations", headers=_headers(slug, token))).json()
+        elsewhere = await invite(http, other_slug, other_token)
+        again = await http.post(
+            f"/v1/invitations/{listed[0]['id']}/resend", headers=_headers(slug, token)
+        )
+    assert first == [201, 201, 429] and len(listed) == 2
+    assert elsewhere == 201 and again.status_code == 429

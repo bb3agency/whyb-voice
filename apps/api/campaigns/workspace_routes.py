@@ -4,9 +4,6 @@ and the questions its calls could not answer (D-992). `campaigns/workspace.py` h
 
 from __future__ import annotations
 
-import asyncio
-import csv
-import io
 import json
 import re
 from collections.abc import AsyncIterator, Iterable
@@ -14,7 +11,6 @@ from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-import openpyxl
 from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -71,6 +67,7 @@ from apps.api.teach.routes import read_bounded_upload
 from apps.api.teach.struggles import list_struggles
 from apps.api.tenancy.core_labels import core_labels
 from apps.workers.campaign_script_ask import INSTRUCTION_MAX, Tone
+from apps.workers.read_apart import ReadStoppedError, read_apart
 
 log = get_logger(__name__)
 
@@ -1961,70 +1958,14 @@ async def campaign_notes_save(
 
 #: The contact file limit the screen already holds a CSV to (`ContactEditor.MAX_FILE_BYTES`).
 CONTACT_SHEET_MAX_BYTES: Final = 4 * 1024 * 1024
-CONTACT_SHEET_MAX_ROWS: Final = 20_000
-#: Read across: far past any contact list, and a bound on a sheet with one stray far cell.
-CONTACT_SHEET_MAX_COLUMNS: Final = 256
-#: The last row an .xlsx can hold.
-EXCEL_MAX_ROWS: Final = 1_048_576
+#: The person is waiting, and the edge gives a request 60 seconds.
+CONTACT_SHEET_READ_S: Final = 25.0
 
 
 class ContactSheetOut(_Out):
     #: The first sheet as CSV text, for the screen's own CSV checks (numbers, duplicates).
     csv: str
     rows: int
-
-
-def _cell(value: object) -> str:
-    """A cell as text. A phone number typed into Excel is often stored as a number
-    (9876543210.0); it is written back without the decimal so it reads as the number."""
-    if value is None:
-        return ""
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
-    return str(value).strip()
-
-
-def _sheet_as_csv(data: bytes) -> ContactSheetOut:
-    """The first sheet's rows with anything in them, as CSV text. Blocking: it unzips and
-    parses the whole file, so the route runs it on a thread."""
-    from apps.workers.document_text import _open_ooxml
-
-    # A few MB of .xlsx can expand to gigabytes, and openpyxl reads the shared text whole, so
-    # what the file says it holds is checked first, as for a knowledge document.
-    _open_ooxml(data, what="spreadsheet").close()
-    book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    out = io.StringIO()
-    writer = csv.writer(out)
-    rows = width = 0
-    try:
-        sheet = book.worksheets[0] if book.worksheets else None
-        if sheet is not None:
-            # The size a sheet declares is a note its exporter wrote, sometimes only "A1";
-            # read by it, everybody below the first row would be dropped without a word.
-            sheet.reset_dimensions()
-            for row in sheet.iter_rows(
-                max_row=EXCEL_MAX_ROWS, max_col=CONTACT_SHEET_MAX_COLUMNS, values_only=True
-            ):
-                if row.count(None) == len(row):
-                    continue
-                cells = [_cell(v) for v in row]
-                while cells and not cells[-1]:
-                    cells.pop()
-                if not cells:
-                    continue
-                if rows >= CONTACT_SHEET_MAX_ROWS:
-                    raise ProblemError(
-                        kind="validation",
-                        code="contact_sheet_too_long",
-                        title="That sheet is too long",
-                        detail=f"Keep a list to {CONTACT_SHEET_MAX_ROWS:,} rows; split the rest.",
-                    )
-                width = width or len(cells)
-                writer.writerow(cells + [""] * (width - len(cells)))
-                rows += 1
-    finally:
-        book.close()
-    return ContactSheetOut(csv=out.getvalue(), rows=rows)
 
 
 @router.post(
@@ -2041,9 +1982,18 @@ async def contacts_from_excel(
     del principal
     data = await read_bounded_upload(file, CONTACT_SHEET_MAX_BYTES)
     try:
-        return await asyncio.to_thread(_sheet_as_csv, data)
+        sheet, rows = await read_apart("contact_sheet", data, seconds=CONTACT_SHEET_READ_S)
+        return ContactSheetOut(csv=sheet, rows=rows)
     except ProblemError:
         raise
+    except ReadStoppedError as stopped:
+        raise ProblemError(
+            kind="validation",
+            code="contact_sheet_too_heavy",
+            title="That file takes too long to read",
+            detail="It holds far more than a contact list.",
+            remediation="Copy the names and numbers into a new sheet, save it and try again.",
+        ) from stopped
     except Exception as exc:
         # A damaged sheet fails while its rows are read, not when the workbook is opened.
         log.info("contact_sheet_unreadable", extra={"error": type(exc).__name__})

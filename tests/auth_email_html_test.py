@@ -250,3 +250,20 @@ def test_an_invitation_names_an_ordinary_business_and_person() -> None:
         "invite_password", "client", "tok", business="Dr. Rao Clinic", inviter="Asha R."
     )
     assert message.subject == "Asha R. invited you to Dr. Rao Clinic on WHYB Voice"
+
+
+@pytest.mark.parametrize(
+    ("business", "printed"),
+    [
+        ("Refunds at SHOP.COM", "Refunds at SHOP. COM"),
+        ("దుకాణం.భారత్", "దుకాణం. భారత్"),
+        ("Dr.Rao Clinic", "Dr. Rao Clinic"),
+        ("K.R.Naidu Homes", "K.R. Naidu Homes"),
+    ],
+)
+def test_a_dotted_name_is_a_name_and_not_a_link(business: str, printed: str) -> None:
+    message = email_render.render(
+        "invite_password", "client", "tok", business=business, inviter="Asha"
+    )
+    assert message.subject == f"Asha invited you to {printed} on {brand.PRODUCT}"
+    assert business not in message.html and business not in message.text

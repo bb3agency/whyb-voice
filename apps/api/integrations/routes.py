@@ -822,6 +822,7 @@ async def create_sheets_endpoint(
             remediation="Connect Google Sheets on the Integrations page, then pick the sheet.",
             fields=[{"field": "credential_id", "rule": "connection", "message": "Not connected"}],
         )
+    await service.assert_room_for_endpoint(session, tenant_id=principal.tenant_id)
     endpoint_id = uuid7()
     credential_ref: str | None = str(payload.credential_id)
     await session.execute(
@@ -1077,6 +1078,7 @@ async def create_leadsquared_endpoint(
         fields=dict(payload.fields),
     )
 
+    await service.assert_room_for_endpoint(session, tenant_id=principal.tenant_id)
     credential = await creds.create_credential(
         session,
         tenant_id=principal.tenant_id,

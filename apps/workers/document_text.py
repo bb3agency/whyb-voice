@@ -36,12 +36,12 @@ THE PARSERS, AND THE ONE DEPENDENCY
 UNTRUSTED INPUT, WHICH IS THE POSTURE THROUGHOUT. These are files from the internet.
 Three defences, none of them optional:
 
-1. **Zip bombs.** Both OOXML formats are ZIP. `_open_ooxml` sums the DECLARED
+1. **Zip bombs.** Both OOXML formats are ZIP. `open_ooxml` sums the DECLARED
    uncompressed sizes and the entry count before reading a byte, and refuses over
    `MAX_OOXML_EXPANDED_BYTES` / `MAX_OOXML_ENTRIES`, and any XML part parsed whole over
-   `MAX_OOXML_PART_BYTES` (a tree costs many times its XML). A header can lie about its size, so
-   the readers are bounded on OUTPUT too (`MAX_EXTRACTED_CHARS`, `MAX_ROWS_PER_TABLE`) —
-   a lie buys one bounded read, not a worker's memory.
+   `MAX_OOXML_PART_BYTES` (a tree costs many times its XML). A header can lie about its size,
+   and `zipfile` unpacks a whole part before it cuts it to the size declared, so what holds
+   against a lie is the memory limit of the process this runs in (`read_apart`).
 2. **XML entity expansion** ("billion laughs"). `xml.etree.ElementTree` is documented as
    vulnerable to it, and the usual answer is `defusedxml` — a dependency for one check.
    Quadratic and exponential entity blowups both require entity DEFINITIONS, which
@@ -49,8 +49,8 @@ Three defences, none of them optional:
    `word/document.xml`. `_parse_part` refuses the declaration outright, found by expat
    in a prolog-only pass (`_declares_doctype`) before the tree parser sees the part,
    which closes the class rather than one instance.
-3. **Time.** There is no I/O here at all, so there is nothing to hang on: every loop is
-   bounded by a ceiling above, and the worst input costs a bounded parse.
+3. **Time.** There is no I/O here to hang on, but a small file can still ask for minutes of
+   parsing. The callers run everything but plain text in `read_apart`, which stops it.
 
 PICTURES (D-956). A DOCX's inline pictures and an XLSX's sheet pictures are found here too,
 through the same pre-flighted archive and the same DOCTYPE-guarded parse, and handed to a
@@ -199,7 +199,14 @@ def read_document(data: bytes, kind: IngestKind) -> DocumentParts:
     if kind == "csv":
         return _extract_csv(data)
     if kind == "docx":
-        return _extract_docx(data)
+        try:
+            return _extract_docx(data)
+        except RecursionError as failure:
+            raise DocumentUnreadableError(
+                reason="nested_too_deep",
+                detail="The inside of that Word file is not laid out the way Word writes it.",
+                remediation="Open it, save a fresh copy, and upload that one.",
+            ) from failure
     if kind == "xlsx":
         return _extract_xlsx(data)
     # `image` is the OCR lane's (`document_ocr.py`); anything else never had a reader.
@@ -379,12 +386,14 @@ def _clean(text: str) -> str:
     paragraph structure the client wrote.
     """
     text = text.replace("\r\n", "\n").replace("\r", "\n").translate(_LAYOUT_CONTROLS)
-    text = re.sub(r"[ \t]+\n", "\n", text)
+    # Begun only where a run of spaces begins: from inside one, each space would look for the
+    # line's end again, and a file of spaces would take hours.
+    text = re.sub(r"(?<![ \t])[ \t]+\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
 
-def _open_ooxml(data: bytes, *, what: str) -> zipfile.ZipFile:
+def open_ooxml(data: bytes, *, what: str) -> zipfile.ZipFile:
     """A .docx/.xlsx opened only after its own headers say it is not a bomb.
 
     The declared uncompressed total and the entry count are read from the central
@@ -521,18 +530,16 @@ def _render_table(rows: Sequence[Sequence[object]]) -> tuple[str, int]:
     a wholly blank row (a spacer between two sections of a price list) contributes
     nothing and is not counted, so the number an operator sees is rows of CONTENT.
     """
-    body = list(rows)
     headers: list[str] = []
-    while body and not headers:
-        candidate = body.pop(0)
-        headers = [_one_line(cell) for cell in candidate]
-        if not any(headers):
-            headers = []
-    if not headers:
+    body = 0
+    while body < len(rows) and not any(headers):
+        headers = [_one_line(cell) for cell in rows[body]]
+        body += 1
+    if not any(headers):
         return "", 0
 
     lines: list[str] = []
-    for row in body[:MAX_ROWS_PER_TABLE]:
+    for row in rows[body : body + MAX_ROWS_PER_TABLE]:
         line = serialise_row(headers, [_one_line(cell) for cell in row])
         if line:
             lines.append(line)
@@ -544,6 +551,11 @@ def _render_table(rows: Sequence[Sequence[object]]) -> tuple[str, int]:
 
 
 # --- XLSX ----------------------------------------------------------------------------
+
+
+#: Read across in one sheet. Far past any price list; without it one stray cell in the last
+#: column makes openpyxl fill every row out to 16,384 cells.
+MAX_COLUMNS_READ: Final = 1_024
 
 
 def _extract_xlsx(data: bytes) -> DocumentParts:
@@ -559,7 +571,7 @@ def _extract_xlsx(data: bytes) -> DocumentParts:
     # choice is this one extra directory read (microseconds, no decompression) or trusting
     # a stranger's archive. The same pre-flighted archive is where the pictures are found:
     # openpyxl's `read_only` mode, which keeps a large workbook streaming, loads none.
-    archive = _open_ooxml(data, what="spreadsheet")
+    archive = open_ooxml(data, what="spreadsheet")
     try:
         return _read_xlsx(data, archive)
     finally:
@@ -594,7 +606,9 @@ def _read_xlsx(data: bytes, archive: zipfile.ZipFile) -> DocumentParts:
             title = str(sheet.title).strip()
             rows = [
                 [_cell_text(value) for value in row]
-                for row in sheet.iter_rows(max_row=MAX_ROWS_PER_TABLE + 1, values_only=True)
+                for row in sheet.iter_rows(
+                    max_row=MAX_ROWS_PER_TABLE + 1, max_col=MAX_COLUMNS_READ, values_only=True
+                )
             ]
             rendered, kept = _render_table(rows)
             pictures = sheet_pictures.get(str(sheet.title), [])
@@ -672,7 +686,7 @@ def _cell_text(value: object) -> str:
 
 def _extract_docx(data: bytes) -> DocumentParts:
     """The body of a Word document, in document order, tables and pictures included."""
-    archive = _open_ooxml(data, what="Word")
+    archive = open_ooxml(data, what="Word")
     try:
         return _read_docx(archive)
     finally:
@@ -777,5 +791,6 @@ __all__ = [
     "DocumentRefusedError",
     "assemble",
     "extract_document",
+    "open_ooxml",
     "read_document",
 ]

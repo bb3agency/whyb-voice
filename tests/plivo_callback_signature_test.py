@@ -269,3 +269,48 @@ async def test_the_workers_keep_the_deployments_token_sealed(
     monkeypatch.setattr(get_settings(), "plivo_auth_token", None)
     assert await keep_carrier_signing({}) == "none"
     assert await get_redis().get(carrier_signing.KEY) is None
+
+
+# --- only what was signed is believed ------------------------------------------------------------
+
+
+async def test_a_name_of_ours_written_twice_in_the_address_is_refused(
+    hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
+) -> None:
+    await _keep()
+    path = _at("plivo/hangup", ref="first")
+    signed = plivo_headers(_as_written(path), params=FORM)
+    answered, raised = await _post(hooks, f"{path}&ref=second", signed)
+    assert answered.status_code == 401 and "webhook_source_rejected" in raised
+    assert queued == []
+
+
+async def test_a_field_added_to_a_signed_request_changes_nothing(
+    monkeypatch: pytest.MonkeyPatch, hooks: httpx.AsyncClient
+) -> None:
+    await _keep()
+    read: list[dict[str, Any]] = []
+    fields_of = carrier_routes.carrier_fields
+
+    async def kept(request: Any) -> dict[str, Any]:
+        read.append(await fields_of(request))
+        return read[-1]
+
+    monkeypatch.setattr(carrier_routes, "carrier_fields", kept)
+    form = {"CallUUID": "c-signed", "From": "919876500011"}
+    path = _at("plivo/answer")
+    form_type = {"Content-Type": "application/x-www-form-urlencoded"}
+    posted = await hooks.post(
+        path,
+        content="CallUUID=c-signed&From=919876500011&From=919999900000",
+        headers={**plivo_headers(_as_written(path), params=form), **form_type},
+    )
+    path = _at("plivo/answer", **form)
+    asked = await hooks.request(
+        "GET",
+        path,
+        content="From=919999900000",
+        headers={**plivo_headers(_as_written(path), method="GET"), **form_type},
+    )
+    assert (posted.status_code, asked.status_code) == (200, 200)
+    assert [fields["From"] for fields in read] == ["919876500011", "919876500011"]

@@ -13,7 +13,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import Field
+from pydantic import AfterValidator, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,12 +47,22 @@ ALWAYS_APPLIED: tuple[str, ...] = (
 )
 
 
+def _in_ist(at: time) -> time:
+    if at.tzinfo is not None:
+        raise ValueError("Send the time as HH:MM. It is read as India time.")
+    return at
+
+
+#: A time of day in IST. One sent with a zone cannot be compared with the calling window.
+_IstTime = Annotated[time, AfterValidator(_in_ist)]
+
+
 class LeadCallingIn(Strict):
     """The account's calling hours. Which agent calls a new lead, the wait and the retries
     are the "Call new leads" Follow-up's call step (D-940)."""
 
-    hours_start: time = time(9, 0)
-    hours_end: time = time(21, 0)
+    hours_start: _IstTime = time(9, 0)
+    hours_end: _IstTime = time(21, 0)
     days: list[Weekday] = Field(default_factory=lambda: list(ALL_DAYS), min_length=1, max_length=7)
     holidays: list[date] = Field(default_factory=list, max_length=60)
     after_hours: AfterHours = "next_open"

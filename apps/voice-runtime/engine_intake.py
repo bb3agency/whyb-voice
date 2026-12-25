@@ -226,7 +226,8 @@ _MAX_KEY_FIELD = 128
 # C0 + DEL. A control character has no business in an execution id or a status; NUL
 # cannot be stored in a Postgres text column at all, and the rest are log- and
 # key-injection material for a value we copy verbatim into a dedupe key and a job id.
-_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+# Half of a surrogate pair is here too: JSON may carry one, and no hash or column can.
+_CONTROL_CHARS = re.compile("[\x00-\x1f\x7f\ud800-\udfff]")
 
 
 #: The three spellings a payload may name its execution by, in the order we trust them.

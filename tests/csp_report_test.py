@@ -328,3 +328,15 @@ async def test_the_alarm_names_where_the_refused_code_came_from(
     [detail] = details
     assert "script-src|inline" in detail
     assert "from https://app.whybvoice.com line 41 (enforce)" in detail
+
+
+def test_a_directive_is_a_name_and_not_a_sentence_for_the_operator() -> None:
+    """Anybody may post a report, and the directive is quoted in the alarm it raises."""
+    for sent in (
+        "Your\u00a0payment\u00a0failed,\u00a0ring\u00a0us",
+        "\u202escript-src",
+        "script-src\ud83d",
+        "a" * 90,
+    ):
+        named = {"effective-directive": sent, "violated-directive": sent}
+        assert csp_reports.parse_reports(_legacy_body(**named)) == []

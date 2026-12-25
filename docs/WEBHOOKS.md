@@ -377,6 +377,10 @@ already use — we cannot deliver to an address only you can reach, and a delive
 attempted into a private range is an attack against our infrastructure whoever asked
 for it.
 
+A business's events go to at most 50 places at once, webhooks, sheets, LeadSquared and the
+subscriptions an API key made counted together. One more is `422 endpoint_limit`: remove one
+you no longer use first.
+
 **The check is repeated at delivery, not only at registration**, so an endpoint that
 was public when you registered it and later resolves to a private address stops
 receiving leads: the attempt is recorded `failed` on your delivery screen with the same

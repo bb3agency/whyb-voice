@@ -33,7 +33,10 @@ from __future__ import annotations
 import json
 import logging
 import sys
+import tracemalloc
 import uuid
+import zlib
+from collections.abc import Iterable
 from typing import Any
 
 import httpcore
@@ -464,6 +467,73 @@ async def test_the_transport_in_use_is_the_vetting_one() -> None:
         pool = kept.of(httpx.URL(url))._pool
         assert isinstance(pool, httpcore.AsyncConnectionPool)
         assert isinstance(pool._network_backend, egress_guard._VettingNetworkBackend)
+
+
+# ---------------------------------------------------------------- what an answer may cost
+
+MB = 1 << 20
+
+
+def _packed(pieces: Iterable[bytes], window: int = zlib.MAX_WBITS | 16) -> bytes:
+    packer = zlib.compressobj(9, zlib.DEFLATED, window)
+    return b"".join(packer.compress(piece) for piece in pieces) + packer.flush()
+
+
+async def _answered(
+    monkeypatch: pytest.MonkeyPatch, body: bytes, encoding: str, *, max_bytes: int = 1000
+) -> egress_guard.CappedResponse:
+    """What `read_capped` keeps of an answer sent over the egress client's own transport."""
+    _deployed(monkeypatch)
+    _resolves(monkeypatch, (PUBLIC,))
+    head = f"HTTP/1.1 200 OK\r\nContent-Encoding: {encoding}\r\nContent-Length: {len(body)}\r\n\r\n"
+    wire = httpcore.AsyncMockBackend([head.encode(), body])
+    monkeypatch.setattr(egress_guard, "socket_backend", lambda: wire)
+    await egress_guard.close_egress()  # no connection kept from another test
+    async with egress_client() as client:
+        request = client.build_request("GET", "http://crm.example/hook")
+        return await egress_guard.read_capped(client, request, max_bytes=max_bytes)
+
+
+async def test_a_small_packed_answer_cannot_fill_the_memory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    body = _packed(bytes(MB) for _ in range(64))
+    assert len(body) < 100_000
+    tracemalloc.start()
+    try:
+        got = await _answered(monkeypatch, body, "gzip")
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert got.overflowed and got.response.content == bytes(1000)
+    assert peak < 8 * MB, f"{peak / MB:.0f} MB were held for {len(body)} bytes"
+
+
+async def test_an_answer_packed_more_than_once_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    body = _packed([_packed(bytes(MB) for _ in range(64))])
+    with pytest.raises(httpx.DecodingError):
+        await _answered(monkeypatch, body, "gzip, gzip")
+
+
+@pytest.mark.parametrize(
+    ("encoding", "window"),
+    [("gzip", zlib.MAX_WBITS | 16), ("deflate", zlib.MAX_WBITS), ("deflate", -zlib.MAX_WBITS)],
+)
+async def test_an_ordinary_packed_answer_is_read_whole(
+    monkeypatch: pytest.MonkeyPatch, encoding: str, window: int
+) -> None:
+    said = json.dumps({"rows": [f"row {n}" for n in range(20_000)]}).encode()
+    got = await _answered(monkeypatch, _packed([said], window), encoding, max_bytes=MB)
+    assert not got.overflowed and got.response.content == said
+
+
+async def test_a_broken_packed_answer_is_a_failed_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with pytest.raises(httpx.DecodingError):
+        await _answered(monkeypatch, b"not packed at all", "gzip")
 
 
 # ------------------------------------------------------------------ refusal classes

@@ -370,9 +370,7 @@ def _balanced_end(text: str, start: int) -> int | None:
     return None
 
 
-#: An escape for a NUL or for half of a surrogate pair. JSON allows both; Postgres stores
-#: neither, in text or in jsonb, so one of them in a summary would fail the write of the whole
-#: call, on every try.
+#: What `core/storable` takes out, as JSON writes it: an answer without one is stored as parsed.
 _UNSTORABLE_ESCAPE: Final = re.compile(r"\\u(?:0000|[dD][89a-fA-F])")
 
 
@@ -2505,7 +2503,10 @@ def _prose(value: object, *, limit: int) -> str:
     """
     if not isinstance(value, str):
         return ""
-    text = value.strip()
+    # A model can fall into writing nothing but spaces or new lines. They say nothing, and what
+    # reads the clauses of this text takes 20 s over 2,000 of them.
+    lines = (" ".join(line.split()) for line in value.splitlines())
+    text = "\n".join(line for line in lines if line)
     if not text or _TRANSCRIPT_LINE_RE.match(text):
         return ""
     return text[:limit]

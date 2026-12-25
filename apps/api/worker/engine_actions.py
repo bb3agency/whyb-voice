@@ -87,6 +87,7 @@ from apps.api.core.envelope import envelope_from_row
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.core.storable import storable
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.hosted_platform import PUBLIC_LOOKUP_ENGINES
@@ -212,8 +213,8 @@ def _arguments(raw: bytes) -> dict[str, str] | None:
     empty value, is absent — the substitution of an optional parameter the model did not
     fill is UNVERIFIED (no page says whether it is "" or the literal `{{name}}`)."""
     try:
-        data = json.loads(raw)
-    except ValueError:
+        data = storable(json.loads(raw))
+    except (ValueError, RecursionError):
         return None
     if not isinstance(data, dict):
         return None

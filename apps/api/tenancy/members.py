@@ -43,7 +43,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Final, NamedTuple
 from uuid import UUID
 
 from sqlalchemy import text
@@ -52,6 +52,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.api_keys.service import revoke_keys_made_by
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.ratelimit import LimitProfile, consume, too_many_requests
 from apps.api.core.rbac import ROLE_PERMISSIONS
 from apps.api.db.result import rowcount_of
 from apps.api.team_alerts.departed import stop_alerts_to_address, stop_alerts_to_person
@@ -559,6 +560,34 @@ async def resend_team_invitation(
     return await admin_service.resend_invitation(session, invitation_id=invitation_id)
 
 
+#: Invitations one business may mail in an hour, sent again ones included. They go from our domain
+#: to any address the sender types, and an account costs nothing to open: without a number one
+#: stranger could mail thousands of others and cost everybody's sign-in codes their delivery.
+INVITATIONS_PER_HOUR: Final = 50
+_INVITATION_MAIL: Final = LimitProfile(
+    "invitation-mail", per_client=0, per_tenant=INVITATIONS_PER_HOUR, window_s=3600
+)
+
+
+async def _count_invitation_mail(tenant_id: UUID) -> None:
+    decision = await consume(
+        _INVITATION_MAIL, "tenant", str(tenant_id), INVITATIONS_PER_HOUR, fail_open=False
+    )
+    if decision.allowed:
+        return
+    if decision.reason == "unavailable":
+        raise too_many_requests(decision)
+    raise ProblemError(
+        kind="transient",
+        code="invitations_too_fast",
+        title="Many invitations in a short time",
+        detail=f"You can send {INVITATIONS_PER_HOUR} invitations in an hour.",
+        status=429,
+        remediation="Wait an hour, then send the rest.",
+        headers={"Retry-After": str(decision.retry_after_s)},
+    )
+
+
 async def send_team_invitation(
     session: AsyncSession,
     *,
@@ -578,6 +607,7 @@ async def send_team_invitation(
     """
     from apps.api.authn.service import enqueue_invitation_email
 
+    await _count_invitation_mail(tenant_id)
     invitation_id, token = await create_team_invitation(
         session,
         tenant_id=tenant_id,
@@ -603,6 +633,13 @@ async def resend_and_mail_invitation(
     working link and replace it with nothing."""
     from apps.api.authn.service import enqueue_invitation_email
 
+    owner = (
+        await session.execute(
+            text("SELECT tenant_id FROM invitations WHERE id = :i"), {"i": invitation_id}
+        )
+    ).scalar()
+    if owner is not None:
+        await _count_invitation_mail(owner)
     resent = await resend_team_invitation(
         session, actor_role=actor_role, invitation_id=invitation_id
     )

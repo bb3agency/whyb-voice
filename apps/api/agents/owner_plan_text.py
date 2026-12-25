@@ -30,11 +30,13 @@ from whyb_shared.device_paths import named_platforms, platforms
 _APOSTROPHES: Final = "'" + chr(0x2019)
 _DASHES: Final = "-" + chr(0x2013) + chr(0x2014)
 _CAPS_WORD: Final = rf"[A-Z][A-Z{_APOSTROPHES}/&-]+"
+#: Read from the start of its own line, and each space one way: a request of blank lines would
+#: otherwise be read again from every line of them, and 4,000 of those hold a worker for minutes.
 _HEADING: Final = re.compile(
-    r"(?:^|(?<=\n)|(?<=[.!?:]\s)|(?<=[.!?]\s\s))\s*[-*#\u2022]*\s*"
+    r"(?:^|(?<=\n)|(?<=[.!?:]\s)|(?<=[.!?]\s\s))[^\S\n]*(?:[-*#\u2022]+[^\S\n]*)?"
     rf"(?P<name>(?i:step)\s*\d{{1,2}}(?:\s+{_CAPS_WORD})*|{_CAPS_WORD}"
     rf"(?:\s+[A-Z0-9][A-Z0-9{_APOSTROPHES}/&-]*){{0,5}})"
-    rf"\s*(?P<extra>\([^)\n]{{0,80}}\))?\s*(?:[{_DASHES}]\s*)?:(?=\s)",
+    rf"\s*(?:(?P<extra>\([^)\n]{{0,80}}\))\s*)?(?:[{_DASHES}]\s*)?:(?=\s)",
     re.MULTILINE,
 )
 _STEP_NUMBER: Final = re.compile(r"^step\s*(\d{1,2})\b", re.IGNORECASE)

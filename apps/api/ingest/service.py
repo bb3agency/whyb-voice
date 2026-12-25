@@ -1910,7 +1910,6 @@ __all__ = [
     "set_source_consent_basis",
     "set_source_mapping",
     "source_callers",
-    "storable",
     "validate_mapping",
     "verify_ingest_secret",
 ]
