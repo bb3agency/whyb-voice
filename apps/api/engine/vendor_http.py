@@ -57,7 +57,7 @@ import asyncio
 import json
 import random
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 import httpx
@@ -229,6 +229,16 @@ def unreadable_answer(what: str) -> ProblemError:
     ("a created agent without its id"), never a value from the answer."""
     log.warning("engine_unreadable_answer", extra={"what": what})
     return unreadable_problem()
+
+
+def listed_rows(payload: Mapping[str, Any], key: str) -> list[dict[str, Any]]:
+    """The rows of one page of a list. A page without its list (an error told under a 200, a
+    changed answer) RAISES: read as "there are none", it makes a second account, deletes one that
+    still holds numbers, or calls a person again."""
+    rows = payload.get(key)
+    if not isinstance(rows, list):
+        raise unreadable_answer(f"a page without its {key}")
+    return [row for row in rows if isinstance(row, dict)]
 
 
 def request_never_sent(exc: BaseException) -> bool:
@@ -936,6 +946,9 @@ async def vendor_request(
     if response is None:
         return {}
     if not response.content:
+        if method.upper() == "GET":
+            # Asked what it holds and told nothing: not "I hold nothing", which callers act on.
+            raise unreadable_answer(f"an empty answer to {route}")
         # A successful DELETE may answer 204/empty. `response.json()` raises on an
         # empty body, and a delete that "failed" only because the vendor said
         # nothing is the worst possible lie on this particular path.
@@ -1027,6 +1040,7 @@ __all__ = [
     "RefusalReader",
     "assert_safe_vendor_path",
     "lines_busy_error",
+    "listed_rows",
     "request_never_sent",
     "throttle_delay_s",
     "unreachable_error",

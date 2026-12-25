@@ -19,6 +19,7 @@ from typing import Any, Final, Literal
 from urllib.parse import quote
 
 from apps.api.core.errors import ProblemError
+from apps.api.engine.vendor_http import listed_rows
 from apps.api.reliability.call_claims import plus
 
 #: Our words for where a complaint stands. `open`: no proof is with the carrier; `rejected`:
@@ -222,7 +223,7 @@ class PlivoComplaints:
                     "offset": offset,
                 },
             )
-            rows = [r for r in page.get("objects") or () if isinstance(r, dict)]
+            rows = listed_rows(page, "objects")
             found.extend(c for r in rows if (c := _from_object(r)) is not None)
             offset += len(rows)
             total = (page.get("meta") or {}).get("total_count")

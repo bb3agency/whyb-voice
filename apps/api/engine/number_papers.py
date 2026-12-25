@@ -42,7 +42,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.engine.carrier_refusals import plivo_papers_refusal
 from apps.api.engine.plivo_subaccounts import subaccount_of
-from apps.api.engine.vendor_http import EngineRejectedError
+from apps.api.engine.vendor_http import EngineRejectedError, listed_rows
 from apps.api.reliability.call_claims import callback_address
 
 if TYPE_CHECKING:
@@ -418,8 +418,8 @@ class PlivoPapers:
             route="/PhoneNumber/Compliance/",
             params={"alias": marker, "limit": 20, **_filed_for(account_ref)},
         )
-        for row in found.get("compliances") or ():
-            if isinstance(row, dict) and row.get("alias") == marker:
+        for row in listed_rows(found, "compliances"):
+            if row.get("alias") == marker:
                 return _state(row, "compliance_id")
         return None
 

@@ -27,7 +27,7 @@ from apps.api.engine.agent_lock import writing_agent
 from apps.api.engine.carrier_hold import HOLD_PREFIX, application_id
 from apps.api.engine.carriers import PlivoCarrier, carrier, number_at
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts
-from apps.api.engine.vendor_http import EngineRejectedError
+from apps.api.engine.vendor_http import EngineRejectedError, listed_rows
 
 log = get_logger(__name__)
 
@@ -89,7 +89,7 @@ async def _listed(path: str, subaccount: str | None = None) -> tuple[list[dict[s
         page = await plivo().request(
             "GET", path, route=path, params={"limit": _PAGE, "offset": len(rows), **owner}
         )
-        found = [row for row in page.get("objects") or () if isinstance(row, dict)]
+        found = listed_rows(page, "objects")
         rows.extend(found)
         total = (page.get("meta") or {}).get("total_count")
         if not isinstance(total, int):

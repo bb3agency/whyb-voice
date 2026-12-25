@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+import httpx
 import pytest
 from apps.api.billing.first_payment import on_operator_conversion, on_payment_credited
 from apps.api.billing.trials import start_trial
@@ -423,6 +424,36 @@ async def _close(tenant_id: UUID) -> None:
             ),
             {"t": tenant_id},
         )
+
+
+async def test_a_list_plivo_did_not_give_is_never_read_as_an_empty_one(
+    plivo: PlivoReseller, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Read as "there are none", it made a client a second sub-account, and deleted a closed
+    client's while it still held a number."""
+    _on_plivo(monkeypatch)
+    tenant_id, new = await _org(), await _org()
+    sub = await ensure_carrier_account(tenant_id)
+    await _close(tenant_id)
+    plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": sub}
+    before = dict(plivo.subaccounts)
+    whole = plivo.answer
+
+    for body in (b"", b'{"api_id": "x", "error": "try again later"}'):
+
+        def told_nothing(request: httpx.Request, body: bytes = body) -> httpx.Response:
+            lists = request.method == "GET" and request.url.path.endswith(
+                ("/Number/", "/Subaccount/", "/Application/", "/PhoneNumber/Compliance/")
+            )
+            return httpx.Response(200, content=body) if lists else whole(request)
+
+        monkeypatch.setattr(plivo, "answer", told_nothing)
+        install_carrier(PlivoCarrier(plivo.client()))
+        with pytest.raises(ProblemError, match="engine_bad_response"):
+            await close_carrier_account(tenant_id)
+        with pytest.raises(ProblemError, match="engine_bad_response"):
+            await ensure_carrier_account(new)
+    assert plivo.subaccounts == before and plivo.deleted_subaccounts == []
 
 
 async def test_a_closed_accounts_sub_account_is_deleted_once_it_is_empty(
