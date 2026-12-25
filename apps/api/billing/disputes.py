@@ -50,6 +50,7 @@ from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, OPEN_STATES, disp
 from apps.api.billing.first_payment import alert_payment_reversed
 from apps.api.billing.payments import PROVIDER, paise_to_inr
 from apps.api.billing.service import (
+    DISPUTE_HOLD_KIND,
     find_entry_by_ref,
     find_topup,
     lock_tenant_credits,
@@ -65,7 +66,6 @@ from apps.api.db.session import tenant_session, untenanted_session
 
 log = get_logger(__name__)
 
-DISPUTE_HOLD_KIND: Final = "dispute_hold"
 DISPUTE_RELEASE_KIND: Final = "dispute_release"
 
 #: A dispute's outcomes. An open state arriving after one is a late redelivery unless the
@@ -79,7 +79,13 @@ ESCALATION_PHASES: Final = ("pre_arbitration", "arbitration")
 
 
 def _escalated(phase: str | None, *, was: str | None) -> bool:
-    return phase in ESCALATION_PHASES and phase != was
+    """Is `phase` a LATER challenge than the one on the row? An earlier phase after a later
+    one is a late redelivery, never a new challenge."""
+
+    def rank(name: str | None) -> int:
+        return ESCALATION_PHASES.index(name) if name in ESCALATION_PHASES else -1
+
+    return rank(phase) > rank(was)
 
 
 def _round_suffixes(dispute: DisputeFacts) -> list[str]:

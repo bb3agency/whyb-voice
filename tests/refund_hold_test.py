@@ -16,12 +16,13 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from apps.api.billing import payment_events, payments
+from apps.api.billing import credit_routes, payment_events, payments
 from apps.api.billing.payment_routes import RefundIn
 from apps.api.billing.razorpay_api import ProviderPayment, ProviderRefundRow
 from apps.api.billing.service import get_balance, record_entry
 from apps.api.compliance.service import credits_exhausted
 from apps.api.core.errors import ProblemError
+from apps.api.core.stepup import StepUp
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
 from tests.razorpay_dashboard_refund_test import _dashboard_refund, _order_of, _post
@@ -887,3 +888,43 @@ async def test_a_payment_or_refund_that_cannot_be_applied_is_reported_and_passed
     assert report.unexplained == [f"payment_unread:{pid}", f"refund_unread:{bad}"]
     assert report.refunds_recorded_late == [good]
     await _assert_wallet(tenant_id, "1500.00")
+
+
+# --- an operator's correction never repeats what the refund's own outcome does --------------
+
+
+async def test_a_set_aside_cannot_be_credited_back_by_hand(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Credited back on the corrections route, the ₹1,000 came back a second time when the
+    refund failed; when it went through, the client had the money and the credit."""
+    tenant_id, pid, rid = await _pending_refund(monkeypatch, tag="BYHAND")
+    async with tenant_session(tenant_id) as session:
+        hold_id = (
+            await session.execute(
+                text(
+                    "SELECT id FROM credit_ledger WHERE tenant_id = :t "
+                    "AND meta->>'kind' = 'refund_hold'"
+                ),
+                {"t": tenant_id},
+            )
+        ).scalar_one()
+    with pytest.raises(ProblemError) as refused:
+        await credit_routes.record_adjustment(
+            tenant_id,
+            credit_routes.AdjustmentIn(
+                corrects_entry_id=hold_id, amount_inr=Decimal("1000.00"), reason="give it back"
+            ),
+            _request(),
+            _admin(),
+            step_up=StepUp(present=False, verified_at=None),
+        )
+    assert refused.value.code == "entry_is_set_aside"
+
+    listed = await credit_routes.read_credits(tenant_id, _admin(), _request(), limit=50)
+    offered = {entry.id: entry.reversible_inr for entry in listed.entries}
+    assert offered[hold_id] == Decimal("0.00"), "the console offers no correction either"
+
+    failed = _ours("refund.failed", refund_id=rid, payment_id=pid, tenant_id=tenant_id)
+    await payment_events.apply_refund_failed(failed)
+    await _assert_wallet(tenant_id, "2500.00")
