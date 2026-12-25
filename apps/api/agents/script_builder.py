@@ -312,12 +312,12 @@ def asking_only_noted(script: CallScript, collect: Sequence[CollectField]) -> Ca
     script, so the owner's script and an editor holding its digest are untouched."""
     if script.raw_override is not None or not script.stages:
         return script
-    from apps.api.agents.script_lint import collected_label
+    from apps.api.agents.script_lint import named_detail
 
-    noted = {field.label.casefold() for field in collect}
+    noted = {" ".join(field.label.split()).casefold() for field in collect}
     stages = [
         stage.model_copy(update={"collect": kept})
-        if (kept := [c for c in stage.collect if collected_label(c).casefold() in noted])
+        if (kept := [c for c in stage.collect if named_detail(c, noted) is not None])
         != stage.collect
         else stage
         for stage in script.stages

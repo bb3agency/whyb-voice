@@ -43,6 +43,7 @@ from apps.api.agents.script_lint import (
     LintContext,
     asks_a_time,
     collected_label,
+    named_detail,
     next_steps,
     reachable_steps,
     stated_ways_out,
@@ -360,7 +361,7 @@ def collected(
             dict.fromkeys(
                 named[key]
                 for entry in stage.collect
-                if (key := collected_label(entry).casefold()) in named
+                if (key := named_detail(entry, named)) is not None
                 and (key not in later or _takes_call_back(stage))
             )
         )
