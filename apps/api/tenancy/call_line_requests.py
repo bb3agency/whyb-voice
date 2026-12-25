@@ -195,8 +195,8 @@ async def ask_for_more(
         raise ProblemError(
             kind="conflict",
             code="call_lines_request_too_soon",
-            title="We answered your last request today",
-            detail="You can ask again tomorrow.",
+            title="We have just answered your last request",
+            detail="You can ask again a day after our answer.",
         )
     note = clean_text(note)
     if note is not None and len(note) > CALL_LINE_REQUEST_TEXT_MAX:

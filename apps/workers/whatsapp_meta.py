@@ -31,6 +31,7 @@ from apps.api.compliance.consent import read_messaging_consent, record_messaging
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_moment
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session, whatsapp_waba_session
@@ -669,7 +670,7 @@ async def check_whatsapp_token(ctx: dict[str, Any], payload: dict[str, Any]) -> 
             "WORKER_DELIVERY",
             "whatsapp_token_expiring",
             detail=(
-                f"a client's WhatsApp key stops working on {expires.date().isoformat()}; "
+                f"a client's WhatsApp key stops working on {ist_moment(expires)}; "
                 "the owner's screen asks them to press Reconnect WhatsApp"
             ),
             **ids,

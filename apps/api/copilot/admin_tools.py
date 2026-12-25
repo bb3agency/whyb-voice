@@ -44,6 +44,7 @@ from typing import Any, Final
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.admin import service as admin_service
 from apps.api.admin.health import client_health
@@ -62,7 +63,7 @@ _NO_ACCOUNTS: Final = "No accounts on the platform yet."
 
 
 def _when(value: datetime | None) -> str:
-    """An instant as whole days ago, or `never`.
+    """An instant as whole India days ago, or `never`.
 
     DAYS AND NOT A TIMESTAMP, deliberately: an operator asking "when did this client last
     make a call" is asking whether it was recently, and a model handed an ISO string in UTC
@@ -71,7 +72,7 @@ def _when(value: datetime | None) -> str:
     """
     if value is None:
         return "never"
-    days = (datetime.now(UTC) - value).days
+    days = (datetime.now(IST).date() - value.astimezone(IST).date()).days
     if days <= 0:
         return "today"
     return "1 day ago" if days == 1 else f"{days} days ago"
