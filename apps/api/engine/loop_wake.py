@@ -26,6 +26,7 @@ import asyncio
 import base64
 import json
 import time
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from typing import Any, Final, Literal, cast
 from urllib.parse import urlencode
@@ -129,8 +130,10 @@ async def _knock(address: str, all_awake: asyncio.Barrier | None = None) -> Knoc
                 return seen
             seen = Knock("awake", time.monotonic() - began, ours=first.get("ours") is True)
             if seen.ours:
-                async with asyncio.timeout(_API_ANSWER_S):
-                    seen = _with_the_api(seen, json.loads(await socket.recv()))
+                # Not told in time: the copy is awake all the same, and waits here with the rest.
+                with suppress(TimeoutError, ValueError):
+                    async with asyncio.timeout(_API_ANSWER_S):
+                        seen = _with_the_api(seen, json.loads(await socket.recv()))
             if all_awake is not None:
                 await all_awake.wait()
     except ConnectionClosed as exc:
@@ -178,11 +181,12 @@ async def _wake(cfg: Settings, copies: int, calls: int) -> Knock:
     barrier = asyncio.Barrier(copies)
 
     async def one() -> Knock:
-        found = await _knock(knock_address(cfg), barrier)
-        if found.state != "awake":
-            # The rest must not wait for a copy that is not coming.
+        try:
+            return await _knock(knock_address(cfg), barrier)
+        finally:
+            # The rest must not wait for a copy that never came, or went before they did. Once all
+            # have met there it changes nothing.
             await barrier.abort()
-        return found
 
     try:
         found = await asyncio.gather(*(one() for _ in range(copies)))
