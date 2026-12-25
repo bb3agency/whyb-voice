@@ -1,4 +1,4 @@
-"""The Monday run writing each account's weekly summary (`campaigns/weekly_summary`).
+"""The run writing each account's weekly summary (`campaigns/weekly_summary`).
 
 One model call per account per IST week (two when the first answer needs its repair), on the
 background leg (`background_leg`: our Gemini
@@ -62,13 +62,15 @@ from apps.workers.fleet_walk import FLEET_CURSOR_KEY, WalkBudget, resumed_walk
 log = get_logger(__name__)
 
 #: Monday 07:50 IST (`settings.CRON_TIMEZONE`): after the week closed at midnight and after
-#: the QA draw at 07:20, before an owner opens the console.
-SUMMARY_WEEKDAY: Final = 0
+#: the QA draw at 07:20, before an owner opens the console. Then twice more for what Monday did
+#: not reach: a run missed while the workers were down is not made up by the scheduler, and next
+#: Monday writes the next week. An account already written is found by its row.
+SUMMARY_WEEKDAYS: Final = frozenset({0, 1, 2})
 SUMMARY_HOUR: Final = 7
 SUMMARY_MINUTE: Final = 50
 
-#: Accounts written per run; the rest are reached the next Monday, because the walk resumes
-#: after the last account a run reached (`fleet_walk.resumed_walk`).
+#: Accounts written per run; the next run starts after the last account this one reached
+#: (`fleet_walk.resumed_walk`).
 MAX_TENANTS_PER_RUN: Final = 500
 SUMMARY_TIMEOUT_S: Final = 60.0
 #: About 80 words of English, with room: the paragraph is cut to the column's limit anyway.
@@ -81,8 +83,7 @@ REPAIR_ASK: Final = (
     "these:\n"
 )
 
-#: Seconds before each retry of a run that left an account without its week: the next Monday
-#: writes the next week, so what this run does not write is never written.
+#: Seconds before each retry of a run that left an account without its week.
 RETRY_BACKOFF_S: Final = (300.0, 900.0)
 
 #: The walk's name for its resume cursor.
@@ -272,7 +273,7 @@ __all__ = [
     "MAX_TENANTS_PER_RUN",
     "SUMMARY_HOUR",
     "SUMMARY_MINUTE",
-    "SUMMARY_WEEKDAY",
+    "SUMMARY_WEEKDAYS",
     "summarise_tenant",
     "write_weekly_summaries",
 ]

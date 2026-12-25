@@ -304,7 +304,7 @@ from apps.workers.job_notes_live import put_job_notes_live
 from apps.workers.kb_aggregation import (
     DIGEST_HOUR,
     DIGEST_MINUTE,
-    DIGEST_WEEKDAY,
+    DIGEST_WEEKDAYS,
     send_agent_knowledge_digests,
 )
 from apps.workers.kb_embeddings import EMBED_MINUTES, embed_knowledge_chunks
@@ -510,7 +510,7 @@ from apps.workers.webhooks_feed import (
 from apps.workers.weekly_summary import (
     SUMMARY_HOUR,
     SUMMARY_MINUTE,
-    SUMMARY_WEEKDAY,
+    SUMMARY_WEEKDAYS,
     write_weekly_summaries,
 )
 from apps.workers.whatsapp import notify_hot_lead_whatsapp
@@ -1821,7 +1821,8 @@ CRON_JOBS = [
     # enums and the client's own extraction schema — never from a transcript
     # (`apps/api/kb/patterns.py` is the guard and carries the argument).
     #
-    # Monday morning, and the schedule does NOT decide which week is summarised: arq
+    # Monday to Wednesday, each for the agents the runs before it did not reach, and the
+    # schedule does NOT decide which week is summarised: arq
     # evaluates cron fields in the WORKER's timezone, so `kb_aggregation.closed_week`
     # converts the firing instant to IST and only ever asks for the seven days that have
     # already closed. The same separation `draw_qa_samples` above makes, for the same
@@ -1834,7 +1835,7 @@ CRON_JOBS = [
     _cron(
         traced_job(send_agent_knowledge_digests),
         walk=fleet_wide("one tenant_session and one SMTP send per live agent"),
-        weekday={DIGEST_WEEKDAY},
+        weekday=set(DIGEST_WEEKDAYS),
         hour={DIGEST_HOUR},
         minute={DIGEST_MINUTE},
         max_tries=WORKER_MAX_TRIES,
@@ -1846,7 +1847,7 @@ CRON_JOBS = [
     _cron(
         traced_job(write_weekly_summaries),
         walk=fleet_wide("one tenant_session and one model call per account with a live agent"),
-        weekday={SUMMARY_WEEKDAY},
+        weekday=set(SUMMARY_WEEKDAYS),
         hour={SUMMARY_HOUR},
         minute={SUMMARY_MINUTE},
         max_tries=WORKER_MAX_TRIES,

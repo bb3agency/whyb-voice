@@ -29,10 +29,9 @@ FAILURE POLICY: THE NEXT TICK IS THE RETRY
 Each agent is processed independently and a failure on one never fails the tick for the
 rest — `kb_reconciliation`'s argument, and it matters more here because the failure this
 job actually meets is a mail transport, which fails for everybody at once or for nobody.
-There is no per-agent retry ladder and no dedupe row, and both omissions are deliberate:
-a digest is a weekly summary of a window that does not move, so re-sending it next week is
-the repair, and re-sending it twice this week is a nuisance rather than a defect. What is
-NOT allowed is silence, so a tick that could not reach somebody alerts.
+There is no per-agent retry ladder: the next day's tick covers the same closed week
+(`DIGEST_WEEKDAYS`), and an agent whose digest went is skipped (`_claim_week`). What is NOT
+allowed is silence, so a tick that could not reach somebody alerts.
 
 THE ONE INVARIANT THAT MAKES THAT SAFE: **`_sweep` NEVER RAISES AFTER IT HAS SENT
 ANYTHING.** The tick sits behind arq's retry ladder, and a ladder over a loop that mails
@@ -91,9 +90,14 @@ from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
-DIGEST_SUBJECT = "What your callers asked this week"
+#: "Last week": it is sent after the week it covers has closed (`closed_week`).
+DIGEST_SUBJECT = "What your callers asked last week"
 
-#: Monday, in the worker's own clock. arq evaluates cron fields in the worker's timezone,
+#: Monday, then twice more for what Monday did not reach: a run missed while the workers were
+#: down is not made up by the scheduler, and next Monday covers the next week. An agent whose
+#: digest went is skipped (`_claim_week`).
+#:
+#: In the worker's own clock. arq evaluates cron fields in the worker's timezone,
 #: so the SCHEDULE is not what decides which week is summarised — `closed_week` is, from
 #: the firing instant converted to IST. `qa_sampling` makes the same separation for the
 #: same reason, and it is the difference between a job that fires on the right minute and
@@ -104,7 +108,7 @@ DIGEST_SUBJECT = "What your callers asked this week"
 #: IST), and D-709 moved every job 30 minutes earlier rather than re-slotting any one job.
 #: It is clear of the nightly retention and pruning sweeps (08:40, 09:10 IST), which is
 #: where the database is busy.
-DIGEST_WEEKDAY = 0
+DIGEST_WEEKDAYS = frozenset({0, 1, 2})
 DIGEST_HOUR = 12
 #: :12 and not :05, which is `report_stalled_pipeline`'s minute. That alarm is O(tenants)
 #: and runs every half hour; this sweep is the heaviest walk in the tree — one
@@ -419,7 +423,7 @@ def compose_digest(body: str, *, business: str, slug: str) -> Email:
         subject=DIGEST_SUBJECT,
         preheader="A week of what your callers asked, and what your agent could not answer.",
         heading="What your callers asked",
-        lines=["Here is what callers asked this week, and the details your agent often missed."],
+        lines=["Here is what callers asked last week, and the details your agent often missed."],
         detail=(title, rest.strip()),
         cta="Add answers",
         url=f"{CONSOLE_BASE}/c/{slug}/knowledge",
@@ -442,7 +446,7 @@ __all__ = [
     "DIGEST_HOUR",
     "DIGEST_MINUTE",
     "DIGEST_SUBJECT",
-    "DIGEST_WEEKDAY",
+    "DIGEST_WEEKDAYS",
     "KB_DIGEST_MAX_AGENTS",
     "closed_week",
     "compose_digest",
