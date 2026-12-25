@@ -516,11 +516,16 @@ async def record_owner_pan_check(session: AsyncSession, *, tenant_id: UUID, admi
 
 
 async def mark_digilocker_path(session: AsyncSession, *, tenant_id: UUID) -> None:
-    """Record that the client chose DigiLocker. Status is left to the outcome."""
+    """Record that the client chose DigiLocker. Status is left to the outcome.
+
+    Documents a reviewer already has stay on the manual path until a run COMPLETES
+    (`record_digilocker_completion`): the path decides whether the reviewer must match the PAN
+    at Income Tax, and a run only started has proved nobody's identity."""
     await session.execute(
         text(
             "UPDATE kyc_records SET kyc_path = 'digilocker', updated_at = now() "
-            "WHERE tenant_id = :tid AND (kyc_path IS NULL OR status <> 'verified')"
+            "WHERE tenant_id = :tid AND (kyc_path IS NULL "
+            "  OR status NOT IN ('submitted', 'in_review', 'verified'))"
         ),
         {"tid": tenant_id},
     )
@@ -545,7 +550,8 @@ async def record_digilocker_completion(
         text(
             "UPDATE kyc_records SET digilocker_verified_at = now(), name_match = :match, "
             "  owner_id_type = :id_type, "
-            "  owner_id_masked = :masked, updated_at = now() "
+            "  owner_id_masked = :masked, updated_at = now(), "
+            "  kyc_path = CASE WHEN status = 'verified' THEN kyc_path ELSE 'digilocker' END "
             "WHERE tenant_id = :tid"
         ),
         {

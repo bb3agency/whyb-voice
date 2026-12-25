@@ -36,6 +36,8 @@ from apps.api.reliability.service import enqueue_outbox_once
 #: The ARQ name of `workers/kyc_notices.notify_kyc_decision`: the client's email after a
 #: reviewer approves or rejects.
 KYC_DECISION_NOTICE_JOB: Final = "notify_kyc_decision"
+#: That job's `decision` when an operator asks a client for DigiLocker.
+DIGILOCKER_ASKED: Final = "digilocker_asked"
 
 #: The public registry a business certificate is checked against, by certificate kind.
 REGISTRY_KIND: Final[dict[str, str]] = {"gst": "gstin", "incorporation": "cin", "udyam": "udyam"}
@@ -215,6 +217,7 @@ def review_audit_summary(outcome: KycReviewOutcome, *, decision: KycDecision) ->
 
 
 __all__ = [
+    "DIGILOCKER_ASKED",
     "KYC_DECISION_NOTICE_JOB",
     "REGISTRY_KIND",
     "KycDecision",

@@ -306,6 +306,7 @@ async def test_a_required_digilocker_blocks_outbound_until_a_later_run() -> None
     _allowed_or_hours(await _dial(tenant_id, agent_id))
 
 
+@pytest.mark.usefixtures("_fake_provider")
 async def test_the_admin_requires_and_clears_digilocker_and_both_are_audited() -> None:
     tenant_id, agent_id = await _ready_tenant()
     await verify_kyc_and_pledge_for_tests(tenant_id)
@@ -1641,6 +1642,72 @@ async def test_a_verified_account_may_start_again_only_when_digilocker_is_requir
     # requirement is now satisfied.
     assert record["is_verified"] is True
     assert record["digilocker_outstanding"] is False
+
+
+@pytest.mark.usefixtures("_fake_provider")
+async def test_a_business_an_operator_verified_can_do_the_digilocker_it_is_asked_for() -> None:
+    """It holds no certificate and its details are locked, so asking it for either would leave
+    it no way to lift the pause."""
+    org = await _tenant()
+    tenant_id = UUID(str(org["id"]))
+    await _verify_kyc_only(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await set_digilocker_requirement(
+            session,
+            tenant_id=tenant_id,
+            required=True,
+            reason="Deeper check",
+            admin_id=await _admin_id(),
+        )
+    async with _client() as http:
+        started = await http.post(
+            f"{KYC}/verification",
+            headers=await _headers(org),
+            json={"entity_type": "private_limited", "id_document": "aadhaar"},
+        )
+    assert started.status_code == 200, started.text
+
+
+@pytest.mark.usefixtures("_fake_provider")
+async def test_a_digilocker_only_started_does_not_lift_the_reviewers_pan_check(
+    s3: FakeS3,
+) -> None:
+    """The reviewer holding a client's papers asks for DigiLocker too. Starting it proves
+    nothing, so the review still needs the PAN matched; finishing it does what the PAN did."""
+    org = await _tenant()
+    tenant_id = UUID(str(org["id"]))
+    headers = await _manual_submission(org, s3)
+    async with tenant_session(tenant_id) as session:
+        await set_digilocker_requirement(
+            session,
+            tenant_id=tenant_id,
+            required=True,
+            reason="Deeper check",
+            admin_id=await _admin_id(),
+        )
+    approve = {
+        "url": f"/v1/admin/tenants/{tenant_id}/kyc/review",
+        "headers": confirmed(await _admin_headers(), f"kyc_review:{tenant_id}:approve"),
+        "json": {"decision": "approve"},
+    }
+    async with _client() as http:
+        started = await http.post(
+            f"{KYC}/verification",
+            headers=headers,
+            json={"entity_type": "private_limited", "id_document": "aadhaar"},
+        )
+        assert started.status_code == 200, started.text
+        unchecked = await http.post(**approve)
+        assert unchecked.json()["type"].endswith("/kyc_pan_check_required"), unchecked.text
+        ref = started.json()["provider_ref"]
+        stage_outcome(
+            VerificationOutcome(
+                provider_ref=ref, verified=True, verified_name="Ravi Kumar", masked_id=None
+            )
+        )
+        await http.post(f"{KYC}/verification/complete", headers=headers, json={"provider_ref": ref})
+        approved = await http.post(**approve)
+    assert approved.status_code == 200, approved.text
 
 
 # ------------------------------------------------------------------ Cashfree, on the wire

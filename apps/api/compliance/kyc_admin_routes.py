@@ -53,7 +53,10 @@ from apps.api.compliance.kyc_documents import (
     open_document,
     stored_bytes,
 )
+from apps.api.compliance.kyc_providers.registry import available_provider
 from apps.api.compliance.kyc_review import (
+    DIGILOCKER_ASKED,
+    KYC_DECISION_NOTICE_JOB,
     decide_kyc_review,
     review_audit_summary,
     waiting_reviews,
@@ -67,6 +70,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
+from apps.api.reliability.service import enqueue_outbox
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
@@ -413,6 +417,13 @@ async def set_tenant_digilocker_requirement(
             detail="The reason is recorded with the requirement.",
             remediation="Add a short reason and save again.",
         )
+    if body.required and not available_provider().available:
+        # Only a completed run lifts the pause, and nobody could start one.
+        raise ProblemError.business_rule(
+            "kyc_digilocker_not_set_up",
+            "DigiLocker is not set up on this platform yet, so this client could never finish it.",
+            remediation="Review the owner's documents instead, or set DigiLocker up first.",
+        )
     async with tenant_session(tenant_id) as scoped:
         if not await tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
@@ -433,6 +444,13 @@ async def set_tenant_digilocker_requirement(
             ip=client_request_ip(request),
             summary={"required": body.required},
         )
+        if body.required:
+            # Their outgoing calls stop now, and only they can start them again.
+            await enqueue_outbox(
+                scoped,
+                job=KYC_DECISION_NOTICE_JOB,
+                payload={"tenant_id": str(tenant_id), "decision": DIGILOCKER_ASKED},
+            )
     return await _load(tenant_id, session)
 
 
