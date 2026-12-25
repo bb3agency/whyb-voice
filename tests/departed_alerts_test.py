@@ -259,6 +259,27 @@ async def test_the_accounts_own_alerts_leave_a_removed_owners_address() -> None:
         assert await departed.account_alert_address(session, tenant_id=t.tenant_id) == theirs
 
 
+async def test_an_account_with_no_billing_address_warns_its_first_owner() -> None:
+    """Sign-ups once left the address empty, and nothing then told those accounts that their
+    credit was running out."""
+    t = await _tenant()
+    async with tenant_session(t.tenant_id) as session:
+        owner = (
+            await session.execute(
+                text(
+                    "SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id "
+                    "WHERE m.role = 'owner' ORDER BY m.created_at LIMIT 1"
+                )
+            )
+        ).scalar_one()
+        for empty in (None, " "):
+            await session.execute(
+                text("UPDATE organizations SET billing_email = :e WHERE id = :t"),
+                {"e": empty, "t": t.tenant_id},
+            )
+            assert await departed.account_alert_address(session, tenant_id=t.tenant_id) == owner
+
+
 async def test_a_closed_account_sends_nobody_its_callers(monkeypatch: pytest.MonkeyPatch) -> None:
     mail = _mail(monkeypatch)
     t = await _tenant()

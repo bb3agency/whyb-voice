@@ -218,9 +218,7 @@ async def test_nobody_at_a_closed_account_is_alerted_or_written_to(
             ).scalars()
             asked = [tenant_id in set(rows) for rows in (digests, translated, prices)]
         async with tenant_session(tenant_id) as session:
-            knowledge = await session.execute(
-                text(kb_aggregation._AGENT_SQL), {"aid": agent_id}
-            )
+            knowledge = await session.execute(text(kb_aggregation._AGENT_SQL), {"aid": agent_id})
             return (*asked, knowledge.first() is not None)
 
     lot = lots_expiry.LapsingLot(
