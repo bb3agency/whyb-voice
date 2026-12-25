@@ -756,27 +756,28 @@ def _column_out(column: lead_column_registry.LeadColumn) -> LeadColumnOut:
 #: silently-dropped `search` WIDENS the result set — the exact failure `_FIELD_FILTER_Q`
 #: above refuses an unknown facet for, and on `export.csv` it is the difference between
 #: eleven hot leads and the client's whole contact list leaving with full phone numbers.
-_SEARCH_MOVED_TO_POST = ProblemError(
-    kind="validation",
-    code="search_must_be_posted",
-    title="Please search from the Leads screen",
-    detail=(
-        "The search box matches phone numbers, so the search cannot be put in the web "
-        "address — a web address is saved to logs and browser history, and a phone number "
-        "must not be."
-    ),
-    remediation="Run the search from the Leads screen, which sends it safely.",
-)
+def _search_moved_to_post() -> ProblemError:
+    return ProblemError(
+        kind="validation",
+        code="search_must_be_posted",
+        title="Please search from the Leads screen",
+        detail=(
+            "The search box matches phone numbers, so the search cannot be put in the web "
+            "address — a web address is saved to logs and browser history, and a phone number "
+            "must not be."
+        ),
+        remediation="Run the search from the Leads screen, which sends it safely.",
+    )
 
 
 def _refuse_search_in_query(search: str | None) -> None:
     if search is not None:
-        raise _SEARCH_MOVED_TO_POST
+        raise _search_moved_to_post()
 
 
 #: What the CSV export is told when the lens carries a semantic question (D-504).
 #:
-#: REFUSED, NEVER IGNORED, and this is the `_SEARCH_MOVED_TO_POST` failure in its most
+#: REFUSED, NEVER IGNORED, and this is the `_search_moved_to_post` failure in its most
 #: expensive form. `LeadLensIn` is shared by the table and the file, so an `ask` the export
 #: silently dropped would hand a client who had narrowed their screen to four matching
 #: leads a CSV of their ENTIRE contact list with full phone numbers — the widest possible
@@ -788,20 +789,21 @@ def _refuse_search_in_query(search: str | None) -> None:
 #: fused, and a client pressing Export on 30 ranked rows would reasonably read the file as
 #: every lead that matches. Closing it means deciding what an exported ranking IS, which is
 #: a product answer and not a code change.
-_ASK_CANNOT_BE_EXPORTED = ProblemError(
-    kind="validation",
-    code="ask_cannot_be_exported",
-    title="Search results can't be exported yet",
-    detail=(
-        "A question like 'leads who asked about a 3BHK' ranks the best matches rather "
-        "than selecting a complete set, so a CSV of it would look like every matching "
-        "lead when it is not."
-    ),
-    remediation=(
-        "Clear the question and export by the filters instead, or open the leads you want "
-        "from the list."
-    ),
-)
+def _ask_cannot_be_exported() -> ProblemError:
+    return ProblemError(
+        kind="validation",
+        code="ask_cannot_be_exported",
+        title="Search results can't be exported yet",
+        detail=(
+            "A question like 'leads who asked about a 3BHK' ranks the best matches rather "
+            "than selecting a complete set, so a CSV of it would look like every matching "
+            "lead when it is not."
+        ),
+        remediation=(
+            "Clear the question and export by the filters instead, or open the leads you want "
+            "from the list."
+        ),
+    )
 
 
 async def _leads_page(session: AsyncSession, lens: LeadSearchIn, *, tenant_id: UUID) -> LeadListOut:
@@ -1133,7 +1135,7 @@ async def _export_and_summary(
     its text, because the search box accepts a phone suffix (hard rule 6).
     """
     if lens.ask:
-        raise _ASK_CANNOT_BE_EXPORTED
+        raise _ask_cannot_be_exported()
     available = lead_column_registry.available(
         await service.lead_columns(session, lens.agent_id, campaign_id=lens.campaign_id)
     )
@@ -1195,7 +1197,7 @@ async def _export_and_summary(
     # **The POST shape exists for `search` and only for `search`.** That field is matched
     # against `phone_e164`, and a customer's number in a query string is written to
     # nginx's access log, the edge's log, browser history and the next request's
-    # `Referer` (`_SEARCH_MOVED_TO_POST`). The GET below keeps every filter that is NOT
+    # `Referer` (`_search_moved_to_post`). The GET below keeps every filter that is NOT
     # personal data and REFUSES `search`, so there is one place a phone number can be
     # sent and it is a body. It writes nothing;
     # `tests/authz_audit_test.READS_SHAPED_AS_POSTS` records that with the reason, which
@@ -1437,7 +1439,7 @@ async def bulk_leads(
     # action changes rows, and which COLUMNS you were looking at cannot narrow it.
     status: str | None = None,
     # Refused here too: the term rides in the body (`LeadBulkIn.search`) for the reason
-    # `_SEARCH_MOVED_TO_POST` states — a POST whose PII travels in the query string is
+    # `_search_moved_to_post` states — a POST whose PII travels in the query string is
     # logged exactly as a GET's is.
     search: str | None = Query(None, deprecated=True, description="Moved into the request body"),
     agent_id: UUID | None = None,
@@ -1535,8 +1537,10 @@ async def bulk_leads(
             "unchanged": outcome.unchanged,
             "failed": len(outcome.failures),
             "status": payload.status,
-            "searched": bool(search),
-            "agent_id": str(agent_id) if agent_id else None,
+            "searched": payload.scope == "filter" and bool(chosen.search),
+            "agent_id": (
+                str(chosen.agent_id) if payload.scope == "filter" and chosen.agent_id else None
+            ),
             "field_filters": sorted(field_filters) or None,
         },
     )

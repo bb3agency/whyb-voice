@@ -377,7 +377,7 @@ async def resolve_lead_scope(session: AsyncSession, lens: LeadLensIn) -> LeadSco
     """Check the lens's facets against the agent's capture list and freeze it.
 
     A lens with a semantic `ask` is refused: a ranking is not a set (the export refuses it
-    for the same reason, `crm/routes._ASK_CANNOT_BE_EXPORTED`)."""
+    for the same reason, `crm/routes._ask_cannot_be_exported`)."""
     from apps.api.crm import columns as lead_column_registry
     from apps.api.crm import service
 

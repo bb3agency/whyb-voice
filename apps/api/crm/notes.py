@@ -69,25 +69,30 @@ def _note(row: Any) -> Note:
     )
 
 
-_CALL_NOT_ON_LEAD = ProblemError.business_rule(
-    "note_call_not_on_lead",
-    "That call is not one of this person's calls, so the note cannot be filed under it.",
-    remediation="Write the note from the call's own page, or on the person's page.",
-)
+def _call_not_on_lead() -> ProblemError:
+    return ProblemError.business_rule(
+        "note_call_not_on_lead",
+        "That call is not one of this person's calls, so the note cannot be filed under it.",
+        remediation="Write the note from the call's own page, or on the person's page.",
+    )
 
-_NOT_YOURS = ProblemError(
-    kind="permission",
-    code="note_not_yours",
-    title="Only the writer can change this note",
-    detail="A note can be changed or removed by the person who wrote it, or by the owner.",
-    remediation="Add a new note instead, or ask the account owner.",
-)
 
-_CHANGED_MEANWHILE = ProblemError.conflict(
-    "note_changed",
-    "Someone changed this note while you were editing it.",
-    remediation="Reload to see their version, then make your change again.",
-)
+def _not_yours() -> ProblemError:
+    return ProblemError(
+        kind="permission",
+        code="note_not_yours",
+        title="Only the writer can change this note",
+        detail="A note can be changed or removed by the person who wrote it, or by the owner.",
+        remediation="Add a new note instead, or ask the account owner.",
+    )
+
+
+def _changed_meanwhile() -> ProblemError:
+    return ProblemError.conflict(
+        "note_changed",
+        "Someone changed this note while you were editing it.",
+        remediation="Reload to see their version, then make your change again.",
+    )
 
 
 async def _lead_is_open(session: AsyncSession, lead_id: UUID) -> None:
@@ -123,7 +128,7 @@ async def add_note(
             )
         ).first()
         if on_lead is None:
-            raise _CALL_NOT_ON_LEAD
+            raise _call_not_on_lead()
     note_id = uuid7()
     await session.execute(
         text(
@@ -187,7 +192,7 @@ async def _may_change(
     # `editor` is None for an operator in view-as, and `author_user_id` is None on a note
     # they wrote: two missing people are not the same person, so only the owner may change it.
     if editor is None or row.author_user_id != editor:
-        raise _NOT_YOURS
+        raise _not_yours()
 
 
 async def edit_note(
@@ -214,7 +219,7 @@ async def edit_note(
         )
     ).first()
     if changed is None:
-        raise _CHANGED_MEANWHILE
+        raise _changed_meanwhile()
     return await _one(session, note_id)
 
 

@@ -32,7 +32,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.extraction import OutcomeTag
+from whyb_shared.extraction import OutcomeTag, ascii_digits
 
 from apps.api.copilot.screens import CLIENT_SCREENS, Screen
 from apps.api.core.rbac import ROLE_PERMISSIONS
@@ -115,10 +115,6 @@ def telugu_skeleton(name: str) -> str:
     return _skeleton(name.translate(table).lower())
 
 
-def _digits(term: str) -> str:
-    return "".join(ch for ch in term if ch.isdigit() and ch.isascii())
-
-
 @dataclass(frozen=True, slots=True)
 class FoundPerson:
     lead_id: UUID
@@ -145,7 +141,7 @@ async def find_people(session: AsyncSession, term: str, *, limit: int) -> list[F
     clauses: list[str] = []
     params: dict[str, object] = {"limit": limit, "prefix": f"{escape_like(term)}%"}
     stripped = term.strip()
-    digits = _digits(stripped)
+    digits = ascii_digits(stripped)
     phone_shaped = bool(re.fullmatch(r"[\d\s()+.\-]+", stripped))
     if phone_shaped:
         if len(digits) < MIN_PHONE_DIGITS:

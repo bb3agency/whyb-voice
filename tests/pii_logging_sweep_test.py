@@ -686,7 +686,7 @@ async def test_reading_every_newly_unmasked_screen_logs_no_contact_identifier(
             assert response.status_code == 200, (path, response.text[:300])
             rendered[path] = response.text
         # `search` is matched against `phone_e164`, which is why it is a POST and not a
-        # query string (`crm.routes._SEARCH_MOVED_TO_POST`) — so a number in a REQUEST is
+        # query string (`crm.routes._search_moved_to_post`) — so a number in a REQUEST is
         # covered here too, not only one in a response.
         search = await http.post(
             "/v1/leads/search", headers=headers, json={"search": UNMASKED_PHONE[-6:]}

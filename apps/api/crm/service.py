@@ -2883,6 +2883,9 @@ def _json_cell(data: object, key: str) -> Any:
 #   type=note           ingest.service._timeline (kind='blocked')
 #       {kind, rule}                          `rule` is a compliance-gate rule NAME
 #                                             (`dnc`, `calling_hours`), authored by us.
+#   type=note           ingest.service._timeline (kind='call_deferred', 'held',
+#                       'call_unconfirmed')
+#       {kind, rule|code, callback_id, callback_at, call_id}   our codes, ids and an instant.
 #   type=call           ingest.service._timeline (kind='call')
 #       {kind, engine_call_id}                the ENGINE's handle for the dial — a
 #                                             vendor identifier (hard rule 2), so it is
@@ -3002,6 +3005,45 @@ def _follow_up_not_sent_words(rule: str | None) -> str | None:
     return None
 
 
+def _new_lead_call_words(payload: dict[str, Any]) -> tuple[str, str | None, UUID | None] | None:
+    """What became of a new lead's first call when it neither went out nor was refused
+    (`ingest.service._timeline`: `call_deferred`, `held`, `call_unconfirmed`)."""
+    kind = _code(payload, "kind")
+    if kind == "call_deferred":
+        when = _timeline_instant(payload, "callback_at")
+        if when is not None:
+            said = f"{when.day} {when:%b at %H:%M}"
+            return ("Call booked for later", f"The agent calls them on {said} (IST).", None)
+        return ("Call waiting", "The agent calls them when their turn comes.", None)
+    if kind == "held":
+        return (
+            "Waiting for you",
+            "This enquiry came outside your calling hours. Release it on Lead sources & hours "
+            "and the agent calls them.",
+            None,
+        )
+    if kind == "call_unconfirmed":
+        return (
+            "Call not confirmed",
+            "The phone system did not say whether this call went out. Check with them before "
+            "calling again.",
+            _timeline_uuid(payload, "call_id"),
+        )
+    return None
+
+
+def _timeline_instant(payload: dict[str, Any], key: str) -> datetime | None:
+    """A payload value that is an instant with a zone, on the India clock, or nothing."""
+    value = payload.get(key)
+    if not isinstance(value, str):
+        return None
+    try:
+        at = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return at.astimezone(IST) if at.tzinfo is not None else None
+
+
 def _code(payload: dict[str, Any], key: str) -> str | None:
     """A payload value that LOOKS like the authored code its producer promised."""
     value = payload.get(key)
@@ -3087,7 +3129,7 @@ def _project_event(
         if _code(payload, "kind") == OWNER_NOTE_KIND:
             # The words are in `lead_notes`, read by `lead_timeline` beside this row.
             return ("Note", None, _timeline_uuid(payload, "call_id"))
-        return ("Note", None, None)
+        return _new_lead_call_words(payload) or ("Note", None, None)
 
     if event_type == "notification":
         channel_code = _code(payload, "channel")
@@ -3308,6 +3350,8 @@ def _csv_value(value: Any) -> str:
         return ""
     if isinstance(value, bool):  # bool before int — it is a subclass
         return "yes" if value else "no"
+    if isinstance(value, list):  # a form's tick boxes, as the screen joins them
+        return disarm_for_csv(", ".join(str(v) for v in value if v not in (None, "")))
     if isinstance(value, datetime):
         # In IST (D-709): the session runs UTC, so a bare `isoformat()` wrote 04:33 for a
         # 10:03 lead. The offset stays, so the cell is still one unambiguous instant.
@@ -3650,7 +3694,7 @@ async def plan_callback(session: AsyncSession, call_id: UUID) -> CallbackPlan:
                 f"  {cut_short_sql('c')}, c.direction, c.next_step, c.next_step_by, "
                 f"  {said_no_sql('c')} "
                 "FROM calls c "
-                "LEFT JOIN leads l ON l.id = c.lead_id "
+                "LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
                 "JOIN agents a ON a.id = c.agent_id "
                 "WHERE c.id = :cid"
             ),
