@@ -81,6 +81,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
 from apps.api.core.redis import get_redis, release_lease
+from apps.api.ingest.service import normalize_phone
 from apps.api.integrations.egress_guard import (
     EgressRefusedError,
     assert_public_http_url,
@@ -861,6 +862,10 @@ async def _run_whatsapp(
     ]
     if missing:
         return _refused("missing_template_value", missing=missing)
+    if spoken is not None and normalize_phone(_stringify(recipient)) != call.caller_e164:
+        # The caller answered for the number they are on. Their yes is not another person's,
+        # so a message to any other number needs that person's own consent on file.
+        spoken = None
     return await _send_template(
         session,
         tool=tool,

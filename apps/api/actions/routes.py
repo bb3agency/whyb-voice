@@ -20,6 +20,7 @@ credential, on our side.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -58,6 +59,7 @@ from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.crm.attention import stopped_actions
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
+from apps.api.ingest.service import normalize_phone
 from apps.api.integrations import leadsquared as lsq
 from apps.api.integrations.egress_guard import egress_client
 
@@ -392,9 +394,10 @@ async def test_credential(
     access token. A WhatsApp key cannot be proved without sending, so it says to use the
     action's "send a test WhatsApp to my number" instead."""
     assert principal.tenant_id is not None
+    tenant_id = principal.tenant_id
     try:
         resolved = await creds.resolve_credential(
-            session, tenant_id=principal.tenant_id, credential_id=credential_id
+            session, tenant_id=tenant_id, credential_id=credential_id
         )
     except creds.CredentialUnusableError:
         return CredentialTestOut(
@@ -402,8 +405,24 @@ async def test_credential(
         )
     if resolved is None:
         raise ProblemError.not_found("Credential")
+
+    async def keep(renewed: str) -> None:
+        """Save the refresh token the vendor replaced ours with: it may already have ended
+        the old one, so a test that dropped it would break the connection it proved."""
+        try:
+            await creds.rotate_credential(
+                session,
+                tenant_id=tenant_id,
+                credential_id=credential_id,
+                secret=renewed,
+                expected_version=resolved.version,
+            )
+        except ProblemError as exc:
+            # An action renewed it at the same moment and kept its own.
+            log.info("credential_test_token_not_kept", extra={"code": exc.code})
+
     try:
-        return await _probe_credential(resolved)
+        return await _probe_credential(resolved, keep=keep)
     except httpx.HTTPError as exc:
         # No answer is not a verdict on the connection: saying "not accepted, reconnect"
         # here would send the owner to redo a connection that works.
@@ -436,7 +455,9 @@ def _vendor_busy(response: httpx.Response) -> bool:
     return response.status_code == 429 or response.status_code >= 500
 
 
-async def _probe_credential(resolved: creds.ResolvedCredential) -> CredentialTestOut:
+async def _probe_credential(
+    resolved: creds.ResolvedCredential, *, keep: Callable[[str], Awaitable[None]]
+) -> CredentialTestOut:
     async with egress_client(timeout=8.0) as http:
         if resolved.kind == "razorpay":
             req = rzp.probe(
@@ -476,6 +497,9 @@ async def _probe_credential(resolved: creds.ResolvedCredential) -> CredentialTes
                     message=f"{label} no longer lets us in. Reconnect it.",
                     reconnect=True,
                 )
+            renewed = body.get("refresh_token")
+            if isinstance(renewed, str) and renewed and renewed != resolved.secret:
+                await keep(renewed)
             if resolved.kind in ("zoho_crm", "hubspot"):
                 return await _probe_crm(http, resolved, label, body)
             return CredentialTestOut(ok=True, message=f"{label} is connected.")
@@ -1636,7 +1660,10 @@ async def test_action(
         received=payload.values,
         source="test",
         call=CallFacts(
-            call_ref=f"test-{uuid7()}", caller_e164=payload.test_phone, direction="test"
+            call_ref=f"test-{uuid7()}",
+            # As a call's own record holds it: a lookup or a CRM record is keyed on that form.
+            caller_e164=normalize_phone(payload.test_phone or "") or payload.test_phone,
+            direction="test",
         ),
     )
     return TestActionOut(ok=result.ok, status=result.status, payload=result.payload)

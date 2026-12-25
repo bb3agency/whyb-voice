@@ -3,8 +3,18 @@
 from __future__ import annotations
 
 import logging
+import uuid
+from typing import Any
 
+import httpx
 import pytest
+from apps.api.actions import credentials as creds
+from apps.api.actions import execution, oauth
+from apps.api.actions import routes as action_routes
+from apps.api.actions import whatsapp as wa
+from apps.api.actions.execution import CallFacts
+from apps.api.actions.service import LoadedTool
+from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.crm import find, notes
 from apps.api.crm import routes as crm_routes
@@ -125,3 +135,80 @@ def test_a_test_delivery_carries_only_outcomes_a_real_one_can() -> None:
     for event in service.EVENT_TYPES:
         outcome = events.sample_data(event).get("outcome")
         assert outcome is None or outcome in OUTCOME_TAGS, event
+
+
+# --- connected accounts and messages -----------------------------------------------------
+
+
+async def test_testing_a_connection_keeps_the_token_the_vendor_gave_in_its_place(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _, _ = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        made = await creds.create_credential(
+            session, tenant_id=tenant_id, kind="hubspot", label="HubSpot", secret="old-refresh"
+        )
+
+    def _answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "at", "refresh_token": "new-refresh"})
+        return httpx.Response(200, json={"results": []})
+
+    monkeypatch.setattr(
+        action_routes,
+        "egress_client",
+        lambda **_: httpx.AsyncClient(transport=httpx.MockTransport(_answer)),
+    )
+    monkeypatch.setattr(oauth, "require_configured", lambda kind: None)
+    owner = Principal(
+        realm="client",
+        user_id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        role="owner",
+        impersonating=False,
+    )
+    async with tenant_session(tenant_id) as session:
+        out = await action_routes.test_credential(made.id, session, owner)
+    assert out.ok
+    async with tenant_session(tenant_id) as session:
+        held = await creds.resolve_credential(session, tenant_id=tenant_id, credential_id=made.id)
+    assert held is not None and held.secret == "new-refresh"
+
+
+@pytest.mark.parametrize(("recipient", "answered"), [("98765 00011", True), ("9876500022", False)])
+async def test_a_callers_yes_is_only_for_the_number_they_are_on(
+    monkeypatch: pytest.MonkeyPatch, recipient: str, answered: bool
+) -> None:
+    asked: list[wa.SpokenConsent | None] = []
+
+    async def _gate(session: Any, *, spoken: wa.SpokenConsent | None = None, **_: Any) -> str:
+        asked.append(spoken)
+        raise wa.WhatsAppNotOptedInError()
+
+    monkeypatch.setattr(wa, "assert_recipient_may_be_messaged", _gate)
+    tool = LoadedTool(
+        id=uuid.uuid4(),
+        tenant_id=uuid.uuid4(),
+        agent_id=uuid.uuid4(),
+        kind="whatsapp",
+        provider="meta_cloud",
+        name="send_details",
+        description="Send the details.",
+        pre_call_message=None,
+        trigger="during_call",
+        enabled=True,
+        credential_id=uuid.uuid4(),
+        config={"recipient_param": "to", "template": "details", "language": "en"},
+        params=[{"name": "to", "source": "ai", "description": "The number to send it to"}],
+    )
+    result = await execution.execute_action(
+        None,  # type: ignore[arg-type]
+        tool=tool,
+        received={"to": recipient},
+        source="in_call",
+        audit=False,
+        call=CallFacts(call_ref="c", caller_e164="+919876500011", direction="inbound"),
+        spoken=wa.SpokenConsent("yes", "yes send it", uuid.uuid4(), "c", tool.id),
+    )
+    assert result.status == "not_opted_in"
+    assert [s is not None for s in asked] == [answered]

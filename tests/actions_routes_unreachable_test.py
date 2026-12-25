@@ -96,8 +96,13 @@ async def test_a_busy_provider_is_not_a_broken_connection(
 
     monkeypatch.setattr(routes, "egress_client", _busy_client)
     monkeypatch.setattr(routes.oauth, "require_configured", lambda kind: None)
+
+    async def _keep(renewed: str) -> None:
+        raise AssertionError("nothing was renewed")
+
     out = await routes._probe_credential(
-        creds.ResolvedCredential(kind=kind, secret="s", non_secret=non_secret, version=1)
+        creds.ResolvedCredential(kind=kind, secret="s", non_secret=non_secret, version=1),
+        keep=_keep,
     )
     assert (out.ok, out.message) == (False, routes.UNREACHABLE_TEST_MESSAGE)
 
