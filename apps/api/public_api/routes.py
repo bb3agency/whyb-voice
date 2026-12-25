@@ -53,6 +53,7 @@ from apps.api.public_api import schemas as s
 from apps.api.public_api.deps import (
     KeyCall,
     KeyDb,
+    attempt_on_record,
     bound_agents,
     calls_placed_today,
     daily_budget,
@@ -493,7 +494,19 @@ async def place_call(
         # found, so a bound key can neither call nor probe that person.
         await _bound_lead(session, call, payload.lead_id)
     spent = (
-        await spend_daily_call(request, session, call.key.tenant_id) if payload.at is None else None
+        await spend_daily_call(
+            request,
+            session,
+            call.key.tenant_id,
+            on_record=lambda: attempt_on_record(
+                session,
+                principal=principal,
+                idempotency_key=idem,
+                follow_up_of=payload.follow_up_of,
+            ),
+        )
+        if payload.at is None
+        else None
     )
     try:
         out = await place_one_call(
