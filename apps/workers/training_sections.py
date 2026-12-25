@@ -29,6 +29,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
+from apps.api.agents.draft_checks import clip_words
 from apps.workers.campaign_script_ask import quoted_in
 
 #: (key, heading) in the order agents read them. The first three are what the business is;
@@ -107,7 +108,9 @@ class Written:
 
 
 def _clean(value: object) -> str:
-    return " ".join(value.split())[:_ITEM_CHARS] if isinstance(value, str) else ""
+    """One line, cut after a whole word: `quoted_in` finds no quote that ends inside one, so a
+    true long quote would drop its item as invented."""
+    return clip_words(value, _ITEM_CHARS) if isinstance(value, str) else ""
 
 
 def _sentence(text: str) -> str:
