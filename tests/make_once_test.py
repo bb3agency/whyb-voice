@@ -195,3 +195,35 @@ async def test_one_accounts_key_never_answers_for_another() -> None:
     theirs = await _post(stranger, "/v1/campaigns", _new_campaign(stranger), key)
     assert mine.status_code == theirs.status_code == 201
     assert mine.json()["id"] != theirs.json()["id"]
+
+
+FOLLOW_UP: dict[str, Any] = {
+    "name": "Ring them back",
+    "trigger": {"kind": "new_lead", "source_ids": None},
+    "steps": [{"id": "s1", "kind": "wait", "days": 1, "next": None}],
+}
+
+
+@pytest.mark.parametrize(
+    ("path", "body", "table", "action"),
+    [
+        ("/v1/agents", {"name": "Priya"}, "agents", "agent.created"),
+        ("/v1/follow-ups", FOLLOW_UP, "follow_ups", "follow_up.created"),
+    ],
+)
+async def test_two_presses_at_once_make_one(
+    path: str, body: dict[str, Any], table: str, action: str
+) -> None:
+    account = await _account()
+    held, audited = await _count(account, table), await _audited(account, action)
+    key = uuid.uuid4().hex
+    first, again = await asyncio.gather(
+        _post(account, path, body, key), _post(account, path, body, key)
+    )
+    assert (first.status_code, again.status_code) == (201, 201), (first.text, again.text)
+    assert first.json()["id"] == again.json()["id"]
+    assert await _count(account, table) == held + 1
+    assert await _audited(account, action) == audited + 1
+    # Without a key it creates as before.
+    assert (await _post(account, path, {**body, "name": "Another"}, None)).status_code == 201
+    assert await _count(account, table) == held + 2

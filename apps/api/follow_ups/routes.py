@@ -14,7 +14,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import TypeAdapter
+from pydantic import BaseModel, TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
@@ -49,6 +49,7 @@ from apps.api.follow_ups.schemas import (
     StepOut,
     StepResultOut,
 )
+from apps.api.reliability.once import make_once
 
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
@@ -174,6 +175,12 @@ async def list_starters(session: Session, _: Reader) -> FollowUpStartersOut:
     )
 
 
+class _FollowUpMade(BaseModel):
+    """What a repeat of the same press is answered from: the Follow-up, read as it is now."""
+
+    id: UUID
+
+
 @router.post(
     "",
     response_model=FollowUpOut,
@@ -185,25 +192,39 @@ async def create_follow_up(
     payload: FollowUpCreateIn, session: Session, request: Request, principal: Writer
 ) -> FollowUpOut:
     assert principal.tenant_id is not None
-    row = await service.create(
+    tenant_id = principal.tenant_id
+
+    async def create() -> _FollowUpMade:
+        row = await service.create(
+            session,
+            tenant_id=tenant_id,
+            name=payload.name,
+            trigger=payload.trigger,
+            steps=list(payload.steps),
+            settings=payload.settings,
+            starter=payload.starter,
+            user_id=principal.client_user_id,
+        )
+        await _audit(
+            session,
+            request,
+            principal,
+            "follow_up.created",
+            str(row.id),
+            {"steps": len(row.steps), "starter": row.starter or "", "trigger": row.trigger.kind},
+        )
+        return _FollowUpMade(id=row.id)
+
+    made = await make_once(
         session,
-        tenant_id=principal.tenant_id,
-        name=payload.name,
-        trigger=payload.trigger,
-        steps=list(payload.steps),
-        settings=payload.settings,
-        starter=payload.starter,
-        user_id=principal.client_user_id,
+        request=request,
+        principal=principal,
+        route="/v1/follow-ups",
+        asked=payload.model_dump(mode="json"),
+        made=_FollowUpMade,
+        work=create,
     )
-    await _audit(
-        session,
-        request,
-        principal,
-        "follow_up.created",
-        str(row.id),
-        {"steps": len(row.steps), "starter": row.starter or "", "trigger": row.trigger.kind},
-    )
-    return await _out(session, row)
+    return await _out(session, await service.get(session, made.id))
 
 
 @router.get(
