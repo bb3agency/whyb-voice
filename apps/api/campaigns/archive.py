@@ -13,7 +13,8 @@ and Pip's `campaign_delete` all come here, so the rules are the same whoever ask
   completed or cancelled). Nothing restores to running: the owner resumes it, through the
   resume path and its checks.
 - **Delete** removes only a draft that never dialled and that no evidence row names
-  (`controls.delete_draft`). Anything else is refused with `campaign_has_history`, whose
+  (`controls.delete_draft`), and, while `campaign_delete_started` is on, an archived campaign
+  that has finished. Anything else is refused with `campaign_has_history`, whose
   remedy is archiving: its calls, consent and billing must stay (hard rules 4 and 8).
 
 The row is locked first in every one, so a concurrent launch, resume or tick waits.
@@ -142,9 +143,17 @@ async def restore_campaign(session: AsyncSession, *, campaign_id: UUID) -> Archi
     )
 
 
-async def delete_campaign(session: AsyncSession, *, campaign_id: UUID) -> str:
+@dataclass(frozen=True, slots=True)
+class DeletedCampaign:
+    """What a delete removed, for the audit row."""
+
+    name: str
+    status_before: str
+
+
+async def delete_campaign(session: AsyncSession, *, campaign_id: UUID) -> DeletedCampaign:
     """Delete a draft that never dialled, or (while `campaign_delete_started` is on, the
-    build phase) an archived campaign that has finished. Returns the name, for the audit row.
+    build phase) an archived campaign that has finished.
 
     A started campaign's list of people and its materials go with it (they cascade); its
     calls, recordings, charges and ledgers stay, because `calls.campaign_id` is no foreign
@@ -154,7 +163,7 @@ async def delete_campaign(session: AsyncSession, *, campaign_id: UUID) -> str:
     if status == "draft":
         await end_campaign_agent(session, campaign_id=campaign_id, deleting=True)
         await controls.delete_draft(session, campaign_id=campaign_id)
-        return name
+        return DeletedCampaign(name=name, status_before=status)
     if not get_settings().campaign_delete_started or status not in ("completed", "cancelled"):
         raise ProblemError.conflict(
             "campaign_has_history",
@@ -181,7 +190,7 @@ async def delete_campaign(session: AsyncSession, *, campaign_id: UUID) -> str:
         )
     await end_campaign_agent(session, campaign_id=campaign_id, deleting=True)
     await session.execute(text("DELETE FROM campaigns WHERE id = :cid"), {"cid": campaign_id})
-    return name
+    return DeletedCampaign(name=name, status_before=status)
 
 
 __all__ = [

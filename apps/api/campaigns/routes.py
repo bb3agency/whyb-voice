@@ -1152,19 +1152,10 @@ async def declare_consent_provenance(
     )
 
 
-@router.post(
-    "/{campaign_id}/contacts",
-    response_model=AddContactsOut,
-    openapi_extra=permission_meta("leads:dispatch"),
-    summary="CSV rows in — deduped, validated, malformed numbers counted not guessed",
-)
 async def add_contacts(
-    campaign_id: UUID,
-    payload: AddContactsIn,
-    session: Session,
-    request: Request,
-    principal: Principal = Depends(requires("leads:dispatch")),
+    campaign_id: UUID, payload: AddContactsIn, session: AsyncSession, principal: Principal
 ) -> AddContactsOut:
+    """Add an upload's people. The public API calls this too (`public_api/routes`)."""
     assert principal.tenant_id is not None
     result = await service.add_contacts(
         session,
@@ -1174,6 +1165,24 @@ async def add_contacts(
         # validated fields; the service keeps neither name as a variable.
         contacts=[{**c.custom, "phone": c.phone, "name": c.name} for c in payload.contacts],
     )
+    return AddContactsOut.model_validate(result)
+
+
+@router.post(
+    "/{campaign_id}/contacts",
+    name="add_contacts",
+    response_model=AddContactsOut,
+    openapi_extra=permission_meta("leads:dispatch"),
+    summary="CSV rows in — deduped, validated, malformed numbers counted not guessed",
+)
+async def upload_contacts(
+    campaign_id: UUID,
+    payload: AddContactsIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("leads:dispatch")),
+) -> AddContactsOut:
+    added = await add_contacts(campaign_id, payload, session, principal)
     await write_audit(
         session,
         action="campaign.contacts_added",
@@ -1182,9 +1191,9 @@ async def add_contacts(
         object_type="campaign",
         object_id=str(campaign_id),
         ip=client_request_ip(request),
-        summary={"from": "upload", **result},
+        summary={"from": "upload", **added.model_dump()},
     )
-    return AddContactsOut.model_validate(result)
+    return added
 
 
 @router.get(
@@ -1690,7 +1699,7 @@ async def delete_campaign(
     principal: Principal = Depends(requires("leads:dispatch")),
 ) -> DeleteCampaignOut:
     assert principal.tenant_id is not None
-    name = await campaign_archive.delete_campaign(session, campaign_id=campaign_id)
+    deleted = await campaign_archive.delete_campaign(session, campaign_id=campaign_id)
     await write_audit(
         session,
         action="campaign.deleted",
@@ -1699,7 +1708,7 @@ async def delete_campaign(
         object_type="campaign",
         object_id=str(campaign_id),
         ip=client_request_ip(request),
-        summary={"from": "draft", "name": name},
+        summary={"from": deleted.status_before, "name": deleted.name},
     )
     return DeleteCampaignOut(outcome="deleted")
 
