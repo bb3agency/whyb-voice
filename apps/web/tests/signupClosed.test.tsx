@@ -39,8 +39,7 @@ describe("signup with the kill switch off", () => {
     expect(calls.every((call) => !call.url.includes("/v1/auth/signup"))).toBe(true);
   });
 
-  it("gives a way to reach a person when no contact address is configured", async () => {
-    expect(process.env.NEXT_PUBLIC_SIGNUP_CONTACT_EMAIL ?? "").toBe("");
+  it("gives the one published mailbox to reach a person", async () => {
     stubApi(CLOSED);
     await mount();
     await screen.findByText("Signing up online is closed");

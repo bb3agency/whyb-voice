@@ -85,13 +85,17 @@ export function QuestionsScene() {
     <Scene label="The same agent asks a different question in each trade: how soon a patient needs to be seen, which area and how many bedrooms, when a policy is due, which course and which year.">
       <span className="flex flex-col gap-4">
         {QUESTIONS.map(([where, question], i) => (
-          <span key={where} className={`flex flex-col items-end gap-1 ${enters((i * 2) as Beat)}`}>
-            <span className="text-sm text-ink-muted">{where}</span>
-            <span className="rounded-2xl rounded-br-sm bg-brand-soft px-4 py-2.5 text-base text-ink">{question}</span>
+          <span key={where} className={`flex justify-end ${enters((i * 2) as Beat)}`}>
+            <span className="rounded-2xl rounded-br-sm bg-surface px-4 py-2.5 text-base text-ink">
+              <span className="block text-sm text-ink-muted">{where}</span>
+              {question}
+            </span>
           </span>
         ))}
         <span className="flex justify-end">
-          <VoiceBubble className="size-14" />
+          <span className="rounded-3xl rounded-br-md bg-surface p-2">
+            <VoiceBubble className="size-12" />
+          </span>
         </span>
       </span>
     </Scene>

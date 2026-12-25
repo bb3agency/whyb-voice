@@ -6,6 +6,8 @@ import { ADMIN_NAV } from "@/app/admin/adminNav";
 import { useNavFolds } from "@/app/admin/navFolds";
 import { BrandIcon } from "@/components/brand";
 import { PageTopFrame } from "@/components/console/pageTop";
+import { PlaceIcon } from "@/components/console/placeMark";
+import { placeOf } from "@/lib/places";
 import { RouteLoading } from "@/components/console/routeLoading";
 import {
   HeaderBrand,
@@ -76,14 +78,14 @@ export function AdminShellFallback() {
                     group.items
                       .filter((item) => !item.hideUnlessAllowed)
                       .map((item) => {
-                        const Icon = item.icon;
                         const active = item === current;
                         return (
                           <span
                             key={item.href}
-                            className={`${SIDEBAR_ROW_CLASS} ${active ? "bg-brand-soft font-semibold text-brand-strong" : "text-ink-muted"}`}
+                            data-place={placeOf(item.href)}
+                            className={`${SIDEBAR_ROW_CLASS} ${active ? "bg-(--place-tint) font-semibold text-ink" : "text-ink-muted"}`}
                           >
-                            <Icon className={`h-4 w-4 shrink-0 ${active ? "text-brand-strong" : "text-ink-faint"}`} />
+                            <PlaceIcon icon={item.icon} active={active} />
                             <SidebarLabel isCollapsed={false}>{item.label}</SidebarLabel>
                           </span>
                         );
@@ -101,7 +103,7 @@ export function AdminShellFallback() {
         </aside>
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className={SHELL_MAIN_CLASS}>
           <div className={SHELL_RAIL_CLASS}>
-            <PageTopFrame on={look !== undefined} title={title}>
+            <PageTopFrame on={look !== undefined} title={title} badge={current && { place: placeOf(current.href), icon: current.icon }}>
               {look === undefined && <h1 className="sr-only">{title}</h1>}
               <RouteLoading label="Checking your operator console session…" />
             </PageTopFrame>

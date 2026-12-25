@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { Details, type Detail } from "@/components/marketing/details";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { TRAY } from "@/components/marketing/home/frame";
+import { LightTray } from "@/components/marketing/lightStage";
 import { MockStage } from "@/components/marketing/home/mockups/stage";
 import { ClosingCta, INLINE_LINK, MarketingPage, PILL_LINK } from "@/components/marketing/pageShell";
 import { LowCreditNoticeMock, SpendingLimitMock } from "@/components/marketing/pricing/billingMockups";
@@ -246,6 +246,7 @@ export default async function PricingPage() {
         <PageHero
           title={`${prices.join(" or ")} a minute`}
           lede="Pay for talk time. Unanswered calls are free."
+          light="sunrise"
           scene={
             <MinutesScene
               minutes={SAMPLE_MINUTES}
@@ -322,7 +323,7 @@ export default async function PricingPage() {
       <Chapter>
         <Band id="controls" title="You control the spend">
           <div className={`${HOME.contentGap} grid gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start`}>
-            <div className={`${TRAY} flex justify-center p-4 sm:p-8 lg:order-last`}>
+            <LightTray light="sea" className="flex justify-center p-4 sm:p-8 lg:order-last">
               <MockStage
                 className="flex w-full max-w-md flex-col gap-3"
                 label="Illustration: the warning that credit is running low, above the spending limit card. A limit of 3,000 minutes set by the client is in force, below the 5,000-minute limit on the plan."
@@ -330,7 +331,7 @@ export default async function PricingPage() {
                 <LowCreditNoticeMock />
                 <SpendingLimitMock />
               </MockStage>
-            </div>
+            </LightTray>
             <Details items={CONTROLS} />
           </div>
         </Band>

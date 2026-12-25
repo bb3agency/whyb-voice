@@ -18,6 +18,7 @@ import { JOBS, type JobCopy } from "@/lib/marketing/jobs";
 import { firstCallCost } from "@/lib/sampleCall";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 import { JOB_PAGES } from "@/lib/site";
+import type { LightName } from "@/lib/light/palettes";
 import { lookup } from "@/lib/lookup";
 
 /** The copy for one job page; a slug with none is a build error, not an empty page. */
@@ -40,6 +41,15 @@ const SCENES: Readonly<Record<string, (cost: string | null) => ReactElement>> = 
   reminders: () => <ReminderScene />,
 };
 
+/** The light each kind of call has on the home page (`home/callTypes.tsx`). */
+const LIGHTS_OF: Readonly<Record<string, LightName>> = {
+  receptionist: "sea",
+  "missed-call-call-back": "festival",
+  "lead-call": "evening",
+  campaigns: "garden",
+  reminders: "sunrise",
+};
+
 /** One of the five job pages (master plan W11.3): how it runs, what you decide, a month priced. */
 export async function JobPage({ slug }: { slug: string }) {
   const job = jobCopy(slug);
@@ -48,7 +58,7 @@ export async function JobPage({ slug }: { slug: string }) {
   const others = JOB_PAGES.filter((page) => page.slug !== slug);
   return (
     <MarketingPage>
-      <PageHero title={job.heading} lede={job.lede} scene={scene} />
+      <PageHero title={job.heading} lede={job.lede} scene={scene} light={lookup(LIGHTS_OF, slug)} />
 
       <Chapter>
         <Band id="how-it-runs" title="How it works">

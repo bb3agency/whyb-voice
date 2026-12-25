@@ -149,7 +149,7 @@ export function BrushChart({
             <div
               aria-hidden
               onPointerDown={onDown("window")}
-              className="absolute top-0 h-full cursor-grab touch-none rounded-md border-2 border-brand bg-brand/10 active:cursor-grabbing"
+              className="absolute top-0 h-full cursor-grab touch-none rounded-md border-2 border-series-1 bg-series-1/10 active:cursor-grabbing"
               style={{ left: pctOf(from), width: `max(4px, calc(${pctOf(to)} - ${pctOf(from)}))` }}
             />
             {(["start", "end"] as const).map((edge) => {
@@ -169,7 +169,7 @@ export function BrushChart({
                   className={thumb}
                   style={{ left: pctOf(index) }}
                 >
-                  <span aria-hidden className="h-5 w-1.5 rounded-full bg-brand-strong" />
+                  <span aria-hidden className="h-5 w-1.5 rounded-full bg-series-1" />
                 </div>
               );
             })}

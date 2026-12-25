@@ -14,6 +14,7 @@ import { JsonLd } from "@/components/structuredData";
 import { KeptWords } from "@/components/marketing/keptWords";
 import { ScrollRegion } from "@/components/ui";
 import { fetchPublicRateCard, type PublicRateCard } from "@/lib/api/rateCard";
+import { lightInTurn, LightStage } from "@/components/marketing/lightStage";
 import { CONTENT_BY_PATH, CONTENT_KINDS, contentPath, type ContentKind } from "@/lib/marketing/content";
 import { fillTokens, inlineParts } from "@/lib/marketing/content/fill";
 import type { ContentBlock, ContentPageCopy, ContentSection } from "@/lib/marketing/content/types";
@@ -404,9 +405,7 @@ export async function ContentPage({
                 </div>
               </div>
               {scene ? (
-                <div className="flex items-center justify-center border-line bg-app px-4 pt-10 pb-16 max-lg:border-t sm:px-8">
-                  {scene}
-                </div>
+                <LightStage light={lightInTurn([...CONTENT_BY_PATH.keys()].indexOf(path))}>{scene}</LightStage>
               ) : null}
             </div>
           </div>

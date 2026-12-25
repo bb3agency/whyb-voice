@@ -1,0 +1,41 @@
+/*
+ * THE COLOUR OF EACH PART OF THE CONSOLES (D-1196). `data-place` on an element names the part
+ * (`lib/places.ts`) and hands what is inside two colours: `--place` for a mark or a figure and
+ * `--place-tint` for the ground under it. The ink is 4.8:1 or better on its own tint, and our muted
+ * words 6:1 (`tests/places.test.ts`).
+ *
+ * Not in `look.css`: the menu stands beside the campaign screens too, which keep their own look.
+ */
+[data-place="sunrise"] {
+  --place: #bb3d1a;
+  --place-tint: #ffeee4;
+}
+[data-place="garden"] {
+  --place: #147341;
+  --place-tint: #e6f7dc;
+}
+[data-place="sea"] {
+  --place: #0b7389;
+  --place-tint: #ddf4f8;
+}
+[data-place="festival"] {
+  --place: #946000;
+  --place-tint: #fff3d2;
+}
+[data-place="evening"] {
+  --place: #5b46c9;
+  --place-tint: #ece8ff;
+}
+[data-place="rose"] {
+  --place: #b8346a;
+  --place-tint: #ffe7ef;
+}
+[data-place="green"] {
+  --place: #00603b;
+  --place-tint: #def5e7;
+}
+/* Nobody sees `.dark` (D-471), and the browser gate still checks it. */
+.dark [data-place] {
+  --place: var(--text);
+  --place-tint: var(--line);
+}

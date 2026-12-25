@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { LIGHT_GRAIN, lightStill, type LightName } from "@/lib/light/palettes";
+import { lightGround, type LightName } from "@/lib/light/palettes";
 
 /**
  * THE PUBLIC SITE'S FRAME: one column between two hairlines, and a hairline across the window
@@ -38,11 +38,7 @@ export const THUMB_WIDTH = "max-lg:w-[min(20rem,84vw)]";
 
 /** Our light behind a card's picture, still, a different part of it on each card. */
 const PARTS = ["0% 30%", "55% 100%", "100% 45%", "30% 0%", "100% 100%", "10% 80%", "70% 20%"] as const;
-export const lightTray = (light: LightName, part = 0) => ({
-  backgroundImage: `url(${LIGHT_GRAIN}), url(${lightStill(light)})`,
-  backgroundSize: "8rem, 160% auto",
-  backgroundPosition: `0 0, ${PARTS[part % PARTS.length]}`,
-});
+export const lightTray = (light: LightName, part = 0, size = "160% auto") => lightGround(light, PARTS[part % PARTS.length], size);
 
 /** A section: its lines and its name. `id` is on the `<section>` so a link lands on the title. */
 export function Section({

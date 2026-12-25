@@ -6,6 +6,7 @@ import { ChevronDown, CircleHelp } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
+import { PlaceIcon } from "@/components/console/placeMark";
 import { NavDrawer } from "@/components/navDrawer";
 import {
   HELD_OPEN,
@@ -42,7 +43,8 @@ import {
   type NavGroup,
   type NavItem,
 } from "@/lib/clientNav";
-import { useLook, type Look } from "@/lib/look";
+import { useLook } from "@/lib/look";
+import { placeOf } from "@/lib/places";
 import { currentNavItem } from "@/lib/nav";
 
 import { BusinessSwitch } from "./BusinessSwitch";
@@ -69,19 +71,8 @@ export function currentItem(groups: NavGroup[], pathname: string): NavItem | und
   return isHome && pathname.replace(/\/$/, "") !== found.href ? undefined : found;
 }
 
-/**
- * The current page's row: full ink on a faint ink well, in weight as well as colour. Not the
- * brand green, which the palette keeps for money and things done; a selected row is neither.
- * `text-ink` holds well over 4.5:1 on both page grounds, and the well is under 10% ink.
- */
-export const SELECTED_ROW = "bg-ink/[0.07] font-semibold text-ink";
-export const SELECTED_ICON = "text-ink";
-/** The same under the WHYB look, where green is also the colour of what is chosen (D-1129). */
-export function selectedRow(look: Look | undefined): { row: string; icon: string } {
-  return look
-    ? { row: "bg-brand-soft font-semibold text-brand-strong dark:text-brand-bright", icon: "text-brand-strong dark:text-brand-bright" }
-    : { row: SELECTED_ROW, icon: SELECTED_ICON };
-}
+/** The current page's row: its part's own tint (`data-place` on the row), full ink and more weight. */
+export const SELECTED_ROW = "bg-(--place-tint) font-semibold text-ink";
 
 /** A badge's fill: the text tokens, so the white count on them keeps 4.5:1. */
 const BADGE_FILL: Record<NonNullable<NavItem["badgeTone"]>, string> = {
@@ -103,7 +94,6 @@ export function ClientSidebar({
   const me = useMe(session);
   const { isCollapsed, toggle } = useSidebarCollapse();
   const look = useLook();
-  const selected = selectedRow(look);
   // THE OUTSTANDING COUNT, injected rather than fetched inside `navigation()`, which is a
   // pure function the a11y sweep and `currentNavItem` walk without a provider. The number
   // is the SERVER's `outstanding_documents` and never a length computed here — the same
@@ -144,7 +134,6 @@ export function ClientSidebar({
 
   const renderItem = (item: NavItem, to: string = item.href) => {
     const active = item.href === current?.href;
-    const Icon = item.icon;
     const tourId = accountTourIdOf(item.href.slice(`/c/${slug}`.length));
     return (
       <Link
@@ -154,17 +143,18 @@ export function ClientSidebar({
         onClick={onClose}
         title={isCollapsed ? item.label : undefined}
         aria-current={active ? "page" : undefined}
+        data-place={placeOf(item.href)}
         // Geometry (padding, the 44px finger target, the clip that keeps a collapsing row
         // from pushing its icon off centre) is `SIDEBAR_ROW_CLASS`, shared with the admin
         // shell so the two consoles' rows cannot drift apart or animate differently.
         className={`${SIDEBAR_ROW_CLASS} transition-colors ${
           active
-            ? selected.row
+            ? SELECTED_ROW
             : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"
         }`}
       >
         <span className="relative flex shrink-0">
-          <Icon className={`h-4 w-4 shrink-0 ${active ? selected.icon : "text-ink-faint"}`} />
+          <PlaceIcon icon={item.icon} active={active} />
           {/* The collapsed rail fades the count out with the label, so the icon keeps a
               dot in the badge's colour: the rail still says something is waiting. */}
           {item.badge !== undefined && item.badge > 0 && (
@@ -315,7 +305,8 @@ export function ClientSidebar({
             onClick={onClose}
             title={isCollapsed ? ACCOUNT_LABEL : undefined}
             aria-current={onAccount ? "page" : undefined}
-            className={`${SIDEBAR_IDENTITY_ROW_CLASS} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${onAccount ? selected.row : "hover:bg-ink/[0.04]"}`}
+            className={`${SIDEBAR_IDENTITY_ROW_CLASS} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${onAccount ? SELECTED_ROW : "hover:bg-ink/[0.04]"}`}
+            data-place={placeOf(accountHref)}
           >
             <span className="sr-only">{ACCOUNT_LABEL}:</span>
             {identity}
@@ -334,9 +325,10 @@ export function ClientSidebar({
             href={href(`/c/${slug}/help`)}
             onClick={onClose}
             aria-current={onHelp ? "page" : undefined}
-            className={`${SIDEBAR_ROW_CLASS} transition-colors lg:hidden ${onHelp ? selected.row : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"}`}
+            data-place={placeOf(help)}
+            className={`${SIDEBAR_ROW_CLASS} transition-colors lg:hidden ${onHelp ? SELECTED_ROW : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"}`}
           >
-            <CircleHelp aria-hidden className="h-4 w-4 shrink-0" />
+            <PlaceIcon icon={CircleHelp} active={onHelp} />
             <span>Help</span>
           </Link>
           {/* Level with the buttons beside it, and on the icons' own centre line. */}

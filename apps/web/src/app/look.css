@@ -72,7 +72,8 @@
   --result-lost: #d64a3e;
   --result-other: #c9d5cd;
 
-  /* One per agent (`lib/agentColour.ts`). A white letter on each is 4.7:1 or better. */
+  /* One per agent (`lib/agentColour.ts`), for its bar in a chart; its mark is the light of the same
+     colour (`agentMark.tsx`). A white letter on each is 4.7:1 or better. */
   --agent-1: #14804a;
   --agent-2: #6b46d6;
   --agent-3: #c2500f;

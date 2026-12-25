@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { PageCards } from "@/components/marketing/estate/contentParts";
 import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
+import { RulesScene } from "@/components/marketing/scenes/scenes";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { GUIDES } from "@/lib/marketing/content";
 import { GUIDE_GROUPS } from "@/lib/marketing/content/guides";
@@ -26,6 +27,8 @@ export default function GuidesPage() {
         label="Guides"
         title={HUB.heading}
         lede="Calling rules, costs and scripts for India."
+        scene={<RulesScene />}
+        light="evening"
       />
       {GUIDE_GROUPS.map((group) => (
         <Chapter key={group.id}>

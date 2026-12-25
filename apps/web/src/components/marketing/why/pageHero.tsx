@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
+import { LightStage } from "@/components/marketing/lightStage";
 import { PILL_LINK, PageActions, SHELL } from "@/components/marketing/pageShell";
+import type { LightName } from "@/lib/light/palettes";
 
 /**
  * The opening of every interior page, in the home page's shape: the subject, one sentence, the
@@ -16,6 +18,7 @@ export function PageHero({
   actions = true,
   nav,
   scene,
+  light = "green",
   product,
 }: {
   /** The page's subject in a word or two, above a title that does not name it. */
@@ -27,6 +30,8 @@ export function PageHero({
   /** In-page links, for a page a reader jumps around in. */
   nav?: ReactNode;
   scene?: ReactNode;
+  /** The light the scene stands on. */
+  light?: LightName;
   product?: ReactNode;
 }) {
   const words = (
@@ -45,9 +50,7 @@ export function PageHero({
         <div className={`${SHELL} px-0! sm:px-0!`}>
           <div className="grid grid-cols-1 lg:min-h-[34rem] lg:grid-cols-2">
             <div className="flex flex-col justify-center px-4 pt-10 pb-8 sm:px-8 lg:py-12">{words}</div>
-            <div className="flex items-center justify-center border-line bg-app px-4 py-10 max-lg:border-t sm:px-8">
-              {scene}
-            </div>
+            <LightStage light={light}>{scene}</LightStage>
           </div>
           {nav ? <div className="border-t border-line px-4 py-5 sm:px-8">{nav}</div> : null}
         </div>

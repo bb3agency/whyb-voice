@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { CTA_LABEL, CTA_PRIMARY, CTA_SECONDARY } from "@/components/marketing/pageShell";
 import type { PublicRateCard } from "@/lib/api/rateCard";
-import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 
 import { Section, TITLE, WORDS } from "./frame";
 import { TryLine } from "./tryLine";
@@ -25,11 +25,9 @@ export function Closing({ devSlug, open = false, rateCard = null }: { devSlug?: 
             Open {devSlug}
           </Link>
         ) : null}
-        {SIGNUP_CONTACT_EMAIL ? (
-          <a href={`mailto:${SIGNUP_CONTACT_EMAIL}`} className={CTA_SECONDARY}>
-            Write to us
-          </a>
-        ) : null}
+        <a href={`mailto:${SUPPORT_EMAIL}`} className={CTA_SECONDARY}>
+          Write to us
+        </a>
         <AppHostLink href="/signup" className={CTA_PRIMARY}>
           {CTA_LABEL}
         </AppHostLink>
