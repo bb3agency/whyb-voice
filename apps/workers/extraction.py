@@ -2502,7 +2502,10 @@ def _prose(value: object, *, limit: int) -> str:
     """
     if not isinstance(value, str):
         return ""
-    text = value.strip()
+    # A model can fall into writing nothing but spaces or new lines. They say nothing, and what
+    # reads the clauses of this text takes 20 s over 2,000 of them.
+    lines = (" ".join(line.split()) for line in value.splitlines())
+    text = "\n".join(line for line in lines if line)
     if not text or _TRANSCRIPT_LINE_RE.match(text):
         return ""
     return text[:limit]

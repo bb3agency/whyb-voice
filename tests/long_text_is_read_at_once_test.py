@@ -11,9 +11,12 @@ import time
 from collections.abc import Callable
 
 import pytest
+from apps.api.agents.owner_plan_text import owner_sections
+from apps.api.campaigns.workspace import MAIN_TASK_MAX
 from apps.api.core.logging import _mask
 from apps.api.kb.structured_text import looks_like_markdown
 from apps.api.public_lookup.words import cleaned
+from apps.workers.extraction import _prose
 from apps.workers.redaction import redact
 from whyb_shared.engine import neutralise_markers
 
@@ -35,6 +38,28 @@ def test_a_long_file_is_told_from_markdown_at_once(run: str) -> None:
     began = time.perf_counter()
     looks_like_markdown(text)
     assert time.perf_counter() - began < 2
+
+
+@pytest.mark.parametrize("run", ["\n", " \n", " ", "- ", "\n- ", "AB\n", "STEP 1\n"])
+def test_an_owners_request_is_cut_at_its_headings_at_once(run: str) -> None:
+    blank = run * (MAIN_TASK_MAX // len(run))
+    began = time.perf_counter()
+    owner_sections(f"Ask about{blank}the visit")
+    assert time.perf_counter() - began < 2
+
+
+def test_blank_lines_and_bullets_before_a_heading_change_nothing() -> None:
+    said = "Be warm.\n\n\n  - OPENING:\nSay hello.\n\n\t* STEP 2 (new) - :\n\n Ask the area. "
+    assert [(s.name, s.body) for s in owner_sections(said)] == [
+        ("OPENING", "Say hello."),
+        ("STEP 2 (new)", "Ask the area."),
+    ]
+
+
+def test_a_models_run_of_blanks_is_not_prose() -> None:
+    assert _prose("Asked  the rate.\n\n\n Will visit" + " " * 5_000 + "soon.", limit=60) == (
+        "Asked the rate.\nWill visit soon."
+    )
 
 
 @pytest.mark.parametrize(
