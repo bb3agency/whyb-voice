@@ -16,8 +16,10 @@ from uuid import UUID, uuid4
 import pytest
 from apps.api.billing import credit_routes, history, tier_routes, wallet
 from apps.api.billing import service as billing
+from apps.api.billing.attribution import period_attribution
 from apps.api.billing.credit_routes import AdjustmentIn, credit_adjustment_confirmation
 from apps.api.billing.disputes import DisputeFacts, apply_dispute_event
+from apps.api.billing.invoice import build_invoice
 from apps.api.billing.lots import CallDemand
 from apps.api.billing.payments import (
     CapturedPayment,
@@ -78,6 +80,29 @@ async def _pay(tenant_id: UUID, amount: str) -> str:
 async def _balance(tenant_id: UUID) -> Decimal:
     async with tenant_session(tenant_id) as session:
         return (await get_balance(session, tenant_id=tenant_id)).amount_inr
+
+
+# --- a call's cost ----------------------------------------------------------------------------
+
+
+async def test_the_statement_the_dashboard_and_the_wallet_show_one_total() -> None:
+    """₹2.125 and ₹4.125 rounded one by one are ₹6.26; the wallet paid ₹6.25."""
+    tenant_id, agent_id = await _tenant()
+    await _charged_call(tenant_id, agent_id, minutes="0.5", voice="clear")
+    await _charged_call(tenant_id, agent_id, minutes="0.5", voice="studio")
+
+    paid = -await _balance(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        invoice = await build_invoice(session, tenant_id=tenant_id)
+        usage = await billing.usage_summary(session, tenant_id=tenant_id)
+        spend = await period_attribution(session, tenant_id=tenant_id)
+
+    assert paid == Decimal("6.25")
+    assert sum((line["amount_inr"] for line in invoice["line_items"]), Decimal(0)) == paid
+    assert invoice["total_inr"] == paid
+    assert usage["month_charges_inr"] == paid
+    assert usage["clear_charges_inr"] + usage["studio_charges_inr"] == paid
+    assert spend.period_charge_inr == paid
 
 
 # --- money the bank or the client takes back ---------------------------------------------------

@@ -984,7 +984,7 @@ async def read_correctable_entry(
     row = (
         await session.execute(
             text(
-                "SELECT id, delta, reason, meta->>'kind' FROM credit_ledger "
+                f"SELECT id, delta, reason, meta->>'kind', {PAYMENT_REF_SQL} FROM credit_ledger "
                 "WHERE tenant_id = :tid AND id = :eid"
             ),
             {"tid": tenant_id, "eid": entry_id},
@@ -3384,6 +3384,7 @@ async def usage_summary(
     trial, trial_active = window.trial, window.trial_active
     period_on_us = window.period_on_us
     voices = lot_charges.by_voice
+    voice_charges, _extra = lot_charges.in_paise()
     tier_minutes = totals.by_rung
     minutes = sum(tier_minutes.values(), _ZERO_PAISE)
     calls, plan, included = p.calls, p.plan, p.included
@@ -3641,10 +3642,10 @@ async def usage_summary(
         # browser, for the reason every money figure here is: a second copy in TypeScript
         # is how the two drift and a client meets both names.
         "clear_minutes": to_paise(voices[VALUE_VOICE_TIER].minutes),
-        "clear_charges_inr": to_paise(voices[VALUE_VOICE_TIER].charged_inr),
+        "clear_charges_inr": voice_charges[VALUE_VOICE_TIER],
         "clear_label": VOICE_TIER_LABELS[VALUE_VOICE_TIER],
         "studio_minutes": to_paise(voices[PREMIUM_VOICE_TIER].minutes),
-        "studio_charges_inr": to_paise(voices[PREMIUM_VOICE_TIER].charged_inr),
+        "studio_charges_inr": voice_charges[PREMIUM_VOICE_TIER],
         "studio_label": VOICE_TIER_LABELS[PREMIUM_VOICE_TIER],
     }
 
@@ -3799,6 +3800,17 @@ class LotCharges:
         """Every rupee of calling this month, whatever split kind carried it."""
         return sum((voice.charged_inr for voice in self.by_voice.values()), self.extra_inr)
 
+    def in_paise(self) -> tuple[dict[str, Decimal], Decimal]:
+        """Each voice's charge and the rest as every screen and the statement print them: whole
+        paise that add up to `to_paise(total_inr)`. Rounded one by one, two half minutes at
+        ₹2.125 and ₹4.125 read ₹6.26 where the wallet paid ₹6.25."""
+        tiers = list(self.by_voice)
+        *voices, extra = allocate_paise(
+            [*(self.by_voice[tier].charged_inr for tier in tiers), self.extra_inr],
+            to_paise(self.total_inr),
+        )
+        return dict(zip(tiers, voices, strict=True)), extra
+
 
 async def voice_tier_usage(
     session: AsyncSession, *, tenant_id: UUID, month: str, since: datetime | None = None
@@ -3904,7 +3916,8 @@ async def prepaid_call_statement_lines(
     carried (D-455's `ai_assist` split on a call row, `_CALL_EXTRA_SPLIT_SQL`). The lines
     sum to `voice_tier_usage(...).total_inr` over the same whole-month window — the credit
     the month's calling actually drew — and that is the figure a prepaid statement must
-    reconcile to.
+    reconcile to. Each voice's lines sum to what the dashboard shows for it
+    (`LotCharges.in_paise`), so a line may be a paisa from its own rounding.
 
     **THE AMOUNT IS THE DEBIT, NOT `qty x unit`.** Each call was debited
     `round(minutes x rate)` on its own, and a lot that ran out mid-call reports its minutes
@@ -3935,26 +3948,26 @@ async def prepaid_call_statement_lines(
             minutes + Decimal(str(row_minutes or 0)),
             charged + Decimal(str(row_charged or 0)),
         )
+    by_voice, extra = (await voice_tier_usage(session, tenant_id=tenant_id, month=month)).in_paise()
     lines: list[dict[str, Any]] = []
-    for (tier, rate), (minutes, charged) in sorted(merged.items()):
-        amount = to_paise(charged)
-        if amount == 0:
-            continue
-        qty = to_paise(minutes)
-        unit = rate_to_display(rate)
-        lines.append(
-            {
-                "description": (
-                    f"Call minutes, {VOICE_TIER_LABELS[tier]} voice ({qty} min at ₹{unit}/min)"
-                ),
-                "qty": qty,
-                "unit_inr": unit,
-                "amount_inr": amount,
-            }
-        )
-    extra = to_paise(
-        Decimal(str((await session.execute(text(_CALL_EXTRA_SPLIT_SQL), binds)).scalar_one() or 0))
-    )
+    for tier in sorted({tier for tier, _rate in merged}):
+        rates = sorted(rate for held, rate in merged if held == tier)
+        amounts = allocate_paise([merged[tier, rate][1] for rate in rates], by_voice[tier])
+        for rate, amount in zip(rates, amounts, strict=True):
+            if amount == 0:
+                continue
+            qty = to_paise(merged[tier, rate][0])
+            unit = rate_to_display(rate)
+            lines.append(
+                {
+                    "description": (
+                        f"Call minutes, {VOICE_TIER_LABELS[tier]} voice ({qty} min at ₹{unit}/min)"
+                    ),
+                    "qty": qty,
+                    "unit_inr": unit,
+                    "amount_inr": amount,
+                }
+            )
     if extra != 0:
         lines.append(
             {
