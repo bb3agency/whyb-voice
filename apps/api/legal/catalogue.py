@@ -514,6 +514,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "Words written in capitals for emphasis are in ordinary letters. NOT MATERIAL: no "
                 "word changes.",
             ),
+            Revision(
+                "33",
+                False,
+                "D-1204: section 12 says that a one-way code of each owner is kept when we close "
+                "an account for breaking our rules. NOT MATERIAL: nothing changes for an account "
+                "that is open.",
+            ),
         ),
         effective_date="2026-12-18",
     ),

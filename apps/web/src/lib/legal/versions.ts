@@ -417,6 +417,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:686411bea17465dcd4ef4196c8862e5f11aeb502b7f9915b57e85afae4f8dc43",
       },
+      // D-1204: section 12 says that a one-way code of each owner is kept when we close an account
+      // for breaking our rules. NOT MATERIAL: nothing changes for an account that is open.
+      {
+        revision: "33",
+        material: false,
+        contentHash: "sha256:d39e05a5f88ec9cecb3fc7757990a0ab62fb9f26c30c7d798dbb786aff9ad4d1",
+      },
     ],
     effectiveDate: "2026-12-18",
   },
