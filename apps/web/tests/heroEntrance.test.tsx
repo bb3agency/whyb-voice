@@ -49,7 +49,12 @@ describe("the hero's entrance", () => {
     expect(blocks.length).toBeGreaterThan(1);
     // An entrance starts at opacity 0: on a slow phone the page's first paint had no words.
     for (const block of blocks) expect(block.className).not.toMatch(/mk-(hero-in|sim-step|rise)/);
-    expect(doc.querySelector('section [role="img"] .mk-sim-step')).not.toBeNull();
+    // The call beside them arrives with its greeting written, and the script goes on from there.
+    const greeting = (root: ParentNode) => [...(root.querySelector('section [role="img"] .mk-line')?.querySelectorAll("[data-said]") ?? [])];
+    expect(greeting(doc).length).toBeGreaterThan(1);
+    for (const word of greeting(doc)) expect(word.getAttribute("data-said")).toBe("yes");
+    const { container } = render(<SmoothScroll>{await Home()}</SmoothScroll>);
+    expect(greeting(container).map((word) => word.outerHTML)).toEqual(greeting(doc).map((word) => word.outerHTML));
   });
 
   it("paints an interior hero's words at once, and draws its picture whole from the server", async () => {
