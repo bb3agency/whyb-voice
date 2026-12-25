@@ -394,6 +394,70 @@ async def test_a_switch_that_does_not_read_back_is_undone_and_the_next_voice_tri
     assert any(r.step == "act" and r.outcome == "failed" for r in rows)
 
 
+async def _cut_short(monkeypatch: pytest.MonkeyPatch, agent_id: UUID, *, after: str) -> None:
+    """One step whose worker dies: before the voice is moved, or once it has been."""
+
+    async def dies(*_: Any, **__: Any) -> None:
+        raise RuntimeError("the worker stopped")
+
+    target = "_move" if after == "written" else "_client_notice"
+    with monkeypatch.context() as stopping:
+        stopping.setattr(voice_fallback, target, dies)
+        with pytest.raises(RuntimeError):
+            await voice_fallback.voice_fallback(await _incident(agent_id))
+
+
+async def test_a_switch_cut_short_once_the_voice_had_moved_is_finished_and_later_given_back(
+    monkeypatch: pytest.MonkeyPatch, pages: list[str], mover: _Mover
+) -> None:
+    tenant_id, agent_id = await _agent("cut-after", STUDIO)
+    _backups(monkeypatch, [CLEAR])
+    await _open(tenant_id, agent_id)
+    await _cut_short(monkeypatch, agent_id, after="moved")
+    assert await _voice(tenant_id, agent_id) == CLEAR
+
+    incident = await _step(agent_id)
+    assert incident.state == "mitigated" and voice_fallback.SWITCHED in pages
+    assert mover.calls == [CLEAR]
+    for _ in range(2):
+        await _step(agent_id)
+    assert await _voice(tenant_id, agent_id) == STUDIO
+
+
+async def test_a_switch_cut_short_before_the_voice_moved_starts_again(
+    monkeypatch: pytest.MonkeyPatch, pages: list[str], mover: _Mover
+) -> None:
+    tenant_id, agent_id = await _agent("cut-before", STUDIO)
+    _backups(monkeypatch, [CLEAR])
+    await _open(tenant_id, agent_id)
+    await _cut_short(monkeypatch, agent_id, after="written")
+    assert await _voice(tenant_id, agent_id) == STUDIO
+
+    incident = await _step(agent_id)
+    assert incident.state == "mitigated" and await _voice(tenant_id, agent_id) == CLEAR
+    switch = await _switch(tenant_id, incident.id)
+    assert switch is not None and (switch.state, switch.to_voice) == ("switched", CLEAR)
+
+
+async def test_a_switch_cut_short_after_the_owner_was_told_does_not_tell_them_again(
+    monkeypatch: pytest.MonkeyPatch, pages: list[str], mover: _Mover
+) -> None:
+    tenant_id, agent_id = await _agent("cut-told", STUDIO)
+    _backups(monkeypatch, [CLEAR])
+    await _open(tenant_id, agent_id)
+
+    async def dies(*_: Any, **__: Any) -> None:
+        raise RuntimeError("the worker stopped")
+
+    with monkeypatch.context() as stopping:
+        stopping.setattr(voice_fallback, "_advance", dies)
+        with pytest.raises(RuntimeError):
+            await voice_fallback.voice_fallback(await _incident(agent_id))
+    pages.clear()
+    incident = await _step(agent_id)
+    assert incident.state == "mitigated" and voice_fallback.SWITCHED not in pages
+
+
 async def test_nothing_to_move_to_escalates_and_pages(
     monkeypatch: pytest.MonkeyPatch, pages: list[str], mover: _Mover
 ) -> None:

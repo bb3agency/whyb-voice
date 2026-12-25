@@ -8,11 +8,29 @@ and rises by itself with every release (`apps/web/next.config.ts`). Dates are IS
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
+- **Calls, money and follow-ups were checked end to end.** Two rounds over everything behind the
+  screens, with 240 faults put right: calls that ended wrongly, reminders and campaigns that could
+  stop without a word, figures that did not agree, and messages that did not say what to do.
+- **Do not call shows your own people.** A number the platform has blocked for everybody is listed only
+  if that person is already your lead, contact or caller. "Check a number" still knows them all
+  (D-1198).
+- **A caller who speaks at once is heard.** Words said before our hearing had connected could go
+  unanswered.
 - **A new home page.** It shows a Telugu call being answered, every kind of call the agent handles,
   an example call for your kind of business, what it does while it is still talking, the real
   screens, how to start, and what a minute costs (D-1188, D-1192).
 - **The home page opens with a call that plays.** It rings, the agent answers in Telugu, every word is
   written as it is said, and what the caller tells it is saved as a lead. A button pauses it.
+- **One contact address everywhere.** The footer, "Write to us" and the closed sign-up page always give
+  support@whybvoice.com, and no server setting can replace it.
+- **Every public page has our colours.** The picture that opens a page stands on our light, which
+  flows, and the pictures under it stand on lights of their own. Integrations, Guides and At a
+  glance open on a picture too (D-1197).
+- **Each part of the console has a colour of its own.** Every icon of the menu stands on it, the page
+  you are on is lit in it, and a tile in it stands beside the page's title. Agents each have a
+  light of their own, the figures on Performance are told apart by colour, and your calling credit
+  stands on our green light. Result labels keep their colours, and campaigns their look (D-1196).
+  The home page's pictures of the console were taken again.
 - **Our light has colours, and it flows.** The home page opens on red, orange and light green, each kind
   of call has a mix of its own, and setting up goes from one mix to the next as you move on, ending
   on our green (D-1194).

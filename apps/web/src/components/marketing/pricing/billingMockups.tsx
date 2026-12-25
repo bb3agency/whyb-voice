@@ -68,7 +68,7 @@ export function SpendingLimitMock() {
 /** The notice over the page on the morning the balance crosses the warning line. */
 export function LowCreditNoticeMock() {
   return (
-    <span className="mk-rise mk-s3 block border-l-2 border-chart-warn bg-surface py-2 pl-3 text-[13px] text-ink">
+    <span className="mk-rise mk-s3 block rounded-xl border border-line bg-surface p-3 text-[13px] text-ink">
       <span className="flex items-center gap-2 font-semibold">
         <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-chart-warn" />
         Credit is running low

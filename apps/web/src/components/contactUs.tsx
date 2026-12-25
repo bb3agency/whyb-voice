@@ -1,4 +1,4 @@
-import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 
 /** A link in the middle of a sentence. */
 export const INLINE_LINK =
@@ -13,7 +13,7 @@ export function WithContactLink({ text }: { text: string }) {
   return (
     <>
       {text.slice(0, at)}
-      <a href={`mailto:${SIGNUP_CONTACT_EMAIL}`} className={`${INLINE_LINK} whitespace-nowrap`}>
+      <a href={`mailto:${SUPPORT_EMAIL}`} className={`${INLINE_LINK} whitespace-nowrap`}>
         {WORDS}
       </a>
       {text.slice(at + WORDS.length)}

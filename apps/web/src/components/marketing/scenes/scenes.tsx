@@ -40,7 +40,7 @@ export function AnswerScene({
     <Scene label="Someone calls. The AI agent answers and saves what they want as a new lead.">
       <Step icon={PhoneIncoming} title="Someone calls" note="+91 98XXX XX123" end={<Swap beat={2} from={<Tag>Ringing</Tag>} to={<Tag tone="emerald">Answered</Tag>} />} />
       <Then beat={1} />
-      <span className={`flex justify-center rounded-2xl bg-brand-soft/60 py-6 ${enters(2)}`}>
+      <span className={`flex justify-center rounded-2xl border border-line bg-surface py-6 ${enters(2)}`}>
         <VoiceBubble className="size-24" />
       </span>
       <Then beat={4} />

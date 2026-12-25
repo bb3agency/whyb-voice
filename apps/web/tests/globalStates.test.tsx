@@ -13,7 +13,7 @@ import { failureCopy } from "@/components/failureScreen";
 import { contentMetadata } from "@/components/marketing/estate/contentPage";
 import { OfflineBanner } from "@/components/offline";
 import { ApiProblem } from "@/lib/api/client";
-import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 
 import { expectNoA11yViolations } from "./a11y";
 import { browserOffline } from "./harness";
@@ -139,7 +139,7 @@ describe("the root error boundary", () => {
     const links = Array.from(container.querySelectorAll("a[href]:not([href^=mailto])"));
     expect(links.map((a) => a.getAttribute("href"))).toEqual(["/", "/c"]);
     expect(screen.getByRole("link", { name: "contact us" }).getAttribute("href")).toBe(
-      `mailto:${SIGNUP_CONTACT_EMAIL}`,
+      `mailto:${SUPPORT_EMAIL}`,
     );
     await expectNoA11yViolations(container, "app/error.tsx");
   });

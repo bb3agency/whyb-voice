@@ -124,6 +124,7 @@ export default async function PartnersPage() {
         title="Refer a business, earn calling credit"
         lede="For agencies, consultants and anyone who sets up phone agents for other businesses."
         scene={<ReferScene />}
+        light="festival"
       />
 
       <Chapter>

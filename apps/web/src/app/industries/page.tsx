@@ -42,6 +42,7 @@ export default function IndustriesPage() {
         title={HUB.heading}
         lede="An AI phone agent starts with a list for your kind of business. You can change it."
         scene={<QuestionsScene />}
+        light="festival"
       />
 
       <Chapter>

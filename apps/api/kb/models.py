@@ -16,6 +16,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ForeignKey,
+    Index,
     Integer,
     SmallInteger,
     String,
@@ -166,6 +167,8 @@ class KbChunk(PKMixin, TimestampMixin, Base):
         # republished source accumulating duplicates that would each take a top-k slot.
         UniqueConstraint("document_id", name="uq_kb_chunks_document_id"),
         CheckConstraint(f"embed_state IN {EMBED_STATES!r}", name="ck_kb_chunks_embed_state_enum"),
+        # Removing a source removes its chunks, and without this reads every client's.
+        Index("ix_kb_chunks_source_id", "source_id"),
     )
 
     tenant_id: Mapped[UUID] = mapped_column(

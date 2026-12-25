@@ -1,6 +1,7 @@
 @import "tailwindcss";
 /* The WHYB look, only where a route opts in (`lib/look.ts`). */
 @import "./look.css";
+@import "./places.css";
 
 /*
  * THE DESIGN TOKENS. Every screen reads these; no screen hardcodes a hex.

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 
 import { BrandIcon } from "@/components/brand";
 import { PageTopFrame } from "@/components/console/pageTop";
+import { PlaceIcon } from "@/components/console/placeMark";
 import {
   HeaderBrand,
   SIDEBAR_FOOTER_CLASS,
@@ -16,10 +17,11 @@ import { clientNavigation } from "@/lib/clientNav";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { GUIDE_MAIN_CLASS, isFirstAgentGuide } from "@/lib/firstAgentGuide";
 import { useLook } from "@/lib/look";
+import { placeOf } from "@/lib/places";
 
 import { KeptAnnouncement } from "./ClientAnnouncements";
-import { opensRecord, PageLoading } from "./ClientPageTop";
-import { currentItem, selectedRow } from "./ClientSidebar";
+import { clientPlace, opensRecord, PageLoading } from "./ClientPageTop";
+import { currentItem, SELECTED_ROW } from "./ClientSidebar";
 import { GuideOpening } from "./agents/first/guide";
 
 const GREY = "block shrink-0 rounded-md bg-ink/[0.06]";
@@ -46,7 +48,6 @@ export function ClientShellFallback({
   const groups = clientNavigation(slug);
   const current = currentItem(groups, pathname);
   const look = useLook();
-  const selected = selectedRow(look);
   const title = clientPageTitle(slug, pathname);
   if (isFirstAgentGuide(pathname))
     return (
@@ -100,18 +101,18 @@ export function ClientShellFallback({
                   </span>
                 )}
                 {group.items.map((item) => {
-                  const Icon = item.icon;
                   const active = item === current;
                   return (
                     <span
                       key={item.href}
+                      data-place={placeOf(item.href)}
                       className={`${SIDEBAR_ROW_CLASS} ${
                         active
-                          ? selected.row
+                          ? SELECTED_ROW
                           : "text-ink-muted"
                       }`}
                     >
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? selected.icon : "text-ink-faint"}`} />
+                      <PlaceIcon icon={item.icon} active={active} />
                       <span className="truncate">{item.label}</span>
                     </span>
                   );
@@ -140,7 +141,7 @@ export function ClientShellFallback({
               {look && opensRecord(pathname) ? (
                 <PageLoading at={at} />
               ) : (
-                <PageTopFrame on={look !== undefined} title={title}>
+                <PageTopFrame on={look !== undefined} title={title} badge={clientPlace(slug, pathname)}>
                   <PageLoading at={at} />
                 </PageTopFrame>
               )}

@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { Wallet as WalletIcon } from "lucide-react";
 
+import { PlaceIcon } from "@/components/console/placeMark";
 import { SIDEBAR_ROW_CLASS } from "@/components/sidebarCollapse";
 import { NOTICE_DOT, formatINR } from "@/components/ui";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { minutesLeftPhrase, useWallet, walletState } from "@/lib/api/wallet";
+import { placeOf } from "@/lib/places";
 
 import { trialLabels, trialView } from "./TrialBanner";
 
@@ -49,10 +51,11 @@ export function BalanceRow({ slug, isCollapsed, onOpen }: { slug: string; isColl
       href={href(`/c/${slug}/billing?tab=credits`)}
       onClick={onOpen}
       title={words}
+      data-place={placeOf(`/c/${slug}/billing`)}
       className={`${SIDEBAR_ROW_CLASS} w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink ${trial || state === "stopped" ? "sm:hidden" : ""}`}
     >
       <span className="relative flex shrink-0">
-        <WalletIcon aria-hidden className="h-4 w-4 shrink-0" />
+        <PlaceIcon icon={WalletIcon} />
         {/* The closed rail hides the words, so the icon carries the warning. */}
         {urgent && isCollapsed ? (
           <span

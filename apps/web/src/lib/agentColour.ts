@@ -7,7 +7,7 @@
  * agents share a mark and adding an agent never recolours an older one. A plain position in the
  * list was rejected: deleting the first agent would recolour all the others.
  *
- * Slots 0-7 are a solid square, 8-15 the same colours as an outline; past sixteen agents marks
+ * Slots 0-7 are a whole light, 8-15 the same lights with a white middle; past sixteen agents marks
  * repeat, which is why the NAME is always printed beside one.
  */
 export const AGENT_COLOURS = 8;

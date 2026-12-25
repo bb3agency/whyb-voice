@@ -15,6 +15,7 @@ import {
   type Wallet as WalletData,
 } from "@/lib/api/wallet";
 
+import { lightGround } from "@/lib/light/palettes";
 import { formatPayableINR } from "@/lib/numberDisplay";
 
 import { TierRunwayLines } from "./LotsPanel";
@@ -74,7 +75,8 @@ export function WalletHero({
   const lapseDay = lapse ? formatISTDate(lapse.expires_at) : null;
 
   return (
-    <section aria-label="Your calling credit">
+    // The one thing this page is about stands on our light.
+    <section aria-label="Your calling credit" className="rounded-[20px] px-2 pb-2 pt-9 print:p-0" style={lightGround("green")}>
       <Panel>
         <div className="min-w-0 space-y-1.5">
           <h2 className="text-heading text-ink">Calling credit</h2>

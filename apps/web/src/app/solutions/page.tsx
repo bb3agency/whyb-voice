@@ -268,6 +268,7 @@ export default async function SolutionsPage() {
         title="Six phone jobs, one agent"
         lede="Use your AI phone agent for one job or all six."
         scene={<JobsScene />}
+        light="sunrise"
       />
 
       <Chapter>

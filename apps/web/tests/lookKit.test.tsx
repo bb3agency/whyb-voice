@@ -57,7 +57,7 @@ describe("an agent's colour", () => {
 
   it("is decoration: only the name is read out", () => {
     const { container } = render(<AgentName id={id(1)} name="Asha" />);
-    expect(container.querySelector("[aria-hidden]")?.textContent).toBe("A");
+    expect(container.querySelector("[aria-hidden]")?.textContent).toBe("");
     expect(screen.getByText("Asha")).toBeTruthy();
   });
 });

@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { KeptList, type Kept } from "@/components/marketing/estate/blocks";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { TRAY } from "@/components/marketing/home/frame";
+import { LightTray } from "@/components/marketing/lightStage";
 import { LaunchCheckMock } from "@/components/marketing/home/mockups/featureMockups";
 import { MockStage } from "@/components/marketing/home/mockups/stage";
 import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
@@ -174,6 +174,7 @@ export default function TrustPage() {
         title="Rules on every call"
         lede="How each rule works, and where it is written."
         scene={<RulesScene />}
+        light="green"
       />
 
       <Chapter>
@@ -185,14 +186,14 @@ export default function TrustPage() {
       <Chapter>
         <Band id="who-is-called" title="Who can be called">
           <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2 lg:items-start">
-            <div className={`${TRAY} mt-8 flex justify-center p-4 sm:mt-10 sm:p-8 lg:order-last lg:-mt-14`}>
+            <LightTray light="sea" className="mt-8 flex justify-center p-4 sm:mt-10 sm:p-8 lg:order-last lg:-mt-14">
               <MockStage
                 label="Illustration of the check a campaign passes before it can call anyone: a live agent, its AI disclosure line, a verified business, the calling number, the contact list and where it came from. Then calls only between 9am and 9pm, with the do-not-call list removed."
                 className="w-full max-w-md"
               >
                 <LaunchCheckMock />
               </MockStage>
-            </div>
+            </LightTray>
             <KeptList items={WHO_IS_CALLED} />
           </div>
         </Band>

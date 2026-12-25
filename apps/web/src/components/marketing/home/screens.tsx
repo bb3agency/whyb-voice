@@ -32,6 +32,10 @@ const SCREENS: readonly { name: string; short: string; words: string; file: stri
   },
 ];
 
+/** The day they were taken, in their address: a browser keeps a picture for hours, and would show the
+ *  screens as they were. Change it with the pictures. */
+const TAKEN = "2026-12-25";
+
 export function Screens() {
   const [chosen, setChosen] = useState(0);
   return (
@@ -63,9 +67,9 @@ export function Screens() {
           <div className={`${TRAY} relative h-[26rem] sm:h-[24rem] lg:h-[34rem]`}>
             {SCREENS.map(({ name, file, alt }, i) => (
               <picture key={name}>
-                <source media="(max-width: 639px)" srcSet={`/brand/home/${file}-phone.webp`} width={640} height={1346} />
+                <source media="(max-width: 639px)" srcSet={`/brand/home/${file}-phone.webp?${TAKEN}`} width={640} height={1346} />
                 <img
-                  src={`/brand/home/${file}.webp`}
+                  src={`/brand/home/${file}.webp?${TAKEN}`}
                   alt={alt}
                   width={1680}
                   height={1140}

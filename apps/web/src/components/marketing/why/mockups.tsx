@@ -18,8 +18,8 @@ export function BusyHourMock() {
     { tail: "316", lang: "English", at: "00:09" },
   ] as const;
   return (
-    <span className="flex flex-col gap-1.5">
-      <span className="flex items-center justify-between text-[13px]">
+    <span className="flex flex-col gap-1.5 rounded-2xl border border-line bg-surface p-3 sm:p-4">
+      <span className="mb-1 flex items-center justify-between text-[13px]">
         <span className="font-semibold text-ink">Live calls</span>
         <span className="font-mono text-[13px] text-ink-muted">11:04 am</span>
       </span>
@@ -37,7 +37,7 @@ export function BusyHourMock() {
             <Waveform live size="sm" bars={10} />
           </span>
           <Chip className="ml-auto">{lang}</Chip>
-          <span className="w-10 shrink-0 text-right font-mono text-[13px] text-ink-muted max-[359px]:hidden">{at}</span>
+          <span className="w-10 shrink-0 text-right font-mono text-[13px] text-ink-muted max-sm:hidden">{at}</span>
         </span>
       ))}
     </span>
