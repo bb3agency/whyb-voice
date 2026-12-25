@@ -1162,6 +1162,7 @@ async def add_contacts(
     campaign_id: UUID,
     payload: AddContactsIn,
     session: Session,
+    request: Request,
     principal: Principal = Depends(requires("leads:dispatch")),
 ) -> AddContactsOut:
     assert principal.tenant_id is not None
@@ -1172,6 +1173,16 @@ async def add_contacts(
         # `custom` first, so a variable named `phone` or `name` cannot replace the
         # validated fields; the service keeps neither name as a variable.
         contacts=[{**c.custom, "phone": c.phone, "name": c.name} for c in payload.contacts],
+    )
+    await write_audit(
+        session,
+        action="campaign.contacts_added",
+        actor=principal,
+        tenant_id=principal.tenant_id,
+        object_type="campaign",
+        object_id=str(campaign_id),
+        ip=client_request_ip(request),
+        summary={"from": "upload", **result},
     )
     return AddContactsOut.model_validate(result)
 

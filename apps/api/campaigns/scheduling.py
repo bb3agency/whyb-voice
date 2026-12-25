@@ -164,7 +164,6 @@ from apps.api.compliance.service import DEFAULT_WINDOW
 from apps.api.core.alerting import alert, record_compliance_block
 from apps.api.core.errors import InvalidStatusTransitionError, ProblemError
 from apps.api.core.logging import get_logger
-from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session
 from apps.api.ingest.lead_policy import business_holidays
 
@@ -1066,8 +1065,8 @@ async def fire_schedule(
         return await _fire_recurrence(
             session, tenant_id=tenant_id, due=due, recurrence=due.recurrence, now=now
         )
-    if now > due.start_at + GRACE:
-        return await _expire(session, tenant_id=tenant_id, due=due)
+    # Claimed before the grace check too: giving up on a start the client has just moved to
+    # another day would clear the new one.
     if (
         await _claim_occurrence(
             session, campaign_id=due.campaign_id, occurrence_key=due.occurrence_key, kind=ONE_TIME
@@ -1075,6 +1074,8 @@ async def fire_schedule(
         is None
     ):
         return "raced"
+    if now > due.start_at + GRACE:
+        return await _expire(session, tenant_id=tenant_id, due=due)
 
     try:
         await launch_campaign(session, tenant_id=tenant_id, campaign_id=due.campaign_id)
@@ -1186,16 +1187,17 @@ async def _expire(session: AsyncSession, *, tenant_id: UUID, due: DueSchedule) -
     campaign did not start" is exactly the fact a client will later ask us to account
     for, and alerted, because a schedule expiring is either a client who needs chasing
     or a gate that is wrong.
+
+    The caller holds the row (`_claim_occurrence`), so the start given up on is still the one
+    that was due.
     """
-    result = await session.execute(
+    await session.execute(
         text(
             "UPDATE campaigns SET status = 'draft', schedule = NULL, updated_at = now() "
             "WHERE id = :cid AND status = 'scheduled'"
         ),
         {"cid": due.campaign_id},
     )
-    if rowcount_of(result) == 0:
-        return "raced"
     # A draft holds no engine agent; one left from before D-1010 goes now.
     await end_campaign_agent(session, campaign_id=due.campaign_id)
 
