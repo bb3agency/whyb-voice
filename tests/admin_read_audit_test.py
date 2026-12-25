@@ -25,6 +25,7 @@ run-unique tenant, and nothing asserts a global row count.
 
 from __future__ import annotations
 
+import asyncio
 import textwrap
 import uuid
 from typing import Any
@@ -222,6 +223,27 @@ async def test_a_rolled_back_read_row_does_not_silence_the_window() -> None:
     assert len(await _read_rows(tenant_id)) == 1, "the read after a rollback must record"
     await auth_module.drain_read_markers()
     assert await get_redis().exists(f"whyb:adminread:seen:{admin_id}:{tenant_id}")
+
+
+async def test_waiting_for_the_markers_ends_when_a_closed_loop_left_one() -> None:
+    """Every test has an event loop of its own, and one that ended before its marker landed left
+    a task whose callback never runs: the wait went round for ever and held the whole run."""
+
+    async def _nothing() -> None:
+        return None
+
+    def _a_loop_that_closes() -> asyncio.Task[None]:
+        loop = asyncio.new_event_loop()
+        try:
+            task = loop.create_task(_nothing())
+            loop.run_until_complete(task)
+            return task
+        finally:
+            loop.close()
+
+    auth_module._landing_markers["left"] = await asyncio.to_thread(_a_loop_that_closes)
+    await asyncio.wait_for(auth_module.drain_read_markers(), timeout=5)
+    assert auth_module._landing_markers == {}
 
 
 #: Admin-realm routes that take a tenant in the PATH and deliberately write no

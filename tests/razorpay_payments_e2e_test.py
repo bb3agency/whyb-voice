@@ -1278,12 +1278,12 @@ async def test_reconciliation_releases_a_failed_refund_whose_webhook_was_lost(
 
 
 async def test_the_closure_screen_shows_the_credit_that_would_be_forfeited() -> None:
-    from apps.api.admin.closure_routes import _forfeitable
+    from apps.api.tenancy.closing import forfeitable
 
     tenant_id = await _tenant()
     await _fund(tenant_id, _id("pay"), "750.00")
     async with tenant_session(tenant_id) as session:
-        assert await _forfeitable(session, tenant_id) == Decimal("750.00")
+        assert await forfeitable(session, tenant_id) == Decimal("750.00")
 
 
 def _api_answering(body: Any) -> RazorpayApi:

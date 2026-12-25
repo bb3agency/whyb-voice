@@ -613,9 +613,15 @@ def _drop_read_markers_after_rollback(session: Session, previous: SessionTransac
 
 
 async def drain_read_markers() -> None:
-    """Wait until every committed read marker has reached Redis. For tests."""
+    """Wait until every read marker committed on this event loop has reached Redis. For tests.
+
+    One left by a loop that has closed never lands and is never forgotten, because its callback
+    has no loop to run on: waiting for it would go round for ever."""
+    here = asyncio.get_running_loop()
     while _landing_markers:
-        await asyncio.gather(*list(_landing_markers.values()), return_exceptions=True)
+        _marker, task = _landing_markers.popitem()
+        if task.get_loop() is here:
+            await asyncio.gather(task, return_exceptions=True)
 
 
 if not event.contains(Session, "after_commit", _set_read_markers_after_commit):
