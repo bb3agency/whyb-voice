@@ -501,6 +501,14 @@ def _rows(payload: Mapping[str, Any], *keys: str) -> list[dict[str, Any]]:
     return []
 
 
+def _listed(payload: Mapping[str, Any], *keys: str) -> list[dict[str, Any]]:
+    """The rows of a list we asked for. One without its list (an error told under a 200) RAISES:
+    read as "there are none" it makes an agent twice, or says that no call was placed."""
+    if not any(isinstance(payload.get(key), list) for key in (*keys, "data")):
+        raise _bad_response("The voice platform answered without the list it was asked for.")
+    return _rows(payload, *keys)
+
+
 def _mapping(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
@@ -1389,7 +1397,9 @@ class BolnaEngine:
         (`agent/v2/get_all.md`; `bolna-ai/mcp@71b83e1`, `src/tools/index.ts`, measured there
         against the live API)."""
         payload = await self.request("GET", "/v2/agent/all", route="/v2/agent/all")
-        return [_flat(row) for row in _rows(payload, "agents") if _text(row.get("id")) is not None]
+        return [
+            _flat(row) for row in _listed(payload, "agents") if _text(row.get("id")) is not None
+        ]
 
     async def read_agent(self, raw: str) -> dict[str, Any]:
         return _flat(await self.request("GET", f"/v2/agent/{raw}", route="/v2/agent/{id}"))
@@ -2074,7 +2084,7 @@ class BolnaEngine:
                     **filters,
                 },
             )
-            found = _rows(payload, "executions")
+            found = _listed(payload, "executions")
             before = len(rows)
             for row in found:
                 rows.setdefault(str(row.get("id")), row)
@@ -2269,7 +2279,7 @@ class BolnaEngine:
             return await self._trunk_numbers()
         payload = await self.request("GET", "/phone-numbers/all", route="/phone-numbers/all")
         held: list[ProvisionedNumber] = []
-        for row in _rows(payload):
+        for row in _listed(payload):
             e164, raw = _text(row.get("phone_number")), _text(row.get("id"))
             if e164 is None or raw is None or not e164.startswith("+"):
                 continue
@@ -2304,7 +2314,7 @@ class BolnaEngine:
                 if (agent := _text(row.get("agent_id"))) is not None
                 else None,
             )
-            for trunk in _rows(payload, "trunks")
+            for trunk in _listed(payload, "trunks")
             for row in _rows(trunk, "numbers")
             # A number carries `is_deleted` (`trunks/list.md`, `TrunkNumber`); only trunks are
             # said to be left out once deleted.
@@ -2375,7 +2385,7 @@ class BolnaEngine:
         payload = await self.request("GET", "/providers", route="/providers")
         return {
             name: _text(row.get("provider_value")) or ""
-            for row in _rows(payload, "providers")
+            for row in _listed(payload, "providers")
             if (name := _text(row.get("provider_name"))) in _PROVIDER_KEYS and name is not None
         }
 
@@ -2467,7 +2477,7 @@ class BolnaEngine:
             params={"language": language},
         )
         row = next(
-            (p for p in _rows(listing, "providers") if _text(p.get("slug")) == provider), None
+            (p for p in _listed(listing, "providers") if _text(p.get("slug")) == provider), None
         )
         provider_id = _text(row.get("id")) if row is not None else None
         # Every provider is listed whatever the language; `is_supported` says whether it
@@ -2495,7 +2505,7 @@ class BolnaEngine:
                         "page_size": _VOICE_PAGE_SIZE,
                     },
                 )
-                rows = _rows(payload, "items")
+                rows = _listed(payload, "items")
                 found.extend((model_id, voice) for voice in rows)
                 if len(rows) < _VOICE_PAGE_SIZE:
                     break

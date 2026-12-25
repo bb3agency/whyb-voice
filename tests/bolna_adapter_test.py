@@ -534,6 +534,32 @@ async def test_a_create_whose_answer_was_lost_is_adopted_and_not_made_twice() ->
     assert len(vendor.agents) == 2
 
 
+async def test_a_list_the_engine_did_not_give_is_never_read_as_an_empty_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Read as "there are none", it made the agent twice, and said that a call whose answer was
+    lost had never been placed."""
+    vendor = BolnaDouble()
+    engine = over(vendor)
+    await engine.create_agent(_cfg())
+    whole = engine.request
+
+    async def told_nothing(method: str, path: str, **kwargs: Any) -> dict[str, Any]:
+        if path == "/v2/agent/all" or path.endswith("/executions"):
+            return {"message": "Something went wrong"}
+        return await whole(method, path, **kwargs)
+
+    monkeypatch.setattr(engine, "request", told_nothing)
+    for asked in (
+        lambda: engine.create_agent(_cfg()),
+        lambda: engine.list_executions(since=datetime.now(UTC) - timedelta(hours=1)),
+    ):
+        with pytest.raises(ProblemError) as refused:
+            await asked()
+        assert refused.value.code == "engine_bad_response"
+    assert len(vendor.agents) == 1
+
+
 async def test_two_creates_of_one_holder_at_once_make_one_agent() -> None:
     vendor = BolnaDouble()
     engine = over(vendor)
