@@ -18,7 +18,7 @@ from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime, time
 from decimal import Decimal
 from difflib import SequenceMatcher
-from typing import Any, Final, Literal, cast
+from typing import Any, Final, Literal, TypeGuard, cast
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -340,6 +340,12 @@ class MomentCandidate(BaseModel):
     importance: int = Field(default=2, ge=1, le=3)
 
 
+def _finite(value: Any) -> TypeGuard[int | float]:
+    """A number a model wrote. Python reads `NaN` and `1e999` out of JSON, and neither has a
+    whole part."""
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+
+
 def clean_moment_candidates(
     raw: Any, spec: ExtractionSchemaSpec, *, withheld: Collection[str] = ()
 ) -> list[MomentCandidate]:
@@ -361,7 +367,7 @@ def clean_moment_candidates(
         line = item.get("line")
         if not isinstance(kind, str) or kind not in MODEL_MOMENT_KINDS or kind in withheld:
             continue
-        if isinstance(line, bool) or not isinstance(line, int | float) or int(line) < 1:
+        if not _finite(line) or int(line) < 1:
             continue
         field_key = item.get("field")
         if kind == "field_captured":
@@ -378,11 +384,7 @@ def clean_moment_candidates(
         if len(label_text) > MOMENT_LABEL_MAX:
             label_text = label_text[: MOMENT_LABEL_MAX - 1].rsplit(" ", 1)[0] + "…"
         importance = item.get("importance")
-        weight = (
-            int(importance)
-            if isinstance(importance, int | float) and not isinstance(importance, bool)
-            else 2
-        )
+        weight = int(importance) if _finite(importance) else 2
         out.append(
             MomentCandidate(
                 line=int(line),
@@ -478,7 +480,7 @@ def clean_unlisted(spec: ExtractionSchemaSpec, raw: Any, data: dict[str, Any]) -
     for key, value in raw.items():
         if key not in choice_keys or data.get(key) is not None or not isinstance(value, str):
             continue
-        words = " ".join(_SPEAKER_PREFIX_RE.sub("", value).split())
+        words = " ".join(_SPEAKER_PREFIX_RE.sub("", value.replace("\x00", "")).split())
         bare = words.lower().strip(" .-?")
         if not bare or bare in _NULL_PLACEHOLDERS() or bare in SPEAKER_LABELS:
             continue
@@ -612,7 +614,7 @@ def _stated_number(field: ExtractionField, raw: Any) -> int | float | None:
     "1.2 crore") is turned into the field's unit: 45 and 120 for
     "Budget (lakhs)"."""
     if isinstance(raw, int | float):
-        if not math.isfinite(raw):
+        if not _finite(raw):
             return None
         read = ReadNumber(Decimal(str(raw)), scaled=False)
     else:
@@ -669,7 +671,8 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
     if isinstance(raw, str):
         # Strip the transcript's own speaker prefix: "caller: Kiran" is the right answer
         # with the formatting stuck to it, and filing it raw shows `caller: Kiran`.
-        stripped = _SPEAKER_PREFIX_RE.sub("", raw).strip()
+        # PostgreSQL stores no NUL character, and one in a value would lose the whole call's save.
+        stripped = _SPEAKER_PREFIX_RE.sub("", raw.replace("\x00", "")).strip()
         bare = stripped.lower().strip(" .-?")
         if stripped.lower() in _NULL_PLACEHOLDERS() or bare in _NULL_PLACEHOLDERS() or not bare:
             # The model saying "absent" in prose. That is null, not a validation

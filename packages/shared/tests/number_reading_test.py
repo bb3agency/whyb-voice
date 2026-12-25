@@ -182,8 +182,20 @@ def test_a_unit_named_beside_another_is_none_of_them() -> None:
     assert coerce_value(either, "5 lakh") == (500_000, None)
 
 
-def test_a_moment_whose_kind_is_a_list_costs_only_itself() -> None:
+def test_a_moment_that_makes_no_sense_costs_only_itself() -> None:
     spec = ExtractionSchemaSpec(fields=[AMOUNT])
     good = {"kind": "complaint", "line": 2, "label": "Raised a doubt"}
-    found = clean_moment_candidates([{"kind": ["complaint"], "line": 1}, {"kind": {}}, good], spec)
-    assert [m.line for m in found] == [2]
+    broken = [
+        {"kind": ["complaint"], "line": 1},
+        {"kind": {}},
+        {"kind": "complaint", "line": float("inf")},
+        {"kind": "complaint", "line": float("nan")},
+    ]
+    odd = {**good, "line": 3, "importance": float("inf")}
+    found = clean_moment_candidates([*broken, good, odd], spec)
+    assert [(m.line, m.importance) for m in found] == [(2, 2), (3, 2)]
+
+
+def test_a_value_the_database_cannot_hold_is_cleaned() -> None:
+    note = ExtractionField(key="note", label="Note", type="text")
+    assert coerce_value(note, "wants\x00 a visit") == ("wants a visit", None)
