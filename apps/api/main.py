@@ -341,6 +341,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.team_alerts.routes import router as team_alerts_router
     from apps.api.tenancy.business_copy_routes import router as business_copy_router
     from apps.api.tenancy.call_lines_routes import router as call_lines_router
+    from apps.api.tenancy.closure_routes import router as account_closure_router
     from apps.api.tenancy.profile_routes import admin_router as business_profile_admin_router
     from apps.api.tenancy.profile_routes import router as business_profile_router
     from apps.api.tenancy.routes import router as tenancy_router
@@ -355,6 +356,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.worker.voice_routes import router as voice_worker_router
 
     application.include_router(tenancy_router)
+    application.include_router(account_closure_router)
     # D-170's first-party authentication. Mounted unconditionally and gated per request by
     # `Settings.first_party_auth_enabled` — a conditionally-mounted router would be
     # invisible to `check_wiring`, absent from the OpenAPI contract, and would answer 404

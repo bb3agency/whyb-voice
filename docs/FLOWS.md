@@ -688,6 +688,11 @@ presigned) → retention countdown per policy → deletion_requests execution (o
 engine records via adapter) → proof certificate → org status churned; number released or
 ported per client wish.
 
+- **An owner closes the account themselves (Terms cl. 11), or an operator does.** Both are
+  `tenancy/closing.close_and_tell`: the same 30 days, the same email to every owner, the same undo.
+  The owner's page is `/c/{slug}/settings/close-account` (`tenancy/closure_routes.py`): an owner
+  only, never a view-as session or Pip, the business's name typed, and a code emailed to them for
+  exactly this. The audit row names them, and the email tells every owner that one of them did it.
 - **A stopped client's rented numbers are held, then released (D-860).** Stopped = the
   account closed, or the prepaid wallet below zero for `number_hold_after_negative_days`
   (console, default 7, proposed and not confirmed by the founder). Each number we rent for

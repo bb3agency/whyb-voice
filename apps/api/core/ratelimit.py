@@ -426,6 +426,8 @@ RULES: tuple[Rule, ...] = (
     Rule("/v1/billing/topups/intent", "costly", _m("POST")),
     Rule("/v1/kb/sources", "costly", _m("POST")),
     Rule("/v1/invitations", "costly", _m("POST")),
+    # Pressed once in an account's life, behind an emailed code.
+    Rule("/v1/account-closure", "costly", _m("POST")),
     # Each new request emails every operator; the open-request index already makes a repeat
     # tap a read, so this only has to stop a loop.
     Rule("/v1/call-lines/requests", "costly", _m("POST")),

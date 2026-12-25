@@ -747,6 +747,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/account-closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What closing this account would do (owner only) */
+        get: operations["preview_v1_account_closure_get"];
+        put?: never;
+        /**
+         * Close this account now (owner only, after an emailed code)
+         * @description Stops the account at once: its agents answer no more calls, nothing calls out and nobody can sign in to it. Unused credit is lost, rented numbers are given up before their next rent, and everything is erased after 30 days; every owner is emailed the date. Until then support can open it again. Needs the business's name as `typed_name` and a code emailed to the owner, entered for `X-Confirm-Action: close_own_account:<org slug>`; each code closes one account once. Refused for staff, for a view-as session and for an API key.
+         */
+        post: operations["close_own_account_v1_account_closure_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/action-setups": {
         parameters: {
             query?: never;
@@ -18910,6 +18931,27 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * AccountClosurePreviewOut
+         * @description What closing this account now would do, for the page that asks.
+         */
+        AccountClosurePreviewOut: {
+            /** Business Name */
+            business_name: string;
+            /**
+             * Erase On
+             * Format: date
+             */
+            erase_on: string;
+            /** Forfeited Credit Inr */
+            forfeited_credit_inr: string;
+            /** Grace Days */
+            grace_days: number;
+            /** Live Agents */
+            live_agents: number;
+            /** Rented Numbers */
+            rented_numbers: number;
+        };
         /** AccountImproveOut */
         AccountImproveOut: {
             compare: components["schemas"]["CompareOut"];
@@ -25841,6 +25883,11 @@ export interface components {
             grace_days: number;
             /** Reason */
             reason: string;
+        };
+        /** CloseOwnAccountIn */
+        CloseOwnAccountIn: {
+            /** Typed Name */
+            typed_name: string;
         };
         /**
          * ClosureOut
@@ -37587,6 +37634,19 @@ export interface components {
             reason: "not_answered" | "hung_up_early" | "asked" | "message";
             /** Tries */
             tries: number;
+        };
+        /** OwnAccountClosedOut */
+        OwnAccountClosedOut: {
+            /**
+             * Closed At
+             * Format: date-time
+             */
+            closed_at: string;
+            /**
+             * Erase On
+             * Format: date
+             */
+            erase_on: string;
         };
         /** OwnNumberIn */
         OwnNumberIn: {
@@ -51764,6 +51824,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResendHookAckOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    preview_v1_account_closure_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountClosurePreviewOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    close_own_account_v1_account_closure_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseOwnAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAccountClosedOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

@@ -73,12 +73,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.lifecycle import release_account_numbers, restore_account_numbers
+from apps.api.agents.lifecycle import restore_account_numbers
 from apps.api.agents.live_apply import queue_live_apply
-from apps.api.billing.plans import IST
-from apps.api.billing.service import get_balance, to_paise
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, record_admin_tenant_read, requires
 from apps.api.core.context import Principal
@@ -86,7 +83,8 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 from apps.api.tenancy import closure
-from apps.workers.account_closure import NOTICE_CLOSED, NOTICE_RESTORED, enqueue_closure_notice
+from apps.api.tenancy.closing import close_and_tell, forfeitable
+from apps.workers.account_closure import NOTICE_RESTORED, enqueue_closure_notice
 
 router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/closure", tags=["admin"])
 
@@ -171,12 +169,6 @@ def _out(
     )
 
 
-async def _forfeitable(scoped: AsyncSession, tenant_id: UUID) -> Decimal:
-    """The positive balance a closure forfeits."""
-    balance = (await get_balance(scoped, tenant_id=tenant_id)).amount_inr
-    return to_paise(max(balance, Decimal("0")))
-
-
 class CloseIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -224,7 +216,7 @@ async def read_closure(tenant_id: UUID, request: Request, principal: Reader) -> 
         await record_admin_tenant_read(
             scoped, request=request, principal=principal, tenant_id=tenant_id
         )
-        forfeited = await _forfeitable(scoped, tenant_id)
+        forfeited = await forfeitable(scoped, tenant_id)
     return _out(record, now=datetime.now(UTC), forfeited=forfeited)
 
 
@@ -262,80 +254,20 @@ async def close(
     step_up: StepUpGate,
     x_confirm_action: Annotated[str | None, Header()] = None,
 ) -> ClosureOut:
-    """The close, the queued notice and the audit row, in ONE transaction.
-
-    That is not tidiness. A closure that commits with no notice is a client discovering
-    from a caller that their account ended; a notice that commits with no closure is a
-    client told their business was shut down when it was not. `enqueue_outbox` puts the
-    promise to mail in the same transaction as the write it describes (BACKEND-PATTERNS
-    §4), so neither state exists.
-
-    The audit row carries the reason verbatim and the deadline, because "who decided to
-    destroy this business's records, when, and on what grounds" is the whole question this
-    table exists to answer for an act of this size. It carries no address and no phone
-    number (hard rule 6); the notice job records its own delivery, by domain.
-    """
+    """`tenancy/closing.close_and_tell`: the close, the client's email and the audit row, in one
+    transaction, by the path the owner's own closing takes (`tenancy/closure_routes.py`)."""
     step_up.require(x_confirm_action, close_account_confirmation(tenant_id))
 
     async with tenant_session(tenant_id) as scoped:
-        # READ FIRST, so the notice and the audit row describe a TRANSITION rather than a
-        # click. `close_account` is idempotent and returns the first closure unchanged, so
-        # without this a refreshed screen would mail the client a second "your account has
-        # been closed" and grow the audit chain a row per press — the same rule
-        # `LifecycleOut.changed` states next door, and the same reason the restore below
-        # reads its own `before`.
-        # Locked, so `before` is still true at write time: unlocked, two concurrent closes
-        # both read "open", the loser's CAS re-reads the winner's closure, and both send
-        # the notice and write `tenant.closed`.
-        before = await closure.read_closure(scoped, tenant_id=tenant_id, for_update=True)
-        forfeited = await _forfeitable(scoped, tenant_id)
-        record = await closure.close_account(
+        closed = await close_and_tell(
             scoped,
             tenant_id=tenant_id,
-            reason=payload.reason,
-            closed_by=principal.user_id,
-            grace_days=payload.grace_days,
-        )
-        if before.is_closed:
-            return _out(record, now=datetime.now(UTC), forfeited=forfeited)
-        await enqueue_closure_notice(
-            scoped,
-            tenant_id=tenant_id,
-            event=NOTICE_CLOSED,
-            # ISO, DATE-ONLY and the IST day (D-709): the client is being told which day their
-            # records go, and a timestamp to the microsecond in an email reads as machine
-            # output rather than a deadline a person can act on.
-            erase_on=(
-                record.erase_after.astimezone(IST).date().isoformat()
-                if record.erase_after
-                else None
-            ),
-            reason=record.reason,
-            erase_now=payload.grace_days == 0,
-        )
-        # After the CAS, so only a real transition reaches the carrier. See
-        # `agents/lifecycle.release_account_numbers` for why detach and not release.
-        numbers = await release_account_numbers(scoped)
-        await write_audit(
-            scoped,
-            action="tenant.closed",
             actor=principal,
-            tenant_id=tenant_id,
-            object_type="organization",
-            object_id=str(tenant_id),
+            reason=payload.reason,
+            grace_days=payload.grace_days,
             ip=client_request_ip(request),
-            summary={
-                "reason": record.reason,
-                "erase_after": record.erase_after.isoformat() if record.erase_after else None,
-                "grace_days": payload.grace_days,
-                "numbers_detached": numbers.moved,
-                "numbers_not_detached": numbers.failed + numbers.unsupported,
-                # Unused credit is not refunded on closure (D-699); recorded here so the
-                # amount the client lost is on the audit chain.
-                "forfeited_credit_inr": str(forfeited),
-            },
         )
-    return _out(record, now=datetime.now(UTC), forfeited=forfeited)
+    return _out(closed.record, now=datetime.now(UTC), forfeited=closed.forfeited)
 
 
 @router.delete(

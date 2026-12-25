@@ -276,6 +276,7 @@ def _compose(
     erase_on: str | None,
     reason: str | None,
     erase_now: bool = False,
+    by_owner: bool = False,
     suspended: bool = False,
     numbers_lost: int = 0,
     auto_recharge_ended: bool = False,
@@ -374,6 +375,13 @@ def _compose(
             "retention periods already set on your account.",
         ]
         preheader = "What has stopped, and what happens to your records."
+    if by_owner:
+        # The code went to one owner's mailbox; this goes to all of them, so an account closed
+        # by somebody in the wrong mailbox is still heard about while it can be undone.
+        numbers = (
+            "An owner of the account did this from the dashboard. If it was not you, reply "
+            f"straight away and we will open it again.\n\n{numbers}"
+        )
     return product_email(
         subject=f"Your {PRODUCT} account is closed",
         preheader=preheader,
@@ -521,6 +529,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             erase_on=ist_day(date.fromisoformat(str(erase_on))) if erase_on else None,
             reason=str(reason) if reason else None,
             erase_now=bool(payload.get("erase_now")),
+            by_owner=bool(payload.get("by_owner")),
             suspended=bool(payload.get("suspended")),
             numbers_lost=int(payload.get("numbers_lost") or 0),
             auto_recharge_ended=bool(payload.get("auto_recharge_ended")),
@@ -737,6 +746,7 @@ async def enqueue_closure_notice(
     erase_on: str | None = None,
     reason: str | None = None,
     erase_now: bool = False,
+    by_owner: bool = False,
     suspended: bool = False,
     numbers_lost: int = 0,
     auto_recharge_ended: bool = False,
@@ -759,7 +769,8 @@ async def enqueue_closure_notice(
     from a caller, and a notice with no closure is a client told their business was shut
     down when it was not.
 
-    `erase_on` is the IST day as `2027-01-24`; `erase_now` is a closing with no wait. The rest
+    `erase_on` is the IST day as `2027-01-24`; `erase_now` is a closing with no wait;
+    `by_owner` one the owner made from the dashboard. The rest
     belong to a reopening: whether outgoing calls are still stopped, what the closing ended
     (`closure.since_closed`) and what came back paused (`reopened.keep_quiet`), read in the
     transaction that reopened it.
@@ -773,6 +784,7 @@ async def enqueue_closure_notice(
             "erase_on": erase_on,
             "reason": reason,
             "erase_now": erase_now,
+            "by_owner": by_owner,
             "suspended": suspended,
             "numbers_lost": numbers_lost,
             "auto_recharge_ended": auto_recharge_ended,

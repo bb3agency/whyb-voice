@@ -62,6 +62,48 @@
         "title": "AcceptIn",
         "type": "object"
       },
+      "AccountClosurePreviewOut": {
+        "additionalProperties": false,
+        "description": "What closing this account now would do, for the page that asks.",
+        "properties": {
+          "business_name": {
+            "title": "Business Name",
+            "type": "string"
+          },
+          "erase_on": {
+            "format": "date",
+            "title": "Erase On",
+            "type": "string"
+          },
+          "forfeited_credit_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Forfeited Credit Inr",
+            "type": "string"
+          },
+          "grace_days": {
+            "title": "Grace Days",
+            "type": "integer"
+          },
+          "live_agents": {
+            "title": "Live Agents",
+            "type": "integer"
+          },
+          "rented_numbers": {
+            "title": "Rented Numbers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "business_name",
+          "live_agents",
+          "rented_numbers",
+          "forfeited_credit_inr",
+          "grace_days",
+          "erase_on"
+        ],
+        "title": "AccountClosurePreviewOut",
+        "type": "object"
+      },
       "AccountImproveOut": {
         "additionalProperties": false,
         "properties": {
@@ -20918,6 +20960,22 @@
           "reason"
         ],
         "title": "CloseIn",
+        "type": "object"
+      },
+      "CloseOwnAccountIn": {
+        "additionalProperties": false,
+        "properties": {
+          "typed_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Typed Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "typed_name"
+        ],
+        "title": "CloseOwnAccountIn",
         "type": "object"
       },
       "ClosureOut": {
@@ -53577,6 +53635,27 @@
           "calling"
         ],
         "title": "OwedCallerOut",
+        "type": "object"
+      },
+      "OwnAccountClosedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "closed_at": {
+            "format": "date-time",
+            "title": "Closed At",
+            "type": "string"
+          },
+          "erase_on": {
+            "format": "date",
+            "title": "Erase On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "closed_at",
+          "erase_on"
+        ],
+        "title": "OwnAccountClosedOut",
         "type": "object"
       },
       "OwnNumberIn": {
@@ -91567,6 +91646,89 @@
         "tags": [
           "notifications"
         ]
+      }
+    },
+    "/v1/account-closure": {
+      "get": {
+        "operationId": "preview_v1_account_closure_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountClosurePreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What closing this account would do (owner only)",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
+      },
+      "post": {
+        "description": "Stops the account at once: its agents answer no more calls, nothing calls out and nobody can sign in to it. Unused credit is lost, rented numbers are given up before their next rent, and everything is erased after 30 days; every owner is emailed the date. Until then support can open it again. Needs the business's name as `typed_name` and a code emailed to the owner, entered for `X-Confirm-Action: close_own_account:<org slug>`; each code closes one account once. Refused for staff, for a view-as session and for an API key.",
+        "operationId": "close_own_account_v1_account_closure_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseOwnAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAccountClosedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Close this account now (owner only, after an emailed code)",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/action-setups": {
