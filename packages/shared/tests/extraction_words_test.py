@@ -1,7 +1,8 @@
 """What the after-call reading does to the words of a summary and of a detail.
 
 FAILS IF: taking a feeling out of a summary changes a figure in it; an ordinary word is rewritten to
-the business's name; or a date with a time is refused as a phone number.
+the business's name; a choice is taken for another with a different figure in it; or a date with
+a time is refused as a phone number.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from whyb_shared.extraction import (
     spell_business_name,
     without_feelings,
 )
+from whyb_shared.said_choice import matching_choice
 
 
 @pytest.mark.parametrize(
@@ -75,3 +77,12 @@ def test_yes_and_no_are_read_in_the_callers_letters() -> None:
         assert coerce_value(wants, said) == (True, None), said
     for said in ("లేదు", "కాదు", "नहीं", "nahi", "No."):
         assert coerce_value(wants, said) == (False, None), said
+
+
+def test_a_choice_with_a_figure_is_only_that_figure() -> None:
+    sizes = ["2BHK", "3BHK", "Villa"]
+    assert matching_choice("3 bhk", sizes) == "3BHK"
+    assert matching_choice("౩ బీహెచ్‌కే", sizes) in ("3BHK", None)
+    assert matching_choice("4 BHK", sizes) is None
+    assert matching_choice("2 BHK", ["3BHK", "Villa"]) is None
+    assert matching_choice("10 years", ["5 years", "New"]) is None
