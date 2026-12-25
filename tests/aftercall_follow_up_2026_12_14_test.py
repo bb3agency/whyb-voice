@@ -134,6 +134,10 @@ async def test_from_mornings_to_evenings_no_call_is_told_twice(
             {"e": f"{tenant_id.hex[:8]}@example.com"},
         )
     await _settled(tenant_id, agent_id, began=_at(day, 22), at=_at(day, 22, 5))
+    # Began before midnight and was metered after it: the morning summary has it already.
+    await _settled(
+        tenant_id, agent_id, began=_at(day, 23, 50), at=_at(day + timedelta(days=1), 0, 10)
+    )
     await _settled(
         tenant_id,
         agent_id,
@@ -146,7 +150,7 @@ async def test_from_mornings_to_evenings_no_call_is_told_twice(
     async with tenant_session(tenant_id) as session:
         assert await daily_summary.write_slot(session, slot="evening")
     assert await owner_digest.send_one(tenant_id, day=day + timedelta(days=1)) == "sent"
-    assert "1 call answered and 0 missed yesterday." in sent.mails[0]["body"]
+    assert "2 calls answered and 0 missed yesterday." in sent.mails[0]["body"]
     assert "1 call answered and 0 missed today." in sent.mails[-1]["body"]
 
 

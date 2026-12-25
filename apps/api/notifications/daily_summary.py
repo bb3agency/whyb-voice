@@ -202,14 +202,16 @@ _CALLS_SQL: Final = text(
 )
 #: The evening's calls, by when each was settled rather than when it began: a caller on the line
 #: at the cut is in no summary yet, and is in exactly the next one however long they talk. The
-#: meter row is written once per call, when it settles, and is never rewritten.
+#: meter row is written once per call, when it settles, and is never rewritten. After a morning
+#: summary (`:start` is then a midnight), which had every call that began before it, only the
+#: calls that began since.
 _SETTLED_CALLS_SQL: Final = text(
     f"SELECT count(*) FILTER (WHERE {CONNECTED_SQL}), "
     "count(*) FILTER (WHERE direction = 'inbound' AND status = ANY(:missed)) FROM ("
     "SELECT c.status, c.direction, c.duration_s, "
     "COALESCE((SELECT min(u.created_at) FROM usage_events u "
     f"WHERE u.call_id = c.id), GREATEST(c.ended_at, {CALL_AT}) + :unsettled) AS settled "
-    f"FROM calls c WHERE {CALL_AT} >= :start - interval '1 day' AND {CALL_AT} < :end "
+    f"FROM calls c WHERE {CALL_AT} >= :began AND {CALL_AT} < :end "
     "AND NOT (c.trial_call OR c.paid_test_call) AND c.forwarding_test_id IS NULL) calls "
     "WHERE settled >= :start AND settled < :end"
 )
@@ -249,10 +251,12 @@ async def build_summary(
     binds: dict[str, Any] = {"start": over.start, "end": over.end}
     counted = {**binds, "missed": list(CALL_STATUS_GROUPS["missed"])}
     by_settling = window is not None and slot == "evening"
+    after_a_morning = over.start.astimezone(IST).time() == time.min
+    began = over.start if after_a_morning else over.start - timedelta(days=1)
     answered, missed = (
         await session.execute(
             _SETTLED_CALLS_SQL if by_settling else _CALLS_SQL,
-            {**counted, "unsettled": UNSETTLED_FOR} if by_settling else counted,
+            {**counted, "unsettled": UNSETTLED_FOR, "began": began} if by_settling else counted,
         )
     ).one()
     leads, hot = (await session.execute(_LEADS_SQL, {**binds, "goal": list(GOAL_BAND)})).one()
