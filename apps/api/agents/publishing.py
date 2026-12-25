@@ -103,7 +103,7 @@ from whyb_shared.spoken_guard import introduced_opening_problem, without_greetin
 
 from apps.api.agents.give_callers_time import apply_where_default
 from apps.api.agents.hosted_voices import parse_hosted_voice_id, source_rate_key
-from apps.api.agents.live_apply import queue_live_apply
+from apps.api.agents.live_apply import queue_live_apply, retry_refused_holders
 from apps.api.agents.models import is_published
 from apps.api.agents.opening_notices import queue_account_holder_notices, queue_opening_notices
 from apps.api.agents.reconciliation import TRUTHFUL_ANSWER_MISSING
@@ -463,7 +463,8 @@ class CallerMemoryResult:
     #: call (D-971), so this does not change with the switch.
     opening_line: str
     #: Did the change reach the voice platform? False for an agent it does not hold (a
-    #: draft): there is nothing to push to, and the first publish carries it.
+    #: draft): there is nothing to push to, and the first publish carries it. False too when
+    #: a line or campaign did not take it (`live_apply.retry_refused_holders`).
     engine_synced: bool
     #: True when this call was a no-op because the switch was already where it was asked to
     #: be. Lets the route write one audit row per DECISION rather than per double-click.
@@ -1486,12 +1487,15 @@ async def apply_to_live(
                 "The script changed while you were applying it.",
                 remediation="Reload the agent and review the current draft before applying.",
             )
+        took = True
         if row.is_live:
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+            took = await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
         elif row.status == "paused" and row.published:
             # Ready, not taking calls (D-838): no caller hears it, but its Try it chat runs
             # what the engine holds, so the engine gets the script that was just applied.
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+            await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
 
     assert row.draft_version is not None  # has_pending implies it
     log.info(
@@ -1500,14 +1504,14 @@ async def apply_to_live(
             "agent_id": str(agent_id),
             "version": row.draft_version,
             "from_version": row.live_version,
-            "engine_synced": row.is_live,
+            "engine_synced": row.is_live and took,
         },
     )
     return ApplyResult(
         agent_id=agent_id,
         applied=True,
         live_version=row.draft_version,
-        engine_synced=row.is_live,
+        engine_synced=row.is_live and took,
     )
 
 
@@ -1779,7 +1783,8 @@ class CallerScreenResult:
 
     agent_id: UUID
     enabled: bool
-    #: Did the change reach the voice platform? False for an agent it does not hold yet.
+    #: Did the change reach the voice platform? False for an agent it does not hold yet, and
+    #: when a line or campaign did not take it (`live_apply.retry_refused_holders`).
     engine_synced: bool
     #: The switch was already where it was asked to be: nothing written, nothing audited.
     unchanged: bool
@@ -1828,6 +1833,7 @@ async def set_caller_has_screen(
         unchanged = bool(row[0]) == enabled
         on_engine = is_published(row[1])
         give_time: tuple[str, ...] = ()
+        took = True
         if not unchanged:
             await session.execute(
                 text(
@@ -1844,7 +1850,8 @@ async def set_caller_has_screen(
                 await publish_agent(
                     session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False
                 )
-    synced = not unchanged and on_engine
+                took = await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
+    synced = not unchanged and on_engine and took
     log.info(
         "agent_caller_has_screen_set",
         extra={"agent_id": str(agent_id), "enabled": enabled, "engine_synced": synced},
@@ -2006,6 +2013,9 @@ async def set_caller_memory(
         engine_synced = (current != enabled or resumed) and on_engine
         if engine_synced and within is None:
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+            engine_synced = await retry_refused_holders(
+                session, tenant_id=tenant_id, agent_id=agent_id
+            )
         if resumed:
             await queue_live_apply(
                 session,
@@ -2079,23 +2089,26 @@ async def set_call_cap(
         agent = result.first()
         if agent is None:
             raise ProblemError.not_found("Agent")
-        on_engine = is_published(agent[0])
-        if on_engine and within is None:
+        engine_synced = is_published(agent[0])
+        if engine_synced and within is None:
             await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+            engine_synced = await retry_refused_holders(
+                session, tenant_id=tenant_id, agent_id=agent_id
+            )
         rate = await worst_case_rate(session, tenant_id)
 
     cap = effective_call_cap(max_call_duration_s)
     # Seconds and a boolean; nothing here identifies a caller (hard rule 6).
     log.info(
         "agent_call_cap_set",
-        extra={"agent_id": str(agent_id), "cap_s": cap, "engine_synced": on_engine},
+        extra={"agent_id": str(agent_id), "cap_s": cap, "engine_synced": engine_synced},
     )
     return CallCapResult(
         agent_id=agent_id,
         max_call_duration_s=max_call_duration_s,
         effective_call_cap_s=cap,
         is_platform_default=max_call_duration_s is None,
-        engine_synced=on_engine,
+        engine_synced=engine_synced,
         worst_case_call_cost_inr=worst_case_cost(cap, rate),
     )
 

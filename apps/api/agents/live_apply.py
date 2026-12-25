@@ -678,6 +678,32 @@ async def converge_agent(
     return "applied", str(name)
 
 
+#: The reason of the run that tries a refused line or campaign again.
+HOLDER_REFUSED_REASON: Final = "holder_refused"
+
+
+async def retry_refused_holders(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> bool:
+    """After a publish of this agent in the caller's transaction: True when every live line
+    and campaign in its voice took it.
+
+    The platform refusing one of them does not fail the publish (`service._republish_holder`),
+    so its calls go on as before while the change is saved. That one is owed the change here,
+    in the same transaction: the run's retries put it on, or record it as held back where the
+    owner reads it (`held_back`)."""
+    from apps.api.agents.service import HOLDER_REFUSALS_KEY
+
+    if not session.info.pop(HOLDER_REFUSALS_KEY, []):
+        return True
+    await queue_live_apply(
+        session,
+        scope="agent",
+        reason=HOLDER_REFUSED_REASON,
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+    )
+    return False
+
+
 def is_permanent(exc: BaseException) -> bool:
     """A refusal a retry cannot change. A maintenance window is never permanent."""
     return (
@@ -777,6 +803,7 @@ __all__ = [
     "BATCH_SIZE",
     "HELD_BACK_GENERIC",
     "HELD_BACK_MESSAGES",
+    "HOLDER_REFUSED_REASON",
     "LEASE_S",
     "MAINTENANCE_CODE",
     "MAX_FAILURES_KEPT",
@@ -796,4 +823,5 @@ __all__ = [
     "read_run",
     "recent_runs",
     "resume_walk",
+    "retry_refused_holders",
 ]

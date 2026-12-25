@@ -12,11 +12,13 @@ import uuid
 
 import pytest
 from apps.api.agents import prompts
+from apps.api.agents.t0 import recompile_t0
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.engine.fake import FakeEngine
 from apps.api.main import app
+from apps.api.teach import pinned
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.a2p_filing_test import _operator
@@ -339,3 +341,48 @@ async def test_a_rollback_the_engine_strips_the_truthful_answer_rule_from_is_ref
         ).scalar()
     assert state != "applied", "the row recorded a verdict the read-back never reached"
     assert ref is not None
+
+
+async def test_going_back_to_an_old_script_keeps_todays_facts() -> None:
+    """Every line and campaign says the facts its agent's applied version carries, so a
+    rollback that brought back an old address and an old pinned price put them on calls. The
+    version replaced holds none of them: the facts come from the business, not from it."""
+    tenant_id, agent_id = await _tenant()
+
+    async def business_says(address: str, price: str) -> None:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "UPDATE business_profiles SET branches = jsonb_set(branches, "
+                    "'{0,address}', to_jsonb(CAST(:a AS text))) WHERE tenant_id = :t"
+                ),
+                {"a": address, "t": tenant_id},
+            )
+            await session.execute(text("DELETE FROM kb_facts"))
+            await pinned.pin_pairs(
+                session, tenant_id=tenant_id, pairs=[("Price", price)], created_by=None
+            )
+            await pinned.recompile_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+            await recompile_t0(session, tenant_id=tenant_id, agent_id=agent_id)
+
+    await business_says("1 Old Road", "Rs 100")
+    old = await _pointed_version(tenant_id, agent_id)
+    assert old is not None
+    await business_says("2 New Road", "Rs 250")
+    async with tenant_session(tenant_id) as session:
+        await prompts.write_prompt_version(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            body="Words written by hand, with no facts in them.",
+            notes=None,
+            created_by=None,
+        )
+        version = await prompts.rollback_prompt(
+            session, tenant_id=tenant_id, agent_id=agent_id, version=old
+        )
+        body = (await prompts.read_prompt_version(session, agent_id, version=version))["body"]
+        before = (await prompts.read_prompt_version(session, agent_id, version=old))["body"]
+    assert "1 Old Road" in before and "Rs 100" in before
+    assert "2 New Road" in body and "Rs 250" in body
+    assert "1 Old Road" not in body and "Rs 100" not in body

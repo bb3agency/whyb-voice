@@ -22,6 +22,7 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.call_handling_test import _tenant
+from tests.call_notices_holders_test import _campaign
 from tests.first_words_audio_test import OPENING, _line
 from tests.hosted_voice_fakes import CatalogueRows, HostingEngine, selected
 from tests.studio_voice_tuning_test import _speaking
@@ -182,6 +183,34 @@ async def test_an_offered_studio_voice_says_the_agents_own_opening_and_nothing_i
             )
         ).scalar_one()
     assert kept == clear
+
+
+async def test_a_campaigns_opening_is_auditioned_in_the_campaigns_language(
+    monkeypatch: pytest.MonkeyPatch, hosted_rows: CatalogueRows, studio_open: None
+) -> None:
+    """The agent's only work is a campaign in a language of its own (D-994): its words were
+    spoken as the agent's main language."""
+    tenant_id, agent_id, headers = await _tenant()
+    studio = await hosted_rows.add("byok", label="Meera", accent="te")
+    monkeypatch.setattr(first_words_audio, "_CACHE_PREFIX", f"test:{uuid.uuid4().hex}:")
+    campaign_id = await _campaign(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE campaigns SET settings_overrides = "
+                "jsonb_build_object('language_primary', 'hi-IN') WHERE id = :c"
+            ),
+            {"c": campaign_id},
+        )
+    engine = HostingEngine()
+    _speaking(monkeypatch, engine)
+    async with _first_words_app() as client:
+        heard = await client.post(
+            f"/v1/agents/{agent_id}/first-words", headers=headers, json={"voice_id": studio}
+        )
+    assert heard.status_code == 200, heard.text
+    assert heard.json()["language"] == "hi-IN"
+    assert {language for _words, language in engine.preview_lines} == {"hi-IN"}
 
 
 async def test_a_clear_voice_says_plainly_it_cannot_say_the_opening(

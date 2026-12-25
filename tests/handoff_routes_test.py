@@ -242,3 +242,47 @@ async def test_another_tenants_agent_is_not_reachable_through_the_path() -> None
     async with _client() as client:
         response = await client.get(f"/v1/agents/{first_agent}/handoff", headers=second_headers)
     assert response.status_code == 404
+
+
+async def test_saving_the_list_keeps_who_took_each_past_call() -> None:
+    """A past handover names the person rung. Saving the list again (here a swap and one
+    removal) read "Someone since removed" beside people still on it."""
+    tenant_id, agent_id, headers = await _account()
+    ravi = await _member(tenant_id, "Ravi", "+919000000001")
+    priya = await _member(tenant_id, "Priya", "+919000000002")
+    sunil = await _member(tenant_id, "Sunil", "+919000000003")
+    path = f"/v1/agents/{agent_id}/handoff"
+    async with _client() as client:
+        first = await client.put(
+            path, json={"enabled": True, "members": [ravi, priya, sunil]}, headers=headers
+        )
+        async with tenant_session(tenant_id) as session:
+            for minutes, member in enumerate(first.json()["members"]):
+                await session.execute(
+                    text(
+                        "INSERT INTO handoff_attempts (id, tenant_id, agent_id, "
+                        "source_execution_id, member_id, destination_e164, started_at) VALUES "
+                        "(:id, :t, :a, :ecid, :m, :to, now() - make_interval(mins => :ago))"
+                    ),
+                    {
+                        "id": uuid.uuid4(),
+                        "t": tenant_id,
+                        "a": agent_id,
+                        "ecid": f"exec-{uuid.uuid4().hex}",
+                        "m": uuid.UUID(member["id"]),
+                        "to": member["phone_e164"],
+                        "ago": minutes,
+                    },
+                )
+        saved = await client.put(
+            path,
+            json={"enabled": True, "members": [{**priya, "active": False}, ravi]},
+            headers=headers,
+        )
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert [(m["label"], m["position"], m["active"]) for m in body["members"]] == [
+        ("Priya", 0, False),
+        ("Ravi", 1, True),
+    ]
+    assert [attempt["member"] for attempt in body["recent"]] == ["Ravi", "Priya", None]

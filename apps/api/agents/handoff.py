@@ -503,11 +503,11 @@ async def replace_handoff(
     agent's live apply: the write behind `PUT /v1/agents/{id}/handoff` and Pip's
     `agent_handover_set`.
 
-    DELETE-THEN-INSERT INSIDE ONE TRANSACTION: an upsert keyed on position would have to
-    reconcile removals anyway, and a diff keyed on the member id would let two people be
-    renumbered into one position halfway through. Member ids are therefore not stable across
-    a write; `handoff_attempts.member_id` is `SET NULL` so a call's history survives a
-    re-order, and the number that rang is copied onto the attempt row.
+    A PERSON WHO STAYS ON THE LIST KEEPS THEIR ROW, keyed on the contact: a handover attempt
+    names who was rung by member id (`handoff_attempts.member_id`, `SET NULL`), so writing the
+    list afresh would take the name off every past handover each time it is saved. People
+    taken off go first and the rest are moved clear of the positions about to be written, or a
+    swap would meet the unique position index halfway through.
 
     Refused rather than normalised: the same contact twice (the second rung could never be
     tried) and handovers switched on with nobody listed. The numbers are never logged.
@@ -547,7 +547,15 @@ async def replace_handoff(
         ).scalars()
         await assert_not_forwarded(session, [str(phone) for phone in phones])
     await session.execute(
-        text("DELETE FROM agent_handoff_members WHERE agent_id = :aid"), {"aid": agent_id}
+        text(
+            "DELETE FROM agent_handoff_members WHERE agent_id = :aid "
+            "AND NOT (contact_id = ANY(CAST(:chosen AS uuid[])))"
+        ),
+        {"aid": agent_id, "chosen": [str(contact_id) for contact_id in chosen]},
+    )
+    await session.execute(
+        text("UPDATE agent_handoff_members SET position = position + :clear WHERE agent_id = :aid"),
+        {"aid": agent_id, "clear": MAX_HANDOFF_MEMBERS},
     )
     for position, member in enumerate(members):
         # The name and number are copied from the contact: an id that is not one of THIS
@@ -558,7 +566,11 @@ async def replace_handoff(
                 "position, label, phone_e164, hours, active, note) "
                 "SELECT :id, c.tenant_id, :aid, c.id, :pos, c.label, c.phone_e164, "
                 "CAST(:hours AS jsonb), :active, :note "
-                "FROM business_contacts c WHERE c.id = :cid AND c.tenant_id = :tid"
+                "FROM business_contacts c WHERE c.id = :cid AND c.tenant_id = :tid "
+                "ON CONFLICT (agent_id, contact_id) DO UPDATE SET "
+                "position = EXCLUDED.position, label = EXCLUDED.label, "
+                "phone_e164 = EXCLUDED.phone_e164, hours = EXCLUDED.hours, "
+                "active = EXCLUDED.active, note = EXCLUDED.note, updated_at = now()"
             ),
             {
                 "id": uuid7(),

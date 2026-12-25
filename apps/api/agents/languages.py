@@ -451,12 +451,14 @@ class AccountLanguages:
 
 
 #: The profile's languages and the account's most common agent language in one round trip.
-#: Ties go to the language of the oldest agent, so the answer does not flip between reads.
+#: Deleted (archived) agents count only while none of the others decide it. Ties go to the
+#: language of the oldest agent, so the answer does not flip between reads.
 _ACCOUNT_LANGUAGES_SQL: Final = (
     "SELECT (SELECT bp.languages FROM business_profiles bp WHERE bp.tenant_id = :tid), "
     "(SELECT a.language_primary FROM agents a WHERE a.tenant_id = :tid "
     "AND a.deleted_at IS NULL GROUP BY a.language_primary "
-    "ORDER BY count(*) DESC, min(a.created_at), a.language_primary LIMIT 1)"
+    "ORDER BY count(*) FILTER (WHERE a.status <> 'archived') DESC, count(*) DESC, "
+    "min(a.created_at), a.language_primary LIMIT 1)"
 )
 
 
