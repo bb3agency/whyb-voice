@@ -122,6 +122,10 @@ NOBODY_THERE_REASON: Final = (
     "They picked up, but a fault on our side ended the call before your agent spoke. "
     "Please call them back."
 )
+#: The same of a new lead's or a Follow-up's try, which may be made again by itself (D-1215).
+NOBODY_THERE_TRY_REASON: Final = (
+    "They picked up, but a fault on our side ended the call before your agent spoke."
+)
 #: And on one held back, or dropped unrung, because every line was in use.
 LINES_BUSY_REASON: Final = "All our phone lines were busy; we will try again shortly."
 
@@ -759,14 +763,20 @@ async def settle_dialled(
             "  status = CASE WHEN c.status = 'failed' OR (c.campaign_id IS NULL "
             f"    AND {unserved_sql('c')}) THEN 'failed' ELSE 'completed' END, "
             f"  last_refusal_reason = CASE WHEN c.status <> 'failed' AND c.campaign_id IS NULL "
-            f"    AND {unserved_sql('c')} THEN :nobody_there ELSE s.last_refusal_reason END, "
+            f"    AND {unserved_sql('c')} THEN CASE WHEN "
+            "      left(s.source_execution_id, 10) = 'follow-up:' OR "
+            "      left(s.source_execution_id, 5) = 'lead-' THEN :nobody_there_try "
+            "      ELSE :nobody_there END ELSE s.last_refusal_reason END, "
             "  settled_at = now(), updated_at = now() "
             "FROM calls c "
             "WHERE c.id = s.last_call_id AND s.status = 'dialing' "
             "  AND c.status IN ('completed', 'failed', 'no_answer', 'busy', 'voicemail') "
             "RETURNING s.id, s.status"
         ),
-        {"nobody_there": NOBODY_THERE_REASON},
+        {
+            "nobody_there": NOBODY_THERE_REASON,
+            "nobody_there_try": NOBODY_THERE_TRY_REASON,
+        },
     )
     stuck = await session.execute(
         text(

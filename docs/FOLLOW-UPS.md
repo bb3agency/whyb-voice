@@ -144,6 +144,10 @@ and `settings.max_days` (default 14, at most the console's `follow_up_max_days`,
   (hours, lines, halt) is the call-back's own deferral. A call that was accepted and then never
   placed (`calls.not_placed_reason`: every line in use, our account refused, the dial lost)
   rang nobody, so the run stays at the step with its tries instead of leaving `not_reached`.
+  A call they picked up and a fault of ours ended before the agent said a word (D-1215,
+  `CallEnding.unserved`, result `our_fault`) counts as not answered: the next try is made, and
+  when the step has none left the first such call of a run gets one in its place, after the same
+  `retry_minutes`. Only one a run, so a fault that lasts cannot ring one person again and again.
   **A new lead's first call stays inline in `ingest_lead`** when the first step is a `call`
   with `wait_minutes = 0`: speed-to-lead is the product, and that path's hardening (stale
   submissions, consent, uncertain dials, busy lines) is kept as it is. The run is created in the

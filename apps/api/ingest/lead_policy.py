@@ -724,9 +724,10 @@ async def retry_still_wanted(
 ) -> RetryVerdict:
     """Is a booked retry still needed? Not once the lead answered (or called in) since the
     try before it; not yet while a call with them is still on the line. A call of theirs that
-    came to nothing, because they left at once or a fault of ours ended it, answers nothing."""
+    came to nothing, because they left at once or a fault of ours ended it, answers nothing. Nor
+    does a call of ours they picked up to silence, because of a fault of ours (D-1215)."""
     from apps.api.crm.cut_short import cut_short_sql
-    from apps.api.crm.outcomes import said_no_sql
+    from apps.api.crm.outcomes import said_no_sql, unserved_sql
 
     since = (booked_at or datetime.now(UTC)) - timedelta(minutes=1)
     match = "(lead_id = :lid OR from_e164 = :p OR to_e164 = :p)"
@@ -735,7 +736,8 @@ async def retry_still_wanted(
         await session.execute(
             text(
                 f"SELECT EXISTS (SELECT 1 FROM calls c WHERE {match} "
-                "AND status = 'completed' AND created_at >= :since AND NOT (direction = 'inbound' "
+                f"AND status = 'completed' AND created_at >= :since AND NOT {unserved_sql('c')} "
+                "AND NOT (direction = 'inbound' "
                 f"AND NOT {said_no_sql('c')} "
                 f"AND (outcome_tag IS NOT DISTINCT FROM 'hung_up_early' OR {cut_short_sql('c')})))"
             ),
