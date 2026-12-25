@@ -388,3 +388,36 @@ async def test_the_client_is_told_in_the_app_by_email_and_on_whatsapp_only_if_op
             )
         ).all()
     assert len(posted) == 1 and "Diwali follow-up" in posted[0][0]
+
+
+async def test_a_finished_campaign_an_operator_deletes_is_not_called_a_draft_to_the_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: the email about a campaign that made calls says it had not called anyone."""
+    tenant_id, _slug, _token = await _make_tenant()
+    campaign_id = await _campaign(tenant_id, status="completed", name="Diwali follow-up")
+    await _a_call_on(tenant_id, campaign_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE campaigns SET archived_at = now() WHERE id = :c"), {"c": campaign_id}
+        )
+    monkeypatch.setattr(get_settings(), "campaign_delete_started", True)
+    token = await _admin()
+    async with _client() as http:
+        gone = await http.request(
+            "DELETE",
+            f"/v1/admin/tenants/{tenant_id}/campaigns/{campaign_id}",
+            headers={
+                "Authorization": f"Bearer {token}",
+                "X-Confirm-Action": delete_confirmation(campaign_id),
+            },
+            json={"reason": "Asked for by phone"},
+        )
+    assert gone.status_code == 200, gone.text
+    (queued,) = await _outbox(tenant_id)
+    mail = _Mail()
+    monkeypatch.setattr(notice, "get_transport", lambda _purpose=None: mail)
+    assert await notice.notify_campaign_archived({"job_try": 1}, queued) == "sent"
+    said = mail.sent[0]["subject"] + mail.sent[0]["body"]
+    assert "draft" not in said and "had not called anyone" not in said
+    assert "calls, leads and charges are all kept" in said

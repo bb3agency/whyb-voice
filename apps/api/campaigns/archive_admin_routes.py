@@ -198,14 +198,15 @@ async def admin_delete(
     step_up.require(x_confirm_action, delete_confirmation(campaign_id))
     reason = archive.clean_reason(payload.reason, required=True) or ""
     async with tenant_session(tenant_id) as scoped:
-        name = await archive.delete_campaign(scoped, campaign_id=campaign_id)
+        deleted = await archive.delete_campaign(scoped, campaign_id=campaign_id)
         await enqueue_campaign_notice(
             scoped,
             tenant_id=tenant_id,
             event=EVENT_DELETED,
-            campaign=name,
+            campaign=deleted.name,
             reason=reason,
             slug=await _slug(scoped, tenant_id),
+            draft=deleted.status_before == "draft",
         )
         await write_audit(
             scoped,
@@ -215,7 +216,12 @@ async def admin_delete(
             object_type="campaign",
             object_id=str(campaign_id),
             ip=client_request_ip(request),
-            summary={"from": "draft", "name": name, "by": "admin", "reason": reason},
+            summary={
+                "from": deleted.status_before,
+                "name": deleted.name,
+                "by": "admin",
+                "reason": reason,
+            },
         )
     return AdminArchiveOut(changed=True, status="deleted", client_notified=True)
 

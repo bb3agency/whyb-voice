@@ -47,12 +47,16 @@ _OPENINGS: Final = (
 _RECORD_FIELDS: Final = ("line", "ai", "recording", "before", "kept_own")
 
 
-#: The open lines and campaigns in one agent's voice. RLS scopes both to the tenant.
-_HOLDERS_SQL: Final = (
+#: The open lines and campaigns in one agent's voice, held until the rename commits: the renamed
+#: script is written whole, so an owner's or Pip's save landing between this read and that write
+#: would be replaced by the script from before it. RLS scopes both to the tenant.
+_CAMPAIGNS_SQL: Final = (
+    "SELECT 'campaign' AS kind, id, script, script_proposal, opening_b FROM campaigns "
+    "WHERE agent_id = :a AND archived_at IS NULL ORDER BY id FOR UPDATE"
+)
+_LINES_SQL: Final = (
     "SELECT 'line' AS kind, id, script, script_proposal, NULL AS opening_b FROM inbound_lines "
-    "WHERE agent_id = :a AND archived_at IS NULL "
-    "UNION ALL SELECT 'campaign', id, script, script_proposal, opening_b FROM campaigns "
-    "WHERE agent_id = :a AND archived_at IS NULL ORDER BY 1, 2"
+    "WHERE agent_id = :a AND archived_at IS NULL ORDER BY id FOR UPDATE"
 )
 
 
@@ -196,7 +200,10 @@ async def follow_rename(
             CallScript.model_validate(raw), old_name=old_name, new_name=new_name, business=business
         )
 
-    rows = (await session.execute(text(_HOLDERS_SQL), {"a": agent_id})).all()
+    rows = [
+        *(await session.execute(text(_CAMPAIGNS_SQL), {"a": agent_id})).all(),
+        *(await session.execute(text(_LINES_SQL), {"a": agent_id})).all(),
+    ]
     for row in rows:
         kind: HolderKind = "campaign" if row.kind == "campaign" else "line"
         holder_id = UUID(str(row.id))

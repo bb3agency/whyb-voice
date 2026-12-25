@@ -402,14 +402,9 @@ async def record_preference_scrub(
     step_up: StepUpGate,
     x_confirm_action: str | None = Header(default=None),
 ) -> PreferenceScrubOut:
-    """Tenant in the PATH, work inside `tenant_session` — the house pattern.
-
-    The audit row goes on the ADMIN session and the scrub on the tenant one, matching
-    `whatsapp_optin_routes`: the two sessions commit independently, and the order
-    here (scrub first, audit second) is the one that can only ever under-report. An
-    audit entry for a scrub that failed to commit would be a compliance record of
-    something that did not happen.
-    """
+    """Tenant in the PATH, work inside `tenant_session` — the house pattern. The audit row is
+    written in that same transaction, so a scrub and the record of who filed it cannot come
+    apart."""
     step_up.require(x_confirm_action, preference_scrub_confirmation(campaign_id))
 
     async with tenant_session(tenant_id) as scoped:

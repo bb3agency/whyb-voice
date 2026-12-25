@@ -321,6 +321,15 @@ async def _put_back(tenant_id: UUID, *, account: PapersAccount, before: Applicat
             attempt=before.attempt,
             sent=False,
         )
+        # `sending` moved the date, and the last filing's is what a newer certificate is told by
+        # (`papers_by_itself`): left at this one's, the certificate that caused it reads as sent.
+        await session.execute(
+            text(
+                "UPDATE number_applications SET sent_at = :sent WHERE tenant_id = :tid "
+                "AND account = :acc"
+            ),
+            {"sent": before.sent_at, "tid": tenant_id, "acc": account},
+        )
 
 
 #: To a client whose certificate the phone company turned down, in our words: its own reason names

@@ -45,6 +45,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_on, engine_named
 from apps.api.engine.carriers import PlivoCarrier, install_carrier
+from apps.api.engine.number_papers import PlivoPapers
 from apps.workers import carrier_accounts as account_jobs
 from apps.workers import new_numbers as jobs
 from arq import Retry
@@ -659,6 +660,46 @@ async def test_papers_turned_down_ask_the_client_and_only_a_new_certificate_goes
     (application,) = phones.applications.values()
     assert application["status"] == "submitted", "the same application, corrected"
     assert phones.filed[-1] == {"documents[0].file": ("again.pdf", PDF)}
+
+
+async def test_a_new_certificate_still_goes_after_a_try_that_filed_nothing(
+    hooks: httpx.AsyncClient,
+    phones: Phones,
+    store: dict[str, bytes],
+    mailbox: Mailbox,
+    alarms: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: a try our own set-up stopped (no key that minute) leaves the certificate that
+    answers a rejection reading as already sent, so the retry files nothing and says nothing."""
+    tenant_id = await _client()
+    await _filed(tenant_id, store)
+    await _run_owed(tenant_id)
+    phones.decide("rejected", reason="Plivo: the certificate is blurred")
+    await _tell_decision(hooks, phones, tenant_id)
+    before = (await _application(tenant_id)).status
+    async with tenant_session(tenant_id) as session:
+        turned_down = await session.scalar(text("SELECT sent_at FROM number_applications"))
+    await _certificate(tenant_id, store, kind="udyam", slot="business_second")
+    assert await _verdict(tenant_id) == "send"
+
+    async def no_key(*_a: Any, **_kw: Any) -> None:
+        raise ProblemError(
+            kind="dependency", code="carrier_not_configured", title="No key", detail="No key."
+        )
+
+    with monkeypatch.context() as patched:
+        patched.setattr(PlivoPapers, "send", no_key)
+        with pytest.raises(Retry):
+            await jobs.send_number_papers({"job_try": 1}, {"tenant_id": str(tenant_id)})
+    async with tenant_session(tenant_id) as session:
+        kept = (
+            await session.execute(text("SELECT status, sent_at FROM number_applications"))
+        ).one()
+    assert tuple(kept) == (before, turned_down)
+    ran = await jobs.send_number_papers({"job_try": 2}, {"tenant_id": str(tenant_id)})
+    assert ran == "send"
+    assert (await _application(tenant_id)).status == "submitted"
 
 
 async def test_papers_the_phone_company_will_not_take_are_kept_for_a_person_and_not_retried(

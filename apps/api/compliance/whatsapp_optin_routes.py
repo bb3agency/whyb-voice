@@ -241,17 +241,20 @@ async def _owner_of(session: AsyncSession, tenant_id: UUID) -> tuple[UUID, str]:
 )
 async def read(session: Session, principal: Reader) -> AlertOptInOut:
     assert principal.tenant_id is not None
-    if principal.user_id is None:
+    # `client_user_id` (D-587): on a view-as session `user_id` is an operator's id, which
+    # names no `users` row.
+    person = principal.client_user_id
+    if person is None:
         # An admin "view as client" session has no `users` row of its own, so there is no
         # subject to read an opt-in for. Answering `none` would be a claim about a person
         # who does not exist in this session; answering the OWNER's state would leak one
         # human's consent record to another. So it reports the channel's readiness and no
         # subject state, which is the only true answer.
         return _out(whatsapp_optin.NO_OPT_IN)
-    phone = await _phone_of(session, principal.user_id)
+    phone = await _phone_of(session, person)
     return _out(
         await whatsapp_optin.read_alert_optin(
-            session, tenant_id=principal.tenant_id, user_id=principal.user_id, phone_e164=phone
+            session, tenant_id=principal.tenant_id, user_id=person, phone_e164=phone
         )
     )
 
@@ -275,10 +278,10 @@ async def record(
     principal: Owner,
 ) -> AlertOptInOut:
     assert principal.tenant_id is not None
-    if principal.user_id is None:
-        # Unreachable through `requires(..., realm="client")`, which resolves a
-        # membership — but the type says `UUID | None`, and an opt-in row attributed to
-        # nobody is the one thing this ledger must never contain.
+    person = principal.client_user_id
+    if person is None:
+        # `current_principal` refuses a view-as session before this route is reached; a row
+        # naming nobody as the person who agreed must be impossible all the same.
         raise ProblemError.forbidden("An opt-in can only be recorded by the person giving it.")
     if (
         payload.status == "granted"
@@ -293,18 +296,18 @@ async def record(
             "The wording on your screen is out of date.",
             remediation="Reload the page and confirm again — the text has changed since it loaded.",
         )
-    phone = await _phone_of(session, principal.user_id)
+    phone = await _phone_of(session, person)
     state = await whatsapp_optin.record_alert_optin(
         session,
         tenant_id=principal.tenant_id,
-        user_id=principal.user_id,
+        user_id=person,
         phone_e164=phone,
         status=payload.status,
         channel=ALERT_OPTIN_SELF_SERVE,
         # The subject IS the recorder. The CHECK requires the two to be equal for a
         # self-serve grant, which is what makes an operator-written self-serve row
         # unrepresentable rather than merely discouraged.
-        recorded_by_user_id=principal.user_id,
+        recorded_by_user_id=person,
     )
     await write_audit(
         session,

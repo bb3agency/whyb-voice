@@ -4,6 +4,7 @@ and the questions its calls could not answer (D-992). `campaigns/workspace.py` h
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
@@ -1961,6 +1962,10 @@ async def campaign_notes_save(
 #: The contact file limit the screen already holds a CSV to (`ContactEditor.MAX_FILE_BYTES`).
 CONTACT_SHEET_MAX_BYTES: Final = 4 * 1024 * 1024
 CONTACT_SHEET_MAX_ROWS: Final = 20_000
+#: Read across: far past any contact list, and a bound on a sheet with one stray far cell.
+CONTACT_SHEET_MAX_COLUMNS: Final = 256
+#: The last row an .xlsx can hold.
+EXCEL_MAX_ROWS: Final = 1_048_576
 
 
 class ContactSheetOut(_Out):
@@ -1979,6 +1984,49 @@ def _cell(value: object) -> str:
     return str(value).strip()
 
 
+def _sheet_as_csv(data: bytes) -> ContactSheetOut:
+    """The first sheet's rows with anything in them, as CSV text. Blocking: it unzips and
+    parses the whole file, so the route runs it on a thread."""
+    from apps.workers.document_text import _open_ooxml
+
+    # A few MB of .xlsx can expand to gigabytes, and openpyxl reads the shared text whole, so
+    # what the file says it holds is checked first, as for a knowledge document.
+    _open_ooxml(data, what="spreadsheet").close()
+    book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    rows = width = 0
+    try:
+        sheet = book.worksheets[0] if book.worksheets else None
+        if sheet is not None:
+            # The size a sheet declares is a note its exporter wrote, sometimes only "A1";
+            # read by it, everybody below the first row would be dropped without a word.
+            sheet.reset_dimensions()
+            for row in sheet.iter_rows(
+                max_row=EXCEL_MAX_ROWS, max_col=CONTACT_SHEET_MAX_COLUMNS, values_only=True
+            ):
+                if row.count(None) == len(row):
+                    continue
+                cells = [_cell(v) for v in row]
+                while cells and not cells[-1]:
+                    cells.pop()
+                if not cells:
+                    continue
+                if rows >= CONTACT_SHEET_MAX_ROWS:
+                    raise ProblemError(
+                        kind="validation",
+                        code="contact_sheet_too_long",
+                        title="That sheet is too long",
+                        detail=f"Keep a list to {CONTACT_SHEET_MAX_ROWS:,} rows; split the rest.",
+                    )
+                width = width or len(cells)
+                writer.writerow(cells + [""] * (width - len(cells)))
+                rows += 1
+    finally:
+        book.close()
+    return ContactSheetOut(csv=out.getvalue(), rows=rows)
+
+
 @router.post(
     "/contacts/from-excel",
     response_model=ContactSheetOut,
@@ -1993,33 +2041,15 @@ async def contacts_from_excel(
     del principal
     data = await read_bounded_upload(file, CONTACT_SHEET_MAX_BYTES)
     try:
-        book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        return await asyncio.to_thread(_sheet_as_csv, data)
+    except ProblemError:
+        raise
     except Exception as exc:
+        # A damaged sheet fails while its rows are read, not when the workbook is opened.
+        log.info("contact_sheet_unreadable", extra={"error": type(exc).__name__})
         raise ProblemError(
             kind="validation",
             code="contact_sheet_unreadable",
             title="That file could not be read",
             detail="It is not an Excel workbook (.xlsx). Save it as .xlsx or CSV and try again.",
         ) from exc
-    out = io.StringIO()
-    writer = csv.writer(out)
-    rows = 0
-    try:
-        sheet = book.worksheets[0] if book.worksheets else None
-        if sheet is not None:
-            for row in sheet.iter_rows(values_only=True):
-                cells = [_cell(v) for v in row]
-                if not any(cells):
-                    continue
-                if rows >= CONTACT_SHEET_MAX_ROWS:
-                    raise ProblemError(
-                        kind="validation",
-                        code="contact_sheet_too_long",
-                        title="That sheet is too long",
-                        detail=f"Keep a list to {CONTACT_SHEET_MAX_ROWS:,} rows; split the rest.",
-                    )
-                writer.writerow(cells)
-                rows += 1
-    finally:
-        book.close()
-    return ContactSheetOut(csv=out.getvalue(), rows=rows)
