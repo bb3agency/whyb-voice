@@ -44,6 +44,7 @@ def _facts(classification: str, **overrides: object) -> _CampaignFacts:
     result is attributable to the classification and to nothing else."""
     defaults: dict[str, object] = {
         "status": "draft",
+        "launched": False,
         "classification": classification,
         "number_id": uuid4(),
         # Held where the engine places calls, for both legs, so the carrier rule is satisfied.

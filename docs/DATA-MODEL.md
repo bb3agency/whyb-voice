@@ -832,7 +832,8 @@ campaigns(id, tenant_id, agent_id, name, classification ENUM[promotional,transac
   -- backfill: a campaign predating the columns says NULL, which is the truth (nobody
   -- asked), and is BLOCKED at launch (`consent_provenance_missing`) rather than
   -- defaulted into a consent nobody gave. Answered afterwards through
-  -- `POST /v1/campaigns/{id}/consent-provenance`, drafts only. Source and date travel
+  -- `POST /v1/campaigns/{id}/consent-provenance` before it starts; once started, only
+  -- confirmed again with a newer date (D-1219). Source and date travel
   -- together or not at all — a date with no source names nothing.
   -- launch is BLOCKED (`launch_blockers`) by named rules: the agent, the account (KYC, the
   -- no-cold-calls pledge, agreements, money; D-692), consent provenance, the number's

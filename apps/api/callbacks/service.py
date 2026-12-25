@@ -48,6 +48,7 @@ CANCELLATION AND DNC REACH A BOOKED CALLBACK BY TWO SEPARATE DOORS, BOTH REAL
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -181,7 +182,9 @@ UNATTEMPTED_REASON: Final[str] = (
 #:   `GRACE` count from that moment (`grace_from`), not from the promised time that passed
 #:   during the pause.
 #: * When it is STOPPED (cancelled), its waiting call-backs are called off with
-#:   `CAMPAIGN_STOPPED_REASON`, audited.
+#:   `CAMPAIGN_STOPPED_REASON`, audited. ARCHIVING it does the same, whatever its status was
+#:   (`CAMPAIGN_ARCHIVED_REASON`, D-1218): a campaign put away calls nobody. Restoring it does
+#:   not bring them back.
 #:
 #: A pause therefore holds a promise rather than breaking it: a pause is "not now", and the
 #: caller who asked to be rung back still wants the call once the business says go.
@@ -191,13 +194,18 @@ CAMPAIGN_PAUSED_REASON: Final = (
 )
 CAMPAIGN_STOPPED_RULE: Final = "campaign_stopped"
 CAMPAIGN_STOPPED_REASON: Final = "Its campaign was stopped."
+CAMPAIGN_ARCHIVED_RULE: Final = "campaign_archived"
+CAMPAIGN_ARCHIVED_REASON: Final = "Its campaign was archived."
+#: Why a campaign's call-back was called off, both ways.
+CAMPAIGN_ENDED_RULES: Final = frozenset({CAMPAIGN_STOPPED_RULE, CAMPAIGN_ARCHIVED_RULE})
 
 #: The campaign of the call-back aliased `s` is `campaigns c` reached through `calls k`, the
 #: call it was promised on. A call-back of a call-back follows the chain, because the first
 #: call-back's own call carries the campaign (`link_callback_to_call`).
 _PAUSED_OR_STOPPED: Final = (
     "EXISTS (SELECT 1 FROM calls k JOIN campaigns c ON c.id = k.campaign_id "
-    "WHERE k.id = s.source_call_id AND c.status IN ('paused', 'cancelled'))"
+    "WHERE k.id = s.source_call_id "
+    "AND (c.status IN ('paused', 'cancelled') OR c.archived_at IS NOT NULL))"
 )
 #: Whether the call-back aliased `s` is held right now: waiting, and its campaign paused.
 #: Read live for the screen, so a pause shows the moment it lands rather than on the next
@@ -611,19 +619,25 @@ async def release_resumed(session: AsyncSession, *, now: datetime | None = None)
     return rowcount_of(result)
 
 
-async def call_off_for_stopped_campaigns(
+async def call_off_for_ended_campaigns(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID | None = None
 ) -> int:
-    """Call off the waiting call-backs of stopped campaigns, one campaign or every one in
-    the account (D-914). Returns how many, and writes one `system` audit row per campaign
-    that had any, in the caller's transaction.
+    """Call off the waiting call-backs of stopped (D-914) and archived (D-1218) campaigns, one
+    campaign or every one in the account. Returns how many, and writes one `system` audit row
+    per campaign that had any, in the caller's transaction.
 
-    The stop control calls it for its campaign, so the screen is truthful the moment the
-    campaign stops; the tick calls it for every stopped campaign, so a campaign cancelled
-    by any other path cannot leave a call-back to ring. A `dialing` row is left alone for
-    `cancel_for_phones`' reason: its phone may already be ringing.
+    Stop and Archive call it for their campaign, so the screen is truthful at once; the tick
+    calls it for every ended campaign, so one cancelled by any other path, or a call that was
+    still on when its campaign was put away and booked a call-back after, cannot leave a
+    call-back to ring. A `dialing` row is left alone for `cancel_for_phones`' reason: its phone
+    may already be ringing.
     """
-    params: dict[str, Any] = {"rule": CAMPAIGN_STOPPED_RULE, "reason": CAMPAIGN_STOPPED_REASON}
+    params: dict[str, Any] = {
+        "stopped_rule": CAMPAIGN_STOPPED_RULE,
+        "stopped": CAMPAIGN_STOPPED_REASON,
+        "archived_rule": CAMPAIGN_ARCHIVED_RULE,
+        "archived": CAMPAIGN_ARCHIVED_REASON,
+    }
     only = ""
     if campaign_id is not None:
         only, params["cid"] = "AND c.id = :cid ", campaign_id
@@ -631,29 +645,46 @@ async def call_off_for_stopped_campaigns(
         await session.execute(
             text(
                 "UPDATE scheduled_callbacks s SET status = 'cancelled', settled_at = now(), "
-                "  last_refusal_rule = :rule, last_refusal_reason = :reason, updated_at = now() "
+                "  last_refusal_rule = CASE WHEN c.status = 'cancelled' "
+                "    THEN :stopped_rule ELSE :archived_rule END, "
+                "  last_refusal_reason = CASE WHEN c.status = 'cancelled' "
+                "    THEN :stopped ELSE :archived END, updated_at = now() "
                 "FROM calls k JOIN campaigns c ON c.id = k.campaign_id "
                 "WHERE k.id = s.source_call_id AND s.status = 'scheduled' "
-                f"  AND c.status = 'cancelled' {only}"
-                "RETURNING c.id, s.id"
+                f"  AND (c.status = 'cancelled' OR c.archived_at IS NOT NULL) {only}"
+                "RETURNING c.id, s.id, s.last_refusal_rule"
             ),
             params,
         )
     ).all()
     await on_call.restate(session, [row[1] for row in rows])
-    per_campaign: dict[UUID, int] = {}
-    for cid, _callback in rows:
-        per_campaign[UUID(str(cid))] = per_campaign.get(UUID(str(cid)), 0) + 1
-    for cid, count in sorted(per_campaign.items()):
+    per_campaign = Counter((UUID(str(cid)), str(rule)) for cid, _callback, rule in rows)
+    for (cid, rule), count in sorted(per_campaign.items()):
         await write_audit(
             session,
             action="callbacks.called_off",
             tenant_id=tenant_id,
             object_type="campaign",
             object_id=str(cid),
-            summary={"reason": CAMPAIGN_STOPPED_RULE, "count": count},
+            summary={"reason": rule, "count": count},
         )
     return len(rows)
+
+
+async def waiting_of_campaign(session: AsyncSession, campaign_id: UUID) -> int:
+    """How many call-backs stopping or archiving this campaign would call off."""
+    return int(
+        (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM scheduled_callbacks s JOIN calls k "
+                    "ON k.id = s.source_call_id "
+                    "WHERE k.campaign_id = :cid AND s.status = 'scheduled'"
+                ),
+                {"cid": campaign_id},
+            )
+        ).scalar_one()
+    )
 
 
 async def settle_dialled(
@@ -964,7 +995,7 @@ async def hold_if_campaign_paused(session: AsyncSession, callback_id: UUID) -> b
     pause landing behind the claim would still ring the rest. Read per call-back at the
     moment of dialling, as `campaign_dispatch` re-reads its campaign per contact. Deferred
     under the hold's own rule, so the next tick's `hold_for_paused_campaigns`,
-    `release_resumed` and `call_off_for_stopped_campaigns` treat it like any waiting row.
+    `release_resumed` and `call_off_for_ended_campaigns` treat it like any waiting row.
     """
     result = await session.execute(
         text(
@@ -1325,6 +1356,9 @@ async def get_callback(session: AsyncSession, callback_id: UUID) -> dict[str, An
 __all__ = [
     "AFTER_CALL_DEFAULT_PREFIX",
     "AFTER_CALL_PREFIX",
+    "CAMPAIGN_ARCHIVED_REASON",
+    "CAMPAIGN_ARCHIVED_RULE",
+    "CAMPAIGN_ENDED_RULES",
     "CAMPAIGN_PAUSED_REASON",
     "CAMPAIGN_PAUSED_RULE",
     "CAMPAIGN_STOPPED_REASON",
@@ -1346,7 +1380,7 @@ __all__ = [
     "WhyWeRing",
     "book",
     "booked_by",
-    "call_off_for_stopped_campaigns",
+    "call_off_for_ended_campaigns",
     "cancel_for_phones",
     "cancel_for_phones_fleet_wide",
     "cancel_one",

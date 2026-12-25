@@ -8,10 +8,11 @@ and Pip's `campaign_delete` all come here, so the rules are the same whoever ask
   campaign is PAUSED first through the same CAS the Pause button uses (never stopped
   mid-dial: a call already ringing finishes, and nobody new is claimed), and a scheduled
   one goes back to draft through the same unschedule the Stop-schedule button uses, so
-  nothing it was waiting to start can start.
+  nothing it was waiting to start can start. The call-backs it promised are called off, as
+  Stop does (D-1218); the owner is told how many before they confirm.
 - **Restore** clears the archive and leaves the status as archive left it (paused, draft,
   completed or cancelled). Nothing restores to running: the owner resumes it, through the
-  resume path and its checks.
+  resume path and its checks. The call-backs archiving called off stay called off.
 - **Delete** removes only a draft that never dialled and that no evidence row names
   (`controls.delete_draft`), and, while `campaign_delete_started` is on, an archived campaign
   that has finished. Anything else is refused with `campaign_has_history`, whose
@@ -29,6 +30,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.callbacks.service import call_off_for_ended_campaigns
 from apps.api.campaigns import controls
 from apps.api.campaigns.engine_agent import end_campaign_agent
 from apps.api.campaigns.scheduling import unschedule_campaign
@@ -54,6 +56,8 @@ class ArchiveResult:
     #: On a restore: who had archived it and from which realm, for the audit row ("our
     #: team restored what the client put away" reads differently from the reverse).
     undid: tuple[UUID | None, str | None] = (None, None)
+    #: On an archive: how many waiting call-backs it called off.
+    call_backs_called_off: int = 0
 
 
 async def _locked(session: AsyncSession, campaign_id: UUID) -> tuple[str, str, bool, UUID]:
@@ -122,8 +126,17 @@ async def archive_campaign(
         ),
         {"cid": campaign_id, "by": by, "realm": realm, "reason": reason},
     )
+    called_off = await call_off_for_ended_campaigns(
+        session, tenant_id=tenant_id, campaign_id=campaign_id
+    )
     await end_campaign_agent(session, campaign_id=campaign_id)
-    return ArchiveResult(changed=True, name=name, status_before=status, status_after=after)
+    return ArchiveResult(
+        changed=True,
+        name=name,
+        status_before=status,
+        status_after=after,
+        call_backs_called_off=called_off,
+    )
 
 
 async def restore_campaign(session: AsyncSession, *, campaign_id: UUID) -> ArchiveResult:

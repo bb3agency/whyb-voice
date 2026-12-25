@@ -15,7 +15,7 @@ import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Final
+from typing import Final, get_args
 from uuid import UUID
 
 import pytest
@@ -29,7 +29,7 @@ from apps.api.crm.attention import (
     rights_request_title,
 )
 from apps.api.integrations.service import EVENT_TYPES, EVENT_WORDS
-from apps.api.notifications import campaign_finished
+from apps.api.notifications import campaign_finished, campaign_not_started
 from apps.api.notifications.daily_summary import (
     DailySummary,
     HotLead,
@@ -246,6 +246,14 @@ def test_campaign_finished_title() -> None:
         campaign_finished.title("Diwali offer", (40, 6, 2), CallerWords(), goal=3),
         campaign_finished.title("", (1, 0, 0), CallerWords(sells=True)),
     )
+
+
+def test_campaign_not_started_words() -> None:
+    for stage in get_args(campaign_not_started.Stage):
+        assert_clean(
+            campaign_not_started.subject(stage),
+            campaign_not_started.title("Diwali offer", "26 Dec at 10:00 am", stage),
+        )
 
 
 def test_weekly_summary_paragraph() -> None:

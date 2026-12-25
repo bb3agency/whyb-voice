@@ -130,7 +130,11 @@ async def test_a_client_archives_a_running_campaign_which_pauses_and_leaves_the_
         resumed = await http.post(f"/v1/campaigns/{campaign_id}/resume", headers=headers)
 
     assert archived.status_code == 200, archived.text
-    assert archived.json() == {"changed": True, "status": "paused"}
+    assert archived.json() == {
+        "changed": True,
+        "status": "paused",
+        "call_backs_called_off": 0,
+    }
     assert again.json()["changed"] is False, "a second press is the same request"
     assert [i["id"] for i in listed.json()["items"]] == []
     assert listed.json()["archived_total"] == 1
@@ -148,7 +152,11 @@ async def test_restore_brings_it_back_paused_never_running() -> None:
     async with _client() as http:
         await http.post(f"/v1/campaigns/{campaign_id}/archive", headers=headers)
         restored = await http.post(f"/v1/campaigns/{campaign_id}/restore", headers=headers)
-    assert restored.json() == {"changed": True, "status": "paused"}
+    assert restored.json() == {
+        "changed": True,
+        "status": "paused",
+        "call_backs_called_off": 0,
+    }
     row = await _row(tenant_id, campaign_id)
     assert row[0] == "paused" and row[1] is None and row[2] is None
     assert "campaign.restored" in await _audits(tenant_id)
@@ -301,7 +309,12 @@ async def test_an_operator_archive_needs_a_reason_and_confirmation_and_queues_a_
     assert unconfirmed.status_code in (403, 428), unconfirmed.text
     assert no_reason.status_code == 422
     assert done.status_code == 200, done.text
-    assert done.json() == {"changed": True, "status": "paused", "client_notified": True}
+    assert done.json() == {
+        "changed": True,
+        "status": "paused",
+        "client_notified": True,
+        "call_backs_called_off": 0,
+    }
     row = await _row(tenant_id, campaign_id)
     assert (row[2], row[3]) == ("admin", "Several people asked not to be called")
     queued = await _outbox(tenant_id)

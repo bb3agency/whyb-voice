@@ -39,7 +39,7 @@ from apps.api.actions.jobs import follow_agent
 from apps.api.agents import caller_help
 from apps.api.agents.lifecycle import assert_assignable
 from apps.api.agents.opening_notices import queue_holder_opening_notices
-from apps.api.callbacks.service import call_off_for_stopped_campaigns
+from apps.api.callbacks.service import call_off_for_ended_campaigns
 from apps.api.campaigns import agent_move, improve, workspace
 from apps.api.campaigns.business_window import validated_days
 from apps.api.campaigns.engine_agent import end_campaign_agent
@@ -666,7 +666,7 @@ async def stop_campaign(session: AsyncSession, *, campaign_id: UUID) -> bool:
                 text("SELECT tenant_id FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
             )
         ).scalar_one()
-        await call_off_for_stopped_campaigns(
+        await call_off_for_ended_campaigns(
             session, tenant_id=UUID(str(tenant_id)), campaign_id=campaign_id
         )
         await end_campaign_agent(session, campaign_id=campaign_id)

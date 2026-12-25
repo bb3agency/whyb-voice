@@ -29,11 +29,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.config import CAMPAIGN_CONCURRENCY_CEILING, CAMPAIGN_RETRY_ATTEMPTS_CEILING
 
 from apps.api.billing.plans import IST
+from apps.api.callbacks.service import waiting_of_campaign
 from apps.api.campaigns import archive as campaign_archive
 from apps.api.campaigns import brief, scheduling
 from apps.api.campaigns import controls as campaign_controls
 from apps.api.campaigns import engine_agent as campaign_engine_agent
 from apps.api.campaigns import service as campaigns_service
+from apps.api.campaigns.consent_again import consent_step, record_consent
 from apps.api.campaigns.routes import (
     MAX_CONTACT_CUSTOM_FIELDS,
     MAX_CONTACT_CUSTOM_KEY_LEN,
@@ -731,16 +733,26 @@ async def _plan_archive(session: AsyncSession, actor: ToolActor, args: Mapping[s
         "running": " It is paused first; a call already ringing finishes.",
         "scheduled": " Its schedule is cancelled first, so it does not start.",
     }.get(status, "")
+    waiting = await waiting_of_campaign(session, parsed.campaign_id)
+    off, back = "", ""
+    if waiting:
+        one = waiting == 1
+        off = (
+            " The call-back it promised is called off."
+            if one
+            else f" The {waiting:,} call-backs it promised are called off."
+        )
+        back = f" The call-back{' does' if one else 's do'} not come back."
     return Plan(
         object_id=str(parsed.campaign_id),
         title="Archive this campaign",
         summary=(
-            f"Put “{name}” away under Archived.{first} Its calls, leads and charges are kept."
+            f"Put “{name}” away under Archived.{first}{off} Its calls, leads and charges are kept."
         ),
         current=status,
         proposed="archived",
         cost=None,
-        reversal="Restore it from Archived on the Campaigns screen.",
+        reversal=f"Restore it from Archived on the Campaigns screen.{back}",
         args={"campaign_id": str(parsed.campaign_id)},
     )
 
@@ -799,7 +811,8 @@ async def _plan_restore(session: AsyncSession, actor: ToolActor, args: Mapping[s
         title="Restore this campaign",
         summary=(
             f"Bring “{name}” back to the Campaigns list as {status}. It does not start "
-            "calling; resume or launch it when you are ready."
+            "calling; resume or launch it when you are ready. Call-backs called off when it "
+            "was archived do not come back."
         ),
         current="archived",
         proposed=status,
@@ -1156,11 +1169,17 @@ async def _plan_consent(session: AsyncSession, actor: ToolActor, args: Mapping[s
     del actor
     parsed = parse_args(_ConsentArgs, args)
     name, status = await _campaign(session, parsed.campaign_id)
-    started = await session.scalar(
-        text("SELECT launched_at IS NOT NULL FROM campaigns WHERE id = :cid"),
-        {"cid": parsed.campaign_id},
-    )
-    if not campaigns_service.consent_recordable(status, launched=bool(started)):
+    launched, archived, source, held_at = (
+        await session.execute(
+            text(
+                "SELECT launched_at IS NOT NULL, archived_at IS NOT NULL, consent_source, "
+                "consent_collected_at FROM campaigns WHERE id = :cid"
+            ),
+            {"cid": parsed.campaign_id},
+        )
+    ).one()
+    step = consent_step(status, launched=launched, archived=archived, source=source)
+    if step is None:
         raise WriteRefusedError(
             f"“{name}” is {status}; where a list's permission came from is said before it starts",
             plain="Where a list came from can be recorded only before the campaign starts.",
@@ -1168,6 +1187,36 @@ async def _plan_consent(session: AsyncSession, actor: ToolActor, args: Mapping[s
     if _collected_at(parsed.collected_on) > datetime.now(UTC):
         raise WriteRefusedError("the date the permission was collected cannot be in the future")
     when = f"{parsed.collected_on.day} {parsed.collected_on:%B %Y}"
+    if step == "confirm_again":
+        held = held_at.astimezone(IST)
+        on = f"{held.day} {held:%B %Y}"
+        if _collected_at(parsed.collected_on) <= held_at:
+            raise WriteRefusedError(
+                f"“{name}” has started; only a date newer than {on} can be recorded",
+                plain=(
+                    "This campaign has started, so its permission can only be confirmed with a "
+                    f"newer date than the one on record, {on}."
+                ),
+            )
+        return Plan(
+            object_id=str(parsed.campaign_id),
+            title=f"Confirm the permission of “{name}”'s list again",
+            summary=(
+                f"Record for “{name}” that the people on its list were asked again: "
+                f"{_CONSENT_WORDS[parsed.source]}, and they gave this permission on {when}. "
+                "Say it only if it is true. If old permission was all that held it, a running "
+                "campaign goes on calling by itself."
+            ),
+            current=f"{_CONSENT_WORDS.get(source, source)}, collected {on}",
+            proposed=f"{_CONSENT_WORDS[parsed.source]}, collected {when}",
+            cost=None,
+            reversal="The older record is kept in your audit trail. It cannot be put back.",
+            args={
+                "campaign_id": str(parsed.campaign_id),
+                "source": parsed.source,
+                "collected_on": parsed.collected_on.isoformat(),
+            },
+        )
     return Plan(
         object_id=str(parsed.campaign_id),
         title=f"Record where “{name}”'s list came from",
@@ -1191,10 +1240,10 @@ async def _plan_consent(session: AsyncSession, actor: ToolActor, args: Mapping[s
 async def _execute_consent(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`campaigns.service.declare_consent_provenance` — `POST
+    """`campaigns.consent_again.record_consent` — `POST
     /v1/campaigns/{id}/consent-provenance`'s call; this action's audit row is the route's."""
     parsed = parse_args(_ConsentArgs, args)
-    await campaigns_service.declare_consent_provenance(
+    replaced = await record_consent(
         session,
         tenant_id=actor.tenant_id,
         campaign_id=parsed.campaign_id,
@@ -1203,8 +1252,16 @@ async def _execute_consent(
     )
     return Executed(
         applied=True,
-        detail="Recorded. The campaign's launch check reads it now.",
-        audit_summary={"from": "pip", "source": parsed.source},
+        detail=(
+            "Recorded. The campaign's launch check reads it now."
+            if replaced is None
+            else "Confirmed. If the campaign is paused, press Resume to go on calling."
+        ),
+        audit_summary={
+            "from": "pip",
+            "source": parsed.source,
+            "confirmed_again": replaced is not None,
+        },
     )
 
 
@@ -1218,8 +1275,9 @@ CAMPAIGN_CONSENT_SET: Final = ActionTool(
     where="on the campaign's own screen",
     schema=action_schema(
         "campaign_consent_set",
-        "Propose recording where a draft campaign's list got permission to be called, and "
-        "the date, as the person says it (ask; never guess). Needed before launch." + PROPOSES_ONLY,
+        "Propose recording where a campaign's list got permission to be called, and the "
+        "date, as the person says it (ask; never guess). Once started: a newer date only."
+        + PROPOSES_ONLY,
         {
             "campaign_id": _ID,
             "source": {"type": "string", "enum": list(_CONSENT_WORDS)},

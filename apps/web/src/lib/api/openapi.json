@@ -902,6 +902,11 @@
       "AdminArchiveOut": {
         "additionalProperties": false,
         "properties": {
+          "call_backs_called_off": {
+            "default": 0,
+            "title": "Call Backs Called Off",
+            "type": "integer"
+          },
           "changed": {
             "title": "Changed",
             "type": "boolean"
@@ -6416,7 +6421,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 65,
+            "maxItems": 70,
             "title": "Off",
             "type": "array"
           },
@@ -7772,6 +7777,11 @@
       "ArchiveCampaignOut": {
         "additionalProperties": false,
         "properties": {
+          "call_backs_called_off": {
+            "default": 0,
+            "title": "Call Backs Called Off",
+            "type": "integer"
+          },
           "changed": {
             "title": "Changed",
             "type": "boolean"
@@ -58757,6 +58767,11 @@
               }
             ]
           },
+          "call_backs_waiting": {
+            "default": 0,
+            "title": "Call Backs Waiting",
+            "type": "integer"
+          },
           "calling_days": {
             "anyOf": [
               {
@@ -58836,6 +58851,21 @@
               }
             ],
             "title": "Consent Source"
+          },
+          "consent_step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "record",
+                  "confirm_again"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Step"
           },
           "contacts": {
             "additionalProperties": {
@@ -98197,7 +98227,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/campaigns/{campaign_id}/archive": {
       "post": {
-        "description": "Archives the campaign through the same rules as the client's own button (a running campaign is paused first; its calls, leads and charges are kept) and tells the client in the app, by email and, where the owner opted in, on WhatsApp. Needs `X-Confirm-Action: archive_campaign:<campaign_id>` and a recent second factor.",
+        "description": "Archives the campaign through the same rules as the client's own button (a running campaign is paused first; the call-backs it promised are called off; its calls, leads and charges are kept) and tells the client in the app, by email and, where the owner opted in, on WhatsApp. Needs `X-Confirm-Action: archive_campaign:<campaign_id>` and a recent second factor.",
         "operationId": "admin_archive_v1_admin_tenants__tenant_id__campaigns__campaign_id__archive_post",
         "parameters": [
           {
@@ -112878,7 +112908,7 @@
     },
     "/v1/campaigns/{campaign_id}/archive": {
       "post": {
-        "description": "Archives any campaign. A running one is paused first (a call already ringing finishes) and a scheduled one goes back to draft, so nothing it was going to do happens. Its calls, leads and charges are kept, and Restore brings it back. Idempotent: archiving an archived campaign changes nothing.",
+        "description": "Archives any campaign. A running one is paused first (a call already ringing finishes) and a scheduled one goes back to draft, so nothing it was going to do happens. The call-backs it promised are called off (`call_backs_waiting` on the campaign says how many before you ask; the answer says how many were). Its calls, leads and charges are kept, and Restore brings it back, without those call-backs. Idempotent: archiving an archived campaign changes nothing.",
         "operationId": "archive_v1_campaigns__campaign_id__archive_post",
         "parameters": [
           {
@@ -113110,7 +113140,7 @@
     },
     "/v1/campaigns/{campaign_id}/consent-provenance": {
       "post": {
-        "description": "The answer path for a draft created before the provenance columns existed.\n\nAudited: a client's assertion about where five thousand phone numbers came from is\nexactly the kind of statement that has to be attributable later \u2014 it is the record\n\u00a73's \"refused, in writing\" refers to. `leads:dispatch`, not a read permission,\nbecause declaring provenance is what unlocks dialling.\n\n**204, and the alternative considered was a body naming the resulting blocker.** The\ninteresting half of this answer is that `purchased_list` is recorded and then refused\n(`consent_source_refused`), and a client deserves to see that \u2014 but `GET\n/launch-check` is the one authority on what blocks a launch, and the screen re-reads\nit the moment this returns. A second copy of that verdict here would be a second\nthing to keep in step with the gate, which is how the list and the check come to\ndisagree. `{\"status\": \"recorded\"}` was the third option and the worst of them: a\nconstant the caller already knows, shaped like a model, invisible to the generated\nclient and to the redaction guardrail alike.",
+        "description": "Before the campaign starts: any source and date. Once it has started, the consent on record may be confirmed again with a newer date (`consent_not_newer` otherwise); a bought list is refused (`consent_source_refused`) and so is a first record (`campaign_not_draft`). `consent_step` on the campaign says which applies. A running campaign held only by old consent goes on by itself; a paused one waits for Resume.",
         "operationId": "declare_consent_provenance_v1_campaigns__campaign_id__consent_provenance_post",
         "parameters": [
           {
@@ -113145,7 +113175,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Where this list's consent came from (SEC-COMP \u00a73) \u2014 before the campaign starts",
+        "summary": "Where this list's consent came from (SEC-COMP \u00a73), or confirmed again once started",
         "tags": [
           "campaigns"
         ],

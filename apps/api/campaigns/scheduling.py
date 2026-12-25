@@ -829,6 +829,16 @@ class RefusedStart:
     detail: str
 
 
+def _refused_todo(rules: list[str] | None, *, until: datetime) -> str:
+    """What the owner does about a start still being tried, and how long we try."""
+    by = _ist_words(until)
+    if rules == [START_NOT_READY_RULE]:
+        return f"We could not get it ready to call. We keep trying until {by}."
+    if rules and set(rules) <= _NOBODY_RULES:
+        return f"There is nobody left to call on it. Add people before {by} and it starts."
+    return f"Open it and fix what Checks lists. It then starts by itself, until {by}."
+
+
 async def refused_starts(session: AsyncSession, *, limit: int) -> tuple[list[RefusedStart], int]:
     """The campaigns whose start was refused at its time and is still tried, newest refusal
     first, and how many there are. The owner is told when it is refused (D-1010); a start given
@@ -852,15 +862,8 @@ async def refused_starts(session: AsyncSession, *, limit: int) -> tuple[list[Ref
         except (KeyError, TypeError, ValueError):
             continue
         window = GRACE if stored.get("kind") == ONE_TIME else RECURRENCE_CATCHUP
-        until = _ist_words(due_at + window)
         due = f"It was due on {_ist_words(due_at)}."
-        rules = stored["last_blocked"].get("rules")
-        if rules == [START_NOT_READY_RULE]:
-            todo = f"We could not get it ready to call. We keep trying until {until}."
-        elif rules and set(rules) <= _NOBODY_RULES:
-            todo = f"There is nobody left to call on it. Add people before {until} and it starts."
-        else:
-            todo = f"Open it and fix what Checks lists. It then starts by itself, until {until}."
+        todo = _refused_todo(stored["last_blocked"].get("rules"), until=due_at + window)
         found.append(
             RefusedStart(
                 campaign_id=UUID(str(campaign_id)),
@@ -875,8 +878,8 @@ async def refused_starts(session: AsyncSession, *, limit: int) -> tuple[list[Ref
 async def _tell_owner(
     session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID, due_at: datetime, detail: str
 ) -> None:
-    """The bell item for a start, or a repeat's run, that did not happen. In the transaction
-    that gives it up, and once per occurrence."""
+    """The bell item and the email for a start, or a repeat's run, that did not happen. In the
+    transaction that gives it up, and once per occurrence."""
     # Imported here: `notifications.preferences` is reached from the alert workers.
     from apps.api.notifications.preferences import post_bell
 
@@ -894,6 +897,53 @@ async def _tell_owner(
         title=f"{label} did not start on {_ist_words(due_at)}",
         detail=detail,
         href=f"/campaigns/{campaign_id}",
+    )
+    await _mail_owner(
+        session,
+        tenant_id=tenant_id,
+        campaign_id=campaign_id,
+        due_at=due_at,
+        stage="given_up",
+        todo=detail,
+    )
+
+
+async def _mail_owner(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    campaign_id: UUID,
+    due_at: datetime,
+    stage: Literal["refused", "given_up"],
+    todo: str,
+) -> None:
+    from apps.api.notifications import campaign_not_started
+
+    await campaign_not_started.queue(
+        session,
+        tenant_id=tenant_id,
+        campaign_id=campaign_id,
+        due_at=due_at,
+        stage=stage,
+        todo=todo,
+    )
+
+
+async def _mail_refused(
+    session: AsyncSession, *, tenant_id: UUID, due: DueSchedule, rules: list[str]
+) -> None:
+    """The email for a start refused at its time (D-1217), once per planned start. A repeat
+    with nobody new to call is an ordinary day of a repeat and sends none."""
+    if due.recurrence is not None and set(rules) <= _NOBODY_RULES:
+        return
+    window = GRACE if due.recurrence is None else RECURRENCE_CATCHUP
+    await _mail_owner(
+        session,
+        tenant_id=tenant_id,
+        campaign_id=due.campaign_id,
+        due_at=due.start_at,
+        stage="refused",
+        todo=_refused_todo(rules, until=due.start_at + window),
     )
 
 
@@ -1076,6 +1126,11 @@ async def claim_slot_at_start(*, tenant_id: UUID, due: DueSchedule, now: datetim
         code = exc.code if isinstance(exc, ProblemError) else type(exc).__name__
         async with tenant_session(tenant_id) as session:
             await _record_put_live_refusal(session, due=due, rule=START_NOT_READY_RULE, now=now)
+            # Ours to fix and often gone by the next try, so the first refusal is not mailed.
+            if now >= due.start_at + PUT_LIVE_RETRY:
+                await _mail_refused(
+                    session, tenant_id=tenant_id, due=due, rules=[START_NOT_READY_RULE]
+                )
         # Code and ids only (hard rule 6).
         log.warning(
             "campaign_start_engine_agent_refused",
@@ -1200,7 +1255,7 @@ async def fire_schedule(
         rules = [str(field.get("rule", "")) for field in exc.fields or []]
         for rule in rules:
             record_compliance_block(rule=rule)
-        await _record_block(session, campaign_id=due.campaign_id, rules=rules, now=now)
+        await _record_block(session, tenant_id=tenant_id, due=due, rules=rules, now=now)
         # Rules and ids only — never a client's wording, never a number (hard rule 6).
         log.warning(
             "campaign_schedule_blocked",
@@ -1253,9 +1308,9 @@ async def _still_scheduled(session: AsyncSession, campaign_id: UUID) -> bool:
 
 
 async def _record_block(
-    session: AsyncSession, *, campaign_id: UUID, rules: list[str], now: datetime
+    session: AsyncSession, *, tenant_id: UUID, due: DueSchedule, rules: list[str], now: datetime
 ) -> None:
-    """Write why the start did not happen onto the schedule itself.
+    """Write why the start did not happen onto the schedule itself, and mail the owner.
 
     On the schedule rather than in a new column: "what is this schedule doing" is the
     one question the JSONB is already the home of, and a table for four ticks' worth of
@@ -1266,17 +1321,20 @@ async def _record_block(
     one row version rather than 2,880. `IS DISTINCT FROM` rather than `<>` because the
     first block has no previous value to compare against.
     """
-    await session.execute(
+    recorded = await session.execute(
         text(
             "UPDATE campaigns SET schedule = jsonb_set(schedule, '{last_blocked}', "
             "  jsonb_build_object('at', to_jsonb(CAST(:at AS text)), "
             "                     'rules', CAST(:rules AS jsonb))), "
             "  updated_at = now() "
             "WHERE id = :cid AND status = 'scheduled' "
-            "AND schedule->'last_blocked'->'rules' IS DISTINCT FROM CAST(:rules AS jsonb)"
+            "AND schedule->'last_blocked'->'rules' IS DISTINCT FROM CAST(:rules AS jsonb) "
+            "RETURNING id"
         ),
-        {"cid": campaign_id, "rules": json.dumps(rules), "at": now.isoformat()},
+        {"cid": due.campaign_id, "rules": json.dumps(rules), "at": now.isoformat()},
     )
+    if recorded.first() is not None:
+        await _mail_refused(session, tenant_id=tenant_id, due=due, rules=rules)
 
 
 async def _expire(session: AsyncSession, *, tenant_id: UUID, due: DueSchedule) -> str:
@@ -1445,7 +1503,7 @@ async def _fire_recurrence(
         rules = [str(field.get("rule", "")) for field in exc.fields or []]
         for rule in rules:
             record_compliance_block(rule=rule)
-        await _record_block(session, campaign_id=due.campaign_id, rules=rules, now=now)
+        await _record_block(session, tenant_id=tenant_id, due=due, rules=rules, now=now)
         # Rules and ids only — never a client's wording, never a number (hard rule 6).
         log.warning(
             "campaign_recurrence_blocked",

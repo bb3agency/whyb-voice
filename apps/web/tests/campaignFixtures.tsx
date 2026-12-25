@@ -68,6 +68,7 @@ export function progressFixture(over: Partial<CampaignProgress> = {}): CampaignP
     left_out: 0,
     holiday_today: false,
     holidays_ahead: [],
+    call_backs_waiting: 0,
     ...over,
   };
 }

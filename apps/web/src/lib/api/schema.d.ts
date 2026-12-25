@@ -2967,7 +2967,7 @@ export interface paths {
         put?: never;
         /**
          * Archive a client's campaign with a reason; the client is told
-         * @description Archives the campaign through the same rules as the client's own button (a running campaign is paused first; its calls, leads and charges are kept) and tells the client in the app, by email and, where the owner opted in, on WhatsApp. Needs `X-Confirm-Action: archive_campaign:<campaign_id>` and a recent second factor.
+         * @description Archives the campaign through the same rules as the client's own button (a running campaign is paused first; the call-backs it promised are called off; its calls, leads and charges are kept) and tells the client in the app, by email and, where the owner opted in, on WhatsApp. Needs `X-Confirm-Action: archive_campaign:<campaign_id>` and a recent second factor.
          */
         post: operations["admin_archive_v1_admin_tenants__tenant_id__campaigns__campaign_id__archive_post"];
         delete?: never;
@@ -8171,7 +8171,7 @@ export interface paths {
         put?: never;
         /**
          * Put a campaign away: hidden from the list, never dialled, everything kept
-         * @description Archives any campaign. A running one is paused first (a call already ringing finishes) and a scheduled one goes back to draft, so nothing it was going to do happens. Its calls, leads and charges are kept, and Restore brings it back. Idempotent: archiving an archived campaign changes nothing.
+         * @description Archives any campaign. A running one is paused first (a call already ringing finishes) and a scheduled one goes back to draft, so nothing it was going to do happens. The call-backs it promised are called off (`call_backs_waiting` on the campaign says how many before you ask; the answer says how many were). Its calls, leads and charges are kept, and Restore brings it back, without those call-backs. Idempotent: archiving an archived campaign changes nothing.
          */
         post: operations["archive_v1_campaigns__campaign_id__archive_post"];
         delete?: never;
@@ -8262,23 +8262,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Where this list's consent came from (SEC-COMP §3) — before the campaign starts
-         * @description The answer path for a draft created before the provenance columns existed.
-         *
-         *     Audited: a client's assertion about where five thousand phone numbers came from is
-         *     exactly the kind of statement that has to be attributable later — it is the record
-         *     §3's "refused, in writing" refers to. `leads:dispatch`, not a read permission,
-         *     because declaring provenance is what unlocks dialling.
-         *
-         *     **204, and the alternative considered was a body naming the resulting blocker.** The
-         *     interesting half of this answer is that `purchased_list` is recorded and then refused
-         *     (`consent_source_refused`), and a client deserves to see that — but `GET
-         *     /launch-check` is the one authority on what blocks a launch, and the screen re-reads
-         *     it the moment this returns. A second copy of that verdict here would be a second
-         *     thing to keep in step with the gate, which is how the list and the check come to
-         *     disagree. `{"status": "recorded"}` was the third option and the worst of them: a
-         *     constant the caller already knows, shaped like a model, invisible to the generated
-         *     client and to the redaction guardrail alike.
+         * Where this list's consent came from (SEC-COMP §3), or confirmed again once started
+         * @description Before the campaign starts: any source and date. Once it has started, the consent on record may be confirmed again with a newer date (`consent_not_newer` otherwise); a bought list is refused (`consent_source_refused`) and so is a first record (`campaign_not_draft`). `consent_step` on the campaign says which applies. A running campaign held only by old consent goes on by itself; a paused one waits for Resume.
          */
         post: operations["declare_consent_provenance_v1_campaigns__campaign_id__consent_provenance_post"];
         delete?: never;
@@ -19271,6 +19256,11 @@ export interface components {
         };
         /** AdminArchiveOut */
         AdminArchiveOut: {
+            /**
+             * Call Backs Called Off
+             * @default 0
+             */
+            call_backs_called_off: number;
             /** Changed */
             changed: boolean;
             /** Client Notified */
@@ -21459,6 +21449,11 @@ export interface components {
         };
         /** ArchiveCampaignOut */
         ArchiveCampaignOut: {
+            /**
+             * Call Backs Called Off
+             * @default 0
+             */
+            call_backs_called_off: number;
             /** Changed */
             changed: boolean;
             /** Status */
@@ -39187,6 +39182,11 @@ export interface components {
             /** Archived By Realm */
             archived_by_realm?: ("client" | "admin") | null;
             business_hours?: components["schemas"]["BusinessHoursOut"] | null;
+            /**
+             * Call Backs Waiting
+             * @default 0
+             */
+            call_backs_waiting: number;
             /** Calling Days */
             calling_days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[] | null;
             calling_hours?: components["schemas"]["CallingHoursIn"] | null;
@@ -39202,6 +39202,8 @@ export interface components {
             consent_collected_at: string | null;
             /** Consent Source */
             consent_source: string | null;
+            /** Consent Step */
+            consent_step?: ("record" | "confirm_again") | null;
             /** Contacts */
             contacts: {
                 [key: string]: number;

@@ -372,7 +372,11 @@ cite the same string:
   bullet promises can only be written if the client can say the word, and an enum stocked
   only with acceptable answers does not stop purchased lists — it hides them behind
   whichever member sounds nearest. Declared through
-  `POST /v1/campaigns/{campaign_id}/consent-provenance` (drafts only, audited).
+  `POST /v1/campaigns/{campaign_id}/consent-provenance` (audited) before the campaign starts.
+  Once it has started, the record may be confirmed again with a newer date only (D-1219,
+  `campaigns/consent_again.py`): a first record, an older date and a bought list are refused,
+  and the record replaced is kept in the audit chain as `campaign.consent_superseded`, its
+  `object_id` naming the old source and date.
 - **Subscriber KYC verified** — `kyc_missing` (nothing filed) or `kyc_not_verified`
   (filed, not cleared; the string names the state, because `submitted` means we owe them
   a review and `rejected` means they owe us a document), plus `kyc_digilocker_required`

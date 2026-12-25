@@ -363,6 +363,7 @@ from apps.workers.new_numbers import (
 )
 from apps.workers.notifications import (
     notify_campaign_finished,
+    notify_campaign_not_started,
     notify_hot_lead,
     release_held_alerts,
     send_alert_sample,
@@ -739,6 +740,8 @@ FUNCTIONS: list[Any] = [
         # D-1048. A finished campaign's bell item and email, queued with its `completed`
         # write; and the alert settings' "Send me a sample".
         notify_campaign_finished,
+        # D-1217. A planned start refused at its time, or given up.
+        notify_campaign_not_started,
         send_alert_sample,
         # D-1054. One phone alert (or the several quiet hours held, or a test) to each device
         # that should hear it; queued by the sweep below, the release sweep and the test button.

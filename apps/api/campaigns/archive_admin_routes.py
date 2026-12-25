@@ -69,6 +69,8 @@ class AdminArchiveOut(BaseModel):
     status: str
     #: Whether the client was told (a notice is queued only when something changed).
     client_notified: bool
+    #: How many promised call-backs an archive called off (D-1218).
+    call_backs_called_off: int = 0
 
 
 async def _slug(session: AsyncSession, tenant_id: UUID) -> str:
@@ -87,7 +89,8 @@ async def _slug(session: AsyncSession, tenant_id: UUID) -> str:
     summary="Archive a client's campaign with a reason; the client is told",
     description=(
         "Archives the campaign through the same rules as the client's own button (a running "
-        "campaign is paused first; its calls, leads and charges are kept) and tells the "
+        "campaign is paused first; the call-backs it promised are called off; its calls, leads "
+        "and charges are kept) and tells the "
         "client in the app, by email and, where the owner opted in, on WhatsApp. Needs "
         "`X-Confirm-Action: archive_campaign:<campaign_id>` and a recent second factor."
     ),
@@ -119,6 +122,7 @@ async def admin_archive(
                 campaign=result.name,
                 reason=reason,
                 slug=await _slug(scoped, tenant_id),
+                call_backs=result.call_backs_called_off,
             )
             await write_audit(
                 scoped,
@@ -136,7 +140,10 @@ async def admin_archive(
                 },
             )
     return AdminArchiveOut(
-        changed=result.changed, status=result.status_after, client_notified=result.changed
+        changed=result.changed,
+        status=result.status_after,
+        client_notified=result.changed,
+        call_backs_called_off=result.call_backs_called_off,
     )
 
 

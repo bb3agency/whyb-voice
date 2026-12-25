@@ -326,7 +326,7 @@ class _CampaignFacts:
     the same question two different ways."""
 
     status: str
-    #: It has started at least once, so where its list came from can no longer be recorded.
+    #: It has started at least once, so its list's consent can only be confirmed again.
     launched: bool
     classification: str
     number_id: UUID | None
@@ -417,7 +417,7 @@ def _consent_blockers(facts: _CampaignFacts) -> list[LaunchBlocker]:
     inactive under D-692.
     """
     blockers: list[LaunchBlocker] = []
-    # What `declare_consent_provenance` accepts: past it, the way on is a copy.
+    # Past it, a missing record needs a copy and an old one is confirmed again (`consent_again`).
     recordable = consent_recordable(facts.status, launched=facts.launched)
 
     # SEC-COMP §3, fourth bullet: consent provenance for the list. NULL is "nobody has
@@ -468,8 +468,8 @@ def _consent_age_blocker(
     present source means a present date. A row that predates the columns has neither and
     is already refused by `consent_provenance_missing`, which is the accurate reason.
 
-    `recordable` false is a campaign that has started: its date cannot be changed any more
-    (`declare_consent_provenance`), so the sentence names the way that works, a copy.
+    `recordable` false is a campaign that has started: it can only be confirmed again with a
+    newer date (`consent_again.record_consent`, D-1219), and that is what the sentence says.
     """
     max_age = get_settings().campaign_consent_max_age_days
     if max_age <= 0 or collected_at is None:
@@ -486,8 +486,8 @@ def _consent_age_blocker(
         + (
             "Re-confirm the contacts' consent and record the new date before launching."
             if recordable
-            else "Re-confirm the contacts' consent, make a copy of this campaign, add them to "
-            "it and record the new date there."
+            else "Ask the contacts for their consent again, then confirm it on this campaign "
+            "with the new date."
         ),
     )
 

@@ -146,10 +146,10 @@ async def dispatch_due_callbacks(tenant_id: UUID, slots: int) -> dict[str, int]:
     dialled = blocked = 0
     async with tenant_session(tenant_id) as session:
         settled = await callbacks.settle_dialled(session, askable=askable_handles())
-        # A campaign's call-backs follow it (D-914): called off when it stopped, held while
-        # it is paused, back in line once it resumed. Before `expire_stale`, so a held one
-        # never runs out of time behind the pause, and before the claim.
-        settled += await callbacks.call_off_for_stopped_campaigns(session, tenant_id=tenant_id)
+        # A campaign's call-backs follow it (D-914): called off when it stopped or was archived,
+        # held while it is paused, back in line once it resumed. Before `expire_stale`, so a
+        # held one never runs out of time behind the pause, and before the claim.
+        settled += await callbacks.call_off_for_ended_campaigns(session, tenant_id=tenant_id)
         await callbacks.hold_for_paused_campaigns(session)
         await callbacks.release_resumed(session)
         settled += await callbacks.expire_stale(session)
