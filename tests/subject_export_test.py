@@ -217,6 +217,7 @@ async def test_the_export_carries_the_lead_the_calls_and_the_transcript() -> Non
 
     assert document["counts"] == {
         "leads": 1,
+        "notes": 0,
         "calls": 2,
         "transcript_turns": 3,
         "consent_records": 1,
@@ -230,6 +231,62 @@ async def test_the_export_carries_the_lead_the_calls_and_the_transcript() -> Non
         "handoffs": 0,
         "follow_ups": 0,
     }
+
+
+async def test_the_export_carries_the_teams_notes_and_the_key_moments() -> None:
+    """Both are held about the person, and the answer used to leave them out."""
+    phone = "+919876511077"
+    tenant_id, agent_id, slug, token = await _tenant()
+    lead_id = await _seed_lead(tenant_id, agent_id, phone=phone)
+    call_id = await _seed_call(tenant_id, agent_id, phone=phone)
+    other = await _seed_lead(tenant_id, agent_id, phone="+919876511078")
+    async with tenant_session(tenant_id) as session:
+        for lead, call, body in (
+            (lead_id, call_id, "Wants a morning visit. Wife is on +91 98765 00099."),
+            (other, None, "About somebody else."),
+        ):
+            await session.execute(
+                text(
+                    "INSERT INTO lead_notes (id, tenant_id, lead_id, call_id, body, created_at, "
+                    "updated_at) VALUES (:i, :t, :l, :c, :b, now(), now())"
+                ),
+                {"i": uuid.uuid4(), "t": tenant_id, "l": lead, "c": call, "b": body},
+            )
+        moment = {
+            "at_ms": 4200,
+            "kind": "buying_signal",
+            "label": f"Card {RAW_AADHAAR}",
+            "label_redacted": f"Card {REDACTED_AADHAAR}",
+            "source": "model",
+        }
+        await session.execute(
+            text(
+                "INSERT INTO call_extractions (id, tenant_id, call_id, schema_version, data, "
+                "moments, created_at, updated_at) VALUES (:i, :t, :c, 1, '{}'::jsonb, "
+                "CAST(:m AS jsonb), now(), now())"
+            ),
+            {"i": uuid.uuid4(), "t": tenant_id, "c": call_id, "m": json.dumps([moment])},
+        )
+    async with _client(_app()) as http:
+        response = await http.post(
+            "/v1/compliance/subject-export",
+            json={"phone": phone},
+            headers={
+                "Authorization": f"Bearer {token}",
+                "X-Org-Slug": slug,
+            },
+        )
+    assert response.status_code == 200, response.text
+    document = response.json()
+    (note,) = document["notes"]
+    assert note["call_id"] == str(call_id)
+    assert note["body"] == f"Wants a morning visit. Wife is on {FOREIGN_NUMBER_MARK}."
+    assert document["counts"]["notes"] == 1
+    (call,) = document["calls"]
+    assert call["moments"] == [
+        {"at_ms": 4200, "kind": "buying_signal", "label": f"Card {REDACTED_AADHAAR}"}
+    ]
+    assert RAW_AADHAAR not in _dumps(document)
 
 
 async def test_transcripts_are_the_redacted_view_never_the_raw_text() -> None:
@@ -280,6 +337,7 @@ async def test_a_number_we_hold_nothing_about_gets_an_empty_but_valid_document()
     assert document["consent"] == []
     assert document["counts"] == {
         "leads": 0,
+        "notes": 0,
         "calls": 0,
         "transcript_turns": 0,
         "consent_records": 0,

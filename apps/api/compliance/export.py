@@ -173,6 +173,24 @@ def _insights(value: object, *, subject_phone: str) -> dict[str, Any] | None:
     return document
 
 
+def _moments(value: object, *, subject_phone: str) -> list[dict[str, Any]]:
+    """The points marked in one call's recording (`call_extractions.moments`). Their redacted
+    words, never the raw label, which can quote the caller (decision 1)."""
+    if not isinstance(value, list):
+        return []
+    return [
+        {
+            "at_ms": item["at_ms"] if isinstance(item.get("at_ms"), int) else None,
+            "kind": str(item.get("kind") or ""),
+            "label": mask_foreign_numbers(
+                str(item.get("label_redacted") or REDACTION_PENDING), subject_phone=subject_phone
+            ),
+        }
+        for item in value
+        if isinstance(item, dict)
+    ]
+
+
 def _lead_record(row: Any) -> dict[str, Any]:
     return {
         "id": str(row[0]),
@@ -259,7 +277,8 @@ async def build_subject_export(
             text(
                 "SELECT c.id, c.direction, c.started_at, c.duration_s, c.outcome_tag, "
                 "c.summary, (c.recording_url IS NOT NULL), c.summary_local, c.headline, "
-                "c.next_step, c.goal_reason, c.insights, ce.data, ce.unlisted FROM calls c "
+                "c.next_step, c.goal_reason, c.insights, ce.data, ce.unlisted, ce.moments "
+                "FROM calls c "
                 "LEFT JOIN call_extractions ce ON ce.call_id = c.id "
                 f"WHERE {SUBJECT_CALLS_SQL} "
                 "ORDER BY c.started_at ASC NULLS LAST, c.id ASC"
@@ -299,6 +318,7 @@ async def build_subject_export(
                 str(key): mask_foreign_numbers(str(value), subject_phone=phone_e164) or ""
                 for key, value in (row[13] or {}).items()
             },
+            "moments": _moments(row[14], subject_phone=phone_e164),
         }
         for row in call_rows
     ]
@@ -349,6 +369,30 @@ async def build_subject_export(
     # reported the others only as a count withheld them.
     leads = [_lead_record(row) for row in lead_rows]
     lead = leads[0] if leads else None
+
+    # THE NOTES THE BUSINESS'S OWN PEOPLE TYPED about this person (`lead_notes`), on their lead
+    # or from one of their calls; §12 deletes them with the lead. Another person's number in a
+    # note is masked like a summary's. Who wrote it is not included: that is a staff member's
+    # name, not the subject's data.
+    note_rows = (
+        await session.execute(
+            text(
+                "SELECT n.call_id, n.body, n.created_at, n.edited_at FROM lead_notes n "
+                "WHERE n.lead_id = ANY(:leads) OR n.call_id = ANY(:calls) "
+                "ORDER BY n.created_at ASC, n.id ASC"
+            ),
+            {"leads": [row[0] for row in lead_rows], "calls": call_ids},
+        )
+    ).all()
+    notes: list[dict[str, Any]] = [
+        {
+            "call_id": str(row[0]) if row[0] is not None else None,
+            "body": mask_foreign_numbers(str(row[1]), subject_phone=phone_e164),
+            "written_at": _iso(row[2]),
+            "edited_at": _iso(row[3]),
+        }
+        for row in note_rows
+    ]
 
     consent_rows = (
         await session.execute(
@@ -561,6 +605,7 @@ async def build_subject_export(
         "erasure": await _erasure_summary(session, phone_e164=phone_e164),
         "lead": lead,
         "leads": leads,
+        "notes": notes,
         "calls": calls,
         "transcripts": transcripts,
         "consent": consent,
@@ -572,6 +617,7 @@ async def build_subject_export(
         "follow_ups": follow_ups,
         "counts": {
             "leads": len(lead_rows),
+            "notes": len(notes),
             "calls": len(calls),
             "transcript_turns": turn_total,
             "consent_records": len(consent),

@@ -140,6 +140,24 @@ class SubjectExportLeadOut(Strict):
     updated_at: str | None
 
 
+class SubjectExportMomentOut(Strict):
+    """One point marked in a call's recording (`call_extractions.moments`)."""
+
+    at_ms: int | None
+    kind: str
+    label: str
+
+
+class SubjectExportNoteOut(Strict):
+    """A note one of the business's people typed about the subject (`lead_notes`). `body` has
+    any other phone number masked; who wrote it is not said."""
+
+    call_id: str | None
+    body: str
+    written_at: str | None
+    edited_at: str | None
+
+
 class SubjectExportCallOut(Strict):
     """One call, with the audio reported as a fact rather than as a link.
 
@@ -170,6 +188,8 @@ class SubjectExportCallOut(Strict):
     captured: dict[str, Any]
     # The caller's own words for a choice field none of its options matched, masked.
     said: dict[str, str]
+    # The points marked in the recording, in redacted words masked like `summary`.
+    moments: list[SubjectExportMomentOut]
 
 
 class SubjectExportTurnOut(Strict):
@@ -324,6 +344,7 @@ class SubjectExportCountsOut(Strict):
     """
 
     leads: int
+    notes: int
     calls: int
     transcript_turns: int
     consent_records: int
@@ -350,6 +371,8 @@ class SubjectExportOut(Strict):
     # Every CRM record for the number, newest first; `lead` is the first of them. A
     # business with several agents holds one record per agent.
     leads: list[SubjectExportLeadOut]
+    # What the business's own people wrote about them, oldest first.
+    notes: list[SubjectExportNoteOut]
     calls: list[SubjectExportCallOut]
     transcripts: list[SubjectExportTranscriptOut]
     consent: list[SubjectExportConsentOut]

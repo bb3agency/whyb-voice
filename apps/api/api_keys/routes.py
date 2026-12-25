@@ -21,11 +21,12 @@ from pydantic import Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.api_keys import service
-from apps.api.api_keys.models import MAX_AGENTS, MAX_CIDRS, NAME_MAX, RATE_MAX, RATE_MIN
+from apps.api.api_keys.models import MAX_AGENTS, MAX_CIDRS, NAME_MAX, RATE_MIN
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
+from apps.api.core.ratelimit import PROFILES
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.stepup import ClientActionCode, client_confirmation
@@ -51,7 +52,11 @@ class CreateApiKeyIn(Strict):
     scopes: list[str] = Field(min_length=1, max_length=len(service.GRANTABLE_SCOPES))
     agent_ids: list[UUID] | None = Field(default=None, max_length=MAX_AGENTS)
     ip_cidrs: list[str] | None = Field(default=None, max_length=MAX_CIDRS)
-    rate_per_minute: int | None = Field(default=None, ge=RATE_MIN, le=RATE_MAX)
+    #: Lowers the public API's own allowance for this key, so nothing above that is taken: the
+    #: table allows more, and a higher number would be kept and change nothing.
+    rate_per_minute: int | None = Field(
+        default=None, ge=RATE_MIN, le=PROFILES["public_api"].per_client
+    )
     #: Left out: the version current now. A key keeps the version it was made with.
     api_version: Literal["2026-12-01"] | None = None
 

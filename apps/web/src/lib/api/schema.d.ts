@@ -4557,7 +4557,7 @@ export interface paths {
         head?: never;
         /**
          * Rename an agent, change its calling direction or language, or pick its model
-         * @description Applies immediately. A live agent is re-published to the voice platform in the same transaction — including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up. If the agent's own publish is refused, nothing is saved; an inbound line or campaign that refuses it is tried again by itself.
+         * @description Applies immediately. A live agent is re-published to the voice platform in the same transaction — including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up. If the agent's own publish is refused, nothing is saved; an inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then.
          *
          *     `reply_languages` sets the languages the agent replies in, in order, at most four; the first becomes its main language and the one it falls back to when it cannot tell which language a caller is speaking.
          *
@@ -20642,6 +20642,125 @@ export interface components {
             reply_languages?: ("te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN")[] | null;
         };
         /**
+         * AgentUpdatedOut
+         * @description The agent as it stands after an edit, and whether its calls have all taken it.
+         */
+        AgentUpdatedOut: {
+            /** Ai Disclosure Enabled */
+            ai_disclosure_enabled: boolean;
+            /** Ai Disclosure Line */
+            ai_disclosure_line: string;
+            /** Archived At */
+            archived_at: string | null;
+            /**
+             * Caller Has Screen
+             * @default false
+             */
+            caller_has_screen: boolean;
+            /**
+             * Caller Memory Available
+             * @default true
+             */
+            caller_memory_available: boolean;
+            /** Caller Memory Enabled */
+            caller_memory_enabled: boolean;
+            /** Caller Memory Notice Line */
+            caller_memory_notice_line: string;
+            /**
+             * Caller Memory Paused
+             * @default false
+             */
+            caller_memory_paused: boolean;
+            /** Caller Memory Statement */
+            caller_memory_statement?: string | null;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "inbound" | "outbound" | "both";
+            /** Disclosure Line */
+            disclosure_line: string;
+            /** Engine */
+            engine: string | null;
+            /** Engine Model Id */
+            engine_model_id?: string | null;
+            /** Engine Synced */
+            engine_synced: boolean;
+            /** Engine Voice Id */
+            engine_voice_id?: string | null;
+            /**
+             * Extraction Fields
+             * @default []
+             */
+            extraction_fields: components["schemas"]["ExtractionField"][];
+            /**
+             * First Words
+             * @default
+             */
+            first_words: string;
+            /** First Words When Calling */
+            first_words_when_calling?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inbound Number Count */
+            inbound_number_count: number;
+            /**
+             * Language Primary
+             * @enum {string}
+             */
+            language_primary: "te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN";
+            /** Llm Surcharged */
+            llm_surcharged: boolean;
+            /** Llm Tier */
+            llm_tier: ("standard" | "plus" | "pro") | null;
+            /**
+             * Llm Tier Effective
+             * @enum {string}
+             */
+            llm_tier_effective: "standard" | "plus" | "pro";
+            /** Llm Tier Label */
+            llm_tier_label: string;
+            /**
+             * Llm Tier Source
+             * @enum {string}
+             */
+            llm_tier_source: "agent" | "organization" | "platform";
+            /** Name */
+            name: string;
+            /** Opening Line */
+            opening_line: string;
+            /** Published */
+            published: boolean;
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "sales" | "support";
+            /** Recording Notice Enabled */
+            recording_notice_enabled: boolean;
+            /** Recording Notice Line */
+            recording_notice_line: string;
+            /** Reply Languages */
+            reply_languages: ("te-IN" | "hi-IN" | "en-IN" | "ta-IN" | "kn-IN" | "ml-IN" | "mr-IN")[];
+            /**
+             * Script Opening Line
+             * @default
+             */
+            script_opening_line: string;
+            /** Script Outbound Opening Line */
+            script_outbound_opening_line?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "live" | "paused" | "archived";
+            /** Truthful Answer Rule */
+            truthful_answer_rule: string;
+        };
+        /**
          * AgentVoiceOut
          * @description One voice at one moment: the stored id, and the catalogue entry when we know it.
          *
@@ -36023,6 +36142,8 @@ export interface components {
         };
         /** MemberRemovedOut */
         MemberRemovedOut: {
+            /** Alerts Stopped */
+            alerts_stopped: number;
             /** Leads Still Assigned */
             leads_still_assigned: number;
             /** Previous Role */
@@ -44543,6 +44664,8 @@ export interface components {
             /** Headline */
             headline?: string | null;
             insights: components["schemas"]["CallInsightsOut"] | null;
+            /** Moments */
+            moments: components["schemas"]["SubjectExportMomentOut"][];
             /** Next Step */
             next_step?: string | null;
             /** Outcome Tag */
@@ -44648,6 +44771,8 @@ export interface components {
             handoffs: number;
             /** Leads */
             leads: number;
+            /** Notes */
+            notes: number;
             /** Recordings Available */
             recordings_available: number;
             /** Remembered Facts */
@@ -44780,6 +44905,33 @@ export interface components {
             updated_at: string | null;
         };
         /**
+         * SubjectExportMomentOut
+         * @description One point marked in a call's recording (`call_extractions.moments`).
+         */
+        SubjectExportMomentOut: {
+            /** At Ms */
+            at_ms: number | null;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * SubjectExportNoteOut
+         * @description A note one of the business's people typed about the subject (`lead_notes`). `body` has
+         *     any other phone number masked; who wrote it is not said.
+         */
+        SubjectExportNoteOut: {
+            /** Body */
+            body: string;
+            /** Call Id */
+            call_id: string | null;
+            /** Edited At */
+            edited_at: string | null;
+            /** Written At */
+            written_at: string | null;
+        };
+        /**
          * SubjectExportOut
          * @description The whole disclosure, and therefore the whole output whitelist
          *     (BACKEND-PATTERNS §1).
@@ -44805,6 +44957,8 @@ export interface components {
             lead: components["schemas"]["SubjectExportLeadOut"] | null;
             /** Leads */
             leads: components["schemas"]["SubjectExportLeadOut"][];
+            /** Notes */
+            notes: components["schemas"]["SubjectExportNoteOut"][];
             /** Phone E164 */
             phone_e164: string;
             /** Remembered */
@@ -45381,6 +45535,8 @@ export interface components {
          *     nobody regenerated.
          */
         TeamMemberRemovedOut: {
+            /** Alerts Stopped */
+            alerts_stopped: number;
             /** Leads Still Assigned */
             leads_still_assigned: number;
             /** Previous Role */
@@ -48881,7 +49037,7 @@ export interface components {
         };
         /**
          * VoiceUsageOut
-         * @description The non-deleted agents in every account set to one voice, by how they use it (D-880).
+         * @description The agents in every account set to one voice, by how they use it (D-880).
          */
         VoiceUsageOut: {
             /** Live */
@@ -58796,7 +58952,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentOut"];
+                    "application/json": components["schemas"]["AgentUpdatedOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

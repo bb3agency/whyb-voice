@@ -13,6 +13,7 @@ import type {
   MetaSetup,
 } from "@/lib/api/leadSources";
 
+import { deliveryProblem } from "@/lib/leadSourceRows";
 import { problem, renderClientPage, stillLoading } from "./harness";
 
 /**
@@ -205,6 +206,12 @@ async function openAdd(): Promise<void> {
 }
 
 describe("the delivery log", () => {
+  it("says an enquiry from a person who asked to be forgotten was not saved, and why", () => {
+    expect(deliveryProblem("ingest_person_erased")).toBe(
+      "This person asked for their details to be deleted, so this was not saved.",
+    );
+  });
+
   it("refuses rather than reporting that nothing has arrived", async () => {
     // THE assertion on this screen. "No deliveries yet" is a statement about the
     // client's integration; a failed read is a statement about us, and the two must

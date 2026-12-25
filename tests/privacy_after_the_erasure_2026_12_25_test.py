@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from apps.api.compliance.deletion import refile_erasure_for_late_records, request_erasure
+from apps.api.crm.attention import delivery_why
 from apps.api.db.session import tenant_session
 from apps.api.engine.document import engine_document
 from apps.api.integrations import service
@@ -195,5 +196,9 @@ async def test_a_second_try_does_not_send_what_was_erased_since(
         tenant_id, endpoint_id, data=data, delivery_id=delivery_id, attempt=2
     )
     assert outcome == "skipped person_erased"
+    why = delivery_why(
+        status="skipped", kind="webhook", source=None, reason="person_erased", attempts=2
+    )
+    assert why == "This person asked for their details to be deleted, so this was not sent."
     assert len(seen) == 1, "sent again after the certificate"
     assert s3.objects == {}

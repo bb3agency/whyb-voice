@@ -58,6 +58,7 @@ import { clientCatalogueAudience, useEngineCatalogue, useHeldVoice } from "@/lib
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useAgentJobs } from "@/lib/api/agentJobs";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
+import { laterOnLines } from "@/lib/laterOnLines";
 import { hasKey } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { unspokenNote } from "@/lib/voiceShelf";
@@ -73,7 +74,10 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
   const languageChoices = useAgentLanguageChoices(session);
   const save = useUpdateAgent(session, agent.id);
   // The save bar leaves the screen once nothing differs, so the success is a toast.
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Changes saved" });
+  const saveFeedback = useActionFeedback(save, {
+    errorDisplay: "inline",
+    successToast: (saved) => laterOnLines("Changes saved", saved),
+  });
   /* After a main-language change is saved: the language the notices moved to, said until the
      owner closes it (D-838). */
   const [rewriteOffer, setRewriteOffer] = useState<string | null>(null);

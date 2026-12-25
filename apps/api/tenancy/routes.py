@@ -411,6 +411,8 @@ class MemberRemovedOut(BaseModel):
     # discovered — an owner who removes a colleague and is told nothing has just made
     # some number of leads nobody's business without knowing it.
     leads_still_assigned: int
+    #: Their emails and numbers that were told about callers ("Tell my team") and are not now.
+    alerts_stopped: int
 
 
 class InvitationIn(BaseModel):
@@ -759,23 +761,21 @@ async def remove_member(
     request: Request,
     principal: Principal = Depends(MEMBERSHIP_WRITE),
 ) -> MemberRemovedOut:
-    previous, still_assigned = await members_service.remove_member(
+    done = await members_service.remove_member(
         session, actor_user_id=principal.user_id, target_user_id=user_id
     )
     await write_audit(
         session,
         # The role they HELD when access was taken away — the fact a later reader needs,
         # and the one the deleted row can no longer supply.
-        action=f"member.removed:{previous}",
+        action=f"member.removed:{done.previous_role}",
         actor=principal,
         tenant_id=principal.tenant_id,
         object_type="membership",
         object_id=str(user_id),
         ip=client_request_ip(request),
     )
-    return MemberRemovedOut(
-        user_id=user_id, previous_role=previous, leads_still_assigned=still_assigned
-    )
+    return MemberRemovedOut(user_id=user_id, **done._asdict())
 
 
 # THE CLERK-ERA INVITATION-ACCEPT ENDPOINT WAS HERE, AND IT IS GONE (D-177).

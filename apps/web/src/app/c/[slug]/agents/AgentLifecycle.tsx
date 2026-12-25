@@ -46,6 +46,7 @@ import {
 } from "@/components/ui";
 import type { LifecycleMove, LifecycleResult } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
+import { laterOnLines } from "@/lib/laterOnLines";
 import { useFromHere } from "@/lib/useWayBack";
 import { ApiProblem } from "@/lib/api/client";
 import { ProfileBlockers, blockersFromProblem } from "@/components/businessProfile/ProfileBlockers";
@@ -128,7 +129,7 @@ export const MOVE_COPY: Record<LifecycleMove, MoveCopy> = {
 /** Said once an agent is switched on, only when something waits: a line or campaign in its voice
  *  refused what went live and is being tried again. The switch itself says the rest. */
 export function switchedOn(result: Pick<LifecycleResult, "engine_synced">): string | null {
-  return result.engine_synced === false ? "Switched on. A line or campaign gets it a little later" : null;
+  return result.engine_synced === false ? laterOnLines("Switched on", result) : null;
 }
 
 /** A restore's toast, which also says when the agent came back with another voice: its own was

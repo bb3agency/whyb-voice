@@ -17,6 +17,7 @@ import { FIELD, FIELD_LABEL, formatCount, ProblemNotice } from "@/components/ui"
 import type { Agent } from "@/lib/api/agents";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useReplaceOpeningLine, useScript } from "@/lib/api/script";
+import { laterOnLines } from "@/lib/laterOnLines";
 import { useClientSession } from "@/lib/api/session";
 
 /** The problem code for the AI notice refused because the opening line already says who is
@@ -80,8 +81,7 @@ export function IntroducedOpeningFix({
   const replace = useReplaceOpeningLine(session, agent.id);
   const replaceFeedback = useActionFeedback(replace, {
     errorDisplay: "inline",
-    successToast: (done) =>
-      done.engine_synced === false ? "Saved. A line or campaign gets it a little later" : null,
+    successToast: (done) => (done.engine_synced === false ? laterOnLines("Saved", done) : null),
   });
   const [line, setLine] = useState(agent.script_opening_line);
   const [began] = useState(agent.script_opening_line);

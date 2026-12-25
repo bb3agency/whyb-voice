@@ -18,6 +18,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { ApiProblem } from "@/lib/api/client";
 import { partBlob, useAuditionVoice } from "@/lib/api/firstWords";
 import { languageName } from "@/lib/languageNames";
+import { laterOnLines } from "@/lib/laterOnLines";
 import {
   ANY,
   GENDER_LABELS,
@@ -33,7 +34,7 @@ import {
 import { formatINRExact } from "@/lib/numberDisplay";
 import { VoicePreviewButton } from "@/components/voicePreviewButton";
 import { viewAsSession } from "@/lib/api/admin";
-import { useAgent, useUpdateAgent, type Agent } from "@/lib/api/agents";
+import { useAgent, useUpdateAgent, type Agent, type AgentUpdated } from "@/lib/api/agents";
 import { agentInForceSurcharge, agentLlmView, useOrganizationLlmDefaults } from "@/lib/api/llmModels";
 import { compareRates } from "@/lib/llmRates";
 import { FREE_ON_TRIAL, priceWords, useVoiceMinutePrices, type VoiceMinutePrice } from "@/lib/voiceMinutePrice";
@@ -517,9 +518,9 @@ export function saveControl(
 /** The toast names the voice: the list it was picked from may be off the screen by then. */
 export const savedWords =
   (catalogue: UseQueryResult<EngineCatalogue>) =>
-  (agent: Agent): string => {
+  (agent: AgentUpdated): string => {
     const voice = catalogue.data?.voices.find((entry) => entry.voice_id === agent.engine_voice_id);
-    return voice ? `Voice saved: ${voice.label}` : "Voice saved";
+    return laterOnLines(voice ? `Voice saved: ${voice.label}` : "Voice saved", agent);
   };
 
 /** The voices, through the console's view-as session for one tenant. */

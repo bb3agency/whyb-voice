@@ -40,9 +40,9 @@ async def _live(t: Tenant) -> list[str]:
         return [c.address for c in await service.list_contacts(session)]
 
 
-async def _remove(t: Tenant, user_id: UUID) -> None:
+async def _remove(t: Tenant, user_id: UUID) -> members.MemberRemoval:
     async with tenant_session(t.tenant_id) as session:
-        await members.remove_member(session, actor_user_id=None, target_user_id=user_id)
+        return await members.remove_member(session, actor_user_id=None, target_user_id=user_id)
 
 
 async def _tell(t: Tenant, call_id: UUID) -> str:
@@ -70,7 +70,7 @@ async def test_a_removed_colleague_is_taken_off_the_team_alerts(
     call_id = await _call(t)
     assert await _tell(t, call_id) == "queued"  # already waiting when they are removed
 
-    await _remove(t, leaving)
+    assert (await _remove(t, leaving)).alerts_stopped == 1
 
     assert await _live(t) == ["desk@example.com"]
     for payload in await _alert_payloads(t.tenant_id):

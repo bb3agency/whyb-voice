@@ -5584,6 +5584,308 @@
         "title": "AgentUpdateIn",
         "type": "object"
       },
+      "AgentUpdatedOut": {
+        "additionalProperties": false,
+        "description": "The agent as it stands after an edit, and whether its calls have all taken it.",
+        "properties": {
+          "ai_disclosure_enabled": {
+            "title": "Ai Disclosure Enabled",
+            "type": "boolean"
+          },
+          "ai_disclosure_line": {
+            "title": "Ai Disclosure Line",
+            "type": "string"
+          },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "caller_has_screen": {
+            "default": false,
+            "title": "Caller Has Screen",
+            "type": "boolean"
+          },
+          "caller_memory_available": {
+            "default": true,
+            "title": "Caller Memory Available",
+            "type": "boolean"
+          },
+          "caller_memory_enabled": {
+            "title": "Caller Memory Enabled",
+            "type": "boolean"
+          },
+          "caller_memory_notice_line": {
+            "title": "Caller Memory Notice Line",
+            "type": "string"
+          },
+          "caller_memory_paused": {
+            "default": false,
+            "title": "Caller Memory Paused",
+            "type": "boolean"
+          },
+          "caller_memory_statement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caller Memory Statement"
+          },
+          "direction": {
+            "enum": [
+              "inbound",
+              "outbound",
+              "both"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "disclosure_line": {
+            "title": "Disclosure Line",
+            "type": "string"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "engine_model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Model Id"
+          },
+          "engine_synced": {
+            "title": "Engine Synced",
+            "type": "boolean"
+          },
+          "engine_voice_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Voice Id"
+          },
+          "extraction_fields": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ExtractionField"
+            },
+            "title": "Extraction Fields",
+            "type": "array"
+          },
+          "first_words": {
+            "default": "",
+            "title": "First Words",
+            "type": "string"
+          },
+          "first_words_when_calling": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Words When Calling"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inbound_number_count": {
+            "title": "Inbound Number Count",
+            "type": "integer"
+          },
+          "language_primary": {
+            "enum": [
+              "te-IN",
+              "hi-IN",
+              "en-IN",
+              "ta-IN",
+              "kn-IN",
+              "ml-IN",
+              "mr-IN"
+            ],
+            "title": "Language Primary",
+            "type": "string"
+          },
+          "llm_surcharged": {
+            "title": "Llm Surcharged",
+            "type": "boolean"
+          },
+          "llm_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "standard",
+                  "plus",
+                  "pro"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Llm Tier"
+          },
+          "llm_tier_effective": {
+            "enum": [
+              "standard",
+              "plus",
+              "pro"
+            ],
+            "title": "Llm Tier Effective",
+            "type": "string"
+          },
+          "llm_tier_label": {
+            "title": "Llm Tier Label",
+            "type": "string"
+          },
+          "llm_tier_source": {
+            "enum": [
+              "agent",
+              "organization",
+              "platform"
+            ],
+            "title": "Llm Tier Source",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "opening_line": {
+            "title": "Opening Line",
+            "type": "string"
+          },
+          "published": {
+            "title": "Published",
+            "type": "boolean"
+          },
+          "purpose": {
+            "enum": [
+              "sales",
+              "support"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "recording_notice_enabled": {
+            "title": "Recording Notice Enabled",
+            "type": "boolean"
+          },
+          "recording_notice_line": {
+            "title": "Recording Notice Line",
+            "type": "string"
+          },
+          "reply_languages": {
+            "items": {
+              "enum": [
+                "te-IN",
+                "hi-IN",
+                "en-IN",
+                "ta-IN",
+                "kn-IN",
+                "ml-IN",
+                "mr-IN"
+              ],
+              "type": "string"
+            },
+            "title": "Reply Languages",
+            "type": "array"
+          },
+          "script_opening_line": {
+            "default": "",
+            "title": "Script Opening Line",
+            "type": "string"
+          },
+          "script_outbound_opening_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Script Outbound Opening Line"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "live",
+              "paused",
+              "archived"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "truthful_answer_rule": {
+            "title": "Truthful Answer Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "direction",
+          "status",
+          "archived_at",
+          "language_primary",
+          "reply_languages",
+          "disclosure_line",
+          "ai_disclosure_line",
+          "ai_disclosure_enabled",
+          "recording_notice_line",
+          "recording_notice_enabled",
+          "caller_memory_notice_line",
+          "caller_memory_enabled",
+          "purpose",
+          "opening_line",
+          "truthful_answer_rule",
+          "engine",
+          "published",
+          "inbound_number_count",
+          "llm_tier",
+          "llm_tier_effective",
+          "llm_tier_label",
+          "llm_tier_source",
+          "llm_surcharged",
+          "engine_synced"
+        ],
+        "title": "AgentUpdatedOut",
+        "type": "object"
+      },
       "AgentVoiceOut": {
         "additionalProperties": false,
         "description": "One voice at one moment: the stored id, and the catalogue entry when we know it.\n\n`catalog` is null for an id outside `GET /v1/agents/voices` \u2014 a row set before the\ncatalogue existed, or an entry retired since. `voice_id` is still populated, so a UI\ncan name what it cannot describe rather than rendering an agent with a retired voice\nas one with no voice at all.",
@@ -25773,7 +26075,7 @@
           "rate_per_minute": {
             "anyOf": [
               {
-                "maximum": 600.0,
+                "maximum": 120.0,
                 "minimum": 1.0,
                 "type": "integer"
               },
@@ -49076,6 +49378,10 @@
       "MemberRemovedOut": {
         "additionalProperties": false,
         "properties": {
+          "alerts_stopped": {
+            "title": "Alerts Stopped",
+            "type": "integer"
+          },
           "leads_still_assigned": {
             "title": "Leads Still Assigned",
             "type": "integer"
@@ -49093,7 +49399,8 @@
         "required": [
           "user_id",
           "previous_role",
-          "leads_still_assigned"
+          "leads_still_assigned",
+          "alerts_stopped"
         ],
         "title": "MemberRemovedOut",
         "type": "object"
@@ -73088,6 +73395,13 @@
               }
             ]
           },
+          "moments": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectExportMomentOut"
+            },
+            "title": "Moments",
+            "type": "array"
+          },
           "next_step": {
             "anyOf": [
               {
@@ -73166,7 +73480,8 @@
           "goal_reason",
           "insights",
           "captured",
-          "said"
+          "said",
+          "moments"
         ],
         "title": "SubjectExportCallOut",
         "type": "object"
@@ -73383,6 +73698,10 @@
             "title": "Leads",
             "type": "integer"
           },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          },
           "recordings_available": {
             "title": "Recordings Available",
             "type": "integer"
@@ -73398,6 +73717,7 @@
         },
         "required": [
           "leads",
+          "notes",
           "calls",
           "transcript_turns",
           "consent_records",
@@ -73745,6 +74065,89 @@
         "title": "SubjectExportLeadOut",
         "type": "object"
       },
+      "SubjectExportMomentOut": {
+        "additionalProperties": false,
+        "description": "One point marked in a call's recording (`call_extractions.moments`).",
+        "properties": {
+          "at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Ms"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at_ms",
+          "kind",
+          "label"
+        ],
+        "title": "SubjectExportMomentOut",
+        "type": "object"
+      },
+      "SubjectExportNoteOut": {
+        "additionalProperties": false,
+        "description": "A note one of the business's people typed about the subject (`lead_notes`). `body` has\nany other phone number masked; who wrote it is not said.",
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "call_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "edited_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited At"
+          },
+          "written_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written At"
+          }
+        },
+        "required": [
+          "call_id",
+          "body",
+          "written_at",
+          "edited_at"
+        ],
+        "title": "SubjectExportNoteOut",
+        "type": "object"
+      },
       "SubjectExportOut": {
         "additionalProperties": false,
         "description": "The whole disclosure, and therefore the whole output whitelist\n(BACKEND-PATTERNS \u00a71).",
@@ -73828,6 +74231,13 @@
             "title": "Leads",
             "type": "array"
           },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectExportNoteOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "phone_e164": {
             "title": "Phone E164",
             "type": "string"
@@ -73853,6 +74263,7 @@
           "erasure",
           "lead",
           "leads",
+          "notes",
           "calls",
           "transcripts",
           "consent",
@@ -75382,6 +75793,10 @@
         "additionalProperties": false,
         "description": "What the removal did, in the words the operator has to read back to the client.\n\nNAMED `Team...` RATHER THAN `MemberRemovedOut`, which is what it was called for one\ncommit. `tenancy/routes.py` already exports a model of that name and a structurally\nidentical shape, and two same-named models make the generator emit BOTH under\ncollision-qualified keys (`apps__api__tenancy__routes__MemberRemovedOut`) \u2014 which\nsilently breaks every `components[\"schemas\"][\"MemberRemovedOut\"]` alias already\nwritten in `lib/api/members.ts`. That is the exact failure `scripts/\ncheck_openapi_fresh.py` records in its own docstring, and it is invisible to\n`tsc` on the branch that causes it, because the frontend compiles against a snapshot\nnobody regenerated.",
         "properties": {
+          "alerts_stopped": {
+            "title": "Alerts Stopped",
+            "type": "integer"
+          },
           "leads_still_assigned": {
             "title": "Leads Still Assigned",
             "type": "integer"
@@ -75399,7 +75814,8 @@
         "required": [
           "user_id",
           "previous_role",
-          "leads_still_assigned"
+          "leads_still_assigned",
+          "alerts_stopped"
         ],
         "title": "TeamMemberRemovedOut",
         "type": "object"
@@ -84857,7 +85273,7 @@
       },
       "VoiceUsageOut": {
         "additionalProperties": false,
-        "description": "The non-deleted agents in every account set to one voice, by how they use it (D-880).",
+        "description": "The agents in every account set to one voice, by how they use it (D-880).",
         "properties": {
           "live": {
             "title": "Live",
@@ -102432,7 +102848,7 @@
         "x-whyb-permission": "agents:read"
       },
       "patch": {
-        "description": "Applies immediately. A live agent is re-published to the voice platform in the same transaction \u2014 including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up. If the agent's own publish is refused, nothing is saved; an inbound line or campaign that refuses it is tried again by itself.\n\n`reply_languages` sets the languages the agent replies in, in order, at most four; the first becomes its main language and the one it falls back to when it cannot tell which language a caller is speaking.\n\n`llm_tier` is the one field where sending `null` MEANS something: it clears this agent's own AI model tier so it follows the account default again. Omit the field entirely to leave the current choice alone. A tier that is not switched on yet is refused with `llm_tier_not_available` \u2014 `GET /v1/organization/llm-defaults` marks those tiers `is_available: false`. Choosing the tier the agent is already on changes nothing. Where that read says `tier_choosable: false`, any tier is refused with `llm_tier_not_chosen_here` and only `null` is accepted.\n\n`engine_voice_id` and `engine_model_id` choose from the voice platform's own list (`GET /v1/agents/engine-catalogue`, whose model ids are opaque) where it supplies one; `null` clears a choice that has not yet been published. An entry that list marks unavailable is refused with its reason.\n\n`purpose` is what the agent is for: `sales` (selling) or `support` (helping customers). A support agent never marks a caller interested on their tone alone; the outcomes you set still move callers as you set them. Changing only `purpose` does not republish the agent.\n\nAn archived agent is refused: restore it first.",
+        "description": "Applies immediately. A live agent is re-published to the voice platform in the same transaction \u2014 including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up. If the agent's own publish is refused, nothing is saved; an inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then.\n\n`reply_languages` sets the languages the agent replies in, in order, at most four; the first becomes its main language and the one it falls back to when it cannot tell which language a caller is speaking.\n\n`llm_tier` is the one field where sending `null` MEANS something: it clears this agent's own AI model tier so it follows the account default again. Omit the field entirely to leave the current choice alone. A tier that is not switched on yet is refused with `llm_tier_not_available` \u2014 `GET /v1/organization/llm-defaults` marks those tiers `is_available: false`. Choosing the tier the agent is already on changes nothing. Where that read says `tier_choosable: false`, any tier is refused with `llm_tier_not_chosen_here` and only `null` is accepted.\n\n`engine_voice_id` and `engine_model_id` choose from the voice platform's own list (`GET /v1/agents/engine-catalogue`, whose model ids are opaque) where it supplies one; `null` clears a choice that has not yet been published. An entry that list marks unavailable is refused with its reason.\n\n`purpose` is what the agent is for: `sales` (selling) or `support` (helping customers). A support agent never marks a caller interested on their tone alone; the outcomes you set still move callers as you set them. Changing only `purpose` does not republish the agent.\n\nAn archived agent is refused: restore it first.",
         "operationId": "update_agent_route_v1_agents__agent_id__patch",
         "parameters": [
           {
@@ -102461,7 +102877,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AgentOut"
+                  "$ref": "#/components/schemas/AgentUpdatedOut"
                 }
               }
             },

@@ -511,7 +511,7 @@ function MakeKeyDrawer({
         </label>
 
         <label className="block">
-          <span className={FIELD_LABEL}>Most requests a minute (optional)</span>
+          <span className={FIELD_LABEL}>Most requests a minute (optional, up to 120)</span>
           <input
             className={FIELD}
             inputMode="numeric"

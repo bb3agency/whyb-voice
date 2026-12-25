@@ -20,6 +20,7 @@ import {
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
+import { laterOnLines } from "@/lib/laterOnLines";
 import { lookup } from "@/lib/lookup";
 
 /**
@@ -38,7 +39,10 @@ export function AgentModel({ agent, slug }: { agent: AgentWithLlm; slug: string 
   const save = useUpdateAgent(session, agent.id);
   // `ModelTierSetting` draws the save bar's faces and the refusal beside it, so a failure
   // stays inline. The bar closes on success, so the success is a toast.
-  const feedback = useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved for this agent" });
+  const feedback = useActionFeedback(save, {
+    errorDisplay: "inline",
+    successToast: (saved) => laterOnLines("Saved for this agent", saved),
+  });
   const write = useWriteAccess(session, "org:manage", "change how this agent thinks");
 
   useCopilotSurface(
