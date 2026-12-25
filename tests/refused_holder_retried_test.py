@@ -18,6 +18,7 @@ from apps.api.agents.live_apply import held_back
 from apps.api.agents.t0 import recompile_t0
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.engine import get_engine
 from apps.api.teach import pinned
 from apps.workers import live_apply as worker
 from sqlalchemy import text
@@ -145,6 +146,28 @@ async def _console_publish(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
     assert published.status_code == 200, published.text
 
 
+async def _silenced(tenant_id: uuid.UUID, agent_id: uuid.UUID, reason: str) -> None:
+    async with tenant_session(tenant_id) as session:
+        await agents_service._stamp_inbound_silence(session, agent_id=agent_id, reason=reason)
+
+
+async def _topped_up(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+    await _silenced(tenant_id, agent_id, agents_service.INBOUND_SILENCE_CREDITS)
+    async with tenant_session(tenant_id) as session:
+        done = await agents_service.reconcile_inbound_answering(
+            session, get_engine(), tenant_id=tenant_id, exhausted=False
+        )
+    assert done.restored == 1
+
+
+async def _line_given_back(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+    await _silenced(tenant_id, agent_id, agents_service.INBOUND_SILENCE_HEALER)
+    async with tenant_session(tenant_id) as session:
+        assert await agents_service.lift_healer_silence(
+            session, tenant_id=tenant_id, agent_id=agent_id
+        )
+
+
 async def _agent_with_line(monkeypatch: pytest.MonkeyPatch, *, refuse: bool) -> Any:
     tenant_id, agent_id, _bearer = await _tenant()
     await _published(tenant_id, agent_id)
@@ -183,6 +206,8 @@ async def _agent_with_line(monkeypatch: pytest.MonkeyPatch, *, refuse: bool) -> 
         _pinned,
         _profile,
         _console_publish,
+        _topped_up,
+        _line_given_back,
     ],
 )
 async def test_a_change_one_line_refused_is_owed_to_it_and_never_reported_as_on_calls(

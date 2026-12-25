@@ -182,6 +182,7 @@ from apps.api.agents.engine_moves import (
 from apps.api.agents.engine_voices import settle_voice, voice_here
 from apps.api.agents.hosted_voices import parse_hosted_voice_id
 from apps.api.agents.languages import published_extra_languages, refuse_unoffered_language
+from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.models import (
     AGENT_DIRECTIONS,
     CALL_CAP_MAX_S,
@@ -1755,6 +1756,9 @@ async def route_number(session: AsyncSession, *, number_id: UUID) -> InboundRout
         ).first()
         if found is not None and found[0] and found[1]:
             target, answers, agent_id = str(found[0]), bool(found[3]), found[2]
+        elif found is not None and found[4]:
+            # A draft line's number is answered by its voice agent, as `route_line_numbers`.
+            target, answers, agent_id = str(found[4]), bool(found[3] and found[5]), found[2]
     elif agent_id is not None:
         own = (
             await session.execute(
@@ -2255,6 +2259,9 @@ async def reconcile_inbound_answering(
                     # `publish_agent` clears the stamp itself through
                     # `_settle_inbound_silence`, so there is no second writer of the column.
                     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+                    # A line that refused it still says "we cannot take your call" and the
+                    # cleared stamp means no later pass looks again, so its retry is queued.
+                    await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
             if exhausted:
                 silenced += 1
             else:
@@ -2461,6 +2468,7 @@ async def lift_healer_silence(session: AsyncSession, *, tenant_id: UUID, agent_i
     # take_calls=False: a live agent is republished live, and one the owner switched off
     # while it was held stays off rather than coming back on the phone.
     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+    await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     return True
 
 
