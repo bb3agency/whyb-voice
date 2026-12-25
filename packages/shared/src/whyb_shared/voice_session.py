@@ -629,6 +629,12 @@ class FirstWord(BaseModel):
     made_ahead: bool = False
 
 
+#: How the keys a caller pressed stand among their words, in the conversation and on the report. The
+#: keys come first: a turn that ends in digits is taken for a phone number still being said
+#: (`turn_taking.CallerWords.wait_ms`), and would wait for the rest.
+KEYS_PRESSED: Final = "{keys} (pressed on the phone's keypad)"
+
+
 class CallReport(BaseModel):
     """The loop's one account of a call that was answered."""
 
@@ -727,6 +733,7 @@ __all__ = [
     "HAND_OVER",
     "HAND_OVER_REASON",
     "HAND_OVER_REASON_ASK",
+    "KEYS_PRESSED",
     "LINE_TOOLS",
     "LOOK_UP_PUBLIC",
     "LOOK_UP_PUBLIC_FIRST",

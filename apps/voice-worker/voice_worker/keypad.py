@@ -27,12 +27,10 @@ from pipecat.frames.frames import (
 )
 from pipecat.processors.aggregators.dtmf_aggregator import DTMFAggregator
 from pipecat.processors.frame_processor import FrameDirection
+from whyb_shared.voice_session import KEYS_PRESSED
 
 #: How Pipecat's aggregator writes an entry, which is replaced before anything reads it.
 _THEIRS: Final = "\x00keys:"
-#: The entry as the model reads it. The keys come first: a turn that ends in digits is taken for a
-#: phone number still being said (`turn_taking.CallerWords.wait_ms`), and would wait for the rest.
-PRESSED: Final = "{keys} (pressed on the phone's keypad)"
 
 
 class Keypad(DTMFAggregator):
@@ -62,7 +60,7 @@ class Keypad(DTMFAggregator):
         if not (isinstance(frame, TranscriptionFrame) and frame.text.startswith(_THEIRS)):
             await super().push_frame(frame, direction)
             return
-        frame.text = PRESSED.format(keys=frame.text.removeprefix(_THEIRS))
+        frame.text = KEYS_PRESSED.format(keys=frame.text.removeprefix(_THEIRS))
         # In the order the hearing reports a spoken answer: speech begins, the words so far (on
         # which the turn begins), speech ends, the final words (on which it ends). The turn's
         # beginning interrupts, and an interruption empties every stage's queue of what may be
@@ -74,4 +72,4 @@ class Keypad(DTMFAggregator):
             await super().push_frame(each, direction)
 
 
-__all__ = ["PRESSED", "Keypad"]
+__all__ = ["Keypad"]
