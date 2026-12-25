@@ -12,10 +12,12 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.billing.caps import _refuse_looser
 from apps.api.billing.disputes import DisputeFacts, apply_dispute_event
 from apps.api.billing.invoice_series import UNSETTLED_WAIT
 from apps.api.copilot.account_actions import _rupees
 from apps.api.copilot.actions import WriteRefusedError
+from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
@@ -174,3 +176,12 @@ async def test_a_dispute_email_names_only_what_the_credit_lost(
             {"t": str(tenant_id), "k": f"dispute_{outcome}"},
         )
     assert said == "0.00"
+
+
+def test_a_plan_limit_is_said_as_rupees() -> None:
+    with pytest.raises(ProblemError) as refused:
+        _refuse_looser(kind="spend", admin=Decimal("4999.9500"), client=Decimal("6000"))
+    assert "limit is ₹4,999.95." in str(refused.value.remediation)
+    with pytest.raises(ProblemError) as minutes:
+        _refuse_looser(kind="minute", admin=500, client=600)
+    assert "limit is 500." in str(minutes.value.remediation)

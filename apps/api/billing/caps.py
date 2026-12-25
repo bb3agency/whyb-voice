@@ -121,6 +121,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.billing.display import exact_inr
 from apps.api.billing.plans import NOW_SQL, plan_in_effect_sql, warn_no_plan_in_effect
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
@@ -423,11 +424,13 @@ def _refuse_looser(*, kind: str, admin: Decimal | int | None, client: Decimal | 
     if admin is None or client is None:
         return
     if Decimal(str(client)) > Decimal(str(admin)):
+        # To the paisa: it is the figure the client types next.
+        limit = exact_inr(admin) if isinstance(admin, Decimal) else str(admin)
         raise ProblemError.business_rule(
             "client_cap_exceeds_plan_cap",
             "Your limit cannot be higher than the limit on your plan.",
             remediation=(
-                f"Your plan's {kind} limit is {admin}. Choose that or less, or contact "
+                f"Your plan's {kind} limit is {limit}. Choose that or less, or contact "
                 "us to have the plan limit raised."
             ),
         )
