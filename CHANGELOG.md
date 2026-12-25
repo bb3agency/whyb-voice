@@ -17,6 +17,7 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   you are on is lit in it, and a tile in it stands beside the page's title. Agents each have a
   light of their own, the figures on Performance are told apart by colour, and your calling credit
   stands on our green light. Result labels keep their colours, and campaigns their look (D-1196).
+  The home page's pictures of the console were taken again.
 - **Our light has colours, and it flows.** The home page opens on red, orange and light green, each kind
   of call has a mix of its own, and setting up goes from one mix to the next as you move on, ending
   on our green (D-1194).
