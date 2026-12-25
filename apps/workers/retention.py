@@ -4605,6 +4605,27 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # The client's escalation roster (D-695): staff names and mobiles, whose numbers end
         # with the engagement. `agent_handoff_members` cascades from it.
         await session.execute(text("DELETE FROM business_contacts"))
+        # The same people where else the account kept them: named in its business details, and in
+        # two answer sheets those details were copied from and nothing reads any more.
+        await session.execute(
+            text(
+                "UPDATE business_profiles SET staff = '[]'::jsonb, merge_notes = NULL, "
+                "updated_at = now()"
+            )
+        )
+        await session.execute(
+            text(
+                "UPDATE agents SET escalation_config = NULL, updated_at = now() "
+                "WHERE escalation_config IS NOT NULL"
+            )
+        )
+        await session.execute(
+            text("UPDATE organizations SET intake = NULL WHERE id = :tid"), {"tid": tenant_id}
+        )
+        await session.execute(
+            text("UPDATE handoff_attempts SET destination_e164 = :anon, updated_at = now()"),
+            {"anon": ANONYMIZED_PHONE},
+        )
         # The team addresses that hear about calls (D-904, D-967): staff emails and WhatsApp
         # numbers, ending with the engagement as the roster does. The delivery records go
         # first because they reference the address (RESTRICT), then the rules.
