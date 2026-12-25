@@ -12,17 +12,21 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 import pytest
-from apps.api.agents import lifecycle, prompts, publishing
+from apps.api.agents import lifecycle, prompts, publishing, script_builder
 from apps.api.agents import service as agents_service
 from apps.api.agents.live_apply import held_back
+from apps.api.agents.t0 import recompile_t0
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.teach import pinned
 from apps.workers import live_apply as worker
 from sqlalchemy import text
 from tests.call_handling_test import _runs
 from tests.call_notices_holders_test import _line
 from tests.live_apply_support import drain_live_apply
 from tests.live_apply_test import _published, _tenant
+from tests.numbers_support import admin_headers, http
+from whyb_shared.call_script import CallScript
 
 pytestmark = pytest.mark.anyio
 
@@ -86,6 +90,61 @@ async def _switch_on(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
         await lifecycle.activate_agent(session, tenant_id=tenant_id, agent_id=agent_id)
 
 
+async def _opening(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> bool:
+    async with tenant_session(tenant_id) as session:
+        await script_builder.save_agent_script(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            script=CallScript(schema_version=2, opening_line="Hello, the shop here."),
+            notes=None,
+            created_by=None,
+        )
+        await session.execute(
+            text("UPDATE agents SET live_prompt_id = system_prompt_id WHERE id = :a"),
+            {"a": agent_id},
+        )
+        done = await script_builder.replace_opening_line(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            opening_line="Hello, this is the shop. How can I help?",
+            created_by=None,
+        )
+    return done.engine_synced
+
+
+async def _pinned(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await pinned.add_pinned(
+            session,
+            tenant_id=tenant_id,
+            question="Do you deliver?",
+            answer="Yes, within five kilometres.",
+            origin="quick_fact",
+            created_by=None,
+        )
+        assert await pinned.recompile_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+
+
+async def _profile(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET name = 'The Corner Shop' WHERE id = :t"),
+            {"t": tenant_id},
+        )
+        await recompile_t0(session, tenant_id=tenant_id, agent_id=agent_id, facts_changed=True)
+
+
+async def _console_publish(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+    async with http() as client:
+        published = await client.post(
+            f"/v1/admin/tenants/{tenant_id}/agents/{agent_id}/publish",
+            headers=await admin_headers(),
+        )
+    assert published.status_code == 200, published.text
+
+
 async def _agent_with_line(monkeypatch: pytest.MonkeyPatch, *, refuse: bool) -> Any:
     tenant_id, agent_id, _bearer = await _tenant()
     await _published(tenant_id, agent_id)
@@ -110,7 +169,22 @@ async def _agent_with_line(monkeypatch: pytest.MonkeyPatch, *, refuse: bool) -> 
     return tenant_id, agent_id
 
 
-@pytest.mark.parametrize("save", [_cap, _screen, _memory, _apply, _rename, _rollback, _switch_on])
+@pytest.mark.parametrize(
+    "save",
+    [
+        _cap,
+        _screen,
+        _memory,
+        _apply,
+        _rename,
+        _rollback,
+        _switch_on,
+        _opening,
+        _pinned,
+        _profile,
+        _console_publish,
+    ],
+)
 async def test_a_change_one_line_refused_is_owed_to_it_and_never_reported_as_on_calls(
     monkeypatch: pytest.MonkeyPatch, save: Save
 ) -> None:

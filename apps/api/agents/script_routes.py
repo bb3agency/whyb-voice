@@ -1204,7 +1204,11 @@ async def replace_opening_line(
                 object_type="agent",
                 object_id=str(agent_id),
                 ip=client_request_ip(request),
-                summary={"version": done.version, "when": payload.when},
+                summary={
+                    "version": done.version,
+                    "when": payload.when,
+                    "engine_synced": done.engine_synced,
+                },
             )
     return OpeningLineOut(opening_line=done.opening_line, when=payload.when, version=done.version)
 
@@ -1247,7 +1251,11 @@ async def put_back_opening_line(
             object_type="agent",
             object_id=str(agent_id),
             ip=client_request_ip(request),
-            summary={"version": done.version, "when": payload.when},
+            summary={
+                "version": done.version,
+                "when": payload.when,
+                "engine_synced": done.engine_synced,
+            },
         )
     return OpeningLineOut(opening_line=done.opening_line, when=payload.when, version=done.version)
 

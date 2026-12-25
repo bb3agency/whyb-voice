@@ -55,6 +55,7 @@ from whyb_shared.opening_notices import OpeningNotices
 
 from apps.api.agents import caller_help, prompt_size
 from apps.api.agents.field_suggestions import queue_agent as queue_lead_suggestions
+from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.models import is_published
 from apps.api.agents.prompts import insert_prompt_version, write_prompt_version
 from apps.api.agents.t0_block import block_of, splice_t0_block
@@ -723,6 +724,14 @@ async def clear_example_lines(
     return ClearedLines(version=version, script_steps=script_steps, draft_steps=draft_steps)
 
 
+@dataclass(frozen=True, slots=True)
+class _Rewritten:
+    version: int
+    #: False when a line or campaign in this agent's voice did not take the publish
+    #: (`live_apply.retry_refused_holders`); true when nothing was published.
+    took: bool
+
+
 async def rewrite_script(
     session: AsyncSession,
     *,
@@ -742,6 +751,29 @@ async def rewrite_script(
     the compiled body would not change. `created_by` names the owner when they asked for it.
     `republish=False`: the caller publishes the agent itself, in this transaction.
     """
+    done = await _rewrite(
+        session,
+        tenant_id=tenant_id,
+        agent_id=agent_id,
+        script=script,
+        notes=notes,
+        created_by=created_by,
+        republish=republish,
+    )
+    return done.version if done is not None else None
+
+
+async def _rewrite(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    agent_id: UUID,
+    script: CallScript | None,
+    notes: str,
+    created_by: UUID | None = None,
+    republish: bool = True,
+) -> _Rewritten | None:
+    """`rewrite_script`, with whether every line and campaign took it."""
     # Local import: `agents/service` imports this module.
     from apps.api.agents.service import publish_agent
 
@@ -780,9 +812,11 @@ async def rewrite_script(
         structured_script=script.model_dump(mode="json"),
         apply_live=not staged,
     )
+    took = True
     if republish and is_published(row[1]) and not staged:
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
-    return version
+        took = await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
+    return _Rewritten(version=version, took=took)
 
 
 async def recompile_own_script(
@@ -945,6 +979,9 @@ class ReplacedOpening:
     opening_line: str
     #: The new version, or None when the script already had this line.
     version: int | None
+    #: False when an Inbound line or campaign did not take the change yet; it is tried again
+    #: by itself (`live_apply.retry_refused_holders`).
+    engine_synced: bool = True
 
 
 async def replace_opening_line(
@@ -974,6 +1011,13 @@ async def replace_opening_line(
     sentences are said beside it.
     """
     line = opening_line.strip()
+    # Without its own placed-call line an agent opens those calls with the language's line.
+    if not line and not placed:
+        raise ProblemError.business_rule(
+            "opening_line_empty",
+            "Write the opening line before saving it.",
+            remediation="Every call starts with it, so it cannot be left empty.",
+        )
     record = notices if notices is not None else OpeningNotices()
     row = (
         await session.execute(
@@ -1003,7 +1047,10 @@ async def replace_opening_line(
                 "the opening line there."
             ),
         )
-    if not isinstance(row.structured_script, dict):
+    if (
+        not isinstance(row.structured_script, dict)
+        or row.structured_script.get("raw_override") is not None
+    ):
         raise ProblemError.business_rule(
             "opening_line_in_written_script",
             "This agent's script is written as one piece of text.",
@@ -1022,7 +1069,7 @@ async def replace_opening_line(
     script = CallScript.model_validate(row.structured_script)
     old_line = str(getattr(script, field)).strip()
     update = {field: line, record_field: record}
-    version = await rewrite_script(
+    done = await _rewrite(
         session,
         tenant_id=tenant_id,
         agent_id=agent_id,
@@ -1034,7 +1081,11 @@ async def replace_opening_line(
     draft = await read_draft(session, agent_id)
     if draft is not None and str(getattr(draft.script, field)).strip() == old_line:
         await save_draft(session, agent_id, draft.script.model_copy(update=update))
-    return ReplacedOpening(opening_line=line, version=version)
+    return ReplacedOpening(
+        opening_line=line,
+        version=done.version if done is not None else None,
+        engine_synced=done is None or done.took,
+    )
 
 
 #: The history note when the owner puts their own opening back over the notice writer's.

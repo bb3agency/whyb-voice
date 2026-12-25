@@ -280,6 +280,7 @@ async def recompile_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: U
     and campaigns take the facts they carry from that body (`t0_block.with_knowledge_of`).
     """
     # Local imports: `agents/` imports `teach/` (script saves splice through here).
+    from apps.api.agents.live_apply import retry_refused_holders
     from apps.api.agents.models import is_published
     from apps.api.agents.prompts import insert_prompt_version
     from apps.api.agents.service import publish_agent
@@ -326,6 +327,7 @@ async def recompile_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: U
     )
     if is_published(row[0]) and not staged:
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     log.info(
         "pinned_facts_recompiled",
         extra={"agent_id": str(agent_id), "prompt_version": version, "staged": staged},
