@@ -116,3 +116,12 @@ async def test_a_person_erased_since_the_call_is_not_offered_a_call_back() -> No
         with pytest.raises(ProblemError) as refused:
             await crm.plan_callback(session, call_id)
     assert refused.value.code == "callback_no_lead"
+
+
+def test_a_test_delivery_carries_only_outcomes_a_real_one_can() -> None:
+    from apps.api.crm.outcomes import OUTCOME_TAGS
+    from apps.api.integrations import events, service
+
+    for event in service.EVENT_TYPES:
+        outcome = events.sample_data(event).get("outcome")
+        assert outcome is None or outcome in OUTCOME_TAGS, event

@@ -224,6 +224,9 @@ async def test_a_paused_endpoint_holds_and_resume_replays_oldest_first(
         again = await breaker.resume_endpoint(session, endpoint_id=endpoint_id)
     assert again == breaker.Resumed(resumed=False, replayed=0)
     assert await _endpoint_state(tenant_id, endpoint_id) == (None, None)
+    # The hourly sweep running before the first of them is tried again.
+    assert await _pause(tenant_id) == []
+    assert await _notices(endpoint_id) == 1
 
     async with untenanted_session() as session:
         order = [

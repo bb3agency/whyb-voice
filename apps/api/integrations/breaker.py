@@ -54,6 +54,11 @@ PAUSED_NOTICE_JOB: Final = "notify_endpoint_paused"
 ENDPOINT_PAUSED: Final = "integration_endpoint.paused"
 ENDPOINT_RESUMED: Final = "integration_endpoint.resumed"
 
+#: `webhook_deliveries.reason` of a delivery Resume put back and nobody has tried since. It is
+#: older than the streak rule asks and has not failed again, so until its attempt overwrites
+#: this it must not pause the destination a second time.
+REPLAYED: Final = "replayed"
+
 #: Outbound deliveries that count: not tests, not skipped.
 _COUNTED: Final = "d.direction = 'out' AND NOT d.is_test AND d.status <> 'skipped'"
 
@@ -71,6 +76,7 @@ CROSS JOIN LATERAL (
   SELECT min(d.first_at) AS first_failed, max(d.last_at) AS last_failed, count(*) AS n
   FROM webhook_deliveries d
   WHERE d.endpoint_id = w.id AND {_COUNTED} AND d.status IN ('failed', '{RETRYING}')
+    AND d.reason IS DISTINCT FROM '{REPLAYED}'
     AND d.first_at > COALESCE(ok.last_ok, '-infinity'::timestamptz)
 ) s
 WHERE w.active AND w.paused_at IS NULL
@@ -156,7 +162,8 @@ WITH due AS (
                       AND m.payload <> '{{}}'::jsonb)))
 )
 UPDATE webhook_deliveries d SET status = '{RETRYING}',
-  next_attempt_at = now() + due.n * interval '1 millisecond', reason = NULL, last_at = now()
+  next_attempt_at = now() + due.n * interval '1 millisecond', reason = '{REPLAYED}',
+  last_at = now()
 FROM due WHERE d.id = due.id
 """
 
@@ -215,6 +222,7 @@ __all__ = [
     "HELD",
     "MIN_SPAN",
     "PAUSED_NOTICE_JOB",
+    "REPLAYED",
     "STILL_FAILING",
     "STREAK",
     "Paused",
