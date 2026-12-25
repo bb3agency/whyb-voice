@@ -89,6 +89,10 @@ already have; that is a smaller cost than the scanner.
 
 Pairs with, and does not replace, `deliver`'s `follow_redirects=False`: a vetted address
 is only vetted for the hop we make, so the redirect must stay unfollowed.
+
+**What comes back.** The transport unpacks a compressed answer in small pieces and refuses
+one packed more than once (`_unpacked_in_pieces`), so no caller of `egress_client` can be
+made to hold gigabytes for a few kilobytes sent.
 """
 
 from __future__ import annotations
@@ -98,7 +102,8 @@ import functools
 import ipaddress
 import socket
 import ssl
-from collections.abc import Iterable
+import zlib
+from collections.abc import AsyncIterator, Iterable
 from dataclasses import dataclass
 from typing import Any, Final
 from urllib.parse import urlsplit
@@ -693,6 +698,88 @@ class EgressTransport(httpx.AsyncHTTPTransport):
             network_backend=_VettingNetworkBackend(network_backend),
         )
 
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        return await _unpacked_in_pieces(
+            await super().handle_async_request(request), request=request
+        )
+
+
+#: The most one step of unpacking an answer may put in memory.
+UNPACK_STEP_BYTES: Final = 64 * 1024
+#: The packings we ask for by default. httpx unpacks these and passes any other through.
+_PACKINGS: Final[dict[str, int]] = {"gzip": zlib.MAX_WBITS | 16, "deflate": zlib.MAX_WBITS}
+
+
+class _PiecewiseStream(httpx.AsyncByteStream):
+    """A gzip or deflate answer, unpacked at most `UNPACK_STEP_BYTES` at a time.
+
+    httpx unpacks each piece off the wire whole, and 64 KB can hold 64 MB, so a caller's cap
+    would be counted only after the memory was taken.
+    """
+
+    def __init__(self, packed: httpx.AsyncByteStream, window: int) -> None:
+        self._packed = packed
+        self._window = window
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        unpacker = zlib.decompressobj(self._window)
+        begun = False
+        try:
+            async for piece in self._packed:
+                left = piece
+                while left and not unpacker.eof:
+                    try:
+                        out = unpacker.decompress(left, UNPACK_STEP_BYTES)
+                    except zlib.error:
+                        # Some servers send "deflate" without its zlib wrapper; httpx reads both.
+                        if begun or self._window != zlib.MAX_WBITS:
+                            raise
+                        unpacker = zlib.decompressobj(-zlib.MAX_WBITS)
+                        begun = True
+                        continue
+                    begun = True
+                    left = unpacker.unconsumed_tail
+                    if out:
+                        yield out
+            if tail := unpacker.flush():
+                yield tail
+        except zlib.error as exc:
+            raise httpx.DecodingError("the answer could not be unpacked") from exc
+
+    async def aclose(self) -> None:
+        await self._packed.aclose()
+
+
+async def _unpacked_in_pieces(
+    response: httpx.Response, *, request: httpx.Request
+) -> httpx.Response:
+    """`response`, whose body no longer needs httpx to unpack it. An answer packed more than
+    once is refused: each layer multiplies the last by up to a thousand, and no server we
+    deliver to needs it."""
+    named = [
+        name.strip().lower()
+        for name in response.headers.get("content-encoding", "").split(",")
+        if name.strip().lower() in _PACKINGS
+    ]
+    if not named:
+        return response
+    packed = response.stream
+    assert isinstance(packed, httpx.AsyncByteStream)
+    if len(named) > 1:
+        await packed.aclose()
+        raise httpx.DecodingError("the answer was packed more than once", request=request)
+    headers = [
+        (name, value)
+        for name, value in response.headers.multi_items()
+        if name.lower() not in ("content-encoding", "content-length")
+    ]
+    return httpx.Response(
+        response.status_code,
+        headers=headers,
+        stream=_PiecewiseStream(packed, _PACKINGS[named[0]]),
+        extensions=response.extensions,
+    )
+
 
 @functools.cache
 def _tls() -> ssl.SSLContext:
@@ -792,9 +879,10 @@ async def read_capped(
     what a third party's answer can cost us).
 
     Streamed rather than `client.send(request)`, which buffers whatever the sender chooses
-    to send; the cap counts decoded bytes, so a small compressed answer cannot inflate past
-    it. `deadline_s` bounds the whole exchange, because httpx's read timeout restarts on
-    every chunk and a sender dripping one byte at a time never trips it.
+    to send; the cap counts decoded bytes, and `egress_client` unpacks a compressed answer in
+    small pieces, so a small one cannot inflate past it. `deadline_s` bounds the whole
+    exchange, because httpx's read timeout restarts on every chunk and a sender dripping one
+    byte at a time never trips it.
     """
 
     async def _exchange() -> CappedResponse:
