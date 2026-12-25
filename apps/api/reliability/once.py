@@ -28,6 +28,7 @@ from apps.api.reliability.service import (
     claim_idempotency,
     complete_idempotency,
     scope_key,
+    sized_idempotency_key,
 )
 
 
@@ -54,7 +55,7 @@ async def make_once[Made: BaseModel](
         scope=scope_key(tenant_id=principal.tenant_id, user_id=principal.user_id),
         route=route,
         method="POST",
-        key=key,
+        key=sized_idempotency_key(key),
         request_hash=body_hash(dict(asked)),
     )
     if claim.state == "replay":
