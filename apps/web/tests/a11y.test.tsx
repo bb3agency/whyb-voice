@@ -170,6 +170,7 @@ import ExistingNumberPage from "@/app/c/[slug]/phone-number/existing-number/page
 import BusinessProfilePage from "@/app/c/[slug]/settings/business/page";
 import LeadDetailsPage from "@/app/c/[slug]/settings/lead-details/page";
 import ClientLlmModelPage from "@/app/c/[slug]/settings/models/page";
+import CloseAccountPage from "@/app/c/[slug]/settings/close-account/page";
 import TeamPage from "@/app/c/[slug]/settings/team/page";
 import BillingPage from "@/app/c/[slug]/billing/page";
 import AgreementsPage from "@/app/c/[slug]/agreements/page";
@@ -4213,6 +4214,22 @@ const CLIENT_SCREENS: Screen[] = [
     routes: {
       "/v1/me": ME,
       "/v1/organization/llm-defaults": clientLlmTiers(),
+    },
+  },
+  {
+    file: "c/[slug]/settings/close-account/page.tsx",
+    realm: "client",
+    element: () => <CloseAccountPage />,
+    routes: {
+      "/v1/me": ME,
+      "/v1/account-closure": {
+        business_name: "Sri Traders",
+        live_agents: 2,
+        rented_numbers: 1,
+        forfeited_credit_inr: "1240.50",
+        grace_days: 30,
+        erase_on: "2027-01-25",
+      },
     },
   },
   {
