@@ -676,14 +676,18 @@ def _dbapi_cause(exc: BaseException) -> BaseException:
 
 
 def _database_busy(exc: BaseException) -> bool:
-    """A statement cancelled by `statement_timeout` or refused by `lock_timeout`, or no pooled
-    connection free within `db/session._POOL_TIMEOUT_S`, so nothing was asked at all."""
+    """A statement cancelled by `statement_timeout` or refused by `lock_timeout`, one of two
+    transactions that waited for each other (Postgres ends one, whole), or no pooled connection
+    free within `db/session._POOL_TIMEOUT_S`, so nothing was asked at all."""
     from psycopg import errors as pg_errors
     from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
     if isinstance(exc, PoolTimeoutError):
         return True
-    return isinstance(_dbapi_cause(exc), pg_errors.QueryCanceled | pg_errors.LockNotAvailable)
+    return isinstance(
+        _dbapi_cause(exc),
+        pg_errors.QueryCanceled | pg_errors.LockNotAvailable | pg_errors.DeadlockDetected,
+    )
 
 
 def unhandled_problem_response(path: str, exc: BaseException) -> JSONResponse:

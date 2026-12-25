@@ -32,8 +32,11 @@ async def beside[T](
     tenant_id: uuid.UUID,
     first: Callable[[AsyncSession], Awaitable[object]],
     second: Callable[[], Awaitable[T]],
+    *,
+    then: Callable[[AsyncSession], Awaitable[object]] | None = None,
 ) -> T:
-    """`second`, begun while `first`'s writes are held and not yet committed."""
+    """`second`, begun while `first`'s writes are held and not yet committed. `then` is what the
+    first goes on to do once the second waits for it."""
 
     async def run() -> T:
         return await second()
@@ -49,6 +52,8 @@ async def beside[T](
                     if await _waits_for(pid):
                         break
                     await asyncio.sleep(0.01)
+            if then is not None:
+                await then(holder)
         return await task
 
 

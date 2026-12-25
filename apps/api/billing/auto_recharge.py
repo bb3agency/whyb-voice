@@ -871,13 +871,17 @@ async def _drop_claim(tenant_id: UUID, claim_id: UUID) -> None:
     """Forget a claim that never got an order. It records nothing that happened, and kept it
     would hold the one pending slot for three days."""
     async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text(
-                "DELETE FROM auto_recharge_charges WHERE id = :id AND status = 'pending' "
-                "AND order_id = :placeholder"
-            ),
-            {"id": claim_id, "placeholder": f"{_CLAIM_ORDER_PREFIX}{claim_id}"},
-        )
+        await _forget_claim(session, claim_id)
+
+
+async def _forget_claim(session: AsyncSession, claim_id: UUID) -> None:
+    await session.execute(
+        text(
+            "DELETE FROM auto_recharge_charges WHERE id = :id AND status = 'pending' "
+            "AND order_id = :placeholder"
+        ),
+        {"id": claim_id, "placeholder": f"{_CLAIM_ORDER_PREFIX}{claim_id}"},
+    )
 
 
 async def _drop_abandoned_claims(tenant_id: UUID, *, now: datetime) -> None:
@@ -971,6 +975,17 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
             await _drop_claim(tenant_id, claim_id)
             raise RechargeNotOpenedError(exc.code) from exc
         async with tenant_session(tenant_id) as session:
+            # Asked again, because opening the order takes seconds: nobody is charged after
+            # switching this off, withdrawing the approval or changing the amount.
+            asked = await _settings_row(session, tenant_id, lock=True)
+            if (
+                asked is None
+                or not asked.enabled
+                or asked.token_id != token_id
+                or Decimal(str(asked.amount_inr)) != amount
+            ):
+                await _forget_claim(session, claim_id)
+                return "settings_changed"
             await record_route(
                 session,
                 tenant_id=tenant_id,
