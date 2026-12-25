@@ -880,6 +880,38 @@ async def test_a_rejection_needs_a_reason_and_also_deletes_the_owner_id(s3: Fake
     ]
 
 
+async def test_a_decision_recorded_by_hand_closes_the_clients_wait_like_a_review(
+    s3: FakeS3,
+) -> None:
+    """The client's screen says "We will tell you when it is done" and that the owner's ID is
+    deleted once somebody decides, whichever of the two forms the operator used."""
+    org = await _tenant()
+    tenant_id = UUID(str(org["id"]))
+    await _manual_submission(org, s3)
+    record = {
+        "url": f"/v1/admin/tenants/{tenant_id}/kyc",
+        "headers": confirmed(await _admin_headers(), f"record_kyc:{tenant_id}"),
+        "json": {"status": "rejected", "rejection_reason": "The PAN card is blurred."},
+    }
+    async with _client() as http:
+        for _ in range(2):  # pressed twice: told once
+            recorded = await http.post(**record)
+            assert recorded.status_code == 200, recorded.text
+    async with untenanted_session() as session:
+        told = (
+            await session.scalars(
+                text(
+                    "SELECT payload->>'decision' FROM outbox_messages "
+                    "WHERE job = 'notify_kyc_decision' AND payload->>'tenant_id' = :t"
+                ),
+                {"t": str(tenant_id)},
+            )
+        ).all()
+    async with tenant_session(tenant_id) as session:
+        held = (await current_documents(session, tenant_id=tenant_id))["owner_id"].held
+    assert (told, held) == (["reject"], False)
+
+
 async def test_the_manual_submit_refuses_what_it_cannot_review(s3: FakeS3) -> None:
     org = await _tenant()
     headers = await _headers(org)

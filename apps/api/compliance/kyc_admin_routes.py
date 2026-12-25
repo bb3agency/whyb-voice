@@ -417,16 +417,16 @@ async def set_tenant_digilocker_requirement(
             detail="The reason is recorded with the requirement.",
             remediation="Add a short reason and save again.",
         )
-    if body.required and not available_provider().available:
-        # Only a completed run lifts the pause, and nobody could start one.
-        raise ProblemError.business_rule(
-            "kyc_digilocker_not_set_up",
-            "DigiLocker is not set up on this platform yet, so this client could never finish it.",
-            remediation="Review the owner's documents instead, or set DigiLocker up first.",
-        )
     async with tenant_session(tenant_id) as scoped:
         if not await tenant_exists(scoped, tenant_id):
             raise ProblemError.not_found("Client")
+        if body.required and not available_provider().available:
+            # Only a completed run lifts the pause, and nobody could start one.
+            raise ProblemError.business_rule(
+                "kyc_digilocker_not_set_up",
+                "DigiLocker is not set up here yet, so this client could never finish it.",
+                remediation="Review the owner's documents instead, or set DigiLocker up first.",
+            )
         await set_digilocker_requirement(
             scoped,
             tenant_id=tenant_id,
