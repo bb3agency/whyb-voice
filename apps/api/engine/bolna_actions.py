@@ -38,7 +38,7 @@ from whyb_shared.engine_scope import named_handle, vendor_id
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
-from apps.api.engine.bolna import EXECUTION_VARIABLE, BolnaEngine, held_tools
+from apps.api.engine.bolna import EXECUTION_VARIABLE, BolnaEngine, _listed, held_tools
 from apps.api.engine.in_call_actions import (
     CALL_ID_FIELD,
     SECRET_HEADER,
@@ -344,7 +344,7 @@ class BolnaActions:
                     "page_size": 1,
                 },
             )
-            if page.get("data"):
+            if _listed(page, "executions"):
                 return True
         return False
 

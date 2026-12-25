@@ -541,7 +541,7 @@ async def test_a_list_the_engine_did_not_give_is_never_read_as_an_empty_one(
     lost had never been placed."""
     vendor = BolnaDouble()
     engine = over(vendor)
-    await engine.create_agent(_cfg())
+    ref = await engine.create_agent(_cfg())
     whole = engine.request
 
     async def told_nothing(method: str, path: str, **kwargs: Any) -> dict[str, Any]:
@@ -553,6 +553,7 @@ async def test_a_list_the_engine_did_not_give_is_never_read_as_an_empty_one(
     for asked in (
         lambda: engine.create_agent(_cfg()),
         lambda: engine.list_executions(since=datetime.now(UTC) - timedelta(hours=1)),
+        lambda: BolnaActions(engine).has_live_call(ref),
     ):
         with pytest.raises(ProblemError) as refused:
             await asked()
