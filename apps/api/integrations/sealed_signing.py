@@ -10,8 +10,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from apps.api.core.envelope import KekRing
-from apps.api.core.sealed_text import open_text, rewrap_text, seal_text
+from apps.api.core.sealed_text import open_text, seal_text
 
 
 def signing_secret_context(tenant_id: UUID | str, endpoint_id: UUID | str) -> str:
@@ -29,15 +28,8 @@ def open_signing_secret(
     return open_text(stored, context=signing_secret_context(tenant_id, endpoint_id))
 
 
-def rewrap_signing_secret(
-    stored: str, *, tenant_id: UUID | str, endpoint_id: UUID | str, ring: KekRing
-) -> str:
-    return rewrap_text(stored, context=signing_secret_context(tenant_id, endpoint_id), ring=ring)
-
-
 __all__ = [
     "open_signing_secret",
-    "rewrap_signing_secret",
     "seal_signing_secret",
     "signing_secret_context",
 ]

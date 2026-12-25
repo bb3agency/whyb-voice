@@ -14,12 +14,10 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from apps.api.core.envelope import KekRing
 from apps.api.core.sealed_text import (
     SEALED_PREFIX,
     is_sealed,
     open_text,
-    rewrap_text,
     seal_text,
 )
 
@@ -40,17 +38,10 @@ def open_source_secret(
     return open_text(stored, context=source_secret_context(tenant_id, webhook_id))
 
 
-def rewrap_source_secret(
-    stored: str, *, tenant_id: UUID | str, webhook_id: UUID | str, ring: KekRing
-) -> str:
-    return rewrap_text(stored, context=source_secret_context(tenant_id, webhook_id), ring=ring)
-
-
 __all__ = [
     "SEALED_PREFIX",
     "is_sealed",
     "open_source_secret",
-    "rewrap_source_secret",
     "seal_source_secret",
     "source_secret_context",
 ]
