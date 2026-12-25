@@ -4310,10 +4310,13 @@ async def margin_for_tenant(
 #:
 #: On an engine priced by attested minute the phone line and the hearing are inside that minute:
 #: their rows carry no cost on every call, priced or not, and `platform_min` alone says which.
+UNPRICED_ROW_SQL: Final = (
+    "unit_cost_paid IS NULL "
+    "AND NOT (unit_type IN ('telephony_s', 'stt_min') AND meta ? 'billed_minutes')"
+)
 _UNPRICED_ROWS_SQL: Final = (
     "SELECT count(*) FROM usage_events WHERE tenant_id = :tid "
-    f"AND {_IST_MONTH_WINDOW} AND {_NOT_AI_UNITS} AND unit_cost_paid IS NULL "
-    "AND NOT (unit_type IN ('telephony_s', 'stt_min') AND meta ? 'billed_minutes')"
+    f"AND {_IST_MONTH_WINDOW} AND {_NOT_AI_UNITS} AND {UNPRICED_ROW_SQL}"
 )
 
 
@@ -4347,6 +4350,7 @@ __all__ = [
     "RESTATEMENT_META_KIND",
     "RESTATEMENT_REF_PREFIX",
     "ROUNDING",
+    "UNPRICED_ROW_SQL",
     "UNSURCHARGED_MODEL",
     "WALLET_LEVEL_EMPTY",
     "WALLET_LEVEL_LOW",

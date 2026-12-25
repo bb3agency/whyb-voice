@@ -5964,6 +5964,7 @@ const ADMIN_SCREENS: Screen[] = [
         erasure_filed_at: null,
         started_by: null,
         cost_to_us_inr: "1284.50",
+        unpriced_rows: 0,
       },
     },
   },

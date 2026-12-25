@@ -866,6 +866,7 @@ function creditUsage(
     number_rental_inr: "0.00",
     adjustments_inr: "0.00",
     expired_inr: "0.00",
+    refunded_inr: "0.00",
     ...over,
   });
   return { month: "2026-10", this_month: period("this_month", thisMonth), all_time: period("all_time", allTime) };
@@ -911,6 +912,16 @@ describe("where the money went", () => {
     await within(panel).findAllByText("₹40");
     expect(panel.textContent).toMatch(/Credit expired in .*₹500/);
     expect(within(panel).getByRole("table").textContent).not.toContain("expired");
+  });
+
+  it.each([
+    ["250.00", /Refunded to you in .*₹250/],
+    ["-250.00", /Refund put back in your credit in .*: ₹250/],
+  ])("shows a refund of %s as its own line, never as spending", async (refunded_inr, said) => {
+    await renderBillingHub(routes({ [CREDIT_USAGE_PATH]: creditUsage({ calls_inr: "40.00", spent_inr: "40.00", refunded_inr }) }));
+    const panel = await card();
+    await waitFor(() => expect(panel.textContent).toMatch(said));
+    expect(within(panel).getByRole("table").textContent).not.toContain("Refund");
   });
 
   it("switches to the wallet's whole life on All time", async () => {

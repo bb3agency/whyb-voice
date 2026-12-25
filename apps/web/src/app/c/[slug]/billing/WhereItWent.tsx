@@ -23,7 +23,8 @@ import { useCreditUsage, type CreditUsagePeriod } from "@/lib/api/voiceTiers";
  * spent" is itself an answer.
  *
  * Credit that lapsed unused is not spend: it is its own "Credit expired" line beside the
- * credit added, never a part of the donut or of `spent_inr`.
+ * credit added, never a part of the donut or of `spent_inr`. Money refunded to the client's card
+ * or bank is a line of its own the same way.
  *
  * **NO ARITHMETIC ON MONEY HAPPENS HERE.** `spent_inr` is the server's sum of the four
  * parts; every figure a reader sees is its string through `formatINR`. `Number()` is used
@@ -55,7 +56,8 @@ export function WhereItWent({ session }: { session: Session }) {
         <Skeleton rows={4} label="Loading where your credit went" />
       ) : !hasNonZeroDigit(figures.spent_inr) &&
         !hasNonZeroDigit(figures.added_inr) &&
-        !hasNonZeroDigit(figures.expired_inr) ? (
+        !hasNonZeroDigit(figures.expired_inr) &&
+        !hasNonZeroDigit(figures.refunded_inr) ? (
         <EmptyState
           illustration={<EmptySketch kind="deliveries" />}
           message={period === "month" ? "Nothing has moved on your credit this month." : "Nothing has moved on your credit yet."}
@@ -88,6 +90,15 @@ export function WhereItWent({ session }: { session: Session }) {
             <p className="text-body text-ink-muted">
               Credit expired {scope}:{" "}
               <span className="whitespace-nowrap font-semibold tabular-nums text-ink">{formatINR(figures.expired_inr)}</span>
+            </p>
+          ) : null}
+          {hasNonZeroDigit(figures.refunded_inr) ? (
+            <p className="text-body text-ink-muted">
+              {/* Below zero when a refund set aside earlier did not go through and came back. */}
+              {figures.refunded_inr.startsWith("-") ? "Refund put back in your credit" : "Refunded to you"} {scope}:{" "}
+              <span className="whitespace-nowrap font-semibold tabular-nums text-ink">
+                {formatINR(figures.refunded_inr.replace("-", ""))}
+              </span>
             </p>
           ) : null}
         </div>

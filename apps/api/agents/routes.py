@@ -804,8 +804,9 @@ async def create_agent_route(
     description=(
         "Applies immediately. A live agent is re-published to the voice platform in the "
         "same transaction — including the numbers it answers, so switching a two-way "
-        "agent to outbound-only really does stop it picking up — and if that push fails "
-        "nothing is saved.\n\n"
+        "agent to outbound-only really does stop it picking up. If the agent's own publish is "
+        "refused, nothing is saved; an inbound line or campaign that refuses it is tried again "
+        "by itself.\n\n"
         "`reply_languages` sets the languages the agent replies in, in order, at most four; "
         "the first becomes its main language and the one it falls back to when it cannot "
         "tell which language a caller is speaking.\n\n"
@@ -1445,7 +1446,9 @@ class CallerScreenOut(BaseModel):
         "longest call wherever they are still the default (`give_callers_time_settings` "
         "names them).\n\n"
         "Applies immediately: a live agent is re-published to the voice platform in the "
-        "same transaction, and if that push fails nothing is saved."
+        "same transaction. If the agent's own publish is refused, nothing is saved. An inbound "
+        "line or campaign that refuses it is tried again by itself, and `engine_synced` is "
+        "false until then."
     ),
 )
 async def set_caller_screen_route(

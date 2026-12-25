@@ -419,3 +419,21 @@ async def test_the_lead_lens_narrows_to_the_people_one_line_spoke_to() -> None:
         )
     assert found.status_code == 200, found.text
     assert [lead["id"] for lead in found.json()["items"]] == [str(theirs)]
+
+
+async def test_the_list_and_the_file_narrow_to_the_calls_a_person_placed() -> None:
+    tenant_id, slug, token = await _make_tenant()
+    await _seed_calls(tenant_id)
+    async with tenant_session(tenant_id) as s:
+        await s.execute(
+            text("UPDATE calls SET placed_by_person = true WHERE direction = 'outbound'")
+        )
+    params = {"placed_by_person": "true"}
+    async with _client() as http:
+        listed = await http.get("/v1/calls", params=params, headers=_headers(slug, token))
+        exported = await http.get(
+            "/v1/calls/export.csv", params=params, headers=_headers(slug, token)
+        )
+    assert [c["direction"] for c in listed.json()] == ["outbound"]
+    rows = list(csv.reader(io.StringIO(exported.text)))
+    assert [row[1] for row in rows[1:]] == ["Outgoing"]

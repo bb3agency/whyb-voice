@@ -1,6 +1,19 @@
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
-import { formatCountOf, formatINRExact } from "@/components/ui";
+import { formatCountOf, formatINRExact, hasNonZeroDigit } from "@/components/ui";
 import type { CostBreakdown } from "@/lib/api/spend";
+
+/** Our cost as far as it is known: a figure that leaves out usage nobody recorded a rate for is a
+ *  floor, and one made of nothing else is not known, never ₹0. */
+export function costSoFar(amount: string, unpricedRows: number): string {
+  if (!(unpricedRows > 0)) return formatINRExact(amount);
+  return hasNonZeroDigit(amount) ? `At least ${formatINRExact(amount)}` : "Not known yet";
+}
+
+/** What `costSoFar` leaves out, in one sentence; nothing when every cost has its price. */
+export function unpricedLine(unpricedRows: number): string | null {
+  if (!(unpricedRows > 0)) return null;
+  return `${formatCountOf(unpricedRows, "cost has", "costs have")} no price, because a rate was not recorded. The real cost is higher.`;
+}
 
 /**
  * WHAT A CLIENT COST US, SPLIT BY WHAT IT BOUGHT — one rendering for the three screens that
@@ -13,13 +26,16 @@ import type { CostBreakdown } from "@/lib/api/spend";
  */
 export function CostBreakdownList({
   breakdown,
+  unpricedRows,
   total = true,
 }: {
   breakdown: CostBreakdown;
+  /** Usage rows these figures leave out because nobody recorded a rate for them. */
+  unpricedRows: number;
   /** Off where the total already stands above the list as the screen's figure. */
   total?: boolean;
 }) {
-  const rows = [
+  const rows: { label: string; value: string; detail: string | null; unknown?: boolean }[] = [
     {
       label: `${ASSISTANT_NAME} and other AI help`,
       value: breakdown.assistant_inr,
@@ -34,6 +50,8 @@ export function CostBreakdownList({
       label: "Calls",
       value: breakdown.calls_inr,
       detail: formatCountOf(breakdown.calls, "call"),
+      // Calls that cost nothing do not exist: with a rate missing, theirs is the missing one.
+      unknown: unpricedRows > 0 && breakdown.calls > 0 && !hasNonZeroDigit(breakdown.calls_inr),
     },
     { label: "Phone number rental", value: breakdown.other_inr, detail: null },
     {
@@ -48,7 +66,7 @@ export function CostBreakdownList({
         <div key={row.label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5">
           <dt className="text-meta text-ink-muted">{row.label}</dt>
           <dd className="ml-auto text-right text-body tabular-nums text-ink">
-            {formatINRExact(row.value)}
+            {row.unknown ? "Not known yet" : formatINRExact(row.value)}
             {/* Under the amount: beside it, the amounts ended at three different places. */}
             {row.detail && <span className="block text-meta text-ink-muted">{row.detail}</span>}
           </dd>
@@ -58,7 +76,7 @@ export function CostBreakdownList({
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5">
           <dt className="text-meta font-semibold text-ink">Total cost to us</dt>
           <dd className="ml-auto text-right text-body font-semibold tabular-nums text-ink">
-            {formatINRExact(breakdown.total_inr)}
+            {costSoFar(breakdown.total_inr, unpricedRows)}
           </dd>
         </div>
       )}
@@ -71,8 +89,11 @@ export function costBreakdownFacts(
   prefix: string,
   scope: string,
   breakdown: CostBreakdown,
+  unpricedRows: number,
 ): { key: string; label: string; value: string }[] {
+  const unpriced = unpricedLine(unpricedRows);
   return [
+    ...(unpriced ? [{ key: `${prefix}_unpriced`, label: `Costs with no price, ${scope}`, value: unpriced }] : []),
     { key: `${prefix}_total_inr`, label: `Cost to us, all in, ${scope} (₹)`, value: breakdown.total_inr },
     {
       key: `${prefix}_assistant`,

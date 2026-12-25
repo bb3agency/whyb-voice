@@ -46,7 +46,7 @@ from fastapi import APIRouter, Depends, Header, Request
 from pydantic import Field, field_validator
 
 from apps.api.admin.service import tenant_exists
-from apps.api.billing.cost_breakdown import CostBreakdownOut
+from apps.api.billing.cost_breakdown import CostBreakdownOut, unpriced_rows_between
 from apps.api.billing.first_payment import on_operator_conversion
 from apps.api.billing.service import to_paise
 from apps.api.billing.trials import (
@@ -231,6 +231,9 @@ class TrialStatusOut(TrialOut):
     #: same reader the Spend screen and the Overview use over the month, so the three
     #: screens agree. Defaulted only so older bundles' generated types stay valid.
     cost_breakdown: CostBreakdownOut | None = None
+    #: Usage rows `cost_to_us_inr` leaves out because nobody recorded a rate for them. Above
+    #: zero, that cost is a floor, and it is never shown as ₹0.
+    unpriced_rows: int
     #: Test-call minutes used so far (D-697), rounded up to whole minutes.
     minutes_used: int
 
@@ -436,6 +439,13 @@ async def read_trial_status(
             if state is not None
             else None
         )
+        unpriced = (
+            await unpriced_rows_between(
+                scoped, tenant_id=tenant_id, start=state.started_at, end=state.covered_until
+            )
+            if state is not None
+            else 0
+        )
         seconds = (
             await trial_seconds_used(scoped, tenant_id=tenant_id, trial=state)
             if state is not None
@@ -453,6 +463,7 @@ async def read_trial_status(
         **base.model_dump(),
         cost_to_us_inr=to_paise(breakdown.total_inr),
         cost_breakdown=CostBreakdownOut.of(breakdown),
+        unpriced_rows=unpriced,
         minutes_used=minutes_of(seconds),
     )
 

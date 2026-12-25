@@ -441,10 +441,10 @@ _ADMIN_DESCRIPTION = (
 )
 
 _APPLIES_NOW = (
-    "\n\nEvery LIVE agent that has not chosen a model of its own is re-published to the "
-    "voice platform in the same transaction, so the change reaches the phone line and not "
-    "only this record. If that push fails, nothing is saved. Agents that have chosen a "
-    "model of their own are untouched — this sets what the others follow."
+    "\n\nThe choice is saved at once. Every LIVE agent that has not chosen a model of its own "
+    "is then re-published to the voice platform in the background, within moments, and tried "
+    "again by itself when that is refused. Agents that have chosen a model of their own are "
+    "untouched: this sets what the others follow."
 )
 
 

@@ -164,7 +164,8 @@ export function DevelopersScreen() {
         <CopyButton value={CHECK_KEY} label="Copy the command" />
       </div>
       <p className="mt-3 text-meta text-ink-muted">
-        Calls that ring a phone need an <span className="font-mono">Idempotency-Key</span> header.
+        Calls that ring a phone need an <span className="font-mono">Idempotency-Key</span> header of up to
+        255 characters.
       </p>
       <p className="mt-1 text-meta text-ink-muted">
         <Link href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)} className="underline">

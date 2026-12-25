@@ -593,7 +593,7 @@ export interface paths {
         put?: never;
         /**
          * Lead push from IndiaMART, a property portal or LeadSquared (D-942)
-         * @description For senders that post to a URL and cannot add a header. The secret travels in the `token` query parameter of the address shown once when the source is created; the `X-Ingest-Secret` header is accepted too. Every verified push is answered 200, including the leads we could not use, which appear in the delivery log with the reason.
+         * @description For senders that post to a URL and cannot add a header. The secret travels in the `token` query parameter of the address shown once when the source is created; the `X-Ingest-Secret` header is accepted too. A verified push is answered 200, including the leads we could not use, which appear in the delivery log with the reason. A push with more than 50 new leads is answered 503 `lead_push_too_many` once that many are saved: sending the same push again takes the rest.
          */
         post: operations["ingest_push_hooks_v1_ingest_push__webhook_id__post"];
         delete?: never;
@@ -2114,7 +2114,7 @@ export interface paths {
          *
          *     Send `null` to put the account back on the platform's model. A model this platform does not run is refused with `llm_model_not_available`; one it supports but cannot serve yet with `llm_model_not_deployed`. Recorded in the audit ledger against the client's account, because it changes what their calls cost and how their agents answer.
          *
-         *     Every LIVE agent that has not chosen a model of its own is re-published to the voice platform in the same transaction, so the change reaches the phone line and not only this record. If that push fails, nothing is saved. Agents that have chosen a model of their own are untouched — this sets what the others follow.
+         *     The choice is saved at once. Every LIVE agent that has not chosen a model of its own is then re-published to the voice platform in the background, within moments, and tried again by itself when that is refused. Agents that have chosen a model of their own are untouched: this sets what the others follow.
          */
         put: operations["admin_set_llm_default_v1_admin_organizations__org_id__llm_defaults_put"];
         post?: never;
@@ -2462,7 +2462,7 @@ export interface paths {
          * Set the per-agent max call length — the cost-runaway guard (§2b:107)
          * @description The operator's door onto the same write, for onboarding and for support acting as themselves. A client sets their own agent's cap on `PATCH /v1/agents/{agent_id}/call-cap`.
          *
-         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If that push fails nothing is saved. It binds the NEXT call — a call already in progress runs to its own cap.
+         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If the agent's own publish is refused, nothing is saved. An inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then. It binds the NEXT call: a call already in progress runs to its own cap.
          *
          *     `null` restores the platform default; it never means unlimited. Out-of-range values are refused with `call_cap_out_of_range`.
          */
@@ -2563,7 +2563,10 @@ export interface paths {
         /** Prompt version history, newest first — `active` is the pointer, not a flag */
         get: operations["prompt_history_v1_admin_tenants__tenant_id__agents__agent_id__prompt_get"];
         put?: never;
-        /** Write a new immutable prompt version; a LIVE agent is re-published */
+        /**
+         * Write a new prompt version; on a live agent it waits for Apply
+         * @description On a live agent the version is staged: callers keep hearing the applied one until `POST /v1/admin/tenants/{tenant_id}/agents/{agent_id}/apply`. Any other agent takes it at once, and one the voice platform already holds is re-published with it.
+         */
         post: operations["write_prompt_v1_admin_tenants__tenant_id__agents__agent_id__prompt_post"];
         delete?: never;
         options?: never;
@@ -2923,8 +2926,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete a client's draft that never made a call, with a reason; the client is told
-         * @description Deletes only a draft that never dialled; anything else is refused with `campaign_has_history` (archive it instead). Needs `X-Confirm-Action: delete_campaign:<campaign_id>` and a recent second factor.
+         * Delete a client's campaign, with a reason; the client is told
+         * @description Deletes a draft that never dialled. While deleting started campaigns is switched on for this server, it also deletes an archived campaign that has finished or was stopped; its calls, recordings and charges are kept. Refused with `campaign_has_history` for any other campaign, `campaign_not_archived` for a finished one not archived yet, and `campaign_has_scrub_record` for one with a do-not-disturb check on record. Needs `X-Confirm-Action: delete_campaign:<campaign_id>` and a recent second factor.
          */
         delete: operations["admin_delete_v1_admin_tenants__tenant_id__campaigns__campaign_id__delete"];
         options?: never;
@@ -4554,7 +4557,7 @@ export interface paths {
         head?: never;
         /**
          * Rename an agent, change its calling direction or language, or pick its model
-         * @description Applies immediately. A live agent is re-published to the voice platform in the same transaction — including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up — and if that push fails nothing is saved.
+         * @description Applies immediately. A live agent is re-published to the voice platform in the same transaction — including the numbers it answers, so switching a two-way agent to outbound-only really does stop it picking up. If the agent's own publish is refused, nothing is saved; an inbound line or campaign that refuses it is tried again by itself.
          *
          *     `reply_languages` sets the languages the agent replies in, in order, at most four; the first becomes its main language and the one it falls back to when it cannot tell which language a caller is speaking.
          *
@@ -4758,7 +4761,7 @@ export interface paths {
          * How long one of your calls may run before it is ended (D-586)
          * @description The cost-runaway guard on one of your own agents — the screen's "Longest one call may run". `worst_case_call_cost_inr` on the response is what one call that runs the whole cap costs YOU, struck at the dearest minute this account can be charged.
          *
-         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If that push fails nothing is saved. It binds the NEXT call — a call already in progress runs to its own cap.
+         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction, so a cap that only lands in our table cannot be displayed as if it were enforced. If the agent's own publish is refused, nothing is saved. An inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then. It binds the NEXT call: a call already in progress runs to its own cap.
          *
          *     `null` restores the platform default; it never means unlimited. Out-of-range values are refused with `call_cap_out_of_range`.
          */
@@ -4996,7 +4999,7 @@ export interface paths {
          *
          *     Switching on also gives the agent the "Give callers time" silence settings and longest call wherever they are still the default (`give_callers_time_settings` names them).
          *
-         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction, and if that push fails nothing is saved.
+         *     Applies immediately: a live agent is re-published to the voice platform in the same transaction. If the agent's own publish is refused, nothing is saved. An inbound line or campaign that refuses it is tried again by itself, and `engine_synced` is false until then.
          */
         patch: operations["set_caller_screen_route_v1_agents__agent_id__caller_screen_patch"];
         trace?: never;
@@ -18051,7 +18054,7 @@ export interface paths {
          *
          *     Send `null` to go back to following WHYB Voice's default. A tier that is not switched on yet is refused with `llm_tier_not_available`. Choosing the tier the account is already on changes nothing. Where `tier_choosable` is false (a voice platform that runs its own models, whose model is included in the per-minute price) any tier is refused with `llm_tier_not_chosen_here`; `null` is still accepted.
          *
-         *     Every LIVE agent that has not chosen a model of its own is re-published to the voice platform in the same transaction, so the change reaches the phone line and not only this record. If that push fails, nothing is saved. Agents that have chosen a model of their own are untouched — this sets what the others follow.
+         *     The choice is saved at once. Every LIVE agent that has not chosen a model of its own is then re-published to the voice platform in the background, within moments, and tried again by itself when that is refused. Agents that have chosen a model of their own are untouched: this sets what the others follow.
          */
         put: operations["set_organization_llm_default_v1_organization_llm_defaults_put"];
         post?: never;
@@ -28071,6 +28074,8 @@ export interface components {
              * @enum {string}
              */
             period: "this_month" | "all_time";
+            /** Refunded Inr */
+            refunded_inr: string;
             /** Spent Inr */
             spent_inr: string;
         };
@@ -47363,6 +47368,8 @@ export interface components {
              * Format: uuid
              */
             trial_id: string;
+            /** Unpriced Rows */
+            unpriced_rows: number;
         };
         /** TryChatIn */
         TryChatIn: {
@@ -50286,7 +50293,10 @@ export interface operations {
     place_call_api_v1_calls_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required, or the request is refused with 400. One fresh value per attempt, such as a UUID, of at most 255 characters (longer is refused with 400 `idempotency_key_too_long`). The same key twice is the same request. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -50906,7 +50916,10 @@ export interface operations {
     create_lead_api_v1_leads_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required, or the request is refused with 400. One fresh value per attempt, such as a UUID, of at most 255 characters (longer is refused with 400 `idempotency_key_too_long`). The same key twice is the same request. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -64236,6 +64249,8 @@ export interface operations {
                 inbound_line_id?: string | null;
                 follow_up?: ("done" | "not_done") | null;
                 callback_open?: boolean | null;
+                /** @description True: only the one-off calls a person placed (Make a call) */
+                placed_by_person?: boolean;
             };
             header?: {
                 "X-Confirm-Action"?: string | null;

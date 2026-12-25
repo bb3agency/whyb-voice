@@ -107,6 +107,7 @@ function trial(over: Partial<TrialStatus> = {}): TrialStatus {
     erasure_filed_at: null,
     started_by: ME.user_id,
     cost_to_us_inr: "1284.50",
+    unpriced_rows: 0,
     free_minutes: 30,
     minutes_used: 4,
     ...over,
@@ -288,6 +289,17 @@ describe("the trial control on the credits screen", () => {
     await fillTrial("14");
     // FOR HOW LONG, on the button itself once the figure is known.
     expect(startButton().textContent).toContain("14");
+  });
+
+  it.each([
+    ["0.00", 2, "Not known yet", "2 costs have no price"],
+    ["12.50", 1, "At least ₹12.50", "1 cost has no price"],
+  ])("never shows a cost nobody priced as nothing (%s, %d missing)", async (cost_to_us_inr, unpriced_rows, shown, said) => {
+    await render({ [TRIAL_PATH]: trial({ cost_to_us_inr, unpriced_rows }) });
+    const figure = (await screen.findByText("Cost to WHYB Voice so far")).parentElement as HTMLElement;
+    expect(figure.textContent).toContain(shown);
+    expect(figure.textContent).not.toContain("₹0");
+    expect(document.body.textContent).toContain(said);
   });
 
   it("shows what a running trial has cost us, and offers to end it or replace its terms", async () => {

@@ -697,8 +697,9 @@ async def undo(
 _CAP_DESCRIPTION = (
     "Applies immediately: a live agent is re-published to the voice platform in the same "
     "transaction, so a cap that only lands in our table cannot be displayed as if it were "
-    "enforced. If that push fails nothing is saved. It binds the NEXT call — a call "
-    "already in progress runs to its own cap.\n\n"
+    "enforced. If the agent's own publish is refused, nothing is saved. An inbound line or "
+    "campaign that refuses it is tried again by itself, and `engine_synced` is false until "
+    "then. It binds the NEXT call: a call already in progress runs to its own cap.\n\n"
     "`null` restores the platform default; it never means unlimited. Out-of-range values "
     "are refused with `call_cap_out_of_range`."
 )

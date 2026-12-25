@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import copy
+import json
 from typing import Any
 
+from apps.api.reliability.service import IDEMPOTENCY_KEY_MAX
 from scripts import check_public_api_snapshot as gate
 
 
@@ -56,3 +58,11 @@ def test_a_removal_a_retype_and_a_new_required_request_field_are_breaking() -> N
 
 def test_the_committed_snapshot_is_the_live_surface() -> None:
     assert gate.main([]) == 0
+
+
+def test_the_published_document_names_the_key_header_and_its_real_limit() -> None:
+    """The two requests that need an `Idempotency-Key` say so, with the limit the server holds."""
+    published = json.loads(gate.SNAPSHOT.read_text())
+    for path in ("/api/v1/calls", "/api/v1/leads"):
+        named = {p["name"]: p for p in published["paths"][path]["post"]["parameters"]}
+        assert named["Idempotency-Key"]["schema"]["maxLength"] == IDEMPOTENCY_KEY_MAX

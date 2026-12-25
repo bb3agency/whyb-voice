@@ -143,7 +143,7 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
               ? `${data.ai_assist.used_inr} across ${formatCountOf(data.ai_assist.requests, "action")}, of which ${data.ai_assist.kb_used_inr} was preparing what they added (${formatCountOf(data.ai_assist.kb_requests, "job")})`
               : "none — this client ran no AI this month",
           },
-          ...(data.cost_all_in ? costBreakdownFacts("all_in", "this month", data.cost_all_in) : []),
+          ...(data.cost_all_in ? costBreakdownFacts("all_in", "this month", data.cost_all_in, data.unpriced_rows) : []),
           {
             key: "itemisation_residual_inr",
             label: "Charge not attributable to any one call or agent (₹)",
@@ -418,7 +418,7 @@ function AllIn({ data }: { data: TenantSpend }) {
           {data.ai_assist === null && (
             <p className="mb-2 text-meta text-ink-muted">This client used no AI this month.</p>
           )}
-          <CostBreakdownList breakdown={data.cost_all_in} />
+          <CostBreakdownList breakdown={data.cost_all_in} unpricedRows={data.unpriced_rows} />
     </Section>
   );
 }

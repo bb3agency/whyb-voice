@@ -13,7 +13,6 @@ import {
   Skeleton,
   formatCount,
   formatCountOf,
-  formatINRExact,
   formatIST,
 } from "@/components/ui";
 import { Drawer } from "@/components/console/drawer";
@@ -30,7 +29,7 @@ import {
   type TrialStatus,
 } from "@/lib/api/trials";
 
-import { CostBreakdownList } from "../CostBreakdownList";
+import { CostBreakdownList, costSoFar, unpricedLine } from "../CostBreakdownList";
 
 import { EndTrialForm } from "./EndTrialForm";
 import { StartTrialForm } from "./StartTrialForm";
@@ -262,15 +261,16 @@ function TrialFacts({ state }: { state: TrialStatus }) {
             figure is the visibility that makes that choice survivable. Operator-only: no
             client surface has ever shown `unit_cost_paid`. */}
         <TrialFact label="Cost to WHYB Voice so far">
-          <span className="font-semibold tabular-nums">{formatINRExact(state.cost_to_us_inr)}</span>
+          <span className="font-semibold tabular-nums">{costSoFar(state.cost_to_us_inr, state.unpriced_rows)}</span>
         </TrialFact>
       </dl>
       <p className="text-meta text-ink-muted">
         The cost is at our supplier rates and is never shown to the client.
       </p>
+      {state.unpriced_rows > 0 && <NoticeBox tone="warn">{unpricedLine(state.unpriced_rows)}</NoticeBox>}
       {state.cost_breakdown && (
         <Disclosure variant="inline" headingLevel={4} title="What it was spent on" className="-mb-2">
-          <CostBreakdownList breakdown={state.cost_breakdown} />
+          <CostBreakdownList breakdown={state.cost_breakdown} unpricedRows={state.unpriced_rows} />
         </Disclosure>
       )}
       {state.erase_after && !state.active && (

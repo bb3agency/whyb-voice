@@ -133,6 +133,13 @@ describe("the developers page", () => {
     expect(listed).toEqual(expected);
   });
 
+  it("/developers says how long an Idempotency-Key may be", () => {
+    stubApi({});
+    const { container } = render(<DevelopersPage />);
+    expect(container.textContent).toContain("at most 255 characters");
+    expect(container.textContent).toContain("idempotency_key_too_long");
+  });
+
   it("folds the requests and the events by subject and leaves none out", () => {
     stubApi({});
     const { container } = render(<DevelopersPage />);

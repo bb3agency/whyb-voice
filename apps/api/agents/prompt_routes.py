@@ -149,7 +149,12 @@ async def prompt_version_body(
     response_model=PromptWrittenOut,
     status_code=201,
     openapi_extra=permission_meta("agents:write"),
-    summary="Write a new immutable prompt version; a LIVE agent is re-published",
+    summary="Write a new prompt version; on a live agent it waits for Apply",
+    description=(
+        "On a live agent the version is staged: callers keep hearing the applied one until "
+        "`POST /v1/admin/tenants/{tenant_id}/agents/{agent_id}/apply`. Any other agent takes "
+        "it at once, and one the voice platform already holds is re-published with it."
+    ),
 )
 async def write_prompt(
     tenant_id: UUID,
