@@ -382,6 +382,35 @@ async def test_a_client_told_of_a_change_is_told_when_it_is_called_off(
     assert "called off" in last["body"] and "₹" not in last["body"]
 
 
+async def test_no_correction_goes_out_when_a_right_card_replaces_the_withdrawn_one_that_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its own notice says what changes; "nothing changes on that date" would deny it."""
+    noon = (datetime.now(UTC) + timedelta(days=41)).replace(hour=6, minute=30)
+    operator = UUID((await _make_admin()).rsplit(":", 1)[1])
+    tenant_id = await _tenant("self_serve")
+    async with untenanted_session() as session:
+        for at, rise in ((noon, "0.50"), (noon + timedelta(hours=1), "0.25")):
+            await record_card(
+                session,
+                card=card_with_rates(_catalogue_cells(rise)),
+                effective_from=at,
+                self_serve_inr_per_min=Decimal("5.00"),
+                recorded_by=operator,
+                note="scheduled",
+            )
+        assert await cancel_card(
+            session, effective_from=noon, cancelled_by=operator, reason="typed wrong"
+        )
+    recorder = _Recorder()
+    monkeypatch.setattr(rate_card_notice, "get_transport", lambda _purpose=None: recorder)
+    payload = {"tenant_id": str(tenant_id), "effective_from": noon.isoformat()}
+    assert (
+        await rate_card_notice.notify_rate_card_withdrawn({}, payload) == "another_change_that_day"
+    )
+    assert recorder.sent == []
+
+
 async def test_a_managed_client_is_not_told_even_if_a_promise_reaches_this_job(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

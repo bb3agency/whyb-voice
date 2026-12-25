@@ -57,7 +57,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping, Sequence
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
@@ -353,6 +353,17 @@ async def _owe_correction(
     return message is not None
 
 
+async def _changes_that_day(session: AsyncSession, *, tenant_id: UUID, at: datetime) -> bool:
+    """Whether this client's rates still move on the India day of `at`: a card typed wrong is
+    withdrawn and a right one dated for the same day, whose own notice says what changes. "Nothing
+    changes on that date" beside it would be false."""
+    day = datetime.combine(at.astimezone(IST).date(), time(0, 0), IST)
+    tick = timedelta(microseconds=1)
+    before = await rate_card_at(session, tenant_id=tenant_id, at=day - tick)
+    after = await rate_card_at(session, tenant_id=tenant_id, at=day + timedelta(days=1) - tick)
+    return before.cells != after.cells
+
+
 async def fan_out_rate_card_withdrawal(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """One promise per client who was mailed the card that is now withdrawn."""
     del ctx
@@ -386,6 +397,8 @@ async def notify_rate_card_withdrawn(ctx: dict[str, Any], payload: dict[str, Any
         if not await account_is_open(session, tenant_id):
             return "account_closed"
         row = (await session.execute(text(_ORG), {"tid": tenant_id})).first()
+        if await _changes_that_day(session, tenant_id=tenant_id, at=effective_from):
+            return "another_change_that_day"
     if row is None or not row[0]:
         return "no_billing_email"
     message = compose_withdrawn(
