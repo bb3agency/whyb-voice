@@ -19,7 +19,7 @@ from whyb_shared.turn_checks import offers_more
 from whyb_shared.voice_session import VoiceSession
 
 from voice_worker_tests.conftest import OPENING, Stand, report_of, said_by, session_for
-from voice_worker_tests.doubles import CallWorld, Reply
+from voice_worker_tests.doubles import CallWorld, Reply, was_sent
 from voice_worker_tests.fake_carrier import FakePhone
 
 PARKING = "There is free parking behind the shop."
@@ -104,8 +104,8 @@ async def test_another_answer_before_the_filler(stand: Stand) -> None:
     assert stops(report) == {("said_again", "retried"): 1}
     assert (report["second_answers_asked"], report["second_answers_said"]) == (1, 1)
     # Asked with the reason last, after a conversation the cache already holds.
-    first, second = call.asked[1]["contents"], call.asked[2]["contents"]
-    kept = [line for line in first if "For this reply only:" not in str(line)]
+    first, second = was_sent(call.asked[1]), was_sent(call.asked[2])
+    kept = [line for line in first if "For this reply only:" not in line[1]]
     assert second[: len(kept)] == kept
     assert PARKING in told(call.asked[2]) and "repeats what you already said" in told(call.asked[2])
     assert call.asked[2]["systemInstruction"] == call.asked[1]["systemInstruction"]
