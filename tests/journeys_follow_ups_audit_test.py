@@ -23,6 +23,7 @@ from tests.callback_dispatch_test import _dialable_tenant
 from tests.follow_ups_runs_test import (
     _call,
     _callbacks_of,
+    _daytime,  # noqa: F401 - autouse: the calls here are placed at 11:00 IST
     _due_now,
     _events,
     _lead,
