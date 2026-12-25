@@ -4,8 +4,11 @@
  * A list row whose actions a phone reaches by swiping (founder, 24 Oct 2026): swipe right
  * reveals the row's primary action (Call back), swipe left reveals the rest (Mark status,
  * Call back later, Send a WhatsApp follow-up — whatever the caller passes). The same actions
- * sit in the row's ⋯ menu on every screen, so nothing is reachable only by a gesture and a
- * phone's row says that it has them.
+ * sit in the row's ⋯ menu, so nothing is reachable only by a gesture.
+ *
+ * `ends="primary"` ends the row with the primary action's own button in place of the ⋯: two controls side
+ * by side crowd a phone's row, and calling is what a person opens these lists for. The ⋯ is then there for a
+ * keyboard and a screen reader, and the record the row opens has every action in sight.
  *
  * Adapted from uiarc's `swipe-actions` (MIT, see ./LICENSE), but built the way the
  * platform guide for swipe-to-reveal says (modern-web-guidance `swipe-to-reveal`): a
@@ -57,13 +60,15 @@ export type SwipeActionsProps = {
   secondary?: SwipeAction[];
   /** The row itself. */
   children: ReactNode;
+  /** The one control in sight at the row's end; a row without a primary action keeps its ⋯. */
+  ends?: "menu" | "primary";
   className?: string;
 };
 
 const ACTION_BUTTON =
   "press flex w-19 max-[18rem]:w-auto shrink-0 flex-col items-center justify-center gap-1 px-3 text-[0.75rem] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white aria-disabled:opacity-50";
 
-export function SwipeActions({ label, primary, secondary = [], children, className }: SwipeActionsProps) {
+export function SwipeActions({ label, primary, secondary = [], children, ends = "menu", className }: SwipeActionsProps) {
   const track = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [askingId, setAskingId] = useState<string | null>(null);
@@ -144,8 +149,31 @@ export function SwipeActions({ label, primary, secondary = [], children, classNa
           )}
         >
           <div className="min-w-0 flex-1">{children}</div>
+          {ends === "primary" && primary ? (
+            <button
+              type="button"
+              aria-label={`${primary.label}: ${label}`}
+              title={primary.disabled ? primary.hint : primary.label}
+              aria-disabled={primary.disabled || undefined}
+              onClick={() => choose(primary)}
+              className={clsx(
+                "press relative z-raised mr-(--panel-x,1rem) inline-flex size-9 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:size-11",
+                primary.disabled ? "bg-ink/[0.04] text-ink-faint" : "bg-brand-soft text-brand-strong hover:bg-brand-soft/70",
+              )}
+            >
+              {primary.icon}
+            </button>
+          ) : null}
           {all.length > 0 ? (
-            <div className="shrink-0 touch:-ml-5">
+            <div
+              className={
+                ends === "menu"
+                  ? "shrink-0 touch:-ml-5"
+                  : primary
+                    ? "shrink-0 not-focus-within:not-has-[[data-state=open]]:sr-only"
+                    : "mr-(--panel-x,1rem) shrink-0"
+              }
+            >
               <RowMenu
                 label={label}
                 // This row scrolls sideways: a button reaching past its end would be one more place to stop.

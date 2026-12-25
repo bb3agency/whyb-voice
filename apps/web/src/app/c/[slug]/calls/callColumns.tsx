@@ -134,8 +134,14 @@ export function OutcomeDot({ kind }: { kind: OutcomeKind }) {
  * How a call ended: its words on the soft ground of their result (`lib/resultTone`). Urgency is
  * said once, by `NeedsYouMark`, never by the outcome.
  */
-export function CallResult({ call }: { call: OutcomeCall }) {
+export function CallResult({ call, oneLine = false }: { call: OutcomeCall; /** Cut where a row has no more room. */ oneLine?: boolean }) {
   const { words, family } = callResult(call);
+  if (oneLine)
+    return (
+      <ResultChip family={family} className="min-w-0">
+        <span className="truncate">{words}</span>
+      </ResultChip>
+    );
   return (
     <ResultChip family={family} className="whitespace-normal!">
       {words}

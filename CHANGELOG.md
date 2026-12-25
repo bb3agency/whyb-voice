@@ -14,6 +14,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   Settings is one page of rows, and the Dashboard, Agents, Inbound, Knowledge, Performance,
   Integrations and Billing are rows that say what is set and open when pressed, as a campaign is.
   Nothing was taken away and every old address still opens the same screen (D-1205).
+- **Calls, Leads and Call-backs read evenly on a phone.** Every row is the same height: who and when,
+  then what came of it, on a tile in the result's colour, with one button that calls them. A pull to the
+  right still calls and a pull to the left still opens the rest; pressing a call-back opens all of it.
 - **The bar over every page does more.** One field finds a person, a call or a page. Calls now and
   minutes left stand in one box, New starts a campaign, a call, an agent or something to teach
   from anywhere, and your account, help and signing out are at the right. On a phone the bar names the business and says
