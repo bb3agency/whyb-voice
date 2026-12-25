@@ -246,6 +246,17 @@ def picture_block(words: str) -> str:
     return "\n".join([PICTURE_LABEL, *(line for line in lines if line.strip())])
 
 
+async def reading_paused(session: AsyncSession) -> OcrUnavailableError | None:
+    """The refusal while the platform's own monthly ceiling on AI is reached, else None. A
+    client's allowance does not stop its knowledge (D-608), so this is the only limit on what
+    pictures sent one after another can spend."""
+    from apps.api.billing.ai_quota import platform_brake_tripped
+
+    if await platform_brake_tripped(session):
+        return OcrUnavailableError(reason="platform_brake")
+    return None
+
+
 async def read_pictures(
     session: AsyncSession,
     *,
@@ -264,6 +275,10 @@ async def read_pictures(
     pictures = collector.trim(budget)
     reading = PictureReading(not_read=list(collector.not_read))
     if not pictures:
+        return reading
+    if (paused := await reading_paused(session)) is not None:
+        log.warning("document_pictures_paused")
+        reading.unavailable = paused
         return reading
     images = [
         document_ocr.OcrImage(data=p.data, mime_type=p.mime_type, position=i)
@@ -305,4 +320,5 @@ __all__ = [
     "PictureReading",
     "picture_block",
     "read_pictures",
+    "reading_paused",
 ]

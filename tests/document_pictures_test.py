@@ -21,6 +21,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from apps.api.billing import ai_quota
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.first_run.documents import document_words
@@ -295,6 +296,37 @@ async def test_a_reader_with_no_attested_price_makes_no_call_and_says_so(
     )
     assert await _stored(tenant_id, row["id"]) == "Our menu:"
     assert metered == []
+
+
+async def test_no_picture_is_read_past_the_platforms_own_ceiling_on_ai(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A client's own allowance does not stop its knowledge, so without this nothing did."""
+    calls, metered = _fake_reader(monkeypatch)
+
+    async def _never(*_: Any, **__: Any) -> Any:
+        raise AssertionError("a photo was read past the ceiling")
+
+    async def _reached(*_: Any, **__: Any) -> bool:
+        return True
+
+    monkeypatch.setattr(kb_ingest, "ocr_images", _never)
+    monkeypatch.setattr(ai_quota, "platform_brake_tripped", _reached)
+    tenant_id, _agent = await _tenant_with_published_agent()
+
+    menu = await _ingest(
+        tenant_id, await _upload(tenant_id, _docx("Our menu:", _png()), "menu.docx")
+    )
+    assert menu["read_detail"] == (
+        "We can't read pictures right now. Their words are not in use yet."
+    )
+    photo = await _ingest(tenant_id, await _upload(tenant_id, _png(), "menu.png"))
+    assert photo["ingest_status"] == "conversion_unavailable"
+    scan = await _ingest(
+        tenant_id, await _upload(tenant_id, _pdf((None, [_png(800, 1000)])), "scan.pdf")
+    )
+    assert scan["read_state"] == "failed"
+    assert (calls, metered) == ([], [])
 
 
 def test_a_picture_the_reader_could_not_read_is_named_and_one_with_no_words_is_not() -> None:

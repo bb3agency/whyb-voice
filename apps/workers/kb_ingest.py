@@ -96,7 +96,7 @@ from apps.api.kb.models import (
 from apps.api.kb.structured_text import PARSER_VERSION, looks_like_markdown, read_markdown
 from apps.api.kb.uploads import enqueue_ingest
 from apps.workers.document_ocr import OcrImage, PaidOcrUnusableError, ocr_images
-from apps.workers.document_pictures import read_pictures
+from apps.workers.document_pictures import read_pictures, reading_paused
 from apps.workers.document_text import assemble, read_document
 from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk
 from apps.workers.read_apart import ReadStoppedError, read_apart
@@ -331,6 +331,8 @@ async def _extract(
 
     try:
         if kind == "image":
+            if (paused := await reading_paused(session)) is not None:
+                raise paused
             extracted = await ocr_images(
                 [
                     OcrImage(

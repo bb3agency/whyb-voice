@@ -61,7 +61,7 @@ from apps.api.db.session import tenant_session
 from apps.api.kb import service as kb_service
 from apps.api.kb.models import READ_COPY_KINDS, READ_FAILED, READ_READING, READ_READY
 from apps.api.kb.reading import READ_KB_UPLOAD_JOB
-from apps.workers.document_pictures import PictureCollector, read_pictures
+from apps.workers.document_pictures import PictureCollector, read_pictures, reading_paused
 from apps.workers.read_apart import ReadStoppedError, read_apart
 
 log = get_logger(__name__)
@@ -394,6 +394,10 @@ async def _read_scans(
     reading = ScanReading(missed=max(0, len(scans) - MAX_OCR_PAGES))
     read = reading.pages
     wanted = scans[:MAX_OCR_PAGES]
+    if wanted and await reading_paused(session) is not None:
+        reading.missed += len(wanted)
+        reading.unavailable = True
+        return reading
     for index, (number, data, mime) in enumerate(wanted):
         if _clock() + OCR_TIMEOUT_S > deadline:
             reading.missed += len(wanted) - index
