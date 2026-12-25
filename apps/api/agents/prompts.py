@@ -55,6 +55,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.models import is_published
 from apps.api.agents.service import publish_agent
 from apps.api.core.errors import ProblemError
@@ -233,6 +234,7 @@ async def write_prompt_version(
     )
     if not live and is_published(status):
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     # ids and version only — prompt bodies can embed client business detail (rule 6).
     log.info(
         "prompt_version_written",
@@ -342,6 +344,7 @@ async def rollback_prompt(
     )
     if is_published(status):
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     log.info(
         "prompt_rolled_back",
         extra={"agent_id": str(agent_id), "to_version": version, "new_version": new_version},

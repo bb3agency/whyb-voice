@@ -80,6 +80,7 @@ from apps.api.agents.languages import (
     new_agent_language,
     published_extra_languages,
 )
+from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.models import (
     AGENT_DIRECTIONS,
     AgentDirection,
@@ -764,6 +765,7 @@ async def update_agent(
         )
     if republish:
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     log.info(
         "agent_updated",
         extra={
@@ -918,6 +920,7 @@ async def activate_agent(
     # `agent_lifecycle_test.test_activate_accepts_exactly_the_states_the_table_admits`,
     # which fails the moment the table and these two branches stop agreeing.
     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+    await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     return LifecycleResult(agent_id=agent_id, status="live", changed=True, numbers_released=0)
 
 
@@ -962,6 +965,7 @@ async def prepare_agent(
         take_calls=False,
         first_publish=status == "draft",
     )
+    await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     return LifecycleResult(agent_id=agent_id, status="paused", changed=moved, numbers_released=0)
 
 
@@ -1183,6 +1187,7 @@ async def restore_agent(
     if moved:
         # After the move: the publish refuses to write an archived row.
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+        await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     return LifecycleResult(agent_id=agent_id, status="paused", changed=moved, numbers_released=0)
 
 
