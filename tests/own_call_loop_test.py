@@ -2234,6 +2234,62 @@ async def test_one_unreachable_phone_company_does_not_stop_the_sweep(
     assert (await records.read_call(fine)).settled_at is not None
 
 
+async def _talked_two_hours_ago(loop: httpx.AsyncClient, handle: str) -> str:
+    """A call the loop had, kept three minutes of and was never heard of again."""
+    await open_placed(loop, handle)
+    row = await records.read_call(handle)
+    assert row.answered_at is not None and row.carrier_call_id is not None
+    kept = a_report(row, ended_at=row.answered_at + timedelta(minutes=3))
+    body = kept.model_dump(mode="json")
+    said = await loop.post(f"{SESSIONS_PATH}/{handle}/so-far", json=body)
+    assert said.status_code == 200, said.text
+    await set_call(
+        handle,
+        "created_at = now() - make_interval(hours => 2), "
+        "opened_at = now() - make_interval(hours => 2)",
+    )
+    return row.carrier_call_id
+
+
+async def test_a_call_waits_while_the_account_it_is_on_cannot_be_read(
+    place: Place, carrier: FakeCarrier, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It is on the client's own sub-account, and our main one holds no such call."""
+    handle = await dial(place)
+    call = await _talked_two_hours_ago(loop, handle)
+
+    async def unread(_e164: str) -> tuple[str | None, str | None]:
+        raise EngineRejectedError(status=500)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(carrier, "number_record", unread)
+        with alert_scope() as raised:
+            await voice_calls.sweep_voice_calls({})
+    assert "voice_calls_not_settled" in raised
+    assert (await records.read_call(handle)).settled_at is None
+
+    carrier.said[call] = CarrierEvent(
+        carrier="plivo", carrier_call_id=call, status="completed", terminal=True, duration_s=200
+    )
+    await voice_calls.sweep_voice_calls({})
+    assert (await records.read_call(handle)).carrier_s == 200
+
+
+async def test_a_call_the_phone_company_no_longer_holds_lasts_as_long_as_the_loop_said(
+    place: Place, carrier: FakeCarrier, loop: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    handle = await dial(place)
+    await _talked_two_hours_ago(loop, handle)
+
+    async def given_back(_e164: str) -> tuple[str | None, str | None]:
+        raise EngineRejectedError(status=404)
+
+    monkeypatch.setattr(carrier, "number_record", given_back)
+    await voice_calls.sweep_voice_calls({})
+    row = await records.read_call(handle)
+    assert (row.status, row.cause, row.duration_s) == ("completed", "report_lost", 180)
+
+
 # --- putting a caller through ---------------------------------------------------------------
 
 
@@ -3068,9 +3124,10 @@ async def test_the_words_of_a_call_settled_without_its_report_and_then_erased_ar
     )
     await voice_calls.sweep_voice_calls({})
     await _erased(place)
-    assert (await report(loop, handle)).status_code == 200
+    booked = ToolRun(name="book_visit", at_ms=1500, answer='{"status": "booked"}')
+    assert (await report(loop, handle, tool_runs=[booked])).status_code == 200
     late = (await records.read_call(handle)).report()
-    assert late is not None and late.turns == []
+    assert late is not None and late.turns == [] and late.tool_runs == []
 
 
 # --- small things that would be expensive to get wrong --------------------------------------
