@@ -25,11 +25,13 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.billing.plans import IST
+from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.inbound import today as inbound_today
 from apps.api.main import app
 from apps.api.notifications import campaign_finished, daily_summary, preferences, service
 from apps.workers import notifications, owner_digest
+from arq import Retry
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 
@@ -45,10 +47,11 @@ def _ist(day: date, hour: int, minute: int = 0) -> datetime:
 class _Sent:
     def __init__(self) -> None:
         self.mails: list[dict[str, Any]] = []
+        self.accepts = True
 
     def send(self, **kwargs: Any) -> bool:
         self.mails.append(kwargs)
-        return True
+        return self.accepts
 
 
 async def _owner(tenant_id: UUID) -> UUID:
@@ -344,6 +347,16 @@ async def test_a_finished_campaign_posts_one_bell_item_and_one_email(
         "Diwali offer finished: 0 people called, 0 interested callers, 0 call-backs asked for."
     ]
     assert sent.mails and "+91" not in sent.mails[0]["body"]
+
+    # An email nobody accepted is said out loud, once, on the last try.
+    sent.accepts = False
+    alarms: list[str] = []
+    monkeypatch.setattr(notifications, "alert", lambda _stage, code, **_kw: alarms.append(code))
+    with pytest.raises(Retry):
+        await notifications.notify_campaign_finished({"job_try": 1}, payload)
+    assert alarms == []
+    await notifications.notify_campaign_finished({"job_try": WORKER_MAX_TRIES}, payload)
+    assert alarms == ["campaign_finished_undelivered"]
 
 
 async def test_the_morning_summary_claims_yesterday_and_says_so(

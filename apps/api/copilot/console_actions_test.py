@@ -1136,13 +1136,23 @@ async def test_a_profile_change_waits_for_a_save_still_being_written() -> None:
             "faqs": [{"question": "Do you deliver?", "answer": "Yes, in the city."}],
         }
     )
-    async with tenant_session(tenant_id) as session:
-        await save_profile(session, tenant_id=tenant_id, patch=screen, user_id=None)
-        clicks = [
-            asyncio.create_task(_confirm(tenant_id, _user_of(token), card.token))
-            for card in (replacing, adding)
-        ]
-        await asyncio.sleep(1)
+    written, commit = asyncio.Event(), asyncio.Event()
+
+    async def save_on_the_screen() -> None:
+        async with tenant_session(tenant_id) as session:
+            await save_profile(session, tenant_id=tenant_id, patch=screen, user_id=None)
+            written.set()
+            await commit.wait()
+
+    saving = asyncio.create_task(save_on_the_screen())
+    await written.wait()
+    clicks = [
+        asyncio.create_task(_confirm(tenant_id, _user_of(token), card.token))
+        for card in (replacing, adding)
+    ]
+    await asyncio.sleep(1)
+    commit.set()
+    await saving
     outdated, added = await asyncio.gather(*clicks, return_exceptions=True)
     assert isinstance(outdated, ProblemError) and outdated.code == "copilot_change_outdated"
     assert not isinstance(added, BaseException) and added.applied

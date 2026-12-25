@@ -39,7 +39,7 @@ from apps.api.campaigns.engine_number_purchase import (
     unfinished_purchase,
 )
 from apps.api.campaigns.number_catalog import NumberDirection
-from apps.api.campaigns.own_numbers import ReviewTakes
+from apps.api.campaigns.own_numbers import BoughtForClient, ReviewTakes
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.autodialer import (
     MAX_DECLARED_CLIS,
@@ -346,6 +346,31 @@ async def purchase_own_number(
                 acquired=_purchased_e164(payload.number),
                 shown=declaring.declared_clis,
             )
+
+    async def on_record(session: AsyncSession, number: BoughtForClient) -> None:
+        # In a savepoint: the number is rented by now, and a log row that cannot be written
+        # must not undo our only record of it.
+        try:
+            async with session.begin_nested():
+                await write_audit(
+                    session,
+                    action="number.bought",
+                    actor=principal,
+                    tenant_id=principal.tenant_id,
+                    object_type="phone_number",
+                    object_id=str(number.number_id),
+                    ip=client_request_ip(request),
+                    summary={
+                        "inr_per_month": str(number.client_inr_per_month),
+                        "attachment": "applied" if payload.agent_id else "not_applicable",
+                    },
+                )
+        except Exception as exc:
+            log.error(
+                "number_bought_audit_not_written",
+                extra={"number_id": str(number.number_id), "error": type(exc).__name__},
+            )
+
     bought = await purchase_engine_number(
         tenant_id=principal.tenant_id,
         number=payload.number,
@@ -354,22 +379,9 @@ async def purchase_own_number(
         idempotency_key=payload.request_key,
         requested_by="client",
         quoted_inr_per_month=payload.inr_per_month,
+        on_recorded=on_record,
     )
     async with tenant_session(principal.tenant_id) as session:
-        if not bought.replayed:
-            await write_audit(
-                session,
-                action="number.bought",
-                actor=principal,
-                tenant_id=principal.tenant_id,
-                object_type="phone_number",
-                object_id=str(bought.number_id),
-                ip=client_request_ip(request),
-                summary={
-                    "inr_per_month": str(bought.client_inr_per_month),
-                    "attachment": bought.attachment,
-                },
-            )
         confirmed = await _confirm_bought_number(
             session, principal=principal, request=request, e164=bought.e164, declaring=declaring
         )

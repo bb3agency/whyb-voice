@@ -1197,6 +1197,32 @@ async def test_a_refused_agent_publish_deletes_the_vendor_agent_it_created(
     assert [r for r in caplog.records if r.getMessage() == "engine_agent_orphan_reclaimed"]
 
 
+async def test_an_arm_whose_record_cannot_be_written_leaves_no_agent_at_the_vendor(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, agent_id = await _publishable_agent()
+    variant_id, disclosure = await _running_arm(tenant_id, agent_id)
+
+    async def database_down(*_a: Any, **_k: Any) -> None:
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr("apps.api.agents.service._record_published", database_down)
+    with _engine(RecordingEngine()) as engine:
+        with pytest.raises(RuntimeError):
+            async with tenant_session(tenant_id) as session:
+                await publish_variant(
+                    session,
+                    tenant_id=tenant_id,
+                    agent_id=agent_id,
+                    variant_id=variant_id,
+                    label="B",
+                    body=SCRIPT,
+                    disclosure_line=disclosure,
+                    existing_ref=None,
+                )
+        assert engine._agents == {}
+
+
 async def test_a_reclaim_the_vendor_refuses_falls_back_to_the_operator_log(
     caplog: pytest.LogCaptureFixture,
 ) -> None:

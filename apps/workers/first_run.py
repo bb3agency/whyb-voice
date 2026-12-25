@@ -255,28 +255,27 @@ async def hear_first_run_recording(ctx: dict[str, Any], payload: dict[str, Any])
             heard = await transcribe(data, str(content_type or ""), language=str(language))
         except (httpx.HTTPError, RuntimeError, ValueError) as failure:
             log.warning("first_run_stt_failed", extra={"error": type(failure).__name__})
-        finally:
-            # The audio has done its job either way; only the words are kept. Deleted before
-            # the row is marked, so a delete that fails reaches the crash path below while
-            # the row still names the object.
-            await delete_objects([str(key)])
+        # The audio has done its job either way; only the words are kept. Deleted before the row
+        # is marked, which goes on naming a clip the store would not delete: the words the
+        # owner spoke, and we paid to hear, are not thrown away for it.
+        gone = await _discard_audio(key)
         if heard is None:
-            await _recording_failed(tenant_id, recording_id, "voice_unreadable")
+            await _recording_failed(tenant_id, recording_id, "voice_unreadable", audio_gone=gone)
             return "failed"
         words = heard
         await meter_clip(tenant_id, feature=ASSIST_FEATURE_FIRST_RUN_VOICE)
         words = " ".join(words.split())[:MAX_RECORDING_WORDS]
         if not words:
-            await _recording_failed(tenant_id, recording_id, "nothing_heard")
+            await _recording_failed(tenant_id, recording_id, "nothing_heard", audio_gone=gone)
             return "failed"
         async with tenant_session(tenant_id) as session:
             await session.execute(
                 text(
                     "UPDATE first_run_recordings SET status = 'heard', words = :words, "
-                    "object_key = NULL, updated_at = now() "
-                    "WHERE id = :id AND status = 'hearing'"
+                    "object_key = CASE WHEN :gone THEN NULL ELSE object_key END, "
+                    "updated_at = now() WHERE id = :id AND status = 'hearing'"
                 ),
-                {"id": recording_id, "words": words},
+                {"id": recording_id, "words": words, "gone": gone},
             )
     except Exception:
         log.exception("first_run_hear_crashed", extra={"recording_id": str(recording_id)})

@@ -73,6 +73,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.notifications import preferences
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
+from apps.api.team_alerts.departed import stop_alerts_to_the_departed
 from apps.api.team_alerts.models import MAX_ADDRESS_CHARS, WHATSAPP_SLOTS
 from apps.workers.redaction import redact
 
@@ -983,6 +984,7 @@ async def tell_everyone(
     """Tell the whole list about this call: every team address, and the owner when there is a
     lead to open. Anyone already told about this call is not told again. Returns `queued`,
     `already_told`, or `nobody` when there is no team address and no lead."""
+    await stop_alerts_to_the_departed(session)
     contacts = await live_contacts(session)
     if not contacts and lead_id is None:
         return "nobody"
@@ -1174,6 +1176,8 @@ async def queue_in_call(
         return "unavailable"
     async with tenant_session(tenant_id) as session:
         on = await load_in_call(session, agent_id)
+        if on:
+            await stop_alerts_to_the_departed(session)
         contacts = await live_contacts(session) if on else []
         if not contacts:
             return "unavailable"

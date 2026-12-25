@@ -31,6 +31,8 @@ granted, or a write that records who granted it. The CRUD is incidental.
 7. two owners demoting each other concurrently — `lock_owner_ids`, below.
 8. a removed or demoted owner coming back through an invitation they sent before —
    `_withdraw_invitations_from`.
+9. a removed person still hearing about callers at their own mailbox or phone, which "Tell my
+   team" keeps apart from the team list: `team_alerts/departed.py`.
 
 ## What is deliberately NOT here
 
@@ -52,6 +54,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import ROLE_PERMISSIONS
 from apps.api.db.result import rowcount_of
+from apps.api.team_alerts.departed import stop_alerts_to_address, stop_alerts_to_person
 
 # The roles a client account can hold. Mirrors `tenancy.models.MEMBER_ROLES` and the
 # `ck_memberships_role_enum` CHECK; imported from there rather than retyped so the two
@@ -274,15 +277,24 @@ async def _withdraw_invitations_from(session: AsyncSession, inviter: UUID) -> No
     """Delete the unused invitations `inviter` sent, when they stop being someone who may
     send them. An invitation is a key to the account: one an owner sent to another address of
     their own would otherwise let them back in, as owner, after they were removed."""
-    withdrawn = rowcount_of(
-        await session.execute(
-            text("DELETE FROM invitations WHERE created_by = :u AND used_at IS NULL"),
-            {"u": inviter},
-        )
-    )
+    withdrawn = [
+        str(address)
+        for address in (
+            await session.execute(
+                text(
+                    "DELETE FROM invitations WHERE created_by = :u AND used_at IS NULL "
+                    "RETURNING email"
+                ),
+                {"u": inviter},
+            )
+        ).scalars()
+    ]
+    for address in withdrawn:
+        await stop_alerts_to_address(session, address=address)
     if withdrawn:
         log.info(
-            "member_invitations_withdrawn", extra={"user_id": str(inviter), "count": withdrawn}
+            "member_invitations_withdrawn",
+            extra={"user_id": str(inviter), "count": len(withdrawn)},
         )
 
 
@@ -396,7 +408,7 @@ async def remove_member(
 ) -> tuple[str, int]:
     """Take someone off the account. Returns (role they held, leads still assigned).
 
-    ## Removal is not deletion, and this deletes exactly one row
+    ## Removal is not deletion
 
     The membership row goes; the `users` row, the leads they own and the `lead_events`
     they appear on all stay. That is not laziness, it is the shape the rest of the
@@ -462,6 +474,8 @@ async def remove_member(
     await session.execute(
         text("DELETE FROM push_subscriptions WHERE user_id = :u"), {"u": target_user_id}
     )
+    # And their mailbox and phone hear about no more callers, if they were on "Tell my team".
+    await stop_alerts_to_person(session, user_id=target_user_id)
     # Their API keys are revoked, not merely suspended by the missing membership: that check
     # lifts if they are invited back, and the keys they hold would work again.
     await revoke_keys_made_by(session, creator=target_user_id, revoked_by=actor_user_id)
@@ -665,10 +679,11 @@ async def revoke_invitation(session: AsyncSession, invitation_id: UUID) -> str:
     """
     row = (
         await session.execute(
-            text("DELETE FROM invitations WHERE id = :i AND used_at IS NULL RETURNING role"),
+            text("DELETE FROM invitations WHERE id = :i AND used_at IS NULL RETURNING role, email"),
             {"i": invitation_id},
         )
     ).first()
     if row is None:
         raise ProblemError.not_found("Invitation")
+    await stop_alerts_to_address(session, address=str(row[1]))
     return str(row[0])

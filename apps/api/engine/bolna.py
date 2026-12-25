@@ -104,6 +104,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.core.storable import storable
 from apps.api.engine.agent_lock import writing_agent
 from apps.api.engine.capabilities import (
     DIAL_PRECONDITION_FAILED,
@@ -1832,6 +1833,8 @@ class BolnaEngine:
         raise engine_lacks("transfer", engine=self.name)
 
     def _snapshot(self, payload: dict[str, Any]) -> ExecutionSnapshot:
+        # One NUL in a transcript would fail the write of the whole call, on every try.
+        payload = storable(payload)
         raw_id = _text(payload.get("id")) or _text(payload.get("execution_id")) or ""
         if not raw_id:
             raise _bad_response("The voice platform described a call without its id.")

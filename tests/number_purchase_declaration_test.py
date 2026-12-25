@@ -16,12 +16,13 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.campaigns import engine_number_routes
 from apps.api.compliance.autodialer import (
     DECLARATION_TEXT_SHA256,
     DECLARATION_VERSION,
     read_declaration,
 )
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from httpx import AsyncClient
 from sqlalchemy import text
 from tests.bolna_own_numbers_test import _apply, _client, vendor  # noqa: F401 - the fixture
@@ -195,3 +196,40 @@ async def test_a_number_our_team_records_is_listed_unconfirmed_until_the_busines
         assert confirmed.status_code == 201, confirmed.text
         assert confirmed.json()["unconfirmed_rented"] == []
         assert set(confirmed.json()["confirmed_clis"]) == {"+919848022338", recorded}
+
+
+async def test_a_purchase_is_on_record_whatever_fails_after_it(
+    vendor: BolnaDouble,  # noqa: F811 - the fixture
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Who bought the number is written with the number, not after it: a server stopped in
+    between left a rented number nobody was named for, and pressing Buy again never wrote it."""
+    await _attested()
+    tenant_id = await _client()
+    _apply(vendor, "accepted")
+    headers = await _client_headers(tenant_id)
+
+    async def stopped(*_a: object, **_k: object) -> bool:
+        raise RuntimeError("the server stopped here")
+
+    async with _http() as http:
+        offer = await _offered(http, headers)
+        body = {"number": offer["number"], "request_key": f"key-{uuid.uuid4().hex}"}
+        with monkeypatch.context() as broken:
+            broken.setattr(engine_number_routes, "_confirm_bought_number", stopped)
+            first = await http.post(
+                "/v1/numbers/own/purchase", json=body, headers=_buy_headers(headers)
+            )
+            assert first.status_code == 500
+        again = await http.post(
+            "/v1/numbers/own/purchase", json=body, headers=_buy_headers(headers)
+        )
+    assert again.status_code == 201 and again.json()["replayed"] is True
+    async with untenanted_session() as session:
+        rows = await session.execute(
+            text(
+                "SELECT object_id FROM audit_log WHERE tenant_id = :t AND action = 'number.bought'"
+            ),
+            {"t": tenant_id},
+        )
+    assert list(rows.scalars()) == [again.json()["number_id"]]

@@ -615,6 +615,38 @@ async def test_an_availability_check_with_no_end_time_is_not_answered_available(
 
 
 @pytest.mark.asyncio
+async def test_a_check_with_an_end_far_away_looks_two_months_ahead(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Every slot is refused here, so an unbounded walk would run to the year 9000 while no
+    other call on the server moves."""
+    _calendar_ready(monkeypatch)
+    asked = 0
+
+    def never(*_a: Any) -> bool:
+        nonlocal asked
+        asked += 1
+        assert asked < 100_000, "the walk has no end"
+        return False
+
+    monkeypatch.setattr(execution, "within_booking_hours", never)
+    seen: list[httpx.Request] = []
+    tool = _calendar_tool(operation="check", start_param="start", end_param="end", duration_min=30)
+    async with _mock_client(_google(seen)) as client:
+        result = await execution.execute_action(
+            _FakeSession(),
+            tool=tool,
+            received={"start": "2027-10-01T10:00:00+05:30", "end": "9000-01-01T10:00:00+05:30"},
+            source="in_call",
+            client=client,
+            audit=False,
+        )
+    assert result.ok is True and result.payload["free_slots"] == []
+    (freebusy,) = [r for r in seen if r.url.path.endswith("/freeBusy")]
+    assert json.loads(freebusy.content)["timeMax"].startswith("2027-11-30")
+
+
+@pytest.mark.asyncio
 async def test_a_time_with_no_offset_is_sent_as_ist(monkeypatch: pytest.MonkeyPatch) -> None:
     """RFC 3339 (which Google's `dateTime` is) requires an offset; a model that says
     "2027-10-01T10:00:00" means ten in the morning where the caller is, and every caller

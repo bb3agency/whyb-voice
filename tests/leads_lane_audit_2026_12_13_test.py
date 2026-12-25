@@ -23,12 +23,12 @@ from apps.api.copilot.coverage_actions import CONNECTION_DISCONNECT
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
+from apps.api.core.storable import storable
 from apps.api.crm import lead_message, swipe
 from apps.api.crm.attention import failed_calls
 from apps.api.crm.service import LINES_FULL_CAMPAIGN_WORDS, NOT_PLACED_WORDS, get_call
 from apps.api.db.session import tenant_session
 from apps.api.follow_ups import runner, service
-from apps.api.ingest.service import storable
 from apps.api.integrations import events
 from apps.api.public_api import routes as public_routes
 from apps.api.public_api.deps import calls_placed_today

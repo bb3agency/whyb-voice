@@ -104,6 +104,42 @@ async def test_stale_work_is_ended_and_a_live_run_is_left_alone(
         )
 
 
+async def test_work_no_worker_ever_claimed_is_ended_and_what_waits_its_turn_is_not(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two abandoned tasks held both of the person's places until they cancelled them."""
+    tenant_id, _slug, token = await _make_tenant()
+    user_id = _user_of(token)
+    old, recent = timedelta(hours=7), timedelta(hours=2)
+    ids: dict[tuple[str, timedelta], UUID] = {}
+    async with tenant_session(tenant_id) as session:
+        for age in (old, recent):
+            job = await jobs.create_job(
+                session, tenant_id=tenant_id, user_id=user_id, goal="tidy", screen_route="/c/x"
+            )
+            taught = await teaching.start_teaching(
+                session, tenant_id=tenant_id, input_kind="text", words="Open 9", requested_by=None
+            )
+            for table, row_id in (("copilot_jobs", job.id), ("kb_teachings", taught.id)):
+                ids[table, age] = row_id
+                await session.execute(
+                    text(f"UPDATE {table} SET updated_at = :at WHERE id = :id"),
+                    {"at": datetime.now(UTC) - age, "id": row_id},
+                )
+
+    async def _only(_now: datetime) -> list[UUID]:
+        return [tenant_id]
+
+    monkeypatch.setattr(interrupted_work, "tenants_with_recent_work", _only)
+    await interrupted_work.end_interrupted_work({})
+    for table in ("copilot_jobs", "kb_teachings"):
+        assert (await _row(tenant_id, table, ids[table, old]))[0] == "failed", table
+        assert (await _row(tenant_id, table, ids[table, recent]))[0] == "queued", table
+    async with tenant_session(tenant_id) as session:
+        late = await jobs.claim_job(session, job_id=ids["copilot_jobs", old])
+    assert late is None, "its message arriving after all starts nothing"
+
+
 def test_the_sweep_is_registered_and_outlives_the_job_timeout() -> None:
     from apps.workers.settings import WorkerSettings
 

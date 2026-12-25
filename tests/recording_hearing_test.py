@@ -510,6 +510,17 @@ async def test_a_long_recording_goes_by_address_and_its_words_come_back(
         )
 
 
+async def test_a_word_holding_half_an_emoji_or_a_nul_is_heard_all_the_same(
+    call: SimpleNamespace, plivo: FakePlivo, queued: list[dict[str, Any]]
+) -> None:
+    hearing, callback = await _sent_by_address(call, plivo)
+    words = [(c, s, e, f"{t}\x00 \ud83d") for c, s, e, t in WORDS]
+    assert (await _post(callback, transcription(hearing.hex, words))).status_code == 200
+    [payload] = queued
+    await jobs.take_recording_hearing({}, payload)
+    assert (await _row(call, hearing)).status == "heard"
+
+
 async def test_a_job_plivo_failed_is_closed_and_costs_nothing(
     call: SimpleNamespace, plivo: FakePlivo, looked: list[str], queued: list[dict[str, Any]]
 ) -> None:

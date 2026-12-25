@@ -418,6 +418,8 @@ async def test_a_call_priced_at_our_own_minute_rate_is_left_alone() -> None:
     """Its row says INR like a vendor's rupee figure, and no divisor ever priced it."""
     tenant_id, agent_id = await _published_tenant()
     await _metered_call(tenant_id, agent_id, source_currency="INR", rate_key="own:clear")
+    async with tenant_session(tenant_id) as session:
+        assert await mis_metered_calls(session, source_currency="INR") == []
 
     counted = await correct_cost_unit.run(
         currency="INR",

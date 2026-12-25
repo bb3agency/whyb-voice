@@ -219,6 +219,61 @@ async def test_a_replaced_transcript_takes_its_old_windows_out_of_the_search() -
     assert waiting == 1, "the old window would be claimed for a vector on every tick"
 
 
+@pytest.mark.parametrize("second", ["a_longer_first_line", "a_shorter_call"])
+async def test_a_second_reading_leaves_no_words_of_the_first_in_the_search(second: str) -> None:
+    """A window that starts at the same line but now comes later in the call kept its old words
+    at its old place, and a call that lost its last lines kept them all."""
+    tenant_id, agent_id = await _tenant()
+    call_id = await _seed_call(tenant_id, agent_id, ended_at=datetime.now(UTC))
+    filler = "we were talking about the weather for quite a while "
+
+    async def heard(lines: list[str]) -> None:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("DELETE FROM transcript_turns WHERE call_id = :c"), {"c": call_id}
+            )
+            for idx, line in enumerate(lines):
+                await session.execute(
+                    text(
+                        "INSERT INTO transcript_turns (id, tenant_id, call_id, idx, speaker, text, "
+                        "text_redacted, created_at, updated_at) VALUES (:i, :t, :c, :x, 'caller', "
+                        ":w, :w, now(), now())"
+                    ),
+                    {"i": uuid7(), "t": tenant_id, "c": call_id, "x": idx, "w": line},
+                )
+            await session.execute(
+                text(
+                    "UPDATE calls SET summary = NULL, updated_at = clock_timestamp() WHERE id = :c"
+                ),
+                {"c": call_id},
+            )
+        await _project(tenant_id)
+
+    async def found(word: str) -> int:
+        async with tenant_session(tenant_id) as session:
+            return int(
+                await session.scalar(
+                    text(
+                        "SELECT count(*) FROM caller_chunks WHERE call_id = :c "
+                        "AND tsv @@ plainto_tsquery('simple', :q)"
+                    ),
+                    {"c": call_id, "q": word},
+                )
+                or 0
+            )
+
+    first = [f"{filler * 11}", f"{filler * 11} jacaranda", f"{filler * 11} zanzibar"]
+    await heard(first)
+    assert (await found("jacaranda"), await found("zanzibar")) == (1, 1)
+    if second == "a_longer_first_line":
+        await heard([filler * 25, f"{filler * 11} marigold", first[2]])
+        assert (await found("jacaranda"), await found("marigold")) == (0, 1)
+        assert await found("zanzibar") == 1
+    else:
+        await heard(first[:2])
+        assert (await found("jacaranda"), await found("zanzibar")) == (1, 0)
+
+
 async def test_a_hidden_callers_late_records_are_erased_again() -> None:
     """The person was erased while their forwarded call was under way."""
     person = "+919876540005"

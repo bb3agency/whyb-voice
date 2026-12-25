@@ -5,6 +5,7 @@ lines shown as rules (W3.17)."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import uuid
@@ -30,6 +31,7 @@ from apps.api.agents.call_rules import (
     sensitive_judge,
 )
 from apps.api.agents.script_plan import plan_from_playbook, skeleton
+from apps.api.core.queue import WORKER_JOB_TIMEOUT_S
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.first_run import questions
@@ -531,6 +533,65 @@ async def test_the_job_attaches_findings_rewrites_the_step_once_and_meters(
     assert draft["left_out"][0]["rule"].startswith("Tried it 3 ways:")
     assert len(rewrites) == 1 and set(rewrites[0]) == {"install"}
     assert len(metered) == 1 and metered[0][0]["gemini-test"][0] > 0 and metered[0][1] == ["spent"]
+
+
+@pytest.mark.parametrize("ended", ["too_slow", "deploy"])
+async def test_a_try_that_is_cut_off_does_not_say_trying_for_ever(
+    monkeypatch: pytest.MonkeyPatch, ended: str
+) -> None:
+    tenant_id, campaign_id, proposal_id = await _campaign_with_draft(_draft_script())
+    metered: list[Any] = []
+    leg = TenantModelLeg(
+        model="gemini-test",
+        provider=GOOGLE_PROVIDER,
+        serves_dashboard=True,
+        blocked_reason=None,
+        account_chose_model=False,
+    )
+
+    async def slow_agent(*_a: Any) -> Any:
+        await asyncio.sleep(30)
+
+    async def fake_meter(*_a: Any) -> None:
+        metered.append(1)
+
+    monkeypatch.setattr(gate, "_agent", slow_agent)
+    monkeypatch.setattr(gate, "_meter", fake_meter)
+    monkeypatch.setattr(gate, "google_leg_for", lambda _m: leg)
+    monkeypatch.setattr(
+        gate,
+        "assist_capability",
+        lambda **_k: AssistCapability(available=True, provider=GOOGLE_PROVIDER),
+    )
+    monkeypatch.setattr(
+        gate,
+        "get_settings",
+        lambda: SimpleNamespace(gemini_api_key="k", in_call_model_default="gemini-test"),
+    )
+    payload = {
+        "tenant_id": str(tenant_id),
+        "kind": "campaign",
+        "holder_id": str(campaign_id),
+        "proposal_id": str(proposal_id),
+    }
+    assert gate.TRY_BUDGET_S < WORKER_JOB_TIMEOUT_S
+    monkeypatch.setattr(gate, "TRY_BUDGET_S", 0.3)
+    if ended == "deploy":
+        # The queue cancels the attempt and delivers the job again.
+        first = asyncio.create_task(gate.try_script_draft({"job_try": 1}, payload))
+        await asyncio.sleep(0.15)
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+    attempt = 2 if ended == "deploy" else 1
+    async with asyncio.timeout(5):
+        assert await gate.try_script_draft({"job_try": attempt}, payload) == "failed"
+    async with tenant_session(tenant_id) as session:
+        state = await session.scalar(
+            text("SELECT script_proposal->'tried'->>'state' FROM campaigns WHERE id = :c"),
+            {"c": campaign_id},
+        )
+    assert (state, metered) == ("failed", [1])
 
 
 async def test_the_job_skips_a_draft_once_the_allowance_is_spent(

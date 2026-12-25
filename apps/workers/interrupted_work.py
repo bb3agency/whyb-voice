@@ -15,6 +15,11 @@ client's AI cost, with nobody watching. A failed row says what happened and the 
 starts it again with one request, which is also what they would do after any other
 failure.
 
+A JOB OR TEACHING STILL `queued` LONG AFTER IT WAS ASKED FOR is ended the same way: its worker
+died before claiming the row, or its message was given up on, and a queued job holds one of
+the person's slots too. If its message does arrive later, the claim finds the row ended and
+does nothing.
+
 WHERE THE TENANTS COME FROM. Both tables are FORCE-RLS'd with no untenanted read, and a
 walk over every organization costs a session per account every tick to find, almost
 always, nothing. Every job and teaching is queued through the outbox with its tenant id in
@@ -53,6 +58,10 @@ SWEEP_MINUTES: Final = frozenset({19, 49})
 #: redeploy has long since taken it back.
 STALE_AFTER: Final = timedelta(minutes=15)
 
+#: How long a row may wait to be claimed. A message normally runs within seconds; this is
+#: longer than any backlog after an outage of the queue, whose work still runs late.
+UNCLAIMED_AFTER: Final = timedelta(hours=6)
+
 #: How far back the outbox is read for tenants. Far longer than the gap between a message
 #: and its run, and far shorter than the outbox's 90-day prune floor.
 TENANT_LOOKBACK: Final = timedelta(days=2)
@@ -84,13 +93,15 @@ LIMIT :limit
 _END_JOBS_SQL: Final = """
 UPDATE copilot_jobs SET status = 'failed', result = :result, error_code = :code,
        finished_at = now(), updated_at = now()
-WHERE status = 'running' AND updated_at < :cutoff
+WHERE (status = 'running' AND updated_at < :cutoff)
+   OR (status = 'queued' AND updated_at < :unclaimed)
 """
 
 _END_TEACHINGS_SQL: Final = """
 UPDATE kb_teachings SET status = 'failed', error_code = :code, completed_at = now(),
        updated_at = now()
-WHERE status IN ('reading', 'sorting') AND updated_at < :cutoff
+WHERE (status IN ('reading', 'sorting') AND updated_at < :cutoff)
+   OR (status = 'queued' AND updated_at < :unclaimed)
 """
 
 
@@ -119,6 +130,7 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
     del ctx
     now = datetime.now(UTC)
     cutoff = now - STALE_AFTER
+    unclaimed = now - UNCLAIMED_AFTER
     tenants = await tenants_with_recent_work(now)
     jobs_ended = teachings_ended = readings_ended = failed = 0
     for tenant_id in tenants:
@@ -133,13 +145,18 @@ async def end_interrupted_work(ctx: dict[str, Any]) -> str:
                             "result": INTERRUPTED_JOB_RESULT,
                             "code": INTERRUPTED_JOB_CODE,
                             "cutoff": cutoff,
+                            "unclaimed": unclaimed,
                         },
                     )
                 )
                 teachings_ended += rowcount_of(
                     await session.execute(
                         text(_END_TEACHINGS_SQL),
-                        {"code": INTERRUPTED_TEACHING_CODE, "cutoff": cutoff},
+                        {
+                            "code": INTERRUPTED_TEACHING_CODE,
+                            "cutoff": cutoff,
+                            "unclaimed": unclaimed,
+                        },
                     )
                 )
                 readings_ended += rowcount_of(
@@ -171,5 +188,6 @@ __all__ = [
     "JOB_NAME",
     "STALE_AFTER",
     "SWEEP_MINUTES",
+    "UNCLAIMED_AFTER",
     "end_interrupted_work",
 ]

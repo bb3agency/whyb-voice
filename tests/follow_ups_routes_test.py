@@ -216,6 +216,13 @@ async def test_start_runs_results_and_stopping_one_run() -> None:
             f"/v1/follow-ups/{made['id']}/runs", params={"cursor": "nope"}, headers=t.headers
         )
         assert bad.status_code == 422
+        # Read in the database session's zone, a time with no zone would skip or repeat rows.
+        naive = await http.get(
+            f"/v1/follow-ups/{made['id']}/runs",
+            params={"cursor": f"2026-12-25T10:00:00|{uuid.uuid4()}"},
+            headers=t.headers,
+        )
+        assert naive.status_code == 422
 
         run_id = page["items"][0]["id"]
         detail = await http.get(f"/v1/follow-ups/{made['id']}/runs/{run_id}", headers=t.headers)

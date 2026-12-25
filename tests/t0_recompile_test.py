@@ -30,15 +30,20 @@ from typing import Any
 import pytest
 from apps.api.agents import t0
 from apps.api.agents.lifecycle import create_agent, first_body_from_facts
+from apps.api.agents.service import line_config
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine
 from apps.api.kb import service as kb_service
+from apps.api.main import app
 from apps.api.teach.pinned import add_pinned, recompile_agent
 from apps.api.tenancy.profile_service import ProfilePatch, save_profile
 from apps.workers.hot_facts import recompute_hot_facts
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.absent_tenant_answer_test import _make_admin
 from tests.business_profile_test import PROFILE
+from tests.call_notices_holders_test import _line
 from tests.kb_workflow_test import _tenant_with_published_agent
 from whyb_shared.call_script import KNOWN_FACTS_HEADER, KNOWN_FACTS_LEAD, splice_known_facts
 
@@ -522,3 +527,33 @@ async def test_a_second_identical_submit_still_mints_nothing() -> None:
     await _record_intake(tenant_id, agent_id)
 
     assert await _versions(tenant_id, agent_id) == before
+
+
+async def test_a_prompt_written_by_hand_keeps_the_facts_its_lines_answer_from() -> None:
+    """A line takes the business's facts from its agent's prompt, so one typed without them
+    answered callers with none until somebody next changed a fact."""
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    async with tenant_session(tenant_id) as session:
+        await save_profile(
+            session, tenant_id=tenant_id, patch=ProfilePatch.model_validate(PROFILE), user_id=None
+        )
+        await session.execute(
+            text("UPDATE agents SET status = 'paused' WHERE id = :a"), {"a": agent_id}
+        )
+    await _pinned_after(tenant_id, "Yes, within five kilometres.")
+    line_id = await _line(tenant_id, agent_id)
+    typed = "You are Priya. Be kind, and take a message.\nNever quote a discount."
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        written = await http.post(
+            f"/v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt",
+            json={"body": typed},
+            headers={"Authorization": f"Bearer {await _make_admin()}"},
+        )
+    assert written.status_code == 201, written.text
+    async with tenant_session(tenant_id) as session:
+        config = await line_config(session, tenant_id=tenant_id, line_id=line_id)
+        facts = await t0.profile_fact_lines(session, tenant_id=tenant_id)
+    assert facts and all(fact in config.system_prompt for fact in facts)
+    assert "within five kilometres" in config.system_prompt
+    held = next(v["body"] for v in await _versions(tenant_id, agent_id) if v["active"])
+    assert all(line in held for line in typed.splitlines())

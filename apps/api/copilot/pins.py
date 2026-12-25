@@ -129,6 +129,17 @@ async def find_by_title(session: AsyncSession, realm: PinRealm, title: str) -> P
     return _row(rows[0]) if rows else None
 
 
+async def _hold_home(session: AsyncSession, realm: PinRealm) -> None:
+    """One change of a home's cards at a time, so a count holds until the card it let in."""
+    await session.execute(
+        text(
+            "SELECT pg_advisory_xact_lock(hashtextextended(CAST(:table AS text) || ':' || "
+            "coalesce(nullif(current_setting('app.tenant_id', true), ''), 'platform'), 0))"
+        ),
+        {"table": _TABLE[realm]},
+    )
+
+
 async def add_pin(
     session: AsyncSession,
     realm: PinRealm,
@@ -156,10 +167,7 @@ async def add_pin(
     parsed = charts.chart_args(args)
     name = clean_title(title)
     table = _TABLE[realm]
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": f"{table}:{tenant_id or 'platform'}"},
-    )
+    await _hold_home(session, realm)
     await session.execute(
         text(
             f"DELETE FROM {table} WHERE removed_at IS NOT NULL "
@@ -259,6 +267,7 @@ async def remove_pin(session: AsyncSession, realm: PinRealm, pin_id: UUID) -> Pi
 
 async def restore_pin(session: AsyncSession, realm: PinRealm, pin_id: UUID) -> PinRow:
     """Undo a removal: the same row, in the same place. Refused past the cap."""
+    await _hold_home(session, realm)
     live = await list_pins(session, realm)
     if len(live) >= MAX_PINS:
         raise ProblemError(

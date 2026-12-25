@@ -696,6 +696,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Loud in the console, not in the inbox.
     "hot_lead_notification_exhausted": "attention",
     "hot_lead_no_channel": "attention",
+    # The bell still says the campaign finished; its email went to nobody.
+    "campaign_finished_undelivered": "attention",
     # Tell my team (D-904): a caller the agent promised a person to, whose team was never
     # told, and a team address that never got its code.
     "team_alert_exhausted": "attention",
@@ -780,6 +782,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "lead_push_bad_token": "record",
     "meta_batch_over_cap": "attention",
     "lead_push_over_cap": "attention",
+    # The 503 that push is answered with, relayed as every 5xx is; the row above is the alarm.
+    "lead_push_too_many": "record",
     # ── The reliability path ──────────────────────────────────────────────────
     # arq accepted work for a job name no worker registered AND DROPPED IT. This is deploy
     # skew silently eating side effects.
@@ -909,6 +913,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "payment_notice_no_billing_email": "attention",
     "rate_card_notice_fanout_budget_reached": "attention",
     "rate_card_notice_no_billing_email": "attention",
+    "rate_card_withdrawal_undelivered": "attention",
     # D-890: a grant or a conversion that could not be told to everyone it should reach.
     "comp_notice_no_billing_email": "attention",
     "comp_notice_no_superadmin_email": "attention",
