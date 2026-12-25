@@ -2091,7 +2091,6 @@ async def _execute_endpoint_act(
     endpoint row's two buttons."""
     from apps.api.integrations import service
 
-    del actor
     parsed = parse_args(_EndpointActArgs, args)
     if parsed.action == "switch_off":
         moved = await service.deactivate_endpoint(session, endpoint_id=parsed.endpoint_id)
@@ -2100,7 +2099,10 @@ async def _execute_endpoint_act(
         )
     grace = 0 if parsed.action == "new_secret_retire_old_now" else service.ROTATION_GRACE_MINUTES
     rotation = await service.rotate_endpoint_secret(
-        session, endpoint_id=parsed.endpoint_id, grace_minutes=grace
+        session,
+        tenant_id=actor.tenant_id,
+        endpoint_id=parsed.endpoint_id,
+        grace_minutes=grace,
     )
     return Executed(
         applied=True,

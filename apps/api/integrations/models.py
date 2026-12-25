@@ -64,7 +64,8 @@ class InboundWebhook(PKMixin, TimestampMixin, Base):
     #: What a submission to this source IS (D-943): an `inquiry` grants the 7-day window,
     #: an `application` the 3-month one (`compliance.consent.relationship_window`).
     consent_basis: Mapped[str] = mapped_column(String(16), nullable=False, server_default="inquiry")
-    secret_ref: Mapped[str] = mapped_column(Text, nullable=False)  # secrets-manager ref, never raw
+    # What the sender presents, sealed (`ingest/sealed_secret`).
+    secret_ref: Mapped[str] = mapped_column(Text, nullable=False)
     # The secret this one replaced, honoured until `previous_secret_expires_at` so a
     # rotation does not 401 every submission a client has not finished re-pasting yet
     # (ingest/service.py `accepted_secrets`). Bounded by construction: nothing renews it.
@@ -92,6 +93,8 @@ class OutboundWebhook(PKMixin, TimestampMixin, Base):
     )
     kind: Mapped[str] = mapped_column(String, nullable=False)
     url: Mapped[str | None] = mapped_column(Text)
+    # A webhook's signing secret, sealed (`integrations/sealed_signing`); for a sheet and
+    # LeadSquared the id of the connection they write with.
     secret_ref: Mapped[str | None] = mapped_column(Text)
     # A webhook's signing secret before its last rotation. Every delivery is signed with it
     # as well as with `secret_ref` until `previous_secret_expires_at`, so a receiver can

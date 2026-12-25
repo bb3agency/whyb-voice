@@ -153,6 +153,9 @@ MUTATIONS: tuple[tuple[str, Callable[[dict[str, str]], None]], ...] = (
     ("platform_kek_is_published_constant", _set("PLATFORM_KEK", PUBLISHED_KEK)),
     # A retired slot holding the active value is a rotation that never happened (D-86).
     ("retired_key_equals_active", _set("PLATFORM_KEK_RETIRED", GOOD_KEK)),
+    # A slip in the outgoing key: the ring drops it, and what it opened opens no more.
+    ("retired_key_unusable", _set("PLATFORM_KEK_RETIRED", "half-a-key")),
+    ("retired_key_unusable", _set("ENGINE_INTAKE_KEK_RETIRED", "half-a-key")),
     ("hmac_key_too_short", _set("AUDIT_CHAIN_SECRET", "short")),
     # The refusal their JWT_SECRET/JWT_REFRESH_SECRET check is, in our key names.
     (
@@ -193,6 +196,15 @@ def test_refusal_bites(code: str, mutate: Callable[[dict[str, str]], None]) -> N
     env = good_env()
     mutate(env)
     assert code in refuse_codes(env)
+
+
+def test_a_platform_key_nobody_can_use_is_refused_with_what_to_do() -> None:
+    """The app's own refusal is worded for a shop owner ("there is nothing for you to fix"); the
+    reader here is the one person who can fix it."""
+    found = evaluate(good_env() | {"PLATFORM_KEK": "not-a-key"}, None)
+    (refused,) = [f for f in found if f.code == "platform_kek_unusable"]
+    assert "nothing for you to fix" not in refused.message
+    assert "32 random bytes" in refused.message and "secrets manager" in refused.message
 
 
 def test_every_declared_refusal_is_reachable() -> None:

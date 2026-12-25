@@ -415,7 +415,7 @@ async def test_a_retry_signed_with_the_replaced_secret_is_asked_about_never_beli
     purged_secrets: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    await _save("the-old-secret", RAZORPAY_SECRET)
+    await _save("the-old-razorpay-secret", RAZORPAY_SECRET)
     queued: list[str] = []
 
     async def capture(job: str, _payload: dict[str, Any], *, job_id: str | None = None) -> str:
@@ -426,7 +426,7 @@ async def test_a_retry_signed_with_the_replaced_secret_is_asked_about_never_beli
     monkeypatch.setattr(payment_routes, "enqueue", capture)
     tenant_id = await _tenant()
     body = _captured(tenant_id, f"pay_{uuid.uuid4().hex[:14]}")
-    raw, headers = _razorpay(body, "the-old-secret")
+    raw, headers = _razorpay(body, "the-old-razorpay-secret")
     async with _http() as http:
         answer = await http.post(RAZORPAY, content=raw, headers=headers)
         again = await http.post(RAZORPAY, content=raw, headers=headers)
@@ -449,7 +449,7 @@ async def test_a_retry_signed_with_the_replaced_secret_is_asked_about_never_beli
 async def test_only_a_replaced_secret_that_was_in_force_and_opens_is_offered(
     purged_secrets: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await _save("first-secret", "second-secret")
+    await _save("first-razorpay-secret", "second-razorpay-secret")
 
     async def held() -> tuple[str, ...]:
         async with untenanted_session() as session:
@@ -457,7 +457,7 @@ async def test_only_a_replaced_secret_that_was_in_force_and_opens_is_offered(
                 session, key="razorpay_webhook_secret", within=timedelta(hours=1)
             )
 
-    assert await held() == ("first-secret",)
+    assert await held() == ("first-razorpay-secret",)
     with monkeypatch.context() as patch:
         patch.setattr(secret_service, "env_declares", lambda _key: True)
         assert await held() == ()

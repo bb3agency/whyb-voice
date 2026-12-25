@@ -234,6 +234,7 @@ REFUSAL_CODES: frozenset[str] = frozenset(
         "platform_kek_unusable",
         "platform_kek_is_published_constant",
         "retired_key_equals_active",
+        "retired_key_unusable",
         "hmac_key_too_short",
         "hmac_key_reused_across_purposes",
         "audit_chain_secret_is_published_constant",
@@ -478,21 +479,38 @@ def platform_kek(env: Mapping[str, str]) -> list[Finding]:
                     'print(base64.b64encode(os.urandom(32)).decode())"',
                 )
             ]
+    retired = env.get(KEK_RETIRED_KEY) or None
     try:
-        build_ring(
-            kek=configured,
-            retired=env.get("PLATFORM_KEK_RETIRED") or None,
-            app_env=_stated_env(env),
-        )
-    except ProblemError as exc:
+        ring = build_ring(kek=configured, retired=retired, app_env=_stated_env(env))
+    except ProblemError:
         return [
             Finding(
                 "platform_kek_unusable",
                 ("PLATFORM_KEK",),
-                f"{exc.detail} {exc.remediation or ''}".strip(),
+                "must be base64 of exactly 32 random bytes. Without it no stored key opens and "
+                "nobody can sign in. Put back the value the running release has, from the "
+                "secrets manager; only a server that never had one gets a new one: "
+                'python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"',
             )
         ]
-    return []
+    return (
+        _retired_unusable("PLATFORM_KEK", KEK_RETIRED_KEY) if retired and not ring.retired else []
+    )
+
+
+def _retired_unusable(active: str, retired: str) -> list[Finding]:
+    """The ring drops a retired key it cannot read and carries on, which is right for a server
+    already taking calls. Before a swap the same line means the new release opens nothing that
+    was made under the outgoing key, and nobody is told until then."""
+    return [
+        Finding(
+            "retired_key_unusable",
+            (retired,),
+            f"is set and is not base64 of 32 bytes, so nothing made under the outgoing {active} "
+            "would open after this deploy. Copy the outgoing value again, or remove the line if "
+            "no rotation is under way.",
+        )
+    ]
 
 
 def distinct_secrets(env: Mapping[str, str]) -> list[Finding]:
@@ -697,6 +715,7 @@ def retired_keys(env: Mapping[str, str]) -> list[Finding]:
 CALLBACK_BASE_KEY = "WEBHOOK_BASE_URL"
 INTAKE_KEK_KEY = "ENGINE_INTAKE_KEK"
 INTAKE_KEK_RETIRED_KEY = "ENGINE_INTAKE_KEK_RETIRED"
+KEK_RETIRED_KEY = "PLATFORM_KEK_RETIRED"
 
 
 #: Engines an older release could run and this one cannot, each with the decision that took it
@@ -742,8 +761,10 @@ def voice_engine(env: Mapping[str, str]) -> list[Finding]:
     if _stated_env(env) != "local" and intake:
         # The ring's own rules (base64, 32 bytes, not the published development key),
         # applied by building it rather than restated here.
+        retired = _present(env, INTAKE_KEK_RETIRED_KEY) or None
         try:
-            build_intake_ring(intake, _present(env, INTAKE_KEK_RETIRED_KEY) or None, "prod")
+            if not build_intake_ring(intake, retired, "prod").retired and retired:
+                findings.extend(_retired_unusable(INTAKE_KEK_KEY, INTAKE_KEK_RETIRED_KEY))
         except ProblemError as exc:
             findings.append(
                 Finding(

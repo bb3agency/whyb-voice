@@ -196,6 +196,10 @@ def test_the_hubspot_project_declares_exactly_the_scopes_we_request() -> None:
         (429, None, "busy"),
         (503, None, "busy"),
         (200, None, "refused"),
+        (401, {"error": "invalid_client"}, "our_app"),
+        (200, {"error": "invalid_client"}, "our_app"),
+        (400, {"error": "unauthorized_client"}, "our_app"),
+        (503, {"error": "invalid_client"}, "busy"),
     ],
 )
 def test_a_token_answer_is_read_for_what_it_says_about_the_connection(
@@ -570,6 +574,77 @@ async def test_a_revoked_refresh_token_is_a_reconnect_not_a_crash(
     result = await _run(_push_tool("zoho", "Leads"), handler, received={"name": "A"})
     assert result.status == "auth_failed"
     assert in_call.say_for(result) == in_call.NOT_AVAILABLE_SAY
+
+
+def _alarms(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str | None]]:
+    raised: list[tuple[str, str | None]] = []
+    monkeypatch.setattr(
+        oauth, "alert", lambda _stage, code, *, detail, episode: raised.append((code, episode))
+    )
+    return raised
+
+
+def _refuses_our_app(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(401, json={"error": "invalid_client"})
+
+
+async def test_our_own_app_refused_is_our_fault_and_no_client_is_told_to_reconnect(
+    public_dns: None, oauth_apps: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raised = _alarms(monkeypatch)
+    _connection(monkeypatch, "zoho_crm")
+
+    result = await _run(_push_tool("zoho", "Leads"), _refuses_our_app, received={"name": "A"})
+
+    assert result.status == "auth_unavailable"
+    assert result.status not in in_call.CONNECTION_BROKEN
+    assert client_actions._transient(result.status, result.payload)
+    assert raised == [("oauth_app_refused", "Zoho")]
+
+
+async def test_the_connection_test_does_not_blame_the_client_for_our_own_app(
+    oauth_apps: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raised = _alarms(monkeypatch)
+    monkeypatch.setattr(
+        routes,
+        "egress_client",
+        lambda **_kw: httpx.AsyncClient(transport=httpx.MockTransport(_refuses_our_app)),
+    )
+    held = ResolvedCredential(kind="hubspot", secret="refresh", non_secret={}, version=1)
+
+    async def keep(_renewed: str) -> None:
+        raise AssertionError("nothing was renewed")
+
+    said = await routes._probe_credential(held, keep=keep)
+
+    assert not said.ok and not said.reconnect
+    assert "our side" in said.message and "nothing for you to fix" in said.message
+    assert raised == [("oauth_app_refused", "HubSpot")]
+
+
+async def test_connecting_while_our_own_app_is_refused_says_so(
+    oauth_apps: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raised = _alarms(monkeypatch)
+    monkeypatch.setattr(
+        routes,
+        "egress_client",
+        lambda **_kw: httpx.AsyncClient(transport=httpx.MockTransport(_refuses_our_app)),
+    )
+    tenant, user = uuid.uuid4(), uuid.uuid4()
+    with pytest.raises(ProblemError) as caught:
+        await routes.complete_oauth(
+            None,  # type: ignore[arg-type]  # refused before anything is written
+            None,  # type: ignore[arg-type]
+            Principal(realm="client", user_id=user, tenant_id=tenant, role="owner"),
+            kind="zoho_crm",
+            payload=routes.OAuthCallbackIn(
+                code="c", state=oauth.mint_state("zoho_crm", tenant_id=tenant, user_id=user)
+            ),
+        )
+    assert caught.value.code == "oauth_app_refused"
+    assert raised == [("oauth_app_refused", "Zoho")]
 
 
 async def test_a_token_endpoint_over_its_rate_is_retried_not_a_reconnect(

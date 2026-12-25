@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.billing.plans import IST
+from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
@@ -299,6 +300,10 @@ async def _targets(
     return out
 
 
+#: A push service's answers to a key it did not register the device with, or cannot read.
+_KEY_REFUSED: Final = frozenset({401, 403})
+
+
 async def send_push(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     """Send one phone alert (or the several that waited, or a test) to every device that
     should hear it."""
@@ -337,6 +342,15 @@ async def send_push(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
                         "status": status,
                     },
                 )
+                if status in _KEY_REFUSED:
+                    alert(
+                        "CORE_LOGIC",
+                        "push_key_refused",
+                        detail="A browser's push service refuses the key our phone alerts are "
+                        "signed with. After a changed VAPID key every device that was "
+                        "registered before hears nothing until its owner turns alerts on again. "
+                        "Put the earlier key back if it was not changed on purpose.",
+                    )
     async with tenant_session(tenant_id) as session:
         if outcomes["gone"]:
             await session.execute(

@@ -1235,7 +1235,7 @@ async def test_a_rewrap_that_runs_out_of_time_goes_on_where_it_stopped(
 
     monkeypatch.setattr(secret_service, "_tenant_directory", directory)
     monkeypatch.setattr(secret_service, "_rewrap_rows", nothing)
-    monkeypatch.setattr(secret_service, "_rewrap_lead_sources", nothing)
+    monkeypatch.setattr(secret_service, "_rewrap_texts", nothing)
     done = [
         (await secret_service.rewrap_tenant_credentials(budget_s=-1.0)).complete for _ in range(3)
     ]
@@ -1245,3 +1245,19 @@ async def test_a_rewrap_that_runs_out_of_time_goes_on_where_it_stopped(
     walked.clear()
     await secret_service.rewrap_tenant_credentials()
     assert list(dict.fromkeys(walked)) == clients
+
+
+async def test_a_payment_webhook_secret_somebody_could_guess_is_not_saved() -> None:
+    admin = await _admin_id()
+    async with untenanted_session() as session:
+        with pytest.raises(ProblemError) as refused:
+            await set_secret(
+                session, key="razorpay_webhook_secret", value="whyb1234", actor_id=admin
+            )
+        assert refused.value.code == "secret_too_short"
+        assert "whyb1234" not in str(refused.value.detail)
+        saved = await set_secret(
+            session, key="razorpay_webhook_secret", value="k" * 16, actor_id=admin
+        )
+        assert saved.installed
+        await session.rollback()

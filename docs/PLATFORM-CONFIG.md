@@ -110,6 +110,15 @@ Rules, each with the reason it exists:
 4. **`PLATFORM_KEK_RETIRED` unwraps but never wraps**, exactly as
    `AUDIT_CHAIN_SECRET_RETIRED` verifies but never signs (D-86). One way per problem: the
    rotation story is already written, so it is reused rather than reinvented.
+
+   **When it may be removed.** The console's key panel counts everything the outgoing key still
+   opens: our own keys, clients' saved keys and KYC files, lead-source secrets, agents' secrets,
+   calls on our loop, the signed consents of voices we added, and what is kept about callers, whose
+   rows are filed under a MAC made with the key (`retrieval/caller_refile.py`). It may go when
+   that reads 0. **Passwords are the exception the panel cannot count**: a password is moved to the
+   new key when its owner next signs in with it, so everybody who has not signed in since the
+   rotation has to choose a new one ("Forgot password") once the outgoing key is gone. Leave it in
+   place for as long as you can, and take it out only before the next rotation or if it leaked.
 5. **Minimum 32 bytes, and a short key is refused exactly like an absent one** — the
    D-86 argument transfers verbatim: to a caller they are one condition, "there is no
    usable key here."
@@ -605,8 +614,8 @@ All under the existing admin realm. Permission `platform:config` for §1's left 
 | `PUT /v1/ops/secrets/{key}` | `platform:secrets` | new version; step-up `X-Confirm-Action: set_secret:<key>` |
 | `DELETE /v1/ops/secrets/{key}` | `platform:secrets` | appends a REMOVAL version (the key then reads as not set); step-up `X-Confirm-Action: remove_secret:<key>`; refused (422 `secret_set_in_environment`) for a key the environment sets |
 | `POST /v1/ops/secrets/{key}/test` | `platform:secrets` | **dry-run against the vendor** before the value goes live — see below |
-| `GET /v1/ops/secrets/kek` | `platform:secrets` | active KEK, and how many DEKs are still under another one — `platform_secrets` AND clients' `integration_credentials` (walked per tenant, `tenant_credentials_complete` false when the walk ran out of time) |
-| `POST /v1/ops/secrets/kek/rewrap` | `platform:secrets` | KEK rotation: re-wrap every DEK in both stores under the new KEK; step-up `X-Confirm-Action: rewrap_platform_keks` |
+| `GET /v1/ops/secrets/kek` | `platform:secrets` | active KEK, and how much is still under another one — `platform_secrets`, voice consents and everything clients' accounts hold under it (walked per tenant, `tenant_credentials_complete` false when the walk ran out of time) |
+| `POST /v1/ops/secrets/kek/rewrap` | `platform:secrets` | KEK rotation: re-wrap every DEK, and file callers' rows, under the new KEK; step-up `X-Confirm-Action: rewrap_platform_keks` |
 | `GET /v1/ops/model-prices` | `platform:config` | every catalogue model: provider, reference price (greyed pre-fill), attested price if any, and offerability (credential installed? price billable?) |
 | `POST /v1/ops/model-prices/{model}` | `platform:config` | attest a price as a NEW effective-dated row; step-up `X-Confirm-Action: attest_model_price:<model>`; money sent as a decimal STRING, never a float |
 

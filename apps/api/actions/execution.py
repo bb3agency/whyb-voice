@@ -595,6 +595,10 @@ async def _refreshed(
         raise TokenRefreshUnavailableError(
             response.status_code if response.status_code != 200 else 429
         )
+    if outcome == "our_app":
+        # The client's grant is intact: tried again until our key is mended, never "reconnect".
+        oauth.tell_us_our_app_is_refused(kind)
+        raise TokenRefreshUnavailableError(503)
     if outcome == "refused" or not isinstance(body, dict):
         _ACCESS.pop(key, None)
         log.info(

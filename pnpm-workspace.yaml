@@ -113,4 +113,4 @@ ignoredOptionalDependencies:
 # the React build inside next 16.5.3; no 15.5 release has them (15.5.31 read 24 Dec 2026).
 # `apps/web/tests/hydrationReplay.test.ts` fails without it. Drop both on Next 16.
 patchedDependencies:
-  next@15.5.28: patches/next@15.5.28.patch
+  next@15.5.31: patches/next@15.5.31.patch

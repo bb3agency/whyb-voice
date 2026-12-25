@@ -868,9 +868,12 @@ dnc_list(id, tenant_id NULL, phone_e164, scope ENUM[global,tenant], source, adde
   -- in a unique index, so `UNIQUE(tenant_id, phone_e164)` never applied to them, and
   -- nothing noticed because until a1c8e40f27b9 nothing could write one.
 inbound_webhooks(id, tenant_id, source ENUM[meta_lead_ads,website_form,zoho,sheets,custom],
-  secret_ref TEXT, agent_id, mapping JSONB, active BOOL)   -- lead-in → instant call
+  secret_ref TEXT, agent_id, mapping JSONB, active BOOL)   -- lead-in → instant call; the
+                                            -- secret is sealed in the column (D-735)
 outbound_webhooks(id, tenant_id, kind ENUM[webhook,google_sheets], url TEXT,
-  secret_ref TEXT, events TEXT[],           -- e.g. {lead.created, lead.updated, call.completed}
+  secret_ref TEXT, events TEXT[],           -- e.g. {lead.created, lead.updated, call.completed};
+                                            -- a webhook's signing secret, sealed as the inbound
+                                            -- one; a sheet's or LeadSquared's connection id
   previous_secret_ref TEXT NULL, previous_secret_expires_at TIMESTAMPTZ NULL,
                                             -- both or neither (d5f1a3c7e902): the secret a
                                             -- rotation replaced, still signing until then

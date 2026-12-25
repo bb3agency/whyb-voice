@@ -117,3 +117,22 @@ def test_a_sealed_value_moved_to_another_source_does_not_open() -> None:
         open_source_secret(sealed, tenant_id=tenant_id, webhook_id=uuid.uuid4())
     with pytest.raises(ProblemError):
         open_source_secret(sealed, tenant_id=uuid.uuid4(), webhook_id=webhook_id)
+
+
+async def test_a_secret_nobody_can_open_leaves_the_list_and_its_way_out_working() -> None:
+    """The one screen that can give the source a new secret must not be the one that fails."""
+    tenant_id, _slug, _token = await _make_tenant()
+    webhook_id, _secret = await _source(tenant_id)
+    foreign = seal_source_secret("s3cret", tenant_id=tenant_id, webhook_id=uuid.uuid4())
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE inbound_webhooks SET secret_ref = :s WHERE id = :i"),
+            {"s": foreign, "i": webhook_id},
+        )
+        (listed,) = await service.list_lead_sources(session)
+        assert (listed.id, listed.secret_fingerprint) == (webhook_id, "")
+        rotation = await service.rotate_secret(
+            session, webhook_id=webhook_id, grace_minutes=0, supplied_secret=None
+        )
+    config = await _config(tenant_id, webhook_id)
+    assert rotation.secret and service.verify_ingest_secret(config, rotation.secret)

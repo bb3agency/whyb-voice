@@ -44,7 +44,12 @@ import httpx
 import jwt
 from sqlalchemy import text
 
-from apps.api.actions.oauth import StatePurpose, spend_purpose_state
+from apps.api.actions.oauth import (
+    StatePurpose,
+    our_app_refused,
+    spend_purpose_state,
+    tell_us_our_app_is_refused,
+)
 from apps.api.authn.credentials import delete_password
 from apps.api.authn.sessions import IssuedSession, issue_session, revoke_subject_sessions
 from apps.api.authn.subjects import (
@@ -258,6 +263,16 @@ def _google_refused() -> ProblemError:
     )
 
 
+def _our_app_refused() -> ProblemError:
+    return ProblemError(
+        kind="business_rule",
+        code="google_sign_in_unavailable",
+        title="Google sign-in is not working at the moment",
+        detail="The fault is on our side and we have been told.",
+        remediation="Sign in with your email address and password instead, or try again later.",
+    )
+
+
 def _state_claims(state: str, browser_nonce: str | None) -> dict[str, Any]:
     if not browser_nonce:
         raise _not_started_here()
@@ -314,6 +329,9 @@ async def _exchange(code: str, browser_nonce: str, client: httpx.AsyncClient | N
             "google_sign_in_exchange_refused",
             extra={"status": response.status_code, "error": str(error or "")[:64]},
         )
+        if our_app_refused(body):
+            tell_us_our_app_is_refused("google_sign_in")
+            raise _our_app_refused()
         raise _google_refused()
     return str(body["id_token"])
 

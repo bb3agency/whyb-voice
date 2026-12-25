@@ -316,15 +316,9 @@ async def load_config(session: AsyncSession, webhook_id: UUID) -> IngestConfig |
 
 
 def verify_ingest_secret(config: IngestConfig, presented: str | None) -> bool:
-    """v1: `secret_ref` holds a per-endpoint shared secret compared in constant time.
+    """The per-source shared secret, compared in constant time.
 
-    Honestly named as the interim it is: SEC-COMP §5 wants secrets in the manager and
-    `secret_ref` as a REFERENCE, and Meta signs payloads properly (X-Hub-Signature-256)
-    — both land when the secrets manager is wired at deploy time (DEPLOYMENT §6). The
-    shape (per-endpoint secret, constant-time compare, 401 on mismatch) is already the
-    final shape; only where the secret LIVES changes.
-
-    Since rotation shipped there can be TWO live credentials during the grace window
+    There can be TWO live credentials during a rotation's grace window
     (`accepted_secrets`). Every candidate is compared — no early `return True` on the
     first match — so the work this function does depends on the endpoint's rotation
     state and not on which secret the caller happened to present.
@@ -1466,15 +1460,8 @@ def _json(value: Any) -> str:
 
 # --- provisioning -------------------------------------------------------------
 #
-# WHERE THE SECRET LIVES, SAID ONCE AND PLAINLY.
-#
-# `secret_ref` holds the credential VALUE, not a secrets-manager pointer, and this
-# module does not change that — `verify_ingest_secret` above already names it as the
-# interim SEC-COMP §5 replaces, and `outbound_webhooks` stores its signing secret the
-# same way (integrations/routes.py `create_endpoint`). One scheme for both directions
-# is the point: the day the manager is wired, ONE resolver turns both columns into
-# references, and a create path that had invented a second scheme in the meantime would
-# be the thing blocking it.
+# `secret_ref` holds the credential itself, sealed (`ingest/sealed_secret`), as
+# `outbound_webhooks` keeps the secret it signs with (`integrations/sealed_signing`).
 #
 # A hash instead of the value was considered and rejected, and the reason is structural
 # rather than a preference: a `meta_lead_ads` source's `secret_ref` is the Meta App
@@ -1682,6 +1669,16 @@ async def create_lead_source(
     return webhook_id, minted
 
 
+def _held_fingerprint(stored: str, *, tenant_id: UUID, webhook_id: UUID) -> str:
+    """Empty when no key we have opens it: the list still answers, so its owner can give the
+    source a new secret (`unseal` has raised the alarm)."""
+    try:
+        held = open_source_secret(stored, tenant_id=tenant_id, webhook_id=webhook_id)
+    except ProblemError:
+        return ""
+    return integrations.secret_fingerprint(held or "")
+
+
 async def list_lead_sources(session: AsyncSession, *, limit: int = 200) -> list[LeadSourceSummary]:
     """Every lead source this tenant has. Scoped by RLS, never by a WHERE clause —
     the session's GUC is the tenancy boundary and a hand-written predicate beside it
@@ -1708,9 +1705,7 @@ async def list_lead_sources(session: AsyncSession, *, limit: int = 200) -> list[
             # The VALUE never leaves the database after creation; this says only which
             # secret we hold, which is what answers "is the one in my form the current
             # one" without disclosing either.
-            secret_fingerprint=integrations.secret_fingerprint(
-                open_source_secret(str(row[5]), tenant_id=row[10], webhook_id=row[0]) or ""
-            ),
+            secret_fingerprint=_held_fingerprint(str(row[5]), tenant_id=row[10], webhook_id=row[0]),
             # Reported only while it is still true. A window that closed an hour ago is
             # not a rotation in progress, and rendering it as one would have a client
             # waiting for something that already happened.

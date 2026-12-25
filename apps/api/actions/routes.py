@@ -491,6 +491,9 @@ async def _probe_credential(
             label = oauth.label(resolved.kind)
             if outcome == "busy":
                 return CredentialTestOut(ok=False, message=UNREACHABLE_TEST_MESSAGE)
+            if outcome == "our_app":
+                ours = oauth.our_app_refused_problem(resolved.kind)
+                return CredentialTestOut(ok=False, message=f"{ours.detail} {ours.remediation}")
             if outcome == "refused" or not isinstance(body, dict):
                 return CredentialTestOut(
                     ok=False,
@@ -703,6 +706,8 @@ async def complete_oauth(
     # long-lived connection", whose advice (remove the app and retry) would be wrong.
     if resp.status_code != 200 or not isinstance(body, dict) or body.get("error"):
         log.info("oauth_exchange_refused", extra={"kind": kind, "status": resp.status_code})
+        if oauth.our_app_refused(body):
+            raise oauth.our_app_refused_problem(kind)
         raise _exchange_refused(kind, label)
     refresh_token = str(body.get("refresh_token") or "")
     if not refresh_token:
