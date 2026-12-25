@@ -141,6 +141,7 @@ def _reopened(
     numbers_lost: int,
     auto_recharge_ended: bool,
     running_campaigns: int,
+    waiting_follow_ups: int,
 ) -> Email:
     """The email that says the account is open again, what the closing ended for good and what
     starts by itself. Without it an owner looks for a number that is gone, waits for a top-up
@@ -167,6 +168,15 @@ def _reopened(
                 + " on calling now. Pause "
                 + ("them" if several else "it")
                 + " on the Campaigns page if you do not want that.",
+            )
+        )
+    if waiting_follow_ups:
+        people = "1 person was" if waiting_follow_ups == 1 else f"{waiting_follow_ups} people were"
+        changed.append(
+            (
+                "Follow-ups",
+                f"{people} in the middle of a Follow-up and will get its next step now. Pause it "
+                "on the Follow-ups page if you do not want that.",
             )
         )
     if numbers_lost:
@@ -211,6 +221,7 @@ def _compose(
     numbers_lost: int = 0,
     auto_recharge_ended: bool = False,
     running_campaigns: int = 0,
+    waiting_follow_ups: int = 0,
 ) -> Email:
     """The email, in the client's terms and with nothing they cannot act on.
 
@@ -235,6 +246,7 @@ def _compose(
             numbers_lost=numbers_lost,
             auto_recharge_ended=auto_recharge_ended,
             running_campaigns=running_campaigns,
+            waiting_follow_ups=waiting_follow_ups,
         )
     if event == NOTICE_ADDRESS_CHANGED:
         # NO ADDRESSES IN THE BODY, neither the old nor the new. This message goes to the
@@ -436,6 +448,7 @@ async def notify_account_closed(ctx: dict[str, Any], payload: dict[str, Any]) ->
             numbers_lost=int(payload.get("numbers_lost") or 0),
             auto_recharge_ended=bool(payload.get("auto_recharge_ended")),
             running_campaigns=int(payload.get("running_campaigns") or 0),
+            waiting_follow_ups=int(payload.get("waiting_follow_ups") or 0),
         )
         transport = get_transport(
             EmailPurpose.SECURITY if event == NOTICE_ADDRESS_CHANGED else EmailPurpose.NOTIFICATIONS
@@ -646,6 +659,7 @@ async def enqueue_closure_notice(
     numbers_lost: int = 0,
     auto_recharge_ended: bool = False,
     running_campaigns: int = 0,
+    waiting_follow_ups: int = 0,
 ) -> None:
     """Promise the client's notice, in the caller's transaction.
 
@@ -663,7 +677,7 @@ async def enqueue_closure_notice(
     down when it was not.
 
     `erase_on` is the IST day as `2027-01-24`; `erase_now` is a closing with no wait. The last
-    four belong to a reopening: whether outgoing calls are still stopped, and what changed or
+    five belong to a reopening: whether outgoing calls are still stopped, and what changed or
     starts by itself (`closure.since_closed`), read in the transaction that reopened it.
     """
     await enqueue_outbox(
@@ -679,6 +693,7 @@ async def enqueue_closure_notice(
             "numbers_lost": numbers_lost,
             "auto_recharge_ended": auto_recharge_ended,
             "running_campaigns": running_campaigns,
+            "waiting_follow_ups": waiting_follow_ups,
         },
     )
 

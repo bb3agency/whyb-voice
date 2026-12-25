@@ -531,6 +531,8 @@ class SinceClosed:
     #: Campaigns still marked running: closing refused their calls one by one and paused none, so
     #: they ring people again within a minute of the reopening.
     running_campaigns: int
+    #: People in the middle of a live Follow-up: their next message or call goes at once.
+    waiting_follow_ups: int
 
 
 async def since_closed(session: AsyncSession, *, closed_at: datetime) -> SinceClosed:
@@ -543,13 +545,19 @@ async def since_closed(session: AsyncSession, *, closed_at: datetime) -> SinceCl
                 "EXISTS (SELECT 1 FROM auto_recharge_settings WHERE NOT enabled "
                 "AND mandate_status = 'cancelled' AND updated_at >= :since), "
                 "(SELECT count(*) FROM campaigns WHERE status = 'running' "
-                "AND archived_at IS NULL)"
+                "AND archived_at IS NULL), "
+                "(SELECT count(*) FROM follow_up_runs r JOIN follow_ups f "
+                "ON f.id = r.follow_up_id WHERE f.status = 'live' "
+                "AND r.status IN ('running', 'waiting'))"
             ),
             {"since": closed_at},
         )
     ).one()
     return SinceClosed(
-        numbers=int(row[0]), auto_recharge=bool(row[1]), running_campaigns=int(row[2])
+        numbers=int(row[0]),
+        auto_recharge=bool(row[1]),
+        running_campaigns=int(row[2]),
+        waiting_follow_ups=int(row[3]),
     )
 
 

@@ -237,6 +237,34 @@ async def test_a_reopened_account_whose_wallet_is_still_empty_is_told_to_add_cre
     assert not any("cannot be brought back" in mail["body"] for mail in told)
 
 
+async def test_reopening_says_that_people_in_a_follow_up_hear_from_it_now(
+    mailbox: Mailbox,
+) -> None:
+    from apps.api.follow_ups import runner
+    from apps.api.follow_ups import service as follow_up_rows
+    from tests.follow_ups_support import publish
+
+    token = await _admin()
+    tenant_id, _agent = await _tenant()
+    follow_up_id = await publish(tenant_id, steps=[{"id": "s1", "kind": "end", "goal": False}])
+    async with tenant_session(tenant_id) as session:
+        row = await follow_up_rows.get(session, follow_up_id)
+        assert row.live_version_id is not None
+        await runner.start_run(
+            session,
+            tenant_id=tenant_id,
+            follow_up=await runner.version(session, row.live_version_id),
+            lead_id=None,
+            phone_e164="+919000000089",
+            trigger_ref="manual:ending",
+        )
+    await _close(token, tenant_id)
+    await _read_mail(tenant_id, mailbox)
+    await _reopen(token, tenant_id)
+    told = await _read_mail(tenant_id, mailbox)
+    assert told and all("1 person was in the middle of a Follow-up" in m["body"] for m in told)
+
+
 async def test_a_suspended_account_reopened_is_told_it_still_cannot_call_out(
     mailbox: Mailbox,
 ) -> None:
