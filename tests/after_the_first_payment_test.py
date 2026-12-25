@@ -15,6 +15,7 @@ from apps.api.billing.disputes import DisputeFacts, apply_dispute_event
 from apps.api.billing.payments import RefundEvent, claim_refund, credit_refund, find_topup
 from apps.api.billing.service import record_entry
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.tenancy.closure import close_account
 from apps.workers import razorpay_jobs
 from sqlalchemy import text
 from tests.auto_recharge_flow_test import _configured, _id, _mandate, _member, _notices, _tenant
@@ -303,3 +304,28 @@ async def test_reaching_the_monthly_limit_tells_the_client_whose_limit_it_is(
     assert ("the monthly limit you set" in body) is own
     assert ("raise the limit on your billing page" in body) is own
     assert "Press Resume on each one" in body
+
+
+# --- money on a closed account -------------------------------------------------------------
+
+
+async def test_money_that_lands_on_a_closed_account_is_reported(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An automatic top-up the bank took a day after the client closed. Its credit is forfeited
+    with the account, so somebody has to give the money back."""
+    tenant_id, _bank = await _topping_itself_up(monkeypatch)
+    assert await auto_recharge.maybe_start_recharge(tenant_id) == "started"
+    async with tenant_session(tenant_id) as session:
+        order_id = str(await session.scalar(text("SELECT order_id FROM auto_recharge_charges")))
+        await close_account(session, tenant_id=tenant_id, reason="leaving", closed_by=None)
+    with caplog.at_level("ERROR"):
+        await _paid(tenant_id, "2000")
+        async with tenant_session(tenant_id) as session:
+            await auto_recharge.settle_charge(
+                session, tenant_id=tenant_id, order_id=order_id, payment_id=None, captured=True
+            )
+    assert "payment_on_closed_account" in [getattr(r, "code", None) for r in caplog.records]
+    body = await _read(monkeypatch, tenant_id, "recharge_captured")
+    assert "had started before your account was closed" in body
+    assert "Reply to this email if you want it returned." in body

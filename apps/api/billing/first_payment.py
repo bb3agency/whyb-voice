@@ -16,7 +16,8 @@ stated correctly). On the first such payment at or above the minimum top-up it, 
    the account's own sub-account there (`campaigns/carrier_accounts`, D-1126) and, if it is
    verified already, its papers filed for it (`campaigns/papers_by_itself`, D-1134);
 4. owes the partner who referred the account its reward, through the outbox
-   (`referrals.owe_referral_reward`, D-1055).
+   (`referrals.owe_referral_reward`, D-1055). For an account one of the two doors below made
+   paid, the first payment that follows owes it.
 
 An operator converting the trial of an account invoiced outside the wallet
 (`trial_routes.close_trial`) is the same fact by another door: `on_operator_conversion` stamps
@@ -108,6 +109,34 @@ async def _claim(session: AsyncSession, *, tenant_id: UUID, via: str, at: dateti
     return claimed is not None
 
 
+async def _made_paid_by_us(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Did a super admin make this account paid, so no payment has been its first yet?"""
+    via = await session.scalar(
+        text("SELECT first_paid_via FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+    )
+    return via in (COMPLIMENTARY, OPERATOR_CONVERSION)
+
+
+async def _alert_if_closed(session: AsyncSession, *, tenant_id: UUID) -> None:
+    """Page an operator when a gateway payment lands on a closed account: a window left open, or
+    an automatic top-up the bank had already accepted. It is credited like any payment, but
+    credit on a closed account is forfeited, so only a person can put it right."""
+    from apps.api.tenancy.closure import read_closure
+
+    if not (await read_closure(session, tenant_id=tenant_id)).is_closed:
+        return
+    alert(
+        "ROUTE_HANDLER",
+        "payment_on_closed_account",
+        detail=(
+            "a client whose account is closed has just paid. The credit is on its wallet, where "
+            "it cannot be used. Refund the payment on the client's Credits page, or reopen the "
+            "account if the client wants to come back."
+        ),
+        tenant_id=str(tenant_id),
+    )
+
+
 async def _owe_go_live_guide(session: AsyncSession, *, tenant_id: UUID, at: datetime) -> None:
     """The owner is guided through going live from now (D-859), and its own sub-account at the
     phone company is made for its papers and numbers (D-1126). Once per account."""
@@ -140,10 +169,15 @@ async def on_payment_credited(
     positive payment credit; it decides itself whether this one is the first. Never for a
     grant, a bonus, an adjustment or a refund. Does not commit.
     """
+    if via == "wallet_topup":
+        await _alert_if_closed(session, tenant_id=tenant_id)
     if amount_inr < _minimum_top_up():
         return False
     now = at or datetime.now(UTC)
     if not await _claim(session, tenant_id=tenant_id, via=via, at=now):
+        if await _made_paid_by_us(session, tenant_id=tenant_id):
+            # The money its partner was promised a reward for, whenever it comes.
+            await owe_referral_reward(session, tenant_id=tenant_id)
         return False
 
     converting = await _unlock(session, tenant_id=tenant_id, now=now, trial_reason=PAID_REASON)

@@ -497,6 +497,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "engine_agent_calls_not_kept": "attention",
     # Money taken back from an account that has paid: a human decision, made in the day.
     "paid_account_payment_reversed": "attention",
+    # Money for credit nobody can use: a person refunds it or reopens the account.
+    "payment_on_closed_account": "attention",
     # An authenticated in-call action from an address the engine did not name (D-743): served,
     # because the secret is the credential; an operator confirms the move or rotates.
     "engine_action_source_unexpected": "attention",

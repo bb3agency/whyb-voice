@@ -62,6 +62,7 @@ from apps.api.core.owner_text import ist_day
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.tenancy.closure import read_closure
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, account_reason, billing_reason, product_email
@@ -407,6 +408,7 @@ def compose(
     business: str,
     slug: str,
     out_of_credit: bool = False,
+    closed: bool = False,
 ) -> Email:
     """The email for one automatic top-up notice, in the client's words."""
     known = display_inr(amount_inr) if amount_inr else None
@@ -436,6 +438,12 @@ def compose(
             f"We added {amount} to your calling credit.",
             "The receipt is on your billing page.",
         ]
+        if closed:
+            lines = [
+                f"An automatic top-up of {amount} that had started before your account was closed "
+                "has gone through.",
+                "Reply to this email if you want it returned.",
+            ]
     elif kind == "recharge_failed":
         subject = "Your automatic top-up didn't go through"
         heading = "Top-up failed"
@@ -509,6 +517,7 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
             )
         ).first()
         out_of_credit = await credits_exhausted(session, tenant_id=tenant_id)
+        closed = (await read_closure(session, tenant_id=tenant_id)).is_closed
     if row is None:
         return "tenant_missing"
     billing_email, slug, business = row
@@ -522,6 +531,7 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         business=str(business),
         slug=str(slug),
         out_of_credit=out_of_credit,
+        closed=closed,
     )
     transport = get_transport(EmailPurpose.BILLING)
     delivered = await asyncio.to_thread(

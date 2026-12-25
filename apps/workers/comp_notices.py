@@ -61,8 +61,9 @@ def _inr_exact(value: Decimal) -> str:
     return f"₹{to_paise(value)}"
 
 
-def notice_text(*, kind: str, amount: Decimal | None) -> str:
-    """The dashboard line. Client-facing: plain, no vendor, no internal words."""
+def notice_text(*, kind: str, amount: Decimal | None, needs_credit: bool = False) -> str:
+    """The dashboard line. Client-facing: plain, no vendor, no internal words. `needs_credit`:
+    the account has none, so nothing can call or answer yet."""
     if kind == "grant":
         assert amount is not None
         return f"We added {_inr(amount)} of calling credit to your account. It's on us."
@@ -71,7 +72,8 @@ def notice_text(*, kind: str, amount: Decimal | None) -> str:
             "Your account is now a paid account, with "
             f"{_inr(amount)} of calling credit on us. Your trial limits are lifted."
         )
-    return "Your account is now a paid account. Your trial limits are lifted."
+    lifted = "Your account is now a paid account. Your trial limits are lifted."
+    return f"{lifted} Add credit to start calling." if needs_credit else lifted
 
 
 def client_email(
@@ -92,10 +94,16 @@ def client_email(
         subject = f"Your {PRODUCT} account is now a paid account"
         heading = "You are on a paid account"
         lines = [
-            f"{business} is now on a paid account. No payment was taken.",
+            f"{business} is now on a paid account."
+            + (" No payment was taken." if kind == "paid" else ""),
             "Your trial limits are lifted: you can verify your business, get your own phone "
             "number, answer calls and run campaigns.",
         ]
+        if balance <= 0:
+            lines.append(
+                "Calls and phone numbers are paid from calling credit, and you have none yet. "
+                "Add some to start."
+            )
         if amount is not None:
             lines.append(f"We also added {_inr(amount)} of calling credit, on us.")
     return product_email(
@@ -104,8 +112,9 @@ def client_email(
         heading=heading,
         lines=lines,
         facts=facts,
-        cta="Open your dashboard",
-        url=f"{CONSOLE_BASE}/c/{slug}",
+        cta="Add credit" if kind != "grant" and balance <= 0 else "Open your dashboard",
+        url=f"{CONSOLE_BASE}/c/{slug}"
+        + ("/billing?tab=credits" if kind != "grant" and balance <= 0 else ""),
         reason=billing_reason(business),
     )
 
@@ -121,6 +130,8 @@ def superadmin_email(
 ) -> Email:
     if kind == "grant" and amount is not None:
         what = f"{_inr_exact(amount)} of credit granted"
+    elif kind == "converted":
+        what = "made a paid account, its trial ended as converted"
     else:
         what = "made a paid account" + (f" with {_inr_exact(amount)} of credit" if amount else "")
     return product_email(
@@ -250,7 +261,11 @@ async def notify_comp(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         else "the system, automatically"
     )
 
-    posted = await _post_notice(tenant_id, notice_text(kind=kind, amount=amount), retry=attempt > 1)
+    posted = await _post_notice(
+        tenant_id,
+        notice_text(kind=kind, amount=amount, needs_credit=balance <= 0),
+        retry=attempt > 1,
+    )
 
     # Ours first, the client's last: a failure raises and ARQ re-runs the whole job, so
     # whatever went before a failure is sent again. A repeated internal email is noise; a
