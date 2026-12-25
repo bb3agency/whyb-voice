@@ -8,6 +8,14 @@ and rises by itself with every release (`apps/web/next.config.ts`). Dates are IS
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
+- **Calls, money and follow-ups were checked end to end.** Two rounds over everything behind the
+  screens, with 240 faults put right: calls that ended wrongly, reminders and campaigns that could
+  stop without a word, figures that did not agree, and messages that did not say what to do.
+- **Do not call shows your own people.** A number the platform has blocked for everybody is listed only
+  if that person is already your lead, contact or caller. "Check a number" still knows them all
+  (D-1198).
+- **A caller who speaks at once is heard.** Words said before our hearing had connected could go
+  unanswered.
 - **A new home page.** It shows a Telugu call being answered, every kind of call the agent handles,
   an example call for your kind of business, what it does while it is still talking, the real
   screens, how to start, and what a minute costs (D-1188, D-1192).
