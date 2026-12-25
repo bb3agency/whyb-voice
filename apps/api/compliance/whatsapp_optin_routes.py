@@ -84,8 +84,8 @@ admin_router = APIRouter(
     prefix="/v1/admin/tenants/{tenant_id}/whatsapp-alerts", tags=["admin", "compliance"]
 )
 
-Session = Annotated[AsyncSession, Depends(db)]
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is only waived for
 # `**/routes.py`, and this module is `whatsapp_optin_routes.py` — the same situation, and
 # the same resolution, as `consent_routes.py` and `dnc_routes.py`.

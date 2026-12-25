@@ -27,7 +27,7 @@ from apps.api.go_live import guide
 
 router = APIRouter(prefix="/v1/go-live", tags=["go-live"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]
 

@@ -17,11 +17,13 @@ from pydantic import AfterValidator, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.agents.live_apply import lock_tenant_target
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.trial_access import TRIAL_REFUSALS, restricting_trial
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
+from apps.api.core.edit_digest import assert_not_changed, digest_of
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.db.session import tenant_session
@@ -30,7 +32,7 @@ from apps.api.ingest.lead_policy import LeadCallPlan
 
 router = APIRouter(prefix="/v1/lead-calling", tags=["lead-ingest"])
 
-SessionDep = Annotated[AsyncSession, Depends(db)]
+SessionDep = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Manager = Annotated[Principal, Depends(requires("org:manage"))]
 
@@ -77,6 +79,9 @@ class LeadCallingIn(Strict):
     callback_default_days: int | None = Field(
         default=None, ge=1, le=lead_policy.CALLBACK_DEFAULT_DAYS_MAX
     )
+    #: The `digest` the edit began from. Sent, a save over settings changed since is refused
+    #: (409 `lead_calling_changed_elsewhere`).
+    expected_digest: str | None = Field(default=None, max_length=64)
 
 
 class NewLeadsFollowUpOut(Strict):
@@ -102,6 +107,8 @@ class LeadCallingOut(Strict):
     new_leads_follow_up: NewLeadsFollowUpOut | None
     #: Null until the plan is first saved; the values above are then the defaults.
     updated_at: datetime | None
+    #: Of the settings as they are now; sent back with a save.
+    digest: str
     #: The platform window the hours must sit inside (IST), for the screen's bounds.
     window_start: time
     window_end: time
@@ -158,6 +165,7 @@ async def _out(
             else None
         ),
         updated_at=plan.updated_at,
+        digest=digest_of(lead_policy.calling_values(plan, callbacks)),
         window_start=lead_policy.DEFAULT_PLAN.hours_start,
         window_end=lead_policy.DEFAULT_PLAN.hours_end,
         held_count=await lead_policy.count_held(session),
@@ -193,30 +201,37 @@ async def put_lead_calling(
     live-apply seam, queued in the save's own transaction (D-720)."""
     tenant_id = principal.tenant_id
     assert tenant_id is not None
+    wanted = LeadCallPlan(
+        hours_start=payload.hours_start,
+        hours_end=payload.hours_end,
+        days=tuple(payload.days),
+        holidays=tuple(payload.holidays),
+        after_hours=payload.after_hours,
+        detect_machines=payload.detect_machines,
+    )
     async with tenant_session(tenant_id) as session:
+        # The lock a changed machine switch takes anyway (`queue_live_apply`), taken first so
+        # nobody saves between the comparison and the write. An account that never saved has no
+        # row to lock.
+        await lock_tenant_target(session, tenant_id)
+        stored = await lead_policy.load_callback_policy(session)
+        callbacks = lead_policy.CallbackPolicy(
+            grace_minutes=payload.callback_grace_minutes or stored.grace_minutes,
+            default_days=payload.callback_default_days or stored.default_days,
+        )
+        assert_not_changed(
+            lead_policy.calling_values(await lead_policy.load_plan(session), stored),
+            lead_policy.calling_values(lead_policy.validated(wanted), callbacks),
+            payload.expected_digest,
+            code="lead_calling_changed_elsewhere",
+            detail="Someone else changed these calling settings while you were editing.",
+        )
         plan, updating = await lead_policy.save_and_apply(
-            session,
-            tenant_id=tenant_id,
-            plan=LeadCallPlan(
-                hours_start=payload.hours_start,
-                hours_end=payload.hours_end,
-                days=tuple(payload.days),
-                holidays=tuple(payload.holidays),
-                after_hours=payload.after_hours,
-                detect_machines=payload.detect_machines,
-            ),
-            user_id=principal.user_id,
+            session, tenant_id=tenant_id, plan=wanted, user_id=principal.user_id
         )
         if payload.callback_grace_minutes is not None or payload.callback_default_days is not None:
-            stored = await lead_policy.load_callback_policy(session)
             await lead_policy.save_callback_policy(
-                session,
-                tenant_id=tenant_id,
-                policy=lead_policy.CallbackPolicy(
-                    grace_minutes=payload.callback_grace_minutes or stored.grace_minutes,
-                    default_days=payload.callback_default_days or stored.default_days,
-                ),
-                user_id=principal.user_id,
+                session, tenant_id=tenant_id, policy=callbacks, user_id=principal.user_id
             )
         await write_audit(
             session,

@@ -59,7 +59,7 @@ from apps.api.ops.service import TmRegistration, read_tm_registration
 
 router = APIRouter(prefix="/v1/compliance/dlt-registration", tags=["compliance"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is only waived for
 # `**/routes.py`, and this module is `registration_routes.py` — same situation, and same
 # resolution, as `dnc_routes.py`, `export_routes.py` and `deletion_routes.py`.

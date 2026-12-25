@@ -131,7 +131,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/ops/voices", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 VoiceCurator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 
 #: The confirmation strings (`core/stepup.py`), each naming the voice it is about.

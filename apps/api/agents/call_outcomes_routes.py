@@ -39,7 +39,7 @@ from apps.api.core.rbac import permission_meta
 router = APIRouter(prefix="/v1/call-outcomes", tags=["agents"])
 agent_router = APIRouter(prefix="/v1/agents/{agent_id}/call-outcomes", tags=["agents"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]
 

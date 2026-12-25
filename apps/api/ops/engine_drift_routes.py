@@ -26,8 +26,8 @@ from apps.api.engine import engines_holding_credentials
 
 router = APIRouter(prefix="/v1/ops/engine-drift", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
-DirectorySession = Annotated[AsyncSession, Depends(admin_db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
+DirectorySession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 
 

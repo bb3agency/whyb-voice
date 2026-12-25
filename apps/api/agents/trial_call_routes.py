@@ -48,7 +48,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/trial", tags=["billing"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 TrialReader = Annotated[Principal, Depends(requires("org:read"))]
 TrialCaller = Annotated[Principal, Depends(requires("leads:dispatch"))]
 CallReader = Annotated[Principal, Depends(requires("calls:read"))]

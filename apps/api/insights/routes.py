@@ -28,7 +28,7 @@ from apps.api.insights import service
 from apps.api.insights.schemas import KnowledgeGapListOut
 
 router = APIRouter(prefix="/v1", tags=["insights"])
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 @router.get(

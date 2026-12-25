@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.call_outcomes import stored_outcomes
 from apps.api.agents.draft_checks import carries_personal_data, normalise
+from apps.api.core.edit_digest import assert_not_changed
 from apps.api.crm.lead_definition import (
     STAGE_KEYS,
     STAGE_LABEL_MAX_CHARS,
@@ -56,10 +57,26 @@ async def stage_labels(session: AsyncSession, *, tenant_id: UUID | None = None) 
 
 
 async def save_stage_labels(
-    session: AsyncSession, *, tenant_id: UUID, labels: dict[str, str]
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    labels: dict[str, str],
+    expected_digest: str | None = None,
 ) -> dict[str, str]:
-    """Replace the business's stage names; a blank or default name is the platform's again."""
+    """Replace the business's stage names; a blank or default name is the platform's again.
+    Refused when they changed since the editor read them (`expected_digest`, the digest of
+    `stage_labels`)."""
     named = clean_stage_labels(labels)
+    await session.execute(
+        text("SELECT 1 FROM organizations WHERE id = :tid FOR UPDATE"), {"tid": tenant_id}
+    )
+    assert_not_changed(
+        await stage_labels(session, tenant_id=tenant_id),
+        named,
+        expected_digest,
+        code="stage_names_changed_elsewhere",
+        detail="Someone else changed these stage names while you were editing.",
+    )
     await session.execute(
         text(
             "UPDATE organizations SET lead_stage_labels = CAST(:labels AS jsonb), "

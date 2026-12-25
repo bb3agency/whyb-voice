@@ -89,7 +89,7 @@ router = APIRouter(prefix="/v1/admin/qa-samples", tags=["admin"])
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for
 # `**/routes.py` and this module is `sampling_routes.py` — the same situation and the
 # same resolution as `holds_routes.py`.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 QueueReader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]
 CallReader = Annotated[Principal, Depends(requires("calls:read", realm="admin"))]
 Reviewer = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]

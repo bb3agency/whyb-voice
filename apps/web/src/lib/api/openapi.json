@@ -1167,6 +1167,26 @@
             "title": "Contacts",
             "type": "array"
           },
+          "digests": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "hours",
+                "branches",
+                "services",
+                "faqs",
+                "staff",
+                "booking_rules",
+                "facts",
+                "contacts",
+                "languages"
+              ]
+            },
+            "title": "Digests",
+            "type": "object"
+          },
           "fact_slots": {
             "items": {
               "$ref": "#/components/schemas/FactSlotOut"
@@ -1298,6 +1318,7 @@
           "blockers",
           "required_steps",
           "updated_at",
+          "digests",
           "merge_notes"
         ],
         "title": "AdminBusinessProfileOut",
@@ -10048,6 +10069,26 @@
             "title": "Contacts",
             "type": "array"
           },
+          "digests": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "hours",
+                "branches",
+                "services",
+                "faqs",
+                "staff",
+                "booking_rules",
+                "facts",
+                "contacts",
+                "languages"
+              ]
+            },
+            "title": "Digests",
+            "type": "object"
+          },
           "fact_slots": {
             "items": {
               "$ref": "#/components/schemas/FactSlotOut"
@@ -10170,7 +10211,8 @@
           "setup",
           "blockers",
           "required_steps",
-          "updated_at"
+          "updated_at",
+          "digests"
         ],
         "title": "BusinessProfileOut",
         "type": "object"
@@ -35258,6 +35300,18 @@
       "FollowUpDraftIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
+          },
           "settings": {
             "$ref": "#/components/schemas/Settings"
           },
@@ -35350,6 +35404,18 @@
       "FollowUpEditIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Updated At"
+          },
           "name": {
             "anyOf": [
               {
@@ -42021,6 +42087,18 @@
       "JobTeamAlertIn": {
         "additionalProperties": false,
         "properties": {
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "on_fields": {
             "items": {
               "$ref": "#/components/schemas/FieldTriggerIO"
@@ -42048,6 +42126,10 @@
           "agent_id": {
             "format": "uuid",
             "title": "Agent Id",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
             "type": "string"
           },
           "fields": {
@@ -42112,6 +42194,7 @@
           "on_outcomes",
           "on_fields",
           "saved",
+          "digest",
           "team_addresses",
           "outcomes",
           "fields"
@@ -44089,6 +44172,18 @@
             "title": "Detect Machines",
             "type": "boolean"
           },
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "holidays": {
             "items": {
               "format": "date",
@@ -44167,6 +44262,10 @@
             "title": "Detect Machines",
             "type": "boolean"
           },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
           "held_count": {
             "title": "Held Count",
             "type": "integer"
@@ -44244,6 +44343,7 @@
           "callback_default_days",
           "new_leads_follow_up",
           "updated_at",
+          "digest",
           "window_start",
           "window_end",
           "held_count",
@@ -46050,6 +46150,18 @@
         "additionalProperties": false,
         "description": "The business's names for its stages, every one at once. A blank or omitted stage\nreads by the platform's name.",
         "properties": {
+          "expected_digest": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digest"
+          },
           "labels": {
             "additionalProperties": {
               "maxLength": 30,
@@ -46078,6 +46190,10 @@
       "LeadStagesOut": {
         "additionalProperties": false,
         "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
           "stages": {
             "items": {
               "$ref": "#/components/schemas/StageOut"
@@ -46088,7 +46204,8 @@
           }
         },
         "required": [
-          "stages"
+          "stages",
+          "digest"
         ],
         "title": "LeadStagesOut",
         "type": "object"
@@ -58032,6 +58149,34 @@
               }
             ],
             "title": "Contacts"
+          },
+          "expected_digests": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "hours",
+                    "branches",
+                    "services",
+                    "faqs",
+                    "staff",
+                    "booking_rules",
+                    "facts",
+                    "contacts",
+                    "languages"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Digests"
           },
           "facts": {
             "anyOf": [

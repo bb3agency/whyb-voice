@@ -123,7 +123,7 @@ async def _audit(
     summary="Your routines — what the assistant does for you on a schedule",
 )
 async def list_copilot_routines(
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: CopilotUser,
     limit: Annotated[int, Query(ge=1, le=routines.MAX_ROUTINES_PER_USER)] = (
         routines.MAX_ROUTINES_PER_USER
@@ -143,7 +143,7 @@ async def list_copilot_routines(
 )
 async def create_copilot_routine(
     body: CopilotRoutineIn,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     request: Request,
     principal: CopilotUser,
 ) -> CopilotRoutineOut:
@@ -181,7 +181,7 @@ async def create_copilot_routine(
 async def update_copilot_routine(
     routine_id: UUID,
     body: CopilotRoutinePatch,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     request: Request,
     principal: CopilotUser,
 ) -> CopilotRoutineOut:
@@ -216,7 +216,7 @@ async def update_copilot_routine(
 )
 async def delete_copilot_routine(
     routine_id: UUID,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     request: Request,
     principal: CopilotUser,
 ) -> Response:
@@ -242,7 +242,7 @@ async def delete_copilot_routine(
 )
 async def run_copilot_routine(
     routine_id: UUID,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     request: Request,
     principal: CopilotUser,
 ) -> CopilotRoutineRunOut:
@@ -271,7 +271,7 @@ async def run_copilot_routine(
 )
 async def list_copilot_routine_runs(
     routine_id: UUID,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: CopilotUser,
     limit: Annotated[int, Query(ge=1, le=routines.RUNS_PAGE_MAX)] = 20,
 ) -> CopilotRoutineRunPageOut:
@@ -288,7 +288,7 @@ async def list_copilot_routine_runs(
 )
 async def preview_copilot_approval(
     action_id: UUID,
-    session: Annotated[AsyncSession, Depends(db)],
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
     principal: CopilotUser,
 ) -> CopilotApprovalPreviewOut:
     """Re-runs the planner on the waiting action against the world as it is now — what

@@ -122,10 +122,10 @@ CapWriter = Annotated[Principal, Depends(requires("agents:write"))]
 # Reads the tenant DIRECTORY cross-tenant so the audit row can be written on it; it
 # unlocks no agent rows. Every mutation below does its work inside the tenant's own
 # RLS scope, opened by the `agents.publishing` function it calls.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 #: The CLIENT door's session — its own tenant's RLS scope, which is where its audit row
 #: belongs. The cap write itself opens a session of its own inside `publishing`.
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 class LaneOut(Strict):

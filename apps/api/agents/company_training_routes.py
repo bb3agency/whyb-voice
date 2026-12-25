@@ -23,7 +23,7 @@ from apps.api.core.edit_digest import digest_of
 from apps.api.core.rbac import permission_meta
 
 router = APIRouter(prefix="/v1/company-training", tags=["company-training"])
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("agents:read"))]
 #: The same permission as editing an agent's script: the training reaches every agent's calls.
 Writer = Annotated[Principal, Depends(requires("org:manage"))]

@@ -43,7 +43,7 @@ from apps.api.ops.models import PlatformVoiceComparisonRound, PlatformVoiceCompa
 
 router = APIRouter(prefix="/v1/ops/voice-comparison", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 Listener = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 
 _AUDIO_RESPONSES: Final[dict[int | str, dict[str, Any]]] = {

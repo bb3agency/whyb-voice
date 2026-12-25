@@ -40,7 +40,7 @@ from apps.api.engine import get_engine, on_engine
 router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/agents/{agent_id}/prompt", tags=["admin"])
 
 # Reads the tenant DIRECTORY (organizations) cross-tenant; nothing else.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 AgentsWrite = Annotated[Principal, Depends(requires("agents:write", realm="admin"))]
 Operator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 

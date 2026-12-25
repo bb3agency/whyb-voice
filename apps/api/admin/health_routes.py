@@ -77,7 +77,7 @@ router = APIRouter(prefix="/v1/admin/client-health", tags=["admin"])
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for
 # `**/routes.py`, and this module is `health_routes.py` — same situation and the same
 # resolution as `holds_routes.py`.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 BoardReader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]
 
 

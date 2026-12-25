@@ -45,7 +45,7 @@ from apps.api.core.deps import db
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]
 OperatorReader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]

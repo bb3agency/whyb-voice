@@ -106,7 +106,7 @@ def _not_found() -> ProblemError:
     summary="What Pip noticed in this account, and the items it repeats from other screens",
 )
 async def list_copilot_notes(
-    session: Annotated[AsyncSession, Depends(db)], principal: NotesReader
+    session: Annotated[AsyncSession, Depends(db, scope="function")], principal: NotesReader
 ) -> CopilotNotesOut:
     assert principal.tenant_id is not None
     views = await notes.read_notes(session, tenant_id=principal.tenant_id, role=principal.role)
@@ -123,7 +123,7 @@ async def list_copilot_notes(
     summary="Mark Pip's open notes as seen (the panel was opened)",
 )
 async def mark_copilot_notes_seen(
-    session: Annotated[AsyncSession, Depends(db)], principal: CopilotUser
+    session: Annotated[AsyncSession, Depends(db, scope="function")], principal: CopilotUser
 ) -> CopilotNoteAckOut:
     del principal
     await notes.mark_seen(session)
@@ -137,7 +137,9 @@ async def mark_copilot_notes_seen(
     summary="Put one of Pip's notes away for the account",
 )
 async def dismiss_copilot_note(
-    note_id: UUID, session: Annotated[AsyncSession, Depends(db)], principal: CopilotUser
+    note_id: UUID,
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
+    principal: CopilotUser,
 ) -> CopilotNoteAckOut:
     if not await notes.dismiss(session, note_id=note_id, user_id=principal.client_user_id):
         raise _not_found()
@@ -151,7 +153,9 @@ async def dismiss_copilot_note(
     summary="Record that a note's button was pressed",
 )
 async def mark_copilot_note_acted(
-    note_id: UUID, session: Annotated[AsyncSession, Depends(db)], principal: CopilotUser
+    note_id: UUID,
+    session: Annotated[AsyncSession, Depends(db, scope="function")],
+    principal: CopilotUser,
 ) -> CopilotNoteAckOut:
     del principal
     if not await notes.mark_acted(session, note_id=note_id):
@@ -179,7 +183,7 @@ def _health_button() -> CopilotNoteButtonOut:
     summary="Fleet notes for the operator's Pip: clients at risk and failing deliveries",
 )
 async def list_admin_copilot_notes(
-    session: Annotated[AsyncSession, Depends(admin_db)], principal: BoardReader
+    session: Annotated[AsyncSession, Depends(admin_db, scope="function")], principal: BoardReader
 ) -> CopilotNotesOut:
     del principal
     board = await client_health(session)

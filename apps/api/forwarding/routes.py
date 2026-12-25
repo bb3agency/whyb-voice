@@ -43,8 +43,8 @@ from apps.api.whatsapp.caller_messages import read_switch
 router = APIRouter(prefix="/v1/forwarding", tags=["forwarding"])
 admin_router = APIRouter(prefix="/v1/admin/forwarding", tags=["admin"])
 
-Session = Annotated[AsyncSession, Depends(db)]
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
 #: The client's own sign-in only: a view-as session is refused with

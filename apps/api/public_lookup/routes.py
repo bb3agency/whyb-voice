@@ -30,7 +30,7 @@ from apps.api.reliability.engine_actions import sync_client_actions_now
 router = APIRouter(prefix="/v1/agents", tags=["agents"])
 ops_router = APIRouter(prefix="/v1/ops/public-lookups", tags=["ops"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 class PublicLookupsOut(Strict):
@@ -159,7 +159,7 @@ async def set_public_lookups(
     summary="Public facts looked up on calls: what is ready, and this month's use and cost",
 )
 async def read_public_lookups_state(
-    session: Annotated[AsyncSession, Depends(global_db)],
+    session: Annotated[AsyncSession, Depends(global_db, scope="function")],
     _: Principal = Depends(requires("platform:config", realm="admin")),
 ) -> PublicLookupsStateOut:
     settings = get_settings()

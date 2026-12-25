@@ -52,7 +52,7 @@ from apps.api.ops.fx_rates import (
 
 router = APIRouter(prefix="/v1/ops/fx-rate", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 FxOperator = Annotated[Principal, Depends(requires("platform:config", realm="admin"))]
 
 #: How many past observations the panel shows by default, and the most it will ever show.

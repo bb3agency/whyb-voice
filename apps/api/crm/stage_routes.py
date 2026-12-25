@@ -20,6 +20,7 @@ from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
+from apps.api.core.edit_digest import digest_of
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.crm import stage_labels as service
@@ -35,7 +36,7 @@ STAGE_LABELS_AUDIT: Final = "organization.stage_labels_set"
 
 router = APIRouter(prefix="/v1/lead-stages", tags=["leads"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 StageKey = Literal["new", "contacted", "interested", "hot", "won", "lost"]
 
 
@@ -56,6 +57,9 @@ class LeadStagesOut(BaseModel):
 
     #: Every stage, in ladder order.
     stages: list[StageOut] = Field(max_length=len(STAGE_KEYS))
+    #: Of the names as they are now; sent back with a save, so two editors cannot lose each
+    #: other's.
+    digest: str
 
 
 class LeadStagesIn(BaseModel):
@@ -65,6 +69,9 @@ class LeadStagesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     labels: dict[StageKey, Annotated[str, Field(max_length=STAGE_LABEL_MAX_CHARS)]]
+    #: The `digest` the edit began from. Sent, a save over names changed since is refused
+    #: (409 `stage_names_changed_elsewhere`).
+    expected_digest: str | None = Field(default=None, max_length=64)
 
 
 class StageSuggestionOut(BaseModel):
@@ -82,6 +89,7 @@ class StageSuggestionsOut(BaseModel):
 
 def stages_out(labels: dict[str, str]) -> LeadStagesOut:
     return LeadStagesOut(
+        digest=digest_of(labels),
         stages=[
             StageOut(
                 key=key,  # type: ignore[arg-type]
@@ -90,7 +98,7 @@ def stages_out(labels: dict[str, str]) -> LeadStagesOut:
                 named=key in labels,
             )
             for key in STAGE_KEYS
-        ]
+        ],
     )
 
 
@@ -144,6 +152,7 @@ async def put_stages(
         session,
         tenant_id=principal.tenant_id,
         labels=checked_labels({str(k): v for k, v in payload.labels.items()}),
+        expected_digest=payload.expected_digest,
     )
     await write_audit(
         session,

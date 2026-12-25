@@ -64,7 +64,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/billing/caps", tags=["billing"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # Annotated dependencies rather than `Depends()` in a default: this file is not
 # `routes.py`, so it is not covered by the B008 per-file ignore.
 # THE READ IS `realm="any"` AND THE WRITE IS NOT, and the asymmetry is the point.

@@ -24,7 +24,9 @@ from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.conftest import accept_agreements, create_org_with_receptionist, fund_wallet
+from tests.two_at_once import beside
 
 TENANT_TABLES = (
     "heal_client_incidents",
@@ -392,6 +394,57 @@ async def test_a_held_line_survives_a_republish_and_comes_back_on_restore() -> N
     assert state == "resolved"
     assert await _reason(tenant_id, agent_id) is None
     assert agents_service.CREDIT_STOP_MESSAGE not in await _opening(tenant_id, agent_id)
+
+
+async def test_a_line_given_back_by_two_at_once_gives_each_person_one_try_back() -> None:
+    """The owner's button and an operator's, or the healer's own, in the same moment: a person
+    whose call failed three times had two tries again instead of one."""
+    tenant_id, agent_id, _ = await _published("twice")
+    campaign_id, contact_id, call_id = uuid7(), uuid7(), uuid7()
+    incident_id = await _incident(tenant_id=tenant_id, agent_id=agent_id)
+    async with tenant_session(tenant_id) as session:
+        await protection.protect_agent(
+            session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
+        )
+        await session.execute(
+            text(
+                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status) "
+                "VALUES (:c, :t, :a, 'Renewals', 'service', 'paused')"
+            ),
+            {"c": campaign_id, "t": tenant_id, "a": agent_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
+                "created_at, updated_at) VALUES (:k, :t, :a, :e, 'outbound', 'failed', "
+                "clock_timestamp(), now())"
+            ),
+            {"k": call_id, "t": tenant_id, "a": agent_id, "e": f"exec_{call_id.hex}"},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, status, "
+                "attempts, last_call_id) VALUES (:i, :t, :c, '+919876500199', 'failed', 3, :k)"
+            ),
+            {"i": contact_id, "t": tenant_id, "c": campaign_id, "k": call_id},
+        )
+
+    async def restore(session: AsyncSession) -> protection.Restored:
+        return await protection.restore_agent(
+            session, tenant_id=tenant_id, incident_id=incident_id, agent_id=agent_id
+        )
+
+    async def also() -> protection.Restored:
+        async with tenant_session(tenant_id) as session:
+            return await restore(session)
+
+    second = await beside(tenant_id, restore, also)
+
+    async with tenant_session(tenant_id) as session:
+        attempts = await session.scalar(
+            text("SELECT attempts FROM campaign_contacts WHERE id = :i"), {"i": contact_id}
+        )
+    assert (attempts, second.requeued) == (2, 0)
 
 
 async def test_a_campaign_archived_while_the_line_was_held_is_not_resumed_on_restore() -> None:

@@ -37,8 +37,8 @@ from apps.api.core.rbac import permission_meta
 admin_router = APIRouter(prefix="/v1/admin/announcements", tags=["admin"])
 router = APIRouter(prefix="/v1/announcements", tags=["announcements"])
 
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
-Session = Annotated[AsyncSession, Depends(db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 Member = Annotated[Principal, Depends(requires("org:read", realm="client"))]
 #: Dismissing puts an announcement away for the whole account, an account setting, so it is

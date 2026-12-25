@@ -19275,6 +19275,10 @@ export interface components {
             business_name: string;
             /** Contacts */
             contacts: components["schemas"]["BusinessContactOut"][];
+            /** Digests */
+            digests: {
+                [key: string]: string;
+            };
             /** Fact Slots */
             fact_slots: components["schemas"]["FactSlotOut"][];
             /** Facts */
@@ -22145,6 +22149,10 @@ export interface components {
             business_name: string;
             /** Contacts */
             contacts: components["schemas"]["BusinessContactOut"][];
+            /** Digests */
+            digests: {
+                [key: string]: string;
+            };
             /** Fact Slots */
             fact_slots: components["schemas"]["FactSlotOut"][];
             /** Facts */
@@ -31164,6 +31172,8 @@ export interface components {
         };
         /** FollowUpDraftIn */
         FollowUpDraftIn: {
+            /** Expected Updated At */
+            expected_updated_at?: string | null;
             settings: components["schemas"]["Settings"];
             /** Steps */
             steps: (components["schemas"]["CallStep"] | components["schemas"]["DecideStep"] | components["schemas"]["WaitStep"] | components["schemas"]["WhatsAppStep"] | components["schemas"]["AssignStep"] | components["schemas"]["SetStatusStep"] | components["schemas"]["TellTeamStep"] | components["schemas"]["ActionStep"] | components["schemas"]["EndStep"])[];
@@ -31172,6 +31182,8 @@ export interface components {
         };
         /** FollowUpEditIn */
         FollowUpEditIn: {
+            /** Expected Updated At */
+            expected_updated_at?: string | null;
             /** Name */
             name?: string | null;
             settings?: components["schemas"]["Settings"] | null;
@@ -33473,6 +33485,8 @@ export interface components {
         };
         /** JobTeamAlertIn */
         JobTeamAlertIn: {
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** On Fields */
             on_fields?: components["schemas"]["FieldTriggerIO"][];
             /** On Outcomes */
@@ -33485,6 +33499,8 @@ export interface components {
              * Format: uuid
              */
             agent_id: string;
+            /** Digest */
+            digest: string;
             /** Fields */
             fields: components["schemas"]["TeamAlertChoiceOut"][];
             /**
@@ -34239,6 +34255,8 @@ export interface components {
              * @default false
              */
             detect_machines: boolean;
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Holidays */
             holidays?: string[];
             /**
@@ -34276,6 +34294,8 @@ export interface components {
             days: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
             /** Detect Machines */
             detect_machines: boolean;
+            /** Digest */
+            digest: string;
             /** Held Count */
             held_count: number;
             /** Holidays */
@@ -34951,6 +34971,8 @@ export interface components {
          *     reads by the platform's name.
          */
         LeadStagesIn: {
+            /** Expected Digest */
+            expected_digest?: string | null;
             /** Labels */
             labels: {
                 [key: string]: string;
@@ -34958,6 +34980,8 @@ export interface components {
         };
         /** LeadStagesOut */
         LeadStagesOut: {
+            /** Digest */
+            digest: string;
             /** Stages */
             stages: components["schemas"]["StageOut"][];
         };
@@ -38941,6 +38965,10 @@ export interface components {
             branches?: components["schemas"]["Branch"][] | null;
             /** Contacts */
             contacts?: components["schemas"]["BusinessContactIn"][] | null;
+            /** Expected Digests */
+            expected_digests?: {
+                [key: string]: string;
+            } | null;
             /** Facts */
             facts?: components["schemas"]["BusinessFact"][] | null;
             /** Faqs */

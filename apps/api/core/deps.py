@@ -5,6 +5,12 @@ whose transaction has `app.tenant_id` set, so RLS is doing the isolation rather 
 a WHERE clause someone might forget (hard rule 1). Services receive the session by
 `Depends()` — no globals, no singletons, one `AsyncSession` per request
 (BACKEND-PATTERNS §1).
+
+Every route takes these with `scope="function"`, which commits before the answer is sent. The
+default scope commits after the response and its background tasks (FastAPI 0.118 onwards): a
+save whose commit failed would already have answered 200, a screen or program that reads again
+on the answer could read the old value, and the platform's one audit lock would be held for as
+long as the reader takes. `tests/saved_before_answered_test.py` refuses a route without it.
 """
 
 from __future__ import annotations
@@ -35,11 +41,6 @@ async def global_db() -> AsyncIterator[AsyncSession]:
     (users, admin_users, reserved_slugs, outbox/inbox/idempotency, platform_state).
     Never use this to 'see all tenants' — that is what the audited admin surface is
     for, and it goes through its own explicit queries.
-
-    A route whose write has to be seen at once takes it with `scope="function"`. Without it the
-    session commits after the response and its background tasks (FastAPI 0.118 onwards), so a
-    task that re-reads the saved value into this process reads the one before it, and so does a
-    screen that reads again on the answer. A commit that fails is then the error the caller sees.
     """
     async with untenanted_session() as session:
         yield session

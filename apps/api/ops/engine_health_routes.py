@@ -37,8 +37,8 @@ from apps.api.engine.outage import TRIP_AFTER_FAILURES, hold_is_on, hold_started
 router = APIRouter(prefix="/v1/ops/engine-health", tags=["ops"])
 client_router = APIRouter(prefix="/v1/phone-service", tags=["phone-service"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
-ClientSession = Annotated[AsyncSession, Depends(db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
+ClientSession = Annotated[AsyncSession, Depends(db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 #: Every client role holds `org:read`: knowing calls are paused is not a privilege.
 AnyClient = Annotated[Principal, Depends(requires("org:read"))]

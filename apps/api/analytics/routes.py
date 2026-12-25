@@ -43,7 +43,7 @@ from apps.api.crm.lens import CallDirection
 
 router = APIRouter(prefix="/v1/analytics", tags=["analytics"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("calls:read"))]
 Days = Annotated[
     int,

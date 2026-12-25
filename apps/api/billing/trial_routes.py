@@ -48,7 +48,7 @@ from pydantic import Field, field_validator
 from apps.api.admin.service import tenant_exists
 from apps.api.billing.cost_breakdown import CostBreakdownOut, unpriced_rows_between
 from apps.api.billing.first_payment import on_operator_conversion
-from apps.api.billing.service import to_paise
+from apps.api.billing.service import lock_tenant_credits, to_paise
 from apps.api.billing.trials import (
     DEFAULT_ERASURE_GRACE_DAYS,
     MAX_ERASURE_GRACE_DAYS,
@@ -382,6 +382,9 @@ async def close_trial(
     at = datetime.now(UTC)
     async with tenant_session(tenant_id) as scoped:
         await _assert_tenant_exists(tenant_id, scoped)
+        # Before the trial's lock, as a payment that converts the trial takes them: the other
+        # way round the two wait for each other and one of them is thrown away.
+        await lock_tenant_credits(scoped, tenant_id)
         state = await end_trial(
             scoped,
             tenant_id=tenant_id,

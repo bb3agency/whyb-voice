@@ -27,7 +27,7 @@ from apps.api.core.rbac import permission_meta
 
 router = APIRouter(prefix="/v1", tags=["agents"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("agents:read"))]
 
 

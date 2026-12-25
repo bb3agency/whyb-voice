@@ -48,7 +48,7 @@ admin_router = APIRouter(prefix="/v1/admin/copilot/uploads", tags=["admin-copilo
 
 ClientUser = Annotated[Principal, Depends(requires("copilot:use"))]
 AdminUser = Annotated[Principal, Depends(requires("copilot:admin", realm="admin"))]
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 UploadId = Annotated[UUID, Path()]
 #: The name the person chose, percent-encoded UTF-8. A header rather than the query
 #: string, so a name (which can be a customer's) is not in an access log.

@@ -109,6 +109,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_capabilities
+from apps.api.reliability.once import make_once
 from apps.api.tenancy.core_labels import core_labels
 
 #: The four outcome tags, zero-filled into every `AgentStatsOut.outcomes` so a screen never
@@ -121,11 +122,11 @@ OUTCOME_TAGS: tuple[str, ...] = get_args(OutcomeTag)
 # different path spaces.
 router = APIRouter(tags=["agents"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # Reads the tenant DIRECTORY cross-tenant so the audit row can be written on it; it
 # unlocks no agent rows. The publish itself runs under `tenant_session`, in that
 # tenant's own RLS scope.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 
 
 class PublishOut(BaseModel):
@@ -726,6 +727,12 @@ async def _agent_row(session: AsyncSession, agent_id: UUID) -> AgentOut:
     return agent
 
 
+class _AgentMade(BaseModel):
+    """What a repeat of the same press is answered from: the agent, read as it is now."""
+
+    id: UUID
+
+
 @router.post(
     "/v1/agents",
     response_model=AgentOut,
@@ -758,53 +765,68 @@ async def create_agent_route(
     request: Request,
     principal: Principal = Depends(requires("org:manage")),
 ) -> AgentOut:
-    """Mint a draft agent for the caller's own tenant."""
+    """Mint a draft agent for the caller's own tenant. One press makes one agent when the
+    browser sends an `Idempotency-Key` (`reliability/once.make_once`)."""
     assert principal.tenant_id is not None  # client realm; `requires()` resolves it
-    direction: AgentDirection = payload.direction or "inbound"
-    if payload.starter is not None:
-        # Only a direction the caller SENT can contradict the job.
-        direction = starters.direction_for(payload.starter, payload.direction)
-    agent_id = await lifecycle.create_agent(
-        session,
-        tenant_id=principal.tenant_id,
-        name=payload.name,
-        direction=direction,
-        language_primary=payload.main_language,
-        languages_extra=payload.extra_languages,
-        max_call_duration_s=payload.max_call_duration_s,
-        starter=payload.starter,
-        created_by=principal.user_id,
-    )
-    if payload.opening_line is not None:
-        # The owner's own words, under the same checks as changing the line on the Script page.
-        await script_builder.replace_opening_line(
+    tenant_id = principal.tenant_id
+
+    async def create() -> _AgentMade:
+        direction: AgentDirection = payload.direction or "inbound"
+        if payload.starter is not None:
+            # Only a direction the caller SENT can contradict the job.
+            direction = starters.direction_for(payload.starter, payload.direction)
+        agent_id = await lifecycle.create_agent(
             session,
-            tenant_id=principal.tenant_id,
-            agent_id=agent_id,
-            opening_line=payload.opening_line,
+            tenant_id=tenant_id,
+            name=payload.name,
+            direction=direction,
+            language_primary=payload.main_language,
+            languages_extra=payload.extra_languages,
+            max_call_duration_s=payload.max_call_duration_s,
+            starter=payload.starter,
             created_by=principal.user_id,
-            notes="Opening line written at creation",
         )
-    # A starter's ready-made script stays as written: a job's own script is written on its
-    # Inbound line or campaign, not rewritten on the agent (D-1005).
-    if payload.starter is None:
-        # Staff with no script of its own (founder, 16 Nov 2026): it carries what the
-        # business knows from the start, so it can be got ready and tried on "Just the
-        # business" before any line or campaign uses it.
-        await lifecycle.first_body_from_facts(
-            session, tenant_id=principal.tenant_id, agent_id=agent_id, created_by=principal.user_id
+        if payload.opening_line is not None:
+            # The owner's own words, under the same checks as changing the line on the Script page.
+            await script_builder.replace_opening_line(
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                opening_line=payload.opening_line,
+                created_by=principal.user_id,
+                notes="Opening line written at creation",
+            )
+        # A starter's ready-made script stays as written: a job's own script is written on its
+        # Inbound line or campaign, not rewritten on the agent (D-1005).
+        if payload.starter is None:
+            # Staff with no script of its own (founder, 16 Nov 2026): it carries what the
+            # business knows from the start, so it can be got ready and tried on "Just the
+            # business" before any line or campaign uses it.
+            await lifecycle.first_body_from_facts(
+                session, tenant_id=tenant_id, agent_id=agent_id, created_by=principal.user_id
+            )
+        await write_audit(
+            session,
+            action="agent.created",
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="agent",
+            object_id=str(agent_id),
+            ip=client_request_ip(request),
+            summary={"starter": payload.starter} if payload.starter is not None else None,
         )
-    await write_audit(
+        return _AgentMade(id=agent_id)
+
+    made = await make_once(
         session,
-        action="agent.created",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="agent",
-        object_id=str(agent_id),
-        ip=client_request_ip(request),
-        summary={"starter": payload.starter} if payload.starter is not None else None,
+        request=request,
+        principal=principal,
+        route="/v1/agents",
+        asked=payload.model_dump(mode="json"),
+        made=_AgentMade,
+        work=create,
     )
-    return _for_reader(await _agent_row(session, agent_id), principal)
+    return _for_reader(await _agent_row(session, made.id), principal)
 
 
 @router.patch(

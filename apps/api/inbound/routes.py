@@ -83,7 +83,7 @@ from apps.api.reliability.service import require_idempotency_key
 from apps.workers.engine_outage import engine_unavailable
 
 router = APIRouter(prefix="/v1/inbound-lines", tags=["inbound"])
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("agents:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
 #: A test call rings a phone, as a campaign's does: the same permissions as its routes.

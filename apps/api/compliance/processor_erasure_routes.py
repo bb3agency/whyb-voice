@@ -46,7 +46,7 @@ from apps.api.db.session import tenant_session
 
 router = APIRouter(prefix="/v1/ops/vendor-deletions", tags=["ops"])
 
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 Operator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 
 #: Answers stay on the list this long, so a compliance question is settled without a terminal.

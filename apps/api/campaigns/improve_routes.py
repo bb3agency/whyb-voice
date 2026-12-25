@@ -26,7 +26,7 @@ from apps.api.crm.outcomes import HUNG_UP_EARLY_S
 from apps.api.db.session import tenant_session
 
 router = APIRouter(prefix="/v1/campaigns", tags=["campaigns"])
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
 Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch"))]
 

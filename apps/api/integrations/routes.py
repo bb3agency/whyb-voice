@@ -69,7 +69,7 @@ from apps.workers.sheets_sync import sheets_delivery_available
 
 router = APIRouter(prefix="/v1/integrations", tags=["integrations"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 #: Where a client's lead data is sent is the client's own decision, so endpoint writes are
 #: declared on the CLIENT realm: a view-as session meets `impersonation_not_available_here`
 #: before anything is read (D-730), as a top-up does.

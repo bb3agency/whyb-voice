@@ -37,7 +37,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/ops/warnings", tags=["ops"])
 
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]
 Writer = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 Manager = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]

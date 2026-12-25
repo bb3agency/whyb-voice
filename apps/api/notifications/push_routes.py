@@ -40,7 +40,7 @@ TEST_EVERY_SECONDS: Final = 60
 
 router = APIRouter(prefix="/v1/notifications/push", tags=["notifications"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read", realm="client"))]
 Worker = Annotated[Principal, Depends(requires("leads:write", realm="client"))]
 

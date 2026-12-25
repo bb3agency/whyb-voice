@@ -75,7 +75,7 @@ log = get_logger(__name__)
 
 router = APIRouter(prefix="/v1/agents/{agent_id}/script", tags=["agents"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 ScriptReader = Annotated[Principal, Depends(requires("agents:read"))]
 # `org:manage` is the client-realm write scope the disclosure and model settings already use
 # (`agents/routes.py::set_disclosure`); a script edit is the same class of client-owned

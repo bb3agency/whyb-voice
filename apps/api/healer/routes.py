@@ -76,8 +76,8 @@ router = APIRouter(prefix="/v1/healer", tags=["healer"])
 ops_router = APIRouter(prefix="/v1/ops/healer", tags=["ops"])
 public_router = APIRouter(prefix="/v1/public", tags=["public"])
 
-Session = Annotated[AsyncSession, Depends(db)]
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
 Operator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]

@@ -216,7 +216,7 @@ refund_router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/refunds", tags=[
 #: The session the rate card is read on. `global_db` and not a tenant session, because
 #: `platform_list_rates` carries no `tenant_id` (it is one published price for the whole
 #: self-serve motion) and the PUBLIC route has no tenant to scope to in the first place.
-RateCardSession = Annotated[AsyncSession, Depends(global_db)]
+RateCardSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 TopUpWrite = Annotated[Principal, Depends(requires("org:manage", realm="client"))]
 # The READ is a genuinely different permission, never the write's reused: D-22 forbids a
 # GET requiring `org:manage`, and `billing:read` is what the surrounding usage screen

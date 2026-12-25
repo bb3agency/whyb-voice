@@ -79,7 +79,7 @@ from apps.api.engine.hosted_platform import (
     turn_detection_modes,
 )
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 AgentReader = Annotated[Principal, Depends(requires("agents:read"))]
 OrgReader = Annotated[Principal, Depends(requires("org:read"))]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]

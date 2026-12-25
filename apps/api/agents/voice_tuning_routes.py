@@ -55,7 +55,7 @@ from apps.api.engine.hosted_platform import CallSetting, settings_not_followed
 
 log = get_logger(__name__)
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 AgentReader = Annotated[Principal, Depends(requires("agents:read"))]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]
 AgentOperator = Annotated[Principal, Depends(requires("agents:write", realm="admin"))]

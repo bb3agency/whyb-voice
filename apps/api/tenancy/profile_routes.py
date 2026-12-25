@@ -39,14 +39,21 @@ from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
 from apps.api.tenancy import business_profile as bp
 from apps.api.tenancy.models import PROFILE_STEPS
-from apps.api.tenancy.profile_service import ProfilePatch, SetupAction, record_setup, save_profile
+from apps.api.tenancy.profile_service import (
+    ProfilePatch,
+    ProfileSection,
+    SetupAction,
+    record_setup,
+    save_profile,
+    section_digests,
+)
 from apps.api.tenancy.profile_wording import ProfileWording, read_wording
 from apps.api.tenancy.setup_nudges import NudgeCause, on_dashboard, setup_nudges
 
 router = APIRouter(prefix="/v1/business-profile", tags=["business-profile"])
 admin_router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/business-profile", tags=["admin"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
 AdminReader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]
@@ -126,6 +133,9 @@ class BusinessProfileOut(_Out):
     #: calls or hands them over.
     required_steps: list[bp.StepId]
     updated_at: datetime | None
+    #: Of each section as it is now; the ones an editor changes are sent back with the save
+    #: (`expected_digests`), so two people cannot lose each other's.
+    digests: dict[ProfileSection, str]
     #: On a save: how many agents got the change. Null on a read.
     agents_updated: int | None = None
 
@@ -234,6 +244,7 @@ async def render(session: AsyncSession, *, tenant_id: UUID) -> dict[str, Any]:
             needs_contact=needs_contact, needs_address=needs_address
         ),
         "updated_at": profile.updated_at,
+        "digests": section_digests(profile),
         "merge_notes": profile.merge_notes,
     }
 

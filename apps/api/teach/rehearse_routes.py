@@ -28,7 +28,7 @@ from apps.api.teach import try_chat
 
 router = APIRouter(tags=["rehearse"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch"))]
 CampaignReader = Annotated[Principal, Depends(requires("leads:read"))]
 LineReader = Annotated[Principal, Depends(requires("agents:read"))]

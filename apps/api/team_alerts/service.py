@@ -66,6 +66,7 @@ from apps.api.agents import call_outcomes
 from apps.api.authn import codes
 from apps.api.campaigns.job_ref import job_of_call
 from apps.api.compliance.audit import write_audit
+from apps.api.core.edit_digest import assert_not_changed, digest_of
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import label_or_key, shown_or
@@ -770,9 +771,25 @@ def _refuse_choice(detail: str) -> ProblemError:
     )
 
 
-async def save_job_rule(session: AsyncSession, job: HolderRef, rule: Rule) -> JobRuleView:
-    """Store this job's rule after checking every choice against the job as it is now."""
+def rule_digest(rule: Rule) -> str:
+    return digest_of(_stored(rule))
+
+
+async def save_job_rule(
+    session: AsyncSession, job: HolderRef, rule: Rule, *, expected_digest: str | None = None
+) -> JobRuleView:
+    """Store this job's rule after checking every choice against the job as it is now. Refused
+    when it changed since the editor read it (`expected_digest`, the `rule_digest` of the rule
+    `read_job_rule` gave)."""
+    await session.execute(text(_job_sql(job, "1") + " FOR UPDATE"), {"id": job.id})
     view = await read_job_rule(session, job)
+    assert_not_changed(
+        _stored(view.rule),
+        _stored(rule),
+        expected_digest,
+        code="team_alert_changed_elsewhere",
+        detail="Someone else changed these alerts while you were editing.",
+    )
     if any(k not in {o.key for o in view.outcomes} for k in rule.on_outcomes):
         raise _refuse_choice("One of the chosen outcomes is no longer one of its agent's.")
     if len(rule.on_fields) > MAX_FIELD_TRIGGERS:
@@ -1243,6 +1260,7 @@ __all__ = [
     "remove_contact",
     "resend_code",
     "resync_agents",
+    "rule_digest",
     "save_in_call",
     "save_job_rule",
     "stored_rule",

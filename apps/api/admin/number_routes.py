@@ -79,7 +79,7 @@ router = APIRouter(prefix="/v1/admin/numbers", tags=["admin"])
 # `**/routes.py`, and this module is `number_routes.py`.
 log = get_logger(__name__)
 
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 NumberOperator = Annotated[Principal, Depends(requires("admin:tenants", realm="admin"))]
 
 

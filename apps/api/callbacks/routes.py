@@ -47,7 +47,7 @@ from apps.api.crm import swipe
 
 router = APIRouter(prefix="/v1/callbacks", tags=["callbacks"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 # `Annotated` aliases rather than `Depends(...)` defaults: B008 is waived only for
 # `**/routes.py` and this module is one — but the aliases are still clearer, and they are
 # what `dnc_routes.py` does.

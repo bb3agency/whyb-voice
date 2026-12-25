@@ -231,7 +231,9 @@ def requires_kb_curation() -> PermissionDependency:
     at the write.
     """
 
-    async def _dep(request: Request, session: Annotated[AsyncSession, Depends(db)]) -> Principal:
+    async def _dep(
+        request: Request, session: Annotated[AsyncSession, Depends(db, scope="function")]
+    ) -> Principal:
         principal = await current_any(request)
         if await may_curate_knowledge(
             session,

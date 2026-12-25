@@ -234,17 +234,21 @@ async def restore_agent(
     session: AsyncSession, *, tenant_id: UUID, incident_id: UUID, agent_id: UUID
 ) -> Restored:
     """Give the line back, resume only this incident's campaign pauses, re-queue the
-    attempts that failed while the agent was broken, and close the client's row."""
+    attempts that failed while the agent was broken, and close the client's row.
+
+    The row is locked first and the attempts are handed back only while it is open: the owner's
+    button, an operator and the healer can all restore one line, and each of them giving the
+    same people a try back would ring them more often than the campaign allows."""
     opened = (
         await session.execute(
             text(
-                "SELECT opened_at FROM heal_client_incidents WHERE incident_id = :iid "
-                "AND agent_id = :aid"
+                "SELECT opened_at, state FROM heal_client_incidents WHERE incident_id = :iid "
+                "AND agent_id = :aid FOR UPDATE"
             ),
             {"iid": incident_id, "aid": agent_id},
         )
     ).first()
-    since: datetime | None = opened[0] if opened else None
+    since: datetime | None = opened[0] if opened and opened[1] == "open" else None
     lifted = await lift_healer_silence(session, tenant_id=tenant_id, agent_id=agent_id)
     resumed = (
         await session.execute(

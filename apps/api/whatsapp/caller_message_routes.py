@@ -23,7 +23,7 @@ from apps.api.whatsapp import caller_messages as cm
 from apps.api.whatsapp import save_number_notice
 
 router = APIRouter(prefix="/v1/whatsapp/caller-messages", tags=["whatsapp"])
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Writer = Annotated[Principal, Depends(requires("org:manage"))]
 ConfirmAction = Annotated[str | None, Header(alias="X-Confirm-Action")]

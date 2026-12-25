@@ -79,7 +79,7 @@ from apps.api.db.session import tenant_session
 
 router = APIRouter(tags=["agents"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 # `Annotated` aliases rather than `Depends()` in an argument default — the idiom every
 # `*_routes.py` module here uses, because ruff's B008 exemption is scoped to files literally

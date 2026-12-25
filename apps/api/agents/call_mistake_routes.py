@@ -61,10 +61,10 @@ from apps.api.healer import incidents, ledger
 router = APIRouter(tags=["agents"])
 ops_router = APIRouter(prefix="/v1/ops/call-mistakes", tags=["ops"])
 
-Session = Annotated[AsyncSession, Depends(db)]
-GlobalSession = Annotated[AsyncSession, Depends(global_db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
+GlobalSession = Annotated[AsyncSession, Depends(global_db, scope="function")]
 #: The tenant-directory session: `call_mistake_scan` enters each client in turn.
-AdminSession = Annotated[AsyncSession, Depends(admin_db)]
+AdminSession = Annotated[AsyncSession, Depends(admin_db, scope="function")]
 AgentReader = Annotated[Principal, Depends(requires("agents:read"))]
 Operator = Annotated[Principal, Depends(requires("ops:manage", realm="admin"))]
 

@@ -64,7 +64,7 @@ from apps.api.db.session import tenant_session
 router = APIRouter(prefix="/v1/lead-fields", tags=["agents"])
 admin_router = APIRouter(prefix="/v1/admin/tenants/{tenant_id}/lead-fields", tags=["admin"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
 Owner = Annotated[Principal, Depends(requires("org:manage"))]
 AdminReader = Annotated[Principal, Depends(requires("org:read", realm="admin"))]

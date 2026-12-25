@@ -22,7 +22,7 @@ from apps.api.engine.mayna_recordings import Failure
 
 router = APIRouter(prefix="/v1", tags=["crm"])
 
-Session = Annotated[AsyncSession, Depends(db)]
+Session = Annotated[AsyncSession, Depends(db, scope="function")]
 
 
 class CallHearingOut(Strict):
