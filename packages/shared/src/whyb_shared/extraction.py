@@ -631,6 +631,16 @@ def _stated_number(field: ExtractionField, raw: Any) -> int | float | None:
     return int(value) if value == value.to_integral_value() else float(value)
 
 
+#: A date with a clock time after it has a phone number's ten digits and is not one.
+_DATED_TIME_RE: Final = re.compile(
+    r"\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{4})(?=[T\s]+\d{1,2}:\d{2})"
+)
+
+
+def _phone_shaped(value: str) -> bool:
+    return _PHONE_SHAPED_RE.search(_DATED_TIME_RE.sub("/", value)) is not None
+
+
 def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
     """Coerce one model-produced value to the field's type. Returns (value, error).
 
@@ -686,7 +696,7 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
                 return None, (
                     f"{field.label}: {len(value)} characters is a transcript, not a value"
                 )
-            if not is_phone_field(field) and _PHONE_SHAPED_RE.search(value):
+            if not is_phone_field(field) and _phone_shaped(value):
                 # Right value, wrong column: a phone number in the name field is PII
                 # nobody redacts and a name nobody has.
                 return None, f"{field.label} does not hold phone numbers"
@@ -707,7 +717,7 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
         if field.type == "bool":
             if isinstance(raw, bool):
                 return raw, None
-            token = str(raw).strip().lower()
+            token = str(raw).strip().lower().rstrip(" .!।")
             if token in call_words.words("extraction.yes_words"):
                 return True, None
             if token in call_words.words("extraction.no_words"):
@@ -1480,8 +1490,8 @@ def spell_business_name(text: str, business_name: str | None) -> str:
     from the call's language, and the spoken name is transliterated by ear, sometimes with
     scholarly marks. Only Latin-letter names of five or more letters are matched, compared
     without marks: word count for word count, or a many-word name run together into one
-    word ("Raitukhata"), as Telugu and Hindi script write it. A short or common word is
-    never rewritten.
+    word ("Raitukhata"), as Telugu and Hindi script write it. A single word in small letters is
+    an ordinary word and not a name heard wrong ("medical" beside a business called Medicare).
     """
     name = " ".join((business_name or "").split())
     target = name.split()
@@ -1501,7 +1511,11 @@ def spell_business_name(text: str, business_name: str | None) -> str:
             run = words[i : i + width]
             start, end = run[0].start(), run[-1].end()
             joined = " ".join(m.group(0) for m in run)
-            if " ".join(text[start:end].split()) != joined or joined == name:
+            if " ".join(text[start:end].split()) != joined:
+                continue
+            if joined.endswith("'s"):
+                joined, end = joined[:-2], end - 2
+            if joined == name or (width == 1 and joined.islower() and joined != name.lower()):
                 continue
             if _names_alike(_plain_letters(joined), name if width == len(target) else run_together):
                 out.append(text[cursor:start])
@@ -1566,7 +1580,10 @@ def genders_a_person(text: str) -> bool:
 _FEELING_RE: Final = call_words.LivePattern(
     lambda: call_words.say("extraction._FEELING_RE"), re.IGNORECASE
 )
-_SENTENCE_RE: Final = re.compile(r"[^.!?]+(?:[.!?]+|$)")
+#: A sentence, whole: the dot of "2.5 acres", "Rs. 500" or "Dr. Rao" does not end one.
+_SENTENCE_RE: Final = re.compile(
+    r"(?:[^.!?]|[.!?](?![\s.!?]|$)|(?:(?<=\bRs)|(?<=\b[DM]r)|(?<=\bMrs))\.(?=\s))+(?:[.!?]+|$)"
+)
 
 
 def asserts_feeling(text: str) -> bool:
@@ -1610,7 +1627,8 @@ def without_feelings(text: str, *, said: str = "") -> str:
     is nothing but a feeling or a verdict on the call is dropped whole."""
     heard = {word.lower() for word in re.findall(r"[A-Za-z]+", said)}
     kept: list[str] = []
-    for sentence in (s.strip() for s in _SENTENCE_RE.findall(text)):
+    # Runs of spaces are joined first: the clause pattern takes seconds over a long one.
+    for sentence in (s.strip() for s in _SENTENCE_RE.findall(" ".join(text.split()))):
         if not sentence:
             continue
         words = {m.group(0).lower() for m in _FEELING_RE.finditer(sentence)}

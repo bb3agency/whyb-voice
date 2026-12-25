@@ -2134,7 +2134,7 @@
     "extraction._ENDS_CALL_LABEL_RE": "\\b(?:end|cut|disconnect|drop|stop|close|finish|terminat)\\w*\\b[^.]{0,15}\\b(?:call|phone|line)\\b|\\bhang\\w*\\b[^.]{0,10}\\bup\\b",
     "extraction._CALL_AGAIN_LABEL_RE": "\\b(?:call(?:s|ing|ed)?|ring|talk|speak)\\b[^.]{0,30}\\b(?:back|again|later)\\b|\\bcall[\\s-]?back\\b|\\bends?\\b[^.]{0,15}\\bcall\\b|\\bhangs? up\\b|\\bbusy\\b",
     "extraction._CALL_LEVEL_DETAIL": "\\b(?:status|outcome|outcomes|progress|result|results|disposition|goal|goals)\\b",
-    "extraction._CLAUSE_SPLIT_RE": "\\s*(?:,\\s*(?:and|but|so)?|;|\\s+(?:but|so)\\s+|\\s+and\\s+(?!(?:the|a|an|their|his|her|its|my|your|our)\\b))\\s*",
+    "extraction._CLAUSE_SPLIT_RE": "\\s*(?:,(?!\\d)\\s*(?:and|but|so)?|;|\\s+(?:but|so)\\s+|\\s+and\\s+(?!(?:the|a|an|their|his|her|its|my|your|our)\\b))\\s*",
     "extraction._FEELING_RE": "\\b(?:(?:dis|un)?satisf(?:ied|action|actory)|(?:un)?happy|(?:dis)?pleased|delighted|thrilled|glad|grateful|thankful|frustrated|angry|annoyed|upset|irritated|disappointed|relieved|excited|impressed|ended\\s+(?:well|positively|on\\s+a\\s+(?:good|positive|high)\\s+note))\\b",
     "extraction._FELT_RE": "\\b(?:is|was|were|are|seems|seemed|feels|felt|appears|appeared|became|got|remained)\\s+(?:(?:very|quite|really|extremely|clearly|visibly|rather|somewhat|a\\s+bit|a\\s+little)\\s+)?",
     "extraction._FELT_REASON_RE": "that|because|since|about|over|regarding",
@@ -2177,16 +2177,14 @@
       "n",
       "0",
       "kadu",
-      "ledu"
-    ],
+      "ledu", "nahi", "nahin", "కాదు", "లేదు", "नहीं", "नही"],
     "extraction.yes_words": [
       "true",
       "yes",
       "y",
       "1",
       "avunu",
-      "ha"
-    ],
+      "ha", "haan", "haa", "అవును", "హా", "हाँ", "हां"],
     "field_suggestions._DEVICE_DETAIL": "\\b(?:phone|device|mobile|handset)\\b",
     "first_run_questions._ASKS_SERVICE_AREA": "\\b(?:areas?|districts?|regions?|cities|towns|localities|pin\\s*codes?|service\\s+area)\\b",
     "first_run_questions._NAMES_TIME": "\\d|\\b(?:mon|tues|wednes|thurs|fri|satur|sun)(?:day)?s?\\b|\\b(?:daily|weekdays?|weekends?)\\b",
