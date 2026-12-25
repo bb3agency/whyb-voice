@@ -186,14 +186,15 @@ export function GoLivePanel({
                 lines and running campaigns each hold one, so there is no single id to show. */}
             {publish.data.engine_agent_ref ? (
               <p role="status" className="flex items-center gap-1 text-body text-ink">
-                Published. The voice platform has it.
+                Published. {publish.data.engine_synced === false ? notHeardYet(true) : "The voice platform has it."}
                 <InfoTip label="Its id there">
                   <span className="break-all font-mono">{publish.data.engine_agent_ref}</span>
                 </InfoTip>
               </p>
             ) : (
               <p role="status" className="text-body text-ink">
-                Published. Its live lines and campaigns now use it.
+                Published.{" "}
+                {publish.data.engine_synced === false ? notHeardYet(true) : "Its live lines and campaigns now use it."}
               </p>
             )}
           </div>

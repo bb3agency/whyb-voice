@@ -997,6 +997,7 @@ async def replace_opening_line(
     placed: bool = False,
     notes: str | None = None,
     notices: OpeningNotices | None = None,
+    expected_version: int | None = None,
 ) -> ReplacedOpening:
     """Put a new opening line into the script callers hear and keep the rest of it (D-846).
 
@@ -1012,6 +1013,10 @@ async def replace_opening_line(
     `notices`: the notice writer's record for the new line (D-971), the words in it that say
     each notice; without it the line says none of them by woven words, and the stored
     sentences are said beside it.
+
+    `expected_version`: the script version whose line the owner was changing. Refused when
+    the line is another by now; a newer version with the same line is no conflict, since the
+    rest of the script is kept anyway.
     """
     line = opening_line.strip()
     # Without its own placed-call line an agent opens those calls with the language's line.
@@ -1026,7 +1031,7 @@ async def replace_opening_line(
     row = (
         await session.execute(
             text(
-                "SELECT a.status, a.direction, pv.structured_script, "
+                "SELECT a.status, a.direction, pv.structured_script, pv.version, "
                 "(a.live_prompt_id IS NOT NULL "
                 "AND a.system_prompt_id IS DISTINCT FROM a.live_prompt_id) AS staged, "
                 f"a.ai_disclosure_line, {AI_NOTICE_SQL} AS ai_notice_on, "
@@ -1072,6 +1077,23 @@ async def replace_opening_line(
     record_field = "outbound_opening_notices" if placed else "opening_notices"
     script = CallScript.model_validate(row.structured_script)
     old_line = str(getattr(script, field)).strip()
+    # A line that is already the one sent is a retry after a lost answer.
+    if expected_version not in (None, int(row.version)) and line != old_line:
+        seen = (
+            await session.execute(
+                text(
+                    "SELECT structured_script ->> :field FROM prompt_versions "
+                    "WHERE agent_id = :aid AND version = :version"
+                ),
+                {"aid": agent_id, "version": expected_version, "field": field},
+            )
+        ).scalar()
+        if seen is None or str(seen).strip() != old_line:
+            raise ProblemError.conflict(
+                "opening_line_changed_elsewhere",
+                "Someone else changed this opening line while you were writing.",
+                remediation="Load the latest, then save your change again.",
+            )
     update = {field: line, record_field: record}
     done = await _rewrite(
         session,

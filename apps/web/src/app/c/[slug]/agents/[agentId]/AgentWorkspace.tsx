@@ -52,6 +52,7 @@ import { noFill } from "@/lib/copilot/types";
 
 import { RecordLoading } from "../../ClientPageTop";
 import { DeleteAgentDialog } from "../AgentDialogs";
+import { broughtBack } from "../AgentLifecycle";
 import { AgentHeader, AgentLinks } from "./sections/agentHeader";
 import { AGENT_TABS_LABEL, LEGACY_SECTIONS, useAgentSections, type AgentTab } from "./sections/agentSections";
 import { WhatItSays } from "./sections/whatItSays";
@@ -218,7 +219,7 @@ function AgentDetail({ agent, slug }: { agent: Agent; slug: string }) {
   const back = useAgentLifecycle(session, agent.id);
   const backFeedback = useActionFeedback(back, {
     errorTitle: `${agent.name} was not brought back`,
-    successToast: `${agent.name} is back, switched off`,
+    successToast: (result) => broughtBack(`${agent.name} is back, switched off`, result),
   });
   const dialog = removing ? (
     <DeleteAgentDialog

@@ -137,13 +137,14 @@ async def _profile(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
         await recompile_t0(session, tenant_id=tenant_id, agent_id=agent_id, facts_changed=True)
 
 
-async def _console_publish(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+async def _console_publish(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> bool:
     async with http() as client:
         published = await client.post(
             f"/v1/admin/tenants/{tenant_id}/agents/{agent_id}/publish",
             headers=await admin_headers(),
         )
     assert published.status_code == 200, published.text
+    return bool(published.json()["engine_synced"])
 
 
 async def _silenced(tenant_id: uuid.UUID, agent_id: uuid.UUID, reason: str) -> None:

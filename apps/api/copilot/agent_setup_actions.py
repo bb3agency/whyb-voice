@@ -142,11 +142,16 @@ async def _execute_restore(
     result = await lifecycle.restore_agent(
         session, tenant_id=actor.tenant_id, agent_id=parsed.agent_id
     )
+    another_voice = (
+        "Its old voice is gone, so it has another one: check it first. "
+        if result.voice_replaced
+        else ""
+    )
     return Executed(
         applied=result.changed,
         detail=(
-            "The agent is back and ready to try in the chat. Switch it on when you want it "
-            "on the phone again."
+            f"The agent is back and ready to try in the chat. {another_voice}Switch it on when "
+            "you want it on the phone again."
             if result.changed
             else "That agent was not deleted, so nothing changed."
         ),

@@ -274,6 +274,9 @@ class LifecycleResult:
     #: How many of this agent's numbers the engine was told to stop answering. Zero on a
     #: draft (nothing was ever bound) and on an engine that cannot route numbers at all.
     numbers_released: int
+    #: A restored agent's own voice was gone, so it came back with another
+    #: (`engine_voices.replace_gone_voice`).
+    voice_replaced: bool = False
 
 
 def purpose_for_business(caps: Capabilities) -> AgentPurpose:
@@ -1185,13 +1188,20 @@ async def restore_agent(
         extra_set="archived_at = NULL",
         visible_where=_VISIBLE,
     )
+    voice_replaced = False
     if moved:
         # Its voice may have been taken away while nobody could edit it.
-        await replace_gone_voice(session, tenant_id=tenant_id, agent_id=agent_id)
+        voice_replaced = await replace_gone_voice(session, tenant_id=tenant_id, agent_id=agent_id)
         # After the move: the publish refuses to write an archived row.
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
         await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
-    return LifecycleResult(agent_id=agent_id, status="paused", changed=moved, numbers_released=0)
+    return LifecycleResult(
+        agent_id=agent_id,
+        status="paused",
+        changed=moved,
+        numbers_released=0,
+        voice_replaced=voice_replaced,
+    )
 
 
 async def assert_assignable(session: AsyncSession, agent_id: UUID) -> None:

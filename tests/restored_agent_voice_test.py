@@ -57,16 +57,17 @@ async def _archived_on(voice: str, tenant_id: UUID, agent_id: UUID) -> None:
         await lifecycle.archive_agent(session, tenant_id=tenant_id, agent_id=agent_id)
 
 
-async def _restored(tenant_id: UUID, agent_id: UUID) -> tuple[str, str]:
+async def _restored(tenant_id: UUID, agent_id: UUID) -> tuple[str, str, bool]:
+    """Its status and voice once back, and whether the restore says the voice is another."""
     async with tenant_session(tenant_id) as session:
-        await lifecycle.restore_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+        done = await lifecycle.restore_agent(session, tenant_id=tenant_id, agent_id=agent_id)
     async with tenant_session(tenant_id) as session:
         row = (
             await session.execute(
                 text("SELECT status, engine_voice_id FROM agents WHERE id = :a"), {"a": agent_id}
             )
         ).one()
-    return str(row[0]), str(row[1])
+    return str(row[0]), str(row[1]), done.voice_replaced
 
 
 async def test_a_restored_agent_keeps_a_voice_that_was_archived_meanwhile(
@@ -88,7 +89,7 @@ async def test_a_restored_agent_keeps_a_voice_that_was_archived_meanwhile(
                 ),
                 {"v": voice},
             )
-        assert await _restored(tenant_id, agent_id) == ("paused", voice)
+        assert await _restored(tenant_id, agent_id) == ("paused", voice, False)
     ref = parse_hosted_voice_id(voice)
     assert ref is not None and engine.sent[-1].engine_voice_id == ref.vendor_id
 
@@ -121,8 +122,8 @@ async def test_a_restored_agent_whose_voice_is_gone_gets_one_on_offer(
             }
         if not offered:
             offered = {await hosted_rows.add("engine")}
-        status, voice = await _restored(tenant_id, agent_id)
-    assert status == "paused" and voice in offered
+        status, voice, replaced = await _restored(tenant_id, agent_id)
+    assert status == "paused" and voice in offered and replaced
     ref = parse_hosted_voice_id(voice)
     assert ref is not None and engine.sent[-1].engine_voice_id == ref.vendor_id
 

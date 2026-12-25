@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import CallNoticesPage from "@/app/c/[slug]/settings/call-notices/page";
 import type { Agent } from "@/lib/api/agents";
 
+import { agentScript } from "./fixtures/sharedReads";
 import { problem, renderClientPage, type ApiCall } from "./harness";
 
 /*
@@ -158,8 +159,8 @@ describe("the account's call notices (D-1021)", () => {
 });
 
 describe("a switch an agent's opening cannot take (D-865)", () => {
-  it("refused because the opening already says who is calling, the owner rewrites the line", async () => {
-    const introduces = problem(409, {
+  const introduces = () =>
+    problem(409, {
       type: "https://whybvoice.com/problems/opening_introduces_agent",
       title: "The opening line already says who is calling",
       detail: "Varsha: With this on, your agent says who it is before the opening line, so callers would hear it twice.",
@@ -169,14 +170,17 @@ describe("a switch an agent's opening cannot take (D-865)", () => {
       agent_id: "agent-1",
       agent_name: "Varsha",
     });
+
+  it("refused because the opening already says who is calling, the owner rewrites the line", async () => {
     let tries = 0;
     const { calls } = await renderClientPage(<CallNoticesPage />, {
       "/v1/me": OWNER,
       "/v1/organization/call-notices": notices(),
       "PATCH /v1/organization/call-notices": () =>
-        tries++ === 0 ? introduces : notices({ ai_disclosure_enabled: true }),
+        tries++ === 0 ? introduces() : notices({ ai_disclosure_enabled: true }),
       "/v1/agents/agent-1": agent({ script_opening_line: "Namaskaram, Raghava Organics nundi." }),
-      "PUT /v1/agents/agent-1/script/opening-line": { opening_line: "Emi kavali andi?", version: 8 },
+      "/v1/agents/agent-1/script": agentScript({ version: 7 }),
+      "PUT /v1/agents/agent-1/script/opening-line": { opening_line: "Emi kavali andi?", version: 8, engine_synced: true },
     });
     await waitFor(() => expect(aiSwitch().disabled).toBe(false));
     fireEvent.click(aiSwitch());
@@ -192,6 +196,45 @@ describe("a switch an agent's opening cannot take (D-865)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save and switch on" }));
     await waitFor(() => expect(tries).toBe(2));
     const put = calls.find((c: ApiCall) => c.method === "PUT");
-    expect(JSON.parse(put?.body ?? "{}")).toEqual({ opening_line: "Emi kavali andi?", when: "answers" });
+    expect(JSON.parse(put?.body ?? "{}")).toEqual({ opening_line: "Emi kavali andi?", when: "answers", expected_version: 7 });
+  });
+
+  it("says somebody else changed the line, shows theirs and keeps what was typed", async () => {
+    let elsewhere = false;
+    const { calls } = await renderClientPage(<CallNoticesPage />, {
+      "/v1/me": OWNER,
+      "/v1/organization/call-notices": notices(),
+      "PATCH /v1/organization/call-notices": () => introduces(),
+      "/v1/agents/agent-1": agent({ script_opening_line: "Namaskaram, Raghava Organics nundi." }),
+      "/v1/agents/agent-1/script": () => {
+        const read = agentScript({ version: elsewhere ? 8 : 7 });
+        return elsewhere ? { ...read, script: { ...read.script, opening_line: "Namaskaram, cheppandi." } } : read;
+      },
+      "PUT /v1/agents/agent-1/script/opening-line": () => {
+        if (elsewhere) return { opening_line: "Emi kavali andi?", when: "answers", version: 9, engine_synced: true };
+        elsewhere = true;
+        return problem(409, {
+          type: "https://whybvoice.com/problems/opening_line_changed_elsewhere",
+          title: "Conflict",
+          detail: "Someone else changed this opening line while you were writing.",
+          kind: "conflict",
+          retryable: false,
+        });
+      },
+    });
+    await waitFor(() => expect(aiSwitch().disabled).toBe(false));
+    fireEvent.click(aiSwitch());
+    const box = (await screen.findByLabelText("Opening line")) as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "Emi kavali andi?" } });
+    await waitFor(() => expect(calls.some((c: ApiCall) => c.path === "/v1/agents/agent-1/script")).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Save and switch on" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Load the latest" }));
+    expect(await screen.findByText(/Callers hear now: “Namaskaram, cheppandi\.”/)).toBeTruthy();
+    expect(box.value).toBe("Emi kavali andi?");
+    fireEvent.click(screen.getByRole("button", { name: "Save and switch on" }));
+    await waitFor(() => {
+      const puts = calls.filter((c: ApiCall) => c.method === "PUT").map((c: ApiCall) => JSON.parse(c.body ?? "{}"));
+      expect(puts.map((put) => put.expected_version)).toEqual([7, 8]);
+    });
   });
 });

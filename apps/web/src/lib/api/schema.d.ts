@@ -5288,7 +5288,7 @@ export interface paths {
         get?: never;
         /**
          * Replace an opening line in the script callers hear, and put it live
-         * @description For changing the opening line in place (D-846), and for setting the line an agent that answers and places calls opens the calls it places with (`when: calls`, D-920). The rest of the script is kept. Refused while other script changes are waiting to go live.
+         * @description For changing the opening line in place (D-846), and for setting the line an agent that answers and places calls opens the calls it places with (`when: calls`, D-920). The rest of the script is kept. Refused while other script changes are waiting to go live, and (409) when the line changed since `expected_version`.
          */
         put: operations["replace_opening_line_v1_agents__agent_id__script_opening_line_put"];
         post?: never;
@@ -20015,6 +20015,8 @@ export interface components {
              * @enum {string}
              */
             status: "draft" | "live" | "paused" | "archived";
+            /** Voice Replaced */
+            voice_replaced: boolean;
         };
         /**
          * AgentLlmModelOut
@@ -36929,6 +36931,8 @@ export interface components {
         };
         /** OpeningLineIn */
         OpeningLineIn: {
+            /** Expected Version */
+            expected_version?: number | null;
             /** Opening Line */
             opening_line: string;
             /**
@@ -36940,6 +36944,8 @@ export interface components {
         };
         /** OpeningLineOut */
         OpeningLineOut: {
+            /** Engine Synced */
+            engine_synced: boolean;
             /** Opening Line */
             opening_line: string;
             /** Version */
@@ -50035,6 +50041,8 @@ export interface components {
             agent_id: string;
             /** Engine Agent Ref */
             engine_agent_ref: string | null;
+            /** Engine Synced */
+            engine_synced: boolean;
             /** Status */
             status: string;
         };

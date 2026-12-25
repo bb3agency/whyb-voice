@@ -1537,7 +1537,7 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
       routes({
         ...SWITCHED_OFF,
         "POST /v1/agents/agent-1/archive": { agent_id: "agent-1", status: "archived", changed: true, numbers_released: 0 },
-        "POST /v1/agents/agent-1/restore": { agent_id: "agent-1", status: "paused", changed: true },
+        "POST /v1/agents/agent-1/restore": { agent_id: "agent-1", status: "paused", changed: true, numbers_released: 0, voice_replaced: true },
       }),
     );
     await screen.findByRole("heading", { name: "Delete this agent" });
@@ -1553,6 +1553,10 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path === "/v1/agents/agent-1/restore")).toBe(true),
     );
+    // Its own voice was taken away while it was deleted.
+    expect(
+      await screen.findByText("Reception is back, switched off. Its old voice is gone, so check its new one"),
+    ).toBeTruthy();
   });
 
   it("keeps the confirmed delete on screen, pending and unpressable, while it is in flight", async () => {

@@ -11,11 +11,12 @@
 import { useState } from "react";
 
 import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { FIELD, FIELD_LABEL, formatCount, ProblemNotice } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
-import { useReplaceOpeningLine } from "@/lib/api/script";
+import { useReplaceOpeningLine, useScript } from "@/lib/api/script";
 import { useClientSession } from "@/lib/api/session";
 
 /** The problem code for the AI notice refused because the opening line already says who is
@@ -77,15 +78,31 @@ export function IntroducedOpeningFix({
 }) {
   const session = useClientSession();
   const replace = useReplaceOpeningLine(session, agent.id);
-  const replaceFeedback = useActionFeedback(replace, { errorDisplay: "inline" });
+  const replaceFeedback = useActionFeedback(replace, {
+    errorDisplay: "inline",
+    successToast: (done) =>
+      done.engine_synced === false ? "Saved. A line or campaign gets it a little later" : null,
+  });
   const [line, setLine] = useState(agent.script_opening_line);
+  const [began] = useState(agent.script_opening_line);
+  // The save names the script version read here, so a line changed since is refused rather than
+  // written over; one that had already changed by then is said under the box.
+  const script = useScript(session, agent.id);
+  const now = script.data && !script.data.has_pending ? (script.data.script.opening_line ?? "").trim() : "";
+  const elsewhere = now !== began.trim() && now !== line.trim() ? now : "";
   const busy = replace.isPending || retrying;
   const status: FeedbackStatus = busy ? "pending" : hasFailed(replaceFeedback.status) ? replaceFeedback.status : "idle";
-  const save = () => replace.mutate(line, { onSuccess: () => retry() });
+  const save = () =>
+    replace.mutate({ line, expectedVersion: script.data?.version ?? undefined }, { onSuccess: () => retry() });
+  const loadLatest = async () => {
+    await script.refetch({ throwOnError: true });
+    replace.reset();
+  };
 
   return (
     <div className="mt-4 space-y-3">
       <ProblemNotice error={replace.error ?? error} />
+      {isChangedElsewhere(replace.error) ? <LoadTheLatest onLoad={loadLatest} /> : null}
       <div>
         <label className={FIELD_LABEL} htmlFor={`opening-intro-${agent.id}`}>
           Opening line
@@ -97,6 +114,11 @@ export function IntroducedOpeningFix({
           value={line}
           onChange={(event) => setLine(event.target.value)}
         />
+        {elsewhere ? (
+          <p className="mt-1 text-meta text-ink-muted [overflow-wrap:anywhere]">
+            Callers hear now: “{elsewhere}”. Saving replaces it.
+          </p>
+        ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <AskAssistant

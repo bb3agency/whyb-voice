@@ -209,6 +209,14 @@ describe("putting an agent on the voice platform for the first time", () => {
     },
   );
 
+  it("says a line that refused the publish is being tried again", async () => {
+    await render({
+      [`POST ${PUBLISH_PATH}`]: { agent_id: AGENT, engine_agent_ref: null, status: "live", engine_synced: false },
+    });
+    fireEvent.click(await publishButton());
+    await screen.findByText("Published. A line or campaign has not taken it yet. We are trying it again.");
+  });
+
   it("shows a skeleton rather than a publish button while the reads are in flight", async () => {
     // A never-resolving pending read: the panel has no answer about whether this agent
     // is on the platform, so it must claim neither.

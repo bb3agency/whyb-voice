@@ -136,6 +136,9 @@ class PublishOut(BaseModel):
     #: through its live inbound lines and running campaigns.
     engine_agent_ref: str | None
     status: str
+    #: False when an inbound line or campaign has not taken the change yet; it is tried again
+    #: by itself.
+    engine_synced: bool
 
 
 @router.get(
@@ -694,6 +697,9 @@ class AgentLifecycleOut(BaseModel):
     #: Zero on an agent that was never published and on an engine that cannot route
     #: numbers; always zero on activate and restore, which bind nothing by themselves.
     numbers_released: int
+    #: True only on a restore: the agent's own voice was taken away while it was archived, so
+    #: it came back with another.
+    voice_replaced: bool
 
 
 async def _agent_row(session: AsyncSession, agent_id: UUID) -> AgentOut:
@@ -1063,6 +1069,7 @@ async def _audited_move(
         status=result.status,
         changed=result.changed,
         numbers_released=result.numbers_released,
+        voice_replaced=result.voice_replaced,
     )
 
 
@@ -1112,7 +1119,7 @@ async def publish(
             ip=client_request_ip(request),
             summary={"engine_synced": took},
         )
-    return PublishOut(agent_id=agent_id, engine_agent_ref=ref, status="live")
+    return PublishOut(agent_id=agent_id, engine_agent_ref=ref, status="live", engine_synced=took)
 
 
 class DisclosureIn(BaseModel):
