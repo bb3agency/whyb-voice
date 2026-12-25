@@ -518,7 +518,7 @@ async def test_a_moved_call_back_drops_the_last_refusal_it_was_waiting_on() -> N
             f"/v1/callbacks/{callback_id}", headers=headers, json={"at": _tomorrow_ist(18)}
         )
     assert moved.status_code == 200, moved.text
-    assert moved.json()["explanation"] == "Waiting for the time they asked for."
+    assert moved.json()["explanation"] == "Waiting for its time."
 
     await _defer()
     again = await _booked(tenant_id, lead_id, 17)
