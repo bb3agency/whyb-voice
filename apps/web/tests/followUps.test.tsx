@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
@@ -214,12 +215,14 @@ const TEMPLATES: WhatsAppTemplate[] = [
   },
 ];
 
-function detail(routes: Record<string, unknown>, who: Me = OWNER) {
+function detail(routes: Record<string, unknown>, client?: QueryClient) {
   return renderClientPage(
     <ToastProvider>
       <FollowUpPage params={Promise.resolve({ slug: "acme", followUpId: ID })} />
     </ToastProvider>,
-    { "/v1/me": who, [PATH]: followUp(), ...routes },
+    { "/v1/me": OWNER, [PATH]: followUp(), ...routes },
+    "acme",
+    client,
   );
 }
 
@@ -446,6 +449,7 @@ describe("one Follow-up's steps", () => {
     await waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
     expect(JSON.parse(calls.find((call) => call.method === "PATCH")?.body ?? "{}")).toEqual({
       step_edits: [{ step_id: "s4", remove: false, wait: { days: 2 } }],
+      expected_updated_at: "2026-10-30T05:00:00Z",
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -466,6 +470,7 @@ describe("one Follow-up's steps", () => {
     await waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
     expect(JSON.parse(calls.find((call) => call.method === "PATCH")?.body ?? "{}")).toEqual({
       step_edits: [{ step_id: "s4", remove: false, wait: { days: 2 } }],
+      expected_updated_at: "2026-10-30T05:00:00Z",
     });
   });
 
@@ -484,6 +489,7 @@ describe("one Follow-up's steps", () => {
     await waitFor(() => expect(calls.some((call) => call.method === "PATCH")).toBe(true));
     expect(JSON.parse(calls.find((call) => call.method === "PATCH")?.body ?? "{}")).toEqual({
       step_edits: [{ step_id: "s5", remove: false, template_id: "t2" }],
+      expected_updated_at: "2026-10-30T05:00:00Z",
     });
   });
 
@@ -516,6 +522,7 @@ describe("one Follow-up's steps", () => {
     await waitFor(() => expect(screen.queryByText("Give them to Kiran")).toBeNull());
     expect(JSON.parse(calls.find((call) => call.method === "PATCH")?.body ?? "{}")).toEqual({
       step_edits: [{ step_id: "s3", remove: true }],
+      expected_updated_at: "2026-10-30T05:00:00Z",
     });
   });
 
@@ -542,26 +549,87 @@ describe("one Follow-up's steps", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove it" }));
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     expect(await screen.findByText("Give them to Kiran")).toBeTruthy();
-    const body = JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "{}") as { steps: { id: string; summary?: string }[] };
+    const body = JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "{}") as {
+      steps: { id: string; summary?: string }[];
+      expected_updated_at: string;
+    };
+    expect(body.expected_updated_at).toBe(without.updated_at);
     expect(body.steps.map((step) => step.id)).toEqual(STEPS.map((step) => step.id));
     expect(body.steps.some((step) => "summary" in step)).toBe(false);
   });
 
-  it("answers a colleague's earlier change the way other screens do", async () => {
+  const CHANGED = {
+    type: "https://whybvoice.com/problems/follow_up_changed",
+    title: "This follow-up changed",
+    status: 409,
+    kind: "conflict",
+    detail: "Someone changed this follow-up since you opened it, so it was not saved.",
+  };
+
+  it("leaves the draft alone when Undo meets somebody's later change", async () => {
+    const without = followUp({ steps: STEPS.filter((step) => step.id !== "s3"), updated_at: "2026-10-28T09:00:00Z" });
+    let removed = false;
     await detail({
-      [`PATCH ${PATH}`]: problem(409, {
-        type: "https://whybvoice.com/problems/follow_up_changed",
-        title: "Changed",
-        detail: "Someone changed this Follow-up.",
-      }),
+      [`GET ${PATH}`]: () => (removed ? without : followUp()),
+      [`PATCH ${PATH}`]: () => {
+        removed = true;
+        return without;
+      },
+      [`PUT ${PATH}/draft`]: problem(409, CHANGED),
     });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Give them to Kiran" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove this step" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove it" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("A colleague changed this first")).toBeTruthy();
+    expect(screen.queryByText("Could not put it back")).toBeNull();
+  });
+
+  /** Opens the wait of step s4, types 3, and lets somebody else save before Save is pressed. */
+  async function lateSave(theirs: FollowUpOut) {
+    let now = followUp();
+    let refused = false;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const { calls } = await detail(
+      {
+        [`GET ${PATH}`]: () => now,
+        [`PATCH ${PATH}`]: () => {
+          if (refused) return theirs;
+          refused = true;
+          return problem(409, CHANGED);
+        },
+      },
+      client,
+    );
     fireEvent.click(await screen.findByRole("button", { name: "More actions for Wait 1 day" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Change the wait" }));
     const dialog = await screen.findByRole("dialog", { name: "Change the wait" });
     fireEvent.change(within(dialog).getByLabelText("Wait"), { target: { value: "3" } });
-    await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    now = theirs;
+    await act(() => client.invalidateQueries({ queryKey: ["follow-ups"] }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByText(/Someone changed this follow-up since you opened it/)).toBeTruthy();
+    const patches = () => calls.filter((c) => c.method === "PATCH").map((c) => JSON.parse(c.body ?? "{}"));
+    expect(patches()[0].expected_updated_at).toBe("2026-10-30T05:00:00Z");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Load the latest" }));
+    return { dialog, patches };
+  }
+
+  it("keeps what was typed when a colleague saved first, and saves it onto their version", async () => {
+    const { dialog, patches } = await lateSave(followUp({ name: "Renamed", updated_at: "2026-10-30T06:00:00Z" }));
+    await waitFor(() => expect(within(dialog).queryByRole("button", { name: "Load the latest" })).toBeNull());
+    expect((within(dialog).getByLabelText("Wait") as HTMLInputElement).value).toBe("3");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    expect(patches()[1]).toEqual({
+      step_edits: [{ step_id: "s4", remove: false, wait: { days: 3 } }],
+      expected_updated_at: "2026-10-30T06:00:00Z",
     });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("closes the change when the colleague took that step out", async () => {
+    await lateSave(followUp({ steps: STEPS.filter((step) => step.id !== "s4"), updated_at: "2026-10-30T06:00:00Z" }));
     expect(await screen.findByText("A colleague changed this first")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -612,7 +680,7 @@ describe("the status controls", () => {
   });
 
   it("shows a read-only role no button that would be refused", async () => {
-    const { calls } = await detail({}, STAFF);
+    const { calls } = await detail({ "/v1/me": STAFF });
     expect(await screen.findByRole("heading", { level: 1, name: "Qualify new leads" })).toBeTruthy();
     for (const name of ["Pause", "Switch off", "Publish"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();

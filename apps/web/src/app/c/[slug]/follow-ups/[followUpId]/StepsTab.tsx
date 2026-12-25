@@ -23,6 +23,7 @@ import { ProblemNotice } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 import {
   useEditFollowUp,
+  useReloadFollowUp,
   useRestoreFollowUpDraft,
   type FollowUpOut,
   type FollowUpStep,
@@ -72,7 +73,12 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
   /** The draft as it was before the last change, for the toast's Undo. */
   const before = useRef<FollowUpOut | null>(null);
   const restore = useRestoreFollowUpDraft(session, followUp.id);
-  useActionFeedback(restore, { successToast: "Put back", errorTitle: "Could not put it back" });
+  useActionFeedback(restore, {
+    successToast: "Put back",
+    errorDisplay: (error) => (isFollowUpConflict(error) ? "inline" : "toast"),
+    errorTitle: "Could not put it back",
+  });
+  const reload = useReloadFollowUp(session, followUp.id);
   const conflict = useConflictToast();
   const feedback = useActionFeedback(edit, {
     errorDisplay: "inline",
@@ -81,11 +87,13 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
     successDescription: "Publish to use it.",
     undo: (after) => {
       const was = before.current;
-      if (was) restore.mutate({ draft: was, after: after.updated_at });
+      if (was) restore.mutate({ draft: was, after: after.updated_at }, { onError: conflict });
     },
   });
-  const [editing, setEditing] = useState<{ step: FollowUpStep; mode: EditMode } | null>(null);
-  const [removing, setRemoving] = useState<FollowUpStep | null>(null);
+  // `began` is the version each was opened on. The page reads the Follow-up again behind an open
+  // dialog, so naming the version on screen would write over a change nobody here has seen.
+  const [editing, setEditing] = useState<{ step: FollowUpStep; mode: EditMode; began: string } | null>(null);
+  const [removing, setRemoving] = useState<{ step: FollowUpStep; began: string } | null>(null);
 
   if (followUp.steps.length === 0) {
     return <EmptyState message="No steps yet." hint="Ask Pip to add them." align="start" />;
@@ -97,6 +105,16 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
     problemsByStep.set(problem.step_id, [...(problemsByStep.get(problem.step_id) ?? []), problem.message]);
   }
 
+  const open = (step: FollowUpStep, mode: EditMode) => setEditing({ step, mode, began: followUp.updated_at });
+  const loadLatest = async () => {
+    const latest = await reload();
+    const step = latest.steps.find((each) => each.id === editing?.step.id);
+    // Somebody took the step out, so there is nothing left to change.
+    if (!step) conflict(edit.error);
+    setEditing((now) => (now && step ? { ...now, step, began: latest.updated_at } : null));
+    edit.reset();
+  };
+
   const menuFor = (step: FollowUpStep): MenuItem[] => {
     const can = editsFor(step);
     const items: MenuItem[] = [];
@@ -104,14 +122,14 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
       items.push({
         id: "wait",
         label: "Change the wait",
-        onSelect: () => setEditing({ step, mode: "wait" }),
+        onSelect: () => open(step, "wait"),
       });
     }
     if (can.template) {
-      items.push({ id: "template", label: "Change the message", onSelect: () => setEditing({ step, mode: "template" }) });
+      items.push({ id: "template", label: "Change the message", onSelect: () => open(step, "template") });
     }
     if (can.agent) {
-      items.push({ id: "agent", label: "Change who calls", onSelect: () => setEditing({ step, mode: "agent" }) });
+      items.push({ id: "agent", label: "Change who calls", onSelect: () => open(step, "agent") });
     }
     items.push({
       id: "remove",
@@ -120,7 +138,7 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
       separated: items.length > 0,
       onSelect: () => {
         edit.reset();
-        setRemoving(step);
+        setRemoving({ step, began: followUp.updated_at });
       },
     });
     return items;
@@ -192,7 +210,8 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
           dayLimit={followUp.day_limit}
           mode={editing.mode}
           pending={edit.isPending}
-          error={edit.error && !isFollowUpConflict(edit.error) ? edit.error : null}
+          error={edit.error}
+          onLoadLatest={isFollowUpConflict(edit.error) ? loadLatest : null}
           onClose={() => {
             edit.reset();
             setEditing(null);
@@ -200,13 +219,8 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
           onSave={(stepEdit) => {
             before.current = followUp;
             edit.mutate(
-              { step_edits: [stepEdit] },
-              {
-                onSuccess: () => setEditing(null),
-                onError: (error) => {
-                  if (conflict(error)) setEditing(null);
-                },
-              },
+              { step_edits: [stepEdit], expected_updated_at: editing.began },
+              { onSuccess: () => setEditing(null) },
             );
           }}
         />
@@ -229,7 +243,7 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
             // The dialog stays until the answer: closed at once, a refusal brought the row back
             // with nobody asked to look.
             edit.mutate(
-              { step_edits: [{ step_id: removing.id, remove: true }] },
+              { step_edits: [{ step_id: removing.step.id, remove: true }], expected_updated_at: removing.began },
               {
                 onSuccess: () => setRemoving(null),
                 onError: (error) => {
@@ -239,7 +253,7 @@ export function StepsTab({ followUp, canEdit }: { followUp: FollowUpOut; canEdit
             );
           }}
         >
-          <p className="font-semibold text-ink">{removing.summary}</p>
+          <p className="font-semibold text-ink">{removing.step.summary}</p>
           <p>Only the draft changes. Publish to use it.</p>
         </ConfirmDialog>
       )}
