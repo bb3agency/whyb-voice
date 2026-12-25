@@ -330,6 +330,19 @@ async def list_windows(session: AsyncSession, *, limit: int) -> list[Maintenance
     return [_row_to_window(row) for row in rows]
 
 
+def _refuse_too_short(*, starts_at: datetime, ends_at: datetime) -> None:
+    if ends_at - starts_at < MIN_WINDOW:
+        raise ProblemError(
+            kind="validation",
+            code="maintenance_window_too_short",
+            title="The window is too short",
+            detail=(
+                f"A window must last at least {int(MIN_WINDOW.total_seconds() // 60)} "
+                "minutes; a shorter one can complete before the drain has finished."
+            ),
+        )
+
+
 def _validate_span(*, starts_at: datetime, ends_at: datetime, now: datetime) -> None:
     """The four refusals a schedule can earn, each with a sentence an operator can act on.
 
@@ -349,16 +362,7 @@ def _validate_span(*, starts_at: datetime, ends_at: datetime, now: datetime) -> 
                 "the platform on the next tick with no notice sent."
             ),
         )
-    if ends_at - starts_at < MIN_WINDOW:
-        raise ProblemError(
-            kind="validation",
-            code="maintenance_window_too_short",
-            title="The window is too short",
-            detail=(
-                f"A window must last at least {int(MIN_WINDOW.total_seconds() // 60)} "
-                "minutes; a shorter one can complete before the drain has finished."
-            ),
-        )
+    _refuse_too_short(starts_at=starts_at, ends_at=ends_at)
     if starts_at - now > MAX_LEAD_TIME:
         raise ProblemError(
             kind="validation",
@@ -485,8 +489,11 @@ async def amend_window(
             title="The window would end before it starts",
             detail="The end of a maintenance window must be after its start.",
         )
-    if window.state == "scheduled" and starts_at is not None:
-        _validate_span(starts_at=new_start, ends_at=new_end, now=now)
+    if window.state == "scheduled":
+        if starts_at is not None:
+            _validate_span(starts_at=new_start, ends_at=new_end, now=now)
+        elif ends_at is not None:
+            _refuse_too_short(starts_at=new_start, ends_at=new_end)
 
     client_visible = (
         (reason is not None and reason != window.reason)
