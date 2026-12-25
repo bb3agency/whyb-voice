@@ -9,9 +9,10 @@ Nobody is owed a call once the booking was called off or the person may not be c
 (`PERSON_LEVEL_REFUSALS`). So such a call becomes `answered`, or `transferred` when a person had
 taken it, and not `needs_you`, unless the reading left the business another step.
 
-A promise WE did not keep is the opposite: it ran out of time, never connected, or was refused for
-something about the account. The person still waits, so the call becomes `needs_you` with that as
-its next step, unless somebody has spoken with them since.
+A promise WE did not keep is the opposite: it ran out of time, never connected, met a fault of ours
+before the agent said a word, or was refused for something about the account. The person still
+waits, so the call becomes `needs_you` with that as its next step, unless somebody has spoken with
+them since.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.crm.outcomes import unserved_sql
 from apps.api.integrations import service as integrations
 
 #: How a next step that is the booking itself begins (`workers/reading_truth.callback_words`).
@@ -51,6 +53,7 @@ _BROKEN: Final = (
     "  AND NOT (COALESCE(s.last_refusal_rule, '') = ANY(CAST(:person_rules AS text[]))))) "
     "AND NOT EXISTS (SELECT 1 FROM calls k WHERE k.status = 'completed' "
     "  AND k.created_at > c.created_at AND NOT k.trial_call AND NOT k.paid_test_call "
+    f"  AND NOT {unserved_sql('k')} "
     "  AND (k.to_e164 = s.phone_e164 OR k.from_e164 = s.phone_e164))"
 )
 _OF_THIS_CALL: Final = "(s.source_call_id = c.id OR s.source_execution_id = c.engine_call_id)"
