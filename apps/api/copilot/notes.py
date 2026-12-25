@@ -508,7 +508,7 @@ _LINKED_ATTENTION: Final[dict[str, tuple[Callable[[int], str], str, str]]] = {
         "See why",
     ),
     "campaign_stalled": (
-        lambda n: f"{_plural(n, 'campaign has', 'campaigns have')} stopped calling.",
+        lambda n: f"{_plural(n, 'campaign is', 'campaigns are')} not calling.",
         "Needs attention",
         "See why",
     ),

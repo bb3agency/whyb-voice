@@ -155,7 +155,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import IST, clock_words
 
 from apps.api.campaigns.business_window import day_open, effective_hours_sql
 from apps.api.campaigns.engine_agent import end_campaign_agent
@@ -213,6 +213,19 @@ PUT_LIVE_RETRY: Final = timedelta(minutes=5)
 # model, the rule and the UI all speak this one vocabulary — a second numbering (0-based,
 # or Sunday-first) is an off-by-one that dials on the wrong day.
 _ISO_WEEKDAYS = range(1, 8)
+
+#: The needs-attention rule of a start the gate, or the platform, refused at its time.
+START_REFUSED_RULE: Final = "start_refused"
+#: The bell's kind for a start or a run that did not happen. Not a row of the alert table, so
+#: it is on every bell.
+NOT_STARTED_KIND: Final = "campaign_not_started"
+
+#: Why a repeat's run did not happen, as `last_skipped.reason` keeps it: our tick was late or
+#: could not get it ready, the run before was still going (or paused), everybody on the list
+#: had been called, or something on Checks was not fixed in time.
+SkipReason = Literal["missed", "still_running", "nobody_to_call", "refused"]
+#: The gate's rules that say only that there is nobody to call.
+_NOBODY_RULES: Final = frozenset({"no_contacts", "all_contacts_dnc"})
 
 _SCHEDULE_PAST = "campaign_schedule_in_past"
 _SCHEDULE_NAIVE = "campaign_schedule_timezone_missing"
@@ -658,9 +671,10 @@ async def unschedule_campaign(
     currently going out". Cancelling those is what pause is for, and silently doing it
     here would be a stop button with a second, unadvertised effect.
 
-    Keyed on `schedule IS NOT NULL` rather than on a status, because "is there a promise
-    to cancel" is the question, and after recurrence the answer no longer implies a
-    status. Stopping is what makes a recurrence stoppable BEFORE the next tick: the tick
+    Keyed on the promise rather than on a status alone, because "is there a promise to
+    cancel" is the question: a repeat has one whatever the status, and a one-time start only
+    while the campaign still waits for it (the column keeps a start that already fired).
+    Stopping is what makes a recurrence stoppable BEFORE the next tick: the tick
     re-reads this column under a row lock at the moment it fires (`_claim_occurrence`),
     so a cleared schedule stops the very next occurrence rather than the one after it.
     """
@@ -677,9 +691,10 @@ async def unschedule_campaign(
                 "  updated_at = now() "
                 "FROM campaigns before WHERE before.id = c.id "
                 "AND c.id = :cid AND c.tenant_id = :tid AND c.schedule IS NOT NULL "
+                "AND (c.status = 'scheduled' OR c.schedule->>'kind' <> :one_time) "
                 "RETURNING c.status, before.schedule->>'kind'"
             ),
-            {"cid": campaign_id, "tid": tenant_id},
+            {"cid": campaign_id, "tid": tenant_id, "one_time": ONE_TIME},
         )
     ).first()
     if row is None:
@@ -791,9 +806,95 @@ def describe_recurrence(raw: object) -> dict[str, Any] | None:
         "at": f"{rule.at:%H:%M}",
         "until": rule.until,
         "next_occurrence_at": next_at.astimezone(UTC),
-        "last_skipped_at": (skipped or {}).get("at"),
+        # The run that did not happen, not the moment we gave it up: a run still going, or
+        # paused, over its next time is only given up when it ends, which can be days later.
+        "last_skipped_at": (skipped or {}).get("occurrence") or (skipped or {}).get("at"),
         "last_skipped_reason": (skipped or {}).get("reason"),
     }
+
+
+def _ist_words(at: datetime) -> str:
+    local = at.astimezone(IST)
+    return f"{local.day} {local:%b} at {clock_words(local)}"
+
+
+@dataclass(frozen=True, slots=True)
+class RefusedStart:
+    """A planned start whose time came and that was refused, still being tried."""
+
+    campaign_id: UUID
+    name: str
+    refused_at: datetime
+    #: When it was due, what to do, and until when we keep trying, for the owner.
+    detail: str
+
+
+async def refused_starts(session: AsyncSession, *, limit: int) -> tuple[list[RefusedStart], int]:
+    """The campaigns whose start was refused at its time and is still tried, newest refusal
+    first, and how many there are. The owner is told when it is refused (D-1010); a start given
+    up on is a bell item (`_tell_owner`), because nothing of it is left on the campaign."""
+    rows = (
+        await session.execute(
+            text(
+                "SELECT id, name, schedule, count(*) OVER () FROM campaigns "
+                "WHERE status = 'scheduled' AND archived_at IS NULL "
+                "AND schedule->'last_blocked' IS NOT NULL "
+                "ORDER BY schedule->'last_blocked'->>'at' DESC, id LIMIT :limit"
+            ),
+            {"limit": limit},
+        )
+    ).all()
+    found: list[RefusedStart] = []
+    for campaign_id, name, stored, _total in rows:
+        try:
+            due_at = datetime.fromisoformat(str(stored["start_at"]))
+            refused_at = datetime.fromisoformat(str(stored["last_blocked"]["at"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        window = GRACE if stored.get("kind") == ONE_TIME else RECURRENCE_CATCHUP
+        until = _ist_words(due_at + window)
+        due = f"It was due on {_ist_words(due_at)}."
+        rules = stored["last_blocked"].get("rules")
+        if rules == [START_NOT_READY_RULE]:
+            todo = f"We could not get it ready to call. We keep trying until {until}."
+        elif rules and set(rules) <= _NOBODY_RULES:
+            todo = f"There is nobody left to call on it. Add people before {until} and it starts."
+        else:
+            todo = f"Open it and fix what Checks lists. It then starts by itself, until {until}."
+        found.append(
+            RefusedStart(
+                campaign_id=UUID(str(campaign_id)),
+                name=str(name),
+                refused_at=refused_at,
+                detail=f"{due} {todo}",
+            )
+        )
+    return found, (int(rows[0][3]) if rows else 0)
+
+
+async def _tell_owner(
+    session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID, due_at: datetime, detail: str
+) -> None:
+    """The bell item for a start, or a repeat's run, that did not happen. In the transaction
+    that gives it up, and once per occurrence."""
+    # Imported here: `notifications.preferences` is reached from the alert workers.
+    from apps.api.notifications.preferences import post_bell
+
+    name = (
+        await session.execute(
+            text("SELECT name FROM campaigns WHERE id = :cid"), {"cid": campaign_id}
+        )
+    ).scalar_one()
+    label = " ".join(str(name).split())[:80]
+    await post_bell(
+        session,
+        tenant_id=tenant_id,
+        kind=NOT_STARTED_KIND,
+        dedupe_key=f"campaign-not-started:{campaign_id}:{due_at.isoformat()}",
+        title=f"{label} did not start on {_ist_words(due_at)}",
+        detail=detail,
+        href=f"/campaigns/{campaign_id}",
+    )
 
 
 def _parse_instant(raw: object, *, campaign_id: UUID, field: str) -> datetime | None:
@@ -1214,6 +1315,16 @@ async def _expire(session: AsyncSession, *, tenant_id: UUID, due: DueSchedule) -
             "grace_hours": GRACE // timedelta(hours=1),
         },
     )
+    await _tell_owner(
+        session,
+        tenant_id=tenant_id,
+        campaign_id=due.campaign_id,
+        due_at=due.start_at,
+        detail=(
+            "It could not start for a whole day, so it is a draft again and calls nobody. Open "
+            "it, fix what Checks lists, then press Start or plan a new time."
+        ),
+    )
     alert(
         "WORKER_TERMINAL",
         "campaign_schedule_expired",
@@ -1314,7 +1425,7 @@ async def _fire_recurrence(
             recurrence=recurrence,
             stored=stored,
             now=now,
-            reason="missed",
+            reason=_why_skipped(stored, due),
         )
 
     try:
@@ -1376,6 +1487,32 @@ async def _fire_recurrence(
     return "fired"
 
 
+def _why_skipped(stored: dict[str, Any], due: DueSchedule) -> SkipReason:
+    """What stopped this run, from what the schedule kept of it: `rearmed_at` when the run
+    before ended after this one was due (`complete_or_rearm`), else the last refusal."""
+    try:
+        rearmed_at = datetime.fromisoformat(str(stored.get("rearmed_at")))
+    except ValueError:
+        rearmed_at = None
+    if rearmed_at is not None and rearmed_at > due.start_at:
+        return "still_running"
+    blocked = stored.get("last_blocked")
+    rules = set(blocked.get("rules") or []) if isinstance(blocked, dict) else set()
+    if not rules or rules == {START_NOT_READY_RULE}:
+        return "missed"
+    return "nobody_to_call" if rules <= _NOBODY_RULES else "refused"
+
+
+#: What the bell says of a run given up on, by why. A run that waited for the one before it, or
+#: that had nobody to call, is on the campaign's own card only: nothing of it needs anybody.
+_SKIPPED_WORDS: Final[dict[SkipReason, str]] = {
+    "missed": (
+        "We could not start it near your time, so we skipped this run rather than call late."
+    ),
+    "refused": "Open it and fix what Checks lists.",
+}
+
+
 async def _skip_occurrence(
     session: AsyncSession,
     *,
@@ -1384,7 +1521,7 @@ async def _skip_occurrence(
     recurrence: Recurrence,
     stored: dict[str, Any],
     now: datetime,
-    reason: str,
+    reason: SkipReason,
 ) -> str:
     """Decision 2, in code: an occurrence that came due too late is abandoned, not queued.
 
@@ -1394,7 +1531,8 @@ async def _skip_occurrence(
     because a skip is two different stories and both need an owner — a worker that was
     down (ours) or a run that overran its own interval (the client's list is too long for
     the repeat they chose), and neither is visible from a campaign that simply says
-    "scheduled".
+    "scheduled". A run with nobody left to call pages nobody: a repeat calls whom the client
+    has added since, so a week with nobody new is ordinary, and it would page every week.
     """
     next_at = recurrence.next_after(now)
     stored["last_skipped"] = {
@@ -1428,16 +1566,26 @@ async def _skip_occurrence(
             "next_occurrence": next_at.isoformat() if next_at else None,
         },
     )
-    alert(
-        "WORKER_STALL",
-        "campaign_recurrence_skipped",
-        detail=(
-            f"a repeating campaign's occurrence came due "
-            f"{int((now - due.start_at).total_seconds() // 60)} minutes late and was "
-            "skipped rather than fired into a different time of day"
-        ),
-        campaign_id=str(due.campaign_id),
-    )
+    if reason in _SKIPPED_WORDS:
+        after = f" The next run is on {_ist_words(next_at)}." if next_at else ""
+        await _tell_owner(
+            session,
+            tenant_id=tenant_id,
+            campaign_id=due.campaign_id,
+            due_at=due.start_at,
+            detail=_SKIPPED_WORDS[reason] + after,
+        )
+    if reason != "nobody_to_call":
+        alert(
+            "WORKER_STALL",
+            "campaign_recurrence_skipped",
+            detail=(
+                f"a repeating campaign's occurrence was given up "
+                f"{int((now - due.start_at).total_seconds() // 60)} minutes after it was due "
+                f"({reason}) rather than fired into a different time of day"
+            ),
+            campaign_id=str(due.campaign_id),
+        )
     return "skipped"
 
 
@@ -1528,6 +1676,9 @@ async def complete_or_rearm(session: AsyncSession, *, campaign_id: UUID) -> str 
             text(
                 "UPDATE campaigns SET status = "
                 "  CASE WHEN schedule->>'kind' = :kind THEN 'scheduled' ELSE 'completed' END, "
+                # When this run ended, so a run due meanwhile says why it did not happen.
+                "  schedule = CASE WHEN schedule->>'kind' = :kind "
+                "    THEN jsonb_set(schedule, '{rearmed_at}', to_jsonb(now())) ELSE schedule END, "
                 "  updated_at = now() "
                 "WHERE id = :cid AND status = :from_status RETURNING status"
             ),
@@ -1540,16 +1691,20 @@ async def complete_or_rearm(session: AsyncSession, *, campaign_id: UUID) -> str 
 __all__ = [
     "GRACE",
     "MAX_HORIZON",
+    "NOT_STARTED_KIND",
     "ONE_TIME",
     "PUT_LIVE_RETRY",
     "RECURRENCE_CATCHUP",
     "RECURRING",
     "START_NOT_READY_RULE",
+    "START_REFUSED_RULE",
     "CancelledSchedule",
     "DueSchedule",
     "Recurrence",
+    "RefusedStart",
     "ScheduledRecurrence",
     "ScheduledStart",
+    "SkipReason",
     "SlotClaim",
     "claim_slot_at_start",
     "complete_or_rearm",
@@ -1557,6 +1712,7 @@ __all__ = [
     "due_schedules",
     "fire_schedule",
     "first_dial_not_before",
+    "refused_starts",
     "release_unstarted_slot",
     "schedule_campaign",
     "schedule_recurrence",
