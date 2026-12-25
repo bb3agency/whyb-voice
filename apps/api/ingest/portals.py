@@ -255,8 +255,12 @@ def enquiry_instant(raw: Any) -> datetime | None:
     except ValueError:
         return None
     if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=IST).astimezone(UTC)
-    return parsed.astimezone(UTC)
+        parsed = parsed.replace(tzinfo=IST)
+    try:
+        return parsed.astimezone(UTC)
+    except OverflowError:
+        # `0001-01-01T00:00:00`, how some senders write "no date", has no UTC instant.
+        return None
 
 
 def enquiry_ground(source: str, mapped: dict[str, Any]) -> EnquiryGround | None:
