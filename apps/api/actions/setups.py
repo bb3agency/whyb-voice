@@ -550,13 +550,18 @@ class CredentialUsage:
     actions: tuple[str, ...]
     sheets: int
     caller_messages: tuple[CallerMessage, ...] = ()
+    #: Team WhatsApp numbers told of calls through it ("Tell my team").
+    team_numbers: int = 0
+    #: Live Follow-ups that send one of its messages.
+    follow_ups: int = 0
 
 
 async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
     """What uses each connected account, for "Used by" and for the question before one is
     removed. A payment link uses two: the payment account and the WhatsApp it goes out on. The
-    messages to callers that go out on an account now are counted too: no agent has a part in
-    them, and they stop with it."""
+    messages to callers that go out on an account now are counted too, as are the team's own
+    WhatsApp alerts and the Follow-ups that send from it: no agent has a part in them, and they
+    stop with it."""
     # Here, because `whatsapp.caller_messages` reaches back into the actions package.
     from apps.api.whatsapp.caller_messages import going_through
 
@@ -589,6 +594,29 @@ async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
         )
     }
     messages = await going_through(session)
+    team = {
+        r[0]: int(r[1])
+        for r in await session.execute(
+            text(
+                "SELECT whatsapp_credential_id, count(*) FROM team_alert_contacts "
+                "WHERE whatsapp_credential_id IS NOT NULL AND removed_at IS NULL "
+                "AND verified_at IS NOT NULL GROUP BY 1"
+            )
+        )
+    }
+    follow_ups = {
+        r[0]: int(r[1])
+        for r in await session.execute(
+            text(
+                "SELECT a.credential_id, count(DISTINCT f.id) FROM follow_ups f "
+                "JOIN follow_up_versions v ON v.id = f.live_version_id "
+                "JOIN whatsapp_templates t ON v.steps::text LIKE '%' || t.id::text || '%' "
+                "JOIN whatsapp_accounts a ON a.id = t.account_id "
+                "WHERE f.status = 'live' AND a.credential_id IS NOT NULL GROUP BY 1"
+            )
+        )
+    }
+    used = (agents, sheets, messages, team, follow_ups)
     return [
         CredentialUsage(
             credential_id=c,
@@ -596,8 +624,10 @@ async def credential_usage(session: AsyncSession) -> list[CredentialUsage]:
             actions=tuple(actions.get(c, {})),
             sheets=sheets.get(c, 0),
             caller_messages=tuple(messages.get(c, ())),
+            team_numbers=team.get(c, 0),
+            follow_ups=follow_ups.get(c, 0),
         )
-        for c in {**dict.fromkeys(agents), **dict.fromkeys(sheets), **dict.fromkeys(messages)}
+        for c in dict.fromkeys(credential for by in used for credential in by)
     ]
 
 
