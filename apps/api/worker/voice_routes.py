@@ -25,6 +25,7 @@ from whyb_shared.voice_session import (
 )
 
 from apps.api.core.errors import ProblemError
+from apps.api.core.storable import storable
 from apps.api.reliability.loop_reading import note_secret_refused
 from apps.api.reliability.voice_server import ServerReport, keep_report
 from apps.api.worker import voice_service as service
@@ -75,7 +76,7 @@ def _from_the_loop[M: BaseModel](model: type[M]) -> Callable[[dict[str, Any]], M
 
     def read(body: Annotated[dict[str, Any], Body()]) -> M:
         try:
-            return model.model_validate(body, extra="ignore")
+            return model.model_validate(storable(body), extra="ignore")
         except ValidationError as exc:
             raise RequestValidationError(exc.errors()) from exc
 

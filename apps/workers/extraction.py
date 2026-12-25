@@ -156,6 +156,7 @@ from apps.api.core.alerting import record_extraction_failure
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.core.storable import storable
 from apps.api.crm.outcomes import hint_of
 from apps.workers import chat
 from apps.workers.caller_evidence import unheard_numbers
@@ -369,23 +370,8 @@ def _balanced_end(text: str, start: int) -> int | None:
     return None
 
 
-#: An escape for a NUL or for half of a surrogate pair. JSON allows both; Postgres stores
-#: neither, in text or in jsonb, so one of them in a summary would fail the write of the whole
-#: call, on every try.
+#: What `core/storable` takes out, as JSON writes it: an answer without one is stored as parsed.
 _UNSTORABLE_ESCAPE: Final = re.compile(r"\\u(?:0000|[dD][89a-fA-F])")
-_UNSTORABLE: Final = re.compile("[\x00\ud800-\udfff]")
-
-
-def _storable(value: Any) -> Any:
-    """`value` without the characters `_UNSTORABLE_ESCAPE` describes. A whole surrogate pair
-    is one ordinary character by the time JSON is parsed, so an emoji is kept."""
-    if isinstance(value, str):
-        return _UNSTORABLE.sub("", value)
-    if isinstance(value, list):
-        return [_storable(item) for item in value]
-    if isinstance(value, dict):
-        return {_UNSTORABLE.sub("", key): _storable(item) for key, item in value.items()}
-    return value
 
 
 def _object_or_empty(candidate: str) -> dict[str, Any]:
@@ -397,7 +383,7 @@ def _object_or_empty(candidate: str) -> dict[str, Any]:
         return {}
     if not isinstance(parsed, dict):
         return {}
-    clean = _storable(parsed) if _UNSTORABLE_ESCAPE.search(candidate) else parsed
+    clean = storable(parsed) if _UNSTORABLE_ESCAPE.search(candidate) else parsed
     return cast(dict[str, Any], clean)
 
 

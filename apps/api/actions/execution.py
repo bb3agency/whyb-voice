@@ -81,6 +81,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
 from apps.api.core.redis import get_redis, release_lease
+from apps.api.core.storable import storable
 from apps.api.ingest.service import normalize_phone
 from apps.api.integrations.egress_guard import (
     EgressRefusedError,
@@ -296,7 +297,7 @@ def _with_query(url: str, query: dict[str, str]) -> str:
 
 def _json(response: httpx.Response) -> Any:
     try:
-        return response.json()
+        return storable(response.json())
     except (ValueError, RecursionError):
         return None
 
@@ -677,7 +678,10 @@ async def _run_custom_api(
     payload: dict[str, Any] = (
         {"status_code": response.status_code, "data": data}
         if data is not None
-        else {"status_code": response.status_code, "body": response.text[:MAX_ANSWER_CHARS]}
+        else {
+            "status_code": response.status_code,
+            "body": storable(response.text)[:MAX_ANSWER_CHARS],
+        }
     )
     return ExecutionResult(ok=_ok(response), payload=payload, status=f"http_{response.status_code}")
 

@@ -36,6 +36,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
+from apps.api.core.storable import storable
 from apps.api.db.session import ingest_config_session, tenant_session
 from apps.api.follow_ups.runner import live_follow_ups, matching_new_lead_follow_up
 from apps.api.ingest import meta, portals, service
@@ -285,7 +286,7 @@ async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:
             detail="The push body exceeds the accepted size.",
             status=413,
         )
-    body = service.storable(_push_body(raw, request.headers.get("content-type", "")))
+    body = storable(_push_body(raw, request.headers.get("content-type", "")))
     items = portals.records(config.source, body)
     outcomes: Counter[str] = Counter()
     if not items:

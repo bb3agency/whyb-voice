@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import hmac
 import json
-import math
 import re
 import secrets
 import time
@@ -75,6 +74,7 @@ from apps.api.core.alerting import alert, record_speed_to_lead
 from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
+from apps.api.core.storable import storable
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.engine.dial_lines import LINES_BUSY_RULE
@@ -420,25 +420,6 @@ def submission_instant(mapped: dict[str, Any], payload: dict[str, Any]) -> datet
     except ValueError:
         return None
     return parsed if parsed.tzinfo is not None else None
-
-
-#: NUL, and half of a surrogate pair: an emoji a sender cut in two when it shortened a text.
-_UNSTORABLE: Final = re.compile("[\x00\ud800-\udfff]")
-
-
-def storable(value: Any) -> Any:
-    """`value` without what Postgres stores in no text or jsonb, however deep: `_UNSTORABLE`
-    characters and the numbers NaN and Infinity, which Python's JSON reader accepts. One of
-    them failed the delivery on every retry until the sender switched the push off."""
-    if isinstance(value, str):
-        return _UNSTORABLE.sub("", value)
-    if isinstance(value, float) and not math.isfinite(value):
-        return None
-    if isinstance(value, dict):
-        return {storable(k): storable(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [storable(v) for v in value]
-    return value
 
 
 def submission_is_stale(submitted: datetime | None, *, received_at: float) -> bool:
@@ -1900,7 +1881,6 @@ __all__ = [
     "set_source_consent_basis",
     "set_source_mapping",
     "source_callers",
-    "storable",
     "validate_mapping",
     "verify_ingest_secret",
 ]
