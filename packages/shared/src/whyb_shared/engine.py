@@ -2258,8 +2258,7 @@ AZURE_OPENAI_LEG: Final = PostureLeg(
 #: value to a human — has no analogue here, because the credential store takes ONE entry for
 #: this provider (`OPENAI`) and no api-version at all.
 #:
-#: ⚠ NOTHING ON IT IS SELECTABLE TODAY, and the reason is a price nobody here has read
-#: rather than anything about the leg. See `LLM_MODELS`.
+#: Which of its models may be chosen, and why one may not, is `LLM_MODELS`' to say.
 OPENAI_DIRECT_LEG: Final = PostureLeg(
     provider="openai",
     region=OPENAI_DATA_RESIDENCY,

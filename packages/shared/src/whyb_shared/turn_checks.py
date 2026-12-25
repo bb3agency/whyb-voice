@@ -1261,6 +1261,11 @@ _DIGIT_WORDS: Final = _Live(
         }
     )
 )
+#: "double" and "triple" in front of a digit, each with its count: the table that hides a number
+#: read aloud reads the same words.
+_REPEATS: Final = _Live(
+    lambda: {word.lower(): int(count) for word, count in table("redaction._REPEATS").items()}
+)
 #: A mobile number in India has ten digits.
 MOBILE_DIGITS: Final = 10
 #: A reply asking for the rest of a number in words. A bare "?" is not one: "is this number
@@ -2041,10 +2046,15 @@ def _asks_for_number(reply: str) -> bool:
 
 
 def _digit_count(text: str) -> int:
-    """Digits a caller line gives towards a phone number. Fewer than three is a quantity or
-    a time ("2 kg"), not part of a number."""
-    digit_words = _DIGIT_WORDS()
-    count = sum(ch.isdigit() for ch in text) + sum(w in digit_words for w in _words(text))
+    """Digits a caller line gives towards a phone number, "double nine" as two. Fewer than
+    three is a quantity or a time ("2 kg"), not part of a number."""
+    digit_words, repeats = _DIGIT_WORDS(), _REPEATS()
+    count, times = 0, 1
+    for word in _words(text):
+        written = sum(ch.isdigit() for ch in word)
+        if written or word in digit_words:
+            count += times if written <= 1 else written
+        times = repeats.get(word, 1)
     return count if count >= 3 else 0
 
 
@@ -2329,7 +2339,8 @@ _DATE_THEN_WEEKDAY: Final = _LivePattern(
 )
 _TOMORROW_WEEKDAY: Final = _LivePattern(
     lambda: (
-        rf"(?<![A-Za-z])(tomorrow|{_tomorrow()})[,\s]+{_weekday_word()}"
+        # "The day after tomorrow, Sunday" is another day.
+        rf"(?<![A-Za-z])(?<!\bafter )(tomorrow|{_tomorrow()})[,\s]+{_weekday_word()}"
         rf"|{_weekday_word()}[,\s]+(tomorrow|{_tomorrow()})"
     ),
     re.IGNORECASE,
@@ -2877,7 +2888,16 @@ def changed_choice(said: str, said_before: str) -> frozenset[str] | None:
 
 #: English negations `_NOT_THAT` leaves to the founder's words or does not need for a choice:
 #: "I don't know English" asks for nothing.
-_EN_NEGATION: Final = re.compile(r"n['\u2019]?t\b|\bcannot\b|\bno\b|\bnever\b", re.IGNORECASE)
+#: The verbs written without their apostrophe are named, because "want" ends as "dont" does.
+_EN_NEGATION: Final = re.compile(
+    r"n['\u2019]t\b|\b(?:do|does|did|ca|wo|is|are|was|could|would|should)nt\b"
+    r"|\bcannot\b|\bno\b|\bnever\b",
+    re.IGNORECASE,
+)
+
+
+#: Vowels "English" and its spellings by ear ("inglish") never open with.
+_OTHER_VOWELS: Final = frozenset("aou")
 
 
 def asks_for_english(said: str) -> bool:
@@ -2890,8 +2910,10 @@ def asks_for_english(said: str) -> bool:
         for part in _CHOICE_CLAUSE.split(sentence):
             if _NOT_THAT.search(part) or _EN_NEGATION.search(part):
                 continue
-            if any(sound_key(word).startswith(english) for word in _words(part)):
-                return True
+            for word in _words(part):
+                # The skeleton drops vowels, so "angles" has it too.
+                if sound_key(word).startswith(english) and word[:1].lower() not in _OTHER_VOWELS:
+                    return True
     return False
 
 
