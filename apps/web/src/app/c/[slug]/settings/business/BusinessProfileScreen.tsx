@@ -16,12 +16,11 @@ import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
 import {
   FACTS_SECTION,
   STEPS_MODE,
-  draftFromProfile,
-  rebaseDraft,
   setupHref,
   stepStates,
   stepsFor,
   useBusinessProfile,
+  useProfileEdit,
   wordingFacts,
   type BusinessProfile,
   type ProfileDraft,
@@ -204,15 +203,10 @@ function Profile({
   children: ReactNode;
 }) {
   // Each section saves its own topic, and this draft keeps whatever is being typed in the
-  // others. A topic nobody has touched follows the newer profile (`rebaseDraft`): left at its
-  // old copy it would read as unsaved, and its Save would put the old answer back.
-  const [draft, setDraft] = useState<ProfileDraft>(() => draftFromProfile(profile));
-  const saved = draftFromProfile(profile);
-  const [loaded, setLoaded] = useState(() => ({ profile, draft: saved }));
-  if (loaded.profile !== profile) {
-    setDraft(rebaseDraft(draft, loaded.draft, saved));
-    setLoaded({ profile, draft: saved });
-  }
+  // others. A topic nobody has touched follows the newer profile: left at its old copy it
+  // would read as unsaved, and its Save would put the old answer back.
+  const edit = useProfileEdit(profile);
+  const { draft, saved, setDraft } = edit;
   const languages = useAgentLanguageChoices(useClientRealm().session);
   const states: Partial<Record<SectionId, "done" | "skipped" | "todo">> = stepStates(profile);
   // "Needed" is not asked of somebody who cannot answer.
@@ -292,10 +286,8 @@ function Profile({
               <div key={step.id} id={`answers-${step.id}`} className="scroll-mt-5">
                 <ProfileSection
                   step={step}
-                  draft={draft}
-                  saved={saved}
+                  edit={edit}
                   canWrite={canWrite}
-                  onDraft={setDraft}
                   problem={stepProblem(draft, step.id)}
                   mark={
                     <AnswerMark

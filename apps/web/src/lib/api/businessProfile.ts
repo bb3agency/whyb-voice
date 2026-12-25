@@ -20,14 +20,16 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 
 import { STEPS_MODE } from "@/lib/businessProfileMode";
+import { fieldsOntoLatest, rowsOntoLatest } from "@/lib/ontoLatest";
 import { asciiDigits, normalizePhone } from "@/lib/phoneNumber";
 
 import { adminSession } from "./admin";
 import { agentLanguageKeys } from "./agentLanguages";
 import { agentKeys } from "./agents";
-import { apiRequest, type Session } from "./client";
+import { ApiProblem, apiRequest, type Session } from "./client";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -384,39 +386,182 @@ const STEP_FIELDS = {
   languages: ["languages"],
 } as const satisfies Record<SectionId, readonly (keyof ProfileDraft)[]>;
 
+/** The wire name of each part, which is also the name of its version in `digests`. */
+const WIRE_NAME = {
+  hours: "hours",
+  branches: "branches",
+  services: "services",
+  faqs: "faqs",
+  staff: "staff",
+  booking: "booking_rules",
+  facts: "facts",
+  contacts: "contacts",
+  languages: "languages",
+} as const satisfies Record<SectionId, keyof ProfilePatch>;
+
+const SECTION_IDS = Object.keys(STEP_FIELDS) as SectionId[];
+
+/** The profile as the form holds it, with the version of each part. */
+export interface StoredProfile {
+  draft: ProfileDraft;
+  digests: BusinessProfile["digests"];
+}
+
+export const storedProfile = (profile: BusinessProfile): StoredProfile => ({
+  draft: draftFromProfile(profile),
+  digests: profile.digests,
+});
+
 /**
- * The draft brought up to a newer profile: a step whose part still reads as it did when
- * loaded (`base`) takes the newer values, a step the owner has edited keeps the typing.
- * Without it a wizard left open kept the profile as first loaded, and "Save and continue"
- * on a step nobody touched wrote that old copy over what Pip or another tab saved since
- * (on Contacts, deleting contacts added meanwhile).
+ * A draft with what each of its parts began from. A save names that part's version, so it moves
+ * only when the part takes in a newer answer: never under typing, or the save would write over
+ * somebody else's change as if it had been seen.
  */
-export function rebaseDraft(
-  draft: ProfileDraft,
-  base: ProfileDraft,
-  latest: ProfileDraft,
-): ProfileDraft {
+export interface ProfileEdit {
+  draft: ProfileDraft;
+  began: StoredProfile;
+}
+
+/** `draft` with one part's fields taken from `from`. */
+export function takeSavedStep(draft: ProfileDraft, from: ProfileDraft, step: SectionId): ProfileDraft {
   const next: ProfileDraft = { ...draft };
-  for (const step of Object.keys(STEP_FIELDS) as SectionId[]) {
-    if (JSON.stringify(toPatch(draft, step)) !== JSON.stringify(toPatch(base, step))) continue;
-    for (const field of STEP_FIELDS[step]) {
-      Object.assign(next, { [field]: latest[field] });
-    }
-  }
+  for (const field of STEP_FIELDS[step]) Object.assign(next, { [field]: from[field] });
   return next;
 }
 
-/**
- * The draft with one step's part taken from the profile a save of it returned. The server
- * tidies what it stores (blank rows dropped, text trimmed, ids given to new rows), so the
- * typing that was sent never equals the stored answer again; kept as typed, the step read
- * as unsaved after it saved, and the leave-without-saving guard never let go.
- */
-export function takeSavedStep(draft: ProfileDraft, saved: ProfileDraft, step: SectionId): ProfileDraft {
-  const next: ProfileDraft = { ...draft };
-  for (const field of STEP_FIELDS[step]) Object.assign(next, { [field]: saved[field] });
-  return next;
+/** One part's edit now begins from `stored`, whatever is typed in it. */
+function beginFrom(began: StoredProfile, stored: StoredProfile, step: SectionId): StoredProfile {
+  const name = WIRE_NAME[step];
+  return {
+    draft: takeSavedStep(began.draft, stored.draft, step),
+    digests: { ...began.digests, [name]: stored.digests[name] },
+  };
 }
+
+/**
+ * One part taken whole from the profile a save of it returned. The server tidies what it stores
+ * (blank rows dropped, text trimmed, ids given to new rows), so the typing that was sent never
+ * equals the stored answer again; kept as typed, the step read as unsaved after it saved, and
+ * the leave-without-saving guard never let go.
+ */
+export function takeStored(edit: ProfileEdit, stored: StoredProfile, step: SectionId): ProfileEdit {
+  return { draft: takeSavedStep(edit.draft, stored.draft, step), began: beginFrom(edit.began, stored, step) };
+}
+
+/**
+ * The edit brought up to a newer profile: a part that still reads as it did when loaded takes
+ * the newer answer, one the owner has edited keeps the typing and the version it began from.
+ * Without it a wizard left open kept the profile as first loaded, and "Save and continue" on a
+ * step nobody touched wrote that old copy over what Pip or another tab saved since (on Contacts,
+ * deleting contacts added meanwhile).
+ */
+export function rebaseEdit(edit: ProfileEdit, latest: StoredProfile): ProfileEdit {
+  return SECTION_IDS.reduce((next, step) => {
+    const typed = JSON.stringify(toPatch(edit.draft, step));
+    const untouched =
+      typed === JSON.stringify(toPatch(edit.began.draft, step)) || typed === JSON.stringify(toPatch(latest.draft, step));
+    return untouched ? takeStored(next, latest, step) : next;
+  }, edit);
+}
+
+const itself = (word: string) => word;
+const factKey = (row: FactDraft) => row.slot ?? `own ${row.label.trim().toLowerCase()}`;
+const digitsOf = (row: ContactDraft) => normalizePhone(row.phone_e164) ?? row.phone_e164.trim();
+
+/** The people of both lists. One given the number of a stored person is that person, and one
+ *  whose stored copy was deleted meanwhile is added again as new. */
+function contactsOntoLatest(base: ContactDraft[], mine: ContactDraft[], latest: ContactDraft[]): ContactDraft[] {
+  const known = mine.map((row) => ({
+    ...row,
+    id: row.id ?? latest.find((each) => digitsOf(each) === digitsOf(row))?.id ?? null,
+  }));
+  return rowsOntoLatest(base, known, latest, (row) => row.id ?? digitsOf(row), fieldsOntoLatest).map((row) =>
+    latest.some((each) => each.id === row.id) ? row : { ...row, id: null },
+  );
+}
+
+/** One part's typing put onto the latest answer, once a save of it was refused. */
+export function putOntoLatest(edit: ProfileEdit, latest: StoredProfile, step: SectionId): ProfileEdit {
+  const [base, mine, theirs] = [edit.began.draft, edit.draft, latest.draft];
+  const rows = <F extends "branches" | "services" | "faqs" | "staff" | "facts">(
+    field: F,
+    keyOf: (row: ProfileDraft[F][number]) => string,
+  ) => ({
+    [field]: rowsOntoLatest<ProfileDraft[F][number]>(base[field], mine[field], theirs[field], keyOf, fieldsOntoLatest),
+  });
+  const merged = (): Partial<ProfileDraft> => {
+    switch (step) {
+      case "hours":
+        // A day is one answer: open from one side and closing from the other is nobody's.
+        return {
+          business_hours: rowsOntoLatest(base.business_hours, mine.business_hours, theirs.business_hours, (row) => row.day),
+        };
+      case "branches":
+        return rows("branches", (row) => row.label);
+      case "services":
+        return rows("services", (row) => row.name);
+      case "faqs":
+        return rows("faqs", (row) => row.question);
+      case "staff":
+        return rows("staff", (row) => row.name);
+      case "facts":
+        return rows("facts", factKey);
+      case "contacts":
+        return {
+          escalation_contacts: contactsOntoLatest(
+            base.escalation_contacts,
+            mine.escalation_contacts,
+            theirs.escalation_contacts,
+          ),
+        };
+      case "languages":
+        return { languages: rowsOntoLatest(base.languages, mine.languages, theirs.languages, itself) };
+      case "booking": {
+        // Line by line, so a rule somebody else wrote stands beside the one written here.
+        const lines = (draft: ProfileDraft) => (draft.booking_rules === "" ? [] : draft.booking_rules.split("\n"));
+        return { booking_rules: rowsOntoLatest(lines(base), lines(mine), lines(theirs), itself).join("\n") };
+      }
+    }
+  };
+  return { draft: { ...mine, ...merged() }, began: beginFrom(edit.began, latest, step) };
+}
+
+/**
+ * The profile being edited, for both screens that edit it: the setup wizard and Business
+ * profile. A refetch never overwrites what is being typed (`rebaseEdit`).
+ */
+export function useProfileEdit(profile: BusinessProfile) {
+  const [seen, setSeen] = useState(profile);
+  const [edit, setEdit] = useState<ProfileEdit>(() => {
+    const stored = storedProfile(profile);
+    return { draft: stored.draft, began: stored };
+  });
+  if (seen !== profile) {
+    setSeen(profile);
+    setEdit(rebaseEdit(edit, storedProfile(profile)));
+  }
+  const saved = useMemo(() => draftFromProfile(profile), [profile]);
+  return {
+    draft: edit.draft,
+    /** What is stored now, in the draft's shape. */
+    saved,
+    setDraft: (draft: ProfileDraft) => setEdit((now) => ({ ...now, draft })),
+    /** What a save of one part sends, with the version its edit began from. */
+    patchFor: (step: SectionId): ProfilePatch => {
+      const name = WIRE_NAME[step];
+      return { ...toPatch(edit.draft, step), expected_digests: { [name]: edit.began.digests[name] } };
+    },
+    /** Drop one part's blank rows, which are not sent: a refusal names a row by its number. */
+    prune: (step: SectionId) =>
+      setEdit((now) => ({ ...now, draft: takeSavedStep(now.draft, pruneDraft(now.draft), step) })),
+    takeSaved: (stored: BusinessProfile, step: SectionId) =>
+      setEdit((now) => takeStored(now, storedProfile(stored), step)),
+    ontoLatest: (latest: BusinessProfile, step: SectionId) =>
+      setEdit((now) => putOntoLatest(now, storedProfile(latest), step)),
+  };
+}
+
+export type ProfileEditing = ReturnType<typeof useProfileEdit>;
 
 /** The DOM id a control carries, derived from the wire path it edits — so a field error
  *  and the control it is about cannot have two names. */
@@ -452,8 +597,20 @@ export function useBusinessProfile(
   });
 }
 
+/** Read the profile again now, for every screen showing it. Rejects when it cannot be read. */
+export function useReloadBusinessProfile(session: Session): () => Promise<BusinessProfile> {
+  const client = useQueryClient();
+  return () =>
+    client.fetchQuery({
+      queryKey: businessProfileKeys.mine(session.orgSlug),
+      queryFn: () => apiRequest<BusinessProfile>(session, BUSINESS_PROFILE_PATH),
+      staleTime: 0,
+    });
+}
+
 /**
- * Save one or more sections. The response IS the new profile, so it is written straight
+ * Save one or more sections, each with the version its edit began from: a section changed since
+ * is refused (`business_profile_changed_elsewhere`) and nothing is saved. The response IS the new profile, so it is written straight
  * into the cache; the agents' caches go stale because their facts just changed.
  */
 export function useSaveBusinessProfile(
@@ -498,11 +655,15 @@ export type ProfileListChange = {
   [S in keyof ProfileLists]: { section: S; change: (current: ProfileLists[S]) => ProfileLists[S] };
 }[keyof ProfileLists];
 
+/** How often one change is made again when the list was saved between its read and its save. */
+const LIST_CHANGE_TRIES = 3;
+
 /**
  * Change ONE list of the profile from where it stands NOW. A PATCH replaces the section
  * whole, so the change is applied to a fresh read rather than to whatever this screen
  * loaded earlier: an entry added meanwhile on Business profile, by Pip or in another tab
- * is kept instead of being written over.
+ * is kept instead of being written over. The save names the version it read, and one refused
+ * for a save in between is made again on the newer list.
  */
 export function useChangeProfileList(
   session: Session,
@@ -510,12 +671,21 @@ export function useChangeProfileList(
   const onSaved = useProfileSaved(session);
   return useMutation({
     mutationFn: async (edit: ProfileListChange) => {
-      const fresh = await apiRequest<BusinessProfile>(session, BUSINESS_PROFILE_PATH);
-      const body: ProfilePatch =
-        edit.section === "services"
-          ? { services: edit.change(fresh.services) }
-          : { faqs: edit.change(fresh.faqs) };
-      return apiRequest<BusinessProfile>(session, BUSINESS_PROFILE_PATH, { method: "PATCH", body });
+      for (let tries = 1; ; tries += 1) {
+        const fresh = await apiRequest<BusinessProfile>(session, BUSINESS_PROFILE_PATH);
+        const body: ProfilePatch = {
+          ...(edit.section === "services"
+            ? { services: edit.change(fresh.services) }
+            : { faqs: edit.change(fresh.faqs) }),
+          expected_digests: { [edit.section]: fresh.digests[edit.section] },
+        };
+        try {
+          return await apiRequest<BusinessProfile>(session, BUSINESS_PROFILE_PATH, { method: "PATCH", body });
+        } catch (error) {
+          const moved = error instanceof ApiProblem && error.code === "business_profile_changed_elsewhere";
+          if (!moved || tries === LIST_CHANGE_TRIES) throw error;
+        }
+      }
     },
     onSuccess: onSaved,
   });

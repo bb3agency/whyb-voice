@@ -7,13 +7,15 @@ import { SetupChecklist } from "@/app/c/[slug]/SetupChecklist";
 import { BusinessProfileScreen } from "@/app/c/[slug]/settings/business/BusinessProfileScreen";
 import {
   draftFromProfile,
-  rebaseDraft,
+  putOntoLatest,
+  rebaseEdit,
   stepCopy,
+  storedProfile,
   toPatch,
   type BusinessProfile,
 } from "@/lib/api/businessProfile";
 
-import { NEUTRAL_WORDING } from "./businessProfileFixture";
+import { NEUTRAL_WORDING, profileDigests } from "./businessProfileFixture";
 import { problem, renderClientPage } from "./harness";
 
 /**
@@ -54,6 +56,7 @@ function profile(over: Partial<BusinessProfile> = {}): BusinessProfile {
     fact_slots: [],
     contacts: [{ id: "c1", label: "Reception", phone_e164: "+919000000123", note: null }],
     languages: ["te-IN"],
+    digests: profileDigests(),
     setup: {
       steps: STEPS.map((id) => ({ id, state: "todo" as const })),
       started: true,
@@ -84,20 +87,66 @@ describe("the wire mapping", () => {
   it("brings untouched steps up to a newer profile and keeps the edited ones", () => {
     // The wizard left open while a contact is added elsewhere: saving the untouched Contacts
     // step from the first copy deleted that contact.
-    const first = draftFromProfile(profile());
-    const typing = { ...first, booking_rules: "Call to book." };
-    const newer = draftFromProfile(
+    const first = storedProfile(profile());
+    const typing = { draft: { ...first.draft, booking_rules: "Call to book." }, began: first };
+    const newer = storedProfile(
       profile({
         booking_rules: "Book on WhatsApp.",
         contacts: [
           { id: "c1", label: "Reception", phone_e164: "+919000000123", note: null },
           { id: "c2", label: "Owner", phone_e164: "+919000000124", note: null },
         ],
+        digests: profileDigests("2"),
       }),
     );
-    const rebased = rebaseDraft(typing, first, newer);
+    const { draft: rebased, began } = rebaseEdit(typing, newer);
     expect(toPatch(rebased, "contacts").contacts?.map((c) => c.id)).toEqual(["c1", "c2"]);
+    // The part being typed in keeps the version it began from; the others move on.
+    expect(began.digests.contacts).toBe("contacts-2");
+    expect(began.digests.booking_rules).toBe("booking_rules-1");
     expect(rebased.booking_rules).toBe("Call to book.");
+  });
+
+  it("puts an edit onto the answers somebody else saved, whatever the part", () => {
+    const began = storedProfile(profile({ booking_rules: "No refunds", languages: ["te-IN", "en-IN"] }));
+    const [person] = began.draft.escalation_contacts;
+    const mine = {
+      began,
+      draft: {
+        ...began.draft,
+        business_hours: began.draft.business_hours.map((day) => (day.day === "mon" ? { ...day, opens: "10:00" } : day)),
+        booking_rules: "No refunds\nPay first",
+        languages: ["te-IN" as const],
+        escalation_contacts: [
+          { ...person, hours: "Till 6" },
+          { id: null, name: "Owner", phone_e164: "90000 00124", hours: "" },
+        ],
+      },
+    };
+    const latest = storedProfile(
+      profile({
+        hours: [{ day: "mon", opens: "09:30", closes: "20:00", closed: false }],
+        booking_rules: "No refunds\nCarry your bill",
+        languages: ["te-IN", "en-IN", "hi-IN"],
+        contacts: [
+          { id: "c2", label: "Boss", phone_e164: "+919000000124", note: null },
+          { id: "c3", label: "Nurse", phone_e164: "+919000000125", note: null },
+        ],
+        digests: profileDigests("2"),
+      }),
+    );
+    // A changed day is one answer: never one side's opening with the other's closing.
+    expect(putOntoLatest(mine, latest, "hours").draft.business_hours[0]).toMatchObject({ opens: "10:00", closes: "18:00" });
+    expect(putOntoLatest(mine, latest, "booking").draft.booking_rules).toBe("No refunds\nPay first\nCarry your bill");
+    expect(putOntoLatest(mine, latest, "languages").draft.languages).toEqual(["te-IN", "hi-IN"]);
+    const people = putOntoLatest(mine, latest, "contacts");
+    expect(people.draft.escalation_contacts.map((row) => [row.id, row.name, row.hours])).toEqual([
+      // Deleted there while being changed here: added again, as a new person.
+      [null, "Reception", "Till 6"],
+      ["c2", "Owner", ""],
+      ["c3", "Nurse", ""],
+    ]);
+    expect(people.began.digests).toEqual({ ...profileDigests("1"), contacts: "contacts-2" });
   });
 
   it("keeps closed apart from not answered", () => {
@@ -228,7 +277,7 @@ describe("the setup wizard", () => {
     await waitFor(() => {
       const patch = calls.find((call) => call.method === "PATCH");
       expect(patch).toBeTruthy();
-      expect(Object.keys(JSON.parse(patch?.body ?? "{}"))).toEqual(["hours"]);
+      expect(Object.keys(JSON.parse(patch?.body ?? "{}"))).toEqual(["hours", "expected_digests"]);
     });
     await screen.findByRole("heading", { name: "Branches and address" });
   });
@@ -398,6 +447,7 @@ describe("the business profile screen", () => {
       const patch = calls.find((call) => call.method === "PATCH");
       expect(JSON.parse(patch?.body ?? "null")).toEqual({
         facts: [{ slot: "batches", label: "Batch timings", value: "Evenings, 6 to 8" }],
+        expected_digests: { facts: "facts-1" },
       });
     });
   });
@@ -549,5 +599,67 @@ describe("business profile answers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getByDisplayValue("Is there parking?")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+});
+
+describe("business details somebody else changed meanwhile", () => {
+  const refusal = () =>
+    problem(409, {
+      type: "https://whybvoice.com/problems/business_profile_changed_elsewhere",
+      title: "Conflict",
+      status: 409,
+      kind: "conflict",
+      detail: "Someone else changed these business details while you were editing.",
+    });
+  const theirs = profile({
+    services: [
+      { name: "Root canal", price_inr: "8000", notes: "Two visits" },
+      { name: "Scaling", price_inr: "900", notes: null },
+    ],
+    digests: { ...profileDigests("1"), services: "services-2" },
+  });
+  const mineOnTheirs = [
+    { name: "Root canal", price_inr: "8500", notes: "Two visits" },
+    { name: "Scaling", price_inr: "900", notes: null },
+  ];
+
+  it.each([
+    ["on one page", "/c/acme/settings/business", <BusinessProfileScreen key="all" />, "Save"],
+    ["one at a time", "/c/acme/settings/business?mode=steps&step=services", <SetupWizard key="steps" />, "Save and continue"],
+  ])("are kept with what was typed on top, %s", async (_way, address, screenOf, save) => {
+    window.history.replaceState(null, "", address);
+    let answer = profile();
+    let refused = false;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const { calls } = await renderClientPage(
+      screenOf,
+      {
+        "/v1/me": OWNER,
+        "/v1/business-profile": () => answer,
+        "PATCH /v1/business-profile": () => {
+          if (refused) return { ...theirs, services: mineOnTheirs, digests: profileDigests("3") };
+          refused = true;
+          return refusal();
+        },
+      },
+      "acme",
+      client,
+    );
+    const patches = () => calls.filter((c) => c.method === "PATCH").map((c) => JSON.parse(c.body ?? "{}"));
+    const price = (await screen.findByDisplayValue("8000")) as HTMLInputElement;
+    fireEvent.change(price, { target: { value: "8500" } });
+    // Somebody else saves, and this screen reads the profile again behind the typing.
+    answer = theirs;
+    await act(() => client.invalidateQueries({ queryKey: ["business-profile"] }));
+    fireEvent.click(screen.getByRole("button", { name: save }));
+    expect(await screen.findByText(/Someone else changed these business details/)).toBeTruthy();
+    expect(patches()[0].expected_digests).toEqual({ services: "services-1" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Load the latest" }));
+    expect(await screen.findByDisplayValue("Scaling")).toBeTruthy();
+    expect(screen.getByDisplayValue("8500")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: save }));
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    expect(patches()[1]).toEqual({ services: mineOnTheirs, expected_digests: { services: "services-2" } });
   });
 });

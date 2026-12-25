@@ -5,7 +5,7 @@ import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 import type { BusinessProfile } from "@/lib/api/businessProfile";
 import type { Me } from "@/lib/api/client";
 
-import { NEUTRAL_WORDING, businessProfileFixture } from "./businessProfileFixture";
+import { NEUTRAL_WORDING, businessProfileFixture, profileDigests } from "./businessProfileFixture";
 import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
 
 /**
@@ -121,8 +121,42 @@ describe("the business profile on What your agents know", () => {
         { name: "Silver plan", price_inr: "499", notes: null },
         { name: "Family plan", price_inr: "1499", notes: null },
       ],
+      expected_digests: { services: "services-1" },
     });
     expect(calls.some((c) => c.path.startsWith("/v1/kb/facts"))).toBe(false);
+  });
+
+  it("adds it again to the newer list when somebody saves between its read and its save", async () => {
+    const silver = { name: "Silver plan", price_inr: "499", notes: null };
+    const newer = { ...PLANS, services: [...PLANS.services, silver], digests: profileDigests("2") };
+    let saved: BusinessProfile = PLANS;
+    let refused = false;
+    const { calls } = await renderKnowledge(PLANS, {
+      "/v1/business-profile": () => saved,
+      "PATCH /v1/business-profile": () => {
+        if (refused) return newer;
+        refused = true;
+        saved = newer;
+        return problem(409, {
+          type: "https://whybvoice.com/problems/business_profile_changed_elsewhere",
+          title: "Conflict",
+          status: 409,
+          kind: "conflict",
+          detail: "Someone else changed these business details while you were editing.",
+        });
+      },
+    });
+    fireEvent.click(await screen.findByRole("radio", { name: "Plan and monthly fee" }));
+    fireEvent.change(await screen.findByLabelText("Plan"), { target: { value: "Family plan" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    const patches = () => calls.filter((c) => c.method === "PATCH").map((c) => JSON.parse(c.body ?? "{}"));
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    expect(patches()[0].expected_digests).toEqual({ services: "services-1" });
+    expect(patches()[1]).toEqual({
+      services: [...PLANS.services, silver, { name: "Family plan", price_inr: null, notes: null }],
+      expected_digests: { services: "services-2" },
+    });
+    expect(screen.queryByText(/Someone else changed/)).toBeNull();
   });
 
   it("asks a business that quotes no price for no price", async () => {
@@ -148,6 +182,7 @@ describe("the business profile on What your agents know", () => {
         { question: "Do you take UPI?", answer: "Yes." },
         { question: "Is there parking?", answer: "Yes, behind the shop." },
       ],
+      expected_digests: { faqs: "faqs-1" },
     });
   });
 
@@ -157,7 +192,7 @@ describe("the business profile on What your agents know", () => {
     await fromMenu(questions, "Edit");
     fireEvent.change(within(questions).getByLabelText("The answer"), { target: { value: "Yes, and cards." } });
     fireEvent.click(within(questions).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(patched(calls)).toEqual({ faqs: [{ question: "Do you take UPI?", answer: "Yes, and cards." }] }));
+    await waitFor(() => expect(patched(calls)?.faqs).toEqual([{ question: "Do you take UPI?", answer: "Yes, and cards." }]));
 
     const offers = screen.getByRole("list", { name: "What you offer" });
     await fromMenu(offers, "Remove");

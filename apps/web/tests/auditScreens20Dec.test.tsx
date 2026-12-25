@@ -17,7 +17,7 @@ import { useClientSession } from "@/lib/api/session";
 import type { TeachQuestion } from "@/lib/api/teachQuestions";
 import { TOPIC_FAMILIES } from "@/lib/live/topics";
 
-import { NEUTRAL_WORDING } from "./businessProfileFixture";
+import { NEUTRAL_WORDING, profileDigests } from "./businessProfileFixture";
 import { noneReady, notShared, unusedSetup } from "./fixtures/actions";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { noReply, problem, renderClientPage, type Routes } from "./harness";
@@ -176,6 +176,7 @@ describe("a background read that fails keeps what is being typed", () => {
       fact_slots: [],
       contacts: [],
       languages: ["te-IN"],
+      digests: profileDigests(),
       setup: { steps: [], started: true, dismissed: false, complete: false, on_dashboard: true, nudges: [] },
       blockers: [],
       required_steps: [],
