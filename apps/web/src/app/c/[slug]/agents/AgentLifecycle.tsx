@@ -125,6 +125,12 @@ export const MOVE_COPY: Record<LifecycleMove, MoveCopy> = {
   },
 };
 
+/** Said once an agent is switched on, only when something waits: a line or campaign in its voice
+ *  refused what went live and is being tried again. The switch itself says the rest. */
+export function switchedOn(result: Pick<LifecycleResult, "engine_synced">): string | null {
+  return result.engine_synced === false ? "Switched on. A line or campaign gets it a little later" : null;
+}
+
 /** A restore's toast, which also says when the agent came back with another voice: its own was
  *  taken away while nobody could change it, and the owner should hear the new one first. */
 export function broughtBack(said: string, result: Pick<LifecycleResult, "voice_replaced">): string {

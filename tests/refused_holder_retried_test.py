@@ -82,13 +82,14 @@ async def _rollback(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
         await prompts.rollback_prompt(session, tenant_id=tenant_id, agent_id=agent_id, version=1)
 
 
-async def _switch_on(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> None:
+async def _switch_on(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> bool:
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text("UPDATE agents SET status = 'paused' WHERE id = :a"), {"a": agent_id}
         )
     async with tenant_session(tenant_id) as session:
-        await lifecycle.activate_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+        done = await lifecycle.activate_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+    return done.engine_synced
 
 
 async def _opening(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> bool:

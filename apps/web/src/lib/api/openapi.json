@@ -3684,6 +3684,10 @@
             "title": "Changed",
             "type": "boolean"
           },
+          "engine_synced": {
+            "title": "Engine Synced",
+            "type": "boolean"
+          },
           "numbers_released": {
             "title": "Numbers Released",
             "type": "integer"
@@ -3708,7 +3712,8 @@
           "status",
           "changed",
           "numbers_released",
-          "voice_replaced"
+          "voice_replaced",
+          "engine_synced"
         ],
         "title": "AgentLifecycleOut",
         "type": "object"

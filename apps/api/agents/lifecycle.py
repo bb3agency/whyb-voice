@@ -277,6 +277,9 @@ class LifecycleResult:
     #: A restored agent's own voice was gone, so it came back with another
     #: (`engine_voices.replace_gone_voice`).
     voice_replaced: bool = False
+    #: False while a live line or campaign in its voice refused what was published and goes on
+    #: as before until the retry succeeds (`live_apply.retry_refused_holders`).
+    engine_synced: bool = True
 
 
 def purpose_for_business(caps: Capabilities) -> AgentPurpose:
@@ -564,11 +567,11 @@ async def update_agent(
     engine_model_id: str | None = None,
     set_engine_model_id: bool = False,
     purpose: AgentPurpose | None = None,
-) -> None:
+) -> bool:
     """Edit the fields that describe WHAT an agent is.
 
-    Returns nothing: the caller re-reads the agent to answer with, and a boolean nobody
-    consults is a value the next reader has to work out the meaning of.
+    False when a live line or campaign in its voice refused the change and is being tried again
+    (`live_apply.retry_refused_holders`), so nobody is told it applies there yet.
 
     All of them ride on `AgentConfig` — name, direction, language and the chosen model reach the
     vendor's agent object — so a live or ready agent is republished, as it stands, in the same
@@ -767,9 +770,10 @@ async def update_agent(
             old_name=str(row[5]),
             new_name=name,
         )
+    took = True
     if republish:
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
-        await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
+        took = await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     log.info(
         "agent_updated",
         extra={
@@ -783,6 +787,7 @@ async def update_agent(
             "notices_rewritten": language_changed,
         },
     )
+    return took
 
 
 async def _rewrite_notices(
@@ -924,8 +929,10 @@ async def activate_agent(
     # `agent_lifecycle_test.test_activate_accepts_exactly_the_states_the_table_admits`,
     # which fails the moment the table and these two branches stop agreeing.
     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
-    await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
-    return LifecycleResult(agent_id=agent_id, status="live", changed=True, numbers_released=0)
+    took = await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
+    return LifecycleResult(
+        agent_id=agent_id, status="live", changed=True, numbers_released=0, engine_synced=took
+    )
 
 
 async def prepare_agent(
@@ -969,8 +976,14 @@ async def prepare_agent(
         take_calls=False,
         first_publish=status == "draft",
     )
-    await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
-    return LifecycleResult(agent_id=agent_id, status="paused", changed=moved, numbers_released=0)
+    took = await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
+    return LifecycleResult(
+        agent_id=agent_id,
+        status="paused",
+        changed=moved,
+        numbers_released=0,
+        engine_synced=took,
+    )
 
 
 async def deactivate_agent(
@@ -1189,18 +1202,20 @@ async def restore_agent(
         visible_where=_VISIBLE,
     )
     voice_replaced = False
+    took = True
     if moved:
         # Its voice may have been taken away while nobody could edit it.
         voice_replaced = await replace_gone_voice(session, tenant_id=tenant_id, agent_id=agent_id)
         # After the move: the publish refuses to write an archived row.
         await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
-        await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
+        took = await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     return LifecycleResult(
         agent_id=agent_id,
         status="paused",
         changed=moved,
         numbers_released=0,
         voice_replaced=voice_replaced,
+        engine_synced=took,
     )
 
 

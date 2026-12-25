@@ -8,6 +8,7 @@ import {
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { switchedOn } from "@/app/c/[slug]/agents/AgentLifecycle";
 import AgentDetailPage from "@/app/c/[slug]/agents/[agentId]/page";
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 import { ToastProvider } from "@/components/arc/toast";
@@ -1682,6 +1683,32 @@ describe("switching an agent on, off and deleting it (D-440, D-527)", () => {
     expect(await screen.findByText("Do these first, then it can take calls.")).toBeTruthy();
     const link = screen.getAllByRole("link").find((a) => a.getAttribute("href")?.includes("/settings/business?mode=steps&step=hours"));
     expect(link).toBeTruthy();
+  });
+
+  it("says when a line did not take what was switched on, and nothing extra when every line did", async () => {
+    const said = "Switched on. A line or campaign gets it a little later";
+    expect(switchedOn({ engine_synced: true })).toBeNull();
+    await renderClientPage(
+      <ToastProvider>{page}</ToastProvider>,
+      routes({
+        "/v1/agents/agent-1": agent({ status: "paused", published: true }),
+        "POST /v1/agents/agent-1/activate": {
+          agent_id: "agent-1",
+          status: "live",
+          changed: true,
+          numbers_released: 0,
+          voice_replaced: false,
+          engine_synced: false,
+        },
+      }),
+    );
+    await screen.findByText("Reception");
+    const switchOn = screen.getByRole("switch", { name: "Taking calls" });
+    await waitFor(() => expect(switchOn.hasAttribute("disabled")).toBe(false));
+    await act(async () => {
+      fireEvent.click(switchOn);
+    });
+    expect(await screen.findByText(said)).toBeTruthy();
   });
 
   it("gets a draft ready without switching it on (D-838)", async () => {

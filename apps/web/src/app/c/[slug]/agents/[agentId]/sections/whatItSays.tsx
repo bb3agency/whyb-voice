@@ -42,7 +42,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
-import { LifecycleError, MOVE_COPY } from "../../AgentLifecycle";
+import { LifecycleError, MOVE_COPY, switchedOn } from "../../AgentLifecycle";
 import { AgentReadinessPanel } from "../../AgentReadiness";
 import { CallerHelpSuggestion } from "../../panels/callerScreen";
 import { OpeningNotices } from "../../panels/openingNotices";
@@ -219,7 +219,10 @@ function SetupChecklist({
   const move = useAgentLifecycle(session, agent.id);
   // The row's button turns into "done" when the agent reads back as working; a refusal
   // stays inline under the list, in the same words the header's switch uses.
-  const moveFeedback = useActionFeedback(move, { errorDisplay: "inline" });
+  const moveFeedback = useActionFeedback(move, {
+    errorDisplay: "inline",
+    successToast: (result, key) => (key === "activate" ? switchedOn(result) : null),
+  });
   const write = useWriteAccess(session, "org:manage", "change whether this agent is working");
   const jobs = useAgentJobs(session, agent.id);
   const calls = useAgentStats(session).data?.find((row) => row.agent_id === agent.id)?.calls_total ?? 0;

@@ -700,6 +700,9 @@ class AgentLifecycleOut(BaseModel):
     #: True only on a restore: the agent's own voice was taken away while it was archived, so
     #: it came back with another.
     voice_replaced: bool
+    #: False when an inbound line or campaign has not taken the change yet; it is tried again
+    #: by itself.
+    engine_synced: bool
 
 
 async def _agent_row(session: AsyncSession, agent_id: UUID) -> AgentOut:
@@ -1063,7 +1066,10 @@ async def _audited_move(
             object_type="agent",
             object_id=str(result.agent_id),
             ip=client_request_ip(request),
-            summary={"numbers_released": result.numbers_released},
+            summary={
+                "numbers_released": result.numbers_released,
+                "engine_synced": result.engine_synced,
+            },
         )
     return AgentLifecycleOut(
         agent_id=result.agent_id,
@@ -1071,6 +1077,7 @@ async def _audited_move(
         changed=result.changed,
         numbers_released=result.numbers_released,
         voice_replaced=result.voice_replaced,
+        engine_synced=result.engine_synced,
     )
 
 

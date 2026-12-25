@@ -62,7 +62,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { LiveBadge, liveState } from "../../AgentBadge";
 import { SwitchOffDialog } from "../../AgentDialogs";
-import { LifecycleError, MOVE_COPY, broughtBack } from "../../AgentLifecycle";
+import { LifecycleError, MOVE_COPY, broughtBack, switchedOn } from "../../AgentLifecycle";
 import { Facts } from "../../facts";
 import { SCRIPT_FIELD, stagedScript, voiceTierLine } from "../../panels/publishing";
 import { PromoWarning } from "../script/PromoWarning";
@@ -104,7 +104,9 @@ export function AgentHeader({
         ? broughtBack(MOVE_COPY.restore.done, result)
         : key === "prepare"
           ? MOVE_COPY.prepare.done
-          : null,
+          : key === "activate"
+            ? switchedOn(result)
+            : null,
   });
   // Started from the ⋯ menu, which closes: the result is said in a toast.
   const undoFeedback = useActionFeedback(undo, {

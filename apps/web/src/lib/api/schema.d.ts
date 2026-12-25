@@ -20011,6 +20011,8 @@ export interface components {
             agent_id: string;
             /** Changed */
             changed: boolean;
+            /** Engine Synced */
+            engine_synced: boolean;
             /** Numbers Released */
             numbers_released: number;
             /**
