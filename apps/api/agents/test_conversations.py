@@ -1253,7 +1253,9 @@ async def load_brief(session: AsyncSession, agent_id: UUID) -> AgentBrief:
     row = (
         await session.execute(
             text(
-                "SELECT a.direction, a.language_primary, a.handoff_enabled, a.business_hours, "
+                "SELECT a.direction, a.language_primary, a.handoff_enabled, "
+                # The business's own hours (D-695), as a publish reads them.
+                "bp.hours AS business_hours, "
                 "a.tenant_id, o.name, o.vertical_template, a.handoff_trigger, "
                 "a.caller_has_screen, "
                 # The applied script's compiled body and the spoken AI sentence, for the
@@ -1262,6 +1264,7 @@ async def load_brief(session: AsyncSession, agent_id: UUID) -> AgentBrief:
                 "ELSE '' END FROM agents a "
                 "JOIN organizations o ON o.id = a.tenant_id "
                 "LEFT JOIN prompt_versions pv ON pv.id = a.live_prompt_id "
+                "LEFT JOIN business_profiles bp ON bp.tenant_id = a.tenant_id "
                 "WHERE a.id = :aid AND a.deleted_at IS NULL"
             ),
             {"aid": agent_id},
@@ -1583,8 +1586,9 @@ async def inputs_fingerprint(
     brief = (
         await session.execute(
             text(
-                "SELECT handoff_enabled, business_hours, handoff_trigger, language_primary "
-                "FROM agents WHERE id = :aid"
+                "SELECT a.handoff_enabled, bp.hours, a.handoff_trigger, a.language_primary "
+                "FROM agents a LEFT JOIN business_profiles bp ON bp.tenant_id = a.tenant_id "
+                "WHERE a.id = :aid"
             ),
             {"aid": agent_id},
         )

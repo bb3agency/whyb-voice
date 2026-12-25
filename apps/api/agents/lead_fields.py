@@ -40,6 +40,7 @@ from whyb_shared.lead_fields import business_only, clean_core_labels
 
 from apps.api.agents.extraction_routes import validate_fields, write_schema
 from apps.api.agents.starter_plans import business_known
+from apps.api.agents.write_guard import lock_agent_row
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
@@ -414,6 +415,7 @@ async def refresh_field_reason(
     overwrites. A new schema version, like every other write. Returns whether one was
     written.
     """
+    await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(

@@ -25,7 +25,12 @@ from apps.api.db.session import tenant_session
 from apps.workers import agent_test_ai, chat, script_assist
 from apps.workers.extraction import TenantModelLeg
 from scripts import judge_calibration as calibration
-from tests.conftest import create_org_with_receptionist
+from sqlalchemy import text
+from tests.conftest import (
+    INSERT_HANDOFF_MEMBER_SQL,
+    SET_BUSINESS_HOURS_SQL,
+    create_org_with_receptionist,
+)
 from whyb_shared.engine import COPILOT_FAST_MODEL_DEFAULT
 
 
@@ -125,6 +130,58 @@ async def test_a_brief_reads_the_engines_recording_fact(monkeypatch: pytest.Monk
         )
         brief = await test_conversations.load_brief(session, agent_id)
     assert brief.call_is_recorded is False
+
+
+async def test_the_hand_over_check_expects_whom_the_publish_put_on_duty() -> None:
+    """The person on duty is worked out from the business's own hours (D-695), which is where a
+    publish reads them: read from anywhere else, the tests told the owner no hours were
+    recorded and failed the agent for putting the caller through."""
+    created = await create_org_with_receptionist(
+        name="Judge Test",
+        slug=f"tests-{uuid.uuid4().hex[:8]}",
+        vertical_template="retail",
+        billing_email=None,
+        language="te-IN",
+        created_by=None,
+    )
+    tenant_id = uuid.UUID(str(created["id"]))
+    async with tenant_session(tenant_id) as session:
+        agent_id = await lifecycle.create_agent(
+            session,
+            tenant_id=tenant_id,
+            name="Front desk",
+            direction="inbound",
+            language_primary="te-IN",
+        )
+        await session.execute(
+            text("UPDATE agents SET handoff_enabled = true WHERE id = :a"), {"a": agent_id}
+        )
+        await session.execute(
+            text(INSERT_HANDOFF_MEMBER_SQL),
+            {
+                "id": uuid.uuid4(),
+                "tid": tenant_id,
+                "aid": agent_id,
+                "label": "Owner",
+                "phone": "+919000000123",
+                "pos": 1,
+            },
+        )
+        always = {
+            day: {"opens": "00:00", "closes": "00:00"}
+            for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+        }
+        await session.execute(
+            text(SET_BUSINESS_HOURS_SQL), {"tid": tenant_id, "hours": json.dumps(always)}
+        )
+        brief = await test_conversations.load_brief(session, agent_id)
+        always_open = await test_conversations.inputs_fingerprint(session, agent_id, tenant_id, 1)
+        await session.execute(text(SET_BUSINESS_HOURS_SQL), {"tid": tenant_id, "hours": None})
+        unknown = await test_conversations.inputs_fingerprint(session, agent_id, tenant_id, 1)
+    assert (brief.hand_over, brief.hand_over_reason) == ("someone_on_duty", None)
+    assert always_open != unknown, (
+        "a change to the hours is a change to what the agent is tested with"
+    )
 
 
 # --- D3: a judge from another family -----------------------------------------------------

@@ -78,6 +78,7 @@ from apps.api.agents.languages import (
     reply_languages_refusal,
 )
 from apps.api.agents.lead_fields import has_business_fields, starting_business_fields
+from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.llm_tiers import engine_model_from_client, resolve_agent_tier
 from apps.api.agents.models import (
     CALL_CAP_MAX_S,
@@ -1100,6 +1101,7 @@ async def publish(
     """
     async with tenant_session(tenant_id) as scoped:
         ref = await publish_agent(scoped, tenant_id=tenant_id, agent_id=agent_id)
+        took = await retry_refused_holders(scoped, tenant_id=tenant_id, agent_id=agent_id)
         await write_audit(
             scoped,
             action="agent.published",
@@ -1108,6 +1110,7 @@ async def publish(
             object_type="agent",
             object_id=str(agent_id),
             ip=client_request_ip(request),
+            summary={"engine_synced": took},
         )
     return PublishOut(agent_id=agent_id, engine_agent_ref=ref, status="live")
 

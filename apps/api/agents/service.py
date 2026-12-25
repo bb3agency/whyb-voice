@@ -182,6 +182,7 @@ from apps.api.agents.engine_moves import (
 from apps.api.agents.engine_voices import settle_voice, voice_here
 from apps.api.agents.hosted_voices import parse_hosted_voice_id
 from apps.api.agents.languages import published_extra_languages, refuse_unoffered_language
+from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.models import (
     AGENT_DIRECTIONS,
     CALL_CAP_MAX_S,
@@ -210,7 +211,11 @@ from apps.api.agents.where_it_works import (
     engine_of_agent,
     engine_of_holder,
 )
-from apps.api.agents.write_guard import archived_refusal, assert_agent_writable
+from apps.api.agents.write_guard import (
+    archived_refusal,
+    assert_agent_writable,
+    lock_agent_row,
+)
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
     EngineRateKey,
@@ -707,6 +712,8 @@ async def _load_agent(
     # Deferred: `kb.service` publishes agents through this module.
     from apps.api.kb.service import has_searchable_knowledge
 
+    if for_update:
+        await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(
@@ -2255,6 +2262,9 @@ async def reconcile_inbound_answering(
                     # `publish_agent` clears the stamp itself through
                     # `_settle_inbound_silence`, so there is no second writer of the column.
                     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id)
+                    # A line that refused it still says "we cannot take your call" and the
+                    # cleared stamp means no later pass looks again, so its retry is queued.
+                    await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
             if exhausted:
                 silenced += 1
             else:
@@ -2461,6 +2471,7 @@ async def lift_healer_silence(session: AsyncSession, *, tenant_id: UUID, agent_i
     # take_calls=False: a live agent is republished live, and one the owner switched off
     # while it was held stays off rather than coming back on the phone.
     await publish_agent(session, tenant_id=tenant_id, agent_id=agent_id, take_calls=False)
+    await retry_refused_holders(session, tenant_id=tenant_id, agent_id=agent_id)
     return True
 
 

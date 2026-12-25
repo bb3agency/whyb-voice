@@ -81,6 +81,7 @@ from apps.api.agents.models import AgentDirection
 from apps.api.agents.script_builder import rewrite_script, save_agent_script
 from apps.api.agents.starter_plans import Plan, stored_plans, with_focus
 from apps.api.agents.trade_playbooks import NEXT_STEP_TITLE, playbook_for
+from apps.api.agents.write_guard import lock_agent_row
 from apps.api.core.errors import ProblemError
 from apps.api.tenancy.business_copy import read_state as read_business_copy
 
@@ -888,6 +889,7 @@ async def replace_unedited_starter(
     working copy and no staged edit; anything an owner changed is left alone. An account
     whose type is still unconfirmed keeps its scripts. Returns the new version, or None.
     """
+    await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(
