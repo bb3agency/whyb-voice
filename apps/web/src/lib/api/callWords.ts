@@ -150,6 +150,7 @@ export const GROUP_LABELS: Readonly<Record<string, string>> = {
   reading_truth: "Claims in a call summary",
   insight_check: "Numbers in the weekly summary",
   redaction: "Numbers read aloud",
+  number_reading: "Numbers said in words",
   query_terms: "Searching a business's knowledge",
   said_choice: "Choices a caller says",
   call_purpose: "Promotional words",
