@@ -54,10 +54,12 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.call_script import QUICK_FACTS_HEADER
 
 from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.models import is_published
 from apps.api.agents.service import publish_agent
+from apps.api.agents.t0_block import block_of
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
@@ -296,6 +298,30 @@ async def read_prompt_version(
     return {"version": version, "body": str(row[0])}
 
 
+async def _with_todays_facts(
+    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, body: str
+) -> str:
+    """`body` carrying the client's business facts and pinned facts as they are now, from the
+    records a recompile reads (`t0.recompile_t0`) and not from the version being replaced,
+    which may have been written without them. A version with no section for them comes back
+    word for word."""
+    # Imported here: all three reach this module.
+    from apps.api.agents.t0 import compile_block, splice_t0_block
+    from apps.api.teach.pinned import spliced_body
+    from apps.api.tenancy.business_profile import profile_fact_lines
+
+    facts = await profile_fact_lines(session, tenant_id=tenant_id)
+    held = block_of(body)
+    if held is not None and held != compile_block(facts):
+        name = (
+            await session.execute(text("SELECT name FROM agents WHERE id = :a"), {"a": agent_id})
+        ).scalar_one()
+        body = splice_t0_block(body, compile_block(facts), identity=f"{name}.")
+    if QUICK_FACTS_HEADER in body:
+        body = await spliced_body(session, body)
+    return body
+
+
 async def rollback_prompt(
     session: AsyncSession,
     *,
@@ -317,6 +343,10 @@ async def rollback_prompt(
     "nothing goes live silently" would cost more than it protects. It is loud rather
     than silent by construction — `prompt_routes.rollback_prompt` writes an audit row
     naming both versions.
+
+    THE CLIENT'S FACTS DO NOT GO BACK WITH IT. A version holds the business facts and pinned
+    facts of the day it was written, and every line and campaign takes the ones it says from
+    the agent's applied version, so the old words are put back carrying today's facts.
     """
     status = await _agent_state(session, agent_id, for_update=True)
     target = (
@@ -330,16 +360,21 @@ async def rollback_prompt(
     ).first()
     if target is None:
         raise ProblemError.not_found("Prompt version")
+    old, structure = str(target[0]), target[1]
+    body = await _with_todays_facts(session, tenant_id=tenant_id, agent_id=agent_id, body=old)
+    if body != old and structure is not None and structure.get("raw_override") is not None:
+        # A raw script's own text still holds the old facts; reloaded from the body instead.
+        structure = None
     new_version = await insert_prompt_version(
         session,
         tenant_id=tenant_id,
         agent_id=agent_id,
-        body=str(target[0]),
+        body=body,
         notes=f"rollback to v{version}",
         created_by=created_by,
         # The structure travels with the body it was compiled into, or the builder would
         # reopen a rolled-back structured script as raw text.
-        structured_script=target[1],
+        structured_script=structure,
         apply_live=True,
     )
     if is_published(status):
