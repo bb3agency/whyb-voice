@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { CalendarClock, Check, PhoneCall, PhoneOff } from "lucide-react";
 
+import { ActionButton } from "@/components/arc/feedback";
 import { SwipeActions, type SwipeAction } from "@/components/arc/swipe-actions";
 import { PERSON_NAME, PersonList, PersonRow, PersonTile } from "@/components/console/personRow";
 import { ResultChip } from "@/components/console/resultChip";
 import { ModalDialog } from "@/components/modalDialog";
-import { PRIMARY_BUTTON, SECONDARY_BUTTON, formatIST } from "@/components/ui";
+import { SECONDARY_BUTTON, formatIST } from "@/components/ui";
 import type { ScheduledCallback } from "@/lib/api/callbacks";
 import { callbackFamily } from "@/lib/resultTone";
 import { hourOf } from "@/lib/shortWhen";
@@ -158,20 +159,21 @@ function CallbackSheet({
     >
       <div className="mt-5 grid grid-cols-2 gap-2">
         {buttons.map((action) => (
-          <button
+          <ActionButton
             key={action.id}
-            type="button"
-            disabled={action.disabled || action.status === "pending"}
+            variant={action === primary ? "primary" : "secondary"}
+            status={action.status}
+            disabled={action.disabled}
             title={action.hint}
             onClick={() => {
               onClose();
               action.onSelect();
             }}
-            className={`${action === primary ? PRIMARY_BUTTON : SECONDARY_BUTTON} justify-center`}
+            className="justify-center"
           >
             {action.icon}
             {action.label}
-          </button>
+          </ActionButton>
         ))}
         {links.map((link) => (
           <Link key={link.id} href={link.href} className={`${SECONDARY_BUTTON} justify-center`}>
