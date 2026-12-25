@@ -26,7 +26,10 @@ import { Avatar, StatusPill, type LeadStatus } from "./kit";
 
 export const SAMPLE_BUSINESS: string = demoCall.business;
 
-export type CallTurn = { who: "Agent" | "Caller"; te: string; en: string };
+/** A run of words, counted from 0 and both ends included, that puts a detail on the lead. */
+export type Heard = { from: number; to: number; value: string };
+
+export type CallTurn = { who: "Agent" | "Caller"; te: string; en: string; heard?: readonly Heard[] };
 
 export const CALL_TURNS: readonly CallTurn[] = demoCall.turns as readonly CallTurn[];
 

@@ -11,6 +11,8 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **A new home page.** It shows a Telugu call being answered, every kind of call the agent handles,
   an example call for your kind of business, what it does while it is still talking, the real
   screens, how to start, and what a minute costs (D-1188, D-1192).
+- **The home page opens with a call that plays.** It rings, the agent answers in Telugu, every word is
+  written as it is said, and what the caller tells it is saved as a lead. A button pauses it.
 - **The website is easier on a phone.** Links are a thumb tall, small labels are larger, every picture
   lines up with the text, and the home page fetches less before it can be read. On the home page
   each kind of call is one card to swipe.
