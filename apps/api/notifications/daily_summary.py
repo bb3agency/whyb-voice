@@ -98,11 +98,23 @@ def _cut(day: date, slot: Slot) -> datetime:
     return datetime.combine(day, EVENING_CUT, tzinfo=IST)
 
 
-def window_for(day: date, slot: Slot, *, previous: date | None) -> Window:
-    """From where the last summary (`owner_digest_sent_on`) stopped to where this one does. A
-    day nobody could be sent its summary is in the next, because its claim was put back."""
-    start = _midnight(day) if previous is None or previous >= day else _cut(previous, slot)
-    return Window(start=start, end=_cut(day, slot))
+def window_for(
+    day: date, slot: Slot, *, previous: date | None, covered_to: datetime | None = None
+) -> Window:
+    """From where the last summary stopped (`owner_digest_covered_to`, or read off the day it was
+    claimed for when it went before that was kept) to where this one does. A day nobody could be
+    sent its summary is in the next, because its claim was put back.
+
+    A morning summary always has its day whole: after an evening one it says those hours again,
+    because "yesterday" that began at 8:55 pm would read as a quiet day."""
+    end = _cut(day, slot)
+    if covered_to is not None and covered_to < end:
+        start = min(covered_to, _midnight(day)) if slot == "morning" else covered_to
+    elif covered_to is not None or previous is None or previous >= day:
+        start = _midnight(day)
+    else:
+        start = _cut(previous, slot)
+    return Window(start=start, end=end)
 
 
 def _clock(at: datetime) -> str:
@@ -142,7 +154,7 @@ class DailySummary:
         if self.window is None or self.window.start >= _midnight(self.day):
             return plain
         since = self.window.start.astimezone(IST)
-        if self.slot == "morning":
+        if self.slot == "morning" or since.time() == time.min:
             return f"since {since.day} {since:%b}"
         if self.window.start == _cut(self.day - timedelta(days=1), "evening"):
             return "since yesterday evening"
@@ -362,7 +374,9 @@ async def write_switch(session: AsyncSession, *, enabled: bool) -> bool:
             # Switched on after a break, the summary starts again from that day's midnight.
             "owner_digest_sent_on = CASE WHEN :on AND owner_digest_sent_on < "
             "(now() AT TIME ZONE 'Asia/Kolkata')::date - 1 THEN NULL "
-            "ELSE owner_digest_sent_on END, updated_at = now() "
+            "ELSE owner_digest_sent_on END, owner_digest_covered_to = CASE WHEN :on AND "
+            "owner_digest_sent_on < (now() AT TIME ZONE 'Asia/Kolkata')::date - 1 THEN NULL "
+            "ELSE owner_digest_covered_to END, updated_at = now() "
             "WHERE deleted_at IS NULL"
         ),
         {"on": enabled},
@@ -386,8 +400,8 @@ async def write_slot(session: AsyncSession, *, slot: Slot) -> bool:
 
     `owner_digest_sent_on` says a day was summarised whole in the morning, and only to
     `EVENING_CUT` in the evening. Moved to the morning, the last day covered whole is the one
-    before, so the next morning takes up the hours after that evening's summary (and says the
-    day again, whole) rather than leaving them out."""
+    before, so the next morning may claim that evening's day again and say it whole. Where the
+    last summary stopped (`owner_digest_covered_to`) does not change with the slot."""
     changed = (
         await session.execute(
             text(

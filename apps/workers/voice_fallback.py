@@ -534,7 +534,14 @@ async def _switch(incident: Incident) -> None:
         return
     refusals: list[str] = []
     for to_voice in candidates:
-        refused = await _move(tenant_id, agent_id, from_voice=failed, to_voice=to_voice)
+        planned = await _plan(incident, from_voice=failed, to_voice=to_voice, reason=reason)
+        refused = (
+            CHOSEN_MEANWHILE
+            if planned is None
+            else await _move(tenant_id, agent_id, from_voice=failed, to_voice=to_voice)
+        )
+        if planned is not None and refused is not None:
+            await _take_back(tenant_id, planned)
         if refused == CHOSEN_MEANWHILE:
             await _record(
                 incident,
@@ -550,46 +557,8 @@ async def _switch(incident: Incident) -> None:
                 incident, step="act", outcome="failed", detail=f"to {to_voice}: {refused}"
             )
             continue
-        async with tenant_session(tenant_id) as session:
-            await _insert_switch(
-                session,
-                incident,
-                from_voice=failed,
-                to_voice=to_voice,
-                reason=reason,
-                state="switched",
-            )
-            await _client_notice(session, incident, open_=True)
-            await ledger.record(
-                session,
-                playbook=PLAYBOOK,
-                step="act",
-                outcome="ok",
-                incident_id=incident.id,
-                attempt=incident.attempts + 1,
-                tenant_id=tenant_id,
-                agent_id=agent_id,
-                alarm_code=incident.trigger_code,
-                detail=(
-                    f"moved from {failed} ({voices.rung_of(failed)}) to {to_voice} "
-                    f"({voices.rung_of(to_voice)}); {'; '.join(findings)}"
-                ),
-            )
-        alert(
-            "CORE_LOGIC",
-            SWITCHED,
-            detail=f"moved from a {voices.rung_of(failed)} voice to a "
-            f"{voices.rung_of(to_voice)} voice after a failure callers heard",
-            episode=str(agent_id),
-            **_ids(incident),
-        )
-        await _advance(
-            incident,
-            state="mitigated",
-            next_in_s=_probe_s(),
-            outcome="voice_switched",
-            attempted=True,
-        )
+        assert planned is not None
+        await _switched(incident, planned, found="; ".join(findings))
         return
     await _escalate(
         incident,
@@ -597,6 +566,98 @@ async def _switch(incident: Incident) -> None:
         why=f"no backup voice could be put live: {', '.join(refusals)}; the agent is still on "
         "the failing voice",
     )
+
+
+async def _plan(
+    incident: Incident, *, from_voice: str, to_voice: str, reason: str
+) -> Switch | None:
+    """Write the switch down before the voice moves, or None when somebody chose another voice.
+
+    A worker that dies in between leaves the row, and the next step finishes the switch or takes
+    it back (`_unfinished`). Written after the move, the agent would stay on its backup voice
+    with nothing to give it its own back."""
+    assert incident.tenant_id is not None and incident.agent_id is not None
+    async with tenant_session(incident.tenant_id) as session:
+        agent = await voices.agent_voice(session, incident.agent_id)
+        if agent is None or agent.voice_id != from_voice:
+            return None
+        await _insert_switch(
+            session,
+            incident,
+            from_voice=from_voice,
+            to_voice=to_voice,
+            reason=reason,
+            state="switched",
+        )
+        return await switch_for(session, incident.id)
+
+
+async def _switched(incident: Incident, switch: Switch, *, found: str) -> None:
+    """The agent speaks with its backup voice: dated from now, told to the owner, recorded."""
+    assert incident.tenant_id is not None and incident.agent_id is not None
+    async with tenant_session(incident.tenant_id) as session:
+        await _set_switch(session, switch, "switched_at = now()")
+        await _client_notice(session, incident, open_=True)
+        await ledger.record(
+            session,
+            playbook=PLAYBOOK,
+            step="act",
+            outcome="ok",
+            incident_id=incident.id,
+            attempt=incident.attempts + 1,
+            tenant_id=incident.tenant_id,
+            agent_id=incident.agent_id,
+            alarm_code=incident.trigger_code,
+            detail=(
+                f"moved from {switch.from_voice} ({switch.from_rung}) to {switch.to_voice} "
+                f"({switch.to_rung}); {found}"
+            ),
+        )
+    alert(
+        "CORE_LOGIC",
+        SWITCHED,
+        detail=f"moved from a {switch.from_rung} voice to a {switch.to_rung} voice after a "
+        "failure callers heard",
+        episode=str(incident.agent_id),
+        **_ids(incident),
+    )
+    await _advance(
+        incident,
+        state="mitigated",
+        next_in_s=_probe_s(),
+        outcome="voice_switched",
+        attempted=True,
+    )
+
+
+async def _take_back(tenant_id: UUID, switch: Switch) -> None:
+    async with tenant_session(tenant_id) as session:
+        await _set_switch(session, switch, "state = 'undone', settled_at = now()")
+
+
+async def _owner_was_told(incident: Incident) -> bool:
+    async with tenant_session(incident.tenant_id) as session:  # type: ignore[arg-type]
+        told = await session.execute(
+            text("SELECT 1 FROM heal_client_incidents WHERE incident_id = :i AND state = 'open'"),
+            {"i": incident.id},
+        )
+        return told.first() is not None
+
+
+async def _unfinished(incident: Incident, switch: Switch) -> None:
+    """The last step wrote this switch and died before it was over. The agent's voice says how
+    far it came: moved, so the owner is told now; not moved, so it starts again."""
+    assert incident.tenant_id is not None and incident.agent_id is not None
+    now_voice = await _agent_voice_now(incident.tenant_id, incident.agent_id)
+    if now_voice == switch.to_voice and await _owner_was_told(incident):
+        await _advance(incident, state="mitigated", next_in_s=_probe_s(), outcome="voice_switched")
+    elif now_voice == switch.to_voice:
+        await _switched(incident, switch, found="finished after the step before it was cut short")
+    elif now_voice == switch.from_voice:
+        await _take_back(incident.tenant_id, switch)
+        await _switch(incident)
+    else:
+        await _stand_down(incident, switch)
 
 
 async def _shadow(incident: Incident, *, failed: str, candidates: list[str], reason: str) -> None:
@@ -876,8 +937,11 @@ async def _step(incident: Incident, switch: Switch | None) -> None:
     if incident.state == "escalated":
         await _held(incident, switch)
         return
-    if switch is None or switch.state == "shadow":
+    if switch is None or switch.state in ("shadow", "undone"):
         await _switch(incident)
+        return
+    if switch.state == "switched" and incident.state == "open":
+        await _unfinished(incident, switch)
         return
     if switch.state == "switched":
         await _watch(incident, switch)

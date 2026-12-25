@@ -4,19 +4,25 @@ lead sources are (D-735): a copy of the table signs nothing.
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import importlib.util
 import json
 import uuid
+from pathlib import Path
 
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from apps.api.core.envelope import KekRing, build_ring, seal
 from apps.api.core.errors import ProblemError
 from apps.api.core.sealed_text import is_sealed, open_text, pack
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.integrations import routes, service
 from apps.api.integrations.sealed_signing import signing_secret_context
 from apps.api.ops.secret_service import count_tenant_credential_keks, rewrap_tenant_credentials
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 from tests.api_security_test import _make_tenant
 
 
@@ -145,3 +151,55 @@ async def test_a_key_rotation_counts_and_moves_it() -> None:
     assert label == rotating.active.kek_id
     with pytest.raises(ProblemError):
         open_text(stored, context=signing_secret_context(uuid.uuid4(), made.id))
+
+
+def _run_revision(step: str) -> None:
+    """One step of `e5a1f8c3b742`, committed, as the deploy runs it."""
+    stem = "e5a1f8c3b742_seal_client_webhook_signing_secrets"
+    path = Path(__file__).resolve().parent.parent / "alembic" / "versions" / f"{stem}.py"
+    spec = importlib.util.spec_from_file_location(stem, path)
+    assert spec is not None and spec.loader is not None
+    revision = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(revision)
+    settings = get_settings()
+    owner = create_engine(settings.alembic_database_url or settings.database_url)
+    try:
+        with (
+            owner.begin() as connection,
+            Operations.context(MigrationContext.configure(connection)),
+        ):
+            getattr(revision, step)()
+    finally:
+        owner.dispose()
+
+
+@pytest.mark.asyncio
+async def test_the_migration_seals_older_secrets_and_its_downgrade_opens_them() -> None:
+    tenant = (await _make_tenant())[0]
+    made, unopenable, sheet = [await _endpoint(tenant) for _ in range(3)]
+    await _write(tenant, made.id, made.secret)
+    # Sealed for another endpoint: nothing opens it here, and it must not stop the others.
+    await _write(tenant, unopenable.id, pack(seal("lost", context="somewhere else")))
+    lost, _ = await _held(tenant, unopenable.id)
+    connection_id = str(uuid.uuid4())
+    async with tenant_session(tenant) as session:
+        await session.execute(
+            text(
+                "UPDATE outbound_webhooks SET kind = 'google_sheets', secret_ref = :s WHERE id = :i"
+            ),
+            {"s": connection_id, "i": sheet.id},
+        )
+
+    await asyncio.to_thread(_run_revision, "upgrade")
+    stored, _ = await _held(tenant, made.id)
+    assert is_sealed(stored)
+    assert (await _loaded(tenant, made.id))["secret"] == made.secret
+    assert (await _held(tenant, sheet.id))[0] == connection_id
+
+    await asyncio.to_thread(_run_revision, "downgrade")
+    try:
+        assert (await _held(tenant, made.id))[0] == made.secret
+        assert (await _held(tenant, unopenable.id))[0] == lost
+        assert (await _held(tenant, sheet.id))[0] == connection_id
+    finally:
+        await asyncio.to_thread(_run_revision, "upgrade")

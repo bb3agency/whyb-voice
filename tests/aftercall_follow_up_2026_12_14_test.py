@@ -98,6 +98,58 @@ def test_an_evening_summary_says_exactly_what_it_covers() -> None:
     assert proof._summary(day=DAY, slot="morning", window=morning).covers is None
 
 
+@pytest.mark.parametrize(
+    ("slot", "covered_to", "start", "when"),
+    [
+        # The morning summary had the whole day before; only today is left.
+        ("evening", _at(DAY, 0), _at(DAY, 0), "today"),
+        ("evening", _at(date(2026, 12, 13), 0), _at(date(2026, 12, 13), 0), "since 13 Dec"),
+        ("evening", _at(date(2026, 12, 13), 20, 55), _at(date(2026, 12, 13), 20, 55), None),
+        ("morning", _at(DAY, 20, 55), _at(DAY, 0), "yesterday"),
+        # Already covered past its own end: its own day, never a window that runs backwards.
+        ("evening", _at(date(2026, 12, 15), 0), _at(DAY, 0), "today"),
+    ],
+)
+def test_where_the_last_one_stopped_is_known_to_the_minute(
+    slot: daily_summary.Slot, covered_to: datetime, start: datetime, when: str | None
+) -> None:
+    window = daily_summary.window_for(DAY, slot, previous=date(2026, 12, 13), covered_to=covered_to)
+    assert window.start == start < window.end
+    summary = proof._summary(day=DAY, slot=slot, window=window)
+    assert summary.when == (when or "since yesterday evening")
+
+
+async def test_from_mornings_to_evenings_no_call_is_told_twice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _slug, _token = await proof._make_tenant()
+    day = proof._today_ist() - timedelta(days=3)
+    async with tenant_session(tenant_id) as session:
+        agent_id = await proof._agent(session)
+        await session.execute(
+            text(
+                "UPDATE organizations SET owner_digest_enabled = true, billing_email = :e, "
+                "owner_digest_slot = 'morning'"
+            ),
+            {"e": f"{tenant_id.hex[:8]}@example.com"},
+        )
+    await _settled(tenant_id, agent_id, began=_at(day, 22), at=_at(day, 22, 5))
+    await _settled(
+        tenant_id,
+        agent_id,
+        began=_at(day + timedelta(days=1), 10),
+        at=_at(day + timedelta(days=1), 10, 5),
+    )
+    sent = proof._Sent()
+    monkeypatch.setattr(owner_digest, "get_transport", lambda _purpose: sent)
+    assert await owner_digest.send_one(tenant_id, day=day, slot="morning") == "sent"
+    async with tenant_session(tenant_id) as session:
+        assert await daily_summary.write_slot(session, slot="evening")
+    assert await owner_digest.send_one(tenant_id, day=day + timedelta(days=1)) == "sent"
+    assert "1 call answered and 0 missed yesterday." in sent.mails[0]["body"]
+    assert "1 call answered and 0 missed today." in sent.mails[-1]["body"]
+
+
 async def _settled(tenant_id: UUID, agent_id: UUID, *, began: datetime, at: datetime) -> None:
     """A call that began and was metered at these two moments."""
     async with tenant_session(tenant_id) as session:
