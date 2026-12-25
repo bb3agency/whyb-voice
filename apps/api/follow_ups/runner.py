@@ -37,15 +37,16 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST
+from whyb_shared.calling_window import IST, ist_wall_clock, next_window_opening
 
 from apps.api.callbacks import on_call
 from apps.api.callbacks.service import book as book_callback
 from apps.api.compliance.service import NO_CONSENT_RECORD_RULE
 from apps.api.core.logging import get_logger
-from apps.api.crm.outcomes import normalise
+from apps.api.crm.outcomes import normalise, said_no_sql
 from apps.api.db.base import uuid7
 from apps.api.follow_ups import definition as d
+from apps.api.follow_ups.models import MISSED, MISSED_CALL_STARTER
 from apps.api.ingest import lead_policy
 from apps.api.reliability.service import enqueue_outbox_once
 
@@ -115,6 +116,8 @@ class LiveFollowUp:
     trigger: d.AnyTrigger
     steps: list[d.AnyStep]
     settings: d.Settings
+    #: The ready-made key it was made from; read only by `live_follow_ups`.
+    starter: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,7 +170,7 @@ def _live(row: Any) -> LiveFollowUp:
 
 
 _LIVE_SQL: Final = (
-    "SELECT f.id, v.id, v.trigger, v.steps, v.settings FROM follow_ups f "
+    "SELECT f.id, v.id, v.trigger, v.steps, v.settings, f.starter FROM follow_ups f "
     "JOIN follow_up_versions v ON v.id = f.live_version_id WHERE f.status = 'live' "
 )
 
@@ -180,7 +183,7 @@ async def live_follow_ups(session: AsyncSession, kind: str) -> list[LiveFollowUp
             {"kind": kind},
         )
     ).all()
-    return [_live(r) for r in rows]
+    return [replace(_live(r), starter=r[5]) for r in rows]
 
 
 async def new_lead_follow_up(
@@ -888,7 +891,34 @@ async def callback_still_wanted(session: AsyncSession, ref: CallbackRef) -> Call
     ).first()
     if row is None or row[0] != "waiting" or row[1] != ref.step_id or row[2] != "live":
         return "stale"
+    if ref.attempt == 0 and await _spoken_since_missed(session, ref.run_id):
+        await call_answered_elsewhere(session, ref)
+        return "stale"
     return "dial"
+
+
+async def _spoken_since_missed(session: AsyncSession, run_id: UUID) -> bool:
+    """Has somebody talked with this person since the missed call that started the run, when
+    the run has not called them yet? A call missed at night falls due in the morning, and by
+    then they may have rung again and been answered: ringing to say we missed them would be
+    false. What counts as talking is the line's "still owed a call" list (`inbound/today`).
+    A later try has `lead_policy.retry_still_wanted`, which reads from the try before it."""
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT EXISTS (SELECT 1 FROM follow_up_runs r JOIN calls m "
+                "ON r.trigger_ref = 'call:' || m.id::text AND r.last_call_id = m.id "
+                "JOIN calls k ON k.created_at > m.created_at AND k.id <> m.id "
+                "AND (k.lead_id = r.lead_id OR k.from_e164 = r.phone_e164 "
+                "  OR k.to_e164 = r.phone_e164) "
+                "WHERE r.id = :rid AND m.direction = 'inbound' AND m.outcome_tag = :missed "
+                "AND k.status = 'completed' AND NOT k.trial_call AND NOT k.paid_test_call "
+                "AND k.outcome_tag IS DISTINCT FROM :missed "
+                f"AND (k.outcome_tag IS DISTINCT FROM 'hung_up_early' OR {said_no_sql('k')}))"
+            ),
+            {"rid": run_id, "missed": MISSED},
+        )
+    )
 
 
 STALE_CALLBACK_REASON: Final = MOVED_ON_SENTENCE
@@ -1000,6 +1030,10 @@ async def on_call_ended(session: AsyncSession, *, call_id: UUID) -> list[UUID]:
             await cancel_callbacks(session, [run.id], reason=MOVED_ON_SENTENCE, step_id=step.id)
             await advance(session, run, follow.steps, exit_name="answered", call_id=call_id)
             moved.append(run.id)
+            continue
+        if run.waiting_call_id is not None and run.waiting_call_id != call_id:
+            # The next try was already placed when this one's end was read (a late pipeline):
+            # the run waits on that call, whose own end decides.
             continue
         booked = (
             await session.execute(
@@ -1146,6 +1180,8 @@ class StepResult:
     until: datetime | None = None
     reason: str | None = None
     goal: bool = False
+    #: Taken again at `until` as the step's next attempt, rather than a wait that ends then.
+    again: bool = False
 
     @classmethod
     def go(cls, exit_name: str, result: str, *, goal: bool = False) -> StepResult:
@@ -1154,6 +1190,10 @@ class StepResult:
     @classmethod
     def wait_until(cls, until: datetime) -> StepResult:
         return cls("until", until=until, result="waiting")
+
+    @classmethod
+    def try_again_at(cls, until: datetime) -> StepResult:
+        return cls("until", until=until, result="waiting", again=True)
 
     @classmethod
     def wait_for_call(cls) -> StepResult:
@@ -1360,13 +1400,22 @@ async def apply(
 ) -> bool:
     """Record what the step came to and move the run. True when the next step is due now."""
     if outcome.kind == "until":
+        if outcome.again:
+            await record(
+                session,
+                run,
+                step_id=step.id,
+                kind="waiting",
+                result=outcome.result,
+                attempt=run.attempt,
+            )
         await session.execute(
             text(
                 "UPDATE follow_up_runs SET status = 'waiting', wake_at = :until, "
-                "updated_at = now() "
+                "attempt = attempt + :again, updated_at = now() "
                 "WHERE id = :rid AND status = 'running'"
             ),
-            {"rid": run.id, "until": outcome.until},
+            {"rid": run.id, "until": outcome.until, "again": int(outcome.again)},
         )
         return False
     if outcome.kind == "call":
@@ -1427,6 +1476,25 @@ def _system_principal(tenant_id: UUID) -> Any:
     return Principal(realm="client", user_id=None, tenant_id=tenant_id, role="owner")
 
 
+def _whatsapp_retry_at(rule: str | None, now: datetime) -> datetime | None:
+    """When a message the gate refused may go, if waiting is all it needs: the next opening
+    of the platform's hours for one that fell due at night, half an hour on for a halt or a
+    maintenance drain. None for a refusal waiting does not lift (consent, do-not-call,
+    credit, the message itself), which is the step's `not_sent`."""
+    from apps.api.compliance.service import (
+        BIG_RED_SWITCH_RULE,
+        CALLING_HOURS_RULE,
+        MAINTENANCE_DRAIN_RULE,
+    )
+
+    gate_rule = (rule or "").removeprefix("whatsapp_blocked_")
+    if gate_rule == CALLING_HOURS_RULE:
+        return next_window_opening(ist_wall_clock(now)).astimezone(UTC)
+    if gate_rule in (BIG_RED_SWITCH_RULE, MAINTENANCE_DRAIN_RULE):
+        return now + NOT_RUNG_RETRY
+    return None
+
+
 async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
     from apps.api.core.errors import ProblemError
     from apps.api.crm import swipe
@@ -1443,7 +1511,10 @@ async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
                 principal=_system_principal(run.tenant_id),
                 lead_id=run.lead_id,
                 payload=swipe.WhatsAppSendIn(template_id=step.template_id, values=values),
-                idempotency_key=f"follow-up:{run.id}:{step.id}",
+                # A try the gate put off closed its own key as "blocked": nothing was sent, so
+                # the next one is a send of its own.
+                idempotency_key=f"follow-up:{run.id}:{step.id}"
+                + (f":{run.attempt}" if run.attempt else ""),
                 audit_extra={"follow_up_id": str(run.follow_up_id), "run_id": str(run.id)},
                 actor=f"follow-up:{run.follow_up_id}",
             )
@@ -1451,6 +1522,10 @@ async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
             return StepResult.go("not_sent", f"not_sent:{refused.code}")
     if out.status == "sent":
         return StepResult.go("sent", "sent")
+    if out.status == "blocked":
+        later = _whatsapp_retry_at(out.rule, datetime.now(UTC))
+        if later is not None:
+            return StepResult.try_again_at(later)
     return StepResult.go("not_sent", f"not_sent:{out.rule or out.status}")
 
 
@@ -1580,8 +1655,11 @@ async def start_for_call(session: AsyncSession, *, tenant_id: UUID, call_id: UUI
                 "campaign_id, inbound_line_id "
                 # A call nobody was rung for is not a call that ended.
                 "FROM calls c WHERE id = :cid AND c.not_placed_reason IS NULL "
+                # A run this call STARTED does not stand in the way: a call read late is asked
+                # again once its outcome is known, and may start another Follow-up then.
                 "AND NOT EXISTS (SELECT 1 FROM follow_up_runs r "
-                "WHERE r.last_call_id = c.id OR r.waiting_call_id = c.id) AND NOT EXISTS ("
+                "WHERE (r.last_call_id = c.id OR r.waiting_call_id = c.id) "
+                "AND r.trigger_ref <> 'call:' || c.id::text) AND NOT EXISTS ("
                 "SELECT 1 FROM scheduled_callbacks s WHERE s.last_call_id = c.id AND "
                 "left(s.source_execution_id, 10) = 'follow-up:')"
             ),
@@ -1601,7 +1679,17 @@ async def start_for_call(session: AsyncSession, *, tenant_id: UUID, call_id: UUI
         return []
     keys = {k for k in (normalise(call[5]), call[6]) if k}
     started: list[UUID] = []
-    for follow_up in await live_follow_ups(session, "call_ended"):
+    live = await live_follow_ups(session, "call_ended")
+    # Two "Call back missed calls", the account's and one line's own switch, would each ring
+    # the same person back: the line's goes first and the other stands aside.
+    live.sort(key=lambda f: getattr(f.trigger, "inbound_line_ids", None) is None)
+    before = await _started_by_call(session, [f.id for f in live], call_id=call_id)
+    called_back = any(f.starter == MISSED_CALL_STARTER for f in live if f.id in before)
+    for follow_up in live:
+        if follow_up.id in before:
+            continue
+        if called_back and follow_up.starter == MISSED_CALL_STARTER:
+            continue
         trigger = follow_up.trigger
         assert isinstance(trigger, d.CallEndedTrigger)
         if trigger.calls not in ("both", direction):
@@ -1631,7 +1719,32 @@ async def start_for_call(session: AsyncSession, *, tenant_id: UUID, call_id: UUI
         )
         if result.run is not None:
             started.append(result.run.id)
+            called_back = called_back or follow_up.starter == MISSED_CALL_STARTER
     return started
+
+
+async def _started_by_call(
+    session: AsyncSession, follow_up_ids: list[UUID], *, call_id: UUID
+) -> set[UUID]:
+    """The Follow-ups this call already started a run of. Asked rather than left to the
+    unique index, which keys on the lead: a call read late may have gained one since."""
+    if not follow_up_ids:
+        return set()
+    rows = (
+        (
+            await session.execute(
+                text(
+                    "SELECT DISTINCT r.follow_up_id FROM follow_up_runs r JOIN calls c "
+                    "ON c.id = :cid WHERE r.follow_up_id = ANY(:ids) "
+                    "AND r.started_at >= c.created_at AND r.trigger_ref = 'call:' || c.id::text"
+                ),
+                {"ids": follow_up_ids, "cid": call_id},
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {UUID(str(r)) for r in rows}
 
 
 #: How many leads one Follow-up starts from a date in one tick; the rest start next tick.

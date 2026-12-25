@@ -330,6 +330,14 @@ schemas.py` and the OpenAPI snapshot are the exact shapes.
 * **A new lead's first call reached through a worker** (a step before it, or its turn under
   the cap) takes the account's after-hours choice exactly as the inline call does: waits,
   next opening, or held for the client to release (the release books the run's call).
+* **A WhatsApp due at night**, or during a halt or a maintenance drain, waits at its step: the
+  run is due again at 9 AM IST, or half an hour later. Any other refusal is `not_sent`.
+* **A missed caller we have talked with since** is not rung back: the first call step of a run
+  a missed call started takes `answered`. What counts as talking is the line's owed list
+  (`inbound/today`).
+* **One ring per missed call.** Where the account's "Call back missed calls" and a line's own
+  switch are both live, the line's starts and the other stands aside.
+* **A step the run cannot reach** inside `max_days` is the problem `never_reached`.
 * **A try unanswered while paused** keeps the step's remaining tries: the run is due again
   at that try and books it once the Follow-up is live.
 * **Pause** calls off the run's booked call-backs; **resume** books them again at once.

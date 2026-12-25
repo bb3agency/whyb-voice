@@ -29,13 +29,10 @@ from apps.api.agents.call_outcomes import outcomes_in_use
 from apps.api.campaigns.notes import account_fields
 from apps.api.db.session import session_tenant
 from apps.api.follow_ups import definition as d
-from apps.api.follow_ups.models import MAX_NAME_CHARS
+from apps.api.follow_ups.models import MAX_NAME_CHARS, MISSED, MISSED_CALL_STARTER
 from apps.api.whatsapp import template_users, templates
 
 NIL: Final = UUID(int=0)
-#: The platform outcome of a call that never connected (`crm/outcomes`, rule 1).
-MISSED: Final = "missed"
-MISSED_CALL_STARTER: Final = "missed_call_callback"
 Need = Literal["outbound_agent", "whatsapp_template"]
 
 
@@ -522,6 +519,11 @@ async def set_line_call_back(
         ):
             await service.turn_off(session, own)
         return await line_call_back(session, line_id)
+    current = await line_call_back(session, line_id)
+    if current.state in ("on", "covered"):
+        # Another live Follow-up already rings this line's missed callers: a second would
+        # ring each of them twice.
+        return current
     regulated = await account_regulated_blocker(session, tenant_id=tenant_id)
     if regulated is not None:
         raise ProblemError.business_rule(*regulated, remediation=REGULATED_NUMBER_REMEDIATION)
