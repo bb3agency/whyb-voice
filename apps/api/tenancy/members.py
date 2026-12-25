@@ -198,6 +198,41 @@ def _assert_an_owner_remains(owner_ids: set[UUID], losing_owner: UUID) -> None:
     )
 
 
+def _access_changed() -> ProblemError:
+    return ProblemError.forbidden(
+        "Your access to this account changed while this was being done, so nothing was changed."
+    )
+
+
+def _assert_actor_still_owns(owner_ids: set[UUID], actor_user_id: UUID | None) -> None:
+    """The acting member is still an owner, read from the rows `lock_owner_ids` holds.
+
+    The request's own permission check ran in an earlier transaction, so a person removed or
+    demoted between the two could still change the team once. An operator has no membership
+    and passes None."""
+    if actor_user_id is not None and actor_user_id not in owner_ids:
+        raise _access_changed()
+
+
+async def _hold_inviter(session: AsyncSession, actor_user_id: UUID | None) -> None:
+    """Keep the inviter's membership as it is until this commits.
+
+    Taking somebody's access away withdraws the invitations they sent
+    (`_withdraw_invitations_from`), and that statement cannot see one that is not committed
+    yet. `FOR SHARE` makes the two take turns: either the removal waits and then sees the
+    invitation, or this waits and finds the access gone."""
+    if actor_user_id is None:
+        return
+    role = (
+        await session.execute(
+            text("SELECT role FROM memberships WHERE user_id = :u FOR SHARE"),
+            {"u": actor_user_id},
+        )
+    ).scalar_one_or_none()
+    if "org:manage" not in ROLE_PERMISSIONS.get(str(role), frozenset()):
+        raise _access_changed()
+
+
 async def account_is_open(session: AsyncSession, tenant_id: UUID) -> bool:
     """Whether the account still runs: not closed (`churned`, its data waiting out the grace
     period) and not erased. Nobody can sign in to one that is not, so work queued before it
@@ -308,10 +343,10 @@ async def assign_member_role(
     AUTHORIZATION-FREE BY DESIGN, and that is a contract rather than an omission: the
     caller has already proved it may do this (`org:manage` plus `assert_role_is_grantable`
     in the client realm, `admin:tenants` in the operator realm). What is enforced HERE is
-    the three things that are true whoever is asking — nobody acts on themselves, an
-    account never loses its last owner, and the write is a compare-and-swap — because an
-    invariant that depended on which door the caller came through would be an invariant
-    with a door that skips it.
+    the things that are true whoever is asking — nobody acts on themselves, a member who
+    acts still owns the account, an account never loses its last owner, and the write is a
+    compare-and-swap — because an invariant that depended on which door the caller came
+    through would be an invariant with a door that skips it.
 
     `expected_role` is a CAS on what the caller was LOOKING at when they clicked
     (BACKEND-PATTERNS §5: write the guard into the WHERE clause and treat
@@ -336,6 +371,7 @@ async def assign_member_role(
         return current
     if current == "owner":
         _assert_an_owner_remains(owner_ids, target_user_id)
+    _assert_actor_still_owns(owner_ids, actor_user_id)
 
     changed = await session.execute(
         text(
@@ -399,6 +435,7 @@ async def remove_member(
     role = await _member_role(session, target_user_id)
     if role == "owner":
         _assert_an_owner_remains(owner_ids, target_user_id)
+    _assert_actor_still_owns(owner_ids, actor_user_id)
 
     # Counted BEFORE the delete, and counted through `leads` directly: the number is
     # what the screen has to say out loud, so that removing someone can never quietly
@@ -461,6 +498,7 @@ async def create_team_invitation(
     no membership role to compare against.
     """
     assert_role_is_grantable(actor_role, role)
+    await _hold_inviter(session, actor_user_id)
 
     from apps.api.admin import service as admin_service
 
