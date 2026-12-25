@@ -45,6 +45,7 @@ from apps.api.compliance.service import NO_CONSENT_RECORD_RULE
 from apps.api.core.logging import get_logger
 from apps.api.crm.outcomes import normalise, said_no_sql
 from apps.api.db.base import uuid7
+from apps.api.db.result import rowcount_of
 from apps.api.follow_ups import definition as d
 from apps.api.follow_ups.models import MISSED, MISSED_CALL_STARTER
 from apps.api.ingest import lead_policy
@@ -1777,48 +1778,86 @@ def _date_start_filter(follow_up: LiveFollowUp, now: datetime) -> tuple[list[str
 
 async def start_for_dates(session: AsyncSession, *, tenant_id: UUID, now: datetime) -> int:
     """`lead_date` Follow-ups whose date falls due today (IST) at or after their time:
-    each lead starts once per date (`trigger_ref` = `<field>:<date>`)."""
+    each lead starts once per date (`trigger_ref` = `<field>:<date>`).
+
+    One that comes AFTER its date (three days after a visit) is also started a day late, for
+    workers that were down from its time until past midnight. One before or on the date is not:
+    "your visit is tomorrow", said a day late, is wrong."""
     today = _ist_date(now)
     count = 0
     for follow_up in await live_follow_ups(session, "lead_date"):
         trigger = follow_up.trigger
         assert isinstance(trigger, d.LeadDateTrigger)
-        if now < at_ist(today, trigger.at):
-            continue
-        target = today - timedelta(days=trigger.offset_days)
-        ref = f"{trigger.field}:{target.isoformat()}"
-        clauses, params = _date_start_filter(follow_up, now)
-        rows = (
-            await session.execute(
-                text(
-                    "SELECT l.id, l.phone_e164 FROM leads l WHERE l.deleted_at IS NULL "
-                    "AND left(l.data->>:field, 10) = :day AND NOT EXISTS (SELECT 1 FROM "
-                    "follow_up_runs r WHERE r.follow_up_id = :fid AND r.lead_id = l.id AND "
-                    "(r.trigger_ref = :ref OR r.status IN ('running', 'waiting'))) "
-                    + "".join(clauses)
-                    + "ORDER BY l.id LIMIT :n"
-                ),
-                {
-                    **params,
-                    "field": trigger.field,
-                    "day": target.isoformat(),
-                    "fid": follow_up.id,
-                    "ref": ref,
-                    "n": DATE_STARTS_PER_TICK,
-                },
+        if now >= at_ist(today, trigger.at):
+            count += await _start_for_date(
+                session, tenant_id=tenant_id, follow_up=follow_up, due_day=today, now=now
             )
-        ).all()
-        for lead_id, phone in rows:
-            result = await start_run(
+        if trigger.offset_days > 0:
+            count += await _start_for_date(
                 session,
                 tenant_id=tenant_id,
                 follow_up=follow_up,
-                lead_id=UUID(str(lead_id)),
-                phone_e164=str(phone),
-                trigger_ref=ref,
+                due_day=today - timedelta(days=1),
                 now=now,
+                missed=True,
             )
-            count += result.run is not None
+    return count
+
+
+async def _start_for_date(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    follow_up: LiveFollowUp,
+    due_day: date,
+    now: datetime,
+    missed: bool = False,
+) -> int:
+    """`missed` starts only what should have started then: the Follow-up was live as it is now,
+    and the lead was as it is now, when the time came."""
+    trigger = follow_up.trigger
+    assert isinstance(trigger, d.LeadDateTrigger)
+    target = due_day - timedelta(days=trigger.offset_days)
+    ref = f"{trigger.field}:{target.isoformat()}"
+    clauses, params = _date_start_filter(follow_up, now)
+    if missed:
+        clauses.append(
+            "AND l.updated_at < :due AND EXISTS (SELECT 1 FROM follow_ups f "
+            "WHERE f.id = :fid AND f.updated_at < :due) "
+        )
+        params["due"] = at_ist(due_day, trigger.at)
+    rows = (
+        await session.execute(
+            text(
+                "SELECT l.id, l.phone_e164 FROM leads l WHERE l.deleted_at IS NULL "
+                "AND left(l.data->>:field, 10) = :day AND NOT EXISTS (SELECT 1 FROM "
+                "follow_up_runs r WHERE r.follow_up_id = :fid AND r.lead_id = l.id AND "
+                "(r.trigger_ref = :ref OR r.status IN ('running', 'waiting'))) "
+                + "".join(clauses)
+                + "ORDER BY l.id LIMIT :n"
+            ),
+            {
+                **params,
+                "field": trigger.field,
+                "day": target.isoformat(),
+                "fid": follow_up.id,
+                "ref": ref,
+                "n": DATE_STARTS_PER_TICK,
+            },
+        )
+    ).all()
+    count = 0
+    for lead_id, phone in rows:
+        result = await start_run(
+            session,
+            tenant_id=tenant_id,
+            follow_up=follow_up,
+            lead_id=UUID(str(lead_id)),
+            phone_e164=str(phone),
+            trigger_ref=ref,
+            now=now,
+        )
+        count += result.run is not None
     return count
 
 
@@ -1849,6 +1888,23 @@ async def due_runs(session: AsyncSession, *, limit: int) -> list[Due]:
         )
     ).all()
     return [Due(UUID(str(r[0])), f"{r[1]}:{r[2]}:{r[3]}") for r in rows]
+
+
+async def wake_for_changed_dates(session: AsyncSession) -> int:
+    """Runs asleep until a lead's date, whose lead changed since they went to sleep, are due
+    now: `_wait` reads the date again and sleeps on, or goes on when the date moved nearer."""
+    woken = await session.execute(
+        text(
+            "UPDATE follow_up_runs r SET wake_at = now(), updated_at = now() "
+            "FROM leads l, follow_up_versions v, follow_ups f "
+            "WHERE l.id = r.lead_id AND v.id = r.version_id AND f.id = r.follow_up_id "
+            "AND f.status = 'live' AND r.status = 'waiting' AND r.wake_at > now() "
+            "AND l.updated_at > r.updated_at AND EXISTS (SELECT 1 FROM "
+            "jsonb_array_elements(v.steps) s WHERE s->>'id' = r.step_id "
+            "AND s->>'until_field' IS NOT NULL)"
+        )
+    )
+    return rowcount_of(woken)
 
 
 async def end_overdue(session: AsyncSession) -> int:
