@@ -818,6 +818,32 @@ async def test_a_clip_whose_audio_could_not_be_deleted_keeps_its_key(
     assert status == "failed" and kept == key
 
 
+async def test_words_that_were_heard_are_kept_when_the_audio_cannot_be_deleted(
+    monkeypatch: pytest.MonkeyPatch, s3: FakeS3
+) -> None:
+    tenant_id = await _tenant()
+    recording_id, key = await _posted_clip(tenant_id)
+
+    async def heard(_data: bytes, _ctype: str, *, language: str | None = None) -> str:
+        s3.fail = True
+        return "We sell flats"
+
+    monkeypatch.setattr(worker, "transcribe", heard)
+    monkeypatch.setattr(worker, "meter_clip", _no_meter)
+    result = await worker.hear_first_run_recording(
+        {}, {"tenant_id": str(tenant_id), "recording_id": recording_id}
+    )
+    assert result == "heard"
+    async with tenant_session(tenant_id) as session:
+        row = (
+            await session.execute(
+                text("SELECT status, words, object_key FROM first_run_recordings WHERE id = :id"),
+                {"id": recording_id},
+            )
+        ).one()
+    assert tuple(row) == ("heard", "We sell flats", key)
+
+
 async def test_the_account_erasure_deletes_brief_clips_with_no_knowledge_uploads(
     s3: FakeS3,
 ) -> None:
