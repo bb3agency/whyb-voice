@@ -11,10 +11,12 @@ the generated client. Three copies of "what a field is" would be three ways to d
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime, time
+from decimal import Decimal
 from difflib import SequenceMatcher
 from typing import Any, Final, Literal, cast
 
@@ -25,6 +27,12 @@ from whyb_shared.business_outcomes import BusinessOutcome
 from whyb_shared.calling_window import DEFAULT_PARTS_OF_DAY, ist_wall_clock, today_in_india
 from whyb_shared.indian_mobile import INDIA_E164_PREFIX, is_indian_mobile, is_indian_mobile_e164
 from whyb_shared.languages import Language, code_mix, find_language
+from whyb_shared.number_reading import (
+    ReadNumber,
+    read_number,
+    scale_named_in,
+    upper_of_range,
+)
 from whyb_shared.said_choice import catch_all, consonants, matching_choice
 
 FieldType = Literal["text", "number", "bool", "enum", "date"]
@@ -351,7 +359,7 @@ def clean_moment_candidates(
             continue
         kind = item.get("kind")
         line = item.get("line")
-        if kind not in MODEL_MOMENT_KINDS or kind in withheld:
+        if not isinstance(kind, str) or kind not in MODEL_MOMENT_KINDS or kind in withheld:
             continue
         if isinstance(line, bool) or not isinstance(line, int | float) or int(line) < 1:
             continue
@@ -582,6 +590,47 @@ def captured_phone(value: str) -> str:
     return mobiles.pop() if len(mobiles) == 1 else whole
 
 
+#: The unit a detail's own instruction asks for: "Cover amount in LAKHS of rupees".
+_ASKED_IN_RE: Final = re.compile(r"\bin\s+(?P<unit>[A-Za-z]+)\b(?!\s*(?:or\b|/))", re.IGNORECASE)
+#: How an instruction says that a range is its upper end (D-881).
+_UPPER_FIGURE: Final = "upper figure"
+
+
+def _unit_of(field: ExtractionField) -> Decimal | None:
+    """The thousand, lakh or crore a detail is counted in, by its key, its label, then its
+    instruction; None for one counted in ones."""
+    named = scale_named_in(f"{field.key.replace('_', ' ')} {field.label}")
+    if named is not None:
+        return named
+    asked = _ASKED_IN_RE.search(field.reason)
+    return scale_named_in(asked["unit"]) if asked else None
+
+
+def _stated_number(field: ExtractionField, raw: Any) -> int | float | None:
+    """The number an answer states, in the unit its field is counted in; None when it states
+    none, or none that is sure (`number_reading`). An answer with a scale of its own ("45 lakhs",
+    "1.2 crore") is turned into the field's unit: 45 and 120 for
+    "Budget (lakhs)"."""
+    if isinstance(raw, int | float):
+        if not math.isfinite(raw):
+            return None
+        read = ReadNumber(Decimal(str(raw)), scaled=False)
+    else:
+        found = read_number(str(raw))
+        if found is None and _UPPER_FIGURE in field.reason.lower():
+            found = upper_of_range(str(raw))
+        if found is None:
+            return None
+        read = found
+    value, unit = read.value, _unit_of(field)
+    # "₹45,00,000" says its own unit; "₹45" beside "Budget (lakhs)" does not.
+    if unit is not None and (read.scaled or (read.rupees and value >= unit)):
+        value /= unit
+    elif isinstance(raw, int | float):
+        return raw
+    return int(value) if value == value.to_integral_value() else float(value)
+
+
 def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
     """Coerce one model-produced value to the field's type. Returns (value, error).
 
@@ -625,7 +674,8 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
         if field.type == "number" and is_phone_field(field) and not isinstance(raw, bool):
             # A phone number is not a quantity, whatever type the field was given: read as
             # a number it lost its +91 and any leading 0 and was flagged as not a mobile.
-            spoken = str(raw).strip()
+            whole = isinstance(raw, float) and raw.is_integer()
+            spoken = str(int(raw) if whole else raw).strip()
             if _PHONE_SHAPED_RE.search(spoken):
                 return captured_phone(spoken), None
         if field.type == "text":
@@ -650,11 +700,10 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
         if field.type == "number":
             if isinstance(raw, bool):
                 return None, "expected a number, got a boolean"
-            cleaned = str(raw).replace(",", "").strip()
-            digits = "".join(c for c in cleaned if c.isdigit() or c in ".-")
-            if not digits or digits in ("-", "."):
+            number = _stated_number(field, raw)
+            if number is None:
                 return None, f"could not read a number from {field.label}"
-            return float(digits) if "." in digits else int(digits), None
+            return number, None
         if field.type == "bool":
             if isinstance(raw, bool):
                 return raw, None
