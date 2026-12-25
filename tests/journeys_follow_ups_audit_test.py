@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
@@ -215,6 +216,40 @@ async def test_a_refusal_waiting_does_not_lift_leaves_the_step(
     await runner.drive(tenant_id, run_id)
     assert (await _run(tenant_id, follow_up_id))["status"] == "done"
     assert len(keys) == 1
+
+
+async def test_an_action_that_sends_a_message_at_night_waits_for_the_morning_too(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from apps.api.actions import jobs
+    from apps.api.actions.execution import ExecutionResult
+
+    refusal = ExecutionResult(
+        ok=False, payload={"error": "whatsapp_blocked_calling_hours"}, status="blocked"
+    )
+    answers = [refusal, ExecutionResult(ok=True, payload={}, status="delivered")]
+
+    async def _execute(_session: Any, **_kw: Any) -> ExecutionResult:
+        return answers.pop(0)
+
+    async def _tool(_session: Any, **_kw: Any) -> Any:
+        return SimpleNamespace(id=uuid.uuid4(), enabled=True)
+
+    monkeypatch.setattr("apps.api.actions.execution.execute_action", _execute)
+    monkeypatch.setattr(jobs, "tool_for", _tool)
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _published_raw(
+        tenant_id, [{"id": "s1", "kind": "action", "action_id": str(uuid.uuid4())}]
+    )
+    lead_id, _p = await _lead(tenant_id, agent_id)
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+    run = await _run(tenant_id, follow_up_id)
+    assert (run["status"], run["step_id"]) == ("waiting", "s1")
+    await _due_now(tenant_id, run_id)
+    await runner.drive(tenant_id, run_id)
+    assert (await _run(tenant_id, follow_up_id))["status"] == "done"
+    assert (await _events(tenant_id, run_id))[-1][2] == "done"
 
 
 async def test_an_older_calls_end_does_not_move_a_run_waiting_on_a_newer_one() -> None:

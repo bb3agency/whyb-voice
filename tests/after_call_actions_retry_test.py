@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -82,6 +83,66 @@ async def test_a_transient_failure_retries_and_the_rerun_skips_what_went_out(
     assert await client_actions.run_after_call_actions({"job_try": 2}, payload) == "delivered"
     assert wired["sent"] == ["whatsapp", "crm", "crm"], "the message is not sent twice"
     assert wired["alarms"] == []
+
+
+@pytest.mark.parametrize("rule", ["calling_hours", "big_red_switch", "platform_maintenance"])
+async def test_a_message_refused_at_night_or_in_a_halt_goes_when_it_may(
+    wired: dict[str, Any], monkeypatch: pytest.MonkeyPatch, rule: str
+) -> None:
+    """A caller at ten at night who agreed to a WhatsApp never got it: the refusal was taken as
+    the action done."""
+    wired["crm_fails"] = 0
+    blocked = {"rule": rule}
+    queued: list[tuple[dict[str, Any], str, datetime]] = []
+    execute = client_actions.execute_action
+
+    async def _execute(session: Any, *, tool: Any, **kw: Any) -> ExecutionResult:
+        if tool.kind == "whatsapp" and blocked["rule"]:
+            code = f"whatsapp_blocked_{blocked['rule']}"
+            return ExecutionResult(ok=False, payload={"error": code}, status="blocked")
+        return await execute(session, tool=tool, **kw)
+
+    async def _enqueue(
+        _job: str, payload: dict[str, Any], *, job_id: str, _defer_until: datetime
+    ) -> str:
+        queued.append((payload, job_id, _defer_until))
+        return job_id
+
+    monkeypatch.setattr(client_actions, "execute_action", _execute)
+    monkeypatch.setattr(client_actions, "enqueue", _enqueue)
+    asked = datetime.now(UTC)
+    await client_actions.run_after_call_actions({"job_try": 1}, _payload())
+    [(payload, _job_id, due)] = queued
+    assert asked < due <= asked + timedelta(hours=24)
+
+    blocked["rule"] = ""
+    assert await client_actions.run_after_call_actions({"job_try": 1}, payload) == "delivered"
+    assert wired["sent"] == ["crm", "whatsapp"], "what was done is not done twice"
+    assert (len(queued), wired["alarms"]) == (1, [])
+
+    # A day after the call it is no longer worth sending, however often it was refused.
+    blocked["rule"] = rule
+    old = {**_payload(), "since": (asked - timedelta(hours=25)).isoformat()}
+    assert "blocked" in await client_actions.run_after_call_actions({"job_try": 1}, old)
+    assert len(queued) == 1
+
+
+async def test_a_message_the_person_must_not_get_is_not_asked_again(
+    wired: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def _refuse(_s: Any, **_kw: Any) -> ExecutionResult:
+        return ExecutionResult(
+            ok=False, payload={"error": "whatsapp_blocked_dnc"}, status="blocked"
+        )
+
+    async def _never(*_a: Any, **_kw: Any) -> str:
+        raise AssertionError("queued again")
+
+    monkeypatch.setattr(client_actions, "execute_action", _refuse)
+    monkeypatch.setattr(client_actions, "enqueue", _never)
+    assert await client_actions.run_after_call_actions({"job_try": 1}, _payload()) == (
+        "blocked,blocked"
+    )
 
 
 async def test_the_last_attempt_alarms_instead_of_retrying(wired: dict[str, Any]) -> None:

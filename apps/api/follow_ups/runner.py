@@ -37,7 +37,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from whyb_shared.calling_window import IST, ist_wall_clock, next_window_opening
+from whyb_shared.calling_window import IST
 
 from apps.api.callbacks import on_call
 from apps.api.callbacks.service import book as book_callback
@@ -1480,26 +1480,8 @@ def _system_principal(tenant_id: UUID) -> Any:
     return Principal(realm="client", user_id=None, tenant_id=tenant_id, role="owner")
 
 
-def _whatsapp_retry_at(rule: str | None, now: datetime) -> datetime | None:
-    """When a message the gate refused may go, if waiting is all it needs: the next opening
-    of the platform's hours for one that fell due at night, half an hour on for a halt or a
-    maintenance drain. None for a refusal waiting does not lift (consent, do-not-call,
-    credit, the message itself), which is the step's `not_sent`."""
-    from apps.api.compliance.service import (
-        BIG_RED_SWITCH_RULE,
-        CALLING_HOURS_RULE,
-        MAINTENANCE_DRAIN_RULE,
-    )
-
-    gate_rule = (rule or "").removeprefix("whatsapp_blocked_")
-    if gate_rule == CALLING_HOURS_RULE:
-        return next_window_opening(ist_wall_clock(now)).astimezone(UTC)
-    if gate_rule in (BIG_RED_SWITCH_RULE, MAINTENANCE_DRAIN_RULE):
-        return now + NOT_RUNG_RETRY
-    return None
-
-
 async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
+    from apps.api.actions import whatsapp
     from apps.api.core.errors import ProblemError
     from apps.api.crm import swipe
     from apps.api.crm.lead_message import send_lead_whatsapp
@@ -1527,14 +1509,14 @@ async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
     if out.status == "sent":
         return StepResult.go("sent", "sent")
     if out.status == "blocked":
-        later = _whatsapp_retry_at(out.rule, datetime.now(UTC))
+        later = whatsapp.goes_later_at(out.rule, datetime.now(UTC))
         if later is not None:
             return StepResult.try_again_at(later)
     return StepResult.go("not_sent", f"not_sent:{out.rule or out.status}")
 
 
 async def _run_action(run: Run, step: d.ActionStep) -> StepResult:
-    from apps.api.actions import jobs
+    from apps.api.actions import jobs, whatsapp
     from apps.api.actions.execution import CallFacts, execute_action
     from apps.api.campaigns.job_ref import job_of_call
     from apps.api.db.session import tenant_session
@@ -1584,6 +1566,11 @@ async def _run_action(run: Run, step: d.ActionStep) -> StepResult:
         result = await execute_action(
             session, tool=tool, received=received, source="after_call", call=call
         )
+    if result.status == "blocked":
+        # Refused before anything was sent, as `_send_whatsapp`'s own message is.
+        later = whatsapp.goes_later_at(result.payload.get("error"), datetime.now(UTC))
+        if later is not None:
+            return StepResult.try_again_at(later)
     return (
         StepResult.go("done", "done")
         if result.ok
