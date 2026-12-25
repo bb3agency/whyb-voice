@@ -10,7 +10,12 @@ import json
 import uuid
 
 import pytest
-from apps.api.core.middleware import _JSON_NUL_ESCAPE, NulCharacterMiddleware, _is_json_body
+from apps.api.core.middleware import (
+    _JSON_NUL_ESCAPE,
+    NulCharacterMiddleware,
+    _is_json_body,
+    _unstorable,
+)
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from starlette.types import Message, Receive, Scope, Send
@@ -81,6 +86,63 @@ async def test_an_ordinary_body_still_reaches_the_route() -> None:
         )
     assert response.status_code in (200, 201), response.text
     assert response.json()["name"] == "back\\u0000slash"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body", "code"),
+    [
+        ("PATCH", "/v1/business-profile", b'{"languages": ["a\\ud83d"]}', "nul_character"),
+        ("POST", "/v1/leads/views", b'{"name": "v", "columns": ["\\ude00"]}', "nul_character"),
+        (
+            "POST",
+            "/v1/compliance/call-consent",
+            b'{"phone": "+919812345678", "status": "granted", "source": "web_form", '
+            b'"evidence": {"form": NaN}}',
+            "number_not_storable",
+        ),
+    ],
+)
+async def test_half_an_emoji_or_a_number_that_is_none_is_refused_before_the_route(
+    method: str, path: str, body: bytes, code: str
+) -> None:
+    _, slug, token = await _make_tenant("owner")
+    async with _client() as http:
+        response = await http.request(
+            method,
+            path,
+            content=body,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "X-Org-Slug": slug,
+                "Content-Type": "application/json",
+                "Idempotency-Key": uuid.uuid4().hex,
+            },
+        )
+    assert response.status_code == 422, response.text
+    assert response.json()["type"].endswith(f"/{code}"), response.text
+
+
+@pytest.mark.parametrize(
+    ("raw", "refused"),
+    [
+        (rb'{"a": "\ud83d"}', "nul_character"),
+        (rb'{"\ud83d": 1}', "nul_character"),
+        (b'{"a": "\xed\xa0\xbd"}', "nul_character"),
+        ('{"a": "x\\u0000"}'.encode("utf-16"), "nul_character"),
+        (b'{"a": 1e999}', "number_not_storable"),
+        (b'{"a": [-Infinity]}', "number_not_storable"),
+        (rb'{"a": "\ud83d\ude00"}', None),
+        (rb'{"a": "\\ud83d"}', None),
+        (rb'{"a": "NaN and Infinity, 1e999"}', None),
+        ('{"a": "\ud574 \U0001f600 \u0c28\u0c2e\u0c38\u0c4d\u0c24\u0c47"}'.encode(), None),
+        (b'{"a": NaN', None),
+    ],
+)
+def test_what_postgres_cannot_hold_is_told_from_what_it_can(
+    raw: bytes, refused: str | None
+) -> None:
+    problem = _unstorable(raw)
+    assert (problem.code if problem else None) == refused
 
 
 @pytest.mark.parametrize(
