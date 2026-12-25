@@ -21,9 +21,10 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name
-from apps.api.healer import incidents, protection
+from apps.api.healer import incidents, ledger, protection
 from apps.api.healer.incidents import Incident
 from apps.workers import healer
 from sqlalchemy import text
@@ -294,3 +295,78 @@ async def test_an_incident_opened_before_engines_were_named_still_resolves(
             await session.execute(
                 text("DELETE FROM engine_switch_runs WHERE id = :id"), {"id": run_id}
             )
+
+
+async def _held_outage() -> Incident:
+    async with untenanted_session() as session:
+        incident_id, _ = await incidents.open_incident(
+            session,
+            key=incidents.outage_key("bolna"),
+            playbook=incidents.OUTAGE_PLAYBOOK,
+            trigger_code="engine_platform_outage",
+            scope="platform",
+        )
+        opened = await incidents.read_incident(session, incident_id)
+    assert opened is not None
+    await healer._engine_outage(opened)
+    async with untenanted_session() as session:
+        held = await incidents.read_incident(session, incident_id)
+    assert held is not None and held.last_outcome == "held"
+    return held
+
+
+async def _person_gave_back(incident: Incident, tenant_id: UUID, agent_id: UUID) -> None:
+    """What the owner's "Turn your line back on now" leaves behind (`healer/routes.py`)."""
+    async with tenant_session(tenant_id) as session:
+        await protection.restore_agent(
+            session, tenant_id=tenant_id, incident_id=incident.id, agent_id=agent_id
+        )
+        await ledger.record(
+            session,
+            playbook="line_protection",
+            step="restore",
+            outcome="ok",
+            incident_id=incident.id,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            actor_type="user",
+        )
+
+
+async def test_a_line_its_owner_turned_back_on_is_not_held_again_by_the_same_outage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first, first_agent = await _answering("eo-o1", f"bolna:{uuid.uuid4().hex}")
+    second, second_agent = await _answering("eo-o2", f"bolna:{uuid.uuid4().hex}")
+    holds = _Holds(monkeypatch, [first, second])
+    _failures(monkeypatch, {"bolna": 1})
+    held = await _held_outage()
+    assert sorted(a for a, _ in holds.held) == sorted([first_agent, second_agent])
+
+    await _person_gave_back(held, first, first_agent)
+    holds.held.clear()
+    await healer._engine_outage(held)
+    assert holds.held == [(second_agent, "bolna")], "only the line nobody turned back on"
+
+
+async def test_lines_an_operator_gave_back_stay_back_when_others_could_not_be(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first, _ = await _answering("eo-p1", f"bolna:{uuid.uuid4().hex}")
+    second, second_agent = await _answering("eo-p2", f"bolna:{uuid.uuid4().hex}")
+    holds = _Holds(monkeypatch, [first, second])
+    _failures(monkeypatch, {"bolna": 1})
+    held = await _held_outage()
+    lift = protection.restore_agent
+
+    async def one_fails(session: Any, *, agent_id: UUID, **rest: Any) -> None:
+        if agent_id == second_agent:
+            raise RuntimeError("the vendor did not answer")
+        await lift(session, agent_id=agent_id, **rest)
+
+    monkeypatch.setattr(protection, "restore_agent", one_fails)
+    with pytest.raises(ProblemError):
+        await healer.restore_by_person(held, actor_type="admin", actor_id=None)
+    holds.held.clear()
+    await healer._engine_outage(held)
+    assert holds.held == [(second_agent, "bolna")]
