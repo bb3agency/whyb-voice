@@ -587,6 +587,18 @@ def test_the_code_not_the_judge_decides_what_is_grounded_and_kept() -> None:
     assert not replaced.failing
 
 
+def test_a_long_edit_the_training_carries_whole_is_kept() -> None:
+    long = "We take " + ", ".join(f"order number {n} from the shop" for n in range(1, 20))
+    assert len(long) > 400 and long[299:301].strip() == long[299:301], "300 falls inside a word"
+    found = _checked(
+        _review(claims=[], edits=[{"edit": 1, "kept_in": long, "replaced_by": ""}]),
+        f"{long}.",
+        [long],
+    )
+    assert found is not None and not found.failing
+    assert not found.dropped and set(found.kept) == {1}
+
+
 def test_what_the_owner_took_out_or_a_hidden_detail_fails_the_check() -> None:
     back = _checked(_review(claims=[]), "Call us any day.", [], ("Call us any day.",))
     assert back is not None and back.reinstated == ["Call us any day."] and back.failing
