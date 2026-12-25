@@ -206,6 +206,7 @@ async def admin_delete(
             campaign=deleted.name,
             reason=reason,
             slug=await _slug(scoped, tenant_id),
+            draft=deleted.status_before == "draft",
         )
         await write_audit(
             scoped,

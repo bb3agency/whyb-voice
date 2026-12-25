@@ -80,15 +80,15 @@ IN_APP_DAYS: Final = 14
 TEMPLATE_CAMPAIGN_CHANGED: Final = "whyb_campaign_changed_v1"
 
 
-def subject(event: str, campaign: str) -> str:
-    return (
-        f"We archived your campaign “{campaign}”"
-        if event == EVENT_ARCHIVED
-        else f"We deleted your draft campaign “{campaign}”"
-    )
+def subject(event: str, campaign: str, *, draft: bool = True) -> str:
+    if event == EVENT_ARCHIVED:
+        return f"We archived your campaign “{campaign}”"
+    return f"We deleted your {'draft ' if draft else ''}campaign “{campaign}”"
 
 
-def compose(*, event: str, business: str, campaign: str, reason: str, slug: str) -> Email:
+def compose(
+    *, event: str, business: str, campaign: str, reason: str, slug: str, draft: bool = True
+) -> Email:
     """The email, in the client's terms: what happened, why, what it did NOT touch, and what
     they can do. The operator's reason is quoted as written: it is the answer to the one
     question this email raises."""
@@ -100,6 +100,13 @@ def compose(*, event: str, business: str, campaign: str, reason: str, slug: str)
             "Its calls, leads and charges are all kept. You can see it under Archived on your "
             "Campaigns page, and Restore brings it back.",
         ]
+    elif not draft:
+        heading = "We deleted your campaign"
+        lines = [
+            f"Our team deleted the finished campaign “{campaign}” on the {business} account, "
+            "with its list of people.",
+            "Its calls, leads and charges are all kept.",
+        ]
     else:
         heading = "We deleted your draft campaign"
         lines = [
@@ -107,7 +114,7 @@ def compose(*, event: str, business: str, campaign: str, reason: str, slug: str)
             "It had not called anyone, so no calls or charges were affected.",
         ]
     return product_email(
-        subject=subject(event, campaign),
+        subject=subject(event, campaign, draft=draft),
         preheader=f"Why: {reason}",
         heading=heading,
         lines=lines,
@@ -141,10 +148,11 @@ async def enqueue_campaign_notice(
     campaign: str,
     reason: str,
     slug: str,
+    draft: bool = True,
 ) -> None:
     """Promise the client's notice in the caller's transaction (the operator's act and the
     promise to tell commit together). The campaign's NAME rides in the payload because a
-    deleted campaign has no row left to read it from."""
+    deleted campaign has no row left to read it from, and so does whether it was a `draft`."""
     await enqueue_outbox(
         session,
         job=NOTICE_JOB,
@@ -154,6 +162,7 @@ async def enqueue_campaign_notice(
             "campaign": campaign,
             "reason": reason,
             "slug": slug,
+            "draft": draft,
         },
     )
 
@@ -217,7 +226,12 @@ async def notify_campaign_archived(ctx: dict[str, Any], payload: dict[str, Any])
         business = str(org[0])
         recipients = await account_recipients(session, tenant_id=tenant_id)
         email = compose(
-            event=event, business=business, campaign=campaign, reason=reason, slug=str(org[1])
+            event=event,
+            business=business,
+            campaign=campaign,
+            reason=reason,
+            slug=str(org[1]),
+            draft=bool(payload.get("draft", True)),
         )
         transport = get_transport(EmailPurpose.NOTIFICATIONS)
         delivered = [
