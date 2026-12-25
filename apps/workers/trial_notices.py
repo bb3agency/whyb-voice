@@ -220,6 +220,15 @@ def compose_ending(
     )
 
 
+async def _anybody_joined(session: AsyncSession, tenant_id: UUID) -> bool:
+    return bool(
+        await session.scalar(
+            text("SELECT EXISTS (SELECT 1 FROM memberships WHERE tenant_id = :t)"),
+            {"t": tenant_id},
+        )
+    )
+
+
 async def _recipient(session: AsyncSession, tenant_id: UUID) -> Recipient | None:
     row = (
         await session.execute(
@@ -326,6 +335,8 @@ async def notify_trial_minutes_used(ctx: dict[str, Any], payload: dict[str, Any]
         if not await account_is_open(session, tenant_id):
             # Nobody can sign in to add the credit it asks for.
             return "account_closed"
+        if not await _anybody_joined(session, tenant_id):
+            return "nobody_joined"
         recipient = await _recipient(session, tenant_id)
     if recipient is None:
         return "tenant_missing"
@@ -393,7 +404,14 @@ async def notify_trial_started(ctx: dict[str, Any], payload: dict[str, Any]) -> 
 
 
 EndingOutcome = Literal[
-    "none", "not_yet", "too_short", "no_billing_email", "already_sent", "sent", "send_failed"
+    "none",
+    "not_yet",
+    "too_short",
+    "nobody_joined",
+    "no_billing_email",
+    "already_sent",
+    "sent",
+    "send_failed",
 ]
 
 
@@ -409,6 +427,9 @@ async def notify_ending_if_due(tenant_id: UUID, *, now: datetime) -> EndingOutco
             return "not_yet"
         if trial.ends_at - trial.started_at <= ENDING_NOTICE_WINDOW:
             return "too_short"
+        if not await _anybody_joined(session, tenant_id):
+            # The owner's whole trial starts when they join (D-1206).
+            return "nobody_joined"
         recipient = await _recipient(session, tenant_id)
         if recipient is None:
             return "none"

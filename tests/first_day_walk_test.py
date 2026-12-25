@@ -21,6 +21,7 @@ from uuid import UUID
 import httpx
 import pytest
 from apps.api.admin.routes import CREATE_TENANT_CONFIRMATION, readdress_invitation_confirmation
+from apps.api.admin.service import create_invitation
 from apps.api.agents import trial_calls
 from apps.api.billing.first_payment import on_payment_credited
 from apps.api.billing.service import record_entry
@@ -29,7 +30,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from apps.workers import kyc_notices, trial_notices
-from apps.workers.trials import close_if_minutes_used
+from apps.workers.trials import _close_if_expired, close_if_minutes_used
 from sqlalchemy import text
 from tests.conftest import PDF_BYTES, FakeS3
 from tests.kyc_two_paths_test import PNG_BYTES, _admin_headers, confirmed
@@ -528,3 +529,83 @@ async def _number_arrives(tenant_id: UUID) -> None:
             },
         )
     assert await onto_first_line(tenant_id=tenant_id, number_id=number_id) is not None
+
+
+async def _account_we_make(operator: dict[str, str], email: str) -> dict[str, Any]:
+    async with _browser() as desk:
+        made: dict[str, Any] = _ok(
+            await desk.post(
+                "/v1/admin/tenants",
+                headers=confirmed(operator, CREATE_TENANT_CONFIRMATION),
+                json={
+                    "name": f"Late Owner {uuid.uuid4().hex[:6]}",
+                    "vertical_template": "clinic",
+                    "owner": {"email": email, "name": "Latha"},
+                },
+            ),
+            201,
+        )
+    return made
+
+
+async def _trials(tenant_id: UUID) -> list[Any]:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text(
+                "SELECT status, days, free_minutes, origin, now() - started_at < interval "
+                "'5 minutes' FROM tenant_trials ORDER BY created_at, id"
+            )
+        )
+        return [tuple(row) for row in rows]
+
+
+async def _joins(slug: str, email: str, *, token: str | None = None) -> None:
+    async with _browser(slug) as browser:
+        sent = token or (await _mailed(email))[-1]["secret"]
+        _ok(
+            await browser.post(
+                "/v1/auth/client/invitations/accept", json={"token": sent, "password": PASSWORD}
+            )
+        )
+
+
+@pytest.mark.parametrize("over", [True, False])
+async def test_an_owner_who_joins_late_gets_the_whole_trial(
+    made: list[UUID], post: Post, over: bool
+) -> None:
+    """The seven days of an account we make start when its owner joins (D-1206)."""
+    operator, email, second = await _admin_headers(), _address("late"), _address("second")
+    account = await _account_we_make(operator, email)
+    tenant_id = UUID(account["id"])
+    made.append(tenant_id)
+    days = 8 if over else 6
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE tenant_trials SET started_at = started_at - make_interval(days => :d), "
+                "ends_at = ends_at - make_interval(days => :d) - interval '1 hour', "
+                "erase_after = erase_after - make_interval(days => :d)"
+            ),
+            {"d": days},
+        )
+    if over:
+        assert await _close_if_expired(tenant_id, now=datetime.now(UTC))
+    else:
+        warned = await trial_notices.notify_ending_if_due(tenant_id, now=datetime.now(UTC))
+        assert (warned, post.sent) == ("nobody_joined", [])
+
+    await _joins(account["slug"], email)
+    before, fresh = await _trials(tenant_id)
+    assert before[0] == ("expired" if over else "stopped")
+    assert fresh[0] == "active" and fresh[4] and fresh[1:4] == before[1:4]
+
+    # A second owner, however they come, starts nothing.
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE tenant_trials SET started_at = started_at - interval '2 days'")
+        )
+        _invitation, token = await create_invitation(
+            session, tenant_id=tenant_id, email=second, role="owner", created_by=None
+        )
+    await _joins(account["slug"], second, token=token)
+    assert [row[4] for row in await _trials(tenant_id)] == [False, False]

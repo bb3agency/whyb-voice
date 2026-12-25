@@ -35,7 +35,7 @@ from apps.api.admin.holds import NO_HOLDS, read_tenant_holds
 from apps.api.billing.lots import read_open_lots
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import get_balance, to_paise
-from apps.api.billing.trials import read_trial
+from apps.api.billing.trials import read_trial, restart_for_first_owner
 from apps.api.billing.wallet import tier_minutes
 from apps.api.compliance.retention_defaults import DEFAULT_RETENTION_POLICIES
 from apps.api.compliance.service import SELF_SERVE_TIERS, spend_capped
@@ -1021,6 +1021,8 @@ async def accept_invitation(session: AsyncSession, *, raw_token: str, user_id: U
         ),
         {"id": uuid7(), "tid": tenant_id, "uid": user_id, "role": role},
     )
+    if role == "owner":
+        await restart_for_first_owner(session, tenant_id=UUID(str(tenant_id)))
     # The first person to join finishes an onboarding whose business profile is already
     # complete (D-695).
     await complete_onboarding_if_finished(session, tenant_id=UUID(str(tenant_id)))
