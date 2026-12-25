@@ -3997,9 +3997,31 @@ def call_details_value(custom: dict[str, object] | None) -> str:
 
 
 def call_variable_value(value: str, limit: int = CALL_VARIABLE_VALUE_MAX) -> str:
-    """Any per-call value as one line within `limit`, cut on a word: the lead's name and the
-    caller lookup's fields reach Place Call through this."""
+    """Any per-call value as one line within `limit`, cut on a word: the caller lookup's fields
+    reach a call through this."""
     return _clip(_one_line(value), limit)
+
+
+#: The longest a person's name is said as one: more words or letters are a sentence.
+_NAME_MAX_CHARS: Final = 40
+_NAME_MAX_WORDS: Final = 5
+#: What a name may hold beside letters: "K. R. Naidu", "D'Souza", "Asha & Ravi", and the joiners
+#: Indian scripts write inside a word.
+_NAME_MARKS: Final = frozenset(" .'\N{RIGHT SINGLE QUOTATION MARK}-&\u200c\u200d")
+
+
+def person_name_value(raw: str) -> str:
+    """A person's name as the opening line says it, or empty: the line then greets nobody.
+
+    Anybody can fill in a client's web form with somebody else's number, and the name is the one
+    thing in it an agent says word for word. So it is said only while it reads as a name: no
+    figures, no address, and no sentence for a stranger to put in our agent's mouth."""
+    kept = "".join(
+        ch if ch in _NAME_MARKS or unicodedata.category(ch)[0] in ("L", "M") else " " for ch in raw
+    )
+    name = _one_line(kept)
+    too_long = len(name) > _NAME_MAX_CHARS or len(name.split()) > _NAME_MAX_WORDS
+    return "" if too_long or not any(ch.isalpha() for ch in name) else name
 
 
 def said_first_values(opening: str) -> dict[str, str]:
@@ -7249,6 +7271,7 @@ __all__ = [
     "mark_caller_name",
     "named_lead_opening",
     "neutralise_markers",
+    "person_name_value",
     "phone_value",
     "places_calls",
     "platform_rules_preamble",
