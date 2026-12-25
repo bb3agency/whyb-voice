@@ -245,7 +245,7 @@ function CoreFields({
     const labels: CoreLabelsIn["labels"] = Object.fromEntries(
       fields.map((f) => {
         const typed = (names[f.key] ?? "").trim();
-        return [f.key, typed === defaults[f.key] ? "" : typed];
+        return [f.key, typed === lookup(defaults, f.key) ? "" : typed];
       }),
     );
     rename.mutate({ labels, expected_digest: began.core_labels_digest }, { onSuccess: () => setNames(null) });
@@ -289,12 +289,12 @@ function CoreFields({
               <li key={field.key} className="min-w-0">
                 <label className="block">
                   <span className="block text-meta text-ink-muted">
-                    {lookup(CORE_MEANING, field.key) ?? defaults[field.key]}
+                    {lookup(CORE_MEANING, field.key) ?? lookup(defaults, field.key)}
                   </span>
                   <input
                     value={names[field.key] ?? ""}
                     maxLength={CORE_LABEL_MAX}
-                    placeholder={defaults[field.key]}
+                    placeholder={lookup(defaults, field.key)}
                     onChange={(event) => setNames({ ...names, [field.key]: event.target.value })}
                     className={FIELD}
                   />

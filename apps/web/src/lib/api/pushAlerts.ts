@@ -8,14 +8,14 @@
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
+import { subscribeThisDevice } from "@/lib/desktopAlerts";
 import {
   forgetThisDevice,
   otherBusinessUsesThisDevice,
   rememberThisDevice,
-  subscribeThisDevice,
   thisDeviceId,
   unsubscribeThisDevice,
-} from "@/lib/desktopAlerts";
+} from "@/lib/phoneDevice";
 
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";

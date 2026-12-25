@@ -21,8 +21,8 @@ import {
   askNotificationPermission,
   notificationPermission,
   phoneAlertSupport,
-  thisDeviceId,
 } from "@/lib/desktopAlerts";
+import { thisDeviceId } from "@/lib/phoneDevice";
 
 import { DeviceRow } from "./DeviceRow";
 

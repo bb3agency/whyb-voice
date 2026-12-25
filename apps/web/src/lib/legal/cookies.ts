@@ -59,7 +59,7 @@ import type { LegalDocument } from "./types";
  * - session marks: `lib/authn/signedOutNotice.ts`;
  * - dismissals and opt-ins (local): `agents/[agentId]/tour/tourModel.ts`,
  *   `c/[slug]/TrialBanner.tsx`, `components/forwarding/ExistingNumberPrompt.tsx`,
- *   `lib/copilot/attachments.ts`, `lib/desktopAlerts.ts`;
+ *   `lib/copilot/attachments.ts`, `lib/desktopAlerts.ts`, `lib/phoneDevice.ts`;
  * - caller-notice blanks (local, the client's own words): `caller-notice/useBlankValues.ts`;
  * - a step in progress: `integrations/oauthReturn.ts` (local, 10 minutes),
  *   `lib/api/verifyBusiness.ts` and `lib/authn/clientAuthn.ts` (session), and the business

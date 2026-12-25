@@ -13,14 +13,35 @@
 
 import type { components } from "@/lib/api/schema";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
+import { stopAlertsOnThisBrowser } from "@/lib/phoneDevice";
 
 import { nextFromLocation, safeNextPath } from "./nextPath";
-import { createRealmAuthn } from "./realm";
+import { isSessionGone } from "./problems";
+import { createRealmAuthn, type RealmAuthn } from "./realm";
 import { rememberSession } from "./signedOutNotice";
 import { authnRequest } from "./transport";
 
+const session = createRealmAuthn("client");
+
+/** Alerts stop on this browser once a sign-out a person asked for is done, or finds the session
+ *  already over. A session that only runs out keeps them (D-1054). */
+async function thenStopAlerts(signOut: Promise<number>): Promise<number> {
+  try {
+    const revoked = await signOut;
+    await stopAlertsOnThisBrowser();
+    return revoked;
+  } catch (error) {
+    if (isSessionGone(error)) await stopAlertsOnThisBrowser();
+    throw error;
+  }
+}
+
 /** The client realm's session. One instance, module-scoped, never re-created. */
-export const clientAuthn = createRealmAuthn("client");
+export const clientAuthn: RealmAuthn = {
+  ...session,
+  signOut: () => thenStopAlerts(session.signOut()),
+  signOutEverywhere: () => thenStopAlerts(session.signOutEverywhere()),
+};
 
 export const CLIENT_SIGN_IN_PATH = "/auth/sign-in";
 export const CLIENT_ACCOUNT_PATH = "/auth/account";
