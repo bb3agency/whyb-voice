@@ -352,9 +352,7 @@ async def test_a_number_the_platform_already_holds_is_refused_before_any_vendor_
     authorized: None,
 ) -> None:
     """The vendor's buy endpoint takes no idempotency key, so a repeat buys a SECOND
-    number and starts a SECOND rental. The check is against the GLOBALLY unique column,
-    under the advisory lock — a tenant-scoped probe would report "available" for exactly
-    the number another tenant holds, because RLS hides their row."""
+    number and starts a SECOND rental."""
     tenant_id = await _tenant()
     offer = await _offer(uuid.uuid4().hex[:6])
     async with tenant_session(tenant_id) as session:
@@ -382,6 +380,63 @@ async def test_a_number_the_platform_already_holds_is_refused_before_any_vendor_
                 purpose=None,
             )
     assert raised.value.code == "number_taken"
+
+
+async def _refused_before_paying(
+    monkeypatch: pytest.MonkeyPatch, tenant_id: uuid.UUID, e164: str, agent_id: uuid.UUID | None
+) -> ProblemError:
+    """The refusal of a purchase that must never have reached the vendor."""
+    engine = get_engine()
+
+    async def paid(*_a: Any, **_k: Any) -> None:
+        raise AssertionError("the vendor was asked to sell the number")
+
+    monkeypatch.setattr(engine, "provision_number", paid)
+    async with tenant_session(tenant_id) as session:
+        with pytest.raises(ProblemError) as raised:
+            await number_supply.buy_number(
+                session,
+                engine,
+                tenant_id=tenant_id,
+                e164=e164,
+                country="IN",
+                provider="plivo",
+                monthly_rental_usd=Decimal("3"),
+                agent_id=agent_id,
+                purpose=None,
+            )
+    return raised.value
+
+
+async def test_a_number_another_client_holds_is_refused_before_it_is_paid_for(
+    authorized: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another client's number is not in this client's rows, so the check looks past them."""
+    holder, buyer = await _tenant(), await _tenant()
+    e164 = f"+9180{uuid.uuid4().int % 100000000:08d}"
+    async with tenant_session(holder) as session:
+        await agents_service.provision_number(
+            session,
+            tenant_id=holder,
+            e164=e164,
+            series="standard",
+            agent_id=None,
+            provider="exotel",
+            purpose=None,
+        )
+    refused = await _refused_before_paying(monkeypatch, buyer, e164, None)
+    assert refused.code == "number_taken"
+
+
+async def test_an_agent_of_another_client_is_refused_before_the_number_is_paid_for(
+    authorized: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    buyer, other = await _tenant(), await _tenant()
+    async with tenant_session(other) as session:
+        theirs = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
+    e164 = f"+9180{uuid.uuid4().int % 100000000:08d}"
+    refused = await _refused_before_paying(monkeypatch, buyer, e164, theirs)
+    assert refused.kind == "not_found" and refused.title == "Agent not found"
 
 
 async def test_a_dlt_series_number_is_never_bought_through_the_engine(authorized: None) -> None:

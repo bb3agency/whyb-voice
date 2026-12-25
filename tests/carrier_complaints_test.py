@@ -98,15 +98,21 @@ async def _tenant() -> uuid.UUID:
     return uuid.UUID(str(created["id"]))
 
 
-async def _holding(tenant_id: uuid.UUID) -> str:
-    e164 = _number()
+async def _holding(
+    tenant_id: uuid.UUID,
+    e164: str | None = None,
+    *,
+    since: datetime = datetime(2026, 11, 1, tzinfo=UTC),
+) -> str:
+    """A number this business has had since before the calls complained about (`_complaint`)."""
+    e164 = e164 or _number()
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
                 "INSERT INTO phone_numbers (id, tenant_id, e164, series, created_at, updated_at) "
-                "VALUES (:id, :t, :e, 'standard', now(), now())"
+                "VALUES (:id, :t, :e, 'standard', :since, now())"
             ),
-            {"id": uuid7(), "t": tenant_id, "e": e164},
+            {"id": uuid7(), "t": tenant_id, "e": e164, "since": since},
         )
     return e164
 
@@ -444,6 +450,34 @@ async def test_a_complaint_about_a_number_nobody_holds_suppresses_the_person_eve
         assert await complaints.record_complaint(complaint) is None
     assert "ucc_complaint_unowned" in raised
     assert await _suppressed(None, complaint.to_e164) == "regulator"
+
+
+async def test_a_complaint_about_an_earlier_holders_call_is_not_the_new_holders() -> None:
+    """The number was given back and rented to somebody else before the complaint reached us.
+    The complainant is the first business's caller, and their number is not the second's to read."""
+    first, second = await _tenant(), await _tenant()
+    number = await _holding(first)
+    async with tenant_session(first) as session:
+        await session.execute(text("UPDATE phone_numbers SET released_at = now()"))
+    await _holding(second, number, since=datetime(2026, 12, 2, tzinfo=UTC))
+
+    complaint = _complaint(number)
+    with alert_scope() as raised:
+        assert await complaints.record_complaint(complaint) is None
+    assert "ucc_complaint_unowned" in raised
+    assert await _suppressed(None, complaint.to_e164) == "regulator"
+    async with tenant_session(second) as session:
+        held = await session.scalar(text("SELECT count(*) FROM carrier_complaints"))
+        listed = await session.scalar(text("SELECT count(*) FROM dnc_list WHERE scope = 'tenant'"))
+    assert (held, listed) == (0, 0)
+
+
+async def test_a_complaint_about_a_call_made_the_day_the_number_was_rented_is_the_holders() -> None:
+    tenant = await _tenant()
+    # 11 at night on 1 December in India, the day of the call.
+    number = await _holding(tenant, since=datetime(2026, 12, 1, 17, 30, tzinfo=UTC))
+    recorded = await complaints.record_complaint(_complaint(number))
+    assert recorded is not None and recorded.tenant_id == tenant
 
 
 async def test_a_complaint_stays_with_its_business_after_the_number_moves_on() -> None:
