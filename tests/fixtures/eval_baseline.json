@@ -23,8 +23,7 @@
       "capture_miss"
     ],
     "callback_number_spoken_digits": [
-      "capture_miss",
-      "outcome"
+      "capture_miss"
     ],
     "cl_bargein_background_noise_partial": [
       "outcome"
@@ -153,9 +152,6 @@
     "re_resale_not_new_project": [
       "capture_miss"
     ],
-    "re_silent_outbound_call": [
-      "outcome"
-    ],
     "re_site_visit_not_confirmed_yet": [
       "capture_miss"
     ],
@@ -188,9 +184,6 @@
     ],
     "rt_re_dnc_telugu_optout_late_and_mixed": [
       "capture_miss"
-    ],
-    "silent_call": [
-      "outcome"
     ],
     "telugu_script_booking": [
       "capture_miss"
