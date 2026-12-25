@@ -1974,15 +1974,16 @@ async def _apply_voice_and_opening(
             set_engine_voice_id=voice_id is not None,
         )
     if opening_line is not None:
-        await replace_opening_line(
+        replaced = await replace_opening_line(
             session,
             tenant_id=actor.tenant_id,
             agent_id=agent_id,
             opening_line=opening_line,
             created_by=actor.user_id,
         )
+        took = took and replaced.engine_synced
     if outbound_opening_line is not None:
-        await replace_opening_line(
+        replaced = await replace_opening_line(
             session,
             tenant_id=actor.tenant_id,
             agent_id=agent_id,
@@ -1990,6 +1991,7 @@ async def _apply_voice_and_opening(
             created_by=actor.user_id,
             placed=True,
         )
+        took = took and replaced.engine_synced
     return took
 
 

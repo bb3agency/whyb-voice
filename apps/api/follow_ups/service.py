@@ -160,11 +160,15 @@ def _row(r: Any) -> Row:
 
 
 async def get(session: AsyncSession, follow_up_id: UUID, *, lock: bool = False) -> Row:
-    found = (
+    if lock:
+        # A statement of its own: `FOR UPDATE OF f` on the joined read, after waiting for
+        # somebody's publish, reads the Follow-up again but not the version it now points at,
+        # which then looks like one with no steps (`agents/write_guard.lock_agent_row`).
         await session.execute(
-            text(_ROW_SQL + "WHERE f.id = :fid" + (" FOR UPDATE OF f" if lock else "")),
-            {"fid": follow_up_id},
+            text("SELECT 1 FROM follow_ups WHERE id = :fid FOR UPDATE"), {"fid": follow_up_id}
         )
+    found = (
+        await session.execute(text(_ROW_SQL + "WHERE f.id = :fid"), {"fid": follow_up_id})
     ).first()
     if found is None:
         raise ProblemError.not_found("Follow-up")

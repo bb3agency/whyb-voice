@@ -3,6 +3,7 @@ spoken with, a message that falls due at night, and a step no wait lets a run re
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -324,3 +325,35 @@ async def test_a_visit_moved_later_while_the_run_sleeps_is_waited_for_again() ->
     # Its day came: the run goes on.
     await moved_to(datetime.now(UTC).date().isoformat())
     assert (await _run(tenant_id, follow_up_id))["status"] == "done"
+
+
+async def test_a_follow_up_published_meanwhile_is_read_with_the_steps_it_has_now() -> None:
+    """Pausing waited for a colleague's first publish and then read a Follow-up with no steps."""
+    tenant_id, _agent_id = await _dialable_tenant()
+    async with tenant_session(tenant_id) as session:
+        made = await service.create(
+            session,
+            tenant_id=tenant_id,
+            name="After a call",
+            trigger=d.load_trigger({"kind": "call_ended"}),
+            steps=d.load_steps([{"id": "s1", "kind": "wait", "minutes": 5}]),
+            settings=None,
+            starter=None,
+            user_id=None,
+        )
+
+    async def beside() -> service.Row:
+        async with tenant_session(tenant_id) as session:
+            return await service.get(session, made.id, lock=True)
+
+    async with tenant_session(tenant_id) as session:
+        live = await service.publish(
+            session, made.id, tenant_id=tenant_id, expected_updated_at=made.updated_at, user_id=None
+        )
+        waiting = asyncio.create_task(beside())
+        await asyncio.sleep(0.5)
+        assert not waiting.done()
+    read = await waiting
+    assert read.live_number == live.live_number == 1
+    assert [s.id for s in read.steps] == ["s1"]
+    assert not read.has_unpublished_changes
