@@ -279,6 +279,28 @@ if rolling_back_onto_a_newer_database; then echo SKIPPED; else echo MIGRATE; fi
     assert result.stdout.strip() == "MIGRATE"
 
 
+@pytest.mark.parametrize(("ready", "migrates"), [(0, False), (22, True), (7, True)])
+def test_a_database_behind_the_live_release_is_migrated_though_no_revision_changed(
+    ready: int, migrates: bool
+) -> None:
+    """A restore to before a migration leaves the recorded commit ahead of the schema, so the
+    recorded commit alone may not skip the step. 22 is curl's answer to a 503, 7 to no api."""
+    result = _run(
+        _functions("live_schema_is_current", "in_plan", "last_deployed_sha", "run_migrations")
+        + f"""
+STATE_DIR=$(mktemp -d); echo 0123456789abcdef > "$STATE_DIR/deployed-sha"
+MODE=changed; PLAN=(api); DB_REVISION_BEFORE=; DB_REVISION_AFTER=
+git() {{ return 0; }}
+curl() {{ return {ready}; }}
+rolling_back_onto_a_newer_database() {{ return 1; }}
+compose() {{ printf 'compose %s\n' "$*" >&2; echo 0123456789ab; }}
+run_migrations
+"""
+    )
+    assert result.returncode == 0, result.stderr
+    assert ("--no-deps migrate" in result.stderr) is migrates, result.stdout + result.stderr
+
+
 def test_every_revision_in_the_tree_has_the_shape_the_deploy_accepts() -> None:
     """A custom `--rev-id` would make every deploy refuse at the migration step; this
     catches it in CI instead."""

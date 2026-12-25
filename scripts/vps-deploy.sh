@@ -1122,20 +1122,33 @@ rolling_back_onto_a_newer_database() {
   return 0
 }
 
+# `deployed-sha` says what the containers run, never what the database holds: a cluster restored
+# to a moment before a migration (runbooks/database-restore.md §7.2) is behind both. The running
+# api has this release's own alembic tree whenever this is asked, and `/healthz/ready` compares
+# it with the database. Any answer but a clean one migrates: that costs a no-op run, where the
+# other mistake puts this release on an old schema.
+live_schema_is_current() {
+  curl -fsS --max-time 10 http://127.0.0.1:8000/healthz/ready >/dev/null 2>&1
+}
+
 run_migrations() {
   in_plan api || in_plan workers || in_plan workers-bulk || in_plan voice-runtime || return 0
   step "migrations"
 
   # NOTHING TO APPLY, NOTHING RUN. When no revision and no seed changed since the commit
-  # every component is recorded as running, the database is already at this release's
-  # head and the seed already ran on it, so the three one-off containers (about 25s) are
+  # every component is recorded as running, and the running api finds the database at its own
+  # head, the seed already ran on it too, so the three one-off containers (about 25s) are
   # skipped. Not on --all, and not without a usable record: both mean "trust nothing".
   # A rollback changes alembic/ by definition, so it never takes this path.
   local last
   last=$(last_deployed_sha)
   if [[ "$MODE" != all && -n "$last" ]] && git -C "$ROOT" diff --quiet "$last" HEAD -- alembic alembic.ini scripts/seed.py; then
-    log "no migration or seed changes since ${last:0:12} — skipped"
-    return 0
+    if live_schema_is_current; then
+      log "no migration or seed changes since ${last:0:12} — skipped"
+      return 0
+    fi
+    log "no migration or seed changes since ${last:0:12}, but the running api does not confirm
+     that the database is up to date — migrating"
   fi
 
   # ================================ ORDERING ======================================
