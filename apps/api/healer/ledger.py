@@ -234,6 +234,20 @@ async def latest_findings(session: AsyncSession, incident_ids: list[UUID]) -> di
     return {row[0]: str(row[1]) for row in rows}
 
 
+async def given_back_by_a_person(session: AsyncSession, incident_id: UUID) -> set[UUID]:
+    """The agents whose line a person turned back on under this incident. The healer does not
+    hold them again for it: the person has seen the same fault and chosen."""
+    rows = await session.execute(
+        text(
+            "SELECT DISTINCT agent_id FROM heal_actions WHERE incident_id = :iid "
+            "AND step = 'restore' AND outcome = 'ok' AND actor_type <> 'healer' "
+            "AND agent_id IS NOT NULL"
+        ),
+        {"iid": incident_id},
+    )
+    return {UUID(str(row[0])) for row in rows}
+
+
 __all__ = [
     "FINDING_STEPS",
     "ActionRow",
@@ -241,6 +255,7 @@ __all__ = [
     "Outcome",
     "Step",
     "failure",
+    "given_back_by_a_person",
     "last_detail",
     "latest_findings",
     "list_actions",

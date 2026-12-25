@@ -1609,7 +1609,7 @@ async def _held_step(incident: Incident, *, now: datetime) -> None:
         # fall back to the plain unavailable message.
         async with tenant_session(incident.tenant_id) as session:
             calls, broken = await health.calls_since(
-                session, agent_id=incident.agent_id, since=held_at
+                session, agent_id=incident.agent_id, since=held_at, while_held=True
             )
         if health.looks_broken(calls, broken):
             hold = await _hold(incident, forward=False)
@@ -1726,6 +1726,8 @@ async def _engine_outage(incident: Incident) -> None:
         return
     if incident.state in ("open", "mitigated") and incident.last_outcome != "restoring":
         held = failed = 0
+        async with untenanted_session() as session:
+            given_back = await ledger.given_back_by_a_person(session, incident.id)
         for tenant_id in await _platform_tenants():
             try:
                 async with tenant_session(tenant_id) as session:
@@ -1742,6 +1744,8 @@ async def _engine_outage(incident: Incident) -> None:
                 )
                 continue
             for agent_id in agents:
+                if agent_id in given_back:
+                    continue
                 try:
                     async with tenant_session(tenant_id) as session:
                         if await protection.healer_holds_line(session, agent_id=agent_id):
@@ -1832,6 +1836,18 @@ async def _restore_platform(incident: Incident, *, actor_type: str, actor_id: UU
             try:
                 await _give_back(tenant_id, incident.id, agent_id, publish=publish)
                 restored += 1
+                if actor_type != "healer":
+                    # By name, so an outage still open does not hold this line again.
+                    await _record(
+                        playbook=incident.playbook,
+                        step="restore",
+                        outcome="ok",
+                        incident_id=incident.id,
+                        tenant_id=tenant_id,
+                        agent_id=agent_id,
+                        actor_type=actor_type,
+                        actor_id=actor_id,
+                    )
             except Exception as exc:
                 failed += 1
                 log.warning(

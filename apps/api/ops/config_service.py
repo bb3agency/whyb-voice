@@ -42,6 +42,7 @@ WHAT THIS MODULE REFUSES, in the order it checks:
 * a key the ENVIRONMENT declares — the store cannot win against `os.environ`, so storing
   a row for it would create exactly the field that silently does nothing (§8);
 * a value the model rejects;
+* a value that would leave the deployment unfit to serve (`_refuse_breaking_calls`);
 * a write whose `If-Match` no longer matches the stored revision.
 
 Each refusal names the key and says what to do instead. A generic `invalid_config_key`
@@ -82,7 +83,15 @@ from apps.api.core.platform_config import (
     typed_strict,
     validate_value,
 )
-from apps.api.core.settings import ENV_ONLY_KEYS, env_fixes, env_var_for
+from apps.api.core.settings import (
+    ENV_ONLY_KEYS,
+    env_fixes,
+    env_var_for,
+    get_settings,
+    runtime_config_missing_keys,
+)
+from apps.api.engine import missing_engine_credential_keys
+from apps.api.ops.config_catalog import meta_for
 from apps.api.reliability.service import enqueue_outbox
 
 log = get_logger(__name__)
@@ -578,6 +587,39 @@ def _refuse_engine_outside_switch(key: str) -> None:
     )
 
 
+def _refuse_breaking_calls(key: str, value: Any) -> None:
+    """Refuse a value that leaves the deployment without something it needs to serve calls.
+
+    `runtime_config_missing_keys` is what readiness asks. Asking it here too means a save or a
+    revert cannot take down what the last deploy proved: "revert" on the webhook address puts a
+    localhost default in force, and every call's answer and result goes there. Only what this
+    change itself would break is refused, so a deployment that already lacks a key can still be
+    set up one setting at a time.
+    """
+    now = get_settings()
+    changed = now.model_copy(update={key: value})
+    already = set(runtime_config_missing_keys(now))
+    broken = [name for name in runtime_config_missing_keys(changed) if name not in already]
+    if not broken:
+        return
+    by_env = {env_var_for(name): name for name in Settings.model_fields}
+    # An engine lacking one key reports its whole set; name only what is really absent.
+    whole_set = set(missing_engine_credential_keys(changed))
+    absent = [
+        name
+        for name in broken
+        if name not in whole_set or name not in by_env or not getattr(changed, by_env[name])
+    ]
+    named = ", ".join(
+        meta_for(by_env[name]).label if name in by_env else name for name in absent or broken
+    )
+    raise ProblemError.business_rule(
+        "config_value_stops_service",
+        f"This would leave the platform without something it needs to run: {named}.",
+        remediation="Nothing was saved. Set what is named here first, or choose another value.",
+    )
+
+
 async def set_value(
     session: AsyncSession,
     *,
@@ -624,6 +666,9 @@ async def set_value(
         _refuse_engine_outside_switch(key)
     _refuse_env_shadowed(key)
     stored = await _gated_value(session, key, validated_value(key, value))
+    if not through_switch:
+        # The Switch engine screen asks each engine's own readiness, in its own words.
+        _refuse_breaking_calls(key, typed_strict(key, stored))
     # The lock comes FIRST — before the read whose result the precondition is checked
     # against — or the check-then-write is not atomic and the precondition is decoration.
     await _lock_key(session, key)
@@ -842,6 +887,7 @@ async def clear_value(
     await _gated_value(
         session, key, Settings.model_fields[key].get_default(call_default_factory=True)
     )
+    _refuse_breaking_calls(key, getattr(Settings(), key))
     await session.execute(text("DELETE FROM platform_settings WHERE key = :k"), {"k": key})
     run_id = await _apply_to_live_agents(session, key, actor_id)
     await _queue_line_answer(session, key)

@@ -1753,7 +1753,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "limits",
         "Longest call of an agent with no length of its own",
         "The cost guard for every agent whose business has not set its own longest call.",
-        details="At most 20 minutes.",
+        details="At most 60 minutes.",
     ),
     "api_daily_calls_trial": _m(
         "calling-limits",

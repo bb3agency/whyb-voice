@@ -280,3 +280,10 @@ def test_an_engine_that_cannot_be_built_still_renders_the_screen_that_fixes_it(
     assert capabilities is None, "unknown capabilities mark nothing as unused"
     bolna_only = {field.key: field for field in _fields()}["bolna_max_concurrent_calls"]
     assert _out(bolna_only, (name, capabilities)).used_by_current_engine is True
+
+
+def test_the_longest_call_setting_states_the_ceiling_calls_are_held_to() -> None:
+    from apps.api.agents.service import call_cap_max_s
+
+    stated = catalog.FIELD_META["agent_call_cap_default_seconds"].details
+    assert stated == f"At most {call_cap_max_s() // 60} minutes."

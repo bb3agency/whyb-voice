@@ -287,6 +287,10 @@ _HELD: Final[Mapping[str, str]] = {
     "forwarded": "Line held: callers are sent to the client's backup phone",
     "paused": "Line held: callers hear a polite can't-take-your-call message",
     "held": "Line held: its numbers were already taken off",
+    # Nothing was put in front of its callers.
+    "gone": "Line not held: the agent no longer answers calls",
+    "not_answering": "Line not held: the agent no longer answers calls",
+    "unsupported": "Line not held: the voice platform cannot change what callers hear",
 }
 
 

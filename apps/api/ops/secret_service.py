@@ -43,6 +43,7 @@ from apps.api.core.envelope import (
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.platform_config import applies_rule, is_secret_key
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import ENV_ONLY_DISPLAY, ENV_ONLY_KEYS, env_declares, env_var_for
 from apps.api.db.result import rowcount_of
 from apps.api.ops.config_service import validated_value
@@ -667,9 +668,14 @@ async def rewrap_voice_consents(
 # exactly the credentials nobody is watching.
 
 #: Wall-clock bound on one walk. The walk is per-tenant, so it grows with the client list;
-#: past this the result says `complete=False` rather than reporting a subset as the whole,
-#: and re-running continues to make progress because already-moved rows are cheap.
+#: past this the result says `complete=False` rather than reporting a subset as the whole.
 TENANT_WALK_BUDGET_S = 20.0
+
+#: The last tenant a rewrap reached when it ran out of time, so the next run goes on from there
+#: instead of spending its budget on the same first tenants. Kept per active key: a pass begun
+#: under one key says nothing about another. Lost, the next run starts at the first tenant.
+_REWRAP_CURSOR = "whyb:kek:rewrap-after:{kek_id}"
+_REWRAP_CURSOR_TTL_S = 7 * 24 * 3600
 
 _TENANT_DIRECTORY = "SELECT id FROM organizations ORDER BY id"
 
@@ -691,6 +697,27 @@ class TenantCredentialRewrap:
     #: `<tenant_id>:<credential_id>` for rows no configured KEK opens. Ids only (hard rule 6).
     unreadable: tuple[str, ...]
     complete: bool
+
+
+async def _rewrap_after(kek_id: int) -> str | None:
+    try:
+        after = await get_redis().get(_REWRAP_CURSOR.format(kek_id=kek_id))
+    except Exception as exc:
+        log.warning("kek_rewrap_cursor_unreadable", extra={"error": type(exc).__name__})
+        return None
+    return after if isinstance(after, str) and after else None
+
+
+async def _keep_rewrap_after(kek_id: int, tenant_id: uuid.UUID | None) -> None:
+    """`None` when the pass reached the end: the next one starts over."""
+    name = _REWRAP_CURSOR.format(kek_id=kek_id)
+    try:
+        if tenant_id is None:
+            await get_redis().delete(name)
+        else:
+            await get_redis().set(name, str(tenant_id), ex=_REWRAP_CURSOR_TTL_S)
+    except Exception as exc:
+        log.warning("kek_rewrap_cursor_unwritable", extra={"error": type(exc).__name__})
 
 
 async def _tenant_directory() -> list[uuid.UUID]:
@@ -809,7 +836,8 @@ async def rewrap_tenant_credentials(
     on the label), the payload copied through unread, and each UPDATE a CAS on the
     wrapping it read so a concurrent `rotate_credential` wins its row rather than being
     overwritten. One transaction per tenant, so a failure in one tenant leaves the others
-    moved and the next run picks up what is left.
+    moved. A run that reaches its budget leaves off where the next one goes on; `complete` is
+    said by the run that reaches the last tenant.
     """
     import time
 
@@ -820,9 +848,14 @@ async def rewrap_tenant_credentials(
     examined = rewrapped = 0
     unreadable: list[str] = []
     complete = True
-    directory = list(tenant_ids) if tenant_ids is not None else await _tenant_directory()
+    directory = sorted(tenant_ids if tenant_ids is not None else await _tenant_directory(), key=str)
+    after = await _rewrap_after(keys.active.kek_id) if tenant_ids is None else None
+    if after is not None:
+        directory = [tenant_id for tenant_id in directory if str(tenant_id) > after]
+    reached: uuid.UUID | None = None
     for tenant_id in directory:
-        if time.monotonic() > deadline:
+        # One tenant at least, or a budget already spent would never move on.
+        if reached is not None and time.monotonic() > deadline:
             complete = False
             break
         async with tenant_session(tenant_id) as session:
@@ -831,6 +864,9 @@ async def rewrap_tenant_credentials(
                 examined += seen
                 rewrapped += moved
                 unreadable += [f"{tenant_id}:{key}" for key in lost]
+        reached = tenant_id
+    if tenant_ids is None:
+        await _keep_rewrap_after(keys.active.kek_id, None if complete else reached)
     return TenantCredentialRewrap(
         examined=examined,
         rewrapped=rewrapped,

@@ -322,6 +322,48 @@ async def test_a_studio_probe_that_passes_still_moves_on_call_evidence_without_p
     assert await _voice(tenant_id, agent_id) == CLEAR
 
 
+async def _owner_picks(tenant_id: UUID, agent_id: UUID, voice: str) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET engine_voice_id = :v WHERE id = :a"),
+            {"v": voice, "a": agent_id},
+        )
+
+
+async def test_a_voice_the_owner_picks_while_the_healer_probes_is_kept(
+    monkeypatch: pytest.MonkeyPatch, pages: list[str], mover: _Mover
+) -> None:
+    """The probe takes seconds. A choice made in them wins, at the switch and at the way back."""
+    tenant_id, agent_id = await _agent("race", STUDIO)
+    _backups(monkeypatch, [CLEAR])
+    probed = voices.probe_voice
+
+    async def picked_meanwhile(*args: Any, **kwargs: Any) -> voices.Probe:
+        await _owner_picks(tenant_id, agent_id, CLEAR_B)
+        return await probed(*args, **kwargs)
+
+    with monkeypatch.context() as racing:
+        racing.setattr(voices, "probe_voice", picked_meanwhile)
+        await _open(tenant_id, agent_id)
+        incident = await _step(agent_id)
+    assert await _voice(tenant_id, agent_id) == CLEAR_B and mover.calls == []
+    assert (incident.state, incident.last_outcome) == ("resolved", "stood_down")
+    assert await _switch(tenant_id, incident.id) is None
+
+    # The way back: switched for real, one passing probe short of being given back.
+    await _owner_picks(tenant_id, agent_id, STUDIO)
+    await _open(tenant_id, agent_id)
+    await _step(agent_id)
+    assert await _voice(tenant_id, agent_id) == CLEAR
+    await _step(agent_id)
+    with monkeypatch.context() as racing:
+        racing.setattr(voices, "probe_voice", picked_meanwhile)
+        incident = await _step(agent_id)
+    assert await _voice(tenant_id, agent_id) == CLEAR_B
+    switch = await _switch(tenant_id, incident.id)
+    assert switch is not None and switch.state == "stood_down"
+
+
 async def test_a_clear_agent_moves_to_studio(
     monkeypatch: pytest.MonkeyPatch, pages: list[str], mover: _Mover
 ) -> None:

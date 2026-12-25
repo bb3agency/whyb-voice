@@ -52,7 +52,7 @@ from apps.api.core.middleware import (
 from apps.api.core.platform_config import FIELD_APPLIES, LIVE, managed_fields
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
-from apps.api.ops.maintenance import claim_notice, read_window, schedule_window
+from apps.api.ops.maintenance import amend_window, claim_notice, read_window, schedule_window
 from apps.api.ops.maintenance_routes import maintenance_confirmation
 from apps.workers import campaign_dispatch
 from httpx import ASGITransport, AsyncClient
@@ -771,6 +771,32 @@ async def test_a_window_scheduled_inside_the_lead_is_recorded_as_short_notice() 
         assert window.short_notice(timedelta(hours=24)) is True
         # ...and a window scheduled outside the lead is not.
         assert window.short_notice(timedelta(hours=1)) is False
+    finally:
+        async with untenanted_session() as session:
+            await session.execute(text("DELETE FROM platform_maintenance_windows"))
+
+
+async def test_moving_only_the_end_keeps_the_shortest_window_rule() -> None:
+    """A scheduled window shortened by its end alone is held to the same five minutes as one
+    being scheduled, or it completes before its drain has finished."""
+    now = datetime.now(UTC)
+    async with untenanted_session() as session:
+        window = await schedule_window(
+            session,
+            reason="Replacing a disk on the database host.",
+            starts_at=now + timedelta(hours=2),
+            ends_at=now + timedelta(hours=3),
+            actor_id=None,
+        )
+    try:
+        with pytest.raises(ProblemError) as caught:
+            async with untenanted_session() as session:
+                await amend_window(
+                    session, window_id=window.id, ends_at=window.starts_at + timedelta(minutes=1)
+                )
+        assert caught.value.code == "maintenance_window_too_short"
+        async with untenanted_session() as session:
+            assert (await read_window(session, window.id)).ends_at == window.ends_at
     finally:
         async with untenanted_session() as session:
             await session.execute(text("DELETE FROM platform_maintenance_windows"))

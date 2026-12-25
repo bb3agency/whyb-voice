@@ -31,8 +31,16 @@ import pytest
 from apps.api.agents import prompts
 from apps.api.agents.service import publish_agent
 from apps.api.core.loadshed import get_platform_status, set_platform_status
+from apps.api.core.redis import get_redis
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.ops.maintenance import InFlight, read_window, schedule_window
+from apps.api.ops.maintenance import (
+    InFlight,
+    activate,
+    begin_drain,
+    read_window,
+    schedule_window,
+)
+from apps.workers import maintenance
 from apps.workers.maintenance import NOTIFY_JOB, maintenance_tick
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
@@ -338,6 +346,76 @@ async def test_one_window_from_scheduled_to_completed(monkeypatch: pytest.Monkey
         # ── 5. AND THE TICK IS IDEMPOTENT. A terminal window is not open, so the next
         #       pass finds nothing and does nothing.
         assert await maintenance_tick({}) == "no_window"
+    finally:
+        await set_platform_status(mode=restore, actor_id=None)
+        await _clear()
+
+
+async def _window_in(state: str) -> uuid.UUID:
+    """A window already past its end, in `state`, as the tick that will complete it reads it."""
+    now = datetime.now(UTC)
+    async with untenanted_session() as session:
+        window = await schedule_window(
+            session,
+            reason="Moving the database to a larger host.",
+            starts_at=now + timedelta(minutes=1),
+            ends_at=now + timedelta(hours=1),
+            max_drain_minutes=15,
+            actor_id=None,
+        )
+        assert await begin_drain(session, window_id=window.id, max_drain_minutes=15)
+        if state == "active":
+            assert await activate(
+                session, window_id=window.id, forced=False, stragglers=None, restore_mode="normal"
+            )
+        await session.execute(
+            text(
+                "UPDATE platform_maintenance_windows SET starts_at = now() - interval '1 hour', "
+                "ends_at = now() - interval '1 second' WHERE id = :id"
+            ),
+            {"id": window.id},
+        )
+    return window.id
+
+
+async def test_a_worker_that_dies_as_the_window_ends_does_not_leave_the_platform_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The window is over once that is committed, and no later tick looks at it again, so the
+    platform has to reopen in the same commit and the rest has to be owed before it."""
+    restore = (await get_platform_status(force_refresh=True)).mode
+    await _clear()
+    try:
+        await _window_in("active")
+        await set_platform_status(mode="maintenance", actor_id=None)
+
+        async def dies(*_: object, **__: object) -> None:
+            raise ConnectionError("the worker went away")
+
+        with monkeypatch.context() as broken:
+            broken.setattr(maintenance, "set_platform_status", dies)
+            broken.setattr(maintenance, "get_platform_status", dies)
+            with pytest.raises(ConnectionError):
+                await maintenance_tick({})
+        assert (await maintenance_tick({})).startswith("restoring")
+        assert (await get_platform_status(force_refresh=True)).mode == "normal"
+        assert await maintenance_tick({}) == "no_window"
+    finally:
+        await get_redis().delete(maintenance.COMPLETION_OWED_KEY)
+        await set_platform_status(mode=restore, actor_id=None)
+        await _clear()
+
+
+async def test_a_window_ended_while_draining_keeps_the_slowdown_an_operator_set() -> None:
+    """The mode moves only when a window goes active. One that never did has none to put back,
+    and an emergency declared meanwhile is not the window's to lift."""
+    restore = (await get_platform_status(force_refresh=True)).mode
+    await _clear()
+    try:
+        await _window_in("draining")
+        await set_platform_status(mode="reduced", load_shed_reason="Slow database", actor_id=None)
+        assert (await maintenance_tick({})).startswith("completed")
+        assert (await get_platform_status(force_refresh=True)).mode == "reduced"
     finally:
         await set_platform_status(mode=restore, actor_id=None)
         await _clear()
