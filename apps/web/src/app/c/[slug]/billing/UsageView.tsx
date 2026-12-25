@@ -181,7 +181,9 @@ function RatesNow({ session, lots, allowed }: { session: Session; lots: WalletLo
 
 function TodaysRates({ session }: { session: Session }) {
   const comparison = useVoiceTierComparison(session);
-  const offered = comparison.data?.tiers.filter((tier) => tier.offered) ?? [];
-  if (offered.length === 0) return comparison.isError ? NOT_LOADED : null;
+  if (comparison.isError) return NOT_LOADED;
+  if (!comparison.data) return null;
+  const offered = comparison.data.tiers.filter((tier) => tier.offered);
+  if (offered.length === 0) return null;
   return `${offered.map((tier) => `${tier.label} ${formatINRExact(tier.your_inr_per_min ?? tier.from_inr_per_min)}`).join(", ")} a minute`;
 }

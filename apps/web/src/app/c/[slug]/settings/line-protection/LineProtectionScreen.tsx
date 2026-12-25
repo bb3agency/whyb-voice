@@ -54,7 +54,8 @@ export function LineProtectionScreen() {
   const slug = session.orgSlug;
   const write = useWriteAccess(session, "org:manage", "change line protection");
   // The same read the panel below makes, from the cache.
-  const restorable = useLineIncidents(session).data?.items.some((item) => item.can_restore) ?? false;
+  const incidents = useLineIncidents(session).data;
+  const restorable = incidents !== undefined && incidents.items.some((item) => item.can_restore);
   return (
     <PageStack>
       <Panel className="empty:hidden">

@@ -1,8 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { CreditAmount, CreditLeft, creditLine, minutesLine } from "@/components/admin/credit";
-import type { TenantSummary } from "@/lib/api/admin";
+import { CreditAmount, CreditLeft, creditLine, minutesLine, type TenantCredit } from "@/components/admin/credit";
 
 /**
  * Credit in the operator console is stated MINUTES FIRST, RUPEES SECOND (founder,
@@ -75,9 +74,9 @@ describe("credit left", () => {
 });
 
 describe("the credit as one amount, in the list of clients", () => {
-  const CLIENT = { plan_tier: "prepaid", credit_inr: "210.00", minutes_left: [{ voice_tier: "clear", label: "Clear", minutes: 40 }] };
-  const said = (over: Partial<TenantSummary>) =>
-    render(<CreditAmount credit={{ ...CLIENT, ...over } as TenantSummary} />).container.textContent;
+  const CLIENT: TenantCredit = { plan_tier: "prepaid", credit_inr: "210.00", minutes_left: [{ voice_tier: "clear", label: "Clear", minutes: 40 }] };
+  const said = (over: Partial<TenantCredit>) =>
+    render(<CreditAmount credit={{ ...CLIENT, ...over }} />).container.textContent;
 
   it("says in words what an operator scans the list for", () => {
     expect(said({})).toBe("₹210");
@@ -88,7 +87,7 @@ describe("the credit as one amount, in the list of clients", () => {
   });
 
   it("says what the balance buys, and money that is in no pack", () => {
-    expect(creditLine({ ...CLIENT, credit_unpacked_inr: "50.00" } as TenantSummary)).toBe("Clear 40 min, ₹50.00 not in a pack yet");
-    expect(creditLine({ ...CLIENT, minutes_left: null } as TenantSummary)).toBeNull();
+    expect(creditLine({ ...CLIENT, credit_unpacked_inr: "50.00" })).toBe("Clear 40 min, ₹50.00 not in a pack yet");
+    expect(creditLine({ ...CLIENT, minutes_left: null })).toBeNull();
   });
 });

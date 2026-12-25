@@ -51,7 +51,7 @@ export function DailySummary() {
               : null}
         </RowValue>
       }
-      done={state.data?.enabled ?? false}
+      done={state.data !== undefined && state.data.enabled}
       hint="Your day on the phones, once a day."
     >
       {state.error ? (

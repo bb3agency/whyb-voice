@@ -38,6 +38,7 @@ export function AgentCalls({ agent, slug }: { agent: Agent; slug: string }) {
   const billing = useWriteAccess(session, "billing:read", "see what this agent spent");
   const spend = useSpend(session, undefined, { enabled: billing.allowed });
   const trial = useTrialPanel(session, agent.status !== "live");
+  const onTrial = trial.data?.on_trial === true;
   const own = stats.data?.find((row) => row.agent_id === agent.id);
   // The stats cover every agent, so a missing row is an agent with no calls.
   const total = stats.isSuccess ? (own?.calls_total ?? 0) : null;
@@ -77,7 +78,7 @@ export function AgentCalls({ agent, slug }: { agent: Agent; slug: string }) {
           <Facts parts={facts} />
         </div>
       ) : null}
-      {trial.data?.on_trial === true && agent.published && agent.status === "paused" ? (
+      {onTrial && agent.published && agent.status === "paused" ? (
         <Link href={href(`/c/${slug}`)} className={`${SECONDARY_BUTTON_SM} mt-3`}>
           <PhoneCall aria-hidden className="h-3.5 w-3.5" />
           Make a test call

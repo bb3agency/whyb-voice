@@ -4,7 +4,7 @@ import { formatCount, formatINRExact } from "@/components/ui";
 import { formatPayableINR } from "@/lib/numberDisplay";
 import type { TenantSummary } from "@/lib/api/admin";
 
-type Credit = Pick<TenantSummary, "plan_tier" | "credit_inr" | "minutes_left"> &
+export type TenantCredit = Pick<TenantSummary, "plan_tier" | "credit_inr" | "minutes_left"> &
   Partial<Pick<TenantSummary, "credit_unpacked_inr">>;
 
 /**
@@ -12,7 +12,7 @@ type Credit = Pick<TenantSummary, "plan_tier" | "credit_inr" | "minutes_left"> &
  * catalogue order the server sends. Null when the server quotes none (an invoiced client,
  * or calling funded by a trial).
  */
-export function minutesLine(credit: Credit): string | null {
+export function minutesLine(credit: TenantCredit): string | null {
   const tiers = credit.minutes_left;
   if (!tiers || tiers.length === 0) return null;
   return tiers.map((tier) => `${tier.label} ${formatCount(tier.minutes)} min`).join(" · ");
@@ -28,7 +28,7 @@ export function minutesLine(credit: Credit): string | null {
  * - A row the server sent no credit for (an older API, or a surface that does not read the
  *   wallet) says nothing rather than a zero.
  */
-export function CreditLeft({ credit, compact = false }: { credit: Credit; compact?: boolean }) {
+export function CreditLeft({ credit, compact = false }: { credit: TenantCredit; compact?: boolean }) {
   if (credit.credit_inr === undefined || (credit.credit_inr === null && credit.minutes_left == null)) {
     if (credit.plan_tier === "managed") return <span className="text-ink-muted">Moving to credits</span>;
     return <span className="text-ink-muted">—</span>;
@@ -89,7 +89,7 @@ export function CreditLeft({ credit, compact = false }: { credit: Credit; compac
  * (`creditLine` in the row's menu, `CreditLeft` in the client's own header). What an operator scans the list for is said in words beside
  * the amount: overdrawn, and money that buys no minute.
  */
-export function CreditAmount({ credit }: { credit: Credit }) {
+export function CreditAmount({ credit }: { credit: TenantCredit }) {
   if (credit.credit_inr === undefined || (credit.credit_inr === null && credit.minutes_left == null)) {
     return <span className="text-ink-muted">{credit.plan_tier === "managed" ? "Moving to credits" : "—"}</span>;
   }
@@ -110,7 +110,7 @@ export function CreditAmount({ credit }: { credit: Credit }) {
 }
 
 /** "Clear 720 min or Studio 540 min": what the balance buys, one or the other. Null when nothing is quoted. */
-export function creditLine(credit: Credit): string | null {
+export function creditLine(credit: TenantCredit): string | null {
   const loose = credit.credit_unpacked_inr;
   const parts = [
     credit.minutes_left?.map((tier) => `${tier.label} ${formatCount(tier.minutes)} min`).join(" or "),

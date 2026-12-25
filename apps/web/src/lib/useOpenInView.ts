@@ -7,7 +7,7 @@ const ROOM = 32;
 
 /**
  * Brings the open tab of a sideways row into view, when the page opens on it and whenever
- * `open` changes. `list` is the row itself, directly inside its `ScrollRegion`; the open one
+ * `open` changes. `list` is the row itself, inside its `ScrollRegion`; the open one
  * is found by `aria-selected` or `aria-current`, which a tab or a link already carries.
  *
  * The row alone is scrolled: `scrollIntoView` would move the page as well.
@@ -17,7 +17,7 @@ export function useOpenInView(list: RefObject<HTMLElement | null>, open: string)
     const row = list.current;
     const bring = () => {
       const tab = row?.querySelector<HTMLElement>('[aria-selected="true"], [aria-current]');
-      const region = row?.parentElement;
+      const region = row?.closest<HTMLElement>('[role="region"]');
       if (!tab || !region) return;
       const box = region.getBoundingClientRect();
       const at = tab.getBoundingClientRect();
