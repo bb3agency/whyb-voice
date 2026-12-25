@@ -33,6 +33,10 @@ WHAT IT MOVES: our cost, and only our cost. `unit_cost_paid` is what the ENGINE 
 the client's invoice is priced off MINUTES at their plan's rate and does not move. See
 `billing/cost_unit.py`.
 
+WHICH CALLS IT LEAVES ALONE. A call priced at our own attested minute rate (every engine in use
+today) carries `engine_rate_key` and never met a vendor's divisor, whatever currency its row
+names; and a call this same restatement already corrected is not listed again.
+
 WHICH TENANTS IT WALKS, AND WHY IT NEEDS NO ADMIN ROLE. `usage_events` rows with a
 `call_id` exist only for tenants that have published an agent — `publish_agent` writes
 `engine_agent_routes` in the transaction that mints the engine reference, and a call row is
@@ -56,12 +60,14 @@ from uuid import UUID
 
 from apps.api.billing.cost_unit import (
     MisMeteredCall,
+    correction_ref,
     mis_metered_calls,
     record_cost_unit_correction,
     restatement_delta,
 )
 from apps.api.db.session import tenant_session, untenanted_session
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def _tenants() -> list[UUID]:
@@ -74,6 +80,32 @@ async def _tenants() -> list[UUID]:
             )
         ).scalars()
         return [UUID(str(row)) for row in rows]
+
+
+async def _still_to_restate(
+    session: AsyncSession, candidates: list[MisMeteredCall], *, ref: str
+) -> list[MisMeteredCall]:
+    """The candidates a vendor's divisor really priced and nobody has restated yet.
+
+    A call priced at our own attested minute rate also says `source_currency` INR and never
+    met a divisor: it carries `engine_rate_key` (`billing/engine_minutes`). Restating one
+    would multiply a right figure, on a ledger no edit can reach.
+    """
+    if not candidates:
+        return []
+    done = set(
+        (
+            await session.execute(
+                text(
+                    "SELECT DISTINCT call_id FROM usage_events WHERE call_id = ANY(:calls) "
+                    "AND (meta ->> 'engine_rate_key' IS NOT NULL "
+                    "OR meta ->> 'correction_ref' = :ref)"
+                ),
+                {"calls": [call.call_id for call in candidates], "ref": ref},
+            )
+        ).scalars()
+    )
+    return [call for call in candidates if call.call_id not in done]
 
 
 def _describe(tenant_id: UUID, call: MisMeteredCall, delta: Decimal) -> str:
@@ -93,12 +125,15 @@ async def run(
 ) -> int:
     """Returns the number of calls corrected (or, on a dry run, that WOULD be)."""
     tenants = [only_tenant] if only_tenant else await _tenants()
+    ref = correction_ref(source_currency=currency, from_divisor=from_divisor, to_divisor=to_divisor)
     corrected = 0
     total_delta = Decimal(0)
 
     for tenant_id in tenants:
         async with tenant_session(tenant_id) as session:
-            candidates = await mis_metered_calls(session, source_currency=currency)
+            candidates = await _still_to_restate(
+                session, await mis_metered_calls(session, source_currency=currency), ref=ref
+            )
             for call in candidates:
                 if apply:
                     delta = await record_cost_unit_correction(

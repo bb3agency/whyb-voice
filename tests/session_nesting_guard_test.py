@@ -212,6 +212,12 @@ async def publish():
     assert _depth(tmp_path, {"globals.py": GLOBALS, "worker.py": worker}, "worker.publish") == 3
 
 
+def test_a_tree_that_opens_no_session_is_refused_not_passed(tmp_path: Path) -> None:
+    """A moved root or a renamed opener reads as "nothing nests" unless it is said."""
+    package = _tree(tmp_path, {"plain.py": "def add(a, b):\n    return a + b\n"})
+    assert guard.main(package, base=tmp_path) == 2
+
+
 def test_the_guard_knows_every_session_this_repo_can_open() -> None:
     """AN OPENER THE LIST DOES NOT KNOW MAKES THE WHOLE CHECK UNDER-REPORT, silently and
     everywhere — the one failure mode a guardrail must not have.

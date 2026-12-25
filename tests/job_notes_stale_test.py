@@ -17,6 +17,8 @@ from typing import Any
 
 import pytest
 from apps.api.agents.script_builder import asking_only_noted
+from apps.api.agents.script_lint import LintContext
+from apps.api.agents.script_structure import settled
 from apps.api.agents.service import campaign_agent_row
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
@@ -68,6 +70,16 @@ def test_a_step_keeps_only_the_details_the_job_notes() -> None:
     assert held.stages[1] is script.stages[1]
     # Nothing to cut: the same script back.
     assert asking_only_noted(held, noted) is held
+
+
+def test_a_detail_whose_name_holds_a_colon_is_still_asked_by_its_step() -> None:
+    """The owner names a detail "Plan: monthly or yearly" and puts it on a step. Read as
+    "label: when it is asked", it was a detail nobody notes, and the step stopped asking it."""
+    script = _collecting("Plan: monthly or yearly", "Plan: monthly or yearly: only if new")
+    noted = [CollectField(label="Plan: monthly or yearly")]
+    assert asking_only_noted(script, noted) is script
+    context = LintContext(collect=("Plan: monthly or yearly",))
+    assert settled(script, context).stages[0].collect == ["Plan: monthly or yearly"]
 
 
 async def test_a_detail_the_job_stopped_noting_is_not_asked_by_its_saved_step() -> None:
