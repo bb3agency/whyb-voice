@@ -23,7 +23,7 @@ from apps.api.agents.speech_habits import CallTurns, habits_in
 from apps.api.agents.speech_heal import Habits, Phrase, Swap, Tally
 from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import speech_heal as worker
 from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
@@ -333,6 +333,12 @@ async def _put_in(tenant_id: UUID, agent_id: UUID, kind: str = "same_opening") -
         )
 
 
+async def _due_agent() -> tuple[UUID, UUID]:
+    tenant_id, agent_id = await _agent()
+    await _seed_habit(tenant_id, agent_id)
+    return tenant_id, agent_id
+
+
 @pytest.mark.rls
 async def test_the_sweep_queues_each_due_agent_once_an_hour(
     _on: None, monkeypatch: pytest.MonkeyPatch
@@ -354,6 +360,30 @@ async def test_the_sweep_queues_each_due_agent_once_an_hour(
             )
         ).scalar_one()
     assert queued == 1
+
+
+@pytest.mark.rls
+async def test_agents_past_the_most_a_sweep_queues_have_their_turn(
+    _on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    agents = {str((await _due_agent())[1]) for _ in range(3)}
+    now = datetime.now(UTC)
+    everybody = int((await worker._sweep(now)).split()[0].removeprefix("due="))
+    async with untenanted_session() as session:
+        await session.execute(
+            text("DELETE FROM outbox_messages WHERE job = :j"), {"j": worker.AGENT_JOB}
+        )
+    monkeypatch.setattr(worker, "AGENTS_PER_TICK", 1)
+    for hour in range(1, everybody + 1):
+        await worker._sweep(now + timedelta(hours=hour))
+    async with untenanted_session() as session:
+        queued = (
+            await session.execute(
+                text("SELECT DISTINCT payload->>'agent_id' FROM outbox_messages WHERE job = :j"),
+                {"j": worker.AGENT_JOB},
+            )
+        ).scalars()
+        assert agents <= set(queued)
 
 
 @pytest.mark.rls

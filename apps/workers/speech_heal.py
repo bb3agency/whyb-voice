@@ -83,13 +83,16 @@ from apps.api.insights import service as gap_service
 from apps.api.reliability.service import enqueue_outbox_once
 from apps.workers import repair_replay
 from apps.workers.background_turn import ask_again, background_turn
+from apps.workers.fleet_walk import WalkCursor, rotating_page
 from apps.workers.repair_replay import Bench, CallsGoneError, CannotReplayError, Purse
 
 log = get_logger(__name__)
 
 AGENT_JOB: Final = "heal_agent_speech"
-#: Agents queued per sweep; the next hour picks up the rest.
+#: Agents queued per sweep. An agent stays due while its calls show a mistake, so the next hour
+#: starts after the last one queued (`fleet_walk.rotating_page`), or the rest would never be.
 AGENTS_PER_TICK: Final = 200
+SWEEP_WALK: Final = "speech_heal"
 #: How long before the next try after a database error.
 RETRY_AFTER_S: Final = 60
 #: How long one agent's step may take: inside arq's job timeout, which would kill a try half made
@@ -113,21 +116,37 @@ _DUE: Final = (
     "SELECT s.scanned_tenant_id AS tenant_id, s.agent_id "
     "FROM checked_call_scan(:since, :handles) s WHERE cardinality(s.kinds) > 0 "
     "UNION SELECT h.scanned_tenant_id, h.agent_id FROM agent_speech_heal_scan(:since) h "
-    "WHERE h.state IN ('watching', 'fixed')) due GROUP BY tenant_id, agent_id "
-    "ORDER BY tenant_id, agent_id LIMIT :limit"
+    "WHERE h.state IN ('watching', 'fixed')) due "
+    "WHERE CAST(:after AS text) IS NULL OR "
+    "(tenant_id, agent_id) > (CAST(split_part(CAST(:after AS text), ':', 1) AS uuid), "
+    "CAST(split_part(CAST(:after AS text), ':', 2) AS uuid)) "
+    "GROUP BY tenant_id, agent_id ORDER BY tenant_id, agent_id LIMIT :limit"
 )
+
+
+def _walk_key(due: tuple[UUID, UUID]) -> str:
+    return f"{due[0]}:{due[1]}"
 
 
 async def _sweep(now: datetime) -> str:
     if not runs_our_call_rules(get_settings().engine):
         return "skipped:call_rules_off"
-    async with admin_session() as directory:
-        due = (
-            await directory.execute(
+
+    async def page(after: str | None, limit: int) -> list[tuple[UUID, UUID]]:
+        async with admin_session() as directory:
+            rows = await directory.execute(
                 text(_DUE),
-                {"since": _since(now), "handles": live_handles(), "limit": AGENTS_PER_TICK},
+                {
+                    "since": _since(now),
+                    "handles": live_handles(),
+                    "after": after,
+                    "limit": limit,
+                },
             )
-        ).all()
+            return [(UUID(str(row[0])), UUID(str(row[1]))) for row in rows]
+
+    due = await rotating_page(SWEEP_WALK, page, limit=AGENTS_PER_TICK, key=_walk_key)
+    cursor = WalkCursor(SWEEP_WALK)
     hour = now.astimezone(IST).strftime("%Y%m%d%H")
     queued = 0
     for tenant_id, agent_id in due:
@@ -139,6 +158,7 @@ async def _sweep(now: datetime) -> str:
                 dedupe_key=f"speech-heal:{agent_id}:{hour}",
             )
         queued += message is not None
+        await cursor.reached_key(_walk_key((tenant_id, agent_id)))
     log.info("speech_heal_sweep", extra={"due": len(due), "queued": queued})
     return f"due={len(due)} queued={queued}"
 
