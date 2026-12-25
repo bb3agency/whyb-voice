@@ -6959,9 +6959,7 @@ async def _pipeline_settled(engine_name: str, snapshot: ExecutionSnapshot) -> Re
     finished_at = ended_at or snapshot.ended_at
     late = finished_at is not None and datetime.now(UTC) - finished_at >= PIPELINE_STALL_AFTER
     if status != "completed":
-        owed = (
-            unfinished or not unreached_settled or (_owes_usage(snapshot) and not present["usage"])
-        )
+        owed = not unreached_settled or (_owes_usage(snapshot) and not present["usage"])
         return "unfinished_pipeline" if late and owed else "settled"
 
     expected = _expected_artifacts(
