@@ -12,7 +12,7 @@ export function TryLine({ open, rateCard, className = "" }: { open: boolean; rat
     rateCard === null ? null : formatINRExact(minuteRate(rateCard, voiceNotOffered(rateCard) === "clear" ? "studio" : "clear"));
   if (!open && from === null) return null;
   return (
-    <p data-try-line="" className={`text-base leading-6 text-pretty text-ink-muted ${className}`}>
+    <p data-try-line="" className={`text-base leading-6 text-pretty max-sm:text-balance text-ink-muted ${className}`}>
       {open ? "Free trial, no card needed." : null} {from === null ? null : `${open ? "Then from" : "From"} ${from} a minute.`}
     </p>
   );

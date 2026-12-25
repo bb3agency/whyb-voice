@@ -11,11 +11,14 @@ const TOOLS: readonly { name: string; mark: string }[] = [
   { name: "Zoho CRM", mark: "zoho.ico" },
 ];
 
+/** The sixth, which makes two even rows of three on a phone. A computer's single row holds five. */
+const SIXTH = { name: "Razorpay", mark: "razorpay.png" };
+
 /** The strip under the hero. These are tools it works with, never customers. */
 export function Connects() {
   return (
-    <Section className="flex flex-wrap items-center gap-x-5 gap-y-4 px-4 py-5 sm:px-8 lg:justify-between">
-      <h2 className="text-base text-ink-muted max-lg:w-full">
+    <Section className="flex flex-wrap items-center gap-x-5 gap-y-4 px-4 py-5 max-sm:px-1.5 max-sm:pt-4 max-sm:pb-6 sm:px-8 lg:justify-between">
+      <h2 className="text-base text-ink-muted max-lg:w-full max-sm:px-2.5">
         <Link
           href="/integrations"
           className="rounded-sm underline-offset-4 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:inline-block touch:py-2.5"
@@ -23,9 +26,9 @@ export function Connects() {
           Works with
         </Link>
       </h2>
-      <ul className="grid w-full justify-start gap-x-4 gap-y-3 min-[18rem]:grid-cols-[minmax(0,auto)_minmax(0,auto)] sm:contents">
-        {TOOLS.map(({ name, mark }) => (
-          <li key={name} className="flex min-w-0 items-center wrap-anywhere gap-2.5 text-base font-emphasis text-ink">
+      <ul className="grid w-full grid-cols-1 gap-y-6 min-[18rem]:grid-cols-3 sm:contents">
+        {[...TOOLS, SIXTH].map(({ name, mark }) => (
+          <li key={name} className={`flex min-w-0 items-center wrap-anywhere gap-2.5 text-base font-emphasis text-ink max-sm:flex-col max-sm:px-1 max-sm:text-center max-sm:leading-5 ${name === SIXTH.name ? "sm:hidden" : ""}`}>
             <img
               src={`/brand/services/${mark}`}
               alt=""

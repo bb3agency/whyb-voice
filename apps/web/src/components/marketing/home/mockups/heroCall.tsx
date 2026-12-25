@@ -33,9 +33,11 @@ export function HeroCall() {
   return (
     <MockStage
       label="Example: a caller asks a coaching centre about a batch and its fees in Telugu. The AI agent answers in Telugu and offers a demo class, and a new lead is saved."
-      className="w-full max-w-sm"
+      className="relative w-full max-sm:overflow-hidden max-sm:rounded-2xl max-sm:p-4 max-sm:pb-5 sm:max-w-sm"
     >
-      <span className="relative mx-auto block aspect-square w-[min(9rem,60vw)] overflow-hidden rounded-[34%] rounded-br-none sm:w-60">
+      {/* A phone has no room for the bubble and the call, so the light is the whole tile there and
+          the call stands on it. From `sm` it is the bubble again. */}
+      <span className="block overflow-hidden max-sm:absolute max-sm:inset-0 sm:relative sm:mx-auto sm:aspect-square sm:w-60 sm:rounded-[34%] sm:rounded-br-none">
         <picture>
           <source media="(max-width: 639px)" srcSet="/brand/home/voice-small.webp" width={400} height={400} />
           <img
@@ -43,12 +45,13 @@ export function HeroCall() {
             alt=""
             width={720}
             height={720}
-            className="mk-drift absolute -inset-1/4 size-[150%] max-w-none"
+            className="mk-drift absolute max-w-none max-sm:top-1/2 max-sm:left-1/2 max-sm:-mt-[max(75vw,20rem)] max-sm:-ml-[max(75vw,20rem)] max-sm:size-[max(150vw,40rem)] sm:-inset-1/4 sm:size-[150%]"
           />
         </picture>
-        <HeroWave className="absolute inset-0 m-auto w-[54%]" />
+        <HeroWave className="absolute inset-0 m-auto w-[54%] max-sm:hidden" />
       </span>
-      <span className="mt-6 flex flex-col gap-2 sm:mt-10">
+      <HeroWave className="relative mx-auto my-9 block w-36 sm:hidden" />
+      <span className="relative flex flex-col gap-2 sm:mt-10">
         <Said turn={CALL_TURNS[1]!} />
         <Said turn={CALL_TURNS[2]!} className="mk-sim-step mk-d3" />
         <span className="mk-sim-step mk-d5 mt-1 flex justify-center">

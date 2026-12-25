@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Head, NAME, Section, TRAY, WORDS } from "./frame";
+import { Head, NAME, Section, TRAY, TRAY_EDGE, WORDS } from "./frame";
 import { Tag } from "./mockups/kit";
 import { MockStage } from "./mockups/stage";
 
@@ -104,12 +104,12 @@ export function OnCall() {
   return (
     <Section id="on-call">
       <Head title="It gets things done on the call">One example call to a function hall. You choose what your agent may do.</Head>
-      <div className="px-4 pb-6 sm:px-8 lg:px-3">
+      <div className={`pb-6 ${TRAY_EDGE} lg:px-3`}>
         <div className={`${TRAY} relative`}>
           <PlayingCall />
-          <ol className="grid grid-cols-1 p-4 sm:p-6 lg:grid-cols-5 lg:px-0 lg:pt-20 lg:pb-10">
+          <ol className="grid grid-cols-1 p-4 max-sm:px-2.5 max-sm:py-5 sm:p-6 lg:grid-cols-5 lg:px-0 lg:pt-20 lg:pb-10">
             {STEPS.map(({ at, name, words, result, mark, href }, i) => (
-              <li key={name} className="relative flex min-w-0 gap-3 pb-5 sm:gap-4 last:pb-0 lg:flex-col lg:gap-0 lg:pb-0">
+              <li key={name} className="relative flex min-w-0 gap-3 pb-6 sm:gap-4 last:pb-0 lg:flex-col lg:gap-0 lg:pb-0">
                 {/* The badge and its line are in pixels, so larger text gets the width. The line that joins the steps: down the side on a phone, the sound itself on a computer. */}
                 {i < STEPS.length - 1 ? <span aria-hidden className="absolute top-[48px] bottom-0 left-[24px] w-px bg-brand lg:hidden" /> : null}
                 <span aria-hidden className="ml-[calc(1.25rem+24px)] hidden h-5 w-px bg-brand lg:block" />
@@ -124,7 +124,7 @@ export function OnCall() {
                     </span>
                   </p>
                   <h3 className={NAME}>
-                    <Link href={href} className={LINK}>
+                    <Link href={href} className={`${LINK} touch:max-lg:-my-2.5 touch:max-lg:py-2.5`}>
                       {name}
                     </Link>
                   </h3>
@@ -140,10 +140,10 @@ export function OnCall() {
       </div>
       <div className="px-4 pb-10 sm:px-8 lg:flex lg:items-baseline lg:gap-6 lg:pb-14">
         <h3 className="text-base leading-6 font-emphasis text-ink lg:shrink-0">It can call new leads from</h3>
-        <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 lg:mt-0">
+        <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 max-lg:mt-3 max-lg:gap-1.5 lg:mt-0">
           {SOURCES.map(({ name, href }) => (
             <li key={name} className="text-base leading-6 text-ink-muted">
-              <Link href={href} className={LINK}>
+              <Link href={href} className={`${LINK} max-lg:block max-lg:rounded-full max-lg:border max-lg:border-line max-lg:px-3.5 max-lg:py-2.5 touch:max-lg:py-2.5 max-lg:text-ink`}>
                 {name}
               </Link>
             </li>

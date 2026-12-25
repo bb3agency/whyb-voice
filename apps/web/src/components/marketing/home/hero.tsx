@@ -24,7 +24,7 @@ import { TryLine } from "./tryLine";
 export function Hero({ open, rateCard }: { open: boolean; rateCard: PublicRateCard | null }) {
   return (
     <Section className="grid grid-cols-1 lg:min-h-[41rem] lg:grid-cols-2">
-      <div className="flex flex-col justify-center px-4 pt-10 pb-8 sm:px-8 lg:py-12">
+      <div className="flex flex-col justify-center px-4 pt-12 pb-9 sm:px-8 lg:py-12">
         <h1 className="text-[length:clamp(1.75rem,9vw,3.25rem)] leading-[1.06] font-normal tracking-[-0.03em] text-ink lg:text-[length:min(4.3vw,3.5rem)]">
           An AI agent that <br />
           answers your phone <br />
@@ -43,7 +43,7 @@ export function Hero({ open, rateCard }: { open: boolean; rateCard: PublicRateCa
         </div>
         <TryLine open={open} rateCard={rateCard} className="mt-4" />
       </div>
-      <div className="flex items-center justify-center border-line bg-app px-4 py-9 max-lg:border-t sm:py-12 sm:px-8">
+      <div className="flex items-center justify-center border-line px-1.5 pb-1.5 sm:border-t sm:bg-app sm:px-8 sm:py-12 lg:border-t-0">
         <HeroCall />
       </div>
     </Section>

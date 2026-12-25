@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 import { useMotion } from "@/components/marketing/motion";
 
@@ -18,10 +18,12 @@ import { useMotion } from "@/components/marketing/motion";
 export function MockStage({
   children,
   className = "",
+  style,
   label,
 }: {
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
   /**
    * A mockup that carries meaning gets a short name and is exposed as one image; one that
    * only decorates a sentence beside it is hidden from assistive technology entirely.
@@ -72,6 +74,7 @@ export function MockStage({
     <div
       ref={ref}
       className={className}
+      style={style}
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
     >
       {children}

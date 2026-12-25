@@ -38,7 +38,7 @@ const RISK_REVERSAL: readonly string[] = [
   "Pause it from your dashboard any time",
 ];
 
-const CELL = "flex flex-col px-4 py-7 sm:px-8 lg:py-12";
+const CELL = "flex flex-col px-4 py-7 max-sm:py-6 sm:px-8 lg:py-12";
 
 export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
   const held = rateCard === null ? null : voiceNotOffered(rateCard);
@@ -80,7 +80,7 @@ export function Cost({ rateCard }: { rateCard: PublicRateCard | null }) {
           {tierLabel(rateCard, held)}: {voiceNotOfferedNotice(rateCard)}
         </p>
       ) : null}
-      <div className="flex flex-col gap-5 border-t border-line px-4 py-6 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-5 border-t border-line px-4 py-6 max-lg:gap-6 max-lg:py-7 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
         <ul className="flex flex-col gap-2.5 lg:flex-row lg:gap-8">
           {RISK_REVERSAL.map((promise) => (
             <li key={promise} className="flex items-start gap-2 text-base text-balance text-ink-muted">
