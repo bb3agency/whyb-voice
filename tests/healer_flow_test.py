@@ -591,6 +591,31 @@ async def test_resolving_needs_the_step_up_word() -> None:
     assert response.status_code in (401, 403), response.text
 
 
+async def test_closing_a_closed_problem_again_writes_no_second_audit_row() -> None:
+    incident_id = await _incident()
+    headers = {
+        "Authorization": f"Bearer {await _admin()}",
+        "X-Confirm-Action": f"resolve_heal_incident:{incident_id}",
+    }
+    async with _client() as client:
+        for _ in range(2):
+            response = await client.post(
+                f"/v1/ops/healer/incidents/{incident_id}/resolve", headers=headers
+            )
+            assert response.status_code == 200, response.text
+    async with untenanted_session() as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT count(*) FROM audit_log WHERE action = 'healer.incident_resolved' "
+                    "AND object_id = :o"
+                ),
+                {"o": str(incident_id)},
+            )
+        ).scalar()
+    assert rows == 1
+
+
 async def test_the_public_status_page_names_no_client() -> None:
     tenant_id, agent_id, _ = await _org("public")
     async with untenanted_session() as session:

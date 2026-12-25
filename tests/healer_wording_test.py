@@ -194,3 +194,15 @@ def test_progress_reads_the_founders_examples() -> None:
         )
         == "Fixed automatically after 3 tries"
     )
+
+
+@pytest.mark.parametrize("hold", ["gone", "not_answering", "unsupported"])
+def test_a_line_that_could_not_be_held_is_not_said_to_be(hold: str) -> None:
+    said = wording.progress(
+        playbook="line_protection",
+        automatic=True,
+        state="mitigated",
+        last_outcome=f"held:{hold}",
+        attempts=1,
+    )
+    assert said.startswith("Line not held")

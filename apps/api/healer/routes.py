@@ -1133,19 +1133,20 @@ async def resolve_incident(
 ) -> IncidentOut:
     step_up.require(x_confirm_action, resolve_confirmation(incident_id))
     incident = await _incident_or_404(session, incident_id)
-    await decisions.resolve(
+    # Closed already, by the healer or somebody else: no row for a change nobody made.
+    if await decisions.resolve(
         session, incident, actor_type="admin", actor_id=principal.user_id, reason=None
-    )
-    await write_audit(
-        session,
-        actor=principal,
-        action="healer.incident_resolved",
-        tenant_id=incident.tenant_id,
-        object_type="heal_incident",
-        object_id=str(incident.id),
-        ip=client_request_ip(request),
-        summary={"playbook": incident.playbook, "was": incident.state},
-    )
+    ):
+        await write_audit(
+            session,
+            actor=principal,
+            action="healer.incident_resolved",
+            tenant_id=incident.tenant_id,
+            object_type="heal_incident",
+            object_id=str(incident.id),
+            ip=client_request_ip(request),
+            summary={"playbook": incident.playbook, "was": incident.state},
+        )
     return await _one_incident_out(session, await _incident_or_404(session, incident_id))
 
 
