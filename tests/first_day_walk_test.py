@@ -9,6 +9,7 @@ payment itself is `money_walk_test`'s and is only credited here.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -157,6 +158,35 @@ async def _notice_address(tenant_id: UUID) -> str | None:
     async with tenant_session(tenant_id) as session:
         found = await session.scalar(text("SELECT billing_email FROM organizations"))
         return None if found is None else str(found)
+
+
+async def test_a_sign_up_sent_again_answers_with_the_business_it_made(made: list[UUID]) -> None:
+    """The reply was lost after the business was made. The same press again, the free address the
+    form then offers, and two tabs at once all lead to the one business and its one trial."""
+    async with _browser() as browser:
+        email = _address("owner")
+        await _signs_up(browser, email)
+        owner = await _sets_up_a_business(browser, email, made)
+        name = _ok(await browser.get("/v1/me"))["organization"]["name"]
+        body = {"business_name": name, "vertical_template": "clinic", **signup_terms_body()}
+        for again in (body, {**body, "slug": f"{owner.slug}-2"}):
+            answer = _ok(await browser.post("/v1/auth/signup", json=again), 201)
+            assert (answer["slug"], answer["tenant_id"]) == (owner.slug, str(owner.tenant_id))
+        # Another business, or an address of its own, is one more business.
+        second = _ok(
+            await browser.post("/v1/auth/signup", json={**body, "slug": f"second-{owner.slug}"}),
+            201,
+        )
+        made.append(UUID(second["tenant_id"]))
+        assert second["tenant_id"] != str(owner.tenant_id)
+
+    async with _browser() as tabs:
+        email = _address("owner")
+        await _signs_up(tabs, email)
+        body["business_name"] = f"Asha Flowers {uuid.uuid4().hex[:6]}"
+        both = await asyncio.gather(*(tabs.post("/v1/auth/signup", json=body) for _ in range(2)))
+        assert len({_ok(one, 201)["tenant_id"] for one in both}) == 1
+        made.append(UUID(both[0].json()["tenant_id"]))
 
 
 async def test_a_notice_address_the_owner_typed_is_kept(made: list[UUID]) -> None:
