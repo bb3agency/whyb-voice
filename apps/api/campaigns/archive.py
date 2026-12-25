@@ -112,6 +112,12 @@ async def archive_campaign(
         text(
             "UPDATE campaigns SET archived_at = now(), archived_by = :by, "
             "archived_by_realm = :realm, archive_reason = :reason, schedule = NULL, "
+            # Put away by a person now, whatever had paused it: left standing, "out of credit"
+            # would have a top-up start it by itself once it is restored. A rise in opt-outs
+            # stays, because it still has to be reviewed.
+            "auto_pause_reason = CASE WHEN auto_pause_reason = 'complaint_spike' "
+            "THEN auto_pause_reason END, "
+            "paused_by_maintenance_id = NULL, paused_by_heal_id = NULL, "
             "updated_at = now() WHERE id = :cid AND archived_at IS NULL"
         ),
         {"cid": campaign_id, "by": by, "realm": realm, "reason": reason},

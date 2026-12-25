@@ -28,13 +28,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any, Literal, get_args
+from typing import Any, Final, Literal, get_args
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.rates import ROUNDING
+from apps.api.campaigns import complaint_spike
 from apps.api.compliance.optout import OPTOUT_PURPOSE
 from apps.api.core.errors import ProblemError
 from apps.api.crm.cut_short import cut_short_sql
@@ -607,27 +608,46 @@ async def follow_up_leads(
     ]
 
 
+_OPT_OUT_COLUMNS: Final = (
+    "SELECT cl.call_id, cl.captured_at, cl.evidence->>'matched', "
+    "  (SELECT cc.name FROM campaign_contacts cc WHERE cc.campaign_id = k.campaign_id "
+    "   AND cc.phone_e164 = k.to_e164 LIMIT 1) "
+    "FROM consent_ledger cl JOIN calls k ON k.id = cl.call_id "
+)
+_OPT_OUTS_NEWEST: Final = (
+    "AND cl.status = 'withdrawn' AND cl.purpose = :purpose "
+    "ORDER BY cl.captured_at DESC, cl.id DESC LIMIT :limit"
+)
+_OPT_OUTS_SQL: Final = text(f"{_OPT_OUT_COLUMNS} WHERE k.campaign_id = :cid {_OPT_OUTS_NEWEST}")
+_ACCOUNT_OPT_OUTS_SQL: Final = text(
+    f"{_OPT_OUT_COLUMNS} WHERE k.direction = 'outbound' "
+    "AND cl.captured_at > now() - make_interval(days => :days) "
+    "AND EXISTS (SELECT 1 FROM campaigns c WHERE c.id = :cid AND c.status = 'paused' "
+    "  AND c.auto_pause_reason = 'complaint_spike' AND c.complaint_reviewed_at IS NULL) "
+    f"{_OPT_OUTS_NEWEST}"
+)
+
+
 async def opt_outs(session: AsyncSession, *, campaign_id: UUID, limit: int) -> list[dict[str, Any]]:
     """The people on this campaign who asked not to be called, newest first.
 
     What each said is the consent ledger's own evidence phrase, which was passed through
     the transcript redactor before it was stored (`compliance/optout.detect_opt_out`), so
     a number spoken inside it is already masked. Never the raw transcript.
+
+    A campaign can be paused for a rise over ALL the account's outbound calls with none of it
+    its own (`complaint_spike`, scope "sender"). Resume waits for the owner to have read them,
+    so there the account's are what is listed: its own would be an empty page to confirm.
     """
     await _campaign_status(session, campaign_id)
-    rows = (
-        await session.execute(
-            text(
-                "SELECT cl.call_id, cl.captured_at, cl.evidence->>'matched', "
-                "  (SELECT cc.name FROM campaign_contacts cc WHERE cc.campaign_id = k.campaign_id "
-                "   AND cc.phone_e164 = k.to_e164 LIMIT 1) "
-                "FROM consent_ledger cl JOIN calls k ON k.id = cl.call_id "
-                "WHERE k.campaign_id = :cid AND cl.status = 'withdrawn' AND cl.purpose = :purpose "
-                "ORDER BY cl.captured_at DESC, cl.id DESC LIMIT :limit"
-            ),
-            {"cid": campaign_id, "purpose": OPTOUT_PURPOSE, "limit": limit},
-        )
-    ).all()
+    params = {"cid": campaign_id, "purpose": OPTOUT_PURPOSE, "limit": limit}
+    rows = (await session.execute(_OPT_OUTS_SQL, params)).all()
+    if not rows:
+        rows = (
+            await session.execute(
+                _ACCOUNT_OPT_OUTS_SQL, {**params, "days": complaint_spike.SENDER_WINDOW_DAYS}
+            )
+        ).all()
     return [
         {"call_id": r[0], "at": r[1], "words_redacted": r[2], "contact_name": r[3]} for r in rows
     ]
