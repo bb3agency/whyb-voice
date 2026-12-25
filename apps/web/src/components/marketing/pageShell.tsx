@@ -35,7 +35,7 @@ import { LookMarker } from "@/components/lookMarker";
 import { SkipLink } from "@/components/ui";
 import { MAIN_CONTENT_ID } from "@/lib/mainContent";
 import { LEGAL_DOCUMENTS } from "@/lib/legal";
-import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { JOB_PAGES, PUBLIC_ROUTES } from "@/lib/site";
 
 import { SmoothScroll } from "./motion";
@@ -132,12 +132,9 @@ export function PageActions({ className = "" }: { className?: string }) {
       <AppHostLink href="/signup" className={CTA_PRIMARY}>
         {CTA_LABEL}
       </AppHostLink>
-      {/* Only when there is an address to give: an invented one bounces. */}
-      {SIGNUP_CONTACT_EMAIL ? (
-        <a href={`mailto:${SIGNUP_CONTACT_EMAIL}`} className={CTA_SECONDARY}>
-          Write to us
-        </a>
-      ) : null}
+      <a href={`mailto:${SUPPORT_EMAIL}`} className={CTA_SECONDARY}>
+        Write to us
+      </a>
     </div>
   );
 }
@@ -258,12 +255,10 @@ export function MarketingFooter() {
             <p className="mt-3 text-sm text-pretty text-ink-muted">
               AI phone agents for Indian businesses.
             </p>
-            {SIGNUP_CONTACT_EMAIL ? (
-              <EmailLink
-                address={SIGNUP_CONTACT_EMAIL}
-                className="mt-1 inline-block rounded-sm py-1 text-[length:min(0.875rem,6vw)] leading-5 wrap-anywhere text-ink underline underline-offset-4 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
-              />
-            ) : null}
+            <EmailLink
+              address={SUPPORT_EMAIL}
+              className="mt-1 inline-block rounded-sm py-1 text-[length:min(0.875rem,6vw)] leading-5 wrap-anywhere text-ink underline underline-offset-4 hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong touch:py-3"
+            />
           </div>
           <div className="grid grid-cols-1 gap-x-6 gap-y-8 min-[22.5rem]:grid-cols-2 md:grid-cols-4">
             <FooterLinks name="Site" title="The site" items={[{ href: "/", label: "Home" }, ...NAV_ROUTES]} />

@@ -3,28 +3,11 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 import { agentInitial, agentSlots, preferredAgentSlot, AGENT_COLOURS } from "@/lib/agentColour";
+import { lightGround, type LightName } from "@/lib/light/palettes";
 
-/** Full class names, so the build keeps them. White on every fill is 4.5:1 or better (`look.css`). */
-const SOLID = [
-  "bg-agent-1",
-  "bg-agent-2",
-  "bg-agent-3",
-  "bg-agent-4",
-  "bg-agent-5",
-  "bg-agent-6",
-  "bg-agent-7",
-  "bg-agent-8",
-] as const;
-const OUTLINE = [
-  "text-agent-1",
-  "text-agent-2",
-  "text-agent-3",
-  "text-agent-4",
-  "text-agent-5",
-  "text-agent-6",
-  "text-agent-7",
-  "text-agent-8",
-] as const;
+/** The light of each of the eight colours (`lib/agentColour.ts`), in their order, so a mark and the
+ *  agent's bar in a chart are one colour. */
+const AGENT_LIGHTS = ["garden", "evening", "sunrise", "night", "rose", "sea", "festival", "plum"] as const satisfies readonly LightName[];
 
 const SIZE = {
   /** Inside a table row. */
@@ -59,8 +42,9 @@ export function AgentRoster({ ids, children }: { ids: readonly string[] | null |
 }
 
 /**
- * AN AGENT'S MARK: its colour and initial in a square with a speech corner. Round marks are
- * people and businesses (`Avatar`); this shape is an agent and nothing else.
+ * AN AGENT'S MARK: a light of its own in a square with a speech corner. Round marks are people and
+ * businesses (`Avatar`); this shape is an agent and nothing else. From the ninth agent the light has
+ * a white middle.
  *
  * Hidden from assistive technology and never shown alone: the name stands beside it, because
  * several of the colours look alike with red-green colour blindness and marks repeat past
@@ -80,19 +64,17 @@ export function AgentMark({
 }) {
   const roster = useContext(RosterContext);
   const slot = !id || roster === "loading" ? null : (roster?.slots.get(id) ?? preferredAgentSlot(id));
-  const look =
-    slot === null
-      ? "bg-surface-muted text-ink-muted"
-      : slot < AGENT_COLOURS
-        ? `${SOLID[slot]} text-white`
-        : `border-[1.5px] border-current bg-surface ${OUTLINE[slot - AGENT_COLOURS]}`;
+  const shape = `inline-flex shrink-0 select-none items-center justify-center rounded-[30%] rounded-bl-[10%] ${SIZE[size]} ${className}`;
+  // Not known yet: its letter on grey rather than another agent's light for a moment.
+  if (slot === null)
+    return (
+      <span aria-hidden data-agent-slot="none" className={`${shape} bg-surface-muted font-semibold leading-none text-ink-muted`}>
+        {agentInitial(name)}
+      </span>
+    );
   return (
-    <span
-      aria-hidden
-      data-agent-slot={slot ?? "none"}
-      className={`inline-flex shrink-0 select-none items-center justify-center rounded-[30%] rounded-bl-[10%] font-semibold leading-none ${SIZE[size]} ${look} ${className}`}
-    >
-      {agentInitial(name)}
+    <span aria-hidden data-agent-slot={slot} className={shape} style={lightGround(AGENT_LIGHTS[slot % AGENT_COLOURS]!, "50% 50%", "150%")}>
+      {slot < AGENT_COLOURS ? null : <span className="size-[38%] rounded-[30%] rounded-bl-[10%] bg-surface" />}
     </span>
   );
 }

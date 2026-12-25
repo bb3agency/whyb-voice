@@ -6,7 +6,8 @@ import { publicPageMetadata } from "@/lib/seo/metadata";
 
 import { Details, type Detail } from "@/components/marketing/details";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
-import { TRAY } from "@/components/marketing/home/frame";
+import { LightTray } from "@/components/marketing/lightStage";
+import type { LightName } from "@/lib/light/palettes";
 import { MockStage } from "@/components/marketing/home/mockups/stage";
 import { ClosingCta, INLINE_LINK, MarketingPage } from "@/components/marketing/pageShell";
 import { DayScene } from "@/components/marketing/scenes/interiorScenes";
@@ -82,10 +83,12 @@ const rows = (items: readonly { title: string; body: string }[]): readonly Detai
   items.map(({ title, body }) => ({ key: title, name: title, words: <p>{body}</p> }));
 
 /** A picture on its tray beside the points it shows, above them on a phone. */
-function Shown({ picture, items }: { picture: ReactNode; items: readonly Detail[] }) {
+function Shown({ picture, light, items }: { picture: ReactNode; light: LightName; items: readonly Detail[] }) {
   return (
     <div className={`${HOME.contentGap} grid grid-cols-1 gap-x-10 gap-y-4 lg:grid-cols-2`}>
-      <div className={`${TRAY} flex items-center justify-center px-4 pt-6 pb-12 lg:order-last lg:py-14`}>{picture}</div>
+      <LightTray light={light} className="flex items-center justify-center px-4 pt-6 pb-12 lg:order-last lg:py-14">
+        {picture}
+      </LightTray>
       <Details items={items} />
     </div>
   );
@@ -98,6 +101,7 @@ export default function WhyWhybPage() {
         title="AI agent or telecaller"
         lede="What each one does for the same day of calls."
         scene={<DayScene />}
+        light="evening"
       />
 
       <Chapter>
@@ -114,6 +118,7 @@ export default function WhyWhybPage() {
           }
         >
           <Shown
+            light="sunrise"
             picture={
               <MockStage className="w-full max-w-sm" label="Illustration of a busy hour: four calls at 11 in the morning, in Telugu, Hindi and English, all being answered at once.">
                 <BusyHourMock />
@@ -128,7 +133,7 @@ export default function WhyWhybPage() {
           title="Your team closes the sale"
           lede="The agent makes the first call."
         >
-          <Shown picture={<SortScene />} items={rows(QUALIFICATION)} />
+          <Shown light="festival" picture={<SortScene />} items={rows(QUALIFICATION)} />
         </Band>
       </Chapter>
 

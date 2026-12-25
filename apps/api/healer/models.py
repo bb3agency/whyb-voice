@@ -296,7 +296,8 @@ VOICE_RUNGS: Final = ("clear", "studio")
 VOICE_SWITCH_REASONS: Final = ("voice_failed", "silent_call")
 #: `switched` the agent is on its backup voice; `restored` it has its own back; `held` it
 #: stays on the backup until a person decides; `stood_down` the owner chose a voice; `undone`
-#: the switch's read-back failed and the voice before it was put back; `shadow` dry run.
+#: the switch did not go through and the voice before it was put back; `shadow` dry run. A
+#: `switched` row of an incident still `open` is a switch whose step was cut short.
 VOICE_SWITCH_STATES: Final = ("switched", "restored", "held", "stood_down", "undone", "shadow")
 MAX_SUMMARY: Final = 4000
 

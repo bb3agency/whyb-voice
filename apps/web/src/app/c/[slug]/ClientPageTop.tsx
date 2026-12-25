@@ -2,19 +2,25 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { CircleHelp, Rocket, UserRound } from "lucide-react";
 
 import { AgentRoster } from "@/components/console/agentMark";
 import { PageTop, PageTopFrame, type PageTopProps } from "@/components/console/pageTop";
+import type { PlaceBadge } from "@/components/console/placeMark";
 import { PageColumns, Panel } from "@/components/console/panel";
 import { RouteLoading } from "@/components/console/routeLoading";
 import { useAgents } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
 import { leadNouns, useLeadNouns, type LeadNouns } from "@/lib/businessCapabilities";
+import { clientNavigation, type NavItem } from "@/lib/clientNav";
 import { clientPageTitle } from "@/lib/clientPageTitle";
 import { isFirstAgentGuide } from "@/lib/firstAgentGuide";
 import { lookup } from "@/lib/lookup";
 import { useLook } from "@/lib/look";
+import { placeOf } from "@/lib/places";
 import { useTabTitle } from "@/lib/tabTitle";
+
+import { currentItem } from "./ClientSidebar";
 
 /** The page top over every screen of the console, and the account's agents for their marks. */
 export function ClientPageTop({ slug, children }: { slug: string; children: ReactNode }) {
@@ -25,10 +31,20 @@ export function ClientPageTop({ slug, children }: { slug: string; children: Reac
   const look = useLook() !== undefined;
   return (
     // The first agent's guide says its own name (`OnboardingStage`).
-    <PageTopFrame on={look && !isFirstAgentGuide(pathname)} title={title}>
+    <PageTopFrame on={look && !isFirstAgentGuide(pathname)} title={title} badge={clientPlace(slug, pathname)}>
       {children}
     </PageTopFrame>
   );
+}
+
+/** Screens the menu does not list (`UNLISTED` in `clientPageTitle`), by the word after the slug. */
+const UNLISTED_ICONS: Readonly<Record<string, NavItem["icon"]>> = { "go-live": Rocket, help: CircleHelp, account: UserRound };
+
+/** The part of the console an address is, with the menu's icon for it. Undefined where no screen is. */
+export function clientPlace(slug: string, pathname: string): PlaceBadge | undefined {
+  const icon =
+    lookup(UNLISTED_ICONS, addressWords(pathname)[3] ?? "") ?? currentItem(clientNavigation(slug), pathname)?.icon;
+  return icon && { place: placeOf(pathname), icon };
 }
 
 /**

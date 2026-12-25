@@ -6,7 +6,8 @@
  *
  * The origin is a `next dev` whose API answers sample data, never a client's account; the slug and
  * the finished call are that sample's own. Writes
- * PNGs; convert them to WebP at 1680px (computer) and 640px (phone) wide. Phone numbers are
+ * PNGs; convert them to WebP at 1680px (computer) and 640px (phone) wide, and change `TAKEN` in
+ * `components/marketing/home/screens.tsx`. Phone numbers are
  * masked in the page before the picture is taken, so none can be dialled.
  */
 import { chromium } from "playwright-core";

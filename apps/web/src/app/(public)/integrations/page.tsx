@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Band, Chapter, HOME } from "@/components/marketing/home/band";
 import { PageCards } from "@/components/marketing/estate/contentParts";
 import { ClosingCta, MarketingPage } from "@/components/marketing/pageShell";
+import { ToolsScene } from "@/components/marketing/scenes/scenes";
 import { PageHero } from "@/components/marketing/why/pageHero";
 import { INTEGRATIONS } from "@/lib/marketing/content";
 import type { IntegrationPageCopy } from "@/lib/marketing/content/types";
@@ -32,6 +33,8 @@ export default function IntegrationsPage() {
         label="Integrations"
         title={HUB.heading}
         lede="Connect once, then choose which agents use each one."
+        scene={<ToolsScene />}
+        light="sea"
       />
       {GROUPS.map((group) => (
         <Chapter key={group.id}>

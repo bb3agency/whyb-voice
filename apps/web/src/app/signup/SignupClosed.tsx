@@ -12,7 +12,7 @@ import { ProblemNotice, Skeleton } from "@/components/ui";
 import { partnerCodeFromLocation, withPartnerCode } from "@/lib/api/partners";
 import { CLIENT_CONSOLE_PATH, CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
 import { withNext } from "@/lib/authn/nextPath";
-import { SIGNUP_CONTACT_EMAIL } from "@/lib/signupConfig";
+import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 
 /**
  * Open or closed, as the server says right now; `waiting` until it has said. The kill switch is
@@ -115,10 +115,10 @@ export function SignupClosed({
               ? "Give it a few minutes and try again."
               : "Talk to us and we will set your business up with you.")}
         </p>
-        {!deferred && SIGNUP_CONTACT_EMAIL && (
+        {!deferred && (
           <p className="text-body text-ink-muted">
             Write to{" "}
-            <EmailLink address={SIGNUP_CONTACT_EMAIL} className={`${INLINE_LINK} [overflow-wrap:anywhere]`} />
+            <EmailLink address={SUPPORT_EMAIL} className={`${INLINE_LINK} [overflow-wrap:anywhere]`} />
             , or reply to whoever showed you the demo.
           </p>
         )}

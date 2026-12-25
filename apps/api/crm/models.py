@@ -195,6 +195,12 @@ class Call(PKMixin, TimestampMixin, Base):
         ),
         # An inbound line's Calls taken list (D-997), newest first.
         Index("ix_calls_inbound_line", "inbound_line_id", "started_at"),
+        # Removing a forwarded line clears it from the calls that tested it.
+        Index(
+            "ix_calls_forwarding_test",
+            "forwarding_test_id",
+            postgresql_where=text("forwarding_test_id IS NOT NULL"),
+        ),
         # The Make a call screen's recent list: a few rows per account, newest first.
         Index(
             "ix_calls_placed_by_person",

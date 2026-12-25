@@ -320,6 +320,7 @@ export default function DevelopersPage() {
         title={HUB.heading}
         lede="Place calls, send leads and receive events from your own software."
         scene={<ApiScene />}
+        light="evening"
         nav={<JumpLinks links={SECTIONS} />}
       />
 
