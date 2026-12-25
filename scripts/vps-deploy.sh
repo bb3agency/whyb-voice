@@ -1122,20 +1122,33 @@ rolling_back_onto_a_newer_database() {
   return 0
 }
 
+# `deployed-sha` says what the containers run, never what the database holds: a cluster restored
+# to a moment before a migration (runbooks/database-restore.md §7.2) is behind both. The running
+# api has this release's own alembic tree whenever this is asked, and `/healthz/ready` compares
+# it with the database. Any answer but a clean one migrates: that costs a no-op run, where the
+# other mistake puts this release on an old schema.
+live_schema_is_current() {
+  curl -fsS --max-time 10 http://127.0.0.1:8000/healthz/ready >/dev/null 2>&1
+}
+
 run_migrations() {
   in_plan api || in_plan workers || in_plan workers-bulk || in_plan voice-runtime || return 0
   step "migrations"
 
   # NOTHING TO APPLY, NOTHING RUN. When no revision and no seed changed since the commit
-  # every component is recorded as running, the database is already at this release's
-  # head and the seed already ran on it, so the three one-off containers (about 25s) are
+  # every component is recorded as running, and the running api finds the database at its own
+  # head, the seed already ran on it too, so the three one-off containers (about 25s) are
   # skipped. Not on --all, and not without a usable record: both mean "trust nothing".
   # A rollback changes alembic/ by definition, so it never takes this path.
   local last
   last=$(last_deployed_sha)
   if [[ "$MODE" != all && -n "$last" ]] && git -C "$ROOT" diff --quiet "$last" HEAD -- alembic alembic.ini scripts/seed.py; then
-    log "no migration or seed changes since ${last:0:12} — skipped"
-    return 0
+    if live_schema_is_current; then
+      log "no migration or seed changes since ${last:0:12} — skipped"
+      return 0
+    fi
+    log "no migration or seed changes since ${last:0:12}, but the running api does not confirm
+     that the database is up to date — migrating"
   fi
 
   # ================================ ORDERING ======================================
@@ -1211,12 +1224,10 @@ health_url() {
   esac
 }
 
-wait_healthy() {
+# Polls a component's page for the whole window; false when it never answered.
+answers() {
   local component=$1 url attempt
-  if ! url=$(health_url "$component"); then
-    wait_settled "$component"
-    return 0
-  fi
+  url=$(health_url "$component")
   log "waiting for $component at $url (${HEALTH_ATTEMPTS}x${HEALTH_INTERVAL_S}s)"
   for (( attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt++ )); do
     if curl -fsS --max-time 5 "$url" >/dev/null 2>&1; then
@@ -1225,7 +1236,16 @@ wait_healthy() {
     fi
     sleep "$HEALTH_INTERVAL_S"
   done
-  die "$component never became healthy at $url within
+  return 1
+}
+
+wait_healthy() {
+  local component=$1
+  if ! health_url "$component" >/dev/null; then
+    wait_settled "$component"
+    return 0
+  fi
+  answers "$component" || die "$component never became healthy at $(health_url "$component") within
      $(( HEALTH_ATTEMPTS * HEALTH_INTERVAL_S ))s. It is running the NEW image and failing.
      Logs:  docker compose -p $COMPOSE_PROJECT -f $COMPOSE_FILE logs --tail=200 $component
      Then:  runbooks/deploy-failed.md §4"
@@ -1407,8 +1427,30 @@ deploy_web() {
     pm2 start "$ROOT/apps/web/ecosystem.config.cjs" --update-env
     pm2 save
   fi
-  wait_healthy web
+  if ! answers web; then put_web_back "$web"; fi
   rm -rf "$web/.next-prev"
+}
+
+# The new web build does not answer, so every page of the site is down while the build that
+# served them a moment ago is still on disk. Put that one back, then stop the deploy. The API it
+# talks to is already the new one, as in the minutes of every deploy before this step.
+put_web_back() {
+  local web=$1 logs="Logs:  pm2 logs whyb-web --lines 200 --nostream
+     Then:  runbooks/deploy-failed.md §5"
+  [[ -d "$web/.next-prev" ]] || die "the web never answered at $(health_url web), and there is no
+     earlier build on this server to put back. The site is down.
+     $logs"
+  warn "the new web build does not answer; putting the previous one back"
+  mv "$web/.next" "$web/.next-build"
+  mv "$web/.next-prev" "$web/.next"
+  pm2 reload whyb-web --update-env
+  answers web || die "neither the new web build nor the previous one answers at $(health_url web).
+     The site is down. The new build is in $web/.next-build.
+     $logs"
+  die "the new web build never answered, so the PREVIOUS one was put back and serves the site.
+     Everything else in this deploy is live on the new release. The build that failed is in
+     $web/.next-build until the next deploy.
+     $logs"
 }
 
 # The CI build carries the commit it was made from (`.whyb-commit`, written by the

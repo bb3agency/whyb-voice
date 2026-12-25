@@ -383,6 +383,14 @@ class _Analyzer:
                 best = deeper
         return best
 
+    def opens_any(self) -> bool:
+        """Whether any function in the tree holds a connection at all."""
+        return any(
+            self.cost((name, function))[0] > 0
+            for name, module in self.modules.items()
+            for function in module.functions
+        )
+
     def census(self) -> list[tuple[int, str, str]]:
         """(depth, `module.function`, chain) for everything at or over the ceiling."""
         found: list[tuple[int, str, str]] = []
@@ -411,7 +419,15 @@ def analyze(root: Path, base: Path | None = None) -> _Analyzer:
 
 
 def main(root: Path = SCOPE, base: Path | None = None) -> int:
-    rows = analyze(root, base).census()
+    analyzer = analyze(root, base)
+    if not analyzer.opens_any():
+        print(
+            f"SESSION NESTING: REFUSED — no function under {root} opens a database session, so "
+            "nothing was measured. The tree moved or the openers were renamed; fix "
+            "`SCOPE` or `SESSION_OPENERS`."
+        )
+        return 2
+    rows = analyzer.census()
     too_deep = [row for row in rows if row[0] > MAX_DEPTH]
     if too_deep:
         print("SESSION NESTING: FAIL")

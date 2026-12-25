@@ -232,6 +232,10 @@ Compare against the deployed release. If they differ, the application must be pi
 the matching commit *before* cutover, or the migration re-run — decide that here, not
 after traffic arrives.
 
+To re-run the migration: `scripts/vps-deploy.sh --all --no-pull` migrates the restored database to
+the release in the checkout before it starts any container. A later ordinary deploy does it too: it
+skips migrations only while the running api says the database is up to date.
+
 **7.3 — The data stops where you asked it to.** This is the check that catches a restore
 that landed on the wrong instant, and it is the one people skip.
 
