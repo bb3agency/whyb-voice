@@ -37,6 +37,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import GRANTED_PERMISSIONS, Permission
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.ingest import meta
+from apps.api.ingest.graph import LEAD_NOT_READABLE_REASON
+from apps.api.ingest.recorded import RecordedLeadRetriever
 from apps.api.ingest.routes import ingest_activity, meta_redrive
 from apps.api.ingest.service import NO_CONSENT_FIELD_RULE
 from sqlalchemy import text
@@ -293,6 +295,34 @@ async def test_a_lead_recovered_days_later_is_kept_and_not_rung(
     assert await _call_count(tenant_id) == 0
 
 
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        (meta.RetrievalStatus.PERMANENT, "meta_page_token_invalid"),
+        (meta.RetrievalStatus.PERMANENT, "meta_leads_retrieval_denied"),
+        (meta.RetrievalStatus.TRANSIENT, "meta_graph_unavailable"),
+    ],
+)
+async def test_leads_that_arrived_while_the_credential_or_meta_was_down_come_back(
+    monkeypatch: pytest.MonkeyPatch, status: meta.RetrievalStatus, reason: str
+) -> None:
+    """A dead token is acked 200, so Meta never sends those leads again: once a working one is
+    attached, the re-drive is the only thing that can fetch them."""
+    tenant_id, _, webhook_id = await _tenant_with_meta_source()
+    _wire(
+        monkeypatch,
+        RecordedLeadRetriever(answers_with=meta.RetrievedLead(status=status, reason=reason)),
+    )
+    await _deliver(webhook_id, "900000001000090")
+    assert [(r[1], r[2]) for r in await _inbox(webhook_id)] == [("failed", reason)]
+
+    _wire(monkeypatch, _retriever(phone="9876511090", name="Waited", consent=None))
+    result = await _redrive(tenant_id, webhook_id)
+
+    assert (result.candidates, result.accepted) == (1, 1)
+    assert [r[0] for r in await _leads(tenant_id)] == ["+919876511090"]
+
+
 # --------------------------------------------------------- what is NOT a candidate
 
 
@@ -507,8 +537,19 @@ def test_the_consent_rule_the_redrive_inherits_is_the_one_ingest_raises() -> Non
     assert meta.NO_CONSENT_FIELD_RULE == NO_CONSENT_FIELD_RULE
 
 
-def test_the_redrivable_reasons_are_capability_refusals_and_nothing_else() -> None:
-    """Every entry has to be a state ATTACHING A CREDENTIAL undoes. A verdict about the
-    lead in this tuple would make the button re-run refusals forever."""
-    assert set(meta.REDRIVABLE_REASONS) == {meta.NO_TOKEN_REASON, meta.NO_RETRIEVER_REASON}
+def test_no_redrivable_reason_is_a_verdict_about_the_lead() -> None:
+    """Every entry is a state of ours or of Meta's: a credential missing, dead or too narrow,
+    or a moment that passed. A verdict about the lead in this tuple would make the button
+    re-run refusals forever."""
+    assert set(meta.REDRIVABLE_REASONS) == {
+        meta.NO_TOKEN_REASON,
+        meta.NO_RETRIEVER_REASON,
+        meta.TOKEN_INVALID_REASON,
+        meta.PERMISSION_DENIED_REASON,
+        meta.RATE_LIMITED_REASON,
+        meta.UNAVAILABLE_REASON,
+        meta.UNREACHABLE_REASON,
+        meta.INTERRUPTED_REASON,
+    }
+    assert LEAD_NOT_READABLE_REASON not in meta.REDRIVABLE_REASONS
     assert meta.NO_ANSWERS_REASON not in meta.REDRIVABLE_REASONS

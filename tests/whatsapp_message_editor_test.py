@@ -434,6 +434,15 @@ async def test_silence_is_settled_by_reading_what_meta_holds(meta: Meta) -> None
     assert (await _row(tenant_id, message)).body == NEW
 
 
+async def test_silence_about_a_new_title_is_not_read_as_taken(meta: Meta) -> None:
+    tenant_id, message = await _message()
+    meta.refuse = graph.GraphError("template_edit", status=0, meta_code=None)
+    meta.parts = graph.MessageParts(NEW)
+    with pytest.raises(ProblemError) as refused:
+        await _edit(tenant_id, message, _change(header="Good news"))
+    assert refused.value.code == "whatsapp_template_edit_unanswered"
+
+
 async def test_a_dead_key_is_marked_although_the_request_is_refused(
     meta: Meta, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -133,11 +133,18 @@ class GraphError(ProblemError):
         """Meta no longer accepts the business token: only a new signup brings it back."""
         return self.meta_status == 401 or self.meta_code == TOKEN_EXPIRED_CODE
 
+    @property
+    def out_of_reach(self) -> bool:
+        return (self.meta_code, self.meta_subcode) == OUT_OF_REACH
+
 
 #: Meta's error code for an expired or invalidated access token.
 TOKEN_EXPIRED_CODE: Final = 190
 #: "Two-step verification PIN incorrect" (support/error-codes.md, read 19 Dec 2026).
 PIN_MISMATCH_CODE: Final = 133005
+#: The key does not reach the object named, or there is none: code 100 with subcode 33.
+#: REPORTED (community.make.com/t/113293, read 25 Dec 2026), not on Meta's own error page.
+OUT_OF_REACH: Final = (100, 33)
 #: "Content in This Language Already Exists".
 TEMPLATE_EXISTS_SUBCODE: Final = 2388024
 

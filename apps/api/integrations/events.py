@@ -434,7 +434,7 @@ def sample_data(event: str) -> dict[str, Any]:
         },
     }
     samples["lead.updated"] = {**samples["lead.created"], "status": "contacted"}
-    samples["call.updated"] = {**samples["call.completed"], "outcome": "interested"}
+    samples["call.updated"] = {**samples["call.completed"], "outcome": "answered"}
     return samples[event]
 
 

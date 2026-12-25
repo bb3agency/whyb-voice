@@ -325,6 +325,60 @@ async def test_the_lead_retention_clock_reaches_the_projection() -> None:
     assert await _live_vectors(tenant_id) == 0
 
 
+async def _reproject(tenant_id: uuid.UUID, limit: int = 10) -> None:
+    async with tenant_session(tenant_id) as session:
+        chunks = await discover_lead_chunks(session, limit)
+        [projection] = [p for p in registered_projections() if p.subject_kind == LEAD_SUBJECT_KIND]
+        await store_chunks(session, tenant_id=tenant_id, projection=projection, chunks=chunks)
+
+
+async def _set_details(tenant_id: uuid.UUID, lead_id: uuid.UUID, data: dict[str, Any]) -> None:
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "UPDATE leads SET data = CAST(:d AS jsonb), updated_at = clock_timestamp() "
+                "WHERE id = :i"
+            ),
+            {"d": json.dumps(data), "i": lead_id},
+        )
+
+
+#: Two details long enough that each fills a chunk of its own.
+_LONG = {
+    "requirement": "terrace garden " * 32,
+    "preferred_location": "lakeside villa plots " * 23,
+}
+
+
+async def test_a_lead_with_much_to_say_is_found_by_all_of_it() -> None:
+    """A pass that has room for one more chunk still takes a lead whole."""
+    tenant_id, lead_id = await _tenant_with_projected_lead("+919876500106")
+    await _set_details(tenant_id, lead_id, _LONG)
+    await _reproject(tenant_id, limit=1)
+    assert await _matching_chunks(tenant_id, "terrace garden") == 1
+    assert await _matching_chunks(tenant_id, "lakeside villa") == 1
+
+
+async def test_changing_one_detail_keeps_the_others_searchable() -> None:
+    tenant_id, lead_id = await _tenant_with_projected_lead("+919876500107")
+    await _set_details(tenant_id, lead_id, _LONG)
+    await _reproject(tenant_id)
+    await _set_details(tenant_id, lead_id, {**_LONG, "requirement": "rooftop pool " * 36})
+    await _reproject(tenant_id)
+    assert await _matching_chunks(tenant_id, "rooftop pool") == 1
+    assert await _matching_chunks(tenant_id, "lakeside villa") == 1
+
+
+async def test_a_detail_the_lead_no_longer_has_is_no_longer_searchable() -> None:
+    tenant_id, lead_id = await _tenant_with_projected_lead("+919876500108")
+    await _set_details(tenant_id, lead_id, _LONG)
+    await _reproject(tenant_id)
+    await _set_details(tenant_id, lead_id, {"requirement": _LONG["requirement"]})
+    await _reproject(tenant_id)
+    assert await _matching_chunks(tenant_id, "terrace garden") == 1
+    assert await _matching_chunks(tenant_id, "lakeside villa") == 0
+
+
 # ── the two route seams the lens travels through ─────────────────────────────────────
 
 

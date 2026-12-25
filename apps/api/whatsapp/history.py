@@ -2,7 +2,8 @@
 keeps (D-1148):
 
 * a message to a lead, typed on their page or sent by a Follow-up: `lead_events`, where Meta's
-  later "not delivered" is a second row with the same `message_ref`;
+  later "not delivered" is a second row with the same `message_ref`. A row written before rows
+  named their account shows under every account;
 * the two messages to callers (`caller_messages`): `lead_events` again for a person a campaign
   could not reach, `save_number_messages` for one who booked. One refused before this account was
   asked (do-not-call, hours, no opt-in) is on the person's own page, not here;
@@ -68,6 +69,9 @@ _SQL: Final = """
     AND e.payload->>'kind' = 'client_follow_up'
     AND e.payload->>'status' IN ('sent', 'failed')
     AND coalesce(e.payload->>'rule', '') <> :not_delivered
+    AND (e.payload->>'account_id' IS NULL OR e.payload->>'account_id' IN (
+        SELECT w.id::text FROM whatsapp_accounts w JOIN whatsapp_accounts this
+        ON this.waba_id = w.waba_id WHERE this.id::text = :account))
   ORDER BY e.created_at DESC LIMIT :n)
 UNION ALL
 (SELECT e.id, e.updated_at, 'caller',

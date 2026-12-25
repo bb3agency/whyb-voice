@@ -352,7 +352,7 @@ def _transport_target(raw_url: str) -> tuple[bytes, int] | None:
     """
     try:
         url = httpx.URL(raw_url)
-    except httpx.InvalidURL:
+    except (httpx.InvalidURL, UnicodeError):
         # httpx refuses `http://0177.0.0.1/` and any URL carrying a control character.
         # A destination the transport will not speak to is one we cannot vet, and saying
         # so here is what stops `httpx.InvalidURL` — which is NOT an `httpx.HTTPError`,
@@ -427,7 +427,17 @@ async def assert_public_http_url(raw_url: str, *, field: str = "url") -> VettedD
     propagate and a worker can record `.code` as the delivery's reason.
     """
     vetted_url = raw_url.strip()
-    parts = urlsplit(vetted_url)
+    try:
+        parts = urlsplit(vetted_url)
+    except ValueError as exc:
+        # An unclosed or non-address `[...]`, or a host that changes meaning when normalised.
+        raise EgressRefusedError(
+            code="webhook_url_unreadable",
+            detail="That address is not written correctly.",
+            remediation="Copy the full https:// address of your endpoint and paste it again.",
+            rule="url",
+            field=field,
+        ) from exc
     scheme = parts.scheme.lower()
     if scheme not in ALLOWED_SCHEMES:
         raise EgressRefusedError(

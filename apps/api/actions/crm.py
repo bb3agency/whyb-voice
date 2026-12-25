@@ -108,7 +108,10 @@ ZOHO_API_HOSTS: Final = frozenset(
 def zoho_api_domain(raw: object) -> str | None:
     if not isinstance(raw, str):
         return None
-    parts = urlsplit(raw.strip())
+    try:
+        parts = urlsplit(raw.strip())
+    except ValueError:
+        return None
     if parts.scheme != "https" or (parts.hostname or "") not in ZOHO_API_HOSTS:
         return None
     return f"https://{parts.hostname}"

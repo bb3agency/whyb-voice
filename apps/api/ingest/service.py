@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import math
 import re
 import secrets
 import time
@@ -421,16 +422,22 @@ def submission_instant(mapped: dict[str, Any], payload: dict[str, Any]) -> datet
     return parsed if parsed.tzinfo is not None else None
 
 
-def without_nul(value: Any) -> Any:
-    """`value` with every NUL character taken out, however deep. Postgres stores none in text
-    or jsonb, so one pasted into a form failed the delivery on every retry until the sender
-    switched the push off."""
+#: NUL, and half of a surrogate pair: an emoji a sender cut in two when it shortened a text.
+_UNSTORABLE: Final = re.compile("[\x00\ud800-\udfff]")
+
+
+def storable(value: Any) -> Any:
+    """`value` without what Postgres stores in no text or jsonb, however deep: `_UNSTORABLE`
+    characters and the numbers NaN and Infinity, which Python's JSON reader accepts. One of
+    them failed the delivery on every retry until the sender switched the push off."""
     if isinstance(value, str):
-        return value.replace("\x00", "")
+        return _UNSTORABLE.sub("", value)
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
     if isinstance(value, dict):
-        return {without_nul(k): without_nul(v) for k, v in value.items()}
+        return {storable(k): storable(v) for k, v in value.items()}
     if isinstance(value, list):
-        return [without_nul(v) for v in value]
+        return [storable(v) for v in value]
     return value
 
 
@@ -637,7 +644,7 @@ async def ingest_lead(
     `submitted_at` is when the person submitted, for a source that says so outside the
     answers (Meta's notification). A `submitted_at` answer wins over it.
     """
-    payload = without_nul(payload)
+    payload = storable(payload)
     mapped = apply_mapping(config.mapping, payload) if config.mapping else dict(payload)
 
     raw_phone = str(mapped.get("phone") or mapped.get("phone_number") or "")
@@ -1893,7 +1900,7 @@ __all__ = [
     "set_source_consent_basis",
     "set_source_mapping",
     "source_callers",
+    "storable",
     "validate_mapping",
     "verify_ingest_secret",
-    "without_nul",
 ]

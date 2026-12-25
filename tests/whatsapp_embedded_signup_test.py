@@ -224,6 +224,25 @@ async def test_one_whatsapp_account_cannot_be_connected_to_two_clients(
     assert caught.value.code == "whatsapp_account_already_connected"
 
 
+async def test_an_account_the_key_does_not_open_is_not_held_from_its_owner(
+    meta_app: None, fake_graph: dict[str, list[Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    allowed = graph.subscribe_app
+
+    async def refuse(**kw: Any) -> None:
+        raise graph.GraphError("subscribe", status=400, meta_code=100, meta_subcode=33)
+
+    waba = _waba()
+    stranger, _ = await _client()
+    owner, _ = await _client()
+    monkeypatch.setattr(graph, "subscribe_app", refuse)
+    with pytest.raises(ProblemError) as caught:
+        await _connect(stranger, uuid.uuid4(), waba)
+    assert caught.value.code == "whatsapp_signup_account_not_shared"
+    monkeypatch.setattr(graph, "subscribe_app", allowed)
+    assert (await _connect(owner, uuid.uuid4(), waba)).status == "connected"
+
+
 async def test_a_failed_step_leaves_the_account_needing_attention_and_finish_resumes_it(
     meta_app: None, fake_graph: dict[str, list[Any]], monkeypatch: pytest.MonkeyPatch
 ) -> None:

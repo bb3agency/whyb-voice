@@ -70,8 +70,9 @@ ENQUIRY_WINDOW_RULE: Final = "enquiry_window_closed"
 #: The lead is saved and not dialled: the client's own CRM marks this person do-not-call.
 CRM_DO_NOT_CALL_RULE: Final = "marked_do_not_call"
 
-#: The most records one push may carry. IndiaMART sends one lead per POST; the bound is for
-#: a sender that batches, so one request cannot hold a worker for an unbounded loop.
+#: The most NEW leads one push is worked for. IndiaMART sends one lead per POST; the bound is
+#: for a sender that batches, so one request cannot hold a worker for an unbounded loop. The
+#: rest are asked for again (`routes.ingest_push`), never dropped.
 MAX_RECORDS_PER_PUSH: Final = 50
 
 _TRUTHY: Final = frozenset({"1", "true", "yes", "y", "on"})
@@ -170,7 +171,7 @@ def records(source: str, body: Any) -> list[dict[str, Any]]:
     if spec.envelope and isinstance(body, dict):
         inner = next((body[key] for key in spec.envelope if body.get(key)), None)
     items = inner if isinstance(inner, list) else [inner]
-    return [item for item in items[:MAX_RECORDS_PER_PUSH] if isinstance(item, dict)]
+    return [item for item in items if isinstance(item, dict)]
 
 
 def without_placeholder_name(

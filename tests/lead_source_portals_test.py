@@ -398,6 +398,40 @@ async def test_a_body_that_is_not_a_lead_is_acked_and_recorded() -> None:
     assert await _inbox(webhook_id, tenant_id) == [("failed", PUSH_UNREADABLE_REASON)]
 
 
+async def test_a_batch_past_the_cap_is_finished_by_the_senders_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(portals, "MAX_RECORDS_PER_PUSH", 2)
+    tenant_id, _, webhook_id = await _tenant_with_source("99acres")
+    batch = [{"phone": f"987650444{n}", "name": f"P{n}", "lead_id": f"L{n}"} for n in range(3)]
+    first = await _push(webhook_id, batch)
+    assert first.status_code == 503, "a 200 would tell the sender the third lead was taken"
+    assert len(await _leads(tenant_id)) == 2
+    second = await _push(webhook_id, batch)
+    assert second.status_code == 200
+    assert (second.json()["accepted"], second.json()["duplicate"]) == (1, 2)
+    assert len(await _leads(tenant_id)) == 3
+
+
+async def test_half_an_emoji_does_not_lose_the_lead() -> None:
+    """A sender that cuts a message at a length can cut an emoji in two, which its JSON writer
+    sends as one escaped half. Postgres stores no such text."""
+    tenant_id, _, webhook_id = await _tenant_with_source("indiamart")
+    body = _indiamart()
+    body["RESPONSE"]["QUERY_MESSAGE"] = "Call me \ud83d"
+    body["RESPONSE"]["SENDER_NAME"] = "Ravi \ud83d"
+    async with _client() as http:
+        answer = await http.post(
+            f"/hooks/v1/ingest/push/{webhook_id}",
+            content=json.dumps(body),
+            params={"token": SECRET},
+            headers={"content-type": "application/json"},
+        )
+    assert answer.status_code == 200, answer.text
+    [(_, name, data)] = await _leads(tenant_id)
+    assert (name, data["query"]) == ("Ravi", "Call me ")
+
+
 async def test_a_99acres_form_post_with_the_preset_mapping_is_a_call() -> None:
     tenant_id, _, webhook_id = await _tenant_with_source("99acres")
     body = "name=Sita&phone=9876502222&email=s%40example.com&project=Kokapet+Towers&lead_id=A1"

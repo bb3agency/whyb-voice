@@ -166,6 +166,12 @@ def test_a_zoho_api_domain_outside_zoho_is_refused() -> None:
     assert crm.zoho_api_domain("https://www.zohoapis.in") == "https://www.zohoapis.in"
     assert crm.zoho_api_domain("https://evil.example") is None
     assert crm.zoho_api_domain("http://www.zohoapis.in") is None
+    assert crm.zoho_api_domain("https://[") is None
+
+
+@pytest.mark.parametrize("raw", ["https://[", "https://accounts.zoho.in:x/"])
+def test_an_unreadable_zoho_accounts_server_is_not_a_known_one(raw: str) -> None:
+    assert oauth.zoho_accounts_server(raw) is None
 
 
 def test_hubspot_search_drops_the_country_code() -> None:
@@ -694,3 +700,88 @@ async def test_a_sheet_connected_before_the_rename_keeps_its_key_column(public_d
         )
     assert result.status == "row_updated"
     assert len(wrote) == 1 and "WHYB Voice call" not in wrote[0]
+
+
+# --- what a caller can say, and what a vendor can answer, without breaking the call ------
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_a_telugu_name_reaches_the_clients_system_in_a_header() -> None:
+    seen: list[httpx.Request] = []
+
+    def _answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"ok": True})
+
+    tool = _tool(
+        config={
+            "method": "GET",
+            "url": "https://api.example.com/hook",
+            "headers": [{"key": "X-Caller-Name", "param": "who"}],
+        },
+        params=[{"name": "who", "source": "ai", "description": "The caller's name"}],
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_answer)) as client:
+        result = await execution.execute_action(
+            None,  # type: ignore[arg-type]
+            tool=tool,
+            received={"who": "రవి\nకుమార్"},
+            source="test",
+            client=client,
+            audit=False,
+        )
+    assert result.ok, result
+    assert dict(seen[0].headers.raw)[b"X-Caller-Name"].decode("utf-8") == "రవి కుమార్"
+
+
+@pytest.mark.usefixtures("public_dns")
+async def test_a_header_name_that_cannot_be_sent_is_a_refusal() -> None:
+    tool = _tool(
+        config={
+            "method": "GET",
+            "url": "https://api.example.com/hook",
+            "headers": [{"key": "పేరు", "param": "who"}],
+        },
+        params=[{"name": "who", "source": "static", "value": "x"}],
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda _: httpx.Response(200))
+    ) as client:
+        result = await execution.execute_action(
+            None,  # type: ignore[arg-type]
+            tool=tool,
+            received={},
+            source="test",
+            client=client,
+            audit=False,
+        )
+    assert (result.ok, result.status) == (False, "misconfigured")
+
+
+def test_an_amount_with_more_digits_than_money_has_is_not_an_amount() -> None:
+    assert execution._amount("1" * 30) is None
+    assert execution._amount("1e30") is None
+    assert execution._amount("1,500") == Decimal("1500.00")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"calendars": []},
+        {"calendars": {"primary": {"busy": ["x"]}}},
+        {"calendars": {"primary": {"busy": "x"}}},
+        {"calendars": {}},
+        [],
+        None,
+    ],
+)
+def test_a_calendar_answer_we_cannot_read_is_not_a_free_diary(body: Any) -> None:
+    assert execution._busy(body, "primary") is None
+
+
+def test_a_calendar_answer_that_says_free_is_free() -> None:
+    assert execution._busy({"calendars": {"primary": {"busy": []}}}, "primary") == []
+
+
+def test_an_answer_nested_too_deep_to_read_is_not_an_error() -> None:
+    assert execution._json(httpx.Response(200, text="[" * 60_000)) is None

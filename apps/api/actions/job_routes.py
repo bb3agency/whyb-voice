@@ -33,6 +33,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.crm.attention import stopped_actions
 from apps.api.db.base import uuid7
+from apps.api.ingest.service import normalize_phone
 from apps.api.integrations import job_destinations
 from apps.api.integrations import service as integrations
 from apps.api.integrations.service import HELD_SECRET_SQL
@@ -381,7 +382,9 @@ async def test_job_action(
         received=payload.values,
         source="test",
         call=CallFacts(
-            call_ref=f"test-{uuid7()}", caller_e164=payload.test_phone, direction="test"
+            call_ref=f"test-{uuid7()}",
+            caller_e164=normalize_phone(payload.test_phone or "") or payload.test_phone,
+            direction="test",
         ),
     )
     return TestActionOut(ok=result.ok, status=result.status, payload=result.payload)
