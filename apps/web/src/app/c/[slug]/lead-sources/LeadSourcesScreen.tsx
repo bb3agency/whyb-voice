@@ -273,7 +273,13 @@ export function LeadSourcesScreen() {
           saveStatus={savePlanFeedback.status}
           saveError={savePlan.error}
           savedAgents={savePlan.data?.agents_updated ?? null}
-          onSave={(next) => savePlanFeedback.run(next)}
+          onSave={(next, onSaved) => savePlan.mutate(next, { onSuccess: onSaved })}
+          onReload={async () => {
+            const read = await plan.refetch({ throwOnError: true });
+            if (!read.data) throw new Error("No answer yet.");
+            savePlan.reset();
+            return read.data;
+          }}
         />
 
         <DeliveryLog activity={activity} added={added} />

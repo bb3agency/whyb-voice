@@ -2,12 +2,13 @@
 
 import { Lock, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { todayIST } from "@/components/arc/ist-dates";
 import { RadioGroup } from "@/components/arc/radio-group";
+import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import {
   Disclosure,
@@ -24,6 +25,7 @@ import {
 import type { LeadCalling, LeadCallingInput } from "@/lib/api/leadCalling";
 import { useClientRealm } from "@/lib/api/session";
 import { clockRange, clockWords } from "@/lib/clock";
+import { fieldsOntoLatest, rowsOntoLatest } from "@/lib/ontoLatest";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { withSaved } from "@/lib/withSaved";
 
@@ -94,6 +96,20 @@ function toInput(plan: LeadCalling): Plan {
     detect_machines: plan.detect_machines,
     callback_grace_minutes: plan.callback_grace_minutes,
     callback_default_days: plan.callback_default_days,
+  };
+}
+
+const same = (a: Plan, b: Plan) => JSON.stringify(a) === JSON.stringify(b);
+
+/** What was changed here put onto a plan somebody else saved: a day or a holiday each by itself. */
+function ontoLatest(base: Plan, mine: Plan, latest: Plan): Plan {
+  const itself = <T extends string>(day: T) => day;
+  const days = rowsOntoLatest(base.days ?? [], mine.days ?? [], latest.days ?? [], itself);
+  return {
+    ...fieldsOntoLatest(base, mine, latest),
+    // Each side may have switched off the days the other kept; a plan calls on one at least.
+    days: days.length === 0 ? mine.days : DAYS.map((day) => day.key).filter((day) => days.includes(day)),
+    holidays: rowsOntoLatest(base.holidays ?? [], mine.holidays ?? [], latest.holidays ?? [], itself).sort(),
   };
 }
 
@@ -181,6 +197,7 @@ export function CallingPlan({
   saveError,
   savedAgents,
   onSave,
+  onReload,
 }: {
   plan: { data?: LeadCalling; isLoading: boolean; error: unknown; refetch: () => unknown };
   /** False while the page holds its panels back behind one waiting box. */
@@ -191,22 +208,30 @@ export function CallingPlan({
   saveStatus: FeedbackStatus;
   saveError: unknown;
   savedAgents: number | null;
-  onSave: (next: Plan) => void;
+  /** Save the plan; `onSaved` hears the plan as it was stored. */
+  onSave: (next: Plan, onSaved: (stored: LeadCalling) => void) => void;
+  /** Read the plan again and drop the refusal: what "Load the latest" puts the changes onto.
+   *  Rejects when it cannot be read. */
+  onReload: () => Promise<LeadCalling>;
 }) {
   const { session, href } = useClientRealm();
   const [draft, setDraft] = useState<Plan | null>(null);
+  // The saved plan the draft began from. A save names its digest, so it moves only when the draft
+  // takes in a newer plan: never under a half-made change, or saving that would write over
+  // somebody else's as if it had been seen.
+  const [began, setBegan] = useState<LeadCalling | null>(null);
 
   /* The draft follows the saved plan only while nothing in it is unsaved. The plan's own read
      changes for other reasons too (a Follow-up paused, a save made in another tab), and each of
      them once put back the hours somebody was in the middle of changing. */
-  const seeded = useRef<string | null>(null);
   useEffect(() => {
-    if (!plan.data) return;
+    if (!plan.data || plan.data === began) return;
     const next = toInput(plan.data);
-    const before = seeded.current;
-    seeded.current = JSON.stringify(next);
-    setDraft((now) => (now === null || JSON.stringify(now) === before ? next : now));
-  }, [plan.data]);
+    const untouched = draft === null || began === null || same(draft, toInput(began));
+    if (!untouched && !same(draft, next)) return;
+    setBegan(plan.data);
+    setDraft(next);
+  }, [plan.data, began, draft]);
 
   const saved = plan.data ? toInput(plan.data) : null;
   const dirty = draft !== null && saved !== null && JSON.stringify(draft) !== JSON.stringify(saved);
@@ -237,6 +262,21 @@ export function CallingPlan({
   const windowEnd = hhmm(plan.data.window_end);
   const problem = problemOf(draft, windowStart, windowEnd);
   const set = (patch: Partial<Plan>) => setDraft({ ...draft, ...patch });
+  const submit = () =>
+    onSave({ ...draft, expected_digest: began?.digest }, (stored) => {
+      setBegan(stored);
+      // Changed again while it saved: that is still to be saved, from the plan just stored.
+      setDraft((now) => (now === null || same(now, draft) ? toInput(stored) : now));
+    });
+  const discard = () => {
+    setBegan(plan.data!);
+    setDraft(toInput(plan.data!));
+  };
+  const loadLatest = async () => {
+    const latest = await onReload();
+    setDraft((now) => (now && began ? ontoLatest(toInput(began), now, toInput(latest)) : now));
+    setBegan(latest);
+  };
   const days = draft.days ?? [];
   const holidays = draft.holidays ?? [];
   const afterHoursLabel = AFTER_HOURS.find((o) => o.value === draft.after_hours)?.label ?? "";
@@ -249,7 +289,7 @@ export function CallingPlan({
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          if (!problem && canWrite) onSave(draft);
+          if (!problem && canWrite) submit();
         }}
       >
         {plan.data.trial_notice && (
@@ -474,7 +514,8 @@ export function CallingPlan({
         </Disclosure>
         </div>
 
-        {saveError != null && <ProblemNotice error={saveError} />}
+        {dirty && saveError != null && <ProblemNotice error={saveError} />}
+        {dirty && isChangedElsewhere(saveError) && <LoadTheLatest onLoad={loadLatest} />}
         <div className="flex flex-wrap items-center gap-3">
           <ActionButton
             type="submit"
@@ -486,7 +527,7 @@ export function CallingPlan({
             Save
           </ActionButton>
           {dirty && saveStatus !== "pending" ? (
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setDraft(toInput(plan.data!))}>
+            <button type="button" className={SECONDARY_BUTTON_SM} onClick={discard}>
               Discard changes
             </button>
           ) : null}
