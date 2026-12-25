@@ -7,6 +7,7 @@
  * or before that is known, there is no card: the list's own page says "All answered".
  */
 
+import { CircleHelp } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -49,9 +50,11 @@ export function AnswersBeforeStart({ slug }: { slug: string }) {
   return (
     <FoldSection
       id="answers-before-start"
-      title="What callers will ask"
+      title="Questions"
       tone="materials"
-      hint="Nobody has answered these yet. You can start without them."
+      icon={CircleHelp}
+      value={`${total} to answer`}
+      hint="What callers will ask, and nobody has answered yet. You can start without them."
     >
       {write.reason ? (
         <div className="pb-3">

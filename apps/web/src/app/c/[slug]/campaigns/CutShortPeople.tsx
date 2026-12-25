@@ -38,7 +38,9 @@ export function CutShortPeople({ slug, campaignId }: { slug: string; campaignId:
     <FoldSection
       title="Calls we cut short"
       tone="people"
-      aside={formatCountOf(total, "person", "people")}
+      // Only the owner can act on it, so it stands open until they fold it.
+      defaultOpen
+      value={formatCountOf(total, "person", "people")}
       hint="A fault on our side ended these early. Nobody is called again unless you say so."
     >
       <ActionRows label="People to call again">
@@ -78,7 +80,7 @@ export function AfterCutShort({
         </Panel>
       ) : null}
       <CutShortPeople slug={slug} campaignId={campaignId} />
-      <div hidden={held} className="space-y-5">
+      <div hidden={held} className="fold-rows">
         {children}
       </div>
     </>

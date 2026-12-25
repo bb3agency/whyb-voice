@@ -105,32 +105,16 @@ describe("the campaign page's tabs", () => {
 });
 
 describe("checks left, said once", () => {
-  it("counts the same on the Checks tab, the card and beside Start", async () => {
+  it("counts the same on the Checks tab and its card", async () => {
     await renderClientPage(
       campaignPage(),
       routes(progressFixture(), { [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: BLOCKED }),
     );
-    const tab = await screen.findByRole("tab", { name: "Checks (2 left)" });
-    // The box Start opens lists the empty list too, so the line counts it beside the checks.
-    const hint = await screen.findByRole("button", { name: "2 checks and 1 other thing left. Open Checks" });
-    expect(screen.getByText("2 checks to answer")).toBeTruthy();
+    const tab = await screen.findByRole("tab", { name: "Checks 2" });
+    expect(screen.getByText("2 to answer")).toBeTruthy();
     expect(tab.getAttribute("aria-selected")).toBe("false");
-    fireEvent.click(hint);
-    await waitFor(() => expect(selected()).toBe("Checks (2 left)"));
-  });
-
-  it("names what else is left once the checks are done, and goes to it", async () => {
-    await renderClientPage(
-      campaignPage(),
-      routes(progressFixture(), {
-        [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: {
-          ready: false,
-          blockers: [{ rule: "no_contacts", reason: "Add people." }],
-        },
-      }),
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Add the people to call." }));
-    await waitFor(() => expect(selected()).toBe("People"));
+    fireEvent.click(tab);
+    await waitFor(() => expect(selected()).toBe("Checks 2"));
   });
 });
 
@@ -148,10 +132,10 @@ describe("going to a section on another tab", () => {
       campaignPage(),
       routes(progressFixture({ total: 2 }), { [`/v1/campaigns/${CAMPAIGN_ID}/launch-check`]: BLOCKED }),
     );
-    await screen.findByRole("tab", { name: "Checks (2 left)" });
+    await screen.findByRole("tab", { name: "Checks 2" });
     fireEvent.click(screen.getAllByRole("button", { name: "Start campaign" })[0]!);
     await screen.findByRole("dialog");
-    await waitFor(() => expect(selected()).toBe("Checks (2 left)"));
+    await waitFor(() => expect(selected()).toBe("Checks 2"));
   });
 });
 

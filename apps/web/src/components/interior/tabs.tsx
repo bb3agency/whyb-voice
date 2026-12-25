@@ -188,6 +188,8 @@ export type TabsProps = {
   label?: string;
   panelClassName?: string;
   className?: string;
+  /** On the row of tabs itself: room at its end for a button the panel puts there. */
+  listClassName?: string;
   /**
    * `underline` (the default) is the console's quiet row. `pills` gives each tab its own
    * colour and fills the open one, for a screen whose tabs are its main navigation
@@ -216,6 +218,7 @@ export function Tabs({
   label = "Tabs",
   panelClassName = "",
   className = "",
+  listClassName = "",
   variant = "underline",
 }: TabsProps) {
   const { registry, hold, question } = useDraftHold();
@@ -230,13 +233,14 @@ export function Tabs({
       <ScrollRegion
         label={label}
         edgeCue="fade"
-        className="border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        // Pills are drawn boxes: a line under them is one more edge than the row needs.
+        className={`${variant === "pills" ? "" : "border-b border-line"} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${listClassName}`}
       >
         <div
           ref={listRef}
           {...tabs.tabListProps}
           aria-label={label}
-          className={variant === "pills" ? "flex w-max gap-2 pb-3" : "flex w-max gap-6"}
+          className={variant === "pills" ? "flex w-max gap-2" : "flex w-max gap-6"}
         >
           {items.map((item, index) => {
             const selected = item.value === tabs.value;
@@ -246,7 +250,7 @@ export function Tabs({
                 <button
                   key={item.value}
                   {...tabProps}
-                  className={`flex h-9 shrink-0 items-center rounded-lg border px-4 text-body outline-none transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
+                  className={`flex h-9 shrink-0 items-center rounded-lg border px-4 text-body outline-none max-sm:px-3 transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
                     item.disabled
                       ? "cursor-default border-line text-ink-faint"
                       : selected

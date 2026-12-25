@@ -2237,7 +2237,7 @@ async def list_campaigns(
                 "    WHEN c.consent_source IS NULL THEN 'consent_provenance_missing' "
                 "    WHEN c.consent_source = ANY(:refused) THEN 'consent_source_refused' "
                 "  END END AS consent_provenance_blocker, "
-                f"  {PAUSE_REASON_SQL} AS pause_reason, c.archived_at "
+                f"  {PAUSE_REASON_SQL} AS pause_reason, c.archived_at, c.scheduled_start_at "
                 "FROM campaigns c LEFT JOIN campaign_contacts cc ON cc.campaign_id = c.id "
                 f"{where} "
                 # `id` breaks ties so OFFSET pages are a total order.
@@ -2259,6 +2259,7 @@ async def list_campaigns(
             "consent_provenance_blocker": r[8],
             "pause_reason": r[9],
             "archived_at": r[10],
+            "scheduled_start_at": r[11],
         }
         for r in rows
     ]

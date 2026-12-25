@@ -892,7 +892,7 @@ async def _plan_reset(session: AsyncSession, actor: ToolActor, args: Mapping[str
         current="each campaign's or line's own list",
         proposed=labels,
         cost=None,
-        reversal="Change each campaign's or line's list back on its What it notes.",
+        reversal="Change each campaign's or line's own notes back.",
         args={"jobs": _refs_arg(jobs)},
     )
 
@@ -999,7 +999,7 @@ async def _plan_answer(session: AsyncSession, actor: ToolActor, args: Mapping[st
         proposed="accepted" if parsed.accept else "turned down",
         cost=None,
         reversal=(
-            f"Change the {noun}'s What it notes to change it back."
+            f"Change the {noun}'s notes to change it back."
             if parsed.accept
             else "A turned-down suggestion is not offered again."
         ),
@@ -1045,7 +1045,7 @@ LEAD_SUGGESTION_ANSWER: Final = ActionTool(
     permission="org:manage",
     object_type="campaign",
     audit_action="lead_suggestions.answered",
-    where="on the Lead details screen or the job's What it notes",
+    where="on the Lead details screen or the job's own notes",
     schema=action_schema(
         "lead_suggestion_answer",
         "Propose accepting or turning down one suggested change to what a campaign or line "

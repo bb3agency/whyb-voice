@@ -28,6 +28,11 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   screens, how to start, and what a minute costs (D-1188, D-1192).
 - **The home page opens with a call that plays.** It rings, the agent answers in Telugu, every word is
   written as it is said, and what the caller tells it is saved as a lead. A button pauses it.
+- **Campaigns say it in fewer words.** A campaign is a card of short rows, each showing what it holds now
+  (the goal, the files, "Telugu, 3 steps", the agent) and a tick once it is done; press one to open it.
+  The running page is one figure, its bar and seven results, and the list one line a campaign. Nothing
+  was taken away: explanations are behind the ⓘ, and Edit, Rename, Duplicate and Delete are in the ⋯
+  menus. The script's own panel works as it did, call steps included (D-1202).
 - **Campaigns look like the rest of the console.** White cards, green buttons and the campaigns' own
   colour. A section is told by the colour of its heading and no longer by a stripe down its side; each
   result stands on a colour of its own, and how a call ended reads as it does in Call logs. Nothing was

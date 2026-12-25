@@ -16,7 +16,8 @@ import type {
 } from "@/lib/api/campaignWorkspace";
 import type { ScriptVersions } from "@/lib/api/scriptVersions";
 
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect } from "vitest";
 
 import { formatDateLong, todayIST } from "@/components/arc/ist-dates";
 
@@ -142,10 +143,28 @@ export async function pickDate(label: string, iso: string): Promise<void> {
   throw new Error(`${iso} never appeared in the ${label} calendar`);
 }
 
-/** Opens one of a campaign's tabs (Script, People, Checks, Progress, ...), whatever count its label carries. */
+/** Opens every folded row of the open tab, as Open all does: a test about what is in one starts here. */
+export async function openRows(): Promise<void> {
+  await waitFor(() => expect(document.querySelector("section h2 > button[aria-expanded]")).not.toBeNull());
+  for (const row of document.querySelectorAll<HTMLElement>('section h2 > button[aria-expanded="false"]')) {
+    if (!row.closest("[hidden]")) fireEvent.click(row);
+  }
+}
+
+/** Chooses `item` in the menu behind the button called `trigger`. */
+export async function chooseIn(trigger: string | RegExp, item: string | RegExp): Promise<HTMLElement> {
+  fireEvent.keyDown(await screen.findByRole("button", { name: trigger }), { key: "Enter" });
+  const found = await screen.findByRole("menuitem", { name: item });
+  fireEvent.click(found);
+  return found;
+}
+
+/** Opens one of a campaign's tabs (Script, People, Checks, Progress, ...), whatever count its label
+ *  carries, and the rows in it. */
 export async function openTab(name: string): Promise<void> {
-  const label = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\(|$)`);
+  const label = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}( \\d|$)`);
   fireEvent.click(await screen.findByRole("tab", { name: label }));
+  await openRows();
 }
 
 /** A launched campaign's day-by-day read (`CampaignTimeline`): the server's whole year. */

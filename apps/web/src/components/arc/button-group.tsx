@@ -38,6 +38,8 @@ export type GroupAction = {
   disabled?: boolean;
   /** Why it is disabled, shown in the menu. */
   hint?: string;
+  /** In the menu, a line above it: what follows is of another kind. */
+  separated?: boolean;
 };
 
 export type ButtonGroupProps = {
@@ -69,6 +71,7 @@ function asMenuItem(action: GroupAction): MenuItem {
     tone: action.tone,
     disabled: action.disabled || action.status === "pending",
     hint: action.hint,
+    separated: action.separated,
   };
 }
 

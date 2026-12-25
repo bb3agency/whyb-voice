@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Archive, ArchiveRestore, Copy, Pause, Play, Plus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Archive, ArchiveRestore, Copy, ListChecks, MoreHorizontal, Pause, Play, Plus, Search, Trash2 } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { Menu, type MenuItem } from "@/components/arc/menu";
 import { SearchField } from "@/components/arc/search-field";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
@@ -24,7 +26,6 @@ import {
   SECONDARY_BUTTON_SM,
   RestrictionNote,
   formatCount,
-  formatIST,
 } from "@/components/ui";
 import {
   usePauseCampaign,
@@ -41,12 +42,13 @@ import { usePhoneServiceDown } from "@/lib/api/phoneService";
 import { useClientRealm } from "@/lib/api/session";
 import { useKeptState } from "@/lib/keptState";
 
+import { useMedia } from "../agents/[agentId]/script/useMedia";
 import { CallingOutNotice } from "../CallingOutNotice";
 import { listBlockerNote } from "./blockerCopy";
+import { CampaignTop } from "./CampaignTop";
 import { CampaignStatusPill } from "./campaignStatus";
 import { FROM_LIST } from "./jobBack";
 import { needsReviewRead, reviewHoldsResume } from "./resumeHold";
-import { callKindWord } from "./campaignStatus";
 
 const PAGE_SIZE = 25;
 const ALL = "all";
@@ -59,9 +61,9 @@ const ARCHIVED = "archived";
  * is not offered (see `segmentOptions`), so a new account sees two or three choices rather
  * than seven.
  */
-const STATUS_FILTERS: { value: CampaignStatus; label: string; dot?: string }[] = [
-  { value: "running", label: "Running", dot: "bg-brand" },
-  { value: "paused", label: "Paused", dot: "bg-chart-warn" },
+const STATUS_FILTERS: { value: CampaignStatus; label: string }[] = [
+  { value: "running", label: "Running" },
+  { value: "paused", label: "Paused" },
   { value: "scheduled", label: "Scheduled" },
   { value: "draft", label: "Drafts" },
   { value: "completed", label: "Finished" },
@@ -97,11 +99,55 @@ function segmentOptions(
     ...STATUS_FILTERS.filter((f) => (counts[f.value] ?? 0) > 0 || f.value === chosen).map((f) => ({
       value: f.value,
       label: f.label,
-      dot: f.dot,
       count: formatCount(counts[f.value] ?? 0),
     })),
     ...shelf,
   ];
+}
+
+/** Offered as they are; every other state is behind More until it is chosen. */
+const IN_SIGHT: ReadonlySet<string> = new Set([ALL, "running", "paused", "draft"]);
+const IN_SIGHT_ON_A_PHONE: ReadonlySet<string> = new Set([ALL, "running"]);
+
+function StatusFilter({ options, value, onValueChange }: { options: SegmentedOption[]; value: string; onValueChange: (next: string) => void }) {
+  const phone = useMedia("(max-width: 639px)");
+  const inSight = phone ? IN_SIGHT_ON_A_PHONE : IN_SIGHT;
+  const shown = options.filter((option) => inSight.has(option.value) || option.value === value);
+  const rest = options.filter((option) => !shown.includes(option));
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <SegmentedControl
+        label="Show campaigns by status"
+        // One look however many statuses there are, so it does not change as campaigns finish.
+        labels
+        options={shown}
+        value={value}
+        onValueChange={onValueChange}
+        className="min-w-0 scroll-shadow-x [&_[role=radio]]:h-8.5 [&_[role=radio]]:rounded-lg [&_[role=radio]]:px-3.5 [&_[role=radio]]:text-body [&_[role=radio]_span]:text-[length:inherit] [&_[role=radio]_span]:text-inherit"
+      />
+      {rest.length > 0 ? (
+        <Menu
+          label="More states"
+          align="start"
+          items={rest.map((option) => ({
+            id: option.value,
+            label: option.label,
+            hint: option.count,
+            onSelect: () => onValueChange(option.value),
+          }))}
+          trigger={
+            <button
+              type="button"
+              aria-label="More states"
+              className="press inline-flex h-8.5 shrink-0 items-center rounded-lg border border-line bg-surface px-3.5 text-body text-ink-muted hover:border-ink-faint hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:h-11"
+            >
+              More
+            </button>
+          }
+        />
+      ) : null}
+    </div>
+  );
 }
 
 /** What the list was narrowed to when it was last left. */
@@ -185,50 +231,42 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
   const newButton = write.allowed ? (
     <Link href={newHref} className={PRIMARY_BUTTON}>
       <Plus aria-hidden className="h-4 w-4" />
-      New campaign
+      <span>
+        New{" "}<span className="max-sm:sr-only">campaign</span>
+      </span>
     </Link>
   ) : (
     <span title={refusal} aria-disabled className={`${PRIMARY_BUTTON} cursor-not-allowed opacity-60`}>
       <Plus aria-hidden className="h-4 w-4" />
-      New campaign
+      <span>
+        New{" "}<span className="max-sm:sr-only">campaign</span>
+      </span>
     </span>
   );
 
   return (
     <PageStack>
-      <PageTop summary="Your agent calls a list of people for you." actions={firstRun ? undefined : newButton} />
+      <CampaignTop list />
+      <PageTop summary={firstRun ? "Your agent calls a list of people for you." : undefined} actions={firstRun ? undefined : newButton} />
       <Panel className="space-y-3 empty:hidden">
         <CallingOutNotice />
         <RestrictionNote reason={write.reason} />
       </Panel>
-      <Panel className="space-y-4">
+      <section aria-label="Campaigns" className="rounded-card border border-line bg-surface">
 
       {/* A failed first read leaves nothing to filter; a filter in use stays, so it can be let go. */}
       {!firstRun && (data !== undefined || campaigns.isLoading || filtered) && (
-        <div className="space-y-3">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-            <SegmentedControl
-              label="Show campaigns by status"
-              // One look however many statuses there are, so it does not change as campaigns finish.
-              labels
+        <div className="space-y-3 px-(--panel-x) py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <StatusFilter
               options={segmentOptions(data?.status_counts, everything, status, data?.archived_total ?? 0, archived)}
               value={archived ? ARCHIVED : (status ?? ALL)}
               onValueChange={(next) => {
                 setArchived(next === ARCHIVED);
                 chooseStatus(next === ARCHIVED ? undefined : initialStatus(next));
               }}
-              className="min-w-0 scroll-shadow-x"
             />
-            <SearchField
-              label="Search campaigns by name"
-              hideLabel
-              placeholder="Search by name"
-              value={typed}
-              onValueChange={setTyped}
-              onSearch={runSearch}
-              slashToFocus
-              className="w-full sm:w-64 lg:shrink-0"
-            />
+            <FoldedSearch value={typed} onValueChange={setTyped} onSearch={runSearch} />
           </div>
           {data && filtered && (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
@@ -251,18 +289,26 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
       {campaigns.isLoading ? (
         <RowsSkeleton />
       ) : !data ? (
+        <div className="px-(--panel-x) py-(--panel-y)">
         <ProblemNotice
           what="Your campaigns did not load."
           error={campaigns.error ?? new Error("Your campaigns did not load.")}
           onRetry={() => void campaigns.refetch()}
         />
+        </div>
       ) : firstRun ? (
         <FirstRun canWrite={write.allowed} newHref={newHref} />
       ) : data.items.length === 0 ? (
-        <EmptyState variant="filtered" message="No campaign matches." onClear={clearAll} clearLabel="Show all campaigns" />
+        <div className="border-t border-line px-(--panel-x) py-(--panel-y)">
+          <EmptyState variant="filtered" message="No campaign matches." onClear={clearAll} clearLabel="Show all campaigns" />
+        </div>
       ) : (
-        <div className="space-y-4">
-          {campaigns.error ? <ProblemNotice what="Your campaigns did not load again." error={campaigns.error} onRetry={() => campaigns.refetch()} /> : null}
+        <div>
+          {campaigns.error ? (
+            <div className="px-(--panel-x) pb-(--panel-y)">
+              <ProblemNotice what="Your campaigns did not load again." error={campaigns.error} onRetry={() => campaigns.refetch()} />
+            </div>
+          ) : null}
           <ul
             aria-label="Your campaigns"
             aria-busy={campaigns.isPlaceholderData || undefined}
@@ -281,21 +327,74 @@ export function CampaignsListScreen({ slug }: { slug: string }) {
               />
             ))}
           </ul>
-          {pages > 1 && <Pagination count={pages} page={page} onPageChange={setPage} label="Campaign pages" />}
+          {pages > 1 && (
+            <div className="border-t border-line px-(--panel-x) py-3">
+              <Pagination count={pages} page={page} onPageChange={setPage} label="Campaign pages" />
+            </div>
+          )}
         </div>
       )}
-      </Panel>
+      </section>
     </PageStack>
   );
 }
 
 /**
- * One campaign. The whole row opens it (the name's link is stretched over the row), and
- * the row's one action sits above that link so pressing it does not navigate.
+ * Search behind its own button, so a short list is not headed by an empty box. "/" opens it too, and
+ * it stays open while it holds a word.
+ */
+function FoldedSearch({ value, onValueChange, onSearch }: { value: string; onValueChange: (next: string) => void; onSearch: (query: string) => void }) {
+  const [open, setOpen] = useState(value !== "");
+  const box = useRef<HTMLInputElement>(null);
+  const show = useCallback(() => {
+    flushSync(() => setOpen(true));
+    box.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      if ((event.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+      show();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, show]);
+  if (!open) {
+    return (
+      <button type="button" aria-label="Search campaigns by name" title="Search" className={ICON_BUTTON} onClick={show}>
+        <Search aria-hidden className="h-4 w-4" />
+      </button>
+    );
+  }
+  return (
+    <SearchField
+      ref={box}
+      label="Search campaigns by name"
+      hideLabel
+      placeholder="Search by name"
+      value={value}
+      onValueChange={onValueChange}
+      onSearch={onSearch}
+      slashToFocus
+      onBlur={() => {
+        if (value === "") setOpen(false);
+      }}
+      className="w-full sm:w-64 sm:shrink-0"
+    />
+  );
+}
+
+const ICON_BUTTON = `${SECONDARY_BUTTON_SM} size-8.5 shrink-0 justify-center px-0! touch:size-11`;
+
+/**
+ * One campaign on one line: its name, its state, how far it has got, and its actions. The whole row
+ * opens it (the name's link is stretched over the row), and the actions sit above that link so
+ * pressing one does not navigate. The kind of call and its dates are on the campaign's own page.
  *
- * Below `xl` the row stacks: state and date, the name, the reach, then the action. From
- * `xl` the reach and the buttons take fixed columns, so the bars of every row line up and can be
- * compared down the page.
+ * From `md` the reach and the buttons take fixed columns, so the bars of every row line up and can be
+ * compared down the page; below that they stand under the name.
  */
 function CampaignRow({
   campaign,
@@ -313,49 +412,64 @@ function CampaignRow({
   const { session } = useClientRealm();
   const phoneServiceDown = usePhoneServiceDown(session);
   const note = listBlockerNote(campaign);
-  const started = campaign.launched_at;
+  const readReview = campaign.archived_at == null && needsReviewRead(campaign);
+  const review = useCampaignProgress(session, readReview ? campaign.id : null);
+  // Until the campaign has been read, a complaint pause offers its Review rather than a
+  // Resume that may flip to Review a moment later.
+  const held = readReview && (review.data === undefined || reviewHoldsResume(review.data));
+  const over = campaign.archived_at != null || campaign.status === "completed" || campaign.status === "cancelled";
+  const fix = over ? null : rowFix(campaign, at, href, held);
+  const state =
+    note && !over ? (
+      <StatusPill tone={note.tone} wrap>
+        {note.badge}
+      </StatusPill>
+    ) : (
+      <CampaignStatusPill
+        status={campaign.status}
+        pauseReason={campaign.pause_reason}
+        startsAt={campaign.scheduled_start_at}
+        phoneServiceDown={phoneServiceDown}
+      />
+    );
   return (
     <li
       data-status={campaign.status}
-      className="relative grid grid-cols-1 gap-x-6 gap-y-3 py-4 last:pb-1 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none xl:grid-cols-[minmax(0,1fr)_14rem_21rem] xl:items-center"
+      className="relative flex flex-wrap items-center gap-x-4 gap-y-2 px-(--panel-x) py-3 transition-colors duration-(--duration-fast) hover:bg-ink/[0.02] motion-reduce:transition-none md:grid md:grid-cols-[minmax(0,1fr)_15.25rem_4.75rem]"
     >
-      <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <Link
-            href={href}
-            className="min-w-0 rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            {campaign.name}
-          </Link>
-          <FlashValue value={`${campaign.status}:${campaign.pause_reason ?? ""}`}>
-            <CampaignStatusPill
-              status={campaign.status}
-              pauseReason={campaign.pause_reason}
-              phoneServiceDown={phoneServiceDown}
-            />
-          </FlashValue>
-        </div>
-        <p className="text-meta text-ink-muted">
-          {callKindWord(campaign.classification)}
-          {" · "}
-          {started ? `Started ${formatIST(started)}` : `Created ${formatIST(campaign.created_at)}`}
-        </p>
-        {note && (
-          <StatusPill tone={note.tone} wrap>
-            {note.badge}
-          </StatusPill>
-        )}
+      <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-2.5 gap-y-1">
+        <Link
+          href={href}
+          className="min-w-0 rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          {campaign.name}
+        </Link>
+        <FlashValue value={`${campaign.status}:${campaign.pause_reason ?? ""}`}>
+          {fix ? (
+            // One mark for what it needs, and it is the way to put it right.
+            <Link
+              href={fix.href}
+              title={fix.label}
+              aria-label={`${fix.label}: ${campaign.name}`}
+              className="relative z-raised rounded-[7px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              {state}
+            </Link>
+          ) : (
+            state
+          )}
+        </FlashValue>
       </div>
       <Reach campaign={campaign} />
-      <RowActions campaign={campaign} canWrite={canWrite} refusal={refusal} at={at} detail={href} />
+      <RowActions campaign={campaign} canWrite={canWrite} refusal={refusal} fix={fix} held={held} />
     </li>
   );
 }
 
 /**
- * How far the campaign has got: who was reached out of everyone on its list, as a figure
- * and a bar. A campaign that has not started has nothing to measure, so it says how many
- * people are on it instead of drawing an empty bar under "0 of 342".
+ * How far the campaign has got: who was reached out of everyone on its list, as a bar and its
+ * figure. A campaign that has not started has nothing to measure, so it says how many people are
+ * on it instead of drawing an empty bar.
  *
  * Hand-drawn rather than the kit's `ProgressBar`: that is a single-task bar with a heading
  * and an 8px track, and twenty-five of them read as a wall; this one is a 6px track whose
@@ -366,45 +480,39 @@ function CampaignRow({
  */
 function Reach({ campaign }: { campaign: CampaignSummary }) {
   const { status, connected, contacts } = campaign;
-  if (status === "draft" || status === "scheduled") {
+  if (status === "draft" || status === "scheduled" || contacts === 0) {
     return (
-      <p className="text-meta tabular-nums text-ink-muted">
-        <span className="font-emphasis text-ink">{formatCount(contacts)}</span>{" "}
-        {contacts === 1 ? "person" : "people"} to call
+      <p className="min-w-0 flex-1 text-meta tabular-nums text-ink-muted">
+        {contacts === 0 ? "No people yet" : `${formatCount(contacts)} ${contacts === 1 ? "person" : "people"}`}
       </p>
     );
   }
-  const fraction = contacts > 0 ? Math.min(1, connected / contacts) : 0;
-  const percent = Math.round(fraction * 100);
+  const fraction = Math.min(1, connected / contacts);
   const fill = status === "paused" ? "bg-chart-warn" : status === "cancelled" ? "bg-chart-neutral" : "bg-brand";
+  const words = `${formatCount(connected)} of ${formatCount(contacts)} reached`;
   return (
-    <div className="space-y-1.5 sm:max-xl:max-w-md">
-      <div className="flex items-baseline justify-between gap-3 text-meta tabular-nums">
-        <FlashValue value={`${connected}/${contacts}`} className="text-ink-muted">
-          <span className="font-emphasis text-ink">{formatCount(connected)}</span> of {formatCount(contacts)} reached
-        </FlashValue>
-        {contacts > 0 && <span className="text-ink-faint">{percent}%</span>}
-      </div>
-      {contacts > 0 && (
+    <div className="flex min-w-0 flex-1 items-center gap-3" title={words}>
+      <div
+        role="progressbar"
+        aria-label={`${campaign.name}: reached`}
+        aria-valuemin={0}
+        aria-valuemax={contacts}
+        aria-valuenow={connected}
+        aria-valuetext={words}
+        className="relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/[0.07]"
+      >
         <div
-          role="progressbar"
-          aria-label={`${campaign.name}: reached`}
-          aria-valuemin={0}
-          aria-valuemax={contacts}
-          aria-valuenow={connected}
-          aria-valuetext={`${formatCount(connected)} of ${formatCount(contacts)} reached`}
-          className="relative h-1.5 overflow-hidden rounded-full bg-ink/[0.07]"
+          className={`absolute inset-0 origin-left overflow-hidden rounded-full ${fill} transition-transform duration-(--duration-slow) ease-(--ease-out-strong) motion-reduce:transition-none`}
+          style={{ transform: `scaleX(${fraction})` }}
         >
-          <div
-            className={`absolute inset-0 origin-left overflow-hidden rounded-full ${fill} transition-transform duration-(--duration-slow) ease-(--ease-out-strong) motion-reduce:transition-none`}
-            style={{ transform: `scaleX(${fraction})` }}
-          >
-            {status === "running" && (
-              <span aria-hidden data-live-sheen className="live-sheen absolute inset-y-0 -left-1/2 w-1/2" />
-            )}
-          </div>
+          {status === "running" && (
+            <span aria-hidden data-live-sheen className="live-sheen absolute inset-y-0 -left-1/2 w-1/2" />
+          )}
         </div>
-      )}
+      </div>
+      <FlashValue value={`${connected}/${contacts}`} className="shrink-0 text-right text-meta tabular-nums text-ink-muted md:min-w-18">
+        {formatCount(connected)} / {formatCount(contacts)}
+      </FlashValue>
     </div>
   );
 }
@@ -475,14 +583,9 @@ function RowsSkeleton() {
       <span className="sr-only">Loading your campaigns…</span>
       <div aria-hidden className="divide-y divide-line border-t border-line">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="grid grid-cols-1 gap-x-6 gap-y-3 py-4 xl:grid-cols-[minmax(0,1fr)_14rem_21rem] xl:items-center">
-            <div className="space-y-2">
-              <div className="h-3 w-24 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
-              <div className="h-4 w-48 max-w-full animate-pulse rounded bg-ink/[0.08] motion-reduce:animate-none" />
-              <div className="h-3 w-20 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
-            </div>
-            <div className="space-y-2">
-              <div className="h-3 w-32 animate-pulse rounded bg-ink/[0.06] motion-reduce:animate-none" />
+          <div key={i} className="grid grid-cols-1 gap-x-6 gap-y-3 px-(--panel-x) py-5 md:grid-cols-[minmax(0,1fr)_15.25rem_4.75rem] md:items-center">
+            <div className="h-4 w-48 max-w-full animate-pulse rounded bg-ink/[0.08] motion-reduce:animate-none" />
+            <div>
               <div className="h-1.5 w-full animate-pulse rounded-full bg-ink/[0.07] motion-reduce:animate-none" />
             </div>
             <span />
@@ -517,142 +620,174 @@ function rowFix(
   return null;
 }
 
-/** Archive a finished campaign from its row (with a one-line confirm), or restore one. */
-function ShelfButton({
-  campaign,
-  canWrite,
-  refusal,
-}: {
-  campaign: CampaignSummary;
-  canWrite: boolean;
-  refusal: string | undefined;
-}) {
-  const { session } = useClientRealm();
-  const shelve = useArchiveCampaign(session, campaign.id);
-  // Archive's refusal is said in its confirm dialog; Restore has no dialog, and a row has no
-  // room for a notice, so Restore is its own mutation whose refusal is toasted.
-  const feedback = useActionFeedback(shelve, {
-    errorDisplay: "inline",
-    successToast: "Campaign archived",
-    undo: () => restoreFeedback.run("restore"),
-  });
-  const restore = useArchiveCampaign(session, campaign.id);
-  const restoreFeedback = useActionFeedback(restore, {
-    errorTitle: `Could not restore ${campaign.name}`,
-    successToast: "Campaign restored",
-  });
-  const [confirming, setConfirming] = useState(false);
-  const archived = campaign.archived_at != null;
-  if (archived) {
-    return (
-      <span className="flex gap-2">
-      <ActionButton
-        variant="secondary-sm"
-        title={refusal}
-        disabled={!canWrite}
-        status={restoreFeedback.status}
-        pendingLabel="Restoring…"
-        successLabel="Restored"
-        onClick={() => restoreFeedback.run("restore")}
-        aria-label={`Restore ${campaign.name}`}
-      >
-        <ArchiveRestore aria-hidden className="h-3.5 w-3.5" />
-        Restore
-      </ActionButton>
-      {DELETABLE_WHEN_ARCHIVED.has(campaign.status) && (
-        <DeleteDraftButton campaign={campaign} canWrite={canWrite} refusal={refusal} />
-      )}
-      </span>
-    );
-  }
-  return (
-    <>
-      <button
-        type="button"
-        className={SECONDARY_BUTTON_SM}
-        title={refusal}
-        disabled={!canWrite}
-        onClick={() => setConfirming(true)}
-        aria-label={`Archive ${campaign.name}`}
-      >
-        <Archive aria-hidden className="h-3.5 w-3.5" />
-        Archive
-      </button>
-      {confirming && (
-        <ConfirmDialog
-          title="Archive this campaign?"
-          confirmLabel="Archive"
-          pendingLabel="Archiving"
-          cancelLabel="Keep it"
-          status={feedback.status}
-          error={feedback.error ?? null}
-          onCancel={() => {
-            feedback.reset();
-            setConfirming(false);
-          }}
-          tone="primary"
-          onConfirm={() => shelve.mutate("archive", { onSuccess: () => setConfirming(false) })}
-        >
-          <span className="block">Its calls and results are kept. You can restore it.</span>
-        </ConfirmDialog>
-      )}
-    </>
-  );
-}
-
 /**
  * The statuses `campaigns/archive.delete_campaign` can ever delete. An archived campaign in any
  * other (one paused by its archiving) is refused whatever the switch says, so it gets no button.
  */
 const DELETABLE_WHEN_ARCHIVED: ReadonlySet<string> = new Set(["draft", "completed", "cancelled"]);
 
-/**
- * Delete a campaign from its row, behind a confirm: a draft that never called anyone, or an
- * archived one while the build-phase switch `campaign_delete_started` is on. The server
- * decides (`DELETE /v1/campaigns/{id}`); a refusal shows in the dialog.
- */
-function DeleteDraftButton({
-  campaign,
-  canWrite,
-  refusal,
-}: {
+type RowProps = {
   campaign: CampaignSummary;
   canWrite: boolean;
   refusal: string | undefined;
-}) {
-  const { session } = useClientRealm();
+  /** The way to put right what stopped it, which its state's own mark opens too. */
+  fix: ReturnType<typeof rowFix>;
+  /** An opt-out review is still owed, so it is not resumed from here. */
+  held: boolean;
+};
+
+/**
+ * Pause or Resume is a button, and Restore on an archived one. Everything else is in the menu beside
+ * it: the fix for a campaign something holds, Duplicate on every row (founder, 16 Nov 2026), Archive,
+ * Delete.
+ *
+ * Archive, and a delete, are confirmed in one line first. Delete is for a draft that never called
+ * anyone (founder, 15 Nov 2026), or an archived campaign while the build-phase switch
+ * `campaign_delete_started` is on; the server decides (`DELETE /v1/campaigns/{id}`) and a refusal
+ * shows in the dialog.
+ */
+function RowActions({ campaign, canWrite, refusal, fix, held }: RowProps) {
+  const { session, href } = useClientRealm();
+  const router = useRouter();
+  const [confirming, setConfirming] = useState<"archive" | "delete" | null>(null);
+
+  const duplicate = useDuplicateCampaign(session, campaign.id);
+  const onePress = useOnePress();
+  useActionFeedback(duplicate, {
+    errorTitle: "Could not copy this campaign",
+    successToast: "Copy made as a new draft",
+  });
+  // Archive's refusal is said in its confirm dialog; Restore has no dialog, and a row has no
+  // room for a notice, so Restore is its own mutation whose refusal is toasted.
+  const shelve = useArchiveCampaign(session, campaign.id);
+  const shelving = useActionFeedback(shelve, {
+    errorDisplay: "inline",
+    successToast: "Campaign archived",
+    undo: () => restoring.run("restore"),
+  });
+  const restore = useArchiveCampaign(session, campaign.id);
+  const restoring = useActionFeedback(restore, {
+    errorTitle: `Could not restore ${campaign.name}`,
+    successToast: "Campaign restored",
+  });
   const remove = useDeleteCampaign(session, campaign.id);
-  const feedback = useActionFeedback(remove, {
+  const removing = useActionFeedback(remove, {
     errorDisplay: "inline",
     successToast: campaign.status === "draft" ? "Draft deleted" : "Campaign deleted",
   });
-  const [confirming, setConfirming] = useState(false);
+
+  const archived = campaign.archived_at != null;
+  const ended = campaign.status === "completed" || campaign.status === "cancelled";
+  const deletable = archived
+    ? DELETABLE_WHEN_ARCHIVED.has(campaign.status)
+    : campaign.status === "draft" && campaign.launched_at == null;
+
+  const more: MenuItem[] = [
+    ...(fix
+      ? [{ id: "fix", label: fix.label, icon: <ListChecks aria-hidden className="h-4 w-4" />, href: fix.href }]
+      : []),
+    {
+      id: "duplicate",
+      label: "Duplicate",
+      icon: <Copy aria-hidden className="h-4 w-4" />,
+      disabled: !canWrite || duplicate.isPending || duplicate.isSuccess,
+      hint: refusal,
+      onSelect: () =>
+        onePress((release) =>
+          duplicate.mutate(
+            { with_unreached: false },
+            { onSuccess: (made) => router.push(href(`/c/${session.orgSlug}/campaigns/${made.id}?${FROM_LIST}`)), onError: release },
+          ),
+        ),
+    },
+    // F-10: a finished campaign is archived here; the campaign's own page archives any.
+    ...(ended && !archived
+      ? [
+          {
+            id: "archive",
+            label: "Archive",
+            icon: <Archive aria-hidden className="h-4 w-4" />,
+            disabled: !canWrite,
+            hint: refusal,
+            onSelect: () => setConfirming("archive"),
+          },
+        ]
+      : []),
+    ...(deletable
+      ? [
+          {
+            id: "delete",
+            label: "Delete",
+            icon: <Trash2 aria-hidden className="h-4 w-4" />,
+            tone: "danger" as const,
+            separated: true,
+            disabled: !canWrite,
+            hint: refusal,
+            onSelect: () => setConfirming("delete"),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <>
-      <button
-        type="button"
-        className={SECONDARY_BUTTON_SM}
-        title={refusal}
-        disabled={!canWrite}
-        onClick={() => setConfirming(true)}
-        aria-label={`Delete ${campaign.name}`}
-      >
-        <Trash2 aria-hidden className="h-3.5 w-3.5" />
-        Delete
-      </button>
-      {confirming && (
+    <div className="relative z-raised ml-auto flex items-center justify-end gap-2">
+      {archived ? (
+        <ActionButton
+          variant="secondary-sm"
+          title={refusal}
+          disabled={!canWrite}
+          status={restoring.status}
+          pendingLabel="Restoring…"
+          successLabel="Restored"
+          onClick={() => restoring.run("restore")}
+          aria-label={`Restore ${campaign.name}`}
+        >
+          <ArchiveRestore aria-hidden className="h-3.5 w-3.5" />
+          Restore
+        </ActionButton>
+      ) : (campaign.status === "running" || campaign.status === "paused") && !held ? (
+        <PauseOrResume campaign={campaign} canWrite={canWrite} refusal={refusal} />
+      ) : null}
+      <Menu
+        label={`More for ${campaign.name}`}
+        items={more}
+        trigger={
+          <button type="button" aria-label={`More for ${campaign.name}`} className={ICON_BUTTON}>
+            <MoreHorizontal aria-hidden className="h-4 w-4" />
+          </button>
+        }
+      />
+      {confirming === "archive" && (
+        <ConfirmDialog
+          title="Archive this campaign?"
+          confirmLabel="Archive"
+          pendingLabel="Archiving"
+          cancelLabel="Keep it"
+          status={shelving.status}
+          error={shelving.error ?? null}
+          onCancel={() => {
+            shelving.reset();
+            setConfirming(null);
+          }}
+          tone="primary"
+          onConfirm={() => shelve.mutate("archive", { onSuccess: () => setConfirming(null) })}
+        >
+          <span className="block">Its calls and results are kept. You can restore it.</span>
+        </ConfirmDialog>
+      )}
+      {confirming === "delete" && (
         <ConfirmDialog
           title={campaign.status === "draft" ? "Delete this draft?" : "Delete this campaign?"}
           confirmLabel="Delete"
           pendingLabel="Deleting"
           cancelLabel="Keep it"
-          status={feedback.status}
-          error={feedback.error ?? null}
+          status={removing.status}
+          error={removing.error ?? null}
           onCancel={() => {
-            feedback.reset();
-            setConfirming(false);
+            removing.reset();
+            setConfirming(null);
           }}
-          onConfirm={() => remove.mutate(undefined, { onSuccess: () => setConfirming(false) })}
+          onConfirm={() => remove.mutate(undefined, { onSuccess: () => setConfirming(null) })}
         >
           <span className="block">
             {campaign.status === "draft"
@@ -661,148 +796,44 @@ function DeleteDraftButton({
           </span>
         </ConfirmDialog>
       )}
-    </>
-  );
-}
-
-type RowProps = {
-  campaign: CampaignSummary;
-  canWrite: boolean;
-  refusal: string | undefined;
-  at: (path: string) => string;
-  detail: string;
-};
-
-/** The row's own action, then Duplicate on every row (founder, 16 Nov 2026). */
-function RowActions(props: RowProps) {
-  return (
-    <div className="relative z-raised flex flex-wrap items-center gap-2 xl:justify-end">
-      <RowMainAction {...props} />
-      <DuplicateButton campaign={props.campaign} canWrite={props.canWrite} refusal={props.refusal} />
     </div>
   );
 }
 
-/** A copy as a new draft, opened at once: the same copy as the campaign page's Duplicate. */
-function DuplicateButton({
-  campaign,
-  canWrite,
-  refusal,
-}: {
-  campaign: CampaignSummary;
-  canWrite: boolean;
-  refusal: string | undefined;
-}) {
-  const { session, href } = useClientRealm();
-  const router = useRouter();
-  const duplicate = useDuplicateCampaign(session, campaign.id);
-  const onePress = useOnePress();
-  const feedback = useActionFeedback(duplicate, {
-    errorTitle: "Could not copy this campaign",
-    successToast: "Copy made as a new draft",
-  });
-  return (
-    <ActionButton
-      variant="secondary-sm"
-      title={refusal}
-      disabled={!canWrite || duplicate.isSuccess}
-      pendingLabel="Copying…"
-      status={feedback.status}
-      successLabel="Copied"
-      onClick={() =>
-        onePress((release) =>
-          duplicate.mutate(
-            { with_unreached: false },
-            { onSuccess: (made) => router.push(href(`/c/${session.orgSlug}/campaigns/${made.id}?${FROM_LIST}`)), onError: release },
-          ),
-        )
-      }
-      aria-label={`Duplicate ${campaign.name}`}
-    >
-      <Copy aria-hidden className="h-3.5 w-3.5" />
-      Duplicate
-    </ActionButton>
-  );
-}
-
 /**
- * Pause or Resume, bound to the row's own id, or the row's fix when it is stuck. Resume
- * waits only on an opt-out review still owed (`reviewHoldsResume`, as the campaign page's
- * Start); after a credit or spending-limit pause it sits beside the fix, and whether the
- * cause still holds is the server's answer. The new state shows in the row's own status
- * mark, so success needs no toast; a refusal is toasted with the server's reason.
+ * Pause or Resume, bound to the row's own id. Resume waits only on an opt-out review still owed
+ * (`reviewHoldsResume`, as the campaign page's Start); after a credit or spending-limit pause it
+ * sits beside the fix, and whether the cause still holds is the server's answer. The new state shows
+ * in the row's own status.
  */
-function RowMainAction({ campaign, canWrite, refusal, at, detail }: RowProps) {
+function PauseOrResume({ campaign, canWrite, refusal }: Pick<RowProps, "campaign" | "canWrite" | "refusal">) {
   const { session } = useClientRealm();
   const setStatus = usePauseCampaign(session, campaign.id);
   const feedback = useActionFeedback(setStatus, {
     errorTitle: `Could not change ${campaign.name}`,
   });
-  const readReview = campaign.archived_at == null && needsReviewRead(campaign);
-  const review = useCampaignProgress(session, readReview ? campaign.id : null);
-  const cell = "flex gap-2";
-  // F-10: an archived row offers Restore; a finished one offers Archive (the campaign's own
-  // page archives any campaign).
-  if (campaign.archived_at != null || campaign.status === "completed" || campaign.status === "cancelled") {
-    return (
-      <div className={cell}>
-        <ShelfButton campaign={campaign} canWrite={canWrite} refusal={refusal} />
-      </div>
-    );
-  }
-  // Until the campaign has been read, a complaint pause offers its Review rather than a
-  // Resume that may flip to Review a moment later.
-  const held = readReview && (review.data === undefined || reviewHoldsResume(review.data));
-  const fix = rowFix(campaign, at, detail, held);
-  // A draft that never called anyone can be deleted from its row (founder, 15 Nov 2026).
-  const deletable = campaign.status === "draft" && campaign.launched_at == null;
-  if (fix && (held || campaign.status === "draft")) {
-    return (
-      <div className="flex gap-2">
-        <Link href={fix.href} className={SECONDARY_BUTTON_SM} aria-label={`${fix.label}: ${campaign.name}`}>
-          {fix.label}
-        </Link>
-        {deletable && <DeleteDraftButton campaign={campaign} canWrite={canWrite} refusal={refusal} />}
-      </div>
-    );
-  }
-  if (deletable) {
-    return (
-      <div className={cell}>
-        <DeleteDraftButton campaign={campaign} canWrite={canWrite} refusal={refusal} />
-      </div>
-    );
-  }
-  if (campaign.status !== "running" && campaign.status !== "paused") {
-    return null;
-  }
   const action = campaign.status === "running" ? "pause" : "resume";
   // The row is read again before the button's word goes, so the word is the press's, not the row's.
   const said = setStatus.variables ?? action;
+  const Icon = action === "pause" ? Pause : Play;
   return (
-    <div className={cell}>
-      {action === "resume" && fix && (
-        <Link href={fix.href} className={SECONDARY_BUTTON_SM} aria-label={`${fix.label}: ${campaign.name}`}>
-          {fix.label}
-        </Link>
-      )}
-      <ActionButton
-        variant="secondary-sm"
-        title={refusal}
-        disabled={!canWrite}
-        status={feedback.status}
-        pendingLabel={said === "pause" ? "Pausing…" : "Resuming…"}
-        successLabel={said === "pause" ? "Paused" : "Resumed"}
-        onClick={() => {
-          // While it still reads "Paused", the row's next action is already Resume: a second press
-          // of the same finger must not start the calls again.
-          if (feedback.status !== "success") feedback.run(action);
-        }}
-        aria-label={`${action === "pause" ? "Pause" : "Resume"} ${campaign.name}`}
-      >
-        {action === "pause" ? <Pause aria-hidden className="h-3.5 w-3.5" /> : <Play aria-hidden className="h-3.5 w-3.5" />}
-        {action === "pause" ? "Pause" : "Resume"}
-      </ActionButton>
-    </div>
+    <ActionButton
+      variant="secondary-sm"
+      title={refusal ?? (action === "pause" ? "Pause" : "Resume")}
+      disabled={!canWrite}
+      status={feedback.status}
+      // The icon alone is drawn; the words are heard, as the press's own and not the row's next action's.
+      pendingLabel={said === "pause" ? "Pausing…" : "Resuming…"}
+      successLabel={said === "pause" ? "Paused" : "Resumed"}
+      className="size-8.5 justify-center px-0! touch:size-11"
+      onClick={() => {
+        // While it still reads "Paused", the row's next action is already Resume: a second press
+        // of the same finger must not start the calls again.
+        if (feedback.status !== "success") feedback.run(action);
+      }}
+      aria-label={`${action === "pause" ? "Pause" : "Resume"} ${campaign.name}`}
+    >
+      <Icon aria-hidden className="h-4 w-4" />
+    </ActionButton>
   );
 }

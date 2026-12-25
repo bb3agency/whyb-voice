@@ -1,3 +1,4 @@
+import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -12,6 +13,7 @@ import {
   scriptVersionsFixture,
   settingsFixture,
   workspaceFixture,
+  openRows,
 } from "./campaignFixtures";
 import { noReply, problem, renderClientPage, type ApiCall, type Routes } from "./harness";
 
@@ -62,8 +64,16 @@ const routes = (extra: Routes = {}): Routes => ({
   ...extra,
 });
 
-const render = (extra: Routes = {}) =>
-  renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(extra));
+const render = async (extra: Routes = {}) => {
+  const rendered = await renderClientPage(
+    <FoldGroup rows>
+      <CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />
+    </FoldGroup>,
+    routes(extra),
+  );
+  await openRows();
+  return rendered;
+};
 
 const posted = (calls: ApiCall[]) =>
   calls.filter((c) => c.method === "POST" && c.path === `${base}/script/proposal`).map((c) => JSON.parse(c.body ?? "null") as unknown);
@@ -79,7 +89,7 @@ describe("Pip writing a campaign's script", () => {
       [`${base}/workspace`]: workspaceFixture({ main_task: "" }),
       [`PUT ${base}/main-task`]: workspaceFixture({ main_task: "Remind people of their visit." }),
     });
-    const box = await screen.findByRole("textbox", { name: "What this campaign is for" });
+    const box = await screen.findByRole("textbox", { name: "Goal" });
     fireEvent.change(box, { target: { value: "Remind people of their visit." } });
     fireEvent.click(within(box.closest("section")!).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Edit"));

@@ -7,7 +7,7 @@ import { useElapsedSeconds } from "@/components/console/liveCallPanel";
 import { LiveDot } from "@/components/console/liveCalls";
 import { FlashValue } from "@/components/console/valueFlash";
 import { InfoTip } from "@/components/console/infoTip";
-import { ProgressBar } from "@/components/interior/progress-bar";
+import { Panel } from "@/components/console/panel";
 import { TaskSteps } from "@/components/interior/task-steps";
 import { SECONDARY_BUTTON_SM, formatCount, formatDuration, formatIST, formatPhone } from "@/components/ui";
 import { useCallingNow, type CampaignProgress, type ContactResult } from "@/lib/api/campaigns";
@@ -17,17 +17,12 @@ import { AtOnceHint } from "./CampaignSettings";
 import { campaignRun, runSentence } from "./campaignProgress";
 
 /**
- * THE LIVE PANEL OF A LAUNCHED CAMPAIGN: what it is doing this minute, how far through the
- * list it is, and who is on the phone right now (UX-DOCTRINE §1: while a campaign runs the
- * screen answers "is it working, and how far has it got").
+ * THE LIVE PANEL OF A LAUNCHED CAMPAIGN: how far through the list it is, what it is doing this
+ * minute, and who is on the phone right now (UX-DOCTRINE §1: while a campaign runs the screen
+ * answers "is it working, and how far has it got").
  *
- * Four facts sit under the bar because they are the questions an owner asks of a running
- * dialler, in this order: how many calls are going out at once against the most allowed,
- * when the next try is, who has not been rung yet, and who has spoken to the agent. The
- * people on a call are named under them with their own clock and a way into the call.
- * The steps stay on the panel (founder, 15 Oct 2026), at its foot and beside the calls on
- * a wide screen: they say which part of the run this is, which the sentence at the top
- * already says in words, so they come after the facts rather than before them.
+ * One figure and its bar, then the four an owner asks of a running dialler. The steps the run goes
+ * through are in "How it went" under this (`RunSteps`).
  *
  * Everything is the progress read (polled, and refetched by the live stream on every
  * campaign change, D-774), except the names on a call, which are the people list filtered
@@ -39,83 +34,81 @@ export function CampaignRun({ progress, campaignId }: { progress: CampaignProgre
   const live = running || progress.status === "paused";
   const calling = run.hold === undefined && running && run.onCallNow > 0;
   const onCall = running && run.onCallNow > 0;
+  const fraction = run.callable > 0 ? Math.min(1, run.called / run.callable) : 0;
 
   return (
-    <section
-      aria-labelledby="campaign-run"
-      className="space-y-5"
-    >
+    <Panel as="section" aria-labelledby="campaign-run" className="space-y-4">
+      <h2 id="campaign-run" className="sr-only">
+        {live ? "Right now" : "Progress"}
+      </h2>
       <div>
-        <h2 id="campaign-run" className="flex items-center gap-2 text-[0.8125rem] font-emphasis text-ink-muted">
-          {calling ? <LiveDot /> : null}
-          {live ? "Right now" : "Progress"}
-        </h2>
-        <p role="status" className="mt-1 text-body font-emphasis text-ink">
-          {/* The one "working now" line on this screen gets the shimmer, and only while
-              calls are actually in progress; a pause or a wait is plain text. */}
-          <span className={calling ? "text-shimmer" : undefined}>{runSentence(progress, run)}</span>
-        </p>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <p className="flex flex-wrap items-baseline gap-x-2 text-ink">
+            <FlashValue value={String(run.called)} className="text-[2.25rem] font-semibold leading-none tracking-tight tabular-nums">
+              {formatCount(run.called)}
+            </FlashValue>
+            <span className="text-body text-ink-muted">
+              of {formatCount(run.callable)} called
+            </span>
+          </p>
+          <p role="status" className="flex items-center gap-2 text-meta font-semibold text-ink">
+            {calling ? <LiveDot /> : null}
+            {calling ? `${formatCount(run.onCallNow)} on a call` : runSentence(progress, run)}
+          </p>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Called at least once"
+          aria-valuemin={0}
+          aria-valuemax={Math.max(run.callable, 1)}
+          aria-valuenow={run.called}
+          aria-valuetext={`${Math.round(fraction * 100)}%`}
+          className="mt-3 h-2 overflow-hidden rounded-full bg-ink/[0.07]"
+        >
+          <div
+            className={`h-full origin-left rounded-full ${progress.status === "paused" ? "bg-chart-warn" : "bg-brand"} transition-transform duration-(--duration-slow) ease-(--ease-out-strong) motion-reduce:transition-none`}
+            style={{ transform: `scaleX(${fraction})` }}
+          />
+        </div>
       </div>
 
-      <div className="space-y-2">
-        <p className="flex flex-wrap items-baseline gap-x-2 text-ink">
-          <FlashValue value={String(run.called)} className="text-[2.25rem] font-semibold leading-none tracking-tight tabular-nums">
-            {formatCount(run.called)}
-          </FlashValue>
-          <span className="text-body text-ink-muted">
-            of {formatCount(run.callable)} {run.callable === 1 ? "person" : "people"} called
-          </span>
-        </p>
-        <ProgressBar
-          value={run.called}
-          max={Math.max(run.callable, 1)}
-          label="Called at least once"
-          completeLabel="Everyone has been called"
-        />
-      </div>
-
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-4 md:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
         {live ? (
           <>
+            <Fact label="Not called" value={formatCount(run.notCalled)} flash={String(run.notCalled)} />
+            <Fact label="Spoke" value={formatCount(run.spoke)} flash={String(run.spoke)} />
             <LinesInUse progress={progress} onCallNow={run.onCallNow} />
             <Fact
               label="Next try"
-              value={run.retriesWaiting > 0 && run.nextRetryAt ? formatIST(run.nextRetryAt) : "None due"}
-              hint={
-                run.retriesWaiting > 0
-                  ? `${formatCount(run.retriesWaiting)} waiting to be tried again`
-                  : "Nobody is waiting for another try"
-              }
+              value={run.retriesWaiting > 0 && run.nextRetryAt ? formatIST(run.nextRetryAt) : "None"}
+              hint={run.retriesWaiting > 0 ? `${formatCount(run.retriesWaiting)} waiting` : undefined}
               flash={run.nextRetryAt ?? ""}
             />
-            <Fact label="Not called yet" value={formatCount(run.notCalled)} flash={String(run.notCalled)} />
-            <Fact label="Spoke to your agent" value={formatCount(run.spoke)} flash={String(run.spoke)} />
           </>
         ) : (
           <>
-            <Fact label="Spoke to your agent" value={formatCount(run.spoke)} />
+            <Fact label="Spoke" value={formatCount(run.spoke)} />
             <Fact label="Never reached" value={formatCount(Math.max(0, run.callable - run.spoke))} />
             <Fact label="Started" value={formatIST(progress.launched_at)} />
           </>
         )}
       </dl>
-
-      <div className={`grid grid-cols-1 gap-x-10 gap-y-5 border-t border-line pt-4 ${onCall ? "lg:grid-cols-2" : ""}`}>
-        {onCall ? <OnACallNow campaignId={campaignId} count={run.onCallNow} /> : null}
-        <div className="min-w-0">
-          <h3 className="mb-1 text-[0.8125rem] font-emphasis text-ink-muted">Steps</h3>
-          <TaskSteps size="md" steps={run.steps} current={run.current} hold={run.hold} label="Where this campaign is" />
-        </div>
-      </div>
-    </section>
+      {onCall ? <OnACallNow campaignId={campaignId} count={run.onCallNow} /> : null}
+    </Panel>
   );
+}
+
+/** Which part of the run this is (founder, 15 Oct 2026: the steps stay with the campaign). */
+export function RunSteps({ progress }: { progress: CampaignProgress }) {
+  const run = campaignRun(progress);
+  return <TaskSteps size="md" steps={run.steps} current={run.current} hold={run.hold} label="Where this campaign is" />;
 }
 
 function Fact({ label, value, hint, flash }: { label: string; value: string; hint?: string; flash?: string }) {
   return (
     <div className="min-w-0">
-      <dt className="min-h-5 text-[0.8125rem] text-ink-muted">{label}</dt>
-      <dd className="mt-0.5 text-body font-semibold tabular-nums text-ink">
+      <dt className="text-meta text-ink-muted">{label}</dt>
+      <dd className="text-body font-semibold tabular-nums text-ink">
         {flash === undefined ? value : <FlashValue value={flash}>{value}</FlashValue>}
         {hint ? <span className="block text-meta font-normal text-ink-muted">{hint}</span> : null}
       </dd>
@@ -124,41 +117,26 @@ function Fact({ label, value, hint, flash }: { label: string; value: string; hin
 }
 
 /**
- * Calls going out now against the most this campaign may have at once
- * (`effective_concurrency`: its own setting under the plan's ceiling, the lines kept free
- * for callers and the account's call lines). One slot per allowed call, so a full row reads as "at the limit"
- * without a number; the number is there too, because the slots are not read aloud.
+ * Calls going out now against the most this campaign may have at once (`effective_concurrency`:
+ * its own setting under the plan's ceiling, the lines kept free for callers and the account's
+ * call lines).
  */
 function LinesInUse({ progress, onCallNow }: { progress: CampaignProgress; onCallNow: number }) {
-  const allowed = Math.max(0, progress.effective_concurrency);
-  const filled = Math.min(onCallNow, allowed);
   const limited = progress.effective_concurrency < progress.concurrency;
   return (
     <div className="min-w-0">
-      <dt className="flex h-5 items-center gap-1 text-[0.8125rem] text-ink-muted">
-        Calls at once
+      <dt className="flex items-center gap-1 text-meta text-ink-muted">
+        At once
         {limited ? (
-          <InfoTip label="Calls at once" align="start">
+          <InfoTip label="Calls at once" align="start" className="-my-1">
             <AtOnceHint progress={progress} className="block" />
           </InfoTip>
         ) : null}
       </dt>
-      <dd className="mt-0.5 text-body font-semibold tabular-nums text-ink">
+      <dd className="text-body font-semibold tabular-nums text-ink">
         <FlashValue value={String(onCallNow)}>
-          {formatCount(onCallNow)} of {formatCount(allowed)}
+          {formatCount(onCallNow)} of {formatCount(Math.max(0, progress.effective_concurrency))}
         </FlashValue>
-        {allowed > 0 ? (
-          <span aria-hidden className="mt-1.5 flex max-w-[10rem] gap-1">
-            {Array.from({ length: allowed }, (_, slot) => (
-              <span
-                key={slot}
-                className={`h-1.5 flex-1 rounded-full transition-colors duration-(--duration-fast) ${
-                  slot < filled ? "bg-brand" : "bg-ink/[0.08]"
-                }`}
-              />
-            ))}
-          </span>
-        ) : null}
       </dd>
     </div>
   );
@@ -171,16 +149,16 @@ function OnACallNow({ campaignId, count }: { campaignId: string; count: number }
   // The list is a moment behind the count; it says so rather than showing an empty box.
   if (!now.data || now.data.items.length === 0) {
     return (
-      <div className="min-w-0 space-y-1">
-        <h3 className="text-[0.8125rem] font-emphasis text-ink-muted">On a call now</h3>
+      <div className="min-w-0 border-t border-line pt-3">
+        <h3 className="sr-only">On a call now</h3>
         <p className="text-meta text-ink-muted">{now.error ? "Who is on a call did not load." : "Connecting…"}</p>
       </div>
     );
   }
   const people = now.data.items;
   return (
-    <div className="min-w-0 space-y-1">
-      <h3 className="text-[0.8125rem] font-emphasis text-ink-muted">On a call now</h3>
+    <div className="min-w-0 border-t border-line pt-1">
+      <h3 className="sr-only">On a call now</h3>
       <ul className="divide-y divide-line">
         {people.map((person) => (
           <OnACallRow key={person.id} person={person} />
@@ -202,13 +180,10 @@ function OnACallRow({ person }: { person: ContactResult }) {
   return (
     <li className="flex items-center gap-3 py-2">
       <LiveDot />
-      <div className="min-w-0 flex-1">
-        <p className="text-body font-emphasis text-ink [overflow-wrap:anywhere]">{who}</p>
-        <p className="flex flex-wrap gap-x-3 text-meta tabular-nums text-ink-muted">
-          {person.name?.trim() ? <span className="whitespace-nowrap">{formatPhone(person.phone_e164)}</span> : null}
-          <span>{elapsed === null ? "Calling" : formatDuration(elapsed)}</span>
-        </p>
-      </div>
+      <p className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 text-body text-ink-muted">
+        <span className="font-semibold text-ink [overflow-wrap:anywhere]" title={formatPhone(person.phone_e164)}>{who}</span>
+        <span className="tabular-nums">{elapsed === null ? "Calling" : formatDuration(elapsed)}</span>
+      </p>
       {person.call_id ? (
         <Link
           href={href(`/c/${session.orgSlug}/calls/${person.call_id}`)}
@@ -216,7 +191,7 @@ function OnACallRow({ person }: { person: ContactResult }) {
           aria-label={`Open the call with ${who}`}
         >
           <PhoneCall aria-hidden className="h-3.5 w-3.5" />
-          Open the call
+          Open
         </Link>
       ) : null}
     </li>

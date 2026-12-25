@@ -103,6 +103,17 @@ export function formatINR(value: Displayable): string {
   return `${negative ? "-" : ""}₹${digits}`;
 }
 
+/**
+ * Rupees to the nearest whole one, where a figure is read at a glance and the exact amount stands
+ * beside it or one press away: "4180.80" → "₹4,181". Never for a sum someone pays or is billed.
+ */
+export function formatWholeINR(value: string): string {
+  const negative = value.startsWith("-");
+  const [whole = "0", fraction = ""] = value.replace(/^[-+]/, "").split(".");
+  const rounded = BigInt(whole || "0") + (fraction.charAt(0) >= "5" ? BigInt(1) : BigInt(0));
+  return `${negative && rounded > BigInt(0) ? "-" : ""}₹${groupIndian(rounded.toString())}`;
+}
+
 /** A percentage under the display rule: "12.0" → "12%", "4.25" → "4.3%". */
 export function formatPercent(value: Displayable): string {
   const figure = formatDecimal(value);

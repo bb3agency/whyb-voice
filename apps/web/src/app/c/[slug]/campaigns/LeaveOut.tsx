@@ -15,7 +15,7 @@ import {
 } from "@/lib/api/campaigns";
 import { useClientRealm } from "@/lib/api/session";
 
-import { FoldSection } from "./FoldSection";
+import { FoldSection, NOT_LOADED } from "./FoldSection";
 import { asciiDigits } from "@/lib/phoneNumber";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
@@ -83,8 +83,9 @@ export function LeaveOut({
 
   return (
     <FoldSection
-      title="Leave people out"
+      title="Leave out"
       tone="people"
+      value={list.data ? (list.data.total > 0 ? `${formatCount(list.data.total)} left out` : "Nobody") : list.error ? NOT_LOADED : undefined}
       hint="Only this campaign. Your do-not-call list still applies to every call."
     >
       <Landlines campaignId={campaignId} disabled={disabled} refusal={refusal} />

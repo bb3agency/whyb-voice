@@ -52,6 +52,10 @@ export type InlineEditProps = {
   cancelLabel?: string;
   savedLabel?: string;
   disabled?: boolean;
+  /** The pencil shows under the pointer or the keyboard alone, where another way in is offered. */
+  quiet?: boolean;
+  /** Each new value opens the box ("Rename" in a menu). */
+  begin?: number;
   className?: string;
 };
 
@@ -73,6 +77,8 @@ export function InlineEdit({
   savedLabel = "Saved",
   disabled = false,
   className,
+  quiet = false,
+  begin: asked = 0,
 }: InlineEditProps) {
   const tracked = statusProp !== undefined;
   const status = statusProp ?? "idle";
@@ -128,6 +134,14 @@ export function InlineEdit({
     setProblem(null);
     setEditing(true);
   };
+  const lastAsked = useRef(asked);
+  useEffect(() => {
+    if (asked === lastAsked.current) return undefined;
+    lastAsked.current = asked;
+    // A menu hands the keyboard back to its button as it closes; the box opens after that.
+    const timer = window.setTimeout(begin);
+    return () => window.clearTimeout(timer);
+  });
   const cancel = () => {
     setDraft(value);
     setProblem(null);
@@ -161,7 +175,10 @@ export function InlineEdit({
     ) : (
       <Pencil
         aria-hidden
-        className="inline-block h-3.5 w-3.5 shrink-0 align-[-0.1em] text-ink-faint opacity-60 group-hover:opacity-100"
+        className={clsx(
+          "inline-block h-3.5 w-3.5 shrink-0 align-[-0.1em] text-ink-faint group-hover:opacity-100",
+          quiet ? "opacity-0 group-focus-within:opacity-100" : "opacity-60",
+        )}
       />
     );
     return (
@@ -189,8 +206,9 @@ export function InlineEdit({
                 held as padding on a word joiner, which cannot leave the last word, and it lies in that.
                 The joiner is drawn, not written, so the text is the name alone. */}
             {wrap && !disabled ? (
-              <span className="relative pr-5 before:content-['\2060']">
-                <span className="absolute right-0 top-1/2 flex -translate-y-1/2">{mark}</span>
+              // A quiet one holds no room for a mark that is not there: it shows past the name's end.
+              <span className={clsx("relative before:content-['\\2060']", !quiet && "pr-5")}>
+                <span className={clsx("absolute top-1/2 flex -translate-y-1/2", quiet ? "left-1.5" : "right-0")}>{mark}</span>
               </span>
             ) : null}
           </span>

@@ -42,6 +42,7 @@ import { campaignNumbers, describeRetry } from "./NewCampaignSteps";
 import { clampConcurrency, concurrencyCap } from "./campaignForm";
 
 import { FoldSection } from "./FoldSection";
+import { settingsLine } from "./campaignSummary";
 import { CALL_SETTINGS_SECTION } from "./campaignSections";
 import { holidaysWords } from "./campaignSummary";
 
@@ -174,7 +175,7 @@ export function OtherCallSettings({
 
   const disabled = !canWrite || !editable;
   return (
-    <FoldSection title="Other call settings" tone="settings" id={CALL_SETTINGS_SECTION}>
+    <FoldSection title="Call settings" tone="settings" id={CALL_SETTINGS_SECTION} value={settingsLine(progress)} done>
       {!editable && (
         <p className="mb-3 text-meta text-ink-muted">It is archived. Restore it to change these.</p>
       )}

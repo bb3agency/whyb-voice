@@ -1,18 +1,24 @@
 "use client";
 
 import Link from "next/link";
+import { ChartPie, Tags } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Metric } from "@/components/console/metric";
+import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, Skeleton, StatusBadge, formatCount, formatDuration, formatINR } from "@/components/ui";
 import type { CampaignResults as Results, ContactOutcome } from "@/lib/api/campaigns";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useStageLabel, useStageLabels } from "@/lib/api/leadStages";
 import { goalReachedWords } from "@/lib/goalStage";
+import { hasKey, lookup } from "@/lib/lookup";
 import { outcomeLabel, sentimentWord } from "@/lib/callReview";
 import { useClientRealm } from "@/lib/api/session";
+import { formatWholeINR } from "@/lib/numberDisplay";
 import { useFromHere } from "@/lib/useWayBack";
+
+import { FoldSection } from "./FoldSection";
 
 /** The outcome of one person, in the owner's words. Shared with the people table. */
 export const OUTCOME_WORDS: Record<ContactOutcome, string> = {
@@ -53,17 +59,41 @@ function goalHint(goal: NonNullable<Results["goal"]>, answered: number): string 
 
 type ResultsRead = { data: Results | undefined; isLoading: boolean; error: unknown; refetch: () => void };
 
+/** Under each figure's name in "How it went": what it counts, in a sentence. */
+function figureNotes(r: Results, reached: string): { label: string; note: string }[] {
+  return [
+    {
+      label: "Picked up",
+      note: r.tried
+        ? `${formatCount(r.outcomes.connected ?? 0)} of ${formatCount(r.tried)} people called`
+        : "Nobody has been called yet",
+    },
+    ...(r.goal
+      ? [
+          {
+            label: "Goal reached",
+            note: `${formatCount(r.goal.reached)} of ${formatCount(r.people_answered)}. ${goalHint(r.goal, r.people_answered)}`,
+          },
+        ]
+      : []),
+    { label: "Interested", note: r.hot_leads ? `${formatCount(r.hot_leads)} ${reached}` : `None ${reached} yet` },
+    { label: "Call-backs", note: "People who asked to be called at another time" },
+    { label: "Opted out", note: r.opt_outs ? "Added to do-not-call, never called again by any campaign" : "Nobody asked to stop" },
+    { label: "Average", note: `${formatCount(Math.round(r.talk_seconds / 60))} minutes talked in all` },
+    { label: "Spent", note: r.credits_spent_inr === null ? "Hidden for your role" : `${formatINR(r.credits_spent_inr)}, call-backs included` },
+  ];
+}
+
 /**
- * THE CAMPAIGN'S HEADLINE FIGURES, read at a glance under the live panel: pick-ups, the
- * goal when it has one, leads, the average call and the credit spent. The breakdowns
- * behind them are the Results tab (`CampaignResults`), so the figures are said once.
+ * THE CAMPAIGN'S HEADLINE FIGURES, a name and a number each: pick-ups, the goal when it has one,
+ * leads, call-backs, opt-outs, the average call and the credit spent. What each counts is said in
+ * "How it went" under them (`figureNotes`).
  *
  * Every figure is the server's (`GET /v1/campaigns/{id}/results`). Credit spent is the
  * server's NUMERIC string, formatted, never parsed (hard rule 7), and is absent for a role
  * that may not see billing.
  */
 export function ResultFigures({ results }: { results: ResultsRead }) {
-  const reached = goalReachedWords(useStageLabels());
   if (results.isLoading) return <Skeleton rows={2} />;
   // `CampaignResults`, right under these, says that the one read of both failed.
   if (!results.data) return null;
@@ -71,66 +101,52 @@ export function ResultFigures({ results }: { results: ResultsRead }) {
   return (
     <section
       aria-label="Campaign results"
-      // Four and three with a goal, three and three without; on a phone the odd one takes its line.
-      className={`grid grid-cols-2 gap-3 max-md:[&>*:last-child:nth-child(odd)]:col-span-2 md:grid-cols-12 md:*:col-span-4 ${
-        r.goal ? "md:[&>*:nth-child(-n+4)]:col-span-3" : ""
+      // One row where there is room; four and three (or three and three) below that; pairs on a phone,
+      // where the odd one takes its line.
+      className={`grid grid-cols-2 gap-2.5 max-md:[&>*:last-child:nth-child(odd)]:col-span-2 md:max-page-xl:grid-cols-12 md:max-page-xl:*:col-span-4 ${
+        r.goal ? "md:max-page-xl:[&>*:nth-child(-n+4)]:col-span-3 page-xl:grid-cols-7" : "page-xl:grid-cols-6"
       }`}
     >
-      <Metric
-        label="Picked up"
-        place="green"
-        value={r.pickup_rate === null ? "—" : percent(r.pickup_rate)}
-        hint={
-          r.tried
-            ? `${formatCount(r.outcomes.connected ?? 0)} of ${formatCount(r.tried)} people called`
-            : "Nobody has been called yet"
-        }
-      />
-      {r.goal && (
-        <Metric
-          label="Goal reached"
-          place="rose"
-          value={`${formatCount(r.goal.reached)} of ${formatCount(r.people_answered)}`}
-          hint={goalHint(r.goal, r.people_answered)}
-        />
-      )}
-      <Metric
-        label="Interested"
-        place="festival"
-        value={formatCount(r.interested_leads)}
-        hint={r.hot_leads ? `${formatCount(r.hot_leads)} ${reached}` : `None ${reached} yet`}
-      />
-      <Metric
-        label="Call-backs booked"
-        place="sea"
-        value={formatCount(r.outcome_tags.call_back_booked ?? 0)}
-        hint="People who asked to be called at another time"
-      />
-      <Metric
-        label="Opted out"
-        place="sunrise"
-        value={formatCount(r.opt_outs)}
-        hint={r.opt_outs ? "Never called again by any campaign" : "Nobody asked to stop"}
-      />
-      <Metric
-        label="Average call"
-        place="evening"
-        value={formatDuration(r.average_call_s)}
-        hint={`${formatCount(Math.round(r.talk_seconds / 60))} minutes talked in all`}
-      />
-      <Metric
-        label="Credit spent"
-        place="garden"
-        value={r.credits_spent_inr === null ? "—" : formatINR(r.credits_spent_inr)}
-        hint={r.credits_spent_inr === null ? "Hidden for your role" : "Includes call-backs"}
-      />
+      <Metric label="Picked up" place="green" value={r.pickup_rate === null ? "—" : percent(r.pickup_rate)} />
+      {r.goal && <Metric label="Goal reached" place="rose" value={formatCount(r.goal.reached)} />}
+      <Metric label="Interested" place="festival" value={formatCount(r.interested_leads)} />
+      <Metric label="Call-backs" place="sea" value={formatCount(r.outcome_tags.call_back_booked ?? 0)} />
+      <Metric label="Opted out" place="sunrise" value={formatCount(r.opt_outs)} />
+      <Metric label="Average" place="evening" value={formatDuration(r.average_call_s)} />
+      <Metric label="Spent" place="garden" value={r.credits_spent_inr === null ? "—" : formatWholeINR(r.credits_spent_inr)} />
     </section>
   );
 }
 
+/** The first two counts of a list, for a folded row: "131 spoke, 34 no answer". */
+function firstTwo(rows: readonly { words: string; count: number }[]): string {
+  return rows
+    .filter((row) => row.count > 0)
+    .slice(0, 2)
+    .map((row) => `${formatCount(row.count)} ${row.words}`)
+    .join(", ");
+}
+
+const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+
+/** The two outcomes somebody may have to act on, said first and in as few words as they take. */
+const TO_ACT_ON: Record<string, (count: number) => string> = {
+  call_back_booked: (count) => (count === 1 ? "call-back" : "call-backs"),
+  needs_you: (count) => (count === 1 ? "needs you" : "need you"),
+};
+
+function outcomesLine(tags: readonly (readonly [string, number])[]): string {
+  const rows = tags.map(([tag, count]) => ({
+    act: hasKey(TO_ACT_ON, tag),
+    count,
+    words: lookup(TO_ACT_ON, tag)?.(count) ?? lowerFirst(outcomeLabel(tag) ?? tag),
+  }));
+  return firstTwo([...rows.filter((row) => row.act), ...rows.filter((row) => !row.act)]);
+}
+
 /**
- * WHAT THE CAMPAIGN ACHIEVED, broken down (FLOWS §5): how the calls ended, what they led
- * to, what people said, and the leads it made.
+ * WHAT THE CAMPAIGN ACHIEVED, broken down (FLOWS §5), one row each: how the calls ended, what they
+ * led to and what people said, and the leads it made.
  *
  * The outcome list is a labelled count with a hairline bar for its share of the people
  * reached, the one encoding that helps here (which way the misses went); there is no
@@ -141,53 +157,80 @@ export function CampaignResults({
   campaignId,
   results,
   action,
+  steps,
 }: {
   slug: string;
   campaignId: string;
   results: ResultsRead;
-  /** Stands beside the first heading; under the reason when the results did not load. */
+  /** Stands in the first row; under the reason when the results did not load. */
   action?: ReactNode;
+  /** The steps the run goes through, at the foot of the first row. */
+  steps?: ReactNode;
 }) {
   const { href } = useClientRealm();
   const from = useFromHere();
   const nouns = useLeadNouns();
   const stageLabel = useStageLabel();
+  const reached = goalReachedWords(useStageLabels());
   if (results.isLoading) return <Skeleton rows={3} />;
   if (!results.data) {
     return (
-      <div className="space-y-3">
+      <Panel className="space-y-3">
         <ProblemNotice
           what="This campaign's results did not load."
           error={results.error ?? new Error("This campaign's results did not load.")}
           onRetry={() => results.refetch()}
         />
         {action}
-      </div>
+      </Panel>
     );
   }
   const r = results.data;
   const tags = Object.entries(r.outcome_tags).sort((a, b) => b[1] - a[1]);
   const sentiment = Object.entries(r.sentiment).filter(([, n]) => n > 0);
   return (
-    <div className="space-y-8">
-      {/* The two heading lines are one height, though only the first carries a button. */}
-      <div className="grid grid-cols-1 gap-10 md:grid-cols-2 md:[&>section>div:first-child]:min-h-8.5 md:[&>section>div:first-child]:items-center">
-        <Section title="How calls went" headingLevel={3} action={action}>
+    <>
+      <FoldSection
+        title="How it went"
+        tone="results"
+        icon={ChartPie}
+        value={
+          firstTwo(
+            ENDED.map((o) => ({
+              words: o === "connected" ? "spoke" : lowerFirst(OUTCOME_WORDS[o]),
+              count: r.outcomes[o] ?? 0,
+            })).sort((a, b) => b.count - a.count),
+          ) || "Nobody called yet"
+        }
+      >
+        <div className="grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2">
           <OutcomeBreakdown outcomes={r.outcomes} />
-          {r.opt_outs > 0 && (
-            <p className="mt-3 text-meta text-ink-muted">
-              {formatCount(r.opt_outs)} asked not to be called. Added to do-not-call.
-            </p>
-          )}
-        </Section>
+          <dl className="divide-y divide-line border-y border-line" aria-label="What each figure counts">
+            {figureNotes(r, reached).map((row) => (
+              <div key={row.label} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 py-2 text-body">
+                <dt className="text-ink">{row.label}</dt>
+                <dd className="text-ink-muted">{row.note}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        {steps ? <div className="mt-6 border-t border-line pt-4">{steps}</div> : null}
+        {action ? <div className="mt-4">{action}</div> : null}
+      </FoldSection>
 
-        <Section title="What calls led to" headingLevel={3}>
+      <FoldSection
+        title="Outcomes"
+        tone="materials"
+        icon={Tags}
+        value={outcomesLine(tags) || "None yet"}
+      >
+        <div className="space-y-8">
           {tags.length === 0 && sentiment.length === 0 ? (
             <p className="text-body text-ink-muted">Nothing yet. Fills in as people answer.</p>
           ) : (
             <div className="space-y-4">
               {tags.length > 0 && (
-                <dl className="divide-y divide-line border-y border-line">
+                <dl className="gap-x-10 divide-y divide-line border-y border-line">
                   {tags.map(([tag, count]) => (
                     <div key={tag} className="flex items-baseline justify-between gap-3 py-2 text-body">
                       <dt className="text-ink">{outcomeLabel(tag)}</dt>
@@ -204,47 +247,41 @@ export function CampaignResults({
               )}
             </div>
           )}
-        </Section>
-      </div>
-
-      <Answers results={r} />
-
-      {r.recent_leads.length > 0 && (
-        <Section
-          title={`${nouns.Leads} from this campaign`}
-          headingLevel={3}
-          action={
-            <span className="flex flex-wrap gap-x-4 gap-y-1">
-              <Link href={href(`/c/${slug}/leads?campaign_id=${campaignId}`)} className={TEXT_ACTION}>
-                All its {nouns.leads}
-              </Link>
-              <Link href={href(`/c/${slug}/calls?campaign_id=${campaignId}`)} className={TEXT_ACTION}>
-                All its calls
-              </Link>
-            </span>
-          }
-        >
-          <ul className="max-w-xl divide-y divide-line border-y border-line">
-            {r.recent_leads.map((lead) => (
-              <li key={lead.id} className="relative flex items-center justify-between gap-3 py-2.5 touch:py-3">
-                <Link
-                  href={from(href(`/c/${slug}/leads/${lead.id}`))}
-                  className="min-w-0 text-body font-emphasis text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
-                >
-                  {lead.name?.trim() || "Unnamed lead"}
+          <Answers results={r} />
+          {r.recent_leads.length > 0 && (
+            <Section title={`${nouns.Leads} from this campaign`} headingLevel={3}>
+              <ul className="divide-y divide-line border-y border-line">
+                {r.recent_leads.map((lead) => (
+                  <li key={lead.id} className="relative flex items-center justify-between gap-3 py-2.5 touch:py-3">
+                    <Link
+                      href={from(href(`/c/${slug}/leads/${lead.id}`))}
+                      className="min-w-0 text-body font-emphasis text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
+                    >
+                      {lead.name?.trim() || "Unnamed lead"}
+                    </Link>
+                    <StatusBadge value={lead.status} label={stageLabel(lead.status)} />
+                  </li>
+                ))}
+              </ul>
+              {r.leads > r.recent_leads.length && (
+                <p className="mt-2 text-meta text-ink-muted">
+                  Showing {formatCount(r.recent_leads.length)} of {formatCount(r.leads)}, goals reached first.
+                </p>
+              )}
+              <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                <Link href={href(`/c/${slug}/leads?campaign_id=${campaignId}`)} className={TEXT_ACTION}>
+                  All its {nouns.leads}
                 </Link>
-                <StatusBadge value={lead.status} label={stageLabel(lead.status)} />
-              </li>
-            ))}
-          </ul>
-          {r.leads > r.recent_leads.length && (
-            <p className="mt-2 text-meta text-ink-muted">
-              Showing {formatCount(r.recent_leads.length)} of {formatCount(r.leads)}, goals reached first.
-            </p>
+                <Link href={href(`/c/${slug}/calls?campaign_id=${campaignId}`)} className={TEXT_ACTION}>
+                  All its calls
+                </Link>
+              </p>
+            </Section>
           )}
-        </Section>
-      )}
-    </div>
+        </div>
+      </FoldSection>
+
+    </>
   );
 }
 

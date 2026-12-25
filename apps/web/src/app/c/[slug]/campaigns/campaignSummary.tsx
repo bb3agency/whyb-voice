@@ -2,7 +2,7 @@
 
 import { formatCount, formatIST, formatPhone } from "@/components/ui";
 import type { CampaignProgress, CostEstimate } from "@/lib/api/campaigns";
-import { formatINR } from "@/lib/numberDisplay";
+import { formatINR, formatWholeINR } from "@/lib/numberDisplay";
 
 import { whenWords } from "./callingWindow";
 import { describeRepeat } from "./scheduleCopy";
@@ -32,6 +32,8 @@ export interface ReceiptLine {
   key: "agent" | "people" | "when" | "at_once" | "tries" | "starts";
   label: string;
   value: string;
+  /** The fact alone, for the box beside a campaign: its icon and the row it opens say the rest. */
+  short: string;
   target: ReceiptTarget;
   /** Red only where this line is why Start is refused. */
   problem: boolean;
@@ -80,6 +82,7 @@ export function receiptLines(p: ReceiptInput, startRefused: boolean): ReceiptLin
       label: "Who calls",
       // Unbreakable spaces: a number read across two lines is misread.
       value: `${p.agent_name}, from ${p.number_e164 ? formatPhone(p.number_e164).replaceAll(" ", "\u00a0") : "its own number"}`,
+      short: p.agent_name,
       target: "agent",
       problem: false,
     },
@@ -87,6 +90,7 @@ export function receiptLines(p: ReceiptInput, startRefused: boolean): ReceiptLin
       key: "people",
       label: "People",
       value: `${plural(toCall, "person", "people")} to call${skips.length ? ` · ${skips.join(" · ")}` : ""}`,
+      short: [plural(toCall, "person", "people"), ...skips].join(", "),
       target: "people",
       problem: startRefused && toCall === 0,
     },
@@ -94,6 +98,7 @@ export function receiptLines(p: ReceiptInput, startRefused: boolean): ReceiptLin
       key: "when",
       label: "When",
       value: holidays ? `Between ${whenWords(p, " and ")} · ${holidays}` : `Between ${whenWords(p, " and ")}`,
+      short: holidays ? `${hoursLine(p)}. ${holidays}` : hoursLine(p),
       target: "settings",
       problem: false,
     },
@@ -101,6 +106,7 @@ export function receiptLines(p: ReceiptInput, startRefused: boolean): ReceiptLin
       key: "at_once",
       label: "Calls at once",
       value: `Up to ${p.effective_concurrency}`,
+      short: `${p.effective_concurrency} at once`,
       target: "settings",
       problem: false,
     },
@@ -108,11 +114,30 @@ export function receiptLines(p: ReceiptInput, startRefused: boolean): ReceiptLin
       key: "tries",
       label: "Tries per person",
       value: tries === 1 ? "1 try" : `Up to ${tries} tries`,
+      short: tries === 1 ? "1 try each" : `${tries} tries each`,
       target: "settings",
       problem: false,
     },
-    { key: "starts", label: "Starts", value: starts, target: "settings", problem: false },
+    { key: "starts", label: "Starts", value: starts, short: starts, target: "settings", problem: false },
   ];
+}
+
+type Hours = Pick<ReceiptInput, "calling_hours" | "calling_days" | "business_hours">;
+
+/** "9am to 7pm, Mon to Sat". Every time in the console is India's, so the zone is left to the (i). */
+function hoursLine(p: Hours): string {
+  return whenWords(p).replace(" IST", "");
+}
+
+/** When it calls and how often it tries, on one line: "9am to 7pm, 3 tries". */
+export function settingsLine(p: Hours & Pick<ReceiptInput, "retry_policy">): string {
+  const hours = hoursLine(p).split(",")[0];
+  return `${hours}, ${plural(p.retry_policy.max_attempts, "try", "tries")}`;
+}
+
+/** The estimate as an amount, or null where there is none to give (`estimateWords` says why). */
+export function estimateAmount(estimate: CostEstimate | undefined): string | null {
+  return estimate?.low_inr && estimate.high_inr ? `${formatWholeINR(estimate.low_inr)} to ${formatWholeINR(estimate.high_inr)}` : null;
 }
 
 /** The estimate as one line, or the reason there is none. Null when it is not the viewer's to see. */

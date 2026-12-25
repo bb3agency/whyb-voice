@@ -47,7 +47,7 @@ import { blankRow, canonical, clientValidationError, toDraft, toWireFields, type
 import { FieldEditorRow } from "../agents/panels/extractionRow";
 import { jobAlertsPath } from "../agents/panels/teamAlerts";
 import { campaignStatusWord } from "./campaignStatus";
-import { FoldSection } from "./FoldSection";
+import { FoldSection, NOT_LOADED } from "./FoldSection";
 
 /**
  * When a saved campaign list reaches the calls. `applied_now` is a held engine agent, put live
@@ -168,6 +168,7 @@ export function JobNotes(props: JobProps) {
   // Here rather than in the editor: an accept changes the list's digest, which remounts the
   // editor, and the accept's outcome (a kept change whose put-live was refused) must outlive it.
   const suggestions = source.useSuggestions(props.kind, props.jobId);
+  const waiting = suggestions.query.data?.suggestions.length ?? 0;
   const noun = NOUN[props.kind];
   const body = (
     <>
@@ -190,8 +191,10 @@ export function JobNotes(props: JobProps) {
       id={`${props.kind}-notes-${props.jobId}`}
       title={props.title ?? "What it notes"}
       tone="details"
-      icon={props.kind === "line" ? ListChecks : undefined}
-      aside={props.aside}
+      icon={ListChecks}
+      aside={props.aside ?? (props.kind === "campaign" && waiting > 0 ? waiting === 1 ? "1 suggestion" : `${waiting} suggestions` : undefined)}
+      value={notes.data ? notes.data.fields.map((field) => field.label).join(", ") || "Name and number only" : notes.error ? NOT_LOADED : undefined}
+      done={notes.data !== undefined && waiting === 0}
       hint={props.hint ?? "The details its calls write down."}
       info={`The agent asks for these on this ${noun}'s calls and writes them on the lead.`}
     >
@@ -214,6 +217,7 @@ export function CampaignNotes({ campaignId, status, canWrite, refusal }: Campaig
     <JobNotes
       kind="campaign"
       jobId={campaignId}
+      title="Notes"
       canWrite={canWrite}
       refusal={refusal}
       takeEffect={(now) => notesTakeEffect(now, status)}

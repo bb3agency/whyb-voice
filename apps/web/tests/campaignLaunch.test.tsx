@@ -569,7 +569,7 @@ describe("launching", () => {
   /** The Other call settings section, where hours, calls at once, the number and the kind of call sit. */
   function otherSettings(): HTMLElement {
     // On the Settings tab, which stays mounted while Checks shows.
-    return screen.getByText("Other call settings").closest("section") as HTMLElement;
+    return screen.getByText("Call settings").closest("section") as HTMLElement;
   }
 
   it("shows the hours, calls at once and the calling number in Other call settings", async () => {

@@ -78,7 +78,7 @@ describe("a launched campaign's day-by-day chart", () => {
       }),
     );
     await openTab("Progress");
-    await screen.findByRole("heading", { name: "Day by day" });
+    await screen.findByRole("heading", { name: "By day" });
     expect(await screen.findByText(/In the days shown/)).toBeTruthy();
     expect(container.textContent).toContain("30 calls made, 12 answered, 3 new leads.");
     fireEvent.click(screen.getByRole("radio", { name: "Leads" }));

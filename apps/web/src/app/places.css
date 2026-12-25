@@ -39,3 +39,65 @@
   --place: var(--text);
   --place-tint: var(--line);
 }
+
+/*
+ * `FoldGroup rows`: sections that follow one another are the rows of one card. By neighbour rather than
+ * by a box round them all, because a notice or a loading shape can stand between two of them.
+ */
+.fold-rows > * + * {
+  margin-top: 1.25rem;
+}
+.fold-rows > [data-fold-row] {
+  border-width: 1px;
+  border-radius: var(--radius-card);
+}
+.fold-rows > [data-fold-row] + [data-fold-row] {
+  margin-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.fold-rows > [data-fold-row]:has(+ [data-fold-row]) {
+  border-bottom-width: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* `CampaignTop`: a campaign's page and their list. */
+:root:has([data-campaign-top]) [data-slot="page-top"] h1 {
+  font-size: 1.5rem;
+  line-height: 2.25rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+@media (min-width: 40rem) {
+  :root:has([data-campaign-top]) [data-slot="page-top"] h1 {
+    font-size: 1.75rem;
+  }
+}
+:root:has([data-campaign-top]) [data-slot="page-top"] > :first-child:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Its buttons are as wide as their words on a phone too, and the list's one stands beside the title. */
+@media (max-width: 39.99rem) {
+  :root:has([data-campaign-top]) [data-slot="page-top"] > :last-child > * {
+    flex: none;
+  }
+  :root:has([data-campaign-top="list"]) [data-slot="page-top"] {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  :root:has([data-campaign-top="list"]) [data-slot="page-top"] > :last-child {
+    width: auto;
+    flex: none;
+  }
+}
+:root:has([data-campaign-top="list"]) [data-slot="page-top"] > :nth-child(2) {
+  align-items: center;
+}
+:root:has([data-campaign-top="list"]) [data-slot="page-top"] h1 {
+  font-size: 1.75rem;
+}

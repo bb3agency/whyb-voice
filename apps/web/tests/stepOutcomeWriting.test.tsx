@@ -12,6 +12,7 @@ import {
   scriptVersionsFixture,
   settingsFixture,
   workspaceFixture,
+  openRows,
 } from "./campaignFixtures";
 import { noReply, renderClientPage, type Routes } from "./harness";
 
@@ -64,10 +65,11 @@ const outcomeBoxes = () => screen.getAllByRole("textbox", { name: /Done when…/
 
 describe("a step's outcome, written by Pip", () => {
   it("never asks the owner to invent an empty one", async () => {
-    renderClientPage(
+    await renderClientPage(
       <CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />,
       routes(workspaceFixture({ script: SCRIPT })),
     );
+    await openRows();
     await screen.findAllByRole("textbox", { name: /Done when…/ });
     for (const box of outcomeBoxes()) expect(box.placeholder).toBe(OUTCOME_PLACEHOLDER);
     expect(screen.queryByText(OUTCOME_WRITING)).toBeNull();
@@ -84,6 +86,7 @@ describe("a step's outcome, written by Pip", () => {
           : workspaceFixture({ script: setOutcome(SCRIPT, 1, WRITTEN), step_outcomes_pending: false });
       }),
     );
+    await openRows();
     const writing = await screen.findAllByText(OUTCOME_WRITING);
     expect(writing.length).toBeGreaterThan(0);
     expect(writing[0]?.getAttribute("role")).toBe("status");
@@ -144,6 +147,7 @@ describe("giving the outcomes back to Pip", () => {
         }),
       },
     );
+    await openRows();
     fireEvent.click(await screen.findByRole("button", { name: "Let Pip rewrite every “Done when…”" }));
     await screen.findByRole("dialog");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
@@ -158,6 +162,7 @@ describe("giving the outcomes back to Pip", () => {
       <CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />,
       routes(workspaceFixture({ script: setOutcome(SCRIPT, 1, WRITTEN), step_outcomes_by_owner: false })),
     );
+    await openRows();
     await screen.findAllByRole("textbox", { name: /Done when…/ });
     expect(screen.queryByRole("button", { name: "Let Pip rewrite every “Done when…”" })).toBeNull();
   });

@@ -2364,7 +2364,7 @@ NOTES_SET: Final = ActionTool(
     permission="org:manage",
     object_type="campaign",
     audit_action="notes.set",
-    where="on the campaign's or line's What it notes",
+    where="on the campaign's or line's notes",
     schema=action_schema(
         "notes_set",
         "Propose setting the WHOLE list of details one campaign's or one inbound line's calls "

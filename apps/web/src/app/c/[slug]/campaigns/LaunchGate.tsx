@@ -185,12 +185,11 @@ export function LaunchGate({
       title={CHECKS_TITLE}
       tone="compliance"
       aside={
-        check.data?.ready ? (
-          <span className="font-emphasis text-brand-strong">All checks done</span>
-        ) : todo > 0 ? (
-          <span className="font-emphasis text-warn">{todo === 1 ? "1 check to answer" : `${todo} checks to answer`}</span>
-        ) : undefined
+        !check.data?.ready && todo > 0 ? `${todo} to answer` : undefined
       }
+      value={check.data?.ready ? "All checks done" : undefined}
+      done={check.data?.ready === true}
+      defaultOpen
     >
         <div>
         <div className="min-w-0">
@@ -278,7 +277,8 @@ function ComplianceRecord({
       id={complianceCardId(campaignId)}
       title={CHECKS_TITLE}
       tone="compliance"
-      aside={<span className="font-emphasis text-brand-strong">All checks done</span>}
+      value="All checks done"
+      done
     >
       <p className="text-meta text-ink-muted">Required by law before any call goes out.</p>
       <div className="mt-3">

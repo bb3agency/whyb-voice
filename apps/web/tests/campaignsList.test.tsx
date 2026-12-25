@@ -12,6 +12,7 @@ import {
   listPage,
   pageFixture,
   progressFixture,
+  chooseIn,
 } from "./campaignFixtures";
 import { problem, renderClientPage } from "./harness";
 
@@ -90,7 +91,7 @@ describe("the campaign list", () => {
       [LIST_PATH]: pageFixture([CAMPAIGN]),
       [`DELETE /v1/campaigns/${CAMPAIGN_ID}`]: { deleted: true },
     });
-    fireEvent.click(await screen.findByRole("button", { name: `Delete ${CAMPAIGN.name}` }));
+    await chooseIn(`More for ${CAMPAIGN.name}`, "Delete");
     const question = await screen.findByRole("dialog", { name: "Delete this draft?" });
     fireEvent.click(within(question).getByRole("button", { name: "Delete" }));
     expect(await screen.findByText("Draft deleted")).toBeTruthy();
@@ -172,10 +173,11 @@ describe("the campaign list", () => {
     const bar = await screen.findByRole("progressbar", { name: `${RUNNING.name}: reached` });
     expect(bar.getAttribute("aria-valuenow")).toBe("50");
     expect(bar.getAttribute("aria-valuemax")).toBe("200");
-    expect(container.textContent).toContain("25%");
+    expect(bar.getAttribute("aria-valuetext")).toBe("50 of 200 reached");
+    expect(container.textContent).toContain("50 / 200");
     expect(screen.getAllByRole("progressbar")).toHaveLength(1);
     const draftRow = container.querySelector('li[data-status="draft"]');
-    expect(draftRow?.textContent).toContain("120 people to call");
+    expect(draftRow?.textContent).toContain("120 people");
     // Only the running row carries the live mark.
     expect(container.querySelectorAll("[data-live-sheen]")).toHaveLength(1);
     expect(container.querySelector('li[data-status="running"] [data-live-sheen]')).not.toBeNull();
@@ -208,6 +210,7 @@ describe("the campaign list", () => {
       "/v1/campaigns/page?limit=25&offset=0&status=draft&q=diw": pageFixture([CAMPAIGN]),
     };
     const first = await renderClientPage(listPage(), table);
+    fireEvent.click(await screen.findByRole("button", { name: "Search campaigns by name" }));
     const search = await screen.findByRole("searchbox", { name: "Search campaigns by name" });
     fireEvent.click(await screen.findByRole("radio", { name: /Drafts/ }));
     fireEvent.change(search, { target: { value: "diw" } });
@@ -230,6 +233,7 @@ describe("the campaign list", () => {
         status_counts: pageFixture([CAMPAIGN]).status_counts,
       },
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Search campaigns by name" }));
     const search = await screen.findByRole("searchbox", { name: "Search campaigns by name" });
     fireEvent.change(search, { target: { value: "zzz" } });
     fireEvent.keyDown(search, { key: "Enter" });
@@ -254,8 +258,7 @@ describe("archived campaigns (F-10)", () => {
       "/v1/campaigns/page?limit=25&offset=0&archived=true": { ...pageFixture([SHELVED]), archived_total: 1 },
       [`POST /v1/campaigns/${SHELVED.id}/restore`]: { changed: true, status: "paused" },
     });
-    const segments = await screen.findByRole("radiogroup", { name: "Show campaigns by status" });
-    fireEvent.click(await within(segments).findByRole("radio", { name: /Archived/ }));
+    await chooseIn("More states", /Archived/);
     const restore = await screen.findByRole("button", { name: "Restore Old reminders" });
     fireEvent.click(restore);
     await vi.waitFor(() =>
@@ -273,8 +276,7 @@ describe("archived campaigns (F-10)", () => {
         detail: "This campaign was deleted meanwhile.",
       }),
     });
-    const segments = await screen.findByRole("radiogroup", { name: "Show campaigns by status" });
-    fireEvent.click(await within(segments).findByRole("radio", { name: /Archived/ }));
+    await chooseIn("More states", /Archived/);
     fireEvent.click(await screen.findByRole("button", { name: "Restore Old reminders" }));
     expect(await screen.findAllByText(/This campaign was deleted meanwhile\./)).not.toHaveLength(0);
   });
@@ -286,12 +288,15 @@ describe("archived campaigns (F-10)", () => {
       [LIST_PATH]: { ...pageFixture([RUNNING]), archived_total: 2 },
       "/v1/campaigns/page?limit=25&offset=0&archived=true": { ...pageFixture([SHELVED, DONE]), archived_total: 2 },
     });
-    const segments = await screen.findByRole("radiogroup", { name: "Show campaigns by status" });
-    fireEvent.click(await within(segments).findByRole("radio", { name: /Archived/ }));
-    expect(await screen.findByRole("button", { name: "Delete Done list" })).toBeTruthy();
+    await chooseIn("More states", /Archived/);
+    fireEvent.keyDown(await screen.findByRole("button", { name: "More for Done list" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Delete" })).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     // Archiving paused it mid-run; `delete_campaign` refuses a paused one with history.
     expect(screen.getByRole("button", { name: "Restore Old reminders" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Delete Old reminders" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "More for Old reminders" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Duplicate" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).toBeNull();
   });
 
   it("says Paused after Pause, though the row already offers Resume", async () => {
@@ -308,8 +313,8 @@ describe("archived campaigns (F-10)", () => {
     await vi.waitFor(() => expect(pause.disabled).toBe(false));
     fireEvent.click(pause);
     const resume = await screen.findByRole("button", { name: `Resume ${RUNNING.name}` });
-    expect(resume.textContent).toContain("Paused");
-    expect(resume.textContent).not.toContain("Resumed");
+    // The button is its icon alone, so the outcome is said beside it.
+    expect(resume.previousElementSibling?.textContent).toBe("Paused");
     // A second press of the same finger does not start the calls again.
     fireEvent.click(resume);
     await act(async () => undefined);
@@ -323,7 +328,7 @@ describe("archived campaigns (F-10)", () => {
       [`POST /v1/campaigns/${FINISHED.id}/archive`]: { changed: true, status: "completed" },
       [`POST /v1/campaigns/${FINISHED.id}/restore`]: { changed: true, status: "completed" },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Archive Old reminders" }));
+    await chooseIn("More for Old reminders", "Archive");
     expect(rendered.calls.some((c) => c.path.endsWith("/archive"))).toBe(false);
     expect(await screen.findByText("Its calls and results are kept. You can restore it.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
@@ -409,8 +414,7 @@ describe("a page that loses its rows", () => {
       [LIST_PATH]: pageFixture([CAMPAIGN]),
       [`POST /v1/campaigns/${CAMPAIGN_ID}/duplicate`]: { id: "0192f0aa-2222-7000-8000-000000000099" },
     });
-    const duplicate = await screen.findByRole("button", { name: `Duplicate ${CAMPAIGN.name}` });
-    fireEvent.click(duplicate);
+    const duplicate = await chooseIn(`More for ${CAMPAIGN.name}`, "Duplicate");
     fireEvent.click(duplicate);
     const copies = () => calls.filter((c) => c.method === "POST" && c.path.endsWith("/duplicate"));
     await vi.waitFor(() => expect(copies().length).toBeGreaterThan(0));

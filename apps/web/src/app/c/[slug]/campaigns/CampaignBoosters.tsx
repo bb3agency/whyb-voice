@@ -12,9 +12,9 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { X, PhoneCall } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 import { ActionButton, problemToast, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -62,7 +62,8 @@ import { whatsappConnectPath } from "@/lib/api/whatsapp";
 
 import { FirstWordsPlayer } from "../agents/first/FirstWordsPlayer";
 import { RingsFromNote } from "../TestCallStatus";
-import { FoldSection } from "./FoldSection";
+import { AgentName } from "@/components/console/agentMark";
+import { FoldSection, NOT_LOADED } from "./FoldSection";
 import { agentSectionId } from "./campaignSections";
 import { AgentChoice } from "./NewCampaignSteps";
 import { TestCallList } from "./TestCallList";
@@ -120,7 +121,7 @@ export function ImproveTab(props: Common & { status?: string | null }) {
   );
 }
 
-function HearItFirst({ slug, campaignId, canWrite, refusal, agentId }: Common) {
+function HearItFirst({ slug, campaignId, canWrite, refusal, agentId, press }: Common & { press?: number }) {
   const { session } = useClientRealm();
   const call = useCampaignTestCall(session, campaignId);
   useActionFeedback(call, { errorDisplay: "inline" });
@@ -136,6 +137,7 @@ function HearItFirst({ slug, campaignId, canWrite, refusal, agentId }: Common) {
       canWrite={canWrite}
       refusal={refusal}
       ringsFrom={{ agentId, campaignId }}
+      press={press}
     />
   );
 }
@@ -167,8 +169,11 @@ export function TestCallForm({
   canWrite,
   refusal,
   ringsFrom,
+  press = 0,
 }: {
   slug: string;
+  /** Each new value is a press of a Call me outside the form (the section's folded row). */
+  press?: number;
   call: UseMutationResult<
     TestCallAnswer,
     Error,
@@ -211,6 +216,16 @@ export function TestCallForm({
     // Only when the list first arrives; a cleared box stays cleared.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved.data]);
+  const callMe = () => onePress((release) => call.mutate({ number, numberIsMine: mine }, { onSettled: release }));
+  const canCall = canWrite && typed && !from.data?.unavailable;
+  // Only a number this person has already said is their own is rung from outside the form; any other
+  // press opens the form, where the tick is asked for.
+  const pressed = useRef(press);
+  useEffect(() => {
+    if (press === pressed.current) return;
+    pressed.current = press;
+    if (canCall && mine && !paused && !call.isPending) callMe();
+  });
   const hearWork = ringsFrom?.lineId
     ? { kind: "line" as const, id: ringsFrom.lineId }
     : ringsFrom?.campaignId
@@ -330,10 +345,10 @@ export function TestCallForm({
           pendingLabel="Calling…"
           // A press the server would refuse whatever is typed (no line to ring from) is not
           // offered; the note under the box says why, in the server's words (W1.7).
-          disabled={!canWrite || !typed || Boolean(from.data?.unavailable)}
+          disabled={!canCall}
           title={refusal}
           waitingFor={paused ? TEST_CALLS_PAUSED : typed && !mine ? OWN_NUMBER_WAIT : null}
-          onClick={() => onePress((release) => call.mutate({ number, numberIsMine: mine }, { onSettled: release }))}
+          onClick={callMe}
         >
           Call me
         </ActionButton>
@@ -640,6 +655,8 @@ export function AgentSection({
   // The picked agent is marked at once; a refusal gives the mark back.
   const shownAgentId = (update.isPending ? update.variables?.agent_id : null) ?? agentId;
 
+  const shown = options.find((agent) => agent.id === shownAgentId);
+
   const choose = (id: string) => {
     if (id === agentId || !editable || !canWrite) return;
     update.mutate(
@@ -659,6 +676,8 @@ export function AgentSection({
       title="Agent"
       tone="agent"
       hint="Who makes these calls."
+      value={shown ? <AgentName id={shown.id} name={shown.name} /> : agents.error ? NOT_LOADED : undefined}
+      done={shown !== undefined}
     >
       <div className="space-y-4">
         {!agents.data && !agents.error && (
@@ -676,7 +695,7 @@ export function AgentSection({
             onChange={choose}
             agentOptions={options}
             selectedAgentId={shownAgentId}
-            selectedAgent={options.find((agent) => agent.id === shownAgentId)}
+            selectedAgent={shown}
             saving={update.isPending}
             disabled={!canWrite || !editable || update.isPending}
           />
@@ -704,6 +723,10 @@ export function AgentSection({
  * (D-1020); the form says which before the call.
  */
 export function TestCallSection(props: Common) {
+  const { session } = useClientRealm();
+  const saved = useTestNumbers(session, props.campaignId);
+  const first = saved.data?.numbers[0];
+  const [press, setPress] = useState(0);
   return (
     <FoldSection
       id={CAMPAIGN_TEST_ANCHOR}
@@ -711,8 +734,23 @@ export function TestCallSection(props: Common) {
       tone="test"
       hint="The chosen agent rings your phone."
       info="It rings with this campaign's own script and settings, so you hear exactly what people will hear. The agent's own script is not changed."
+      value={first ? formatPhone(first) : saved.error ? NOT_LOADED : "Hear it on your phone"}
+      reveal={press}
+      action={
+        <button
+          type="button"
+          className={SECONDARY_BUTTON_SM}
+          disabled={!props.canWrite}
+          title={props.refusal}
+          aria-label="Call me: test call"
+          onClick={() => setPress((n) => n + 1)}
+        >
+          <PhoneCall aria-hidden className="h-3.5 w-3.5" />
+          <span className="max-sm:sr-only">Call me</span>
+        </button>
+      }
     >
-      <HearItFirst {...props} />
+      <HearItFirst {...props} press={press} />
       <TestCallList {...props} />
     </FoldSection>
   );

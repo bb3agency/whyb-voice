@@ -1,5 +1,6 @@
+import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { CampaignWorkspace } from "@/app/c/[slug]/campaigns/CampaignWorkspace";
 import { ToastProvider } from "@/components/arc/toast";
@@ -13,6 +14,7 @@ import {
   scriptVersionsFixture,
   settingsFixture,
   workspaceFixture,
+  openRows,
 } from "./campaignFixtures";
 import { noReply, problem, renderClientPage, type Routes } from "./harness";
 
@@ -63,6 +65,7 @@ const routes = (put: unknown): Routes => ({
 });
 
 const editOutcome = async () => {
+  await openRows();
   const box = (await screen.findByLabelText("Done when…, step 1")) as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: "The person is logged in." } });
 };
@@ -157,6 +160,7 @@ describe("steps changed and not saved", () => {
 
   it("give way to Edit script when nothing in them is changed", async () => {
     await renderClientPage(<CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, routes(noReply()));
+    await openRows();
     await screen.findByLabelText("Done when…, step 1");
     fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
     expect(await screen.findByText("Edit your script")).toBeTruthy();
@@ -165,6 +169,8 @@ describe("steps changed and not saved", () => {
 });
 
 describe("Show me on the compliance check's script line (C13-a)", () => {
+  beforeEach(() => window.localStorage.clear());
+
   const opening = {
     check: "opening_missing",
     path: "opening_line",
@@ -179,7 +185,9 @@ describe("Show me on the compliance check's script line (C13-a)", () => {
     renderClientPage(
       <ToastProvider>
         <ScriptNeedsFix holder={{ kind: "campaign", id: FIXTURE_CAMPAIGN_ID }} canWrite />
-        <CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />
+        <FoldGroup rows>
+          <CampaignWorkspace campaignId={FIXTURE_CAMPAIGN_ID} canWrite />
+        </FoldGroup>
       </ToastProvider>,
       {
         ...routes(workspaceFixture({ script: SCRIPT })),
@@ -190,7 +198,6 @@ describe("Show me on the compliance check's script line (C13-a)", () => {
   it("opens the folded Script section on the opening the line is about", async () => {
     await render(opening);
     const fold = await screen.findByRole("button", { name: "Script" });
-    fireEvent.click(fold);
     expect(fold.getAttribute("aria-expanded")).toBe("false");
     const show = await screen.findByRole("button", { name: "Show me" });
     await waitFor(() => expect((show as HTMLButtonElement).disabled).toBe(false));
@@ -207,6 +214,7 @@ describe("Show me on the compliance check's script line (C13-a)", () => {
     await render({ ...opening, check: "textbook_words", path: "faqs.0.answer", message: "Uses a textbook word." });
     const show = await screen.findByRole("button", { name: "Show me" });
     await waitFor(() => expect((show as HTMLButtonElement).disabled).toBe(false));
+    await openRows();
     expect(screen.getByRole("button", { name: "Edit script" })).toBeTruthy();
     fireEvent.click(show);
     await waitFor(() => expect(screen.queryByRole("button", { name: "Edit script" })).toBeNull());
