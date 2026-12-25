@@ -22,6 +22,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, Header, Query, Request, UploadFile
 from sqlalchemy import text
 
+from apps.api.billing.dispute_hold import OPEN_STATES
 from apps.api.billing.disputes import dispute_tenant, list_disputes, record_operator_decision
 from apps.api.billing.payment_objects import route_for
 from apps.api.billing.payments import (
@@ -35,6 +36,7 @@ from apps.api.billing.payments import (
 from apps.api.billing.razorpay_api import EvidenceKind, razorpay_api
 from apps.api.billing.reconciliation import reconcile
 from apps.api.billing.service import to_paise
+from apps.api.campaigns.number_holds import keeps_for_dispute, rents_numbers
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
@@ -247,6 +249,16 @@ class DisputeOut(_Strict):
     respond_by: datetime | None
     action_required: bool
     created_at: datetime
+    #: The client's rented numbers we keep, and pay the rent of, because only an undecided
+    #: dispute holds its wallet below zero (D-1220). Zero on a dispute that is decided.
+    kept_numbers: int
+
+
+async def _kept_numbers(tenant_id: UUID) -> int:
+    async with tenant_session(tenant_id) as session:
+        if not await keeps_for_dispute(session, tenant_id=tenant_id, now=datetime.now(UTC)):
+            return 0
+        return await rents_numbers(session)
 
 
 @router.get(
@@ -271,6 +283,8 @@ async def read_disputes(
                 )
             ).all()
         names = {UUID(str(i)): str(n) for i, n in found}
+    undecided = {r.tenant_id for r in rows if r.status in OPEN_STATES and r.hold_inr > 0}
+    kept = {tenant_id: await _kept_numbers(tenant_id) for tenant_id in undecided}
     return [
         DisputeOut(
             tenant_id=r.tenant_id,
@@ -285,6 +299,7 @@ async def read_disputes(
             respond_by=r.respond_by,
             action_required=r.action_required,
             created_at=r.created_at,
+            kept_numbers=kept.get(r.tenant_id, 0) if r.status in OPEN_STATES else 0,
         )
         for r in rows
     ]

@@ -11,9 +11,11 @@ from uuid import UUID
 
 import pytest
 from apps.api.billing.number_rental import ist_date, today_ist
+from apps.api.billing.payment_admin_routes import read_disputes
 from apps.api.billing.service import record_entry
 from apps.api.campaigns import number_holds as holds
 from apps.api.campaigns.engine_numbers import next_renewal_date
+from apps.api.core.context import Principal
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.workers import number_holds as jobs
@@ -307,3 +309,15 @@ async def test_the_emails_promise_nothing_to_a_client_the_dispute_leaves_in_cred
     assert "We keep your phone" not in await _read(monkeypatch, tenant_id, "dispute_opened")
     await _dispute(tenant_id, payment_id, "lost", "1000", did)
     assert "To keep your phone" not in await _read(monkeypatch, tenant_id, "dispute_lost")
+
+
+async def test_the_disputes_page_says_which_dispute_keeps_a_number() -> None:
+    kept, *_ = await _disputed()
+    in_credit, *_ = await _disputed(spent="0")
+    lost, _number, payment_id, did = await _disputed()
+    await _dispute(lost, payment_id, "lost", "1000", did)
+
+    staff = Principal(realm="admin", user_id=None, tenant_id=None, role="superadmin")
+    listed = await read_disputes(staff, include_closed=True, limit=500)
+    numbers = {row.tenant_id: row.kept_numbers for row in listed}
+    assert (numbers[kept], numbers[in_credit], numbers[lost]) == (1, 0, 0)

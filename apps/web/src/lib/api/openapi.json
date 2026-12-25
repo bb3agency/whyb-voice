@@ -29382,6 +29382,10 @@
             "title": "Hold Inr",
             "type": "string"
           },
+          "kept_numbers": {
+            "title": "Kept Numbers",
+            "type": "integer"
+          },
           "payment_id": {
             "title": "Payment Id",
             "type": "string"
@@ -29453,7 +29457,8 @@
           "reason_code",
           "respond_by",
           "action_required",
-          "created_at"
+          "created_at",
+          "kept_numbers"
         ],
         "title": "DisputeOut",
         "type": "object"

@@ -5069,6 +5069,7 @@ const ADMIN_SCREENS: Screen[] = [
           tenant_id: "t1",
           tenant_name: "Sri Clinic",
           dispute_id: "disp_1",
+          kept_numbers: 0,
           payment_id: "pay_1",
           amount_inr: "390.00",
           hold_inr: "390.00",

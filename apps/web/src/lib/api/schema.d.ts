@@ -29051,6 +29051,8 @@ export interface components {
             dispute_id: string;
             /** Hold Inr */
             hold_inr: string;
+            /** Kept Numbers */
+            kept_numbers: number;
             /** Payment Id */
             payment_id: string;
             /** Phase */
