@@ -21,7 +21,7 @@ import pytest
 from apps.api.agents import call_mistakes, script_heal
 from apps.api.agents.script_checks import mistake_findings
 from apps.api.agents.script_lint import LintContext, bracket_problems, flow_problems
-from apps.api.campaigns import workspace
+from apps.api.campaigns import script_history, workspace
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
@@ -353,6 +353,50 @@ async def test_the_owners_save_queues_one_debounced_pass() -> None:
     assert line.script_heal_state == "queued" and campaign.script_heal_state == "queued"
     # Inside the debounce the pass defers itself rather than read a script still being saved.
     assert await heal_job._due(tenant_id, "line", line_id) is not None
+
+
+@pytest.mark.parametrize("kind", ["line", "campaign"])
+async def test_a_flow_the_owner_put_back_is_left_alone_until_they_change_it(
+    monkeypatch: pytest.MonkeyPatch, kind: script_heal.HolderKind
+) -> None:
+    """D-1195: "Put back the flow from before Pip" lasted until the next pass, which made the
+    same repair again."""
+    tenant_id, agent_id = await _account(f"back-{kind}")
+    table = script_heal.table_of(kind)
+    holder: Any = lines if kind == "line" else workspace
+    make = _line if kind == "line" else _campaign
+    holder_id = await make(tenant_id, agent_id, _script())
+    async with tenant_session(tenant_id) as session:
+        await holder.save_script(session, holder_id, _script(), author="owner")
+    _writer(monkeypatch, _script(PLAIN))
+    payload = _payload(tenant_id, kind, holder_id)
+    await _queue(tenant_id, kind, holder_id)
+    assert await heal_job.repair_holder_script({}, payload) == "repaired"
+
+    async with tenant_session(tenant_id) as session:
+        latest = (await script_history.versions(session, kind, holder_id))[0]
+        await holder.restore_version(
+            session,
+            holder_id,
+            version_id=None,
+            expected_version_id=latest.id,
+            made_by=None,
+        )
+    # After the save's own pass and after one a call's mistake asks for.
+    for _ in range(2):
+        await _queue(tenant_id, kind, holder_id)
+        await heal_job.repair_holder_script({}, payload)
+        row = await _row(tenant_id, table, holder_id)
+        assert CallScript.model_validate(row.script) == _script()
+    # Marked as checked, so the hourly sweep does not come back to it either.
+    assert row.script_heal_state == "done" and row.script_heal_inputs
+
+    # Their next save is an edit like any other, and a fault in it is repaired.
+    async with tenant_session(tenant_id) as session:
+        edited = _script("Open the settings page (the settings page) and wait.")
+        await holder.save_script(session, holder_id, edited, author="owner")
+    await _queue(tenant_id, kind, holder_id)
+    assert await heal_job.repair_holder_script({}, payload) == "repaired"
 
 
 async def test_the_sweep_queues_an_unchecked_script_and_leaves_a_checked_one(

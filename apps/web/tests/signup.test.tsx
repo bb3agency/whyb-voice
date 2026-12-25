@@ -852,9 +852,13 @@ describe("the two steps, each at its own address (D-1184)", () => {
     const html = renderToStaticMarkup(<BusinessSetupPage />);
     expect(html).toContain("Tell us about your business");
     expect(html).not.toContain("Continue with Google");
-    // The panel of the product beside it, and the moving field, are gone (founder, 24 Dec 2026).
+    // The panel of the product beside it, and the moving field of letters, are gone (founder, 24 Dec
+    // 2026). What moves here is the light its card stands on, and nothing else (25 Dec 2026).
     expect(html).not.toContain("Lead captured");
-    expect(html).not.toContain("<canvas");
+    const shape = document.createElement("div");
+    shape.innerHTML = html;
+    expect(shape.querySelector("[data-light]")?.getAttribute("data-light")).toBe("sunrise");
+    expect([...shape.querySelectorAll("canvas")].filter((canvas) => !canvas.closest("[data-light]"))).toHaveLength(0);
   });
 
   it("sends somebody signed out to sign in", async () => {

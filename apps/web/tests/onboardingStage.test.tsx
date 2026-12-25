@@ -37,14 +37,14 @@ describe("the first agent's guide has the window to itself", () => {
 describe("the card on the light", () => {
   it("is the step's own where it brings one, and the stage's where it does not", () => {
     const { rerender } = render(
-      <OnboardingStage sideLabel="Your agent" side={<p>Taking shape</p>}>
+      <OnboardingStage light="garden" sideLabel="Your agent" side={<p>Taking shape</p>}>
         <p>A question</p>
       </OnboardingStage>,
     );
     const light = within(screen.getByRole("complementary", { name: "Your agent" }));
     expect(light.getByText("Taking shape")).toBeTruthy();
     rerender(
-      <OnboardingStage sideLabel="Your agent">
+      <OnboardingStage light="sea" sideLabel="Your agent">
         <StageSide>
           <p>On a call</p>
         </StageSide>

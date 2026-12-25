@@ -106,6 +106,29 @@ async def pip_owns(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> 
     )
 
 
+#: The versions that write no spoken line of the owner's flow: the outcomes each step is judged
+#: by, the AI and recording notices in the opening, and a sync to the agent.
+_BESIDE_THE_FLOW: Final = ("pip_outcomes", "pip_notices", "system")
+
+
+async def put_back_by_owner(session: AsyncSession, kind: HolderKind, holder_id: UUID) -> bool:
+    """Whether the holder's script is one the owner put back and nobody has changed since
+    (D-1195). Their choice over Pip's automatic repairs, until they save it, ask Pip for a
+    draft or a rewrite, or copy another script in."""
+    return bool(
+        (
+            await session.execute(
+                text(
+                    f"SELECT author = 'restored' FROM script_versions "
+                    f"WHERE {_holder_column(kind)} = :h AND author <> ALL(:beside) "
+                    "ORDER BY created_at DESC, id DESC LIMIT 1"
+                ),
+                {"h": holder_id, "beside": list(_BESIDE_THE_FLOW)},
+            )
+        ).scalar()
+    )
+
+
 def _holder_column(kind: HolderKind) -> str:
     """The holder's column, as a conditional of literals so `scripts/check_raw_sql.py` can
     read it."""

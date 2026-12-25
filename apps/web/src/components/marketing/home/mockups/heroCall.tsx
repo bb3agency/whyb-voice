@@ -3,6 +3,7 @@
 import { Check, Pause, Play, User } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { LightField, LightMark } from "@/components/light/lightField";
 import { useMotion } from "@/components/marketing/motion";
 
 import { CALL_TURNS, SAMPLE_BUSINESS, type CallTurn } from "./callCards";
@@ -216,16 +217,7 @@ export function HeroCall() {
       {...(paused ? { "data-paused": "" } : {})}
       className="relative flex w-full flex-col justify-center overflow-hidden rounded-2xl px-3 py-7 sm:px-8 sm:py-12"
     >
-      <picture>
-        <source media="(max-width: 639px)" srcSet="/brand/home/voice-small.webp" width={400} height={400} />
-        <img
-          src="/brand/home/voice.webp"
-          alt=""
-          width={720}
-          height={720}
-          className="mk-drift absolute top-1/2 left-1/2 -mt-[max(75vw,23rem)] -ml-[max(75vw,23rem)] size-[max(150vw,46rem)] max-w-none lg:-mt-[31rem] lg:-ml-[31rem] lg:size-[62rem]"
-        />
-      </picture>
+      <LightField light="sunrise" paused={paused} />
       <div className="relative mx-auto w-full max-w-[25rem]">
         <div
           role="img"
@@ -236,7 +228,7 @@ export function HeroCall() {
             <span className="mk-caller relative size-11 shrink-0" data-ringing={ringing ? "yes" : "no"}>
               {ringing ? <span className="mk-ping absolute inset-1 rounded-full bg-brand/40" /> : null}
               <span className="absolute inset-0 overflow-hidden rounded-[34%] rounded-br-none">
-                <img src="/brand/home/voice-small.webp" alt="" width={400} height={400} className="mk-drift size-full scale-150" />
+                <LightMark light="sunrise" className="mk-drift" />
               </span>
             </span>
             <span className={`min-w-0 grow ${corner}`}>

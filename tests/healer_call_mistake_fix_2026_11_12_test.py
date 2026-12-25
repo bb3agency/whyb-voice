@@ -267,6 +267,25 @@ async def test_a_fix_whose_owner_turned_pip_off_closes_rather_than_ask_a_model()
     assert await _draft_of(tenant_id, "inbound_lines", line_id) is None
 
 
+async def test_a_mistake_in_a_flow_the_owner_put_back_closes_without_a_repair() -> None:
+    """D-1195: the owner chose this flow over Pip's repair of it, so nobody is paged and
+    nothing is asked for; the call page still says the owner can fix the line."""
+    tenant_id, agent_id = await _agent("putback")
+    line_id = await _line(tenant_id, agent_id)
+    await _seen(tenant_id, agent_id, line_id=line_id)
+    async with tenant_session(tenant_id) as session:
+        await lines.save_script(session, line_id, _script(), author="restored")
+        await session.execute(
+            text("UPDATE inbound_lines SET script_heal_state = 'done' WHERE id = :l"),
+            {"l": line_id},
+        )
+    fix = await _step(tenant_id, agent_id)
+    assert (fix.state, fix.attempts) == ("needs_person", 0)
+    closed = await _incident(fix)
+    assert (closed.state, closed.closed_reason) == ("resolved", "by_person")
+    assert not await _repair_queued(tenant_id, "line", line_id)
+
+
 # --- where the fix goes -------------------------------------------------------------------------
 
 
