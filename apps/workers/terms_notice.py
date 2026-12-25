@@ -48,9 +48,9 @@ log = get_logger(__name__)
 
 NOTICE_JOB: Final = "notify_terms_change"
 NOTICE_SENT_ACTION: Final = "legal.change_notice_sent"
-#: The daily slot, IST: before the working day, clear of :00 and :30.
+#: The daily slot, IST: before the working day, on a minute no other walk of every client uses.
 SWEEP_HOUR_IST: Final = 8
-SWEEP_MINUTE: Final = 41
+SWEEP_MINUTE: Final = 46
 
 _RETRY_S: Final = (60.0, 300.0)
 

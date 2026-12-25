@@ -791,7 +791,7 @@ async def restart_for_first_owner(session: AsyncSession, *, tenant_id: UUID) -> 
     await write_audit(
         session,
         action="trial.started",
-        actor_type="user",
+        actor_type="system",
         tenant_id=tenant_id,
         object_type="tenant_trials",
         object_id=str(trial.id),
