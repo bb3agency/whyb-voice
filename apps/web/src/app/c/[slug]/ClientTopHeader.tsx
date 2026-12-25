@@ -113,7 +113,7 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
               <ClientCopilotDock placement="header" />
             </FrameGuard>
             <span className="flex items-center sm:hidden">
-              <ClientFind slug={slug} />
+              <ClientFind slug={slug} keys={false} />
             </span>
             <div className="flex items-center gap-0.5">
               <span className="hidden sm:flex">

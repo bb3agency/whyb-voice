@@ -44,11 +44,12 @@ const BEFORE_TYPING = 4;
  * screens already read, ranked here. Every row only opens a screen; nothing is changed
  * from this box. The opener is a field from 1280px and an icon under it.
  */
-export function ClientFind({ slug }: { slug: string }) {
+export function ClientFind({ slug, keys = true }: { slug: string; /** False for the bar's second opener, drawn on a phone: two listeners opened two boxes. */ keys?: boolean }) {
   const [open, setOpen] = useState(false);
   const [isMac, setIsMac] = useState(false);
 
   useEffect(() => {
+    if (!keys) return;
     setIsMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent));
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
@@ -58,7 +59,7 @@ export function ClientFind({ slug }: { slug: string }) {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [keys]);
 
   const shortcut = isMac ? "⌘K" : "Ctrl K";
 
@@ -68,7 +69,7 @@ export function ClientFind({ slug }: { slug: string }) {
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        aria-keyshortcuts="Control+K Meta+K"
+        aria-keyshortcuts={keys ? "Control+K Meta+K" : undefined}
         aria-label="Find a person, call or screen"
         className="press flex size-9 shrink-0 items-center justify-center gap-2.5 rounded-[10px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:size-11 xl:h-9.5 xl:w-full xl:shrink xl:justify-start xl:bg-ink/[0.04] xl:pl-3 xl:pr-2 xl:hover:bg-ink/[0.07]"
       >

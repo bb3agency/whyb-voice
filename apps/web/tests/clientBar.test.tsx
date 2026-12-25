@@ -145,3 +145,14 @@ describe("the person", () => {
     expect(names).not.toContain("See this page on a phone");
   });
 });
+
+describe("finding from the keyboard", () => {
+  it("opens one box, though the bar draws its opener twice", async () => {
+    await bar();
+    await screen.findByRole("link", { name: "9 calls today" });
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    });
+    expect(await screen.findAllByRole("dialog")).toHaveLength(1);
+  });
+});
