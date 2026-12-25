@@ -1103,16 +1103,14 @@ async def _one_call_of_ours_failed(session: AsyncSession, run_id: UUID) -> bool:
     "Call new leads" every client has makes one), so the first gets one more in its place. Only
     the first of a run: a fault that lasts must not ring one person again and again, and somebody
     who has picked up to silence twice is the owner's to call (`crm/cut_short_people`)."""
-    return (
-        await session.scalar(
-            text(
-                "SELECT count(*) FROM follow_up_run_events WHERE run_id = :rid "
-                "AND kind = 'call' AND result = :ours"
-            ),
-            {"rid": run_id, "ours": OUR_FAULT},
-        )
-        == 1
+    ours = await session.scalar(
+        text(
+            "SELECT count(*) FROM follow_up_run_events WHERE run_id = :rid "
+            "AND kind = 'call' AND result = :ours"
+        ),
+        {"rid": run_id, "ours": OUR_FAULT},
     )
+    return int(ours or 0) == 1
 
 
 async def _book_in_its_place(
