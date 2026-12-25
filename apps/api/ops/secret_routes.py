@@ -82,6 +82,7 @@ from apps.api.ops.secret_probes import ProbeOutcome, probe_credential
 from apps.api.ops.secret_service import (
     SecretRecord,
     count_tenant_credential_keks,
+    count_voice_consent_keks,
     read_secrets,
     remove_secret,
     rewrap_all,
@@ -560,7 +561,8 @@ class KekOut(BaseModel):
     #: True when PLATFORM_KEK_RETIRED is configured. A rotation needs it; a settled
     #: deployment should not have one.
     has_retired_kek: bool
-    #: Secret versions in total.
+    #: Secret versions in total, and while a retired key is set the sealed consent papers of
+    #: the voices we added.
     versions: int
     #: Versions already wrapped under the ACTIVE key.
     current: int
@@ -568,7 +570,8 @@ class KekOut(BaseModel):
     #: and the retired key can be removed from the environment.
     pending: int
     #: What clients' accounts hold under the same KEK: saved credentials, KYC files, lead-source
-    #: secrets, the secrets their agents' calls to us carry, and calls on our loop now. The
+    #: secrets, the secrets their agents' calls to us carry, calls on our loop now, and what is
+    #: kept about a caller under a number filed with another key (`caller_refile`). The
     #: retired key may be removed only when BOTH `pending` and this pending are zero AND
     #: `tenant_credentials_complete` is true.
     tenant_credentials: int
@@ -617,6 +620,9 @@ async def read_kek(session: GlobalSession, _: SecretOperator) -> KekOut:
     ).first()
     versions = int(row[0]) if row else 0
     current = int(row[1]) if row else 0
+    consents = await count_voice_consent_keks(session, ring=ring)
+    versions += consents.total
+    current += consents.total - consents.pending
     tenant = await count_tenant_credential_keks(ring=ring)
     return KekOut(
         active_kek_id=ring.active.kek_id,
@@ -626,7 +632,7 @@ async def read_kek(session: GlobalSession, _: SecretOperator) -> KekOut:
         pending=versions - current,
         tenant_credentials=tenant.total,
         tenant_credentials_pending=tenant.pending,
-        tenant_credentials_complete=tenant.complete,
+        tenant_credentials_complete=tenant.complete and consents.complete,
     )
 
 

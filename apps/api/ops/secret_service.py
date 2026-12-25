@@ -618,6 +618,50 @@ async def rewrap_all(session: AsyncSession, *, ring: KekRing | None = None) -> R
     )
 
 
+_CONSENT_DOCUMENTS_SQL: Final = (
+    "SELECT voice_id, consent_document_key FROM platform_voice_catalog "
+    "WHERE consent_document_key IS NOT NULL ORDER BY voice_id"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class VoiceConsentKeks:
+    total: int
+    pending: int
+    #: False when a document could not be read, so nobody can say which key it needs.
+    complete: bool
+
+
+async def count_voice_consent_keks(
+    session: AsyncSession, *, ring: KekRing | None = None
+) -> VoiceConsentKeks:
+    """The sealed consent documents, and those still under another key. Their label is inside the
+    stored object, so each is read: asked only while a retired key is set, when the answer decides
+    whether that key may go."""
+    from apps.api.agents.voice_consent import consent_document_kek
+    from apps.workers.storage import StorageUnavailableError
+
+    keys = kek_ring() if ring is None else ring
+    total = pending = 0
+    complete = True
+    if not keys.retired:
+        return VoiceConsentKeks(0, 0, complete)
+    for voice_id, key in (await session.execute(text(_CONSENT_DOCUMENTS_SQL))).all():
+        try:
+            kek_id = await consent_document_kek(key)
+        except (StorageUnavailableError, ValueError, KeyError) as exc:
+            log.warning(
+                "voice_consent_key_unread",
+                extra={"voice_id": voice_id, "error": type(exc).__name__},
+            )
+            complete = False
+            continue
+        if kek_id is not None:
+            total += 1
+            pending += kek_id != keys.active.kek_id
+    return VoiceConsentKeks(total=total, pending=pending, complete=complete)
+
+
 async def rewrap_voice_consents(
     session: AsyncSession, *, ring: KekRing | None = None
 ) -> tuple[int, tuple[str, ...]]:
@@ -630,14 +674,7 @@ async def rewrap_voice_consents(
     keys = kek_ring() if ring is None else ring
     moved = 0
     left: list[str] = []
-    for voice_id, key in (
-        await session.execute(
-            text(
-                "SELECT voice_id, consent_document_key FROM platform_voice_catalog "
-                "WHERE consent_document_key IS NOT NULL ORDER BY voice_id"
-            )
-        )
-    ).all():
+    for voice_id, key in (await session.execute(text(_CONSENT_DOCUMENTS_SQL))).all():
         try:
             moved += await rewrap_consent_document(voice_id=voice_id, key=key, ring=keys)
         except (ProblemError, StorageUnavailableError) as exc:
@@ -657,6 +694,11 @@ async def rewrap_voice_consents(
 # clients' saved credentials, their KYC files, the secrets their lead sources present, and the
 # secret each published agent's calls to us are checked with. The per-agent call-start secrets the
 # retired engine used are not walked: nothing reads them, and the next release drops them.
+#
+# What a caller's rows are filed under is no sealed value but a MAC made with the same key
+# (`retrieval/caller_refile`): without the outgoing key an erasure by number misses them, so they
+# are counted and moved here too. Only the ones still under another key are counted, or the
+# console would report every line of every call as a stored key.
 #
 # A call our own loop has on the line is counted and not moved: what its row holds is cleared days
 # after it ends, and the retired key has to stay only until the call is settled.
@@ -801,6 +843,7 @@ async def count_tenant_credential_keks(
 
     from apps.api.db.session import tenant_session
     from apps.api.ingest.sealed_secret import source_secret_kek
+    from apps.api.retrieval.caller_refile import PENDING_SQL
 
     active = (kek_ring() if ring is None else ring).active.kek_id
     deadline = time.monotonic() + budget_s
@@ -817,10 +860,15 @@ async def count_tenant_credential_keks(
                 await session.execute(text(_COUNT_SQL), {"active": active, "tid": tenant_id})
             ).one()
             sources = (await session.execute(text(_SOURCES_SQL), {"tid": tenant_id})).all()
+            callers = int(
+                (
+                    await session.execute(text(PENDING_SQL), {"active": active, "tid": tenant_id})
+                ).scalar_one()
+            )
         labels = [source_secret_kek(value) for source in sources for value in source[1:]]
         held = [label for label in labels if label is not None]
-        total += int(row[0]) + len(held)
-        pending += int(row[1]) + sum(kek != active for kek in held)
+        total += int(row[0]) + len(held) + callers
+        pending += int(row[1]) + sum(kek != active for kek in held) + callers
     return TenantCredentialKekCounts(total=total, pending=pending, complete=complete)
 
 
@@ -864,8 +912,14 @@ async def rewrap_tenant_credentials(
                 examined += seen
                 rewrapped += moved
                 unreadable += [f"{tenant_id}:{key}" for key in lost]
+        moved, finished = await _refile_caller_rows(tenant_id, keys, deadline=deadline)
+        examined += moved
+        rewrapped += moved
+        if not finished:
+            complete = False
+            break
         reached = tenant_id
-    if tenant_ids is None:
+    if tenant_ids is None and (complete or reached is not None):
         await _keep_rewrap_after(keys.active.kek_id, None if complete else reached)
     return TenantCredentialRewrap(
         examined=examined,
@@ -873,6 +927,27 @@ async def rewrap_tenant_credentials(
         unreadable=tuple(unreadable),
         complete=complete,
     )
+
+
+async def _refile_caller_rows(
+    tenant_id: uuid.UUID, keys: KekRing, *, deadline: float
+) -> tuple[int, bool]:
+    """One tenant's caller rows filed under the active key, a transaction a batch; False when the
+    budget ended first. What was moved stays moved, so the next run goes on with this tenant."""
+    import time
+
+    from apps.api.db.session import tenant_session
+    from apps.api.retrieval.caller_refile import RefilePlace, refile_batch
+
+    moved = 0
+    place: RefilePlace | None = RefilePlace()
+    while place is not None:
+        async with tenant_session(tenant_id) as session:
+            done, place = await refile_batch(session, tenant_id=tenant_id, ring=keys, place=place)
+        moved += done
+        if place is not None and place.after.int and time.monotonic() > deadline:
+            return moved, False
+    return moved, True
 
 
 def _note_unreadable(store: str, tenant_id: uuid.UUID, key: object) -> None:
@@ -977,7 +1052,9 @@ __all__ = [
     "SecretRecord",
     "TenantCredentialKekCounts",
     "TenantCredentialRewrap",
+    "VoiceConsentKeks",
     "count_tenant_credential_keks",
+    "count_voice_consent_keks",
     "manageable_secret_keys",
     "read_secrets",
     "resolve_secrets",

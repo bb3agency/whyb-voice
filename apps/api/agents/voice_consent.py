@@ -90,6 +90,14 @@ def _unpacked(doc: dict[str, Any]) -> Envelope:
     )
 
 
+async def consent_document_kek(key: str) -> int | None:
+    """Which key a stored document is under, or None when the object is gone."""
+    from apps.workers.storage import read_voice_consent
+
+    raw = await read_voice_consent(key)
+    return None if raw is None else int(json.loads(raw)["kek_id"])
+
+
 async def rewrap_consent_document(*, voice_id: str, key: str, ring: KekRing) -> bool:
     """Put one stored document under the active key without opening it (`envelope.rewrap`). False
     when the object is gone. Raises when no key opens it or the store does not answer."""
@@ -122,6 +130,7 @@ async def open_consent_document(*, voice_id: str, key: str) -> ConsentDocument |
 __all__ = [
     "ConsentDocument",
     "accept_document",
+    "consent_document_kek",
     "keep_consent_document",
     "open_consent_document",
     "rewrap_consent_document",

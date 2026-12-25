@@ -179,15 +179,17 @@ async def test_a_client_credential_no_key_opens_is_named_and_left_untouched() ->
 
 @pytest.mark.asyncio
 async def test_an_exhausted_walk_says_so_instead_of_reporting_a_subset() -> None:
-    tenant = await _tenant()
+    """The rewrap always moves one client, or a budget already spent would never get further."""
+    tenants = [await _tenant(), await _tenant()]
     ring = _ring(b"\x67")
-    await _credential_under(tenant, ring)
+    for tenant in tenants:
+        await _credential_under(tenant, ring)
 
-    counted = await count_tenant_credential_keks(ring=ring, tenant_ids=[tenant], budget_s=-1.0)
-    rewrapped = await rewrap_tenant_credentials(ring=ring, tenant_ids=[tenant], budget_s=-1.0)
+    counted = await count_tenant_credential_keks(ring=ring, tenant_ids=tenants, budget_s=-1.0)
+    rewrapped = await rewrap_tenant_credentials(ring=ring, tenant_ids=tenants, budget_s=-1.0)
 
     assert counted.complete is False
-    assert rewrapped.complete is False and rewrapped.examined == 0
+    assert rewrapped.complete is False and rewrapped.examined == 1
 
 
 @pytest.mark.asyncio
