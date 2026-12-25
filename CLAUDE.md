@@ -46,9 +46,9 @@ On every engine:
   bought with OUR main credentials. Everything else (agents, prompts, knowledge, contacts, DNC,
   calls, recordings, keys, voices) lives in our database under RLS and runs on our own loop. There
   is one balance: Plivo charges every sub-account's calls to the main account. A client becomes
-  paid at its first credited payment (`billing/first_payment.on_payment_credited`: a top-up or a
-  recorded bank transfer of at least the minimum, an operator conversion, a convert-to-paid; never
-  a goodwill grant), and its sub-account is made then. A free trial never gets one: its test calls
+  paid at its first credited payment (`billing/first_payment.on_payment_credited`: top-ups or
+  recorded bank transfers that reach the minimum, in one or together (D-1214), an operator
+  conversion, a convert-to-paid; never a goodwill grant), and its sub-account is made then. A free trial never gets one: its test calls
   ring from our shared trial number on the main account (D-697, D-1020). Closing a client releases
   its numbers, deletes its compliance application, then deletes the sub-account. Set-up and checks:
   `runbooks/carriers.md`.
