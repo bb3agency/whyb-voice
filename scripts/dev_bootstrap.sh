@@ -24,6 +24,21 @@ APP_ROLE="${APP_ROLE:-whyb_app}"
 
 say() { printf '\033[1;36m==>\033[0m %s\n' "$1"; }
 
+cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
+# A deployed server keeps its live database in the very cluster this script moves to another
+# port, restarts, and gives a superuser with a published password. Its checkout says what it is:
+# `vps-deploy.sh` leaves `.deploy-state`, and its `.env` names an environment other than local.
+stated=""
+if [ -f .env ]; then
+  stated="$(sed -nE "s/^APP_ENV=[[:space:]]*[\"']?([A-Za-z]*).*/\1/p" .env | tail -n 1)"
+fi
+if [ -e .deploy-state/deployed-sha ] || { [ -n "$stated" ] && [ "$stated" != local ]; }; then
+  echo "refusing: this checkout is deployed (APP_ENV=${stated:-not stated}). This script is for a" >&2
+  echo "development machine only: it moves PostgreSQL to port ${PG_PORT} and restarts it." >&2
+  exit 1
+fi
+
 command -v "pg_ctlcluster" >/dev/null || {
   echo "postgresql-common is not installed. Install postgresql-${PG_VERSION} first." >&2
   exit 1
