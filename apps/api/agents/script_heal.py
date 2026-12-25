@@ -15,16 +15,17 @@ healer's fix (`workers/mistake_fix`, `queue_now`); and the hourly sweep over eve
 script not checked in its current form (`workers/script_heal.sweep_script_heal`). A pass over
 a script with no fault asks no model, so all three can be generous.
 
-WHAT A REPAIR NEVER TOUCHES. The openings and their notice records (`mistake_fixes.
-PROTECTED_PARTS`: the AI and recording notices are said in them, D-971); the step outcomes,
-which their own pass writes (`campaigns/step_outcomes`); any part that is not one line (a
-whole step, the list of steps). A line the owner wrote by hand is changed only when a check
-faults that line. The one structural edit is code's, never the model's: a way out a step
-states only in words ("if they cannot, offer to call back") becomes that step's branch
-(`wired_ways_out`), its words kept. The pass and the step-outcomes pass may read one script
-at once; each writes by compare-and-set on what it read (a line's `version`, a campaign's
-script itself, which has no version), and the one that loses queues itself again rather
-than overwrite.
+WHAT A REPAIR NEVER TOUCHES. A script the owner put back, until they change it or ask Pip to
+(`script_history.put_back_by_owner`, D-1195). In any other script: the openings and their notice
+records (`mistake_fixes. PROTECTED_PARTS`: the AI and recording notices are said in them,
+D-971); the step outcomes, which their own pass writes (`campaigns/step_outcomes`); any part
+that is not one line (a whole step, the list of steps). A line the owner wrote by hand is
+changed only when a check faults that line. The one structural edit is code's, never the
+model's: a way out a step states only in words ("if they cannot, offer to call back") becomes
+that step's branch (`wired_ways_out`), its words kept. The pass and the step-outcomes pass may
+read one script at once; each writes by compare-and-set on what it read (a line's `version`, a
+campaign's script itself, which has no version), and the one that loses queues itself again
+rather than overwrite.
 
 The queue is the shared agent pass (`agents/agent_pass`), so a pass asked for while one waits
 or runs is coalesced and a change made mid-pass is never lost.
