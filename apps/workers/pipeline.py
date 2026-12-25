@@ -93,6 +93,7 @@ from apps.api.agents.speech_stops import keep_speech_stops
 from apps.api.agents.turn_checks import claims_done, without_lines
 from apps.api.agents.voices import voice_tier
 from apps.api.billing.ai_quota import cache_log_fields, new_assist_ref, record_ai_assist_usage
+from apps.api.billing.auto_recharge import owe_spend_limit_notice
 from apps.api.billing.caps import (
     CAPS_CTE,
     announce_cap_headroom,
@@ -6118,7 +6119,7 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                         "counter_month": str(counters[4]),
                     },
                 )
-            announce_cap_headroom(
+            reached = announce_cap_headroom(
                 tenant_id=tenant_id,
                 month=month,
                 before=cap_fullness(
@@ -6134,6 +6135,10 @@ async def _meter(tenant_id: UUID, call_id: UUID, snapshot: ExecutionSnapshot) ->
                     cap_spend=cap_spend,
                 ),
             )
+            if reached:
+                await owe_spend_limit_notice(
+                    session, tenant_id=tenant_id, month=month, cap_min=cap_min, cap_spend=cap_spend
+                )
     return len(rows)
 
 

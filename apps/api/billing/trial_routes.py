@@ -46,6 +46,7 @@ from fastapi import APIRouter, Depends, Header, Request
 from pydantic import Field, field_validator
 
 from apps.api.admin.service import tenant_exists
+from apps.api.billing.comp_notices import owe_comp_notices
 from apps.api.billing.cost_breakdown import CostBreakdownOut, unpriced_rows_between
 from apps.api.billing.first_payment import on_operator_conversion
 from apps.api.billing.service import lock_tenant_credits, to_paise
@@ -382,6 +383,8 @@ async def close_trial(
     at = datetime.now(UTC)
     async with tenant_session(tenant_id) as scoped:
         await _assert_tenant_exists(tenant_id, scoped)
+        if payload.outcome == TRIAL_CONVERTED:
+            await assert_account_open(scoped, tenant_id=tenant_id)
         # Before the trial's lock, as a payment that converts the trial takes them: the other
         # way round the two wait for each other and one of them is thrown away.
         await lock_tenant_credits(scoped, tenant_id)
@@ -395,7 +398,17 @@ async def close_trial(
         if payload.outcome == TRIAL_CONVERTED:
             # An operator converts the trial of an account invoiced outside the wallet: it
             # is paid, so everything keyed on `first_paid_at` agrees with the trial (D-859).
-            await on_operator_conversion(scoped, tenant_id=tenant_id, at=at)
+            made_paid = await on_operator_conversion(scoped, tenant_id=tenant_id, at=at)
+            if made_paid:
+                # Paid with no payment through us, so it is told like the other door (D-890).
+                await owe_comp_notices(
+                    scoped,
+                    tenant_id=tenant_id,
+                    kind="converted",
+                    act_ref=str(state.id),
+                    actor_id=principal.user_id,
+                    reason=payload.reason,
+                )
         await write_audit(
             scoped,
             action="trial.ended",

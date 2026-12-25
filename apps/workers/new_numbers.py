@@ -11,8 +11,8 @@
 - `check_number_applications` (four times an hour): reads each application still being
   decided where it was filed, and once a day each one already decided, because an accepted one can
   be suspended later and its number then stops calling. A client is written to only by the
-  answer itself (`new_number_papers._say_what_is_next`). It also promises the filing of a client
-  that could be filed and is not.
+  answer itself (`new_number_papers._say_what_is_next`), or here when numbers went on sale only
+  after its approval. It also promises the filing of a client that could be filed and is not.
 - `send_number_papers` (outbox, promised by `campaigns/papers_by_itself.owe_papers` when a client
   pays, is verified or sends a certificate asked for): files its papers if every condition
   holds, else does nothing. A filing that does not get through is retried; papers the phone
@@ -32,7 +32,12 @@ from arq import Retry
 from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
-from apps.api.campaigns.new_number_papers import check_papers, marked_tenant, record_refusal
+from apps.api.campaigns.new_number_papers import (
+    check_papers,
+    marked_tenant,
+    record_refusal,
+    tell_it_can_choose,
+)
 from apps.api.campaigns.new_numbers import Journey, read_journey
 from apps.api.campaigns.papers_by_itself import SEND_JOB, file_by_itself, owe_missed_papers
 from apps.api.core.alerting import alert
@@ -255,6 +260,7 @@ async def check_number_applications(ctx: dict[str, Any]) -> str:
             async with tenant_session(tenant_id) as session:
                 due = (await session.execute(text(_DUE_SQL), {"tid": tenant_id})).all()
                 await owe_missed_papers(session, tenant_id=tenant_id)
+                await tell_it_can_choose(session, tenant_id=tenant_id)
             await _read_each(tenant_id, due, tally)
         except Exception as exc:
             # Raised, it would end the walk at this client and leave every one after it unread.

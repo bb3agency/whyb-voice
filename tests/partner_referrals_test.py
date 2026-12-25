@@ -16,7 +16,11 @@ from typing import Any
 
 import pytest
 from apps.api.billing import referrals
-from apps.api.billing.first_payment import on_payment_credited
+from apps.api.billing.first_payment import (
+    on_complimentary_conversion,
+    on_operator_conversion,
+    on_payment_credited,
+)
 from apps.api.billing.referral_routes import public_router, router
 from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError, install_error_handlers
@@ -253,6 +257,25 @@ async def test_only_the_first_payment_of_a_referred_account_owes_a_reward() -> N
         assert not await on_payment_credited(
             session, tenant_id=referred, amount_inr=Decimal("500.00"), via="manual_topup"
         )
+    owed = await _rewards_owed(referred)
+    assert owed == [{"referred_tenant_id": str(referred), "partner_tenant_id": str(partner)}]
+
+
+@pytest.mark.parametrize("door", [on_complimentary_conversion, on_operator_conversion])
+async def test_an_account_we_made_paid_owes_the_reward_at_its_first_real_payment(door: Any) -> None:
+    """The partner was promised it for the business's first payment, and that comes later."""
+    partner, referred = await _referred_pair()
+    async with tenant_session(referred) as session:
+        if door is on_complimentary_conversion:
+            await door(session, tenant_id=referred, reason="a friend")
+        else:
+            await door(session, tenant_id=referred)
+    assert await _rewards_owed(referred) == []
+    async with tenant_session(referred) as session:
+        for _ in range(2):
+            await on_payment_credited(
+                session, tenant_id=referred, amount_inr=Decimal("500.00"), via="wallet_topup"
+            )
     owed = await _rewards_owed(referred)
     assert owed == [{"referred_tenant_id": str(referred), "partner_tenant_id": str(partner)}]
 

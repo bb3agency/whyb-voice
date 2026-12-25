@@ -948,7 +948,8 @@ async def _outcome_notices(tenant_id: UUID) -> list[tuple[str, str]]:
                 text(
                     "SELECT payload->>'kind', payload->>'amount_inr' FROM outbox_messages "
                     "WHERE job = 'send_payment_notice' AND payload->>'tenant_id' = :t "
-                    "AND payload->>'kind' LIKE 'dispute_%' ORDER BY created_at, id"
+                    "AND payload->>'kind' LIKE 'dispute_%' "
+                    "AND payload->>'kind' <> 'dispute_opened' ORDER BY created_at, id"
                 ),
                 {"t": str(tenant_id)},
             )

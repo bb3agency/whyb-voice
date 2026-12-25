@@ -304,8 +304,10 @@ def cap_fullness(
 
 def announce_cap_headroom(
     *, tenant_id: UUID, month: str, before: Decimal | None, after: Decimal | None
-) -> None:
-    """Tell an operator on the write that CROSSES a line, and only then.
+) -> bool:
+    """Tell an operator on the write that CROSSES a line, and only then. True when it reached
+    the ceiling, which stops the client's outgoing calls: the meter then owes the client its
+    email (`auto_recharge.owe_spend_limit_notice`).
 
     `before`/`after` are `cap_fullness` either side of the write. Crossing rather than
     level is what makes this exactly-once per tenant per month with no second table:
@@ -325,7 +327,7 @@ def announce_cap_headroom(
     an operator about their own click, which is how a channel gets muted.
     """
     if after is None:
-        return
+        return False
     opened = before if before is not None else Decimal("0")
     for threshold, code, detail in (
         (
@@ -333,8 +335,8 @@ def announce_cap_headroom(
             "tenant_spend_capped",
             "OUTBOUND CALLING HAS STOPPED for this tenant: this month's usage reached "
             "their effective spend cap (the stricter of the plan ceiling and the cap "
-            "they set themselves). Every dial is now refused with rule=spend_cap and "
-            "their campaigns will read 'running' while dialling nothing. Inbound is "
+            "they set themselves). Every dial is now refused with rule=spend_cap, their "
+            "campaigns pause until somebody presses Resume, and they are emailed. Inbound is "
             "unaffected. It clears on the IST month roll, by raising plans.hard_cap_* "
             "(admin) or by the client raising their own cap.",
         ),
@@ -342,7 +344,7 @@ def announce_cap_headroom(
             CAP_WARN_AT,
             "tenant_spend_cap_approaching",
             "This tenant has used 80% of their effective spend cap. At 100% every "
-            "outbound dial is refused and their campaigns stop dialling silently. "
+            "outbound dial is refused and their campaigns pause. "
             "Check the campaign and the ceiling before it gets there.",
         ),
     ):
@@ -358,7 +360,8 @@ def announce_cap_headroom(
                 month=month,
                 used_pct=f"{after * 100:.0f}",
             )
-            break
+            return threshold == 1
+    return False
 
 
 @dataclass(frozen=True, slots=True)

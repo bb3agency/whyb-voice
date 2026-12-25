@@ -23,7 +23,9 @@ from apps.api.reliability.service import enqueue_outbox_once
 #: The ARQ name of `workers/comp_notices.notify_comp`.
 COMP_NOTICE_JOB: Final = "notify_comp"
 
-CompKind = Literal["grant", "paid"]
+#: `converted`: a trial a super admin ended as converted, for a client that pays us outside the
+#: wallet.
+CompKind = Literal["grant", "paid", "converted"]
 
 
 async def owe_comp_notices(

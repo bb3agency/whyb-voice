@@ -23,7 +23,8 @@ WHAT HAPPENS HERE, PER EVENT (`webhooks/disputes.md`)
   alerted to add evidence.
 - The first time a dispute reaches `won`, `lost` or `closed` (per phase), the client's
   owners are emailed what it means for their balance (`send_payment_notice`, kinds
-  `dispute_*`), through the outbox in this transaction, once per outcome.
+  `dispute_*`), through the outbox in this transaction, once per outcome. They are emailed
+  when it opens too, because that is what pauses their outbound calls.
 
 The admin contests (evidence documents plus a summary, `api/disputes/contest.md`, at least
 one document required) or accepts (`api/disputes/accept.md`) from the disputes page.
@@ -44,7 +45,11 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.billing.auto_recharge import owe_dispute_outcome_notice
+from apps.api.billing.auto_recharge import (
+    owe_dispute_opened_notice,
+    owe_dispute_outcome_notice,
+    stop_rather_than_charge_again,
+)
 from apps.api.billing.credit_hold import hold_credit, release_credit_hold
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, OPEN_STATES, dispute_hold_active
 from apps.api.billing.first_payment import alert_payment_reversed
@@ -286,10 +291,26 @@ async def apply_dispute_event(
             payment_ref=dispute.payment_id,
             reversal_ref=dispute.dispute_id,
         )
-    if dispute.status in TERMINAL_STATES and (
-        existing is None or existing.status not in TERMINAL_STATES
-    ):
-        await _owe_outcome_notice(session, tenant_id=tenant_id, dispute=dispute)
+    was_open = existing is not None and existing.status not in TERMINAL_STATES
+    if dispute.status in TERMINAL_STATES and (existing is None or was_open):
+        moved = await _moved_inr(session, tenant_id=tenant_id, dispute=dispute)
+        await _owe_outcome_notice(session, tenant_id=tenant_id, dispute=dispute, moved=moved)
+        if dispute.status == "lost":
+            await stop_rather_than_charge_again(
+                session,
+                tenant_id=tenant_id,
+                given_back_inr=moved,
+                because="Your bank returned a payment to you, so auto-recharge is off. "
+                "Otherwise it would have charged you again straight away.",
+            )
+    elif dispute.status in OPEN_STATES and not was_open:
+        await owe_dispute_opened_notice(
+            session,
+            tenant_id=tenant_id,
+            amount_inr=dispute.amount_inr,
+            held_inr=await _moved_inr(session, tenant_id=tenant_id, dispute=dispute),
+            dedupe_key=f"dispute-opened:{dispute.dispute_id}:{dispute.phase or 'chargeback'}",
+        )
     if action_required:
         alert(
             "ROUTE_HANDLER",
@@ -320,14 +341,10 @@ async def apply_dispute_event(
     return outcome
 
 
-async def _owe_outcome_notice(
-    session: AsyncSession, *, tenant_id: UUID, dispute: DisputeFacts
-) -> None:
-    """Promise the client's "your dispute is resolved" email, the one `DISPUTE_HOLD_REASON`
-    tells them to expect. The amount is what this dispute took from or gave back to their
-    credit: zero for a platform-fee payment, which never reached the wallet, and without the
-    part that had lapsed before, which was no longer theirs to lose or get back. Keyed on the
-    phase too, so a won chargeback challenged again and decided again is told again."""
+async def _moved_inr(session: AsyncSession, *, tenant_id: UUID, dispute: DisputeFacts) -> Decimal:
+    """What this dispute took from the client's credit: zero for a platform-fee payment, which
+    never reached the wallet, and without the part that had lapsed before, which was no longer
+    theirs to lose or get back."""
     moved = await session.scalar(
         text(
             "SELECT -delta - COALESCE(CAST(meta->>'expiry_restated_inr' AS numeric), 0) "
@@ -337,11 +354,20 @@ async def _owe_outcome_notice(
         ),
         {"tid": tenant_id, "kind": DISPUTE_HOLD_KIND, "did": dispute.dispute_id},
     )
+    return Decimal(str(moved or 0))
+
+
+async def _owe_outcome_notice(
+    session: AsyncSession, *, tenant_id: UUID, dispute: DisputeFacts, moved: Decimal
+) -> None:
+    """Promise the client's "your dispute is resolved" email, the one `DISPUTE_HOLD_REASON`
+    tells them to expect. Keyed on the phase too, so a won chargeback challenged again and
+    decided again is told again."""
     await owe_dispute_outcome_notice(
         session,
         tenant_id=tenant_id,
         status=dispute.status,
-        amount_inr=Decimal(str(moved or 0)),
+        amount_inr=moved,
         dedupe_key=(
             f"dispute-outcome:{dispute.dispute_id}:{dispute.phase or 'chargeback'}:{dispute.status}"
         ),

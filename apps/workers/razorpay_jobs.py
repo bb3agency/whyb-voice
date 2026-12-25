@@ -9,11 +9,12 @@
 - `reconcile_razorpay` (daily): `billing/reconciliation.reconcile`.
 - `settle_waiting_refunds` (daily): every refund still open, whatever its age, read at Razorpay
   (`billing/reconciliation.settle_open_refunds`); one that stays open too long is alarmed.
-- `send_payment_notice` (outbox job `auto_recharge.PAYMENT_NOTICE_JOB`): the client email
-  for a recharge started, captured or failed, a mandate confirmed or ended, and
-  auto-recharge switched off, and a dispute decided (to the owners too). The words are the
-  client's view: no internals, and Razorpay
-  is named only as the payment gateway.
+- `send_payment_notice` (outbox job `auto_recharge.PAYMENT_NOTICE_JOB`): the client email for a
+  payment our staff recorded or the reconciliation found, a recharge started, captured or
+  failed, a mandate confirmed or ended, auto-recharge switched off or at its monthly limit, and,
+  to the owners too, a dispute opened or decided and the monthly limit that stopped outgoing
+  calls. The words are the client's view: no internals, and Razorpay is named only as the
+  payment gateway.
 
 Every sweep is bounded: it walks `auto_recharge_settings` rows (opted-in tenants only),
 never the whole fleet.
@@ -22,12 +23,14 @@ never the whole fleet.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
 
 from arq import Retry
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.billing.auto_recharge import (
@@ -39,18 +42,29 @@ from apps.api.billing.auto_recharge import (
     standing_mandates,
     withdraw_orphaned_mandate,
 )
-from apps.api.billing.display import display_inr
+from apps.api.billing.caps import read_caps, read_spend_counters
+from apps.api.billing.display import display_inr, exact_inr
 from apps.api.billing.dispute_hold import dispute_hold_active
 from apps.api.billing.payments import payment_capability
+from apps.api.billing.plans import ist_month_window
 from apps.api.billing.reconciliation import reconcile, settle_open_refunds
-from apps.api.billing.service import get_balance, to_paise
+from apps.api.billing.service import current_billing_month, get_balance, to_paise
+from apps.api.compliance.service import (
+    account_dial_blockers,
+    account_stopped_blocker,
+    credits_exhausted,
+    spend_capped,
+)
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.owner_text import ist_day
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
+from apps.api.go_live.guide import read_go_live
 from apps.api.team_alerts.departed import account_alert_address
+from apps.api.tenancy.closure import read_closure
 from apps.workers.account_closure import account_recipients
 from apps.workers.auth_email import CONSOLE_BASE
 from apps.workers.email_render import Email, account_reason, billing_reason, product_email
@@ -221,13 +235,47 @@ _TOP_UP_KINDS: Final = frozenset(
         "auto_recharge_disabled",
         "mandate_confirmed",
         "mandate_ended",
+        "recharge_limit_reached",
+        "payment_received",
     }
 )
 
-#: The notices that end the hold `dispute_hold.DISPUTE_HOLD_REASON` announced. They go to
-#: the account's owners as well as its billing address (`account_recipients`): the owner
-#: is the person whose outbound calling was paused and who was promised this email.
-_OWNER_KINDS: Final = frozenset({"dispute_won", "dispute_closed", "dispute_lost"})
+_DISPUTE_KINDS: Final = frozenset({"dispute_won", "dispute_closed", "dispute_lost"})
+#: The notices about outbound calling stopping or starting. They go to the account's owners as
+#: well as its billing address (`account_recipients`): the owner is the person whose calls these
+#: are, and who `dispute_hold.DISPUTE_HOLD_REASON` promises an email.
+_OWNER_KINDS: Final = _DISPUTE_KINDS | {"dispute_opened", "spend_limit_reached"}
+
+#: What else can keep outgoing calls stopped once a dispute is over, in the dial gate's order.
+#: Business checks are left out: a dispute neither starts nor ends them.
+_ALSO_STOPS: Final = frozenset({"spend_cap", "platform_fee_overdue"})
+
+
+def _incoming_sentence(*, out_of_credit: bool) -> str:
+    return (
+        "Your calling credit has run out too, so incoming calls are not answered until you add "
+        "credit."
+        if out_of_credit
+        else "Incoming calls keep working."
+    )
+
+
+def _calls_after(*, still_paused: bool, out_of_credit: bool, also_stopped: str | None) -> str:
+    """What the account's calls do once this dispute is decided. Its own pause is lifted, and
+    nothing else is."""
+    if still_paused:
+        return (
+            "Another payment is still disputed, so outbound calls stay paused until it is "
+            "resolved. " + _incoming_sentence(out_of_credit=out_of_credit)
+        )
+    if out_of_credit:
+        return (
+            "Your calling credit has run out, so calls are stopped, outgoing and incoming. They "
+            "start again as soon as you add credit."
+        )
+    if also_stopped is not None:
+        return f"The dispute no longer pauses outbound calls, but this does: {also_stopped}"
+    return "Outbound calls are back on."
 
 
 def compose_dispute(
@@ -238,6 +286,8 @@ def compose_dispute(
     still_paused: bool,
     business: str,
     slug: str,
+    out_of_credit: bool = False,
+    also_stopped: str | None = None,
 ) -> Email:
     """A dispute's outcome, in the client's words: what happened to the payment, what it
     did to their credit, and whether outbound calling is back."""
@@ -264,10 +314,9 @@ def compose_dispute(
         lines=[
             outcome,
             f"{credit} {balance}",
-            "Another payment is still disputed, so outbound calls stay paused until it is "
-            "resolved. Incoming calls keep working."
-            if still_paused
-            else "Outbound calls are back on.",
+            _calls_after(
+                still_paused=still_paused, out_of_credit=out_of_credit, also_stopped=also_stopped
+            ),
         ],
         cta="See your credit",
         url=f"{CONSOLE_BASE}/c/{slug}/billing",
@@ -275,13 +324,101 @@ def compose_dispute(
     )
 
 
-def compose(
-    kind: str, *, amount_inr: str | None, reason: str | None, business: str, slug: str
+def compose_dispute_opened(
+    *, amount_inr: str, held_inr: str, out_of_credit: bool, business: str, slug: str
 ) -> Email:
-    """The email for one automatic top-up notice, in the client's words."""
+    """A payment is disputed with the client's bank, which pauses its outbound calls."""
+    amount, held = display_inr(amount_inr), Decimal(held_inr)
+    kept = (
+        f"{display_inr(held)} is held out of your calling credit until then. " if held > 0 else ""
+    )
+    return product_email(
+        subject="Outgoing calls paused: a payment is disputed",
+        preheader="They start again once your bank decides.",
+        heading="A payment is disputed",
+        lines=[
+            f"Your bank told us that a payment of {amount} to us is disputed. Outgoing calls are "
+            "paused until it decides.",
+            kept + _incoming_sentence(out_of_credit=out_of_credit),
+            "If nobody at your business disputed it, tell your bank, and reply to this email.",
+        ],
+        facts=[("Payment", amount)],
+        cta="See your credit",
+        url=f"{CONSOLE_BASE}/c/{slug}/billing",
+        reason=account_reason(business),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ReachedLimit:
+    """The monthly limit that has stopped outgoing calls now."""
+
+    limit: str
+    #: The client set it. False: the limit is on its plan, which we raise.
+    own: bool
+    #: The IST day the count starts again.
+    until: str
+
+
+def compose_spend_limit(
+    reached: ReachedLimit, *, out_of_credit: bool, business: str, slug: str
+) -> Email:
+    whose = "the monthly limit you set" if reached.own else "the monthly limit on your plan"
+    go_on = (
+        "To go on this month, raise the limit on your billing page."
+        if reached.own
+        else "To go on this month, reply to this email and we will help."
+    )
+    return product_email(
+        subject="Outgoing calls stopped: monthly limit reached",
+        preheader=f"The limit starts again on {reached.until}.",
+        heading="You reached your monthly limit",
+        lines=[
+            f"Your calls this month have reached {whose}, {reached.limit}, so outgoing calls have "
+            f"stopped. {_incoming_sentence(out_of_credit=out_of_credit)}",
+            f"{go_on} Otherwise they can start again on {reached.until}.",
+            "Campaigns that were running are paused. Press Resume on each one to go on with it.",
+        ],
+        facts=[("Monthly limit", reached.limit), ("Starts again", reached.until)],
+        cta="Open billing",
+        url=f"{CONSOLE_BASE}/c/{slug}/billing?tab=usage",
+        reason=account_reason(business),
+    )
+
+
+async def _reached_limit(session: AsyncSession, *, tenant_id: UUID) -> ReachedLimit | None:
+    """The limit in force that is reached now, or None once it was raised or the month turned."""
+    if not await spend_capped(session, tenant_id=tenant_id):
+        return None
+    caps = await read_caps(session, tenant_id=tenant_id)
+    counters = await read_spend_counters(session, tenant_id=tenant_id)
+    until = ist_day(ist_month_window(current_billing_month())[1])
+    minutes, spend = caps.effective_cap_min, caps.effective_cap_spend
+    if minutes is not None and counters.minutes_used >= minutes:
+        own = caps.admin_cap_min is None or minutes < caps.admin_cap_min
+        return ReachedLimit(limit=f"{minutes:,} minutes", own=own, until=until)
+    if spend is None:
+        return None
+    own = caps.admin_cap_spend is None or spend < caps.admin_cap_spend
+    return ReachedLimit(limit=exact_inr(spend), own=own, until=until)
+
+
+def compose(
+    kind: str,
+    *,
+    amount_inr: str | None,
+    reason: str | None,
+    business: str,
+    slug: str,
+    out_of_credit: bool = False,
+    closed: bool = False,
+    going_live: bool = False,
+) -> Email:
+    """The email for one payment or automatic top-up notice, in the client's words. `going_live`:
+    the steps of the go-live guide its first payment opened are not done yet."""
     known = display_inr(amount_inr) if amount_inr else None
     amount = known or "the recharge amount"
-    cta = "Open billing"
+    cta, path = "Open billing", "/billing"
     if kind == "recharge_started":
         subject = f"Topping up your balance: {known}" if known else "Topping up your balance"
         heading = "Top-up in progress"
@@ -290,16 +427,39 @@ def compose(
             "the payment method you approved.",
             "Your bank or UPI app will send you a notice before the money is taken, as the "
             "rules for automatic payments require. The payment usually completes within one "
-            "to two days, and your calls keep running meanwhile.",
+            "to two days"
+            + (
+                ". Your credit has run out, so your calls stay stopped until then. Add credit "
+                "now to start them sooner."
+                if out_of_credit
+                else ", and your calls keep running meanwhile."
+            ),
             "You can change or stop auto-recharge on your billing page.",
         ]
-    elif kind == "recharge_captured":
+    elif kind in ("recharge_captured", "payment_received"):
         subject = f"Payment received: {known}" if known else "Payment received"
         heading = "Payment received"
         lines = [
             f"We added {amount} to your calling credit.",
             "The receipt is on your billing page.",
         ]
+        if out_of_credit:
+            lines.append(
+                "That went to what was already owed, so your calls stay stopped until you add more "
+                "credit."
+            )
+            cta = "Add credit"
+        elif going_live:
+            lines.append(
+                "Next: verify your business, get your phone number and switch your agent on."
+            )
+            cta, path = "See what is next", "/go-live"
+        if closed and kind == "recharge_captured":
+            lines = [
+                f"An automatic top-up of {amount} that had started before your account was closed "
+                "has gone through.",
+                "Reply to this email if you want it returned.",
+            ]
     elif kind == "recharge_failed":
         subject = "Your automatic top-up didn't go through"
         heading = "Top-up failed"
@@ -314,8 +474,18 @@ def compose(
         subject = heading = "Auto-recharge is off"
         lines = [
             reason or "Auto-recharge has been turned off.",
-            "Add credit yourself, or set up a payment method again.",
+            "Add credit yourself, or turn it on again on your billing page.",
         ]
+    elif kind == "recharge_limit_reached":
+        subject = heading = "No more automatic top-ups this month"
+        lines = [
+            "Your calling credit is below the level you set, but another automatic top-up would "
+            f"go past the {known or 'monthly limit'} you allow in a month. We will not charge "
+            "you again before next month.",
+            "To keep your calls running, add credit yourself, or raise the monthly limit on your "
+            "billing page.",
+        ]
+        cta = "Add credit"
     elif kind == "mandate_confirmed":
         # Approving a payment method does not turn auto-recharge on: that is a second step.
         subject = "Automatic top-ups approved"
@@ -336,11 +506,19 @@ def compose(
         preheader=lines[0],
         heading=heading,
         lines=lines,
-        facts=[("Amount", known)] if known else [],
+        facts=[("Monthly limit" if kind == "recharge_limit_reached" else "Amount", known)]
+        if known
+        else [],
         cta=cta,
-        url=f"{CONSOLE_BASE}/c/{slug}/billing",
+        url=f"{CONSOLE_BASE}/c/{slug}{path}",
         reason=billing_reason(business),
     )
+
+
+async def _going_live(session: AsyncSession, *, tenant_id: UUID) -> bool:
+    """Is the guide the first payment opened still waiting for the owner?"""
+    guide = await read_go_live(session, tenant_id=tenant_id)
+    return guide.marker is not None and guide.marker.due and guide.current != "done"
 
 
 async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -350,7 +528,7 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         log.warning("payment_notice_unknown_kind", extra={"kind": kind})
         return "unknown_kind"
     if kind in _OWNER_KINDS:
-        return await _send_dispute_notice(
+        return await _send_to_owners(
             attempt=job_try(ctx), tenant_id=tenant_id, kind=kind, payload=payload
         )
     async with tenant_session(tenant_id) as session:
@@ -361,6 +539,9 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
             )
         ).first()
         address = await account_alert_address(session, tenant_id=tenant_id)
+        out_of_credit = await credits_exhausted(session, tenant_id=tenant_id)
+        closed = (await read_closure(session, tenant_id=tenant_id)).is_closed
+        going_live = kind == "payment_received" and await _going_live(session, tenant_id=tenant_id)
     if row is None:
         return "tenant_missing"
     slug, business = row
@@ -373,6 +554,9 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
         reason=payload.get("reason"),
         business=str(business),
         slug=str(slug),
+        out_of_credit=out_of_credit,
+        closed=closed,
+        going_live=going_live,
     )
     transport = get_transport(EmailPurpose.BILLING)
     delivered = await asyncio.to_thread(
@@ -390,35 +574,68 @@ async def send_payment_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> s
     return "sent"
 
 
-async def _send_dispute_notice(
-    *, attempt: int, tenant_id: UUID, kind: str, payload: dict[str, Any]
-) -> str:
-    """The balance and the pause are read when the email is sent, not when it was promised,
-    so a second dispute opened or closed meanwhile is told as it now stands. A retry runs
-    only when no address accepted the message: retrying a partial send would mail the
-    addresses that already have it a second time."""
-    async with tenant_session(tenant_id) as session:
-        org = (
-            await session.execute(
-                text("SELECT slug, name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
-            )
-        ).first()
-        if org is None:
-            return "tenant_missing"
-        recipients = await account_recipients(session, tenant_id=tenant_id)
-        balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
-        still_paused = await dispute_hold_active(session, tenant_id=tenant_id)
-    if not recipients:
-        alert("WORKER_DELIVERY", "payment_notice_no_billing_email", tenant_id=str(tenant_id))
-        return "no_billing_email"
-    message = compose_dispute(
+async def _owner_email(
+    session: AsyncSession, *, tenant_id: UUID, kind: str, payload: dict[str, Any]
+) -> Email | None:
+    """One owner notice as things stand now, or None when it is no longer true. The balance and
+    what stops the calls are read when the email is sent, not when it was promised: a day of
+    calling may have passed between the two."""
+    org = (
+        await session.execute(
+            text("SELECT slug, name FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+        )
+    ).one()
+    slug, business = str(org[0]), str(org[1])
+    out_of_credit = await credits_exhausted(session, tenant_id=tenant_id)
+    if kind == "spend_limit_reached":
+        reached = await _reached_limit(session, tenant_id=tenant_id)
+        if reached is None:
+            return None
+        return compose_spend_limit(
+            reached, out_of_credit=out_of_credit, business=business, slug=slug
+        )
+    still_paused = await dispute_hold_active(session, tenant_id=tenant_id)
+    if kind == "dispute_opened":
+        if not still_paused:
+            return None
+        return compose_dispute_opened(
+            amount_inr=str(payload["amount_inr"]),
+            held_inr=str(payload["held_inr"]),
+            out_of_credit=out_of_credit,
+            business=business,
+            slug=slug,
+        )
+    stopped = await account_stopped_blocker(session, tenant_id=tenant_id)
+    others = await account_dial_blockers(session, tenant_id=tenant_id, trial_call=False)
+    also = stopped or next(((r, why) for r, why in others if r in _ALSO_STOPS), None)
+    balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
+    return compose_dispute(
         kind,
         amount_inr=payload.get("amount_inr"),
         balance_inr=str(to_paise(balance)),
         still_paused=still_paused,
-        business=str(org[1]),
-        slug=str(org[0]),
+        out_of_credit=out_of_credit,
+        also_stopped=None if also is None else also[1],
+        business=business,
+        slug=slug,
     )
+
+
+async def _send_to_owners(
+    *, attempt: int, tenant_id: UUID, kind: str, payload: dict[str, Any]
+) -> str:
+    async with tenant_session(tenant_id) as session:
+        if not await session.scalar(
+            text("SELECT 1 FROM organizations WHERE id = :tid"), {"tid": tenant_id}
+        ):
+            return "tenant_missing"
+        recipients = await account_recipients(session, tenant_id=tenant_id)
+        message = await _owner_email(session, tenant_id=tenant_id, kind=kind, payload=payload)
+    if message is None:
+        return "superseded"
+    if not recipients:
+        alert("WORKER_DELIVERY", "payment_notice_no_billing_email", tenant_id=str(tenant_id))
+        return "no_billing_email"
     transport = get_transport(EmailPurpose.BILLING)
     delivered = 0
     for address in recipients:
@@ -451,8 +668,11 @@ __all__ = [
     "OPEN_REFUNDS_MINUTE",
     "RECONCILE_HOUR_IST",
     "RECONCILE_MINUTE",
+    "ReachedLimit",
     "compose",
     "compose_dispute",
+    "compose_dispute_opened",
+    "compose_spend_limit",
     "reconcile_razorpay",
     "send_payment_notice",
     "settle_waiting_refunds",

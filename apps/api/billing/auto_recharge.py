@@ -94,6 +94,7 @@ NoticeKind = Literal[
     "auto_recharge_disabled",
     "mandate_confirmed",
     "mandate_ended",
+    "recharge_limit_reached",
 ]
 
 #: A charge still pending after this long is settled from Razorpay's record of its order
@@ -735,6 +736,133 @@ async def owe_dispute_outcome_notice(
     )
 
 
+async def owe_dispute_opened_notice(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    amount_inr: Decimal,
+    held_inr: Decimal,
+    dedupe_key: str,
+) -> None:
+    """The client email that says why its outbound calls have just been paused."""
+    await enqueue_outbox_once(
+        session,
+        job=PAYMENT_NOTICE_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "kind": "dispute_opened",
+            "amount_inr": str(to_paise(amount_inr)),
+            "held_inr": str(to_paise(held_inr)),
+            "reason": None,
+        },
+        dedupe_key=dedupe_key,
+    )
+
+
+async def owe_payment_received_notice(
+    session: AsyncSession, *, tenant_id: UUID, amount_inr: Decimal
+) -> None:
+    """The client email that money it is waiting for has arrived: a bank transfer our staff
+    recorded, or an online payment found by the daily reconciliation. Call it in the
+    transaction that credited the money, only when it did."""
+    await enqueue_outbox(
+        session,
+        job=PAYMENT_NOTICE_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "kind": "payment_received",
+            "amount_inr": str(to_paise(amount_inr)),
+            "reason": None,
+        },
+    )
+
+
+async def owe_spend_limit_notice(
+    session: AsyncSession,
+    *,
+    tenant_id: UUID,
+    month: str,
+    cap_min: Decimal | None,
+    cap_spend: Decimal | None,
+) -> None:
+    """The client email that its monthly limit has stopped outgoing calls: once for each limit
+    in each month, so one raised and reached again is told again."""
+    await enqueue_outbox_once(
+        session,
+        job=PAYMENT_NOTICE_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "kind": "spend_limit_reached",
+            "amount_inr": None,
+            "reason": None,
+        },
+        dedupe_key=f"spend-limit:{tenant_id}:{month}:{cap_min}:{cap_spend}",
+    )
+
+
+async def stop_rather_than_charge_again(
+    session: AsyncSession, *, tenant_id: UUID, given_back_inr: Decimal, because: str
+) -> bool:
+    """Switch auto-recharge off when money going back to the client is what took the wallet
+    below its level. Left on, the next sweep would charge the same payment method for what was
+    just returned to it. A wallet that calls had emptied anyway keeps topping itself up. True
+    when it was switched off; the client is told, and may switch it on again."""
+    row = await _settings_row(session, tenant_id, lock=True)
+    if row is None or not row.enabled:
+        return False
+    balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
+    if not balance < Decimal(str(row.threshold_inr)) <= balance + given_back_inr:
+        return False
+    await session.execute(
+        text(
+            "UPDATE auto_recharge_settings SET enabled = false, disabled_reason = :reason, "
+            "updated_at = now() WHERE tenant_id = :tid"
+        ),
+        {"tid": tenant_id, "reason": because},
+    )
+    await write_audit(
+        session,
+        action="auto_recharge.settings",
+        actor_type="system",
+        tenant_id=tenant_id,
+        object_type="auto_recharge_settings",
+        object_id=str(tenant_id),
+        summary={"enabled": "False", "because": "money_given_back"},
+    )
+    await _notice(session, tenant_id, "auto_recharge_disabled", reason=because)
+    return True
+
+
+async def _owe_recharge_limit_notice(
+    session: AsyncSession, *, tenant_id: UUID, month: str, cap: Decimal
+) -> None:
+    """Told once a month for each limit: the client left auto-recharge to keep it topped up."""
+    limit = str(to_paise(Decimal(str(cap))))
+    await enqueue_outbox_once(
+        session,
+        job=PAYMENT_NOTICE_JOB,
+        payload={
+            "tenant_id": str(tenant_id),
+            "kind": "recharge_limit_reached",
+            "amount_inr": limit,
+            "reason": None,
+        },
+        dedupe_key=f"recharge-limit:{tenant_id}:{month}:{limit}",
+    )
+
+
+async def _on_its_way_back(session: AsyncSession, tenant_id: UUID) -> Decimal:
+    """Credit set aside for refunds that have not reached the client yet."""
+    from apps.api.billing.payments import refunds_in_flight
+
+    waiting = await refunds_in_flight(session, tenant_id=tenant_id, limit=_REFUNDS_READ)
+    return sum((r.amount_inr for r in waiting if r.set_aside), Decimal("0"))
+
+
+#: Far more refunds than one account waits for at once.
+_REFUNDS_READ: Final = 50
+
+
 # --- the charge -------------------------------------------------------------------------
 
 
@@ -949,14 +1077,22 @@ async def maybe_start_recharge(tenant_id: UUID) -> str:
         if await _approver_left(session, row.authorised_by):
             return "approver_left"
         balance = (await get_balance(session, tenant_id=tenant_id)).amount_inr
-        if balance >= Decimal(str(row.threshold_inr)):
+        threshold = Decimal(str(row.threshold_inr))
+        if balance >= threshold:
             return "above_threshold"
+        if balance + await _on_its_way_back(session, tenant_id) >= threshold:
+            # Below the level only because a payment is being given back
+            # (`stop_rather_than_charge_again`).
+            return "refund_on_its_way"
         if await dispute_hold_active(session, tenant_id=tenant_id):
             return "disputed"
         amount = Decimal(str(row.amount_inr))
         if await _month_spent(session, tenant_id, at=now) + amount > Decimal(
             str(row.monthly_cap_inr)
         ):
+            await _owe_recharge_limit_notice(
+                session, tenant_id=tenant_id, month=ist_billing_month(now), cap=row.monthly_cap_inr
+            )
             return "monthly_cap_reached"
         claimed = (
             await session.execute(
@@ -1385,12 +1521,16 @@ __all__ = [
     "expire_unanswered",
     "maybe_start_recharge",
     "note_mandate_payment",
+    "owe_dispute_opened_notice",
     "owe_dispute_outcome_notice",
+    "owe_payment_received_notice",
+    "owe_spend_limit_notice",
     "pending_mandates",
     "read_auto_recharge",
     "refresh_pending_mandate",
     "save_auto_recharge",
     "settle_charge",
+    "stop_rather_than_charge_again",
     "token_status_of_event",
     "validate_amounts",
 ]
