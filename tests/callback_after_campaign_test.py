@@ -225,7 +225,7 @@ async def test_the_engine_agent_held_for_a_call_back_is_kept_for_its_call_then_g
 # --- 3. never reopened, never against the owner's word ------------------------------------
 
 
-async def test_an_archived_campaigns_call_back_is_never_held_and_ends_at_its_time() -> None:
+async def test_an_archived_campaigns_call_back_is_never_held_and_is_called_off() -> None:
     engine = _engine()
     tenant_id, agent_id = await _employee()
     campaign_id = await _campaign(tenant_id, agent_id, status="completed")
@@ -238,9 +238,9 @@ async def test_an_archived_campaigns_call_back_is_never_held_and_ends_at_its_tim
     assert outcome["dialled"] == 0
     assert len(engine._agents) == made and await _held_ref(tenant_id, campaign_id) is None
     row = await _row(tenant_id, callback_id)
-    # Settled at its time, not left waiting to run out of time two hours later.
-    assert row["status"] == "refused" and row["last_refusal_rule"] == NO_ASSIGNMENT_RULE
-    assert "inbound line live" in str(row["last_refusal_reason"])
+    # D-1218: archiving a campaign calls off what it promised, by whatever path it was archived.
+    assert row["status"] == "cancelled"
+    assert row["last_refusal_rule"] == callbacks.CAMPAIGN_ARCHIVED_RULE
 
 
 async def test_a_called_off_call_back_and_a_stopped_campaigns_never_dial() -> None:
@@ -280,7 +280,9 @@ async def test_a_follow_ups_call_back_that_can_never_go_ends_its_follow_up(
     run_id = uuid7()
     await _exec(
         tenant_id,
-        "UPDATE scheduled_callbacks SET source_execution_id = :k WHERE id = :c",
+        # As `follow_ups/runner` books its own: on no call, so on no campaign either.
+        "UPDATE scheduled_callbacks SET source_execution_id = :k, source_call_id = NULL "
+        "WHERE id = :c",
         k=runner.callback_key(run_id, "s1", 0),
         c=callback_id,
     )
