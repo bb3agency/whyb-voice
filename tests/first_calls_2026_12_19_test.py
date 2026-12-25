@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 import httpx
 import pytest
@@ -30,7 +31,7 @@ from apps.workers import (
     step_truth,
 )
 from apps.workers.after_call_callbacks import as_the_caller_said, caller_will_call
-from apps.workers.extraction import KEY_REFUSED, extract_call
+from apps.workers.extraction import KEY_REFUSED, SERVICE_AWAY, SarvamExtractor, extract_call
 from sqlalchemy import text
 from tests.call_page_truth_2026_11_28_test import _stage
 from tests.extraction_reread_test import (
@@ -276,7 +277,7 @@ async def test_a_call_refused_for_our_key_is_read_once_the_key_works(
             (due,) = await extraction_reread.due_rereads(session, now=datetime.now(UTC))
         ids.add(extraction_reread.reread_job_id(tenant_id, call_id, due.attempts + 1, due.tried_at))
         payload = _payload(tenant_id, call_id)
-        assert await extraction_reread.reread_call_extraction({}, payload) == "key_refused"
+        assert await extraction_reread.reread_call_extraction({}, payload) == "provider_away"
         assert (await _row(tenant_id, call_id))["attempts"] == 0
     assert len(ids) == 5, "each try is queued though none was spent"
 
@@ -296,6 +297,70 @@ async def test_a_call_refused_for_our_key_is_read_once_the_key_works(
             )
         ).one()
     assert summary and state in ("pending", "ready", "not_needed")
+
+
+async def test_an_outage_spends_no_try_and_a_call_of_its_own_fault_still_does(
+    _no_marks: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Three tries, half an hour apart, were spent inside a two-hour outage and the call kept no
+    result for good."""
+    request = httpx.Request("POST", "https://provider.example/v1")
+
+    class Down(SarvamExtractor):
+        async def run(self, *_a: Any, **_k: Any) -> dict[str, Any]:
+            raise httpx.HTTPStatusError(
+                "down", request=request, response=httpx.Response(503, request=request)
+            )
+
+    monkeypatch.setattr(provider_health, "alert", lambda *_a, **_k: None)
+    spec = ExtractionSchemaSpec(version=1, fields=[])
+    runner = Down("key")
+    why = [
+        (await extract_call(spec, "caller: hello", extractor=runner)).errors["_model"]
+        for _ in range(4)
+    ]
+    assert why == ["HTTPStatusError", "HTTPStatusError", SERVICE_AWAY, SERVICE_AWAY]
+
+    tenant_id, call_id = await _failed_call("outage", monkeypatch)
+
+    async def away(*_a: Any, **_k: Any) -> ExtractionOutput:
+        return ExtractionOutput(valid=False, errors={"_model": SERVICE_AWAY})
+
+    monkeypatch.setattr(pipeline, "extract_call", away)
+    await _age(tenant_id, call_id, minutes=60)
+    payload = _payload(tenant_id, call_id)
+    assert await extraction_reread.reread_call_extraction({}, payload) == "provider_away"
+    assert (await _row(tenant_id, call_id))["attempts"] == 0
+    assert await _stalled(tenant_id) == 0, "the provider has its own alarm"
+
+    await _age(tenant_id, call_id, minutes=2 * 24 * 60)
+    async with tenant_session(tenant_id) as session:
+        later = datetime.now(UTC) + timedelta(minutes=31)
+        assert len(await extraction_reread.due_rereads(session, now=later)) == 1
+        closed = datetime.now(UTC) + timedelta(days=1, minutes=5)
+        assert await extraction_reread.exhausted_rereads(session, now=closed) == [call_id]
+
+
+async def test_a_provider_that_is_down_is_asked_a_few_at_a_time(
+    _no_marks: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[int] = []
+
+    async def queue(found: Any, *, most: int) -> tuple[int, int, int]:
+        asked.append(most)
+        return 0, 0, 0
+
+    async def nobody() -> list[UUID]:
+        return []
+
+    monkeypatch.setattr(extraction_reread, "_queue", queue)
+    monkeypatch.setattr(extraction_reread, "callable_tenants", nobody)
+    monkeypatch.setattr(provider_health, "alert", lambda *_a, **_k: None)
+    await extraction_reread.sweep_failed_extractions({})
+    for _ in range(provider_health.FAILURE_THRESHOLD):
+        await provider_health.note_failure("extraction", "sarvam", httpx.ReadTimeout("no"))
+    await extraction_reread.sweep_failed_extractions({})
+    assert asked == [extraction_reread.REREAD_PER_SWEEP, extraction_reread.REREAD_WHILE_AWAY]
 
 
 async def test_a_call_too_old_for_the_news_in_it_is_left(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -331,7 +396,7 @@ async def test_the_english_is_tried_again_each_hour_while_the_key_is_refused(
                 text("UPDATE calls SET translation_state = 'failed' WHERE id = :c"),
                 {"c": call_id},
             )
-        return call_translation.KEY_REFUSED_STATE
+        return call_translation.NO_TRY_STATE
 
     monkeypatch.setattr(call_translation, "translate_call", refused)
     job = {**_payload(tenant_id, call_id), "payer": "platform"}

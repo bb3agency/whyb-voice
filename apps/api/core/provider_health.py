@@ -288,6 +288,20 @@ async def note_success(leg: AiLeg, provider: str) -> None:
         resolve_alert("CORE_LOGIC", ALARM_CODE, episode=f"key:{provider}")
 
 
+async def is_failing(leg: AiLeg, provider: str) -> bool:
+    """Is this leg's alarm open: is the provider failing whoever asks, rather than one request?
+    False when Redis cannot say."""
+    try:
+        opened = _keys(leg, provider)[2]
+        return bool(await _eval("return redis.call('EXISTS', KEYS[1])", [opened], []))
+    except Exception as failure:
+        log.warning(
+            "provider_health_unavailable",
+            extra={"leg": leg, "provider": provider, "error": type(failure).__name__},
+        )
+        return False
+
+
 @asynccontextmanager
 async def watch(leg: AiLeg, provider: str, *, model: str | None = None) -> AsyncIterator[None]:
     """Wrap ONE main-leg provider call: an `httpx.HTTPError` or `TimeoutError` out of the
@@ -312,6 +326,7 @@ __all__ = [
     "KEY_OF_PROVIDER",
     "AiLeg",
     "failure_fields",
+    "is_failing",
     "key_refused",
     "note_failure",
     "note_key_refused",

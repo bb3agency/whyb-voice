@@ -134,6 +134,8 @@ class LanguagePass:
     failed: bool = False
     #: The provider refused our key, so trying again before it is replaced changes nothing.
     key_refused: bool = False
+    #: The provider is failing whoever asks: a later try may well work.
+    service_away: bool = False
     #: Lines and summaries left without English because their English changed or dropped a
     #: number or a placeholder, even after the one repair round (`unfaithful`).
     unfaithful: int = 0
@@ -439,6 +441,11 @@ async def run_language_pass(
                     if provider_health.key_refused(exc):
                         result.key_refused = True
                         await provider_health.note_key_refused("sarvam", exc)
+                    elif not chat.refused_this_input(exc):
+                        # The same key and service as the reading of the call, which is watched.
+                        result.service_away = await provider_health.is_failing(
+                            "extraction", "sarvam"
+                        )
                     return result
                 # Every answered chunk counts; one with no usage block marks the total incomplete
                 # rather than vanishing from it (`chat.sum_usage`).

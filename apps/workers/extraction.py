@@ -231,6 +231,22 @@ def model_answered(output: ExtractionOutput) -> bool:
 #: The `_model` value of a reading whose provider refused our key. No call is at fault and no try
 #: is spent on one: it is read once the key works (`workers/extraction_reread`).
 KEY_REFUSED: Final = "KeyRefused"
+#: The same for a provider that is failing whoever asks: down, too busy, or out of our credit.
+SERVICE_AWAY: Final = "ServiceAway"
+
+
+async def _why_unread(exc: Exception, provider: str | None) -> str:
+    """The `_model` value of a reading that failed with `exc`."""
+    if provider_health.key_refused(exc):
+        return KEY_REFUSED
+    if (
+        provider is not None
+        and isinstance(exc, httpx.HTTPError)
+        and not chat.refused_this_input(exc)
+        and await provider_health.is_failing("extraction", provider)
+    ):
+        return SERVICE_AWAY
+    return type(exc).__name__
 
 
 class ExtractionTruncatedError(ValueError):
@@ -2756,7 +2772,7 @@ async def extract_call(
                 **provider_health.failure_fields(exc),
             },
         )
-        why = KEY_REFUSED if provider_health.key_refused(exc) else type(exc).__name__
+        why = await _why_unread(exc, provider)
         return ExtractionOutput(valid=False, errors={MODEL_FAILURE: why})
 
     outcome = validate_extraction(spec, raw)
@@ -2860,6 +2876,7 @@ __all__ = [
     "QUOTA_EXHAUSTED_REASON",
     "RESPONSE_SCHEMA_NAME",
     "SARVAM_PROVIDER",
+    "SERVICE_AWAY",
     "TENANT_PROVIDER_UNSUPPORTED_REASON",
     "AssistCapability",
     "AssistDeadlineError",

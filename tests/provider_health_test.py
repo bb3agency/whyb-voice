@@ -286,7 +286,7 @@ async def test_the_extraction_failure_log_carries_the_status_and_no_body(
     caplog.set_level(logging.WARNING)
     for _ in range(3):
         output = await extraction.extract_call(spec, "hello", extractor=FailingSarvam("key"))
-        assert output.errors[extraction.MODEL_FAILURE] == "HTTPStatusError"
+        assert not extraction.model_answered(output)
     _drain()
 
     failed = [r for r in caplog.records if r.getMessage() == "extraction_failed"]
