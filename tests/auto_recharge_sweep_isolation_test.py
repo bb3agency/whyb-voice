@@ -10,6 +10,7 @@ from uuid import UUID
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.workers import razorpay_jobs
+from arq import Retry
 
 
 async def test_a_crash_for_one_tenant_is_counted_and_the_rest_still_run(
@@ -67,3 +68,28 @@ async def test_a_crash_for_one_tenant_is_counted_and_the_rest_still_run(
     assert result["failed"] >= 1
     # Swallowed per tenant, so the job wrapper never sees it: the sweep must raise it.
     assert alarms == ["auto_recharge_sweep_crashed"]
+
+
+async def test_a_daily_check_the_provider_did_not_answer_is_made_again_the_same_morning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A payment whose delivery was lost waited another day for its credit."""
+
+    async def unreachable() -> Any:
+        raise ProblemError(
+            kind="dependency", code="payment_provider_unreachable", title="x", detail="x"
+        )
+
+    alarms: list[str] = []
+    monkeypatch.setattr(razorpay_jobs, "reconcile", unreachable)
+    monkeypatch.setattr(
+        razorpay_jobs, "payment_capability", lambda: SimpleNamespace(creates_orders=True)
+    )
+    monkeypatch.setattr(razorpay_jobs, "alert", lambda _s, code, **_k: alarms.append(code))
+    for attempt in (1, 2):
+        with pytest.raises(Retry):
+            await razorpay_jobs.reconcile_razorpay({"job_try": attempt})
+    assert alarms == []
+    with pytest.raises(ProblemError):
+        await razorpay_jobs.reconcile_razorpay({"job_try": 3})
+    assert alarms == ["razorpay_reconciliation_failed"]
