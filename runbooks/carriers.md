@@ -296,8 +296,9 @@ the Plivo keys are saved, whichever engine is selected.
   then starts with queue_cancelled and says which. A queued dial that matches no call of ours is reported and left.
 - **Yesterday's records, each morning** (`reconcile_plivo_calls`, 07:41 to 10:41 IST, each run continuing
   where the last stopped). Every Plivo call record that ended yesterday (IST) is matched to a call of ours.
-  Plivo keeps records for 90 days, so a day missed is found only by running the job again within that time:
-  `plivo_reconcile_incomplete` says when one was. A call on no number of ours (`plivo_call_from_nowhere`,
+  A day the morning's runs did not finish is read once more the next morning, after that day's own; Plivo
+  keeps records for 90 days, and past that second morning only its own call log has the day:
+  `plivo_reconcile_incomplete` says when one was missed. A call on no number of ours (`plivo_call_from_nowhere`,
   pages) was not placed by our system: **change the Auth Token at once** (step 7 above) and read Plivo's call
   log for who placed it. Calls on our numbers with no record of ours (`plivo_call_unrecorded`) usually came
   in while voice-runtime was unreachable. Answered calls of ours with no Plivo record
