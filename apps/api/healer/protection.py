@@ -275,7 +275,10 @@ async def restore_agent(
     requeued = 0
     missed = 0
     if since is not None:
-        requeued = len(
+        # Not on a campaign that has finished: nothing calls its people again unless somebody
+        # starts it, so they stay "not reached", which is whom Call again copies. A stopped one's
+        # get the try back for its next Start, but are not told as people to be tried again.
+        given_back = (
             (
                 await session.execute(
                     text(
@@ -283,14 +286,19 @@ async def restore_agent(
                         "GREATEST(cc.attempts - 1, 0), next_attempt_at = now(), updated_at = "
                         "now() FROM calls c, campaigns k WHERE cc.last_call_id = c.id AND "
                         "cc.campaign_id = k.id AND k.agent_id = :aid AND c.created_at >= "
-                        ":since AND cc.status IN ('pending', 'no_answer', 'failed') AND "
+                        ":since AND k.status <> 'completed' "
+                        "AND cc.status IN ('pending', 'no_answer', 'failed') AND "
                         "(c.status = 'failed' OR (c.status = 'completed' AND "
-                        "coalesce(c.duration_s, 0) < :short)) RETURNING cc.id"
+                        "coalesce(c.duration_s, 0) < :short)) RETURNING cc.included AND "
+                        "k.archived_at IS NULL AND k.status IN ('running', 'paused', 'scheduled')"
                     ),
                     {"aid": agent_id, "since": since, "short": SHORT_CALL_S},
                 )
-            ).all()
+            )
+            .scalars()
+            .all()
         )
+        requeued = sum(1 for tried_again in given_back if tried_again)
         missed = int(
             (
                 await session.execute(

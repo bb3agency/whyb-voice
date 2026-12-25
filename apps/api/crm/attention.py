@@ -44,6 +44,7 @@ from apps.api.billing.plans import IST
 from apps.api.billing.service import low_balance_line
 from apps.api.campaigns import cut_short
 from apps.api.campaigns.cut_short import WAITING_CALLS_SQL
+from apps.api.campaigns.scheduling import START_REFUSED_RULE, refused_starts
 from apps.api.campaigns.service import campaigns_stopped_by_their_number
 from apps.api.compliance.autodialer import (
     A2P_DECLARATION_MISSING_REASON,
@@ -604,12 +605,15 @@ async def failed_deliveries(
 async def stalled_campaigns(
     session: AsyncSession, *, limit: int = DEFAULT_LIMIT
 ) -> AttentionSource:
-    """Campaigns that are paused, running with nothing left they can dial, or stopped by the
-    number they would ring from.
+    """Campaigns that are paused, running with nothing left they can dial, refused their
+    planned start, or stopped by the number they would ring from.
 
     A campaign whose remaining contacts are all `dnc_blocked` or `failed` will never
     finish on its own and will never dial again — from the dashboard it looks busy, and
-    that silence is exactly what this queue exists to break.
+    that silence is exactly what this queue exists to break. One whose last people are on
+    the line now is making calls, and an archived one was put away on purpose: neither is
+    here. "Still to call" is the campaign page's own count, so nobody switched off or left
+    out is in it.
 
     **"Stalled" is a HAVING clause, not a Python `continue`.** It used to be the latter,
     and a predicate applied after LIMIT is wrong twice over: a healthy running campaign
@@ -622,11 +626,11 @@ async def stalled_campaigns(
         await session.execute(
             text(
                 "SELECT c.id, c.name, c.status, c.updated_at, "
-                "  count(cc.id) FILTER (WHERE cc.status = 'pending') AS pending, "
+                "  count(cc.id) FILTER (WHERE cc.status = 'pending' AND cc.included) AS pending, "
                 "  count(cc.id) FILTER (WHERE cc.status = 'dnc_blocked') AS blocked, "
                 "  count(*) OVER () AS matching "
                 "FROM campaigns c LEFT JOIN campaign_contacts cc ON cc.campaign_id = c.id "
-                "WHERE c.status IN ('paused', 'running') "
+                "WHERE c.status IN ('paused', 'running') AND c.archived_at IS NULL "
                 "GROUP BY c.id "
                 # Paused, or running with nothing dialable left. `count(...)` is never
                 # NULL, so a campaign with no contacts at all satisfies `= 0` and is
@@ -634,7 +638,8 @@ async def stalled_campaigns(
                 # reading. HAVING runs BEFORE the window, so `matching` counts the
                 # campaigns that survive it, not the ones that were considered.
                 "HAVING c.status = 'paused' "
-                "   OR count(cc.id) FILTER (WHERE cc.status = 'pending') = 0 "
+                "   OR count(cc.id) FILTER (WHERE cc.status = 'dialing' "
+                "        OR (cc.status = 'pending' AND cc.included)) = 0 "
                 "ORDER BY c.updated_at DESC LIMIT :limit"
             ),
             {"limit": limit},
@@ -662,6 +667,19 @@ async def stalled_campaigns(
                 href="/campaigns",
             )
         )
+    refused, refused_total = await refused_starts(session, limit=limit)
+    items += [
+        AttentionItem(
+            kind="campaign_stalled",
+            id=str(start.campaign_id),
+            title=f"Campaign “{start.name}” did not start",
+            detail=start.detail,
+            rule=START_REFUSED_RULE,
+            occurred_at=start.refused_at,
+            href=f"/campaigns/{start.campaign_id}",
+        )
+        for start in refused
+    ]
     stopped = await campaigns_stopped_by_their_number(
         session, tenant_id=await session_tenant(session)
     )
@@ -692,7 +710,7 @@ async def stalled_campaigns(
     return AttentionSource(
         kind="campaign_stalled",
         items=sorted(items, key=lambda item: item.occurred_at, reverse=True)[:limit],
-        total=_matching(rows) + len(stopped),
+        total=_matching(rows) + refused_total + len(stopped),
     )
 
 
