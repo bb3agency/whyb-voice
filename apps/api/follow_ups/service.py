@@ -993,7 +993,10 @@ def encode_cursor(view: RunView) -> str:
 def _decode_cursor(cursor: str) -> tuple[datetime, UUID]:
     try:
         at, _, rid = cursor.partition("|")
-        return datetime.fromisoformat(at), UUID(rid)
+        moment = datetime.fromisoformat(at)
+        if moment.tzinfo is None:
+            raise ValueError("a cursor carries an aware instant")
+        return moment, UUID(rid)
     except ValueError as exc:
         raise ProblemError(
             kind="validation",

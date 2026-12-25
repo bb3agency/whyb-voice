@@ -36,7 +36,7 @@ from apps.api.core.redis import get_redis
 
 log = get_logger(__name__)
 
-#: Longer than the longest call (20 minutes on this engine) with room for a late re-run.
+#: Longer than the longest call an agent may be set to (60 minutes), with room for a late re-run.
 TTL_S: Final = 3 * 3600
 #: How long a repeat waits for the first run's answer: inside the platform's ten seconds.
 WAIT_S: Final = 6.0

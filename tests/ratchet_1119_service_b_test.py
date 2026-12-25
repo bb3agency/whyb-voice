@@ -23,6 +23,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
 from tests.agent_lifecycle_test import _fresh_engine
+from tests.call_notices_holders_test import _line
 from tests.campaign_engine_agents_test import SCRIPT, _campaign, _live_agent, _publish
 
 pytestmark = pytest.mark.rls
@@ -164,6 +165,31 @@ async def test_a_campaign_publish_failing_after_the_create_reclaims_the_new_agen
     with pytest.raises(ProblemError) as failed:
         await _publish(tenant_id, campaign_id)
     assert failed.value.code == "engine_unreachable"
+    assert set(engine._agents) == before
+
+
+@pytest.mark.parametrize("already", [False, True])
+async def test_a_line_publish_whose_record_fails_keeps_no_agent_nobody_names(
+    monkeypatch: pytest.MonkeyPatch, already: bool
+) -> None:
+    engine = _fresh_engine()
+    tenant_id, agent_id = await _live_agent()
+    line_id = await _line(tenant_id, agent_id)
+
+    async def go() -> None:
+        async with tenant_session(tenant_id) as session:
+            await agents_service.publish_line(session, tenant_id=tenant_id, line_id=line_id)
+
+    if already:
+        await go()
+    before = set(engine._agents)
+
+    async def database_down(*_a: Any, **_k: Any) -> None:
+        raise RuntimeError("the database went away")
+
+    monkeypatch.setattr(agents_service, "_record_published", database_down)
+    with pytest.raises(RuntimeError):
+        await go()
     assert set(engine._agents) == before
 
 

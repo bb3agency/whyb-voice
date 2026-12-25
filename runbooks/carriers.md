@@ -486,4 +486,6 @@ the old one. The next request uses it. Calls in progress are not touched: the lo
 `ENGINE_INTAKE_KEK` makes the secret in every address a carrier or Bolna calls. After a rotation, keep the
 old value in `ENGINE_INTAKE_KEK_RETIRED` until every number has been attached again, every Bolna agent
 published again and the Exotel flow's address corrected. Events carrying the old secret are refused as soon
-as it is removed.
+as it is removed. Before that, make sure no number is on the healer's hold (Ops shows
+no forwarded agents): a held number rings the client's fallback phone through an address signed with the key
+of the day the hold began, and its callers are refused once that key is gone.
