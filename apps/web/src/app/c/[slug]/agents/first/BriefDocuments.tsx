@@ -176,7 +176,7 @@ export function AddFileButton({ files, className }: { files: BriefDocumentsState
       aria-controls={BRIEF_FILE_DROP_ID}
       onClick={files.toggle}
     >
-      <Paperclip aria-hidden className="hidden size-4 shrink-0 @min-[21rem]:block" />
+      <Paperclip aria-hidden className="hidden size-4 shrink-0 text-brand-strong @min-[24rem]:block" />
       Add a file
     </button>
   );
@@ -187,7 +187,7 @@ export function AddFileButton({ files, className }: { files: BriefDocumentsState
 export function BriefFileDrop({ files }: { files: BriefDocumentsState }) {
   if (files.full || !files.open || files.sending !== null) return null;
   return (
-    <div ref={files.zone} id={BRIEF_FILE_DROP_ID} className="stage-in scroll-mb-44 space-y-1 lg:scroll-mb-4">
+    <div ref={files.zone} id={BRIEF_FILE_DROP_ID} className="stage-in scroll-mb-44 space-y-1 lg:scroll-mb-28">
       <FileDrop
         compact
         label="Your file or photo"
@@ -210,7 +210,7 @@ export function BriefDocumentList({ files }: { files: BriefDocumentsState }) {
   if (run.documents.length === 0 && !sending && !removed && !refused && !add.error && !remove.error) return null;
   return (
     // The scroll margin is the height of the bar a phone pins over the foot of the step.
-    <div ref={files.list} className="scroll-mb-44 space-y-2 px-2.5 pt-1.5 pb-2.5 lg:scroll-mb-4">
+    <div ref={files.list} className="scroll-mb-44 space-y-2 px-2.5 pt-1.5 pb-2.5 lg:scroll-mb-28">
       {run.documents.length > 0 || sending ? (
         <ul className="flex flex-wrap items-start gap-1.5">
           {run.documents.map((document) => (

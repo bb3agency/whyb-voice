@@ -77,7 +77,7 @@ export function BriefComposer({
   return (
     <div className="space-y-3">
       <div
-        className={`@container rounded-card border bg-surface transition-[border-color,background-color] duration-(--duration-fast) ease-out has-[textarea:focus]:border-brand has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-brand/20 ${
+        className={`@container rounded-2xl border bg-surface transition-[border-color,background-color] duration-(--duration-fast) ease-out has-[textarea:focus]:border-brand has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-brand/20 ${
           files.dragging ? "border-brand bg-brand-soft" : "border-(--button-line)"
         }`}
       >
@@ -93,15 +93,15 @@ export function BriefComposer({
           rows={4}
           // It grows with its words where the browser can (`field-sizing`) and scrolls past its
           // tallest; elsewhere the owner drags it.
-          className="block max-h-[min(17rem,40dvh)] min-h-26 w-full resize-y rounded-t-card bg-transparent px-3.5 pt-3 pb-2 text-[1rem] leading-relaxed text-ink field-sizing-content placeholder:text-ink-faint focus:outline-none supports-[field-sizing:content]:resize-none"
+          className="block max-h-[min(17rem,40dvh)] min-h-26 w-full resize-y rounded-t-2xl bg-transparent px-5 pt-4 pb-2 text-base leading-6 text-ink field-sizing-content placeholder:text-ink-faint focus:outline-none supports-[field-sizing:content]:resize-none"
         />
 
         <BriefDocumentList files={files} />
 
-        <div className="relative flex min-h-12 flex-wrap items-center gap-0.5 border-t border-line px-1.5 py-1.5">
+        <div className="relative flex flex-wrap items-center gap-1.5 px-2 pt-1 pb-2">
           {/* Laid over the tools, not in place of them: hiding the microphone button ends a recording. */}
           {files.dragging ? (
-            <p className="absolute inset-0 z-raised flex items-center rounded-b-card bg-brand-soft px-3.5 text-sm font-emphasis text-brand-strong">
+            <p className="absolute inset-0 z-raised flex items-center rounded-b-2xl bg-brand-soft px-5 text-base font-emphasis text-brand-strong">
               Drop your file here
             </p>
           ) : null}
@@ -163,21 +163,21 @@ export function BriefComposer({
   );
 }
 
-const NOTE = "px-3.5 pb-2.5 text-meta text-ink-muted";
+const NOTE = "px-5 pb-3.5 text-meta text-ink-muted";
 
-/** A tool on the composer's edge: its words, with no box of its own. */
+/** A tool on the composer's edge. */
 const TOOL =
-  "press button-words inline-flex min-h-9 items-center gap-1.5 rounded-md px-1.5 text-sm font-(--button-weight) text-ink transition-colors duration-(--duration-fast) hover:bg-ink/[0.05] aria-expanded:bg-ink/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 @min-[16rem]:px-2 @sm:px-2.5";
+  "press inline-flex min-h-11 items-center gap-2 rounded-full bg-app px-3 text-sm font-emphasis whitespace-nowrap text-ink transition-colors duration-(--duration-fast) hover:bg-surface-muted aria-expanded:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand @min-[18rem]:px-4";
 /** On a phone the three tools share one line as words alone. */
-const TOOL_ICON = "hidden size-4 shrink-0 @min-[21rem]:block";
+const TOOL_ICON = "hidden size-4 shrink-0 text-brand-strong @min-[24rem]:block";
 
 /**
- * The shared microphone button, laid among the tools as if it stood there itself (`contents`). It
- * is the tinted one, because speaking is the easiest of the three; while it records it is the red
- * of a recording. What it says while it works goes after the tools, so they never move.
+ * The shared microphone button, laid among the tools as if it stood there itself (`contents`) and
+ * drawn as one of them; while it records it is the red of a recording. What it says while it works
+ * goes after the tools, so they never move.
  */
 const VOICE =
-  "group/voice contents [&>button]:min-h-9 [&>button]:gap-1.5 [&>button]:border-transparent [&>button]:px-1.5 [&>button]:shadow-none touch:[&>button]:min-h-11 @min-[16rem]:[&>button]:px-2 @sm:[&>button]:px-2.5 [&>button:not(:disabled)]:bg-brand-soft [&>button:not(:disabled)]:text-brand-strong [&>button:has(>.text-danger)]:bg-danger-soft! [&>button:has(>.text-danger)]:text-ink! [&>:not(button)]:order-1 [&>:not(button)]:pl-2 @max-[21rem]:[&>button>.lucide-mic]:hidden";
+  "group/voice contents [&>button]:min-h-11 [&>button]:gap-2 [&>button]:rounded-full [&>button]:border-transparent [&>button]:px-3 [&>button]:text-sm [&>button]:font-emphasis [&>button]:shadow-none @min-[18rem]:[&>button]:px-4 [&>button:not(:disabled)]:bg-app [&>button:not(:disabled)]:text-ink [&>button>.lucide-mic]:text-brand-strong [&>button:has(>.text-danger)]:bg-danger-soft! [&>:not(button)]:order-1 [&>:not(button)]:pl-2 @max-[24rem]:[&>button>.lucide-mic]:hidden";
 
 /** The account's own example sentences, one plain line each; one tapped is added to the box, once. */
 function ExampleList({

@@ -1,9 +1,11 @@
 "use client";
 
+import { PART } from "@/components/onboarding/stage";
 import { Skeleton } from "@/components/ui";
 import type { CallDetail } from "@/lib/api/client";
 import { UNLISTED_NOTE, capturedValue, expectedButUnsaid, unlistedWords } from "@/lib/leadLabels";
 import { lookup } from "@/lib/lookup";
+
 
 /** Where a detail came from when the caller did not say it (only a name is ever filled). */
 const SOURCE_WORDS: Record<string, string> = {
@@ -19,14 +21,15 @@ const SOURCE_WORDS: Record<string, string> = {
  */
 export function CaughtCard({ detail }: { detail: CallDetail | undefined }) {
   return (
-    <section aria-labelledby="first-call-caught" className="live-enter rounded-card border border-line bg-surface p-4 sm:p-5">
+    <section aria-labelledby="first-call-caught" className="live-enter">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h3 id="first-call-caught" className="flex items-center gap-2 text-heading text-ink">
-          <span aria-hidden className="size-2 rounded-full bg-brand" />
+        <h3 id="first-call-caught" className={PART}>
           What it caught
         </h3>
         {detail?.business_outcome_label ? (
-          <span className="chip bg-success-soft text-success">{detail.business_outcome_label}</span>
+          <span className="rounded-full bg-success-soft px-3 py-1 text-sm leading-5 font-emphasis text-success">
+            {detail.business_outcome_label}
+          </span>
         ) : null}
       </div>
       {detail ? <Caught detail={detail} /> : <Skeleton rows={4} label="Reading what it caught" />}
@@ -56,17 +59,17 @@ function Caught({ detail }: { detail: CallDetail }) {
   const unmentioned = fields.filter((field) => expectedButUnsaid(field, said(field)) && !unclearKeys.has(field.key));
   return (
     <>
-      <dl className="mt-3 divide-y divide-line border-t border-line">
+      <dl className="mt-2 divide-y divide-line">
         {given.map((field) => {
           const review = detail.extraction_needs_review?.[field.key];
           const from = lookup(SOURCE_WORDS, field.source);
           return (
             <div key={field.key} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
-              <dt className="min-w-0 text-meta text-ink-muted [overflow-wrap:anywhere]">
+              <dt className="min-w-0 text-base leading-6 text-ink-muted [overflow-wrap:anywhere]">
                 {field.label}
                 {field.current ? null : <span className="block text-ink-faint">No longer asked</span>}
               </dt>
-              <dd className="ml-auto min-w-0 max-w-full text-right text-body font-semibold text-ink [overflow-wrap:anywhere]">
+              <dd className="ml-auto min-w-0 max-w-full text-right text-base leading-6 font-emphasis text-ink [overflow-wrap:anywhere]">
                 {said(field)}
                 {unlistedWords(field) ? (
                   <span className="block text-meta font-normal text-ink-faint">{UNLISTED_NOTE}</span>

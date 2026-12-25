@@ -1,70 +1,56 @@
 "use client";
 
-import { Check } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
-import { BusinessAddress, BusinessMark, PLATE, PLATE_STRIP } from "@/components/authn/nameplate";
-import { AUTH_BUTTON } from "@/components/authn/fields";
-import { SetupPanel } from "@/components/authn/setupFrame";
-import { PRIMARY_BUTTON } from "@/components/ui";
+import { SETUP_COLUMN, useSetupPlate } from "@/components/authn/setupFrame";
+import { PART, QUESTION, SAID, STAGE_PRIMARY, StageBar } from "@/components/onboarding/stage";
+import { PRIMARY_BUTTON_LG } from "@/components/ui";
 import type { SignupOut } from "@/lib/api/signup";
 
-/**
- * The business is made: the nameplate that was being written, finished and in colour, and the way
- * to the agent. The plate's name is the page's heading, so the name is said once.
- */
+/** What the guide asks for, step by step (`STEPS` in `lib/firstAgent`). */
+const NEXT = [
+  { title: "Tell it about your business", line: "Your words and a few answers." },
+  { title: "Give it a name and a voice", line: "Play a few and pick one." },
+  { title: "Hear it", line: "It rings your phone, and you answer." },
+] as const;
+
+/** The business is made: it stands finished on the card, and the way leads to its agent. */
 export function BusinessReady({ created }: { created: SignupOut }) {
   const heading = useRef<HTMLHeadingElement>(null);
   // The button that was pressed is gone with the form; focus here also reads the outcome out.
   useEffect(() => heading.current?.focus(), []);
+  useSetupPlate({ name: created.name, address: created.slug, leads: [], madeBy: created.role });
   return (
-    <SetupPanel>
-      <div className={`stage-in border-(--success-line) bg-brand-soft ${PLATE}`}>
-        <div className="flex items-center gap-4 px-4 py-6 sm:gap-5 sm:px-5 sm:py-8">
-          <span className="relative shrink-0">
-            <BusinessMark
-              name={created.name}
-              className="size-14! bg-surface! text-[20px]! sm:size-16! sm:text-[24px]!"
-            />
-            <span className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full bg-action text-on-action ring-2 ring-brand-soft">
-              <Check aria-hidden className="piece-done size-3.5" strokeWidth={3} />
-            </span>
-          </span>
-          <h1 ref={heading} tabIndex={-1} className="min-w-0 focus:outline-none">
-            <span className="block text-balance text-title text-ink [overflow-wrap:anywhere] sm:text-page">
-              {created.name}
-            </span>{" "}
-            <span className="block text-body font-emphasis text-brand-strong">is set up</span>
+    <div className="flex min-w-0 grow flex-col">
+      <div className={SETUP_COLUMN}>
+        <div>
+          <h1 ref={heading} tabIndex={-1} className={QUESTION}>
+            {created.name} is set up
           </h1>
+          <p className={`mt-2 ${SAID}`}>Nothing is charged during your free trial.</p>
         </div>
-        <div className={`border-(--success-line) ${PLATE_STRIP}`}>
-          <BusinessAddress slug={created.slug} />
-        </div>
+        <ol aria-label="What happens next">
+          {NEXT.map(({ title, line }, index) => (
+            <li key={title} className="flex gap-4 border-b border-line py-4 first:pt-0 last:border-0">
+              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft text-base font-emphasis text-brand-strong">
+                {index + 1}
+              </span>
+              <span className="min-w-0">
+                <span className={`block ${PART}`}>{title}</span>
+                <span className="block text-base leading-6 text-ink-muted">{line}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
-
-      {created.next_steps.length > 0 ? (
-        <div className="space-y-2">
-          <h2 className="text-heading text-ink">What happens next</h2>
-          {/* The server's list, not ours: a second copy of these rules in the frontend would be a
-              second copy to keep in step. */}
-          <ol className="list-decimal space-y-2 pl-5 text-body text-ink-muted">
-            {created.next_steps.map((step) => (
-              <li key={step}>{step}</li>
-            ))}
-          </ol>
-        </div>
-      ) : null}
-
-      <div className="space-y-2">
-        <Link href={`/c/${created.slug}/agents/first`} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
-          Meet your agent
-        </Link>
-        <div className="text-meta text-ink-muted">
-          <p>Nothing is charged during your free trial.</p>
-          <p>You are its {created.role}.</p>
-        </div>
-      </div>
-    </SetupPanel>
+      <StageBar
+        primary={
+          <Link href={`/c/${created.slug}/agents/first`} className={`${PRIMARY_BUTTON_LG} ${STAGE_PRIMARY}`}>
+            Meet your agent
+          </Link>
+        }
+      />
+    </div>
   );
 }

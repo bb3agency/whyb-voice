@@ -13,6 +13,10 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   screens, how to start, and what a minute costs (D-1188, D-1192).
 - **The home page opens with a call that plays.** It rings, the agent answers in Telugu, every word is
   written as it is said, and what the caller tells it is saved as a lead. A button pauses it.
+- **Setting up looks like the home page.** From the business's name to going live, our green light
+  stays in one place and the call card on it slowly becomes your own agent: your business, your
+  answers as a caller hears them, its voice, its first words, and what the test call brought back.
+  The console's menu waits until you are done (D-1193).
 - **The website is easier on a phone.** Links are a thumb tall, small labels are larger, every picture
   lines up with the text, and the home page fetches less before it can be read. On the home page
   each kind of call is one card to swipe.

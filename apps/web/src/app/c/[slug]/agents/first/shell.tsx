@@ -1,48 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 
 import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { Panel } from "@/components/console/panel";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-
-/** True inside `GuideSheet`: the step then stands on the sheet and draws no panel of its own. */
-const OnSheet = createContext(false);
-
-/**
- * ONE SHEET FOR A STEP AND WHAT IT CHANGES: the question on white, and beside it, on the tinted
- * half, the thing the answers are building. One surface, because two boxes side by side read as two
- * unrelated cards. On a phone the side goes above the step as `narrow`.
- */
-export function GuideSheet({
-  side,
-  sideLabel,
-  narrow,
-  children,
-}: {
-  side: ReactNode;
-  sideLabel: string;
-  narrow?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      {narrow ? <div className="min-w-0 lg:hidden">{narrow}</div> : null}
-      <div className="overflow-clip rounded-card border border-line bg-surface lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_23.25rem]">
-        <OnSheet.Provider value>
-          <section className="min-w-0 px-(--panel-x) py-(--panel-y) sm:p-6 xl:px-10 xl:py-6" aria-label="This step">
-            {children}
-          </section>
-        </OnSheet.Provider>
-        <aside className="hidden min-w-0 border-l border-line bg-brand-soft/50 lg:block" aria-label={sideLabel}>
-          <div className="lg:sticky lg:top-4 lg:p-5 xl:p-7">{side}</div>
-        </aside>
-      </div>
-    </>
-  );
-}
 
 /**
  * Room under a step for its pinned bar. Less on a phone, where the bar lies over the console's menu
@@ -55,7 +19,7 @@ const BAR_ROOM = {
 } as const;
 
 /**
- * ONE STEP OF "MEET YOUR AGENT": its question as the heading, what it needs, and its one
+ * ONE STEP OF A GUIDED FLOW IN THE CONSOLE (the go-live guide): its question as the heading, what it needs, and its one
  * primary action, on one white panel.
  *
  * On a phone the action sits in an opaque, full-width bar pinned to the bottom, in the thumb's
@@ -88,8 +52,6 @@ export function StepScreen({
   aside,
   eyebrow,
   asForm = true,
-  onCanvas = false,
-  titleAside,
   titleId,
 }: {
   title: string;
@@ -115,10 +77,6 @@ export function StepScreen({
   /** False when the step holds a form of its own (the voice picker), which may not sit in
    *  another: the step is then a plain block and its action a button, not a submit. */
   asForm?: boolean;
-  /** The step brings panels of its own (the agent beside what is next), so it gets none here. */
-  onCanvas?: boolean;
-  /** Beside the question from `sm`, under its hint on a phone (the first card's language picker). */
-  titleAside?: ReactNode;
   /** The heading's id, for a field the question itself names. */
   titleId?: string;
 }) {
@@ -138,15 +96,13 @@ export function StepScreen({
     go();
   };
   const Root = asForm ? "form" : "div";
-  const onSheet = useContext(OnSheet);
-  const Sheet = onCanvas || onSheet ? "div" : Panel;
 
   return (
     <Root
       {...(asForm ? { noValidate: true, onSubmit: submit } : {})}
       className={`min-w-0 lg:pb-0! ${primary && aside ? BAR_ROOM.tall : primary ? BAR_ROOM.button : aside ? BAR_ROOM.words : ""}`}
     >
-      <Sheet>
+      <Panel>
         {onBack ? <StepBack onClick={onBack} /> : null}
         {eyebrow ? <div className="mb-1">{eyebrow}</div> : null}
         <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -154,12 +110,11 @@ export function StepScreen({
             ref={heading}
             id={titleId}
             tabIndex={-1}
-            className={`min-w-0 text-balance text-title text-ink [overflow-wrap:anywhere] focus:outline-none ${onSheet ? "sm:text-page" : ""}`}
+            className="min-w-0 text-balance text-title text-ink [overflow-wrap:anywhere] focus:outline-none"
           >
             {title}
           </h2>
           {hint ? <div className="mt-1 max-w-prose text-body text-ink-muted sm:col-span-2">{hint}</div> : null}
-          {titleAside ? <div className="max-sm:mt-3 sm:col-start-2 sm:row-start-1">{titleAside}</div> : null}
         </div>
         <div className="mt-5 space-y-5 empty:hidden">{children}</div>
         {primary || aside ? (
@@ -186,7 +141,7 @@ export function StepScreen({
             </div>
           </div>
         ) : null}
-      </Sheet>
+      </Panel>
     </Root>
   );
 }
@@ -399,12 +354,12 @@ export function ChipChoice({
   onChange: (checked: boolean) => void;
   children: ReactNode;
   disabled?: boolean;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
 }) {
   return (
     <label
       className={`press inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border transition-colors duration-(--duration-fast) has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-1 ${
-        size === "sm" ? "min-h-9 px-3 text-meta touch:min-h-11" : "min-h-10 px-3.5 text-body touch:min-h-11"
+        { sm: "min-h-9 px-3 text-meta touch:min-h-11", md: "min-h-10 px-3.5 text-body touch:min-h-11", lg: "min-h-11 px-4 text-base" }[size]
       } ${
         checked
           ? "border-brand-strong bg-brand-soft font-semibold text-brand-strong"

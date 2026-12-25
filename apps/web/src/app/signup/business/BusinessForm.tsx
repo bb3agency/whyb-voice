@@ -1,22 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { FIELD_FLUSH, Field } from "@/components/arc/field";
-import { AUTH_BUTTON } from "@/components/authn/fields";
 import {
   BUSINESS_LEAD,
   BUSINESS_TITLE,
-  FORM_COLUMN,
+  FIRST_TWO,
   MORE_QUESTIONS,
   PromisesWait,
+  SETUP_COLUMN,
   SetupHeading,
-  SetupPanel,
+  SetupLegal,
+  useSetupPlate,
 } from "@/components/authn/setupFrame";
 import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
+import { STAGE_FIELD, STAGE_PRIMARY, StageBar } from "@/components/onboarding/stage";
 import { FIELD, NoticeBox, ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import { partnerCodeFromLocation } from "@/lib/api/partners";
@@ -34,6 +35,7 @@ import {
 } from "@/lib/api/signup";
 import { CLIENT_CONSOLE_PATH } from "@/lib/authn/clientAuthn";
 import { dropAnswers, keepAnswers, keptAnswers, rememberPlace } from "@/lib/authn/lastPlace";
+import { businessTypeOption, useBusinessTypes } from "@/lib/businessTypes";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 import { lookup } from "@/lib/lookup";
 
@@ -97,6 +99,15 @@ function AlreadyHere({ names }: { names: readonly string[] }) {
   );
 }
 
+/** "Budget, locality, size" as its parts, each to stand on a line of its own. */
+function asked(hint: string): string[] {
+  return hint
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1));
+}
+
 /** How long typing pauses before the address is checked. */
 const SLUG_CHECK_PAUSE_MS = 400;
 
@@ -114,10 +125,13 @@ function useSettled(value: string, ms: number): string {
 export function BusinessForm({
   who,
   already,
+  foot,
   onCreated,
 }: {
   who: string;
   already: readonly string[];
+  /** The way out for somebody who should not be here, under the form's own words. */
+  foot: ReactNode;
   /** The business is made; called with a stable function. */
   onCreated: () => void;
 }) {
@@ -245,6 +259,15 @@ export function BusinessForm({
     if (id) document.getElementById(id)?.focus();
   }, [problem, refusedField, more]);
 
+  const types = useBusinessTypes().data;
+  const kind = vertical === "" || vertical === types?.custom ? undefined : businessTypeOption(types, vertical);
+  useSetupPlate({
+    name: businessName,
+    address: cannotMake ? "" : candidate,
+    leads: kind ? asked(kind.hint) : [],
+    madeBy: null,
+  });
+
   // THE ONLY SOURCE OF A SUCCESS SCREEN. `signup.data` is set by TanStack Query only
   // after a 2xx that parsed, so there is no state this component can enter where it
   // reports an account without having been handed one.
@@ -307,81 +330,91 @@ export function BusinessForm({
   );
 
   return (
-    <SetupPanel>
-      <SetupHeading title={BUSINESS_TITLE} lead={BUSINESS_LEAD} />
-      <AlreadyHere names={already} />
-      <form
-        method="post"
-        className={FORM_COLUMN}
-        noValidate
-        onSubmit={valid.onSubmit(() => {
-          // A taken address is never sent: the field already says so, and what to try.
-          if (refused) {
-            setEditingSlug(true);
-            return;
-          }
-          // Sent from the name's own box, before it was left: an address is still to be chosen.
-          if (cannotMake && !mustChooseSlug) {
-            setNameLeft(true);
-            setEditingSlug(true);
-            return;
-          }
-          // No account without both ticks; the server refuses one without them too.
-          if (!terms.data) {
-            void terms.refetch();
-            return;
-          }
-          if (!agreed || !pledged) return;
-          // Everything a prospect typed travels in the POST body. Nothing is ever put
-          // in the path or a query string — hard rule 6: a URL lands in access logs,
-          // proxy logs and the Referer header of the next request.
-          signup.mutate({
-            business_name: businessName,
-            // Sent only when typed. Absent means the SERVER derives it — the same
-            // `slugify` this form previews with, but with the reserved-word and
-            // collision checks that only it can do.
-            ...(slug.trim() ? { slug: slug.trim() } : {}),
-            vertical_template: vertical,
-            plan_tier: "self_serve",
-            ...(email.trim() ? { billing_email: email.trim() } : {}),
-            ...(partnerCode.trim() ? { partner_code: partnerCode.trim() } : {}),
-            ...signupTermsPayload(terms.data),
-          }, {
-            // The address we made from the name was taken: in the box, ready to be changed.
-            onError: (error) => {
-              if (error instanceof ApiProblem && error.code === SLUG_TAKEN) setSlug(slug || derived);
-            },
-          });
-        })}
-        >
-        {/* The web address is ours to derive (e2e audit OB-22): a permanent, technical field at
-            the first touch was a decision the server already makes. It has a box of its own only
-            when the name cannot become one (a name typed in Telugu script), when the server
-            refused the one it would make, or when the owner chooses to. */}
-        <NameOnTheDoor
-          id={FIELD_IDS.business_name}
-          name={businessName}
-          onName={(name) => {
-            setBusinessName(name);
-            // The free address filled in was for the old name.
-            if (replaced !== null) {
-              setReplaced(null);
-              setSlug("");
-            }
-            if (slugIsDerivable(name)) setNameLeft(false);
-          }}
-          onLeave={() => setNameLeft(true)}
-          tracked={valid.track("business_name", "Enter your business name.")}
-          /* OURS FIRST, then the server's. They are two answers to one question and only one can
-             be shown; the client's is about what is on screen right now, while the server's
-             arrived before the last keystroke. */
-          error={valid.message("business_name") ?? fieldMessage(fields, "business_name")}
-          taken={showSlug ? null : replaced}
-          address={cannotMake ? "" : candidate}
-          asksAddress={mustChooseSlug}
-          free={answer?.available === true && !justTaken}
-          onChangeAddress={showSlug || cannotMake || candidate === "" ? undefined : () => setEditingSlug(true)}
-        />
+    <form
+      method="post"
+      className="flex min-w-0 grow flex-col"
+      noValidate
+      onSubmit={valid.onSubmit(() => {
+        // A taken address is never sent: the field already says so, and what to try.
+        if (refused) {
+          setEditingSlug(true);
+          return;
+        }
+        // Sent from the name's own box, before it was left: an address is still to be chosen.
+        if (cannotMake && !mustChooseSlug) {
+          setNameLeft(true);
+          setEditingSlug(true);
+          return;
+        }
+        // No account without both ticks; the server refuses one without them too.
+        if (!terms.data) {
+          void terms.refetch();
+          return;
+        }
+        if (!agreed || !pledged) return;
+        // Everything a prospect typed travels in the POST body. Nothing is ever put
+        // in the path or a query string — hard rule 6: a URL lands in access logs,
+        // proxy logs and the Referer header of the next request.
+        signup.mutate({
+          business_name: businessName,
+          // Sent only when typed. Absent means the SERVER derives it — the same
+          // `slugify` this form previews with, but with the reserved-word and
+          // collision checks that only it can do.
+          ...(slug.trim() ? { slug: slug.trim() } : {}),
+          vertical_template: vertical,
+          plan_tier: "self_serve",
+          ...(email.trim() ? { billing_email: email.trim() } : {}),
+          ...(partnerCode.trim() ? { partner_code: partnerCode.trim() } : {}),
+          ...signupTermsPayload(terms.data),
+        }, {
+          // The address we made from the name was taken: in the box, ready to be changed.
+          onError: (error) => {
+            if (error instanceof ApiProblem && error.code === SLUG_TAKEN) setSlug(slug || derived);
+          },
+        });
+      })}
+    >
+      <div className={SETUP_COLUMN}>
+        <SetupHeading title={BUSINESS_TITLE} lead={BUSINESS_LEAD} />
+        <AlreadyHere names={already} />
+        <div className={FIRST_TWO}>
+          {/* The web address is ours to derive (e2e audit OB-22): a permanent, technical field at
+              the first touch was a decision the server already makes. It has a box of its own only
+              when the name cannot become one (a name typed in Telugu script), when the server
+              refused the one it would make, or when the owner chooses to. */}
+          <NameOnTheDoor
+            id={FIELD_IDS.business_name}
+            name={businessName}
+            onName={(name) => {
+              setBusinessName(name);
+              // The free address filled in was for the old name.
+              if (replaced !== null) {
+                setReplaced(null);
+                setSlug("");
+              }
+              if (slugIsDerivable(name)) setNameLeft(false);
+            }}
+            onLeave={() => setNameLeft(true)}
+            tracked={valid.track("business_name", "Enter your business name.")}
+            /* OURS FIRST, then the server's. They are two answers to one question and only one can
+               be shown; the client's is about what is on screen right now, while the server's
+               arrived before the last keystroke. */
+            error={valid.message("business_name") ?? fieldMessage(fields, "business_name")}
+            taken={showSlug ? null : replaced}
+            address={cannotMake ? "" : candidate}
+            asksAddress={mustChooseSlug}
+            free={answer?.available === true && !justTaken}
+            onChangeAddress={showSlug || cannotMake || candidate === "" ? undefined : () => setEditingSlug(true)}
+          />
+
+          <KindOfBusiness
+            id={FIELD_IDS.vertical_template}
+            value={vertical}
+            onChange={setVertical}
+            valid={valid}
+            serverError={fieldMessage(fields, "vertical_template")}
+          />
+        </div>
 
         {showSlug ? (
           <Field
@@ -414,7 +447,7 @@ export function BusinessForm({
                   onChange={(e) => setSlug(e.target.value)}
                   placeholder={previewSlug(businessName) || "your-business"}
                   maxLength={40}
-                  className={`${FIELD_FLUSH} min-h-11!`}
+                  className={`${FIELD_FLUSH} ${STAGE_FIELD}`}
                 />
               </div>
             )}
@@ -436,14 +469,6 @@ export function BusinessForm({
           </p>
         ) : null}
 
-        <KindOfBusiness
-          id={FIELD_IDS.vertical_template}
-          value={vertical}
-          onChange={setVertical}
-          valid={valid}
-          serverError={fieldMessage(fields, "vertical_template")}
-        />
-
         {more ? (
           <>
             <Field
@@ -464,7 +489,7 @@ export function BusinessForm({
                   enterKeyHint="next"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className={`${FIELD} min-h-11!`}
+                  className={`${FIELD} ${STAGE_FIELD}`}
                 />
               )}
             </Field>
@@ -486,7 +511,7 @@ export function BusinessForm({
                   maxLength={24}
                   value={partnerCode}
                   onChange={(e) => setPartnerCode(e.target.value)}
-                  className={`${FIELD} min-h-11!`}
+                  className={`${FIELD} ${STAGE_FIELD}`}
                 />
               )}
             </Field>
@@ -495,13 +520,12 @@ export function BusinessForm({
           <div className="-my-3">
             <button
               type="button"
-              className={TEXT_ACTION}
+              className={`${TEXT_ACTION} text-base`}
               onClick={() => {
                 setMore(true);
                 setMoreOpened(true);
               }}
             >
-              <Plus aria-hidden className="h-4 w-4" />
               {MORE_QUESTIONS}
             </button>
           </div>
@@ -569,24 +593,32 @@ export function BusinessForm({
           </NoticeBox>
         )}
 
-        <div className="space-y-2">
-          {/* Never disabled for the name rule: the field answers it in a sentence, and a
-              button dead at one character said nothing at all. */}
+        <div className="space-y-3 text-sm leading-5 text-ink-muted">
+          <p>Calling customers opens after credit and verification.</p>
+          {foot}
+          <SetupLegal />
+        </div>
+      </div>
+      <StageBar
+        primary={
+          // Never disabled for the name rule: the field answers it in a sentence, and a button dead
+          // at one character said nothing at all.
           <ActionButton
             type="submit"
-            className={AUTH_BUTTON}
+            variant="primary-lg"
+            className={STAGE_PRIMARY}
             status={signupFeedback.status}
-            pendingLabel="Setting up your business…"
+            pendingLabel="Setting it up…"
             successLabel="Created"
           >
             Set up my business
           </ActionButton>
-          <div className="text-meta text-ink-muted">
-            <p>Free trial starts now, with test calls to your phone.</p>
-            <p>Calling customers opens after credit and verification.</p>
-          </div>
-        </div>
-      </form>
-    </SetupPanel>
+        }
+      >
+        <p className="min-w-0 text-sm leading-5 text-pretty text-ink-muted max-sm:w-full max-sm:text-center sm:flex-1">
+          Free trial starts now, with test calls to your phone.
+        </p>
+      </StageBar>
+    </form>
   );
 }

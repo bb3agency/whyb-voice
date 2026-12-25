@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { EMPTY_SCRIPT } from "@/lib/api/script";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { BRIEF_TITLE } from "@/app/c/[slug]/agents/first/BriefStep";
 import FirstAgentPage from "@/app/c/[slug]/agents/first/page";
@@ -90,6 +90,15 @@ beforeEach(() => {
   // The first card's pick is held in sessionStorage, which outlives a test.
   sessionStorage.clear();
 });
+
+/** A window wide enough for the light to stand beside the step. */
+function beside() {
+  const real = window.matchMedia;
+  window.matchMedia = ((query: string) => ({ ...real(query), matches: query.includes("min-width: 64rem") })) as typeof window.matchMedia;
+  onTestFinished(() => {
+    window.matchMedia = real;
+  });
+}
 
 const page = <FirstAgentPage params={Promise.resolve({ slug: "acme" })} />;
 const AGENT_ID = "0192f3a4-0000-7000-8000-00000000a001";
@@ -541,7 +550,7 @@ describe("meet your agent", () => {
     );
   });
 
-  it("opens on About your business, with the rail as its one counter", async () => {
+  it("opens on Your business, with the rail as its one counter", async () => {
     await renderClientPage(page, routes());
     expect(await screen.findByRole("heading", { name: BRIEF_TITLE })).toBeTruthy();
     expect(screen.queryByText(/of 7 ready/)).toBeNull();
@@ -557,17 +566,17 @@ describe("meet your agent", () => {
     const { calls } = await renderClientPage(page, table);
     fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
     expect(await screen.findByRole("heading", { name: "Name your agent" })).toBeTruthy();
-    expect((screen.getByRole("textbox", { name: "Its name" }) as HTMLInputElement).value).toBe("Anjali");
+    expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("Anjali");
     // Asked on the first card: here it is shown, to change, and not asked again.
     expect((screen.getByRole("combobox", { name: "Speaks first in" }) as HTMLSelectElement).value).toBe("te-IN");
-    // The card beside it is about to be this agent, so it follows the name as it is typed.
+    // The card beside it is about to be this agent, so it follows the name as it is typed: on it, on
+    // its one line for a phone, and in what it says when asked who is speaking.
     const card = within(screen.getByRole("complementary", { name: "Your agent as it takes shape" }));
-    expect(card.getByText("Anjali")).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox", { name: "Its name" }), { target: { value: "Swathi" } });
-    expect(card.getByText("Swathi")).toBeTruthy();
-    // What the name means on a call, from the typed name alone.
-    expect(within(screen.getByRole("region", { name: "This step" })).getByText("Swathi")).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox", { name: "Its name" }), { target: { value: "Anjali" } });
+    expect(card.getAllByText("Anjali")).toHaveLength(2);
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Swathi" } });
+    expect(card.getAllByText("Swathi")).toHaveLength(2);
+    expect(card.getByText(/^This is Swathi/)).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Anjali" } });
     // No script is written on this step: there is nothing to write.
     expect(screen.queryByText(/opening line/i)).toBeNull();
     (table as Record<string, unknown>)["/v1/agents"] = [agent()];
@@ -738,8 +747,12 @@ describe("meet your agent", () => {
         [`/v1/inbound-lines/${LINE_ID}`]: lineRow({ script: null, proposal: { id: "p1", status: "drafting", requested_at: "2026-11-16T00:00:00Z", left_out: [] } }),
       }),
     );
-    expect(await screen.findByRole("heading", { name: "Hear Anjali on your phone" })).toBeTruthy();
-    expect(screen.getByText("Pip is writing what it says…")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Writing what Anjali says" })).toBeTruthy();
+    expect(screen.getByText("Pip is writing what it says…").getAttribute("role")).toBe("status");
+    // What is on hand is ticked; what is being written is not.
+    const parts = screen.getAllByRole("listitem").map((row) => row.textContent);
+    expect(parts).toContain("Its voice, ready");
+    expect(parts).toContain("What it says first, being written");
     expect(screen.getByText("Step 3 of 3 ·", { exact: false })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Call me$/ })).toBeNull();
   });
@@ -801,7 +814,7 @@ describe("meet your agent", () => {
     expect(screen.queryByText(/Only the text is kept, not the audio./)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Say it" }));
     expect(screen.getByText(/Only the text is kept, not the audio./)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Talk it through with Pip instead/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Talk it through with Pip/ })).toBeTruthy();
   });
 
   it("starts the brief from the account's own written brief once it has landed", async () => {
@@ -895,14 +908,15 @@ describe("meet your agent", () => {
           ),
         },
       });
-    const catalogue = { available: true, voices: [voice("engine:v1", "Akshita"), voice("engine:v2", "Ravi")], models: [] };
+    const catalogue = { available: true, studio_available: true, note: "", voices: [voice("engine:v1", "Akshita"), voice("engine:v2", "Ravi")], models: [] };
     await renderClientPage(
       page,
       routes({ "/v1/first-run": atVoice(built), "/v1/agents": [agent()], "/v1/agents/engine-catalogue": catalogue }),
     );
-    const card = await screen.findByRole("complementary", { name: "Your agent as it takes shape" });
-    expect(await within(card).findByText("Akshita")).toBeTruthy();
-    expect(within(card).queryByText(NOT_FEMALE_LINE) !== null).toBe(said);
+    const inUse = (await screen.findByRole("radio", { name: /Akshita/ })).closest("label")!;
+    expect(within(inUse).queryByText(NOT_FEMALE_LINE) !== null).toBe(said);
+    // Never beside a voice it is not about.
+    expect(screen.queryAllByText(NOT_FEMALE_LINE)).toHaveLength(said ? 1 : 0);
   });
 
   it("keeps what was typed in the brief through Pip and back (journey audit E1)", async () => {
@@ -910,7 +924,7 @@ describe("meet your agent", () => {
     const typed = "We repair two-wheelers in Guntur and pick them up from home.";
     const box = (await screen.findByRole("textbox", { name: BRIEF_TITLE })) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: typed } });
-    fireEvent.click(screen.getByRole("button", { name: /Talk it through with Pip instead/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Talk it through with Pip/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Back" }));
     const again = (await screen.findByRole("textbox", { name: BRIEF_TITLE })) as HTMLTextAreaElement;
     expect(again.value).toBe(typed);
@@ -1065,19 +1079,18 @@ describe("meet your agent", () => {
     expect(await screen.findByRole("heading", { name: "Anjali is on your team" })).toBeTruthy();
     const card = await screen.findByRole("region", { name: "Go live" });
     // It opens the guide, which has the step's own button.
-    expect(within(card).getByRole("button", { name: "See your steps" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "See your steps" })).toBeTruthy();
     // The guide's own three steps, and what the second waits on.
     expect(within(card).getAllByRole("listitem").slice(0, 3).map((row) => row.textContent)).toEqual([
       expect.stringContaining("Verify your business"),
-      expect.stringContaining("Get your number · Needs credit"),
+      expect.stringMatching(/Get your number.*Needs credit first/),
       expect.stringContaining("Put it live"),
     ]);
-    expect(within(card).getAllByRole("button")).toHaveLength(1);
-    expect(within(card).getByText("Until then, Anjali only makes test calls to you.")).toBeTruthy();
+    expect(screen.getByText("Until you go live, it only makes test calls to you.")).toBeTruthy();
     const leads = screen.getByRole("region", { name: "Connect your lead form" });
     expect(within(leads).getByRole("link", { name: "Connect" }).getAttribute("href")).toBe("/c/acme/lead-sources");
     // What its work says first, read only: the words are changed on the work's own page.
-    expect(within(screen.getByRole("region", { name: "Anjali, ready" })).getByText(OPENING)).toBeTruthy();
+    expect(within(screen.getByRole("complementary", { name: "Your agent" })).getByText(OPENING)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
@@ -1151,6 +1164,7 @@ describe("meet your agent", () => {
   });
 
   it("resumes a drafted, written line on Hear it, showing what the line says first", async () => {
+    beside();
     await renderClientPage(
       page,
       routes({
@@ -1165,9 +1179,9 @@ describe("meet your agent", () => {
     // A written line with no call yet resumes on "Hear it".
     expect(await screen.findByRole("heading", { name: "Hear Anjali on your phone" })).toBeTruthy();
     expect(await screen.findByText("It rings you and answers as if you had called Sri Clinic.")).toBeTruthy();
-    const step = screen.getByRole("region", { name: "This step" });
-    expect(await within(step).findByText(OPENING)).toBeTruthy();
-    expect(within(step).queryByRole("button", { name: "Edit" })).toBeNull();
+    const card = screen.getByRole("complementary", { name: "Your agent" });
+    expect(await within(card).findByText(OPENING)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
   it("says plainly that a written script has no opening line, with the way to write one (C11-d)", async () => {
@@ -1185,9 +1199,10 @@ describe("meet your agent", () => {
     );
     expect(await screen.findByRole("heading", { name: "Hear Anjali on your phone" })).toBeTruthy();
     expect(screen.queryByText("Written when Pip writes its script.")).toBeNull();
-    const step = screen.getByRole("region", { name: "This step" });
-    expect(await within(step).findByText("No opening line yet.")).toBeTruthy();
-    expect(within(step).getByRole("link", { name: "Write one" }).getAttribute("href")).toContain(`/inbound/${LINE_ID}`);
+    // On a phone too, where the card is one line while there are words to say.
+    const card = screen.getByRole("complementary", { name: "Your agent" });
+    expect(await within(card).findByText("No opening line yet.")).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Write one" }).getAttribute("href")).toContain(`/inbound/${LINE_ID}`);
   });
 
   it("holds the call until every outstanding tick is ticked, then accepts each and rings", async () => {
@@ -1558,7 +1573,7 @@ describe("meet your agent", () => {
     );
     fireEvent.change(await screen.findByRole("textbox", { name: "Your mobile number" }), { target: { value: "98765 43210" } });
     fireEvent.click(await screen.findByRole("checkbox", { name: /This number is my own/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Type to it first" }));
+    fireEvent.click(screen.getByRole("button", { name: "Type to it instead" }));
     const box = screen.getByLabelText("What the caller says");
     fireEvent.change(box, { target: { value: "Do you have flats?" } });
     // The browser presses a form's button on Enter unless the key is taken.
@@ -1673,7 +1688,7 @@ describe("meet your agent", () => {
       page,
       routes({ "/v1/first-run": asked, "POST /v1/first-run/answers": asked }),
     );
-    expect(await screen.findByText("Mon to Sat, 9am to 6pm")).toBeTruthy();
+    expect(await screen.findByText("We are open Mon to Sat, 9am to 6pm.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     // The answers saved, the next step is the agent's name and voice.
     expect(await screen.findByRole("heading", { name: "Name your agent" })).toBeTruthy();
@@ -1702,7 +1717,7 @@ describe("meet your agent", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     await screen.findByRole("heading", { name: "Name your agent" });
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
-    expect(await screen.findByText("Mon to Sat, 9am to 9pm")).toBeTruthy();
+    expect(await screen.findByText("We are open Mon to Sat, 9am to 9pm.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     await screen.findByRole("heading", { name: "Name your agent" });
     const sent = calls.filter((call) => call.path === "/v1/first-run/answers");
@@ -1826,7 +1841,7 @@ describe("meet your agent", () => {
     });
     await renderClientPage(page, table);
     fireEvent.click(await screen.findByRole("button", { name: /Continue/ }));
-    const box = (await screen.findByRole("textbox", { name: "Its name" })) as HTMLInputElement;
+    const box = (await screen.findByRole("textbox", { name: "Name" })) as HTMLInputElement;
     const go = screen.getByRole("button", { name: /Choose its voice/ });
     fireEvent.change(box, { target: { value: " " } });
     fireEvent.click(go);
@@ -1849,7 +1864,7 @@ describe("meet your agent", () => {
     const voices = await screen.findByRole("heading", { name: "Its voice" });
     await waitFor(() => expect(document.activeElement).toBe(voices));
     // The same box, not a step drawn again.
-    expect(screen.getByRole("textbox", { name: "Its name" })).toBe(box);
+    expect(screen.getByRole("textbox", { name: "Name" })).toBe(box);
   });
 
   it("offers the language's own voices to hear, and Continue waits for a voice that is picked and not used", async () => {
@@ -2112,6 +2127,7 @@ describe("Wave A lane A3: hear it, one agreements tick, questions by tap", () =>
   });
 
   it("plays its first words in the page, part after part, with the words it is saying", async () => {
+    beside();
     const play = vi.fn(() => Promise.resolve());
     Object.defineProperty(HTMLMediaElement.prototype, "play", { configurable: true, value: play });
     Object.defineProperty(HTMLMediaElement.prototype, "pause", { configurable: true, value: vi.fn() });
@@ -2150,10 +2166,10 @@ describe("Wave A lane A3: hear it, one agreements tick, questions by tap", () =>
       fireEvent.ended(audio);
     });
     expect(await screen.findByRole("button", { name: "Hear its first words" })).toBeTruthy();
-    expect(screen.getByText("Hear it again")).toBeTruthy();
   });
 
   it("says why a Clear voice cannot be heard here, and offers no button that cannot play", async () => {
+    beside();
     await renderClientPage(
       page,
       hearRoutes({

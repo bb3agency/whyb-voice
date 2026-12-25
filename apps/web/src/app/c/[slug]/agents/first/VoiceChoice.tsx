@@ -57,6 +57,8 @@ export function VoiceChoice({
   agentId,
   allHref,
   onPicking,
+  onSounding,
+  note,
 }: {
   session: Session;
   agentId: string;
@@ -64,6 +66,11 @@ export function VoiceChoice({
   allHref: string;
   /** The voice picked and not yet saved, by name; null once saved or put back. */
   onPicking: (label: string | null) => void;
+  /** The voice being heard, by name; null once it stops. */
+  onSounding: (label: string | null) => void;
+  /** Why the build chose the voice it did (`voicePickNote`), and which voice that was: once the
+   *  owner picks another, the note no longer describes the voice in use and is not said. */
+  note: { about: string | null; words: string | null };
 }) {
   const agent = useAgent(session, agentId);
   const catalogue = useEngineCatalogue(session);
@@ -130,6 +137,8 @@ export function VoiceChoice({
       current={voiceId === voice.voice_id}
       disabled={locked || !voice.offerable}
       unspoken={kept(voice) ? unspokenNote(voice, language) : null}
+      onSounding={onSounding}
+      note={note.words && voiceId === voice.voice_id && (note.about === null || note.about === voice.label) ? note.words : null}
       onPick={() => {
         control?.clear();
         setPicked(voice.voice_id);
@@ -152,7 +161,7 @@ export function VoiceChoice({
     <form
       ref={form}
       noValidate
-      className="space-y-7"
+      className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault();
         if (!control || !changed || selected === null || locked) return;
@@ -167,7 +176,7 @@ export function VoiceChoice({
       {lockReason ? <p className="text-meta text-ink-muted">{lockReason}</p> : null}
       {own ? (
         <div role="group" aria-labelledby="first-voice-own">
-          <h4 id="first-voice-own" className="text-body font-semibold text-ink">
+          <h4 id="first-voice-own" className="text-base leading-6 font-emphasis text-ink">
             In use now
           </h4>
           <p className="text-meta text-ink-muted">A {RUNGS.find((rung) => rung.value === own.rung)?.label} voice.</p>
@@ -237,7 +246,7 @@ export function VoiceChoice({
 
 /** The rows' ground reaches past the words on both sides, so the play buttons stand on the
  *  heading's edge and a chosen row still has room round it. */
-const ROWS = "-mx-2 mt-2 space-y-1 sm:-mx-3";
+const ROWS = "-mx-2.5 mt-2 space-y-1";
 
 /** A kind of voice and what a minute on it costs, each said once for the whole kind. */
 function KindHeading({
@@ -253,16 +262,16 @@ function KindHeading({
 }) {
   const words = priceWords(price);
   return (
-    <div className="border-b border-line pb-2.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-body font-semibold text-ink">
-        <h4 id={id} className="text-body font-semibold">
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 text-base leading-6 font-emphasis text-ink">
+        <h4 id={id} className="text-base! leading-6! font-emphasis!">
           {rung.label} voices
         </h4>
         {words ? <p className="tabular-nums">{words}</p> : null}
       </div>
-      <div className="flex flex-wrap justify-between gap-x-4 text-meta text-ink-muted">
+      <div className="flex justify-between gap-x-4 text-sm leading-5 text-ink-muted">
         <p>{rung.blurb}</p>
-        {price.kind === "card" && price.trial ? <p className="ml-auto text-brand-strong">{FREE_ON_TRIAL}</p> : null}
+        {price.kind === "card" && price.trial ? <p className="ml-auto shrink-0 text-brand-strong">{FREE_ON_TRIAL}</p> : null}
       </div>
       {surcharge !== null && price.kind !== "unknown" && words ? (
         <p className="text-meta text-ink-muted sm:text-right">+ {formatINRExact(surcharge)} a minute for the AI model</p>
@@ -277,10 +286,10 @@ function KindHeading({
  * round button without its word (its name says it), and what went wrong on a line under the row.
  */
 const LEAD_PLAY =
-  "contents [&_button]:size-12! [&_button]:min-h-0! [&_button]:shrink-0 [&_button]:rounded-full! [&_button]:border-transparent! [&_button]:p-0! [&_button]:shadow-none! [&_button_svg]:size-5! " +
+  "contents [&_button]:size-11! [&_button]:min-h-0! [&_button]:shrink-0 [&_button]:rounded-full! [&_button]:border-transparent! [&_button]:p-0! [&_button]:shadow-none! [&_button_svg]:size-5! " +
   "[&_button_span[aria-hidden]:not(:has(svg))]:hidden " +
-  "[&_[role=status]:not(.sr-only)]:order-last [&_[role=status]:not(.sr-only)]:basis-full [&_[role=status]:not(.sr-only)]:pb-1 [&_[role=status]:not(.sr-only)]:pl-15";
-const PLAY_STILL = "[&_button]:bg-brand-soft! [&_button]:text-brand-strong! [&_button:hover]:bg-brand/25!";
+  "[&_[role=status]:not(.sr-only)]:order-last [&_[role=status]:not(.sr-only)]:basis-full [&_[role=status]:not(.sr-only)]:pb-1 [&_[role=status]:not(.sr-only)]:pl-14";
+const PLAY_STILL = "[&_button]:bg-app! [&_button]:text-brand-strong! [&_button:hover]:bg-brand/25!";
 const PLAY_ON_CHOSEN = "[&_button]:bg-surface! [&_button]:text-brand-strong! [&_button:hover]:bg-brand/25!";
 const PLAY_SOUNDING = "[&_button]:bg-brand-strong! [&_button]:text-white! [&_button:hover]:bg-brand-deep!";
 
@@ -294,6 +303,8 @@ function VoiceRow({
   disabled,
   unspoken,
   onPick,
+  onSounding,
+  note,
   children,
 }: {
   voice: EngineCatalogueVoice;
@@ -306,10 +317,16 @@ function VoiceRow({
   disabled: boolean;
   unspoken: string | null;
   onPick: () => void;
+  onSounding: (label: string | null) => void;
+  note: string | null;
   /** What saves the pick, under the row it is about. */
   children: ReactNode;
 }) {
-  const [sounding, setSounding] = useState(false);
+  const [sounding, setHeard] = useState(false);
+  const setSounding = (on: boolean) => {
+    setHeard(on);
+    onSounding(on ? voice.label : null);
+  };
   const offPicker = voice.standing !== "offered";
   const opening = auditionAgent !== null && voice.rung === "studio" && voice.offerable;
   const heard = opening || voice.preview_available;
@@ -325,7 +342,7 @@ function VoiceRow({
       onPlayCapture={() => setSounding(true)}
       onPauseCapture={() => setSounding(false)}
       onEndedCapture={() => setSounding(false)}
-      className={`group/voice flex flex-wrap items-center gap-x-3 rounded-card px-2 py-2.5 transition-colors duration-(--duration-fast) sm:px-3 ${
+      className={`group/voice flex flex-wrap items-center gap-x-3 rounded-2xl p-2.5 transition-colors duration-(--duration-fast) ${
         checked ? "bg-brand-soft" : disabled ? "" : "hover:bg-ink/[0.03]"
       }`}
     >
@@ -345,7 +362,7 @@ function VoiceRow({
           )}
         </div>
       ) : (
-        <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full border border-dashed border-ink/25 text-ink-faint">
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full border border-dashed border-ink/25 text-ink-faint">
           <VolumeOff className="size-4" />
         </span>
       )}
@@ -365,14 +382,13 @@ function VoiceRow({
         />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className={`text-heading [overflow-wrap:anywhere] ${reason ? "text-ink-muted" : "text-ink"}`}>{voice.label}</span>
+            <span className={`text-base leading-6 font-emphasis [overflow-wrap:anywhere] ${reason ? "text-ink-muted" : "text-ink"}`}>{voice.label}</span>
             {current ? <StatusPill tone="ok" className={checked ? "bg-surface!" : ""}>In use</StatusPill> : null}
           </span>
-          <span className="block text-meta text-ink-muted">
-            {facts ? <span className="text-ink">{facts}</span> : null}
-            {facts && voice.language_note ? " · " : null}
-            {voice.language_note}
+          <span className="block text-sm leading-5 text-ink-muted">
+            {facts && voice.language_note ? `${facts}. ${voice.language_note}` : (facts ?? voice.language_note)}
           </span>
+          {note ? <span className="block text-sm leading-5 text-pretty text-ink-muted">{note}</span> : null}
           {heard ? null : <span className="block text-meta text-ink-muted">No sample to play yet.</span>}
           {short ? <span className="block text-meta text-ink-muted">{short}</span> : null}
           {standing || unspoken ? (
@@ -393,8 +409,8 @@ function VoiceRow({
         ) : null}
         <span
           aria-hidden
-          className={`grid size-6 shrink-0 place-items-center rounded-full border-[1.5px] ${
-            checked ? "border-brand-strong bg-brand-strong text-white" : disabled ? "border-line" : "border-ink/30"
+          className={`grid size-6 shrink-0 place-items-center rounded-full border ${
+            checked ? "border-action bg-action text-on-action" : disabled ? "border-line" : "border-ink-faint"
           }`}
         >
           {checked ? <Check className="size-3.5" strokeWidth={3} /> : null}
@@ -455,7 +471,7 @@ function ConfirmVoice({
   }, []);
   const busy = control.status === "pending";
   return (
-    <div ref={row} className="settings-enter basis-full scroll-mb-52 space-y-2 pt-2 pb-1 sm:pl-15 lg:scroll-mb-6">
+    <div ref={row} className="settings-enter basis-full scroll-mb-52 space-y-2 pt-2 pb-1 sm:pl-14 lg:scroll-mb-28">
       <div className="flex flex-wrap items-center gap-2">
         <ActionButton
           type="submit"

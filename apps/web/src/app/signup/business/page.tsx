@@ -9,7 +9,6 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AUTH_BUTTON } from "@/components/authn/fields";
 import {
   BusinessFormWait,
-  SetupFoot,
   SetupFrame,
   SetupHeading,
   SetupPanel,
@@ -87,9 +86,9 @@ function SignedInSetup({ who }: { who: string }) {
       <BusinessForm
         who={who}
         already={accounts.isSuccess ? accounts.data.accounts.map((account) => account.name) : []}
+        foot={made ? null : <NotThisLogin />}
         onCreated={onCreated}
       />
-      {made ? null : <NotThisLogin />}
     </>
   );
 }
@@ -110,7 +109,7 @@ function NotThisLogin() {
   });
   const feedback = useActionFeedback(signOut, { errorDisplay: "inline" });
   return (
-    <SetupFoot>
+    <div>
       Joining a colleague? Open the link in their email.
       <span className="flex flex-wrap items-center gap-x-1.5">
         Signed in with the wrong email?
@@ -128,6 +127,6 @@ function NotThisLogin() {
           {NOT_SIGNED_OUT.title}. {NOT_SIGNED_OUT.detail}
         </span>
       ) : null}
-    </SetupFoot>
+    </div>
   );
 }

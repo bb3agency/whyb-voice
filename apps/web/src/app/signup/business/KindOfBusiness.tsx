@@ -4,7 +4,8 @@ import { ActionButton } from "@/components/arc/feedback";
 import { LineUnder } from "@/components/authn/nameplate";
 import { KIND_QUESTION } from "@/components/authn/setupFrame";
 import { FieldMessage, type FormValidation } from "@/components/formValidation";
-import { FIELD, FIELD_LABEL } from "@/components/ui";
+import { PART, STAGE_FIELD } from "@/components/onboarding/stage";
+import { FIELD } from "@/components/ui";
 import { businessTypeOption, useBusinessTypes } from "@/lib/businessTypes";
 
 /**
@@ -19,7 +20,9 @@ const OPEN_LIST = [
   "pointer-fine:supports-[appearance:base-select]:items-center",
   "pointer-fine:supports-[appearance:base-select]:[&::picker-icon]:hidden",
   "pointer-fine:supports-[appearance:base-select]:[&::picker(select)]:[position-try-order:normal]",
-  "pointer-fine:supports-[appearance:base-select]:[&::picker(select)]:w-[anchor-size(width)]",
+  // Two columns of names need more than half the form's width, and the box is its right half.
+  "pointer-fine:supports-[appearance:base-select]:[&::picker(select)]:w-[30rem]",
+  "pointer-fine:supports-[appearance:base-select]:[&::picker(select)]:[position-area:block-end_span-inline-start]",
   "pointer-fine:supports-[appearance:base-select]:[&::picker(select)]:my-1",
   "pointer-fine:supports-[appearance:base-select]:[&::picker(select)]:columns-2",
   "pointer-fine:supports-[appearance:base-select]:[&::picker(select)]:gap-1",
@@ -69,7 +72,7 @@ export function KindOfBusiness({
   const errorId = `${id}-error`;
   return (
     <div>
-      <label htmlFor={id} className={FIELD_LABEL}>
+      <label htmlFor={id} className={`block ${PART}`}>
         {KIND_QUESTION.label}
       </label>
       <select
@@ -80,7 +83,7 @@ export function KindOfBusiness({
         required
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={`${FIELD} min-h-11! ${OPEN_LIST} ${value === "" ? "text-ink-muted" : "font-emphasis"}`}
+        className={`${FIELD} mt-2 ${STAGE_FIELD} pr-10! ${OPEN_LIST} ${value === "" ? "text-ink-muted" : ""}`}
       >
         <option value="" disabled className="pointer-fine:supports-[appearance:base-select]:hidden">
           {types.data ? KIND_QUESTION.empty : types.isError ? "Not loaded" : "Loading the kinds of business…"}

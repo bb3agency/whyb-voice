@@ -1,14 +1,16 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 
+import { TEXT_ACTION } from "@/components/console/section";
 import type { Agent } from "@/lib/api/agents";
-import type { FirstWork } from "@/lib/firstAgent";
+import { useClientRealm } from "@/lib/api/session";
+import { workHref, type FirstWork } from "@/lib/firstAgent";
 
-import { AgentSays } from "./AgentSays";
-import { MeetSheet } from "./MeetSheet";
+import { VoiceRow } from "./AgentSays";
+import { MeetStep } from "./MeetStep";
 import { HowTheCallGoes } from "./SaysAndTry";
-import { TypeToIt, type TypedTalk } from "./TypeToIt";
+import { TalkCard, type TypedTalk } from "./TypeToIt";
 
 /**
  * NO TEST LINE: the agent is met by typing. It says its first words and answers what callers ask,
@@ -31,29 +33,26 @@ export function NoTestLine({
   onBack: () => void;
   onSkip: () => void;
 }) {
+  const { session, href } = useClientRealm();
   return (
-    <MeetSheet
+    <MeetStep
       title={`Meet ${agent.name}`}
       hint="It is ready to talk. Ask it what a caller would."
       onBack={onBack}
-      asForm={false}
-      primary={
-        <>
-          Continue
-          <ArrowRight aria-hidden className="h-4 w-4" />
-        </>
-      }
+      primary="Continue"
       onSubmit={onSkip}
-      sideLabel={`Talk to ${agent.name}`}
-      side={
-        <div className="space-y-5">
-          <AgentSays agent={agent} work={work} />
-          <TypeToIt agent={agent} talk={talk} />
-        </div>
+      aside={
+        <Link href={href(workHref(session.orgSlug, work))} className={TEXT_ACTION}>
+          Change what it says
+        </Link>
       }
+      side={<TalkCard agent={agent} work={work} talk={talk} />}
     >
-      <HowTheCallGoes work={work} lang={agent.language_primary} />
-      <p className="text-meta text-ink-muted">{detail ?? "Phone test calls are not switched on yet."}</p>
-    </MeetSheet>
+      <div>
+        <HowTheCallGoes work={work} lang={agent.language_primary} changeable={false} />
+        <VoiceRow agent={agent} />
+      </div>
+      <p className="text-sm leading-5 text-pretty text-ink-muted">{detail ?? "Phone test calls are not switched on yet."}</p>
+    </MeetStep>
   );
 }

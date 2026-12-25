@@ -2,34 +2,32 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
-import { FIELD, FIELD_INLINE, ProblemNotice } from "@/components/ui";
+import { PART, STAGE_FIELD } from "@/components/onboarding/stage";
+import { FIELD, ProblemNotice } from "@/components/ui";
 import { agentNameProblem } from "@/lib/agentNameProblem";
 import { useAgentLanguages } from "@/lib/api/agentLanguages";
 import type { Agent } from "@/lib/api/agents";
 import { workspaceKey } from "@/lib/api/campaignWorkspace";
 import { inboundLineKeys } from "@/lib/api/inboundLines";
 import { useSaveFirstAgent, useStartFirstWork, type FirstRun } from "@/lib/api/firstRun";
-import { useMe } from "@/lib/api/hooks";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import {
   forgetCardPick,
   jobToPost,
-  languageGlyph,
   languageShortLabel,
   readCardPick,
   type FirstWork,
   type FirstWorkJob,
 } from "@/lib/firstAgent";
+import { AGENT_NAME_MAX_CHARS } from "@/lib/textLimits";
 
-import { HeardAs } from "./HeardAs";
-import { ChipChoice, StepScreen } from "./shell";
+import { GuideStep } from "./guide";
+import { ChipChoice } from "./shell";
 import { VoiceChoice } from "./VoiceChoice";
 import { FIRST } from "../../_ui/copy";
-import { AGENT_NAME_MAX_CHARS } from "@/lib/textLimits";
 
 /**
  * STEP 2, NAME AND VOICE (Phase 3b, founder 16 Nov 2026): the agent is staff, a name, a
@@ -55,6 +53,8 @@ export function AgentStep({
   onBack,
   onDone,
   onName,
+  onSounding,
+  voiceNote,
 }: {
   run: FirstRun;
   agent: Agent | null;
@@ -66,10 +66,13 @@ export function AgentStep({
   onDone: (next: "hear" | "work") => void;
   /** The name as it is typed, for the card beside the step. */
   onName: (name: string) => void;
+  /** The voice being played, by name; null once it stops. */
+  onSounding: (label: string | null) => void;
+  /** Why the build chose the voice it did, and which voice that was. */
+  voiceNote: { about: string | null; words: string | null };
 }) {
   const session = useClientSession();
   const { href } = useClientRealm();
-  const business = useMe(session).data?.organization?.name?.trim() || null;
   const queries = useQueryClient();
   const save = useSaveFirstAgent(session);
   // The server's list for this account (D-855): a staged language switched on for it is a
@@ -190,128 +193,117 @@ export function AgentStep({
   const status = start.isPending || start.isError ? starting : saveFeedback.status;
 
   return (
-    <StepScreen
+    <GuideStep
       // The voice picker is a form of its own, so the step is never one: changing from one to the
       // other when the agent is made would draw the whole step again, from the top.
       asForm={false}
       title="Name your agent"
-      hint={FIRST.agentHint}
+      hint={FIRST.nameHint}
       onBack={onBack}
-      primary={
-        <>
-          {agent === null ? "Choose its voice" : "Continue"}
-          <ArrowRight aria-hidden className="h-4 w-4" />
-        </>
-      }
+      primary={agent === null ? "Choose its voice" : "Continue"}
       status={status}
       pendingLabel={agent === null ? "Getting its voices…" : "Saving…"}
       waitingFor={picking === null ? null : `Use ${picking}’s voice, or cancel, first.`}
       onSubmit={submit}
     >
-      <div className="grid grid-cols-1 items-end gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
-        <Field
-          id={nameId}
-          label={<span className="text-body font-semibold text-ink">Its name</span>}
-          hint={<span className="text-ink-muted">{FIRST.nameHint}</span>}
-          error={nameError}
-          className="sm:self-start"
-        >
-          {(control) => (
-            <input
-              {...control}
-              ref={nameBox}
-              value={name}
-              maxLength={AGENT_NAME_MAX_CHARS}
-              autoComplete="off"
-              onChange={(event) => {
-                setName(event.target.value);
-                onName(event.target.value);
-              }}
-              onKeyDown={(event) => {
-                // Not while an Indian-language keyboard is still composing the letter.
-                if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                if (status !== "pending" && picking === null) submit();
-              }}
-              className={`${FIELD} mt-2 min-h-13 rounded-[10px] px-4 text-title!`}
-            />
-          )}
-        </Field>
-        <HeardAs label="For example, asked who is speaking">
-          This is <span className="font-semibold">{trimmed || "…"}</span>
-          {business ? ` from ${business}` : null}.
-        </HeardAs>
-      </div>
+      <Field
+        id={nameId}
+        label={<span className={PART}>Name</span>}
+        error={nameError}
+        className="sm:max-w-sm"
+      >
+        {(control) => (
+          <input
+            {...control}
+            ref={nameBox}
+            value={name}
+            maxLength={AGENT_NAME_MAX_CHARS}
+            autoComplete="off"
+            onChange={(event) => {
+              setName(event.target.value);
+              onName(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              // Not while an Indian-language keyboard is still composing the letter.
+              if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (status !== "pending" && picking === null) submit();
+            }}
+            className={`${FIELD} mt-2 ${STAGE_FIELD}`}
+          />
+        )}
+      </Field>
 
-      <fieldset className="min-w-0">
+      <fieldset className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-[auto_minmax(0,1fr)]">
         <legend className="sr-only">Its languages</legend>
-        <div className="grid grid-cols-1 items-center gap-x-4 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <div>
           {/* Asked on the first card, so here it is one word to change and not the question again. */}
-          <label htmlFor={languageId} className="text-body text-ink-muted max-sm:-mb-1.5">
+          <label htmlFor={languageId} className={`block ${PART}`}>
             Speaks first in
           </label>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <select
-              id={languageId}
-              value={primary}
-              onChange={(event) => choosePrimary(event.target.value)}
-              className={`${FIELD_INLINE} w-fit py-1 pr-7 text-[1rem] font-semibold sm:text-body`}
-            >
-              {languages.choices.map((language) => (
-                <option key={language.value} value={language.value} lang={language.value}>
-                  {languageShortLabel(language.value)}
-                </option>
-              ))}
-            </select>
-            <span className="text-meta text-ink-muted">{FIRST.switches}</span>
-          </div>
-          <span className="text-body text-ink-muted max-sm:-mb-1.5">And also in</span>
-          <div className="flex flex-wrap gap-2">
+          <select
+            id={languageId}
+            value={primary}
+            onChange={(event) => choosePrimary(event.target.value)}
+            className={`${FIELD} mt-2 ${STAGE_FIELD} pr-10! sm:w-40!`}
+          >
+            {languages.choices.map((language) => (
+              <option key={language.value} value={language.value} lang={language.value}>
+                {languageShortLabel(language.value)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div role="group" aria-labelledby={`${languageId}-also`}>
+          <p id={`${languageId}-also`} className={PART}>
+            Also speaks
+          </p>
+          <div className="mt-2 flex min-h-12 flex-wrap items-center gap-2">
             {languages.choices.filter((language) => language.value !== primary).map((language) => (
               <ChipChoice
                 key={language.value}
                 type="checkbox"
                 name="also"
                 value={language.value}
-                size="sm"
+                size="lg"
                 checked={extra.includes(language.value)}
                 onChange={(on) =>
                   setExtra((current) => (on ? [...current, language.value] : current.filter((tag) => tag !== language.value)))
                 }
               >
-                <span lang={language.value} aria-hidden className="font-semibold">
-                  {languageGlyph(language.value)}
-                </span>
                 {languageShortLabel(language.value)}
               </ChipChoice>
             ))}
           </div>
         </div>
+        <p className="text-sm leading-5 text-ink-muted sm:col-span-2 sm:-mt-3">{FIRST.switches}</p>
       </fieldset>
 
       {agent ? (
-        <section aria-labelledby="first-agent-voice" className="border-t border-line pt-6">
+        <section aria-labelledby="first-agent-voice" className="border-t border-line pt-7">
           <h3
             ref={voiceHeading}
             id="first-agent-voice"
             tabIndex={-1}
-            className="scroll-mt-6 text-title! text-ink focus:outline-none"
+            className="scroll-mt-6 text-title! font-normal! text-ink focus:outline-none"
           >
             Its voice
           </h3>
-          <p className="mb-5 text-body text-ink-muted">Play a few, then pick one.</p>
+          <p className="mt-1 mb-6 text-base leading-6 text-ink-muted">Play a few, then pick one.</p>
           <VoiceChoice
             session={session}
             agentId={agent.id}
             allHref={href(`/c/${slug}/agents/${agent.id}?section=voice`)}
             onPicking={setPicking}
+            onSounding={onSounding}
+            note={voiceNote}
           />
         </section>
       ) : null}
 
       {save.error && refusedName === null ? <ProblemNotice error={save.error} /> : null}
       {start.error ? <ProblemNotice error={start.error} /> : null}
-    </StepScreen>
+    </GuideStep>
   );
 }
 

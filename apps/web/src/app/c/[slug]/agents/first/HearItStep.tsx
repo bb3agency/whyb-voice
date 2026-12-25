@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import { Bot, PhoneCall, Sprout, Target } from "lucide-react";
+import { Bot, Phone, Sprout, Target } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
+import { CallLine, CardBox, CardFoot } from "@/components/onboarding/callCard";
 import { useOwnNumberTick } from "@/components/ownNumberTick";
 import { useTestCallsPaused } from "@/components/phoneService";
+import { PART, STAGE_ROWS } from "@/components/onboarding/stage";
 import {
   Disclosure,
   FIELD_GROUP,
@@ -29,17 +31,21 @@ import { TEST_CALLS_PAUSED } from "@/lib/api/phoneServiceCodes";
 import { useClientRealm } from "@/lib/api/session";
 import { NO_TEST_LINE_RULE, useTrialPanel } from "@/lib/api/trialCalls";
 import { useAcceptPledge, useOutboundPledge } from "@/lib/api/verifyBusiness";
-import { callIntroFor, trialMinutesLine, workHref, type FirstWork } from "@/lib/firstAgent";
+import { callIntroFor, trialCallsWords, trialMinutesParts, workHref, type FirstWork } from "@/lib/firstAgent";
 
-import { AgentSays } from "./AgentSays";
+import { AgentSays, VoiceRow } from "./AgentSays";
 import { AGREEMENTS_TICK, AgreementsTick } from "./AgreementsTick";
 import { CallInProgress, LimitStage } from "./CallInProgress";
-import { MeetSheet, useTwoHalves } from "./MeetSheet";
+import { GuideStep } from "./guide";
+import { MeetStep, useBeside } from "./MeetStep";
 import { NoTestLine } from "./NoTestLine";
 import { HowTheCallGoes } from "./SaysAndTry";
-import { StepScreen, TICK_LIST, TickRow } from "./shell";
-import { TypeToIt, useTypedTalk } from "./TypeToIt";
+import { TICK_LIST, TickRow } from "./shell";
+import { TalkCard, useTypedTalk } from "./TypeToIt";
+import { VoiceBars } from "./VoiceBars";
 import { FIRST } from "../../_ui/copy";
+
+const READY_TO_RING = "Ready to ring you";
 
 export { callPhaseOf, isLimitRule } from "./CallInProgress";
 
@@ -63,8 +69,8 @@ export const WORK_REWRITING = "Pip is writing it again. The new words show here 
  * STEP 4, HEAR IT (D-855, Phase 3b): one screen before the call, then the call itself on the
  * stage.
  *
- * Before the call: the agent says its first words and can be typed to (no call needed), and
- * beside it the number and only the ticks still outstanding: the agreements not yet accepted as
+ * Before the call: the agent's card with its first words, which turns into a typed conversation when
+ * that is chosen instead (no call needed), and beside it the number and only the ticks still outstanding: the agreements not yet accepted as
  * one tick whose documents open in place (W1.5), the no-cold-calls pledge, and "this number
  * is mine", each of those two its own. Then the number and the button. No code is sent to
  * the phone.
@@ -107,7 +113,7 @@ export function HearItStep({
 
   if (panel.isPending || (panel.isError && !panel.data))
     return (
-      <StepScreen title={`Hear ${agent.name} on your phone`} onBack={onBack}>
+      <GuideStep title={`Hear ${agent.name} on your phone`} onBack={onBack}>
         {panel.isPending ? (
           <Skeleton rows={4} label="Checking your test calls" />
         ) : (
@@ -117,7 +123,7 @@ export function HearItStep({
             onRetry={() => void panel.refetch()}
           />
         )}
-      </StepScreen>
+      </GuideStep>
     );
   return (
     <CallYou agent={agent} work={work} jobs={jobs} calls={calls} business={business} readyMade={readyMade} onBack={onBack} onEnded={onEnded} onSkip={onSkip} />
@@ -168,8 +174,7 @@ function CallYou({
   const acceptPledge = useAcceptPledge(session);
   const place = useWorkTestCall(work);
   const talk = useTypedTalk(work);
-  const twoHalves = useTwoHalves();
-  // On a phone the number to ring comes before anything to type, so typing waits behind one tap.
+  const beside = useBeside();
   const [typing, setTyping] = useState(false);
   // The call stage below is these actions' feedback too (`useWorkTestCall`): each failure is
   // shown there, not toasted.
@@ -363,36 +368,35 @@ function CallYou({
   // Nothing to fill in or tick for a call that cannot be made: the reason and its way on, alone.
   if (blocked)
     return (
-      <MeetSheet
+      <MeetStep
         title={`Hear ${agent.name} on your phone`}
         onBack={onBack}
-        sideLabel="Your test call"
         side={
-          <LimitStage
-            agent={agent}
-            rule={trial?.blocked_rule ?? null}
-            detail={blocked}
-            creditHref={credit}
-            voiceHref={voice}
-            changeHref={change}
-          />
+          <CardBox>
+            <div className="px-5 pb-5">
+              <LimitStage
+                agent={agent}
+                rule={trial?.blocked_rule ?? null}
+                detail={blocked}
+                creditHref={credit}
+                voiceHref={voice}
+                changeHref={change}
+              />
+            </div>
+          </CardBox>
         }
       >
         <HowTheCallGoes work={work} lang={agent.language_primary} />
-      </MeetSheet>
+      </MeetStep>
     );
 
+  const minutes = trial?.on_trial ? trialMinutesParts(trial) : [];
   return (
-    <MeetSheet
+    <MeetStep
       title={`Hear ${agent.name} on your phone`}
       hint={intro}
       onBack={onBack}
-      primary={
-        <>
-          <PhoneCall aria-hidden className="h-4 w-4" />
-          Call me
-        </>
-      }
+      primary="Call me"
       pending={busy}
       pendingLabel="Calling…"
       waitingFor={waitingFor}
@@ -401,25 +405,36 @@ function CallYou({
           if (isAcceptanceStale(error)) readAgain();
         })
       }
-      sideLabel={`${agent.name}, before the call`}
+      aside={
+        typing ? null : (
+          <button type="button" className={TEXT_ACTION} onClick={() => setTyping(true)}>
+            Type to it instead
+          </button>
+        )
+      }
       side={
-        <div className="space-y-5">
-          <AgentSays agent={agent} work={work} sayWhyNot />
-          {work.ready && work.writing ? (
-            <p role="status" className="text-meta text-ink-muted">
-              {WORK_REWRITING}
-            </p>
-          ) : null}
-          {readyMade ? <p className="text-meta text-ink-muted">{FIRST.workReadyMade}</p> : null}
-          {twoHalves || typing ? (
-            <TypeToIt agent={agent} talk={talk} />
-          ) : (
-            <button type="button" className={TEXT_ACTION} onClick={() => setTyping(true)}>
-              Type to it first
-            </button>
-          )}
-          <HowTheCallGoes work={work} lang={agent.language_primary} folded />
-        </div>
+        typing ? (
+          <TalkCard agent={agent} work={work} talk={talk} />
+        ) : beside || !work.opening ? (
+          <AgentSays
+            agent={agent}
+            work={work}
+            status={READY_TO_RING}
+            sayWhyNot
+            foot={
+              trial?.on_trial && trial.minutes_left !== null && trial.minutes_left !== undefined ? (
+                <CardFoot icon={<Phone />} title={FIRST.trialMinutes(trial.minutes_left)}>
+                  {trialCallsWords(trial)}
+                </CardFoot>
+              ) : null
+            }
+          />
+        ) : (
+          // The number to ring comes first on a phone, so its card is one line over it.
+          <div className="w-full max-w-[34rem]">
+            <CallLine name={agent.name} status={READY_TO_RING} live strip={<VoiceBars bars={13} className="h-9" />} />
+          </div>
+        )
       }
     >
       {viewing ? (
@@ -431,11 +446,11 @@ function CallYou({
       ) : null}
 
       <div>
-        <label htmlFor={numberId} className="text-heading text-ink">
+        <label htmlFor={numberId} className={`block ${PART}`}>
           Your mobile number
         </label>
-        <div className={`${FIELD_GROUP} mt-2 sm:max-w-xs`}>
-          <span aria-hidden className={FIELD_GROUP_AFFIX}>
+        <div className={`${FIELD_GROUP} mt-2 min-h-12 rounded-full! border-(--button-line)! sm:max-w-sm`}>
+          <span aria-hidden className={`${FIELD_GROUP_AFFIX} bg-transparent! pr-3 pl-5 text-base!`}>
             +91
           </span>
           <input
@@ -448,17 +463,23 @@ function CallYou({
             value={number}
             placeholder="98765 43210"
             onChange={(event) => setNumber(event.target.value)}
-            className={`${FIELD_GROUP_INPUT} pl-16 font-mono text-[1rem]`}
+            className={`${FIELD_GROUP_INPUT} rounded-full! pl-20! text-base! tabular-nums`}
           />
         </div>
-        {trial?.on_trial ? <p className="mt-2 text-meta text-ink-muted">{trialMinutesLine(trial)}</p> : null}
+        {minutes.length > 0 ? (
+          <p className="mt-2 text-sm leading-5 text-pretty text-ink-muted">
+            {/* On the card beside it, where there is one. */}
+            <span className="lg:hidden">{minutes.slice(0, -1).join(" ")} </span>
+            {minutes.at(-1)}
+          </p>
+        ) : null}
       </div>
 
       {loading ? (
         <Skeleton rows={2} label="Checking what is left to agree" />
       ) : (
         <fieldset>
-          <legend className="text-heading text-ink">Before it rings</legend>
+          <legend className="sr-only">Before it rings</legend>
           {changed ? (
             <div className="mt-2">
               <NoticeBox tone="stop" title="This changed">
@@ -480,7 +501,7 @@ function CallYou({
               onRetry={() => void pledge.refetch()}
             />
           ) : null}
-          <ul className={`mt-1 ${TICK_LIST}`}>
+          <ul className={`${TICK_LIST} [&_.text-body]:text-base [&_.text-body]:leading-6`}>
             {docs.length > 0 ? (
               <AgreementsTick
                 docs={docs}
@@ -508,22 +529,34 @@ function CallYou({
           {docs.length > 0 && readiness.data?.acceptance_statement ? (
             <p className="mt-2 text-meta text-ink-faint">{readiness.data.acceptance_statement}</p>
           ) : null}
-          {pledgeOutstanding && pledge.data ? (
-            <Disclosure variant="inline" headingLevel={3} title="Read the pledge" className="mt-1">
-              <p className="whitespace-pre-line text-meta text-ink-muted">{pledge.data.pledge_text}</p>
-            </Disclosure>
-          ) : null}
         </fieldset>
       )}
 
-      <ul className="space-y-1.5">
+      {work.ready && work.writing ? (
+        <p role="status" className="text-sm leading-5 text-ink-muted">
+          {WORK_REWRITING}
+        </p>
+      ) : null}
+      {readyMade ? <p className="text-sm leading-5 text-ink-muted">{FIRST.workReadyMade}</p> : null}
+
+      <div className={STAGE_ROWS}>
+        {pledgeOutstanding && pledge.data ? (
+          <Disclosure variant="inline" headingLevel={3} title="Read the pledge">
+            <p className="whitespace-pre-line text-sm leading-5 text-ink-muted">{pledge.data.pledge_text}</p>
+          </Disclosure>
+        ) : null}
+        <HowTheCallGoes work={work} lang={agent.language_primary} folded />
+        <VoiceRow agent={agent} />
+      </div>
+
+      <ul className="space-y-2">
         {HONEST_WORDS.map(({ icon: Icon, line }) => (
-          <li key={line} className="flex items-start gap-2.5 text-meta text-ink-muted">
-            <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" />
+          <li key={line} className="flex items-start gap-2.5 text-sm leading-5 text-ink-muted">
+            <Icon aria-hidden className="size-5 shrink-0 text-brand-strong" strokeWidth={1.75} />
             {line}
           </li>
         ))}
       </ul>
-    </MeetSheet>
+    </MeetStep>
   );
 }

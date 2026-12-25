@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
+import { usePathname } from "next/navigation";
 
 import { Providers } from "@/app/providers";
 import { ToastProvider } from "@/components/arc/toast";
@@ -15,6 +16,7 @@ import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, SkipLink } from "@
 import { LeaveGuard } from "@/components/leaveGuard";
 import { MainFocus } from "@/lib/mainFocus";
 import { ClientRealmProvider } from "@/lib/api/session";
+import { GUIDE_MAIN_CLASS, isFirstAgentGuide } from "@/lib/firstAgentGuide";
 
 import { AccountTour } from "./AccountTour";
 import { ClientAnnouncements } from "./ClientAnnouncements";
@@ -54,6 +56,9 @@ export default function ClientRealmLayout({
 }) {
   const { slug } = use(params);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  // "Meet your agent" has the window to itself: a new owner has nothing in the menu yet, and the
+  // guide has its own way out. The notices over the bar stay.
+  const guide = isFirstAgentGuide(usePathname());
 
   return (
     <Providers>
@@ -97,14 +102,18 @@ export default function ClientRealmLayout({
               <ShellNotices place="frame">
                 <Notices slug={slug} />
               </ShellNotices>
-              <ClientTopHeader slug={slug} onMenuToggle={() => setIsMobileOpen(true)} />
+              {guide ? null : <ClientTopHeader slug={slug} onMenuToggle={() => setIsMobileOpen(true)} />}
             <div className="flex min-h-0 flex-1">
-            <ClientSidebar slug={slug} isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
+            {guide ? null : (
+              <ClientSidebar slug={slug} isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
+            )}
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
               {/* Phones only: the bar has no room for the credit chip there. */}
-              <FrameGuard part="credit strip">
-                <CreditStrip slug={slug} />
-              </FrameGuard>
+              {guide ? null : (
+                <FrameGuard part="credit strip">
+                  <CreditStrip slug={slug} />
+                </FrameGuard>
+              )}
               {/* `tabIndex={-1}` is what makes `SkipLink` actually skip: following a
                   fragment scrolls to the target but only MOVES FOCUS if the target is
                   focusable, so without it the next Tab resumes inside the navigation the
@@ -112,7 +121,7 @@ export default function ClientRealmLayout({
               <main
                 id={MAIN_CONTENT_ID}
                 tabIndex={-1}
-                className={SHELL_MAIN_CLASS}
+                className={guide ? GUIDE_MAIN_CLASS : SHELL_MAIN_CLASS}
               >
                 <ShellNotices place="page">
                   <Notices slug={slug} />
@@ -123,7 +132,7 @@ export default function ClientRealmLayout({
                     and the skip link all survive the window. It renders `children`
                     untouched unless the platform has actually refused us with a
                     maintenance 503. */}
-                <div className={SHELL_RAIL_CLASS}>
+                <div className={guide ? "contents" : SHELL_RAIL_CLASS}>
                   <ClientPageTop slug={slug}>
                     <MaintenanceGate>{children}</MaintenanceGate>
                   </ClientPageTop>

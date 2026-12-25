@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronDown, Flag, PencilLine } from "lucide-react";
+import { Check, ChevronDown, PencilLine } from "lucide-react";
 
 import { TEXT_ACTION } from "@/components/console/section";
+import { PART, STAGE_ROWS } from "@/components/onboarding/stage";
 import { Disclosure } from "@/components/ui";
 import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
 import { useInboundLine } from "@/lib/api/inboundLines";
 import type { CallScript } from "@/lib/api/script";
 import { useClientRealm } from "@/lib/api/session";
 import { workHref, type FirstWork } from "@/lib/firstAgent";
+
 
 /** A step written as one long instruction is named by its beginning. */
 const STEP_NAME_MAX = 80;
@@ -77,37 +79,39 @@ export function HowTheCallGoes({
   const path = (
     <>
       {steps.length > 0 || goal ? (
-        <ol className="mt-3">
+        <ol className="mt-4">
           {steps.map((step, index) => (
             <PathStop key={`${step.name}-${index}`} last={goal === "" && index === steps.length - 1}>
               {step.line ? (
                 <details className="group/step">
                   <summary className="flex cursor-pointer list-none items-start gap-2 rounded-md touch:min-h-11 [&::-webkit-details-marker]:hidden">
-                    <span className="min-w-0 flex-1 break-words text-body text-ink">{step.name}</span>
+                    <span className="min-w-0 flex-1 break-words text-base leading-6 text-ink">{step.name}</span>
                     <ChevronDown
                       aria-hidden
                       className="mt-1 h-4 w-4 shrink-0 text-ink-muted transition-transform duration-(--duration-fast) group-open/step:rotate-180 motion-reduce:transition-none"
                     />
                   </summary>
-                  <p lang={lang} className="mt-1 break-words text-body leading-relaxed text-ink-muted">
+                  <p lang={lang} className="mt-1 break-words text-base leading-relaxed text-ink-muted">
                     “{step.line}”
                   </p>
                 </details>
               ) : (
-                <p className="break-words text-body text-ink">{step.name}</p>
+                <p className="break-words text-base leading-6 text-ink">{step.name}</p>
               )}
             </PathStop>
           ))}
           {goal ? (
             <PathStop last end>
-              <p className="text-meta text-ink-muted">The goal</p>
-              <p className="break-words text-body font-semibold text-ink">{goal}</p>
+              <p className="break-words text-base leading-6 font-emphasis text-ink">
+                <span className="sr-only">The goal: </span>
+                {goal}
+              </p>
             </PathStop>
           ) : null}
         </ol>
       ) : null}
       {answers.length > 0 || refusals.length > 0 ? (
-        <div className="mt-4 border-t border-line">
+        <div className={`mt-6 ${STAGE_ROWS}`}>
           {answers.length > 0 ? (
             <Disclosure variant="inline" headingLevel={4} title="What it can answer" status={counted(answers.length)}>
               <Exchanges lang={lang} pairs={answers.map((entry) => [entry.question, entry.answer])} />
@@ -129,7 +133,7 @@ export function HowTheCallGoes({
   );
   if (folded)
     return (
-      <Disclosure variant="inline" headingLevel={3} title="How the call goes" className="border-t border-t-line/60">
+      <Disclosure variant="inline" headingLevel={3} title="How the call goes">
         {path}
         <p className="py-2">{change}</p>
       </Disclosure>
@@ -137,7 +141,7 @@ export function HowTheCallGoes({
   return (
     <section aria-labelledby="how-the-call-goes">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <h3 id="how-the-call-goes" className="text-heading text-ink">
+        <h3 id="how-the-call-goes" className={PART}>
           How the call goes
         </h3>
         {change}
@@ -152,14 +156,14 @@ const counted = (count: number) => (count === 1 ? "1 answer" : `${count} answers
 /** A stop on the path: a dot on one line, and the flag where the call is meant to end. */
 function PathStop({ last, end = false, children }: { last: boolean; end?: boolean; children: ReactNode }) {
   return (
-    <li className={`relative grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 ${last ? "" : "pb-3.5"}`}>
-      {last ? null : <span aria-hidden className="absolute -bottom-2 left-[11px] top-3 w-0.5 bg-brand/25" />}
+    <li className={`relative grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 ${last ? "" : "pb-4"}`}>
+      {last ? null : <span aria-hidden className="absolute -bottom-2 left-[11px] top-3 w-0.5 bg-line" />}
       {end ? (
-        <span aria-hidden className="relative grid size-6 place-items-center rounded-full bg-brand-strong text-white">
-          <Flag className="h-3 w-3" strokeWidth={2.75} />
+        <span aria-hidden className="relative grid size-6 place-items-center rounded-full bg-action text-on-action">
+          <Check className="size-4" strokeWidth={3} />
         </span>
       ) : (
-        <span aria-hidden className="relative mx-auto mt-1.5 size-2.5 rounded-full border-2 border-brand bg-surface" />
+        <span aria-hidden className="relative mx-auto mt-1.5 size-3 rounded-full bg-brand ring-4 ring-surface" />
       )}
       <div className="min-w-0">{children}</div>
     </li>

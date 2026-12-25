@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, PencilLine, PhoneCall, RotateCcw } from "lucide-react";
+import { PencilLine, PhoneCall, RotateCcw } from "lucide-react";
 
 import { retryCanCure } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -16,9 +16,10 @@ import { NO_TEST_LINE_RULE } from "@/lib/api/trialCalls";
 import type { FirstWork } from "@/lib/firstAgent";
 import { lookup } from "@/lib/lookup";
 import { useExampleQuestions } from "@/lib/useVerticalExamples";
+import { CardBox } from "@/components/onboarding/callCard";
 
 import { CallStage, limitIcon, type CallPhase } from "./LiveStage";
-import { MeetSheet } from "./MeetSheet";
+import { MeetStep } from "./MeetStep";
 import { NoTestLine } from "./NoTestLine";
 import { HowTheCallGoes } from "./SaysAndTry";
 import type { TypedTalk } from "./TypeToIt";
@@ -217,21 +218,22 @@ export function CallInProgress({
   // stopped, so a wrong one can be put right.
   const stopped = phase === "limit" || phase === "missed" || phase === "error";
   const onScreen = (stage: ReactNode, below: ReactNode = null) => (
-    <MeetSheet
+    <MeetStep
       title={title}
       hint={stopped ? undefined : intro}
       onBack={stopped ? onStartOver : undefined}
-      sideLabel="Your test call"
       side={
-        <>
-          {stage}
-          {below}
-          {stopped || phase === "ended" ? null : <AskIt />}
-        </>
+        <CardBox>
+          <div className="px-5 pb-5">
+            {stage}
+            {below}
+            {stopped || phase === "ended" ? null : <AskIt />}
+          </div>
+        </CardBox>
       }
     >
       <HowTheCallGoes work={work} lang={agent.language_primary} changeable={stopped} />
-    </MeetSheet>
+    </MeetStep>
   );
   const wrongNumber = (
     <p className="flex justify-center">
@@ -246,7 +248,6 @@ export function CallInProgress({
       return onScreen(
         <CallStage
           phase={phase}
-          agentId={agent.id}
           name={agent.name}
           title={`Getting ${agent.name} ready`}
           detail="A few seconds, then it dials."
@@ -256,7 +257,6 @@ export function CallInProgress({
       return onScreen(
         <CallStage
           phase={phase}
-          agentId={agent.id}
           name={agent.name}
           detail="Keep your phone close. It rings in a moment."
         />,
@@ -266,7 +266,6 @@ export function CallInProgress({
       return onScreen(
         <CallStage
           phase={phase}
-          agentId={agent.id}
           name={agent.name}
           title="Your phone is ringing"
           detail="Pick up and talk to it like a caller would."
@@ -277,7 +276,6 @@ export function CallInProgress({
       return onScreen(
         <CallStage
           phase={phase}
-          agentId={agent.id}
           name={agent.name}
           title={`You're talking to ${agent.name}`}
           seconds={talked}
@@ -287,7 +285,6 @@ export function CallInProgress({
       return onScreen(
         <CallStage
           phase={phase}
-          agentId={agent.id}
           name={agent.name}
           seconds={talked}
           detail="Reading the call now."
@@ -302,7 +299,6 @@ export function CallInProgress({
                 }}
               >
                 See what it caught
-                <ArrowRight aria-hidden className="h-4 w-4" />
               </button>
             ) : null
           }
@@ -339,7 +335,6 @@ export function CallInProgress({
       return onScreen(
         <CallStage
           phase={phase}
-          agentId={agent.id}
           name={agent.name}
           detail={failedWords ?? "Check your connection, then try again."}
           actions={
@@ -361,7 +356,6 @@ export function CallInProgress({
       return onScreen(
         <CallStage
           phase="missed"
-          agentId={agent.id}
           name={agent.name}
           detail={
             placed?.status === "blocked"
@@ -397,13 +391,13 @@ function AskIt() {
   const questions = useExampleQuestions().slice(0, ASK_SHOWN);
   if (questions.length === 0) return null;
   return (
-    <section aria-labelledby="ask-it" className="mt-6 border-t border-brand/20 pt-5 text-center">
-      <h3 id="ask-it" className="text-heading text-ink">
+    <section aria-labelledby="ask-it" className="mt-5 border-t border-line pt-5 text-center">
+      <h3 id="ask-it" className="text-base! font-emphasis! text-ink">
         You could ask
       </h3>
       <ul className="mt-2 space-y-1.5">
         {questions.map((question) => (
-          <li key={question} className="break-words text-body text-ink">
+          <li key={question} className="break-words text-base leading-6 text-ink">
             “{question}”
           </li>
         ))}
@@ -433,7 +427,6 @@ export function LimitStage({
   return (
     <CallStage
       phase="limit"
-      agentId={agent.id}
       name={agent.name}
       icon={limitIcon(rule)}
       detail={detail}

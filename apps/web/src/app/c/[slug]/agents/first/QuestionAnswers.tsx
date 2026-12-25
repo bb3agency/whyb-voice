@@ -15,7 +15,7 @@ import { HoursWeek } from "./HoursWeek";
 
 /** The box an answer is written in: the question is the screen, so its answer is larger than a
  *  settings field. */
-const ANSWER_BOX = `${FIELD} max-h-96 min-h-28 resize-y rounded-[10px] [field-sizing:content] px-4 py-3 text-heading! font-normal!`;
+const ANSWER_BOX = `${FIELD} max-h-96 min-h-40 resize-y rounded-2xl! border-(--button-line)! [field-sizing:content] px-5! py-4! text-base! leading-6`;
 
 /** One question's answer, drawn for its kind. Props are the contract's question and answer,
  *  so the components serve the AI-written questions unchanged. */
@@ -140,10 +140,10 @@ function BigChoice({
 }) {
   return (
     <label
-      className={`press flex min-h-14 cursor-pointer items-center gap-3 rounded-[10px] border px-4 py-3 text-heading has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 ${
+      className={`press flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-base leading-6 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2 ${
         checked
-          ? "border-brand-strong bg-brand-soft text-brand-strong"
-          : "border-(--button-line) bg-surface font-emphasis! text-ink shadow-(--button-shadow) hover:border-(--button-line-hover)"
+          ? "border-action bg-brand-soft font-emphasis text-ink"
+          : "border-(--button-line) bg-surface text-ink hover:border-(--button-line-hover)"
       }`}
     >
       <input
@@ -235,7 +235,7 @@ function AddressAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (a
 /** A line of the price list to write on: the list is the frame, so a cell is only its own line, and
  *  the line thickens in green under the one being written. */
 const LIST_INPUT =
-  "w-full min-w-0 border-0 border-b border-(--button-line-hover) bg-transparent px-0 py-2 text-heading! font-normal! text-ink placeholder:text-ink-faint transition-[border-color,box-shadow] duration-(--duration-fast) focus:border-brand-strong focus:outline-none focus-visible:shadow-[0_1px_0_0_var(--brand-strong)]";
+  "w-full min-w-0 border-0 border-b border-(--button-line-hover) bg-transparent px-0 py-2 text-base! text-ink placeholder:text-ink-faint transition-[border-color,box-shadow] duration-(--duration-fast) focus:border-brand-strong focus:outline-none focus-visible:shadow-[0_1px_0_0_var(--brand-strong)]";
 
 /**
  * What the business offers, in its own words (`ProfileWording`): its name for one thing it
@@ -296,7 +296,7 @@ function ServicesAnswer({ answer, onChange }: { answer: DraftAnswer; onChange: (
                 <label htmlFor={`${base}-price-${index}`} className="sr-only">
                   {priceLabel} {index + 1}, in rupees
                 </label>
-                <span aria-hidden className="pointer-events-none absolute left-0 top-2 text-heading font-normal! text-ink-muted">
+                <span aria-hidden className="pointer-events-none absolute left-0 top-2 text-base text-ink-muted">
                   ₹
                 </span>
                 <input

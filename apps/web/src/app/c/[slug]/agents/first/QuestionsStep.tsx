@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 
 import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ProblemNotice } from "@/components/ui";
@@ -16,7 +16,9 @@ import { answerProblem, answersBody, emptyAnswer, type DraftAnswer } from "@/lib
 
 import { ReadingStage } from "./LiveStage";
 import { QuestionAnswer } from "./QuestionAnswers";
-import { StepScreen } from "./shell";
+import type { Heard } from "./AgentTakingShape";
+import { GuideStep } from "./guide";
+import { hoursSaid, hoursSummary } from "./HoursWeek";
 import { FIRST } from "../../_ui/copy";
 
 export type GivenAnswers = {
@@ -41,6 +43,7 @@ export function QuestionsStep({
   run,
   given = null,
   onGiven,
+  onHeard,
   onBack,
   onDone,
 }: {
@@ -49,6 +52,8 @@ export function QuestionsStep({
    *  usual hours in place of the ones given, and Next would save those over them. */
   given?: GivenAnswers | null;
   onGiven?: (given: GivenAnswers) => void;
+  /** The answer on the screen as a caller would hear it, where it makes a whole sentence. */
+  onHeard?: (heard: Heard | null) => void;
   onBack: () => void;
   onDone: () => void;
 }) {
@@ -68,6 +73,11 @@ export function QuestionsStep({
   const writing = run.questions.status === "writing";
   const failed = run.questions.status === "failed";
   const question = questions[at] ?? null;
+  const hours = question?.kind === "hours" ? hoursSummary((answers[question.id] ?? emptyAnswer(question.id)).hours) : null;
+  useEffect(() => {
+    onHeard?.(hours === null ? null : { asked: "Are you open on Sunday?", says: hoursSaid(hours) });
+    return () => onHeard?.(null);
+  }, [onHeard, hours]);
   const pending = answer.isPending || retry.isPending;
   const status: FeedbackStatus = pending ? "pending" : hasFailed(answerFeedback.status) ? answerFeedback.status : "idle";
   // Which press on the last question started the save, so only that button spins.
@@ -90,7 +100,7 @@ export function QuestionsStep({
     // Saving the same brief again asks for the questions again (`save_brief` re-queues a
     // brief whose questions are not `writing` or `ready`).
     return (
-      <StepScreen
+      <GuideStep
         title={FIRST.questionsFailed}
         hint={FIRST.questionsFailedHint}
         onBack={onBack}
@@ -113,13 +123,13 @@ export function QuestionsStep({
         }
       >
         <Errors errors={[retry.error, answer.error]} />
-      </StepScreen>
+      </GuideStep>
     );
   }
 
   if (writing || question === null) {
     return (
-      <StepScreen
+      <GuideStep
         title={writing ? "A few details next" : "Your description covers it"}
         hint={writing ? undefined : "Nothing else is needed. Next, name your agent."}
         onBack={onBack}
@@ -137,7 +147,7 @@ export function QuestionsStep({
       >
         {writing ? <ReadingStage brief={run.brief ?? ""} lang={run.language_primary ?? null} /> : null}
         <Errors errors={[answer.error]} />
-      </StepScreen>
+      </GuideStep>
     );
   }
 
@@ -160,18 +170,13 @@ export function QuestionsStep({
   return (
     // The question arrives, then its answers: a conversation moving on. The step itself is not what
     // moves, because its bar is pinned to the window and would travel with it.
-    <div key={question.id} className="[&_h2]:stage-in">
-      <StepScreen
+    <div key={question.id} className="flex min-w-0 grow flex-col [&_h2]:stage-in">
+      <GuideStep
         title={question.prompt}
         eyebrow={<QuestionProgress at={at} total={questions.length} />}
         hint={question.hint}
         onBack={at === 0 ? onBack : () => setAt(at - 1)}
-        primary={
-          <>
-            {last ? "Continue" : "Next"}
-            <ArrowRight aria-hidden className="h-4 w-4" />
-          </>
-        }
+        primary={last ? "Continue" : "Next"}
         status={faceFor("next")}
         pendingLabel="Saving…"
         waitingFor={answerProblem(question, current)}
@@ -223,7 +228,7 @@ export function QuestionsStep({
         </div>
         {run.questions.disclosure ? <p className="text-meta text-ink-faint">{run.questions.disclosure}</p> : null}
         <Errors errors={[answer.error]} />
-      </StepScreen>
+      </GuideStep>
     </div>
   );
 }
@@ -233,21 +238,11 @@ function Errors({ errors }: { errors: readonly (Error | null)[] }) {
   return first ? <ProblemNotice error={first} /> : null;
 }
 
-/** "Question 2 of 3" with a segment per question, filled up to this one. */
+/** "Question 2 of 3". */
 function QuestionProgress({ at, total }: { at: number; total: number }) {
   return (
-    <div className="flex items-center gap-3">
-      <span className="text-meta font-semibold tabular-nums text-brand-strong">
-        Question {at + 1} of {total}
-      </span>
-      <span aria-hidden className="flex gap-1">
-        {Array.from({ length: total }, (_, index) => (
-          <span
-            key={index}
-            className={`h-1 w-5 rounded-full transition-colors duration-(--duration-base) ${index <= at ? "bg-brand-strong" : "bg-line"}`}
-          />
-        ))}
-      </span>
-    </div>
+    <p className="text-base leading-6 text-ink-muted tabular-nums">
+      Question {at + 1} of {total}
+    </p>
   );
 }

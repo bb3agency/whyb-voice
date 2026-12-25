@@ -213,7 +213,6 @@ export const SETUP = {
 export const FIRST = {
   workHint: "Pick one. You can add the other later.",
   workSuggested: "Ticked from what you wrote. Change it if you like.",
-  agentHint: "What it says comes next.",
   nameHint: "Callers hear this name.",
   workWriting: "Pip is writing what it says…",
   workFailed: "Pip could not write it this time.",
@@ -224,7 +223,6 @@ export const FIRST = {
   skip: "Skip for now",
   skipping: "Skipping…",
   workReadyMade: "Pip isn't available, so it starts from a ready-made script.",
-  languageHint: "Every call starts in it.",
   switches: "It switches when a caller does.",
   briefHint: "What you offer, who calls, how calls end.",
   briefDone: "No recordings left. Type the rest above.",
@@ -235,13 +233,13 @@ export const FIRST = {
   readingBriefHint: "Working out what a caller would still ask",
   questionsFailed: "We could not write your questions",
   questionsFailedHint: "Try again, or go on without them.",
+  wordsToCome: "Its first words come from your answers.",
   hoursLater: "Different hours some days? Change later.",
   viewOnly: "Only the owner can do this step.",
-  versionOne: "Version one is ready. It will ring you next.",
   resultHint: (length: string | null) => `${length ? `${length} call. ` : ""}Here is what it heard.`,
   leadForm: "Connect your lead form",
-  trialMinutes: (n: number) => `${n} free ${plural(n, "minute", "minutes")} left`,
-  trialCalls: (n: number) => `About ${n} test ${plural(n, "call", "calls")}`,
+  untilLive: "Until you go live, it only makes test calls to you.",
+  trialMinutes: (n: number) => `${n} free ${plural(n, "minute", "minutes")}`,
   trialDays: (n: number) => `${n} ${plural(n, "day", "days")} left`,
 } as const;
 

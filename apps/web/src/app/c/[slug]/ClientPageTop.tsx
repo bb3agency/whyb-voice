@@ -11,6 +11,7 @@ import { useAgents } from "@/lib/api/agents";
 import { useClientRealm } from "@/lib/api/session";
 import { leadNouns, useLeadNouns, type LeadNouns } from "@/lib/businessCapabilities";
 import { clientPageTitle } from "@/lib/clientPageTitle";
+import { isFirstAgentGuide } from "@/lib/firstAgentGuide";
 import { lookup } from "@/lib/lookup";
 import { useLook } from "@/lib/look";
 import { useTabTitle } from "@/lib/tabTitle";
@@ -21,8 +22,10 @@ export function ClientPageTop({ slug, children }: { slug: string; children: Reac
   const nouns = useLeadNouns();
   const title = clientPageTitle(slug, pathname, nouns);
   useTabTitle(recordTabTitle(addressWords(pathname).slice(3), nouns) ?? title);
+  const look = useLook() !== undefined;
   return (
-    <PageTopFrame on={useLook() !== undefined} title={title}>
+    // The first agent's guide says its own name (`OnboardingStage`).
+    <PageTopFrame on={look && !isFirstAgentGuide(pathname)} title={title}>
       {children}
     </PageTopFrame>
   );

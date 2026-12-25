@@ -14,11 +14,13 @@ import {
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS } from "@/components/ui";
 import { clientNavigation } from "@/lib/clientNav";
 import { clientPageTitle } from "@/lib/clientPageTitle";
+import { GUIDE_MAIN_CLASS, isFirstAgentGuide } from "@/lib/firstAgentGuide";
 import { useLook } from "@/lib/look";
 
 import { KeptAnnouncement } from "./ClientAnnouncements";
 import { opensRecord, PageLoading } from "./ClientPageTop";
 import { currentItem, selectedRow } from "./ClientSidebar";
+import { GuideOpening } from "./agents/first/guide";
 
 const GREY = "block shrink-0 rounded-md bg-ink/[0.06]";
 
@@ -46,6 +48,12 @@ export function ClientShellFallback({
   const look = useLook();
   const selected = selectedRow(look);
   const title = clientPageTitle(slug, pathname);
+  if (isFirstAgentGuide(pathname))
+    return (
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className={GUIDE_MAIN_CLASS}>
+        <GuideOpening />
+      </main>
+    );
 
   return (
     <>

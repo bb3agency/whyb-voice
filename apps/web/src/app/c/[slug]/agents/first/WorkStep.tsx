@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, PhoneCall, RotateCw } from "lucide-react";
+import { Check, RotateCw } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
@@ -12,11 +12,14 @@ import { useRequestLineScript } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
 import { jobFromBrief, workHref, type FirstWork, type FirstWorkJob } from "@/lib/firstAgent";
 
-import { AgentHead } from "./AgentSays";
+import { BookOpen } from "lucide-react";
+import { CALLER_SAYS, CallCard, CardFoot, NOT_SAID_YET } from "@/components/onboarding/callCard";
+import { languageShortLabel } from "@/lib/firstAgent";
+import { useExampleQuestions } from "@/lib/useVerticalExamples";
+import { DoneMark, GuideStep } from "./guide";
 import { JOB_GROUP, JobChoices } from "./JobChoice";
-import { ReadingStage, WorkingStage } from "./LiveStage";
-import { MeetSheet } from "./MeetSheet";
-import { StepScreen } from "./shell";
+import { WorkingStage } from "./LiveStage";
+import { MeetStep } from "./MeetStep";
 import { VoiceBars } from "./VoiceBars";
 import { FIRST } from "../../_ui/copy";
 
@@ -65,22 +68,12 @@ export function WorkStep({
   };
 
   return (
-    <StepScreen
+    <GuideStep
       title={`What should ${agent.name} do first?`}
       hint={FIRST.workHint}
       onBack={onBack}
       primary={
-        work?.ready ? (
-          <>
-            <PhoneCall aria-hidden className="h-4 w-4" />
-            Hear it
-          </>
-        ) : suggested ? (
-          <>
-            Continue
-            <ArrowRight aria-hidden className="h-4 w-4" />
-          </>
-        ) : undefined
+        work?.ready ? "Hear it" : suggested ? "Continue" : undefined
       }
       status={startFeedback.status}
       pendingLabel="Starting…"
@@ -103,7 +96,6 @@ export function WorkStep({
           <p className="text-body text-ink">{FIRST.workReadyMade}</p>
           <Link href={href(workHref(session.orgSlug, work))} className={SECONDARY_BUTTON}>
             Change what it says
-            <ArrowRight aria-hidden className="h-4 w-4" />
           </Link>
         </div>
       ) : work?.ready ? (
@@ -114,7 +106,7 @@ export function WorkStep({
       ) : null}
 
       {start.error ? <ProblemNotice error={start.error} /> : null}
-    </StepScreen>
+    </GuideStep>
   );
 }
 
@@ -122,13 +114,10 @@ export function WorkStep({
  *  that failed (unknown, which must not read as still writing). */
 export function WorkWriting({
   work,
-  brief = null,
   readError = null,
   onRetryRead,
 }: {
   work: FirstWork;
-  /** What the owner told it, shown as what Pip is writing from. */
-  brief?: string | null;
   readError?: Error | null;
   onRetryRead?: () => void;
 }) {
@@ -141,16 +130,11 @@ export function WorkWriting({
         <p className="text-body text-ink">{FIRST.workDrafted}</p>
         <Link href={href(workHref(session.orgSlug, work))} className={PRIMARY_BUTTON}>
           {FIRST.workOpen}
-          <ArrowRight aria-hidden className="h-4 w-4" />
         </Link>
       </div>
     );
   if (work.failed) return <WritingFailed work={work} />;
-  return brief ? (
-    <ReadingStage brief={brief} lang={null} title={FIRST.workWriting} hint="From what you told it:" />
-  ) : (
-    <WorkingStage title={FIRST.workWriting} />
-  );
+  return <WorkingStage title={FIRST.workWriting} />;
 }
 
 /**
@@ -188,9 +172,9 @@ function WritingFailed({ work }: { work: FirstWork }) {
 }
 
 /**
- * HEAR IT, BEFORE THERE IS ANYTHING TO HEAR: the job went to the server on Name and voice,
- * and Pip may still be writing what it says. Same question as Hear it, so the step on the
- * rail and the heading do not change when the script lands and the call form takes over.
+ * HEAR IT, BEFORE THERE IS ANYTHING TO HEAR: the job went to the server on Name and voice, and Pip may
+ * still be writing what it says. The list says what is on hand and what is being written; the call
+ * form takes its place when the script lands.
  */
 export function WritingStep({
   agent,
@@ -207,23 +191,57 @@ export function WritingStep({
   onRetryRead: () => void;
   onBack: () => void;
 }) {
+  const asked = useExampleQuestions()[0] ?? null;
+  const writing = !readError && !work.failed && !work.drafted;
+  const parts = [
+    ...(brief?.trim() ? [{ part: "Your description", done: true }] : []),
+    { part: "Its voice", done: Boolean(agent.engine_voice_id) },
+    { part: "What it says first", done: false },
+    { part: "How the call goes", done: false },
+  ];
   return (
-    <MeetSheet
-      title={`Hear ${agent.name} on your phone`}
-      hint="It can ring you once its words are written."
+    <MeetStep
+      title={writing ? `Writing what ${agent.name} says` : `Hear ${agent.name} on your phone`}
+      hint={writing ? "From what you told us." : "It can ring you once its words are written."}
       onBack={onBack}
-      sideLast
-      sideLabel={`${agent.name}, getting ready`}
       side={
-        <>
-          <AgentHead agent={agent}>
-            <p className="text-meta text-ink-muted">Its first words land here.</p>
-          </AgentHead>
-          <VoiceBars live={!readError && !work.failed && !work.drafted} className="mt-5 h-12" />
-        </>
+        <CallCard
+          name={agent.name}
+          status={writing ? "Getting ready" : "Not on calls yet"}
+          live={writing}
+          right={languageShortLabel(agent.language_primary)}
+          strip={<VoiceBars live={writing} bars={60} className="h-10" />}
+          foot={
+            <CardFoot icon={<BookOpen />} title="What it knows">
+              {brief?.trim() ? "Your description" : "Your business profile"}
+            </CardFoot>
+          }
+        >
+          {asked ? <p className={CALLER_SAYS}>{asked}</p> : null}
+          <p className={NOT_SAID_YET}>Its first words land here.</p>
+        </CallCard>
       }
     >
-      <WorkWriting work={work} brief={brief} readError={readError} onRetryRead={onRetryRead} />
-    </MeetSheet>
+      {writing ? (
+        <>
+          <p role="status" className="sr-only">
+            {FIRST.workWriting}
+          </p>
+          <ul>
+            {parts.map(({ part, done }) => (
+              <li key={part} className="flex min-h-14 items-center gap-3 border-b border-line text-base leading-6 last:border-0">
+                <DoneMark done={done} working={!done} />
+                <span className={done ? "text-ink" : "text-ink-muted"}>
+                  {part}
+                  <span className="sr-only">{done ? ", ready" : ", being written"}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <WorkWriting work={work} readError={readError} onRetryRead={onRetryRead} />
+      )}
+    </MeetStep>
   );
 }

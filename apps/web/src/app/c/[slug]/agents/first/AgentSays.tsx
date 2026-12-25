@@ -3,101 +3,115 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { AgentMark } from "@/components/console/agentMark";
 import { TEXT_ACTION } from "@/components/console/section";
+import { AGENT_SAYS, CallCard } from "@/components/onboarding/callCard";
+import { VoicePreviewButton } from "@/components/voicePreviewButton";
 import type { Agent } from "@/lib/api/agents";
-import { useClientRealm } from "@/lib/api/session";
+import { useEngineCatalogue } from "@/lib/api/engineCatalogue";
+import { useClientRealm, useClientSession } from "@/lib/api/session";
+import { CLIENT_PREVIEW_PATH } from "@/lib/api/voicePreview";
 import { workHref, type FirstWork } from "@/lib/firstAgent";
 
-import { VoiceLine } from "./AgentTakingShape";
 import { FirstWordsButton, FirstWordsSaid, NO_CALL_NOTE, useFirstWordsSound } from "./FirstWordsPlayer";
 import { VoiceBars } from "./VoiceBars";
 
 const NO_OPENING = "No opening line yet.";
 
-const SPEECH = "w-fit max-w-full rounded-xl rounded-tl-sm px-4 py-3 text-ink";
-
-/** What the agent says stands on white with its corner at the agent's mark. */
-export const AGENT_BUBBLE = `${SPEECH} bg-surface ring-1 ring-line`;
-
-/** Indian scripts carry signs above and below the letter, so their lines need more room than Latin's. */
-const SPOKEN = "break-words text-[1.125rem] leading-[1.75] xl:text-[1.1875rem]";
+/** The agent's own voice, from the voices this account may use. */
+function useAgentVoice(agent: Agent) {
+  const session = useClientSession();
+  const catalogue = useEngineCatalogue(session);
+  return catalogue.data?.voices.find((voice) => voice.voice_id === agent.engine_voice_id);
+}
 
 /**
- * THE AGENT SAYING ITS FIRST WORDS: its mark, its name and voice, and the opening in a bubble, as
- * the person on the phone gets it. With a voice that can be heard in the page the bubble is a voice
- * note: press it, the line moves for as long as it speaks, and the words being said are in full ink.
+ * THE AGENT SAYING ITS FIRST WORDS: its card on the light, with the opening as the person on the
+ * phone gets it. "Listen" plays those very words where the voice can be heard in the page, and
+ * otherwise the voice's own sample; the sound line moves only while the words are being spoken.
  */
 export function AgentSays({
   agent,
   work,
+  status = "Ready",
   sayWhyNot = false,
-  job = null,
-  onWhite = false,
+  foot,
+  children,
 }: {
   agent: Agent;
   work: FirstWork;
+  status?: string;
   /** Say why a Clear voice cannot be heard here; left out where typing to it stands right under. */
   sayWhyNot?: boolean;
-  /** What it does, under its name, where nothing else on the screen says so. */
-  job?: string | null;
-  /** It stands on the white half, so the bubble is tinted instead. */
-  onWhite?: boolean;
+  foot?: ReactNode;
+  /** What follows its first words on the card: the conversation. */
+  children?: ReactNode;
 }) {
   const { session, href } = useClientRealm();
   const sound = useFirstWordsSound(session, agent.id, work.ready ? work : null, work.opening);
+  const voice = useAgentVoice(agent);
   return (
-    <div className="min-w-0">
-      <AgentHead agent={agent}>
-        {job ? <p className="text-meta text-ink-muted">{job}</p> : null}
-        <VoiceLine agent={agent} note={null} named />
-      </AgentHead>
-      <div className={`stage-in mt-3 ${onWhite ? `${SPEECH} bg-brand-soft` : AGENT_BUBBLE}`}>
+    <CallCard
+      name={agent.name}
+      status={status}
+      live
+      right={
+        sound.playable ? (
+          <FirstWordsButton sound={sound} short />
+        ) : voice?.preview_available ? (
+          <VoicePreviewButton session={session} path={CLIENT_PREVIEW_PATH} voiceId={voice.voice_id} label={voice.label} />
+        ) : null
+      }
+      strip={<VoiceBars live={sound.playing} flat={!agent.engine_voice_id} bars={60} className="h-10" />}
+      foot={foot}
+    >
+      <div className={`stage-in ${AGENT_SAYS}`}>
         {sound.parts.length > 0 ? (
-          <p lang={agent.language_primary} className={SPOKEN}>
+          <p lang={agent.language_primary}>
             <FirstWordsSaid sound={sound} inkAtRest />
           </p>
         ) : work.opening ? (
-          <p lang={agent.language_primary} className={SPOKEN}>
-            {work.opening}
-          </p>
+          <p lang={agent.language_primary}>{work.opening}</p>
         ) : (
           // The script is saved without one: said as it is, the words the work's page uses.
-          <p className="flex flex-wrap items-center gap-x-3 text-body text-ink-muted">
+          <p className="flex flex-wrap items-center gap-x-3 text-ink-muted">
             {NO_OPENING}
             <Link href={href(workHref(session.orgSlug, work))} className={TEXT_ACTION}>
               Write one
             </Link>
           </p>
         )}
-        {sound.playable ? (
-          <div className="mt-3 flex items-center gap-3">
-            <FirstWordsButton sound={sound} />
-            <VoiceBars live={sound.playing} className="h-6 flex-1" />
-          </div>
-        ) : null}
       </div>
-      {sound.playable ? <p className="mt-2 text-meta text-ink-muted">{NO_CALL_NOTE}</p> : null}
-      {sayWhyNot && sound.unavailable ? <p className="mt-2 text-meta text-ink-muted">{sound.unavailable}</p> : null}
+      {sound.playable ? <p className="self-end text-sm text-ink-muted">{NO_CALL_NOTE}</p> : null}
+      {sayWhyNot && sound.unavailable ? <p className="text-sm leading-5 text-pretty text-ink-muted">{sound.unavailable}</p> : null}
       {sound.failure ? (
-        <p role="status" className="mt-2 text-meta text-warn">
+        <p role="status" className="text-sm leading-5 text-warn">
           {sound.failure}
         </p>
       ) : null}
       {sound.audio}
-    </div>
+      {children}
+    </CallCard>
   );
 }
 
-/** Its mark and name over whatever is known about it. */
-export function AgentHead({ agent, children }: { agent: Agent; children?: ReactNode }) {
+/** A line of a step's list: what it is at the left, what it is now, and the way to change it. */
+export const LIST_ROW = "flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line py-2 text-base leading-6 text-ink";
+
+/** The voice it speaks in, with the way to another. */
+export function VoiceRow({ agent }: { agent: Agent }) {
+  const { session, href } = useClientRealm();
+  const voice = useAgentVoice(agent);
+  const chosen = agent.engine_voice_id !== null && agent.engine_voice_id !== undefined;
   return (
-    <div className="flex min-w-0 items-start gap-3">
-      <AgentMark id={agent.id} name={agent.name} size="xl" />
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-heading text-ink">{agent.name}</p>
-        {children}
-      </div>
+    <div className={LIST_ROW}>
+      <span className="grow">Its voice</span>
+      <span className="text-ink-muted">
+        {voice ? `${voice.label}, ${voice.rung === "studio" ? "Studio" : "Clear"}` : chosen ? "Chosen" : "None yet"}
+      </span>
+      <Link href={href(`/c/${session.orgSlug}/agents/${agent.id}?section=voice`)} className={`${TEXT_ACTION} text-base`}>
+        {chosen ? "Change" : "Choose one"}
+      </Link>
+      {chosen ? null : <span className="basis-full text-sm text-ink-muted">It needs one before it can ring you.</span>}
     </div>
   );
 }

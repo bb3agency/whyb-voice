@@ -3,8 +3,8 @@
 import type { ReactNode } from "react";
 import { Check, Clock, Hourglass, PhoneOff, Smartphone, type LucideIcon } from "lucide-react";
 
-import { AgentMark } from "@/components/console/agentMark";
 import { PipMark } from "@/components/illustration/pip";
+import { CardMark } from "@/components/onboarding/callCard";
 import { formatDuration } from "@/components/ui";
 
 import { FIRST } from "../../_ui/copy";
@@ -35,7 +35,7 @@ const CALL_END = "size-[4.5rem] sm:size-20";
 
 /**
  * A MARK INSIDE A RING that says what it is doing. Working: an arc goes round. Ready or live:
- * the ring is green. Trouble: amber. The mark is the agent's own, or Pip's where Pip works.
+ * the ring is green. Trouble: amber. The mark is the agent's light, or Pip's where Pip works.
  */
 export function Orb({ state, big = false, children }: { state: OrbState; big?: boolean; children: ReactNode }) {
   const ring = state === "trouble" ? "var(--warn)" : "var(--brand)";
@@ -108,19 +108,15 @@ const READ_PREVIEW_CHARS = 220;
 export function ReadingStage({
   brief,
   lang,
-  title = FIRST.readingBrief,
-  hint = FIRST.readingBriefHint,
 }: {
   brief: string;
   lang: string | null;
-  title?: string;
-  hint?: string;
 }) {
   const chars = Array.from(brief.trim());
   const shown =
     chars.length > READ_PREVIEW_CHARS ? `${chars.slice(0, READ_PREVIEW_CHARS).join("").trimEnd()}…` : chars.join("");
   return (
-    <WorkingStage title={title} hint={hint}>
+    <WorkingStage title={FIRST.readingBrief} hint={FIRST.readingBriefHint}>
       {shown ? (
         <p lang={lang ?? undefined} className="mt-4 break-words border-l-2 border-brand/40 pl-4 text-body text-ink-muted">
           <span className="text-shimmer">{shown}</span>
@@ -156,7 +152,6 @@ const PHASE_WORDS: Readonly<Record<CallPhase, string>> = {
  */
 export function CallStage({
   phase,
-  agentId,
   name,
   seconds = 0,
   title,
@@ -165,8 +160,6 @@ export function CallStage({
   icon,
 }: {
   phase: CallPhase;
-  /** For the agent's own mark, in its own colour. */
-  agentId: string | null;
   name: string;
   /** Seconds since the call was answered, while talking or once ended. */
   seconds?: number;
@@ -181,12 +174,12 @@ export function CallStage({
   const orb: OrbState = phase === "preparing" ? "working" : trouble ? "trouble" : phase === "dialling" ? "idle" : "live";
   return (
     <Stage label={`Test call: ${PHASE_WORDS[phase]}`}>
-      <div className="py-4 lg:py-10">
+      <div className="pt-8 pb-2">
         {/* The names hang under the marks, so the line is centred on the marks themselves. */}
         <div className="mx-auto flex max-w-sm items-start gap-3">
           <div className="flex flex-col items-center gap-2">
             <Orb state={orb} big>
-              <AgentMark id={agentId} name={name} size="xl" />
+              <CardMark />
             </Orb>
             <span title={name} className="line-clamp-2 max-w-24 break-words text-center text-meta text-ink-muted">
               {name}
@@ -208,9 +201,9 @@ export function CallStage({
               {formatDuration(seconds)}
             </p>
           ) : null}
-          {detail ? <div className="mx-auto mt-2 max-w-sm text-pretty text-body text-ink-muted">{detail}</div> : null}
+          {detail ? <div className="mx-auto mt-2 max-w-sm text-pretty text-base leading-6 text-ink-muted">{detail}</div> : null}
         </div>
-        {actions ? <div className="mt-6 flex flex-col items-stretch gap-2 sm:items-center">{actions}</div> : null}
+        {actions ? <div className="mt-6 flex flex-col items-stretch gap-2 ">{actions}</div> : null}
       </div>
     </Stage>
   );

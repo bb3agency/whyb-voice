@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { useActionFeedback } from "@/components/arc/feedback";
-import { PageStack, Panel } from "@/components/console/panel";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { OnboardingStage, STAGE_COLUMN } from "@/components/onboarding/stage";
 import { CopilotPanel } from "@/components/copilot/CopilotPanel";
 import { focusMain } from "@/components/copilot/workspace/AssistantWorkspace";
-import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON } from "@/components/ui";
 import { startLanguageOf, useAgentLanguages } from "@/lib/api/agentLanguages";
 import { agentKeys, useAgents, type Agent } from "@/lib/api/agents";
 import type { CallSummary } from "@/lib/api/client";
@@ -25,13 +25,13 @@ import { noFill } from "@/lib/copilot/types";
 import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
 import { useInboundLine } from "@/lib/api/inboundLines";
 import {
-  STEPS,
   documentLine,
   firstAgentOf,
   firstWorkOf,
   introFor,
   piecesOf,
   quickRepliesFor,
+  isFirstWorkJob,
   readCardPick,
   resumeStage,
   stepIndexOf,
@@ -42,12 +42,13 @@ import {
 } from "@/lib/firstAgent";
 
 import { AgentStep } from "./AgentStep";
-import { AgentTakingShape } from "./AgentTakingShape";
+import { AgentTakingShape, type Heard } from "./AgentTakingShape";
 import { BriefStep } from "./BriefStep";
 import { HearItStep } from "./HearItStep";
 import { QuestionsStep, type GivenAnswers } from "./QuestionsStep";
 import { ResultStep, TeamStep } from "./ResultStep";
-import { GuideSheet, GuideTop, StepBack, StepRail } from "./shell";
+import { GuideNote, GuideOpening, GuideRail, LeaveGuide } from "./guide";
+import { StepBack } from "./shell";
 import { FIRST } from "../../_ui/copy";
 import { WorkStep, WritingStep } from "./WorkStep";
 
@@ -60,25 +61,21 @@ const RAIL_STAGES: readonly Stage[] = ["brief", "agent", "hear"];
 /**
  * "MEET YOUR AGENT" (D-855, founder 23 Oct 2026): a new owner's first run.
  *
- * Three steps on a rail (redesign of 28 Nov 2026): the first card (the brief, its language
- * and what it does first) → Name and voice → Hear it, then the result and going live, with
- * the agent taking shape beside them. The agent is staff, a name and a voice; what it says
- * belongs to the first work it is given, a draft inbound line or a draft campaign, which Pip
- * writes. The card's job is posted when Name and voice makes the agent; "What first?" is
- * shown only when that pick was lost. It replaces the business setup wizard as the first
- * thing after sign-up; the wizard stays on the dashboard checklist and in Settings.
+ * Three steps on a rail: the first card (the brief, its language and what it does first) → Name and
+ * voice → Hear it, then the result and going live, on the stage the business was set up on
+ * (`OnboardingStage`): the home page's light with the call card on it, which is this agent taking
+ * shape (founder, 25 Dec 2026). The console's menu and bar are not drawn round it
+ * (`isFirstAgentGuide` in the layout). The agent is staff, a name and a voice; what it says belongs
+ * to the first work it is given, a draft inbound line or a draft campaign, which Pip writes. The
+ * card's job is posted when Name and voice makes the agent; "What first?" is shown only when that
+ * pick was lost.
  *
- * WHERE THE OWNER IS COMES FROM THE SERVER (`GET /v1/first-run`, the agents, the line or
- * campaign it drafted, the agent's calls), so a reload, another device or a return next week
- * lands on the same step. Moving
- * between steps on the screen is local; the server only learns what the owner decided.
+ * WHERE THE OWNER IS COMES FROM THE SERVER (`GET /v1/first-run`, the agents, the line or campaign it
+ * drafted, the agent's calls), so a reload, another device or a return next week lands on the same
+ * step. Moving between steps on the screen is local; the server only learns what the owner decided.
  *
- * Phone first: the rail is a row of three, the card a single line that opens, and each step's
- * one action is pinned in the thumb's reach. From `lg` the rail sits on the left, the step in
- * the middle and the card on the right.
- *
- * Pip (D-854's chat) is offered as "Talk it through with Pip instead" inside the same screen;
- * its owner consent (D-788) is unchanged.
+ * Pip (D-854's chat) is offered as "Talk it through with Pip instead" inside the same screen; its
+ * owner consent (D-788) is unchanged.
  */
 export function MeetYourAgent({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
@@ -113,6 +110,9 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   const [briefDraft, setBriefDraft] = useState<string | null>(null);
   const [given, setGiven] = useState<GivenAnswers | null>(null);
   const [typedName, setTypedName] = useState<string | null>(null);
+  // What the step on the screen puts on the card: the voice being played, an answer as it is said.
+  const [sounding, setSounding] = useState<string | null>(null);
+  const [heard, setHeard] = useState<Heard | null>(null);
 
   const workLoaded = (lineId === null || line.data !== undefined) && (campaignId === null || campaign.data !== undefined);
   const loaded =
@@ -150,7 +150,15 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   const startLanguage = startLanguageOf(languages);
   const agentWaitsForProfile = stage === "agent" && startLanguage === null;
 
-  let body: React.ReactNode;
+  const voiceStep = run.data?.build.steps.find((entry) => entry.step === "voice");
+  const voiceNote = {
+    about: voiceStep?.label ?? null,
+    words: voicePickNote(voiceStep?.fallback, voiceStep?.not_female),
+  };
+
+  // Set where the guide cannot be drawn yet: it stands as it does while it opens.
+  let opening = null as string | null;
+  let body: React.ReactNode = null;
   // A refusal or a first read that failed stands alone: there is no step to be on, and nothing
   // the rail or the agent's card could say.
   // Its calls only say where to pick the guide up, so once on a step a failed read of them changes nothing.
@@ -158,8 +166,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   const readFailed =
     (run.isError && !run.data) || (agents.isError && !agents.data) || callsFailed;
   const steps = write.allowed && !readFailed && stage !== null && stage !== "team";
-  // Every step brings its own panel; a refusal, a failure or the wait does not.
-  const bare = (words: React.ReactNode) => <Panel>{words}</Panel>;
+  const bare = (words: React.ReactNode) => <GuideNote>{words}</GuideNote>;
   if (!write.unknown && !write.allowed) body = bare(<RestrictionNote reason={write.reason} />);
   // Only while there is nothing to show: a later read that fails must not take away the step, with
   // the answers typed in it or the test call that is ringing.
@@ -170,8 +177,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
     body = bare(<ProblemNotice what="Its calls did not load." error={calls.error} onRetry={() => void calls.refetch()} />);
   // `stage` is set once everything is in. An agent made on the name step has calls to read again,
   // and waiting for them here would take that step away with the voices it is about to show.
-  else if (stage === null || write.unknown || agentWaitsForProfile)
-    body = bare(<Skeleton rows={6} label="Getting your agent ready…" />);
+  else if (stage === null || write.unknown || agentWaitsForProfile) opening = "Getting your agent ready…";
   else if (pip)
     body = (
       <PipPanel
@@ -187,7 +193,10 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   else {
     const data = run.data!;
     // A step that needs what an earlier one makes goes back to that one when it is missing.
-    const lost = (label: string) => bare(<Skeleton rows={4} label={label} />);
+    const lost = (label: string) => {
+      opening = label;
+      return null;
+    };
     switch (stage) {
       case "brief":
         body = (
@@ -209,6 +218,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
             run={data}
             given={given}
             onGiven={setGiven}
+            onHeard={setHeard}
             onBack={() => setStage("brief")}
             onDone={() => setStage("agent")}
           />
@@ -225,6 +235,8 @@ export function MeetYourAgent({ slug }: { slug: string }) {
             onBack={() => setStage("questions")}
             onDone={setStage}
             onName={setTypedName}
+            onSounding={setSounding}
+            voiceNote={voiceNote}
           />
         );
         break;
@@ -297,74 +309,73 @@ export function MeetYourAgent({ slug }: { slug: string }) {
     }
   }
 
-  const voiceStep = run.data?.build.steps.find((entry) => entry.step === "voice");
-  const voiceNote = voicePickNote(voiceStep?.fallback, voiceStep?.not_female);
+  if (opening !== null) return <GuideOpening label={opening} />;
+
   // The job stays in this tab until the agent is made, so the card reads it from there.
   const held = readCardPick(slug);
-  const picked = held.job;
-  const naming = stage === "agent" && agent === null;
+  const saved = run.data?.jobs[0];
+  const naming = stage === "agent" || stage === "work";
   const card = (compact: boolean) => (
     <AgentTakingShape
       agent={agent}
-      jobs={work ? (run.data?.jobs ?? []) : []}
-      // Before the agent is made the card shows the name and language it is about to get.
-      proposed={naming ? (typedName ?? run.data?.default_agent.name ?? null) : null}
-      language={run.data?.language_primary ?? (naming ? (held.language ?? startLanguage) : null)}
+      // While it is named the card follows the box, and before that shows the name it is about to get.
+      proposed={naming ? (typedName ?? agent?.name ?? run.data?.default_agent.name ?? null) : null}
+      naming={naming}
+      language={run.data?.language_primary ?? held.language ?? startLanguage}
       brief={run.data?.brief ?? null}
       pieces={pieces}
       loaded={stage !== null}
       compact={compact}
-      voiceNote={voiceNote}
-      voiceNoteFor={voiceStep?.label ?? null}
       documents={run.data?.documents ?? []}
-      work={work}
-      picked={picked}
-      picking={stage === "brief"}
+      answered={given?.kept.size ?? 0}
+      job={held.job ?? (isFirstWorkJob(saved) ? saved : null)}
+      sounding={sounding}
+      heard={stage === "questions" ? heard : null}
     />
   );
+  // From "Hear it" on, the step's own subject is on the light: the agent talking, the call, what it left.
+  const early = steps && stage !== "hear" && stage !== "result";
+  const skippable = write.allowed && !readFailed && stage !== "team";
+  const home = href(`/c/${slug}`);
 
   return (
-    <>
-      <GuideTop
-        title="Meet your agent"
-        skip={
-          write.allowed && !readFailed && stage !== "team"
-            ? { label: FIRST.skip, pendingLabel: FIRST.skipping, status: dismissFeedback.status, onClick: skip }
-            : null
-        }
-      />
-      <PageStack>
-        <ProblemNotice error={dismiss.error} />
-        {steps ? (
-          <div role="group" aria-label="Your progress">
-            <StepRail
-              steps={STEPS}
-              current={step}
-              layout="row"
-              onGo={(to) => to < step && setStage(RAIL_STAGES[to] ?? "brief")}
-            />
-          </div>
-        ) : null}
-
-        {/* While the agent is being made: the step, and its first call taking shape beside it. Once it is
-            made the step has the whole width, because the script, the conversation and the call say
-            everything that card would repeat. */}
-        {!steps || stage === "hear" || stage === "result" ? (
-          <section className="min-w-0" aria-label="This step">
-            {body}
-          </section>
-        ) : (
-          <GuideSheet
-            // On a phone the card comes with the second step: on the first there is nothing on it yet.
-            narrow={step > 0 ? card(true) : null}
-            sideLabel="Your agent as it takes shape"
-            side={card(false)}
+    <OnboardingStage
+      title="Meet your agent"
+      sideLabel={early ? "Your agent as it takes shape" : "Your agent"}
+      side={early ? card(false) : null}
+      narrow={early ? card(true) : null}
+      way={
+        skippable ? (
+          <ActionButton
+            variant="secondary"
+            className="text-base! max-lg:-mr-2 max-lg:border-transparent! max-lg:px-2! max-lg:text-brand-strong! max-lg:shadow-none! lg:min-h-10 lg:px-4!"
+            status={dismissFeedback.status}
+            pendingLabel={FIRST.skipping}
+            onClick={skip}
           >
-            {body}
-          </GuideSheet>
-        )}
-      </PageStack>
-    </>
+            {FIRST.skip}
+          </ActionButton>
+        ) : stage === "team" && agent ? null : (
+          <LeaveGuide to={home} />
+        )
+      }
+      rail={
+        steps ? (
+          <div role="group" aria-label="Your progress">
+            <GuideRail current={step} onGo={(to) => setStage(RAIL_STAGES[to] ?? "brief")} />
+          </div>
+        ) : null
+      }
+    >
+      {dismiss.error ? (
+        <div className={`${STAGE_COLUMN} shrink-0 pt-6`}>
+          <ProblemNotice error={dismiss.error} />
+        </div>
+      ) : null}
+      <section className="flex min-w-0 grow flex-col" aria-label="This step">
+        {body}
+      </section>
+    </OnboardingStage>
   );
 }
 
@@ -372,8 +383,8 @@ export function MeetYourAgent({ slug }: { slug: string }) {
 function AgentGone({ slug, agentId }: { slug: string; agentId: string | null }) {
   const { href } = useClientRealm();
   return (
-    <Panel className="space-y-4">
-      <p className="text-body text-ink">Your first agent was deleted.</p>
+    <GuideNote>
+      <p className="mb-4 text-base text-ink">Your first agent was deleted.</p>
       <div className="flex flex-wrap gap-3">
         <Link href={href(`/c/${slug}/agents/new`)} className={PRIMARY_BUTTON}>
           New agent
@@ -383,7 +394,7 @@ function AgentGone({ slug, agentId }: { slug: string; agentId: string | null }) 
           Bring it back
         </Link>
       </div>
-    </Panel>
+    </GuideNote>
   );
 }
 
@@ -431,8 +442,10 @@ function PipPanel({
     [href, router, slug],
   );
   return (
-    <div>
-      <StepBack onClick={onClose} />
+    <div className={`${STAGE_COLUMN} flex grow flex-col pt-5 pb-6`}>
+      <div>
+        <StepBack onClick={onClose} />
+      </div>
       <CopilotPanel
         session={session}
         holder={declared ?? holder}

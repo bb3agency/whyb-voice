@@ -1,46 +1,88 @@
 import clsx from "clsx";
 import type { ReactNode } from "react";
+import { User } from "lucide-react";
 
-import { Avatar, FIELD_NOTE } from "@/components/ui";
+import { CallCard, CallLine, CardBox, CardFoot, CardMark, CardRows } from "@/components/onboarding/callCard";
+import { FIELD_NOTE, initialsOf } from "@/components/ui";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
-/**
- * A business's nameplate: its mark, its name in large letters, and its web address on the strip
- * under them. The set-up form's first box IS one, so a person writes their name on it, and the
- * page that says the business is made shows the same one finished.
- */
-export const PLATE = "overflow-hidden rounded-xl border";
-/** The strip is as tall empty as with an address and its button, so nothing under it ever moves. */
-export const PLATE_STRIP = "flex min-h-12 items-center gap-x-2 border-t px-4 py-1 text-meta sm:px-5";
-
-/** The name on the plate. Forced, because a phone sets every box a person types in at 16px (`globals.css`). */
-export const PLATE_NAME = "text-[1.125rem]! tracking-[-0.01em] sm:text-[1.375rem]!";
-
-/** The initials in the circle that stands for this business in its own menu; an empty circle before there is a name. */
-export function BusinessMark({ name, className = "" }: { name: string; className?: string }) {
-  if (name.trim() === "") {
-    return (
-      <span
-        aria-hidden
-        className={`block size-11 shrink-0 rounded-full border border-dashed border-ink-faint sm:size-12 ${className}`}
-      />
-    );
-  }
-  return <Avatar name={name} className={`size-11 text-[17px] sm:size-12 ${className}`} />;
+/** What the set-up form knows of the business so far, for the card on the light. */
+export interface Plate {
+  name: string;
+  /** Its address, or empty while the name makes none. */
+  address: string;
+  /** What its agent will ask every caller, in the server's words. */
+  leads: readonly string[];
+  /** Who made it, once it is made. */
+  madeBy: string | null;
 }
+export const BLANK_PLATE: Plate = { name: "", address: "", leads: [], madeBy: null };
 
-/** Past this, the address and its host do not share a line with the button beside them. */
-const HOST_FITS_BEFORE = 25;
+/** On every lead, whatever the business. */
+const EVERY_LEAD = ["Name", "Phone number"] as const;
 
-/** Where the business's own pages stand. The host is left out where there is no room for it. */
-export function BusinessAddress({ slug }: { slug: string }) {
+/** Where the business's own pages stand. */
+export function businessAddress(slug: string): string {
   const host =
     clientConsoleUrl("").replace(/^https?:\/\//, "") || (typeof window === "undefined" ? "" : window.location.host);
+  return `${host}/c/${slug}`;
+}
+
+/**
+ * THE BUSINESS ON THE CARD that becomes its agent's: its name and address fill in as they are typed,
+ * and the kind of business says what a call will bring back. Made, it stands alone.
+ */
+export function PlateCard({ plate }: { plate: Plate }) {
+  const { name, address, leads, madeBy } = plate;
+  if (madeBy !== null)
+    return (
+      <CardBox>
+        <div className="stage-in flex flex-col items-center px-5 pt-10 pb-9 text-center lg:pt-14 lg:pb-12">
+          <span className="relative">
+            <CardMark className="size-24" />
+            <span
+              aria-hidden
+              className="absolute inset-4 grid place-items-center rounded-full bg-surface text-xl font-emphasis text-brand-strong"
+            >
+              {initialsOf(name)}
+            </span>
+          </span>
+          <p className="mt-5 max-w-full text-2xl leading-8 tracking-[-0.015em] text-balance text-ink [overflow-wrap:anywhere]">{name}</p>
+          <p className="mt-1 max-w-full text-base leading-6 text-ink-muted [overflow-wrap:anywhere]">{businessAddress(address)}</p>
+        </div>
+        <div className="border-t border-line px-5 py-3.5">
+          <CardFoot done title="Free trial started">
+            You are its {madeBy}.
+          </CardFoot>
+        </div>
+      </CardBox>
+    );
   return (
-    <span className="min-w-0 [overflow-wrap:anywhere]">
-      {slug.length < HOST_FITS_BEFORE ? <span className="hidden text-ink-muted sm:inline">{host}</span> : null}
-      <span className="text-ink">/c/{slug}</span>
-    </span>
+    <CallCard
+      mark={name}
+      name={name.trim() || "Your business"}
+      status={address ? businessAddress(address) : "Its web address is made from the name."}
+      live={address !== ""}
+      foot={
+        <CardFoot icon={<User />} title="A lead from a call">
+          Your agent asks and fills these in.
+        </CardFoot>
+      }
+    >
+      <CardRows rows={leads.length > 0 ? leads : EVERY_LEAD} />
+    </CallCard>
+  );
+}
+
+/** The same on a phone, over a form: one line. */
+export function PlateLine({ plate }: { plate: Plate }) {
+  return (
+    <CallLine
+      mark={plate.name}
+      name={plate.name.trim() || "Your business"}
+      status={plate.address ? businessAddress(plate.address) : "Then you meet your agent"}
+      live={plate.address !== ""}
+    />
   );
 }
 
@@ -52,7 +94,7 @@ export function LineUnder({ id, two = false, children }: { id?: string; two?: bo
   return (
     <div
       id={id}
-      className={clsx("mt-1.5 text-ink-muted [overflow-wrap:anywhere] *:mt-0", FIELD_NOTE, two && "min-h-10")}
+      className={clsx("mt-2 text-ink-muted [overflow-wrap:anywhere] *:mt-0", FIELD_NOTE, two && "sm:min-h-10")}
     >
       {children}
     </div>

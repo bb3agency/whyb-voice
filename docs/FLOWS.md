@@ -56,8 +56,8 @@ Trigger: Sri opens Admin → New Client: one screen, one "Create and invite" (D-
 3a. **"Meet your agent", the first run (D-855, evolving D-854)**: after sign-up (and at the
    `/c` junction while `GET /v1/first-run` says `due`) a new owner, signed up or invited, goes
    to `/c/{slug}/agents/first`; the dashboard, the Agents screen and the wizard's last screen
-   link there while the account has no agent. Steps beside a card that fills in (D-1001):
-   **About your business** (one brief, pre-filled from the trade, typed or spoken
+   link there while the account has no agent. Steps beside a card that fills in (D-1001), on one
+   stage without the console's menu (D-1193): **Your business** (one brief, pre-filled from the trade, typed or spoken
    in up to three 30-second pieces whose audio is deleted once heard; or Pip's chat
    instead), and beside it up to three files (`first_run/models.MAX_DOCUMENTS`, D-918).
    Each file is an ordinary knowledge upload (`POST /v1/kb/uploads`, same formats, limits,

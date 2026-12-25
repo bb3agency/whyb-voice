@@ -64,7 +64,7 @@ export interface FirstAgentState {
  * voice.
  */
 export const STEPS = [
-  { id: "about", label: "About your business" },
+  { id: "about", label: "Your business" },
   { id: "agent", label: "Name and voice" },
   { id: "hear", label: "Hear it" },
 ] as const;
@@ -392,6 +392,19 @@ export function trialMinutesLine(trial: {
   daily_cap: number;
   calls_today: number;
 }): string {
+  return trialMinutesParts(trial).join(" ");
+}
+
+/** "About 5 calls. Each stops at 3 minutes.", from the server's figures; null where they say nothing. */
+export function trialCallsWords(trial: { minutes_left?: number | null; max_call_seconds: number }): string | null {
+  const calls = callsLeft(trial.minutes_left, trial.max_call_seconds);
+  return calls === null
+    ? null
+    : `About ${calls} ${calls === 1 ? "call" : "calls"}. Each stops at ${formatCallCap(trial.max_call_seconds)}.`;
+}
+
+/** The same, a sentence each, for a screen that says some of it elsewhere. The last is the day's. */
+export function trialMinutesParts(trial: Parameters<typeof trialMinutesLine>[0]): string[] {
   const parts: string[] = [];
   if (trial.free_minutes !== null && trial.free_minutes !== undefined) {
     const left = trial.minutes_left ?? 0;
@@ -405,7 +418,7 @@ export function trialMinutesLine(trial: {
   }
   if (trial.max_call_seconds > 0) parts.push(`Each call stops at ${formatCallCap(trial.max_call_seconds)}.`);
   if (trial.daily_cap > 0) parts.push(`You can make ${trial.daily_cap} a day (${trial.calls_today} today).`);
-  return parts.join(" ");
+  return parts;
 }
 
 /**

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
+import { PART } from "@/components/onboarding/stage";
+import { TEXT_ACTION } from "@/components/console/section";
 import { useActionFeedback } from "@/components/arc/feedback";
-import { PipMark } from "@/components/illustration/pip";
 import { ProblemNotice } from "@/components/ui";
 import { startLanguageOf, useAgentLanguages } from "@/lib/api/agentLanguages";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
@@ -22,17 +23,13 @@ import {
 } from "@/lib/firstAgent";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
+import { Why } from "@/components/why";
 
 import { BriefComposer } from "./BriefComposer";
 import { useBriefDocuments } from "./BriefDocuments";
 import { JOB_GROUP, JobChoices } from "./JobChoice";
-import { StepScreen } from "./shell";
+import { GuideStep } from "./guide";
 import { FIRST } from "../../_ui/copy";
-import { Why } from "@/components/why";
-
-/** The other way to do this step: there to be found, quieter than the one filled button. */
-const QUIET_ACTION =
-  "press button-words inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-meta font-emphasis text-ink-muted transition-colors duration-(--duration-fast) hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11";
 
 /** The card's question, which also names the box. */
 export const BRIEF_TITLE = "What should your agent do?";
@@ -141,8 +138,8 @@ export function BriefStep({
   };
 
   return (
-    <div onDragOver={files.onDragOver} onDragLeave={files.onDragLeave} onDrop={files.onDrop}>
-      <StepScreen
+    <div className="flex min-w-0 grow flex-col" onDragOver={files.onDragOver} onDragLeave={files.onDragLeave} onDrop={files.onDrop}>
+      <GuideStep
         title={BRIEF_TITLE}
         titleId={titleId}
         hint={
@@ -152,21 +149,15 @@ export function BriefStep({
             <Why inline>Pip trains your agents from this and writes their first script.</Why>
           </>
         }
-        primary={
-          <>
-            Continue
-            <ArrowRight aria-hidden className="h-4 w-4" />
-          </>
-        }
+        primary="Continue"
         status={saveFeedback.status}
         pendingLabel="Saving…"
         waitingFor={waitingFor}
         onSubmit={submit}
         aside={
           pipOff === null ? (
-            <button type="button" className={QUIET_ACTION} onClick={onPip}>
-              <PipMark size={16} className="shrink-0" />
-              Talk it through with {ASSISTANT_NAME} instead
+            <button type="button" className={TEXT_ACTION} onClick={onPip}>
+              Talk it through with {ASSISTANT_NAME}
             </button>
           ) : null
         }
@@ -185,14 +176,14 @@ export function BriefStep({
           onHearing={setHearing}
         />
 
-        {/* The language stands at the end of the jobs' own line where there is room, and above it on a
-            phone. It is laid over that line, not put in it, because it is not one of the jobs. */}
+        {/* The language stands at the end of the jobs' own line. It is laid over that line, not put in
+            it, because it is not one of the jobs. */}
         <div className="@container">
           <div className="grid grid-cols-1">
-            <div className="@md:relative @md:col-start-1 @md:row-start-1 @md:-mt-1.5 @md:self-start @md:justify-self-end">
+            <div className="relative col-start-1 row-start-1 -mt-2 self-start justify-self-end touch:-mt-2.5">
               <LanguagePick value={language} choices={languages.choices} onChange={pickLanguage} />
             </div>
-            <div className="min-w-0 @md:col-start-1 @md:row-start-1">
+            <div className="col-start-1 row-start-1 min-w-0">
               <JobPick job={job} suggested={suggested !== null} onPick={pickJob} />
             </div>
           </div>
@@ -200,7 +191,7 @@ export function BriefStep({
 
         {pipOff !== null ? <p className="text-meta text-ink-muted">{pipOff}</p> : null}
         {save.error ? <ProblemNotice error={save.error} /> : null}
-      </StepScreen>
+      </GuideStep>
     </div>
   );
 }
@@ -222,14 +213,17 @@ function LanguagePick({
   // A held or saved language the server no longer offers stays shown rather than jumping.
   const options = choices.some((choice) => choice.value === value) || value === "" ? choices : [{ value }, ...choices];
   return (
-    <div className="flex items-center text-body text-ink-muted">
-      <label htmlFor={id}>Speaks first in</label>
+    <div className="flex items-center text-base text-ink-muted">
+      <label htmlFor={id}>
+        <span aria-hidden>Speaks</span>
+        <span className="sr-only">Speaks first in</span>
+      </label>
       <span className="relative inline-flex items-center">
         <select
           id={id}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="field-sizing-content min-h-8 cursor-pointer appearance-none rounded-md bg-transparent pr-6 pl-1.5 text-[1rem] font-semibold text-brand-strong transition-colors duration-(--duration-fast) hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:text-body touch:min-h-11"
+          className="field-sizing-content min-h-8 cursor-pointer appearance-none rounded-md bg-transparent pr-6 pl-1.5 text-base font-emphasis text-brand-strong transition-colors duration-(--duration-fast) hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
         >
           {options.map((choice) => (
             <option key={choice.value} value={choice.value} lang={choice.value}>
@@ -255,7 +249,7 @@ function JobPick({
 }) {
   return (
     <fieldset className={JOB_GROUP}>
-      <legend className="mb-2 text-body font-semibold text-ink">What it does first</legend>
+      <legend className={`mb-3 ${PART}`}>What it does first</legend>
       <JobChoices name="first-job" chosen={job} onPick={onPick} />
       {suggested ? <p className="mt-2 text-meta text-ink-muted">{FIRST.workSuggested}</p> : null}
     </fieldset>

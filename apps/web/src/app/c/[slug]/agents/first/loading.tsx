@@ -1,6 +1,6 @@
-import { RouteLoading } from "@/components/console/routeLoading";
+import { GuideOpening } from "./guide";
 
 /** Meeting your agent (the first run), while its code arrives. */
 export default function Loading() {
-  return <RouteLoading shape="steps" label="Opening…" />;
+  return <GuideOpening label="Opening…" />;
 }

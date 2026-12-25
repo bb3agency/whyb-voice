@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +8,7 @@ import { keepAnswers, lastPlace } from "@/lib/authn/lastPlace";
 import { rememberSession } from "@/lib/authn/signedOutNotice";
 import { BUSINESS_TYPES_PATH } from "@/lib/businessTypes";
 
+import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
 import { noContent, noReply, problem, stillLoading, stubApi, type ApiCall } from "./harness";
 import { SIGNUP_TERMS_FIXTURE } from "./signupTermsFixture";
 
@@ -518,13 +519,31 @@ describe("the success panel", () => {
     expect(text).toContain("owner");
   });
 
-  it("prints the server's next steps verbatim", async () => {
+  it("leads on to the agent, saying what its guide asks for in order", async () => {
     await submit({ [SIGNUP]: CREATED });
-    expect(
-      await screen.findByText(
-        "Top up your wallet before any outbound call can go out.",
-      ),
-    ).toBeTruthy();
+    const next = await screen.findByRole("list", { name: "What happens next" });
+    expect(within(next).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Tell it about your business"),
+      expect.stringContaining("Give it a name and a voice"),
+      expect.stringContaining("Hear it"),
+    ]);
+  });
+
+  it("puts the business on the card as it is typed, and finished once it is made", async () => {
+    stubApi({ [SIGNUP]: CREATED });
+    await mount();
+    const card = within(screen.getByRole("complementary", { name: "Your business" }));
+    expect(card.getAllByText("Your business").length).toBeGreaterThan(0);
+    fill();
+    expect(card.getAllByText("Sri Sai Dental Care").length).toBeGreaterThan(0);
+    const clinic = BUSINESS_TYPES_FIXTURE.choices.find((choice) => choice.value === "clinic")!;
+    const first = clinic.hint.split(",")[0]!.trim();
+    expect(card.getByText(new RegExp(`^${first}$`, "i"))).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
+    });
+    expect(await card.findByText("Free trial started")).toBeTruthy();
+    expect(card.getByText("You are its owner.")).toBeTruthy();
   });
 });
 

@@ -2,12 +2,12 @@
 
 import { useId } from "react";
 
-import { FIELD, FIELD_LABEL } from "@/components/ui";
+import { PART, STAGE_FIELD } from "@/components/onboarding/stage";
+import { FIELD } from "@/components/ui";
 import { clockRange } from "@/lib/clock";
 import { DAYS, type Day, type DraftAnswer, type HoursAnswer } from "@/lib/firstRunQuestions";
 
 import { FIRST } from "../../_ui/copy";
-import { HeardAs } from "./HeardAs";
 
 /** "Mon to Sat, 9am to 6pm", from the open days and the two times. */
 export function hoursSummary(hours: HoursAnswer): string {
@@ -30,6 +30,11 @@ export function hoursSummary(hours: HoursAnswer): string {
           .join(", ");
   const timed = hours.opens !== "" && hours.closes !== "";
   return timed ? `${days}, ${clockRange(hours.opens, hours.closes)}` : days;
+}
+
+/** The open hours as the agent will say them. */
+export function hoursSaid(summary: string): string {
+  return summary.startsWith("Closed") ? `We are ${summary.toLowerCase()}.` : `We are open ${summary.replace(/^Every/, "every")}.`;
 }
 
 const MINUTES_IN_DAY = 24 * 60;
@@ -70,20 +75,19 @@ export function HoursWeek({ answer, onChange }: { answer: DraftAnswer; onChange:
       closed: open ? hours.closed.filter((closed) => closed !== day) : [...hours.closed, day],
     });
   const blocks = openBlocks(hours.opens, hours.closes);
-  const shut = hours.closed.length === DAYS.length;
   return (
-    <div className="max-w-xl space-y-5">
+    <div className="space-y-7">
       <fieldset className="@container min-w-0">
-        <legend className="text-meta text-ink-muted">
+        <legend className="text-base leading-6 text-ink-muted">
           <span className="sr-only">Open on. </span>Tap a day to close or open it.
         </legend>
-        <div className="mt-2.5 grid grid-cols-7 gap-1 @md:gap-2">
+        <div className="mt-4 grid grid-cols-7 gap-1.5 @md:gap-2">
           {DAYS.map((day) => {
             const open = !hours.closed.includes(day.id);
             return (
               <label
                 key={day.id}
-                className="press group flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-md has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2"
+                className="press group flex min-w-0 cursor-pointer flex-col-reverse items-center gap-2 rounded-xl has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-strong has-[:focus-visible]:ring-offset-2"
               >
                 <input
                   type="checkbox"
@@ -91,13 +95,13 @@ export function HoursWeek({ answer, onChange }: { answer: DraftAnswer; onChange:
                   checked={open}
                   onChange={(event) => toggleDay(day.id, event.target.checked)}
                 />
-                <span aria-hidden className={`text-meta ${open ? "font-semibold text-ink" : "text-ink-muted"}`}>
+                <span aria-hidden className={`text-sm leading-5 ${open ? "font-emphasis text-ink" : "text-ink-muted"}`}>
                   {day.label}
                 </span>
                 <span className="sr-only">{day.name}</span>
                 <span
                   aria-hidden
-                  className={`relative block h-24 w-full overflow-hidden rounded-md transition-colors duration-(--duration-fast) ${
+                  className={`relative block h-32 w-full overflow-hidden rounded-xl transition-colors duration-(--duration-fast) ${
                     open ? "bg-brand-soft group-hover:bg-brand/20" : "bg-surface-muted group-hover:bg-line"
                   }`}
                 >
@@ -105,12 +109,12 @@ export function HoursWeek({ answer, onChange }: { answer: DraftAnswer; onChange:
                     blocks.map((block) => (
                       <span
                         key={block.top}
-                        className="absolute inset-x-0 rounded-[3px] bg-brand"
+                        className="absolute inset-x-1 rounded-lg bg-brand transition-[top,height] duration-(--duration-base) ease-out motion-reduce:transition-none"
                         style={{ top: `${block.top}%`, height: `${block.height}%` }}
                       />
                     ))
                   ) : (
-                    <span className="absolute inset-0 grid place-items-center text-meta text-ink-muted">
+                    <span className="absolute inset-0 grid place-items-center text-sm text-ink-muted">
                       <span className="@md:hidden">Off</span>
                       <span className="hidden @md:inline">Closed</span>
                     </span>
@@ -121,15 +125,15 @@ export function HoursWeek({ answer, onChange }: { answer: DraftAnswer; onChange:
           })}
         </div>
       </fieldset>
-      <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[9.5rem_9.5rem_minmax(0,1fr)]">
+      <div className="grid max-w-sm grid-cols-2 gap-3 max-[22rem]:grid-cols-1">
         <TimeField id={opens} label="Opens" value={hours.opens} onChange={(value) => setHours({ ...hours, opens: value })} />
         <TimeField id={closes} label="Closes" value={hours.closes} onChange={(value) => setHours({ ...hours, closes: value })} />
-        <p className="text-meta text-ink-muted max-sm:col-span-2 sm:pb-1.5 sm:pl-1">{FIRST.hoursLater}</p>
+        <p className="col-span-full text-sm leading-5 text-ink-muted">{FIRST.hoursLater}</p>
       </div>
-      <HeardAs label="Callers may hear" live>
-        {shut ? null : "We are open "}
-        <span className={shut ? undefined : "font-semibold"}>{hoursSummary(hours)}</span>
-      </HeardAs>
+      {/* Seen on the agent's card beside the step; read out here, where the hours are changed. */}
+      <p aria-live="polite" className="sr-only">
+        Callers may hear: {hoursSaid(hoursSummary(hours))}
+      </p>
     </div>
   );
 }
@@ -147,7 +151,7 @@ function TimeField({
 }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className={FIELD_LABEL}>
+      <label htmlFor={id} className={`block ${PART}`}>
         {label}
       </label>
       <input
@@ -155,7 +159,7 @@ function TimeField({
         type="time"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className={`${FIELD} min-h-12 text-[1rem]! font-semibold tabular-nums max-sm:px-2.5 sm:text-heading!`}
+        className={`${FIELD} mt-2 ${STAGE_FIELD} tabular-nums max-sm:px-4!`}
       />
     </div>
   );

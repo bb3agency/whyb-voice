@@ -159,13 +159,20 @@ export function useFirstWordsSound(
 export type FirstWordsSound = ReturnType<typeof useFirstWordsSound>;
 
 /** The one button that plays, pauses and plays again. */
-export function FirstWordsButton({ sound }: { sound: FirstWordsSound }) {
+export function FirstWordsButton({
+  sound,
+  short = false,
+}: {
+  sound: FirstWordsSound;
+  /** One word on it, where the words it plays stand right under. Its name stays whole. */
+  short?: boolean;
+}) {
   const { playing, finished } = sound;
   return (
     <ActionButton
       variant="secondary-sm"
       status={sound.fetching ? "pending" : "idle"}
-      pendingLabel="Getting it ready…"
+      pendingLabel={short ? "" : "Getting it ready…"}
       onClick={sound.press}
       aria-label={playing ? "Pause its first words" : "Hear its first words"}
     >
@@ -176,7 +183,7 @@ export function FirstWordsButton({ sound }: { sound: FirstWordsSound }) {
       ) : (
         <Play aria-hidden className="h-4 w-4" />
       )}
-      <span aria-hidden>{playing ? "Pause" : finished ? "Hear it again" : "Hear its first words"}</span>
+      <span aria-hidden>{playing ? "Pause" : short ? "Listen" : finished ? "Hear it again" : "Hear its first words"}</span>
     </ActionButton>
   );
 }

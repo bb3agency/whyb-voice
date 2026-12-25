@@ -132,6 +132,10 @@
   /* The icon set's chevron; a picture takes no token, so its grey is `--text-muted`'s. */
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5b53' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
+/* Setting up, from the business's name to going live, has the round buttons of the home page. */
+:root:has([data-look="whyb"]) [data-onboarding] .button-words {
+  border-radius: 9999px;
+}
 /* Words beside a 44px button are read at its size. */
 @media (pointer: coarse) {
   :root:has([data-look="whyb"]):not(.dark) {
