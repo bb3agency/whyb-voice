@@ -839,10 +839,13 @@ async def _send_template(
     if graph.token_refused(response.status_code, body):
         # The key itself: the same outcome as any lapsed account, which Needs attention reads.
         return _refused("auth_failed", status_code=response.status_code)
+    # Too much at once, whichever status it came under: tried again, not dropped as a refusal.
+    busy = graph.error_code(body) in graph.TRY_AGAIN_CODES
+    status_code = 429 if busy else response.status_code
     return ExecutionResult(
         ok=False,
-        payload={"error": "send_failed", "status_code": response.status_code},
-        status=f"http_{response.status_code}",
+        payload={"error": "send_failed", "status_code": status_code},
+        status=f"http_{status_code}",
     )
 
 

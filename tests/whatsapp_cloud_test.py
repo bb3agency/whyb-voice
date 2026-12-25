@@ -332,6 +332,14 @@ async def test_an_uncoded_4xx_is_our_request_being_wrong_and_is_permanent() -> N
     assert result.retryable is False
 
 
+@pytest.mark.parametrize("code", [4, 80007, 130429, 131016, 131056])
+async def test_a_try_again_code_under_a_400_is_tried_again(code: int) -> None:
+    result = await _transport(lambda _: _error(code, status=400)).send(_message())
+
+    assert result.status is SendStatus.TRANSPORT_FAILED
+    assert result.reason == RATE_LIMITED_REASON
+
+
 async def test_an_unknown_numeric_code_falls_through_to_the_status() -> None:
     """The code table is deliberately small — a table copied wholesale from a secondary
     source would be a large surface of unverified claims. A member it does not name must

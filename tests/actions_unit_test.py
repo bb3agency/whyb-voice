@@ -493,6 +493,58 @@ async def test_a_blank_template_value_is_missing_not_sent_empty(
     assert result.payload == {"error": "missing_template_value", "missing": ["customer_name"]}
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("code", "retried"), [(130429, True), (131056, True), (132000, False)])
+async def test_a_message_meta_was_too_busy_for_is_not_a_refusal(
+    monkeypatch: pytest.MonkeyPatch, code: int, retried: bool
+) -> None:
+    """Meta sends its "try again" codes under a 400 too, and a 400 after a call is final."""
+    from apps.api.integrations import egress_guard
+    from apps.api.whatsapp import template_users
+    from apps.workers.client_actions import _transient
+
+    async def values(_session: Any, *, values: list[str], **_kw: Any) -> list[str]:
+        return values
+
+    async def unnoted(*_a: Any, **_kw: Any) -> None:
+        return None
+
+    async def public(host: str, port: int) -> tuple[str, ...]:
+        return ("93.184.216.34",)
+
+    monkeypatch.setattr(egress_guard, "resolve_addresses", public)
+    monkeypatch.setattr(template_users, "values_for", values)
+    monkeypatch.setattr(execution, "_note_refused_by_meta", unnoted)
+    monkeypatch.setattr(execution, "resolve_credential", _fake_secret("KEY"))
+    monkeypatch.setattr(whatsapp, "check_dispatch", _fake_allowed_dispatch())
+    monkeypatch.setattr(whatsapp, "read_messaging_consent", _fake_consent(messageable=True))
+    tool = _loaded(
+        kind="whatsapp",
+        provider="meta_cloud",
+        credential_id=uuid4(),
+        config=WhatsAppConfig(
+            recipient_param="caller",
+            template="booking_confirmed",
+            language="en",
+            phone_number_id="1234567890",
+        ).model_dump(),
+        params=[{"name": "caller", "source": "lead_var", "lead_var": "caller_phone"}],
+    )
+    async with _mock_client(
+        lambda _request: httpx.Response(400, json={"error": {"code": code}})
+    ) as client:
+        result = await execution.execute_action(
+            _FakeSession(),
+            tool=tool,
+            received={"caller": "+919000000000"},
+            source="after_call",
+            client=client,
+            audit=False,
+        )
+    assert not result.ok
+    assert _transient(result.status, result.payload) is retried
+
+
 def test_every_builder_sends_template_values_on_one_line() -> None:
     """A new line, a tab or a run of spaces in a template variable is refused by Meta
     (reported as error 132018), and AiSensy and Interakt fill the same Meta templates. A

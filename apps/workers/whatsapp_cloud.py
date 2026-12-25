@@ -154,6 +154,7 @@ from apps.api.actions.whatsapp import template_text
 from apps.api.core.logging import get_logger
 from apps.api.integrations.egress_guard import egress_client
 from apps.api.reliability.service_refusals import doubt
+from apps.api.whatsapp.graph import TRY_AGAIN_CODES
 from apps.api.whatsapp.sends import PAYMENT_ERROR_CODE
 from apps.api.whatsapp.webhooks import message_ref
 from apps.workers.whatsapp import SendResult, SendStatus, WhatsAppMessage
@@ -434,6 +435,8 @@ def _classify(status: int, code: int | None) -> SendResult:
     if code is not None and code in _CODE_REASONS:
         send_status, reason = _CODE_REASONS[code]
         return SendResult(send_status, reason=reason)
+    if code in TRY_AGAIN_CODES:
+        return SendResult(SendStatus.TRANSPORT_FAILED, reason=RATE_LIMITED_REASON)
     if status in _TRANSIENT_STATUS:
         return SendResult(
             SendStatus.TRANSPORT_FAILED,
