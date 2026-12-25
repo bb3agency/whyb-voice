@@ -11,6 +11,7 @@ import { LookMarker } from "@/components/lookMarker";
 import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
 import { OfflineBanner } from "@/components/offline";
 import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
+import { UpdatedAgreements } from "@/components/paperwork/UpdatedAgreements";
 import { PhoneServiceBanner } from "@/components/phoneService";
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, SkipLink } from "@/components/ui";
 import { LeaveGuard } from "@/components/leaveGuard";
@@ -94,6 +95,7 @@ export default function ClientRealmLayout({
             {/* A refusal for paperwork opens its acceptance in place, on any screen. */}
             <ClientAgentRoster>
             <PaperworkProvider>
+            <UpdatedAgreements />
             <WrongAccountRedirect slug={slug} />
               {/* Whose account an operator is in: over everything, and never folded away. */}
               <ViewAsBanner slug={slug} />

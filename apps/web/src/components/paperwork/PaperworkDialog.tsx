@@ -74,10 +74,13 @@ export function ownerNames(members: readonly { role: string; name?: string | nul
 export function PaperworkDialog({
   kinds,
   retry,
+  updated = false,
   onClose,
 }: {
   kinds: readonly PaperworkKind[];
   retry?: () => void;
+  /** Opened by a new version of the agreements, not by a refused action (`UpdatedAgreements`). */
+  updated?: boolean;
   onClose: () => void;
 }) {
   const { session, href } = useClientRealm();
@@ -173,7 +176,7 @@ export function PaperworkDialog({
     }
   }
 
-  const title = kinds.length === 1 ? TITLE[kinds[0]] : "A few things to accept first";
+  const title = updated ? "We have updated our terms" : kinds.length === 1 ? TITLE[kinds[0]] : "A few things to accept first";
   const owner = ownerNames(members.data);
   const blockedNumbers = wants.has("numbers") && numbers.data !== undefined && numbersDue && toConfirm.length === 0;
   // Nothing to accept, or nobody here who may: the body says so, and "Accept below" would not hold.
@@ -250,7 +253,15 @@ export function PaperworkDialog({
   return (
     <ModalDialog
       title={title}
-      description={asksBelow ? (retry ? "Accept below and we try it again." : "Accept below to carry on.") : null}
+      description={
+        !asksBelow
+          ? null
+          : updated
+            ? "Please read and accept the new version. A campaign that is already running carries on."
+            : retry
+              ? "Accept below and we try it again."
+              : "Accept below to carry on."
+      }
       onClose={onClose}
       actions={
         <>
