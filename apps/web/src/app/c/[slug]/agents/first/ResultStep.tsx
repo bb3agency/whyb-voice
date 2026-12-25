@@ -125,7 +125,11 @@ export function ResultStep({
             )
           }
         >
-          <HowItBegan turns={detail.data?.transcript ?? []} />
+          {detail.data ? (
+            <HowItBegan turns={detail.data.transcript ?? []} />
+          ) : detail.isError ? null : (
+            <Skeleton rows={3} label="Loading what was said" />
+          )}
         </CallCard>
       }
     >

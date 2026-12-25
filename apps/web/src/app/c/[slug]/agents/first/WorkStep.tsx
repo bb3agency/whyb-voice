@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, RotateCw } from "lucide-react";
+import { BookOpen, Check, RotateCw } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
@@ -10,12 +10,10 @@ import { useRequestCampaignScript } from "@/lib/api/campaignWorkspace";
 import { useStartFirstWork, type FirstRun } from "@/lib/api/firstRun";
 import { useRequestLineScript } from "@/lib/api/inboundLines";
 import { useClientRealm } from "@/lib/api/session";
-import { jobFromBrief, workHref, type FirstWork, type FirstWorkJob } from "@/lib/firstAgent";
-
-import { BookOpen } from "lucide-react";
+import { jobFromBrief, languageShortLabel, workHref, type FirstWork, type FirstWorkJob } from "@/lib/firstAgent";
 import { CALLER_SAYS, CallCard, CardFoot, NOT_SAID_YET } from "@/components/onboarding/callCard";
-import { languageShortLabel } from "@/lib/firstAgent";
 import { useExampleQuestions } from "@/lib/useVerticalExamples";
+
 import { DoneMark, GuideStep } from "./guide";
 import { JOB_GROUP, JobChoices } from "./JobChoice";
 import { WorkingStage } from "./LiveStage";

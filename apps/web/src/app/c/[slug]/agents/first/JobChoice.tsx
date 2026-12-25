@@ -106,10 +106,12 @@ function ListRung() {
   return (
     <>
       <span className="flex justify-between gap-2">
-        Kavya Reddy<span className="text-brand-strong">Interested</span>
+        <span>Kavya Reddy</span>
+        <span className="text-brand-strong">Interested</span>
       </span>
       <span className="flex justify-between gap-2">
-        Sai Charan<span className="text-ink-muted">Call back</span>
+        <span>Sai Charan</span>
+        <span className="text-ink-muted">Call back</span>
       </span>
     </>
   );
