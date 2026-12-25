@@ -9,6 +9,7 @@ import type { LeadNouns } from "./businessCapabilities";
 import { clientNavigation, inAccountWords } from "./clientNav";
 import { lookup } from "./lookup";
 import { currentNavItem } from "./nav";
+import { placeOnScreen } from "./placeTabs";
 
 /** Screens reached from a flow rather than the sidebar, by the path segment after the slug. */
 const UNLISTED: Readonly<Record<string, string>> = {
@@ -18,6 +19,16 @@ const UNLISTED: Readonly<Record<string, string>> = {
   // Opened from the person's name at the foot of the sidebar.
   account: "Your account",
 };
+
+/**
+ * The heading over a page: the menu's word for it, so a tab of Calls is headed "Calls". A row of Settings
+ * and a page behind a button keep their own names. The browser's own tab keeps `clientPageTitle`.
+ */
+export function clientPageHeading(slug: string, pathname: string, nouns?: LeadNouns): string {
+  const groups = clientNavigation(slug);
+  const place = placeOnScreen(nouns ? inAccountWords(groups, slug, nouns) : groups, pathname);
+  return place?.tabs ? place.heading : clientPageTitle(slug, pathname, nouns);
+}
 
 /** `nouns` names the leads screens in the account's words (`useLeadNouns`); omitted: "Leads". */
 export function clientPageTitle(slug: string, pathname: string, nouns?: LeadNouns): string {

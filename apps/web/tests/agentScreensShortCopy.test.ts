@@ -43,7 +43,9 @@ const FILES = [
   "AgentModel.tsx",
   "[agentId]/AgentWorkspace.tsx",
   "[agentId]/sections/agentHeader.tsx",
-  "[agentId]/sections/whatItSays.tsx",
+  "[agentId]/sections/setUp.tsx",
+  "[agentId]/sections/agentCalls.tsx",
+  "[agentId]/sections/voiceTab.tsx",
   "[agentId]/sections/agentJobsList.tsx",
   "[agentId]/sections/notesTab.tsx",
   "[agentId]/sections/settingsTab.tsx",
@@ -76,7 +78,7 @@ const HIDDEN: Hidden = {
   attrs: /^(info|title|aria-[a-z]+|className|href|id|key|prompt|data-[a-z-]+)$/,
   props: new Set(["info", "facts", "prompt", "why"]),
   // What the screen tells the assistant, which no person sees.
-  calls: new Set(["useCopilotSurface", "CopilotSurfaceScope"]),
+  calls: new Set(["useCopilotSurface", "useRowSurface", "CopilotSurfaceScope"]),
   // A request sent to the assistant, never shown. `wholeRequestFor` is `WHOLE_REQUEST` with
   // the agent's name in it, now measured whole rather than as two short template pieces.
   constants: /_REQUEST$|^wholeRequestFor$/,

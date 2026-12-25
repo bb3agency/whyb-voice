@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 
-import { PageColumns, Panel, PanelSections } from "@/components/console/panel";
+import { Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ProblemNotice, Skeleton } from "@/components/ui";
@@ -18,57 +18,43 @@ import type { Agent } from "@/lib/api/agents";
 import { pauseLabel, sourceLabel, useAgentCallHandling } from "@/lib/api/callHandling";
 import { usePendingChanges } from "@/lib/api/publishing";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
-import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { AgentCallHandlingRows } from "../../panels/callHandling";
 import { CallerContinuity } from "../../panels/callerContinuity";
 import { BackgroundSound, CallCapChoice, VoiceChoice } from "../../panels/delivery";
-import { Handover } from "../../panels/handover";
 import { VoiceNow, WorstCaseCost } from "../../panels/publishing";
 import { ClientVoiceTuning } from "../../panels/voiceTuning";
 import { AgentVoiceNotes } from "../../panels/voiceNotes";
+import { useRowSurface } from "../../rowSurface";
 
 function usePending(agentId: string) {
   const session = useClientSession();
   return usePendingChanges(session, agentId);
 }
 
-/** The voices on the left; beside them how the chosen one sounds, and `children` (its languages). */
-export function VoiceSection({ agent, children }: { agent: Agent; children: ReactNode }) {
+/** The voice callers hear and the voices to choose from, then how the chosen one sounds. */
+export function VoiceSection({ agent }: { agent: Agent }) {
   const pending = usePending(agent.id);
   const { session, href } = useClientRealm();
   if (!pending.data) {
     return (
-      <PageColumns side={children}>
-        <Panel>
-          {pending.isLoading ? (
-            <Skeleton rows={4} />
-          ) : (
-            <ProblemNotice
-              what="Its voice did not load."
-              error={pending.error ?? new Error("Nothing came back.")}
-              onRetry={() => void pending.refetch()}
-            />
-          )}
-        </Panel>
-      </PageColumns>
+      <Panel>
+        {pending.isLoading ? (
+          <Skeleton rows={4} />
+        ) : (
+          <ProblemNotice
+            what="Its voice did not load."
+            error={pending.error ?? new Error("Nothing came back.")}
+            onRetry={() => void pending.refetch()}
+          />
+        )}
+      </Panel>
     );
   }
   return (
-    <PageColumns
-      side={
-        <>
-          <ClientVoiceTuning agentId={agent.id} voiceId={agent.engine_voice_id ?? null} />
-          <Panel className="empty:hidden">
-            <BackgroundSound agentId={agent.id} />
-          </Panel>
-          <AgentVoiceNotes agentId={agent.id} />
-          {children}
-        </>
-      }
-    >
-      <Section panel headingLevel={3} title="Voice">
+    <>
+      <Panel>
         <PanelSections>
           <div>
             <ReadAgainFailed className="pb-3" what="Its voice did not load again." read={pending} />
@@ -82,8 +68,13 @@ export function VoiceSection({ agent, children }: { agent: Agent; children: Reac
           </div>
           <VoiceChoice agentId={agent.id} state={pending.data} />
         </PanelSections>
-      </Section>
-    </PageColumns>
+      </Panel>
+      <ClientVoiceTuning agentId={agent.id} voiceId={agent.engine_voice_id ?? null} />
+      <Panel className="empty:hidden">
+        <BackgroundSound agentId={agent.id} />
+      </Panel>
+      <AgentVoiceNotes agentId={agent.id} />
+    </>
   );
 }
 
@@ -101,7 +92,7 @@ export function CallHandlingSection({
   const session = useClientSession();
   const handling = useAgentCallHandling(session, agent.id);
   const unread = handling.error ? "could not be read" : "still loading";
-  useCopilotSurface({
+  useRowSurface({
     route: "/c/{slug}/agents/{id}",
     title: "Agent: call handling",
     realm: "client",
@@ -149,7 +140,7 @@ export function CallHandlingSection({
           panel
           headingLevel={3}
           title="How it handles calls"
-          description="Call length, pauses, handing over, memory."
+          description="Call length, pauses and silence."
         >
           {/* One list: the call-handling rows continue the call-limit rows. */}
           <div className="-mb-2 divide-y divide-line">
@@ -177,7 +168,6 @@ export function CallHandlingSection({
           {foot && <div className="mt-2 border-t border-line pt-3">{foot}</div>}
         </Section>
       </div>
-      <Handover agent={agent} />
       <CallerContinuity agent={agent} />
     </>
   );

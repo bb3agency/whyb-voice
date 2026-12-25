@@ -100,7 +100,7 @@ describe("a record on its way", () => {
     [FollowUpLoading, "All Follow-ups", "/c/acme/follow-ups", "Opening the Follow-up…"],
   ])("%#: shows its way back, and no list's name for a title", async (Loading, back, href, label) => {
     await renderClientPage(
-      <PageTopFrame on title="Call logs">
+      <PageTopFrame on title="Calls">
         <Loading />
       </PageTopFrame>,
       { "/v1/me": OWNER_ME },

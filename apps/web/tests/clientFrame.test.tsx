@@ -7,7 +7,6 @@ import NotFound from "@/app/c/[slug]/not-found";
 import { ShellNotices } from "@/app/c/[slug]/ShellNotices";
 import { ToastProvider } from "@/components/arc/toast";
 import { FrameGuard } from "@/components/frameGuard";
-import { PhoneViewButton } from "@/components/MobilePreview";
 import { pageMemory } from "@/lib/pageMemory";
 
 import { expectNoA11yViolations } from "./a11y";
@@ -159,22 +158,6 @@ describe("the balance in the menu's foot", () => {
     });
     const row = await screen.findByRole("link", { name: "About 171 to 240 minutes left" });
     expect(within(row).getByText("171 to 240 min left")).toBeTruthy();
-  });
-});
-
-describe("the phone view", () => {
-  it("opens this page in a frame, and Escape comes back to the button", async () => {
-    render(<PhoneViewButton />);
-    const button = screen.getByRole("button", { name: "Phone view" });
-    button.focus();
-    fireEvent.click(button);
-    const dialog = screen.getByRole("dialog", { name: "Phone view" });
-    expect(within(dialog).getByTitle("This page on a phone").getAttribute("src")).toBe(window.location.href);
-    await act(async () => {
-      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    });
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(button);
   });
 });
 

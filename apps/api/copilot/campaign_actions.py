@@ -69,7 +69,7 @@ MAX_CONTACTS_PER_ACTION: Final = 100
 _HHMM: Final = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
 _DAY_WORDS: Final = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 _BILLED_PER_MINUTE: Final = (
-    "Calls are billed per minute at your plan's rate — see Credits & billing for the amount."
+    "Calls are billed per minute at your plan's rate — see Billing for the amount."
 )
 _ID: Final = {"type": "string", "description": "The campaign's id, from `campaigns_list`."}
 

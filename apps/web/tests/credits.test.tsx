@@ -295,7 +295,8 @@ describe("the hero: how much, and how long it lasts", () => {
       "div",
     ) as HTMLElement;
     within(tile).getByText("₹3,400");
-    await screen.findByText(/About 10 days left/);
+    const lasts = (await screen.findByText("Lasts about")).parentElement as HTMLElement;
+    within(lasts).getByText("10 days");
     // THE WORKING, not only the conclusion: an owner who disagrees with "10 days" can see
     // the ₹340 a day it came from.
     await screen.findByText(/about ₹340 a day/);
@@ -304,12 +305,10 @@ describe("the hero: how much, and how long it lasts", () => {
     // minutes at today's rate" that used to sit here divided one balance by one LIST rate,
     // which is exactly the arithmetic lots retired: there is no "today's rate" when a
     // wallet holds two purchases at two prices, and the answer differs by voice besides.
-    await screen.findByText(/1,080 minutes/);
-    await screen.findByText(/800 minutes/);
-    expect(container.textContent).toContain("on Clear");
-    expect(container.textContent).toContain("on Studio");
+    within((await screen.findByText("On Clear")).parentElement as HTMLElement).getByText("About 1,080 min");
+    within(screen.getByText("On Studio").parentElement as HTMLElement).getByText("About 800 min");
     // `wallet.minutes_left` is 425 on this fixture and is no longer rendered anywhere.
-    expect(container.textContent).not.toContain("425 minutes");
+    expect(container.textContent).not.toContain("425 min");
     // Nothing on this screen is a sum the browser worked out.
     expect(container.textContent).not.toContain("₹12,100 spent");
   });
@@ -387,7 +386,8 @@ describe("the hero: how much, and how long it lasts", () => {
         }),
       }),
     );
-    await screen.findByText(/Lasts over a year at this pace/);
+    const lasts = (await screen.findByText("Lasts at this pace")).parentElement as HTMLElement;
+    within(lasts).getByText("Over a year");
   });
 });
 
@@ -542,7 +542,7 @@ describe("an empty wallet: what stopped, and what emphatically did not", () => {
 
 describe("the credit itself: what is left, and at which rates", () => {
   it("lists the purchases oldest first with both rates, so the price of the next minute is on screen", async () => {
-    const { container } = await renderBillingHub(routes());
+    const { container } = await renderBillingHub(routes(), "Overview");
 
     // THE SENTENCE THIS PANEL EXISTS TO MAKE READABLE (plan §5 F1): "3,200 credits at
     // ₹4.7 / ₹6.5, then 2,000 at ₹5 / ₹8". A single balance with a single price
@@ -581,7 +581,7 @@ describe("the credit itself: what is left, and at which rates", () => {
       ...LOTS,
       lots: [{ ...LOTS.lots[0], expires_at: "2027-08-01T09:00:00Z" }, LOTS.lots[1]],
     };
-    await renderBillingHub(routes({ [LOTS_ROUTE]: lots }));
+    await renderBillingHub(routes({ [LOTS_ROUTE]: lots }), "Overview");
     const table = await screen.findByRole("table", { name: /in the order it will be spent/i });
     const rows = within(table).getAllByRole("row");
     expect(rows[1].textContent).toMatch(/Expires/);
@@ -620,8 +620,7 @@ describe("the credit itself: what is left, and at which rates", () => {
             { voice_tier: "studio", label: "Premium", minutes_left: "800" },
           ],
         },
-      }),
-    );
+      }), "Overview");
 
     const table = await screen.findByRole("table", {
       name: /in the order it will be spent/i,
@@ -632,8 +631,8 @@ describe("the credit itself: what is left, and at which rates", () => {
     expect(
       within(table).getByRole("columnheader", { name: "Premium" }),
     ).toBeTruthy();
-    expect(container.textContent).toContain("1,080 minutes on Everyday");
-    expect(container.textContent).toContain("800 minutes on Premium");
+    within(screen.getByText("On Everyday").parentElement as HTMLElement).getByText("About 1,080 min");
+    within(screen.getByText("On Premium").parentElement as HTMLElement).getByText("About 800 min");
     // The names this build happens to ship with are nowhere on screen, because nothing
     // here knows them.
     expect(
@@ -651,15 +650,14 @@ describe("the credit itself: what is left, and at which rates", () => {
     // one LIST rate. Rendering it would quote a per-minute price nobody is charged (hard
     // rule 7), so nothing is rendered instead.
     const { container } = await renderBillingHub(
-      routes({ [LOTS_ROUTE]: problem(503, { title: "Service unavailable" }) }),
-    );
+      routes({ [LOTS_ROUTE]: problem(503, { title: "Service unavailable" }) }), "Overview");
 
     await screen.findByText("₹3,400");
     expect(
       screen.queryByRole("table", { name: /in the order it will be spent/i }),
     ).toBeNull();
     expect(container.textContent).not.toContain("minutes on");
-    expect(container.textContent).not.toContain("425 minutes");
+    expect(container.textContent).not.toContain("425 min");
     // And no failure notice either: the balance, the runway in days and the history are
     // all still true and still on screen. An absent lot list is not an outage.
     expect(screen.queryByRole("alert")).toBeNull();
@@ -684,8 +682,7 @@ describe("the credit itself: what is left, and at which rates", () => {
           is_low: true,
           outbound_stopped: true,
         }),
-      }),
-    );
+      }), "Overview");
 
     // Once, beside the balance: the purchases have nothing to list.
     await screen.findByText("You owe ₹1,000");
@@ -716,7 +713,7 @@ describe("the credit itself: what is left, and at which rates", () => {
         { voice_tier: "clear", label: "Clear", minutes_left: "1080" },
       ],
     };
-    await renderBillingHub(routes({ [LOTS_ROUTE]: reversed }));
+    await renderBillingHub(routes({ [LOTS_ROUTE]: reversed }), "Overview");
 
     const table = await screen.findByRole("table", {
       name: /in the order it will be spent/i,
@@ -748,8 +745,7 @@ describe("the credit itself: what is left, and at which rates", () => {
             { provider: "some-voice-vendor", label: "Theatre", minutes_left: "600" },
           ],
         },
-      }),
-    );
+      }), "Overview");
 
     const table = await screen.findByRole("table", {
       name: /in the order it will be spent/i,
@@ -788,8 +784,7 @@ describe("the credit itself: what is left, and at which rates", () => {
           is_low: true,
         }),
         [LEDGER]: { entries: [], payments: [] },
-      }),
-    );
+      }), "Overview");
 
     await screen.findByText("Add credit to start calling");
     expect(container.textContent).not.toContain("minutes on Clear");
@@ -812,11 +807,10 @@ describe("the credit itself: what is left, and at which rates", () => {
           outbound_stopped: true,
           is_low: true,
         }),
-      }),
-    );
+      }), "Overview");
 
     const tile = (await screen.findByText("Calling credit")).closest(
-      "div",
+      "section",
     ) as HTMLElement;
     within(tile).getByText("-₹120");
     expect(tile.textContent).toMatch(/a little below zero/);
@@ -826,7 +820,7 @@ describe("the credit itself: what is left, and at which rates", () => {
   });
 
   it("says nothing about going below zero on a wallet that is in credit", async () => {
-    const { container } = await renderBillingHub(routes());
+    const { container } = await renderBillingHub(routes(), "Overview");
     await screen.findByText("₹3,400");
     expect(container.textContent).not.toMatch(/a little below zero/);
   });
@@ -844,8 +838,7 @@ describe("the credit itself: what is left, and at which rates", () => {
           lots: [],
           overdraft_inr: "0.00",
         },
-      }),
-    );
+      }), "Overview");
 
     await screen.findByText("₹3,400");
     expect(
@@ -887,8 +880,7 @@ describe("where the money went", () => {
           { calls_inr: "8400.00", ai_assist_inr: "300.00", spent_inr: "8700.00", added_inr: "12100.00" },
           { calls_inr: "20400.00", ai_assist_inr: "300.00", spent_inr: "20700.00", added_inr: "30000.00" },
         ),
-      }),
-    );
+      }), "Overview");
     const panel = await card();
     const table = await within(panel).findByRole("table");
     expect(table.textContent).toContain("Calls");
@@ -909,8 +901,7 @@ describe("where the money went", () => {
           spent_inr: "40.00",
           expired_inr: "500.00",
         }),
-      }),
-    );
+      }), "Overview");
     const panel = await card();
     await within(panel).findAllByText("₹40");
     expect(panel.textContent).toMatch(/Credit expired in .*₹500/);
@@ -921,7 +912,7 @@ describe("where the money went", () => {
     ["250.00", /Refunded to you in .*₹250/],
     ["-250.00", /Refund put back in your credit in .*: ₹250/],
   ])("shows a refund of %s as its own line, never as spending", async (refunded_inr, said) => {
-    await renderBillingHub(routes({ [CREDIT_USAGE_PATH]: creditUsage({ calls_inr: "40.00", spent_inr: "40.00", refunded_inr }) }));
+    await renderBillingHub(routes({ [CREDIT_USAGE_PATH]: creditUsage({ calls_inr: "40.00", spent_inr: "40.00", refunded_inr }) }), "Overview");
     const panel = await card();
     await waitFor(() => expect(panel.textContent).toMatch(said));
     expect(within(panel).getByRole("table").textContent).not.toContain("Refund");
@@ -931,7 +922,7 @@ describe("where the money went", () => {
     ["250.00", /Held for a payment dispute in .*₹250/],
     ["-250.00", /Back in your credit after a payment dispute in .*: ₹250/],
   ])("shows %s of a payment dispute as its own line, never as spending", async (disputed_inr, said) => {
-    await renderBillingHub(routes({ [CREDIT_USAGE_PATH]: creditUsage({ calls_inr: "40.00", spent_inr: "40.00", disputed_inr }) }));
+    await renderBillingHub(routes({ [CREDIT_USAGE_PATH]: creditUsage({ calls_inr: "40.00", spent_inr: "40.00", disputed_inr }) }), "Overview");
     const panel = await card();
     await waitFor(() => expect(panel.textContent).toMatch(said));
     expect(panel.textContent).not.toContain("Refund");
@@ -945,8 +936,7 @@ describe("where the money went", () => {
           { calls_inr: "8400.00", spent_inr: "8400.00" },
           { calls_inr: "20400.00", number_rental_inr: "499.00", spent_inr: "20899.00" },
         ),
-      }),
-    );
+      }), "Overview");
     const panel = await card();
     await within(panel).findAllByText("₹8,400");
     fireEvent.click(within(panel).getByRole("radio", { name: "All time" }));
@@ -960,10 +950,9 @@ describe("where the money went", () => {
       routes({
         [CREDIT_USAGE_PATH]: creditUsage(),
         [LEDGER]: { entries: [], payments: [] },
-      }),
-    );
+      }), "Overview");
     await within(await card()).findByText(/Nothing has moved on your credit this month/);
-    fireEvent.click(await screen.findByRole("radio", { name: "Transactions" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Payments" }));
     await screen.findByText("Payments and calls will show here.");
     expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
   });
@@ -983,7 +972,7 @@ describe("where the money went", () => {
 
 describe("the ledger and its receipts", () => {
   it("lists newest first and offers a receipt only against a payment", async () => {
-    await renderBillingHub(routes(), "Transactions");
+    await renderBillingHub(routes(), "Payments");
 
     const table = await screen.findByRole("table", { name: /credit history/i });
     const rows = within(table).getAllByRole("row");
@@ -1086,7 +1075,7 @@ describe("the ledger and its receipts", () => {
           payments: [],
         },
       }),
-      "Transactions",
+      "Payments",
     );
 
     const table = await screen.findByRole("table", { name: /credit history/i });
@@ -1164,7 +1153,7 @@ describe("the ledger and its receipts", () => {
           payments: [],
         },
       }),
-      "Transactions",
+      "Payments",
     );
     const table = await screen.findByRole("table", { name: /credit history/i });
     const rental = within(table).getByRole("button", {
@@ -1185,7 +1174,7 @@ describe("the ledger and its receipts", () => {
     // The state of every API build that has not shipped `WalletEntryOut.lots`, and of every
     // row that is not a wallet debit. The history is still complete and still true; there
     // is simply nothing to open, and no control is offered that would open nothing.
-    await renderBillingHub(routes(), "Transactions");
+    await renderBillingHub(routes(), "Payments");
     const table = await screen.findByRole("table", { name: /credit history/i });
     expect(
       within(table).queryByRole("button", { name: /purchase/ }),
@@ -1239,7 +1228,7 @@ describe("the ledger and its receipts", () => {
       }),
     );
 
-    fireEvent.click(await screen.findByRole("radio", { name: "Transactions" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Payments" }));
     const table = await screen.findByRole("table", { name: /credit history/i });
     const rows = within(table).getAllByRole("row");
     // "Compensating adjustment" is what the admin console calls this row. Nobody outside
@@ -1265,7 +1254,7 @@ describe("the ledger and its receipts", () => {
           note: `This is a receipt for calling credit added to your account. ${GST_STATUS_SENTENCE}`,
         },
       }),
-      "Transactions",
+      "Payments",
     );
 
     fireEvent.click(
@@ -1466,9 +1455,9 @@ describe("the states that are not a balance", () => {
     // balance and needs to be told where theirs actually is.
     // The views sit right under this header since the round-2 redesign (D-655 peer
     // views), so the three answers are the view switch rather than links inside the panel.
-    expect(screen.getByRole("radio", { name: "Usage" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Transactions" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Statements" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Overview" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Payments" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Statements" })).toBeTruthy();
     // Prepaid is what an account gets unless an operator says otherwise, so this screen
     // says so — a client reading it who expected a wallet is reading OUR misconfiguration.
     await screen.findByText(/Nothing on your account is lost/);
@@ -1507,8 +1496,7 @@ describe("the explainer's claims about the money", () => {
     const { container } = await renderBillingHub(
       routes({
         [CREDIT_USAGE_PATH]: creditUsage({ calls_inr: "8400.00", ai_assist_inr: "300.00", spent_inr: "8700.00" }),
-      }),
-    );
+      }), "Overview");
     const explainer = (await screen.findByText("What calls cost")).closest(
       "section",
     ) as HTMLElement;
@@ -1669,16 +1657,11 @@ describe("the summary card and the settings under it", () => {
         "/v1/billing/auto-recharge/charges?limit=20": [],
       }),
     );
-    const summary = (await screen.findByRole("heading", { name: "Auto top-up" })).closest(
-      "summary",
-    ) as HTMLElement;
-    expect(summary.textContent).toContain("Off");
-    expect(summary.textContent).toContain("Set up");
-    expect((summary.closest("details") as HTMLDetailsElement).open).toBe(false);
-    // The low-credit email sits beside it, its line on the closed row.
-    const alert = (await screen.findByRole("heading", { name: "Low-credit email" })).closest(
-      "summary",
-    ) as HTMLElement;
+    const summary = (await screen.findByRole("heading", { name: "Auto top-up" })).parentElement as HTMLElement;
+    await waitFor(() => expect(summary.textContent).toContain("Off"));
+    expect(within(summary).getByRole("button", { name: "Auto top-up" }).getAttribute("aria-expanded")).toBe("false");
+    // The low-credit email sits under it, its line on the folded row.
+    const alert = (await screen.findByRole("heading", { name: "Low-credit email" })).parentElement as HTMLElement;
     expect(alert.textContent).toContain("Below ₹200");
     await expectNoA11yViolations(container, "c/[slug]/billing — summary and settings");
   });

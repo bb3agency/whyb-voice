@@ -37,12 +37,12 @@ describe("the shape of a page on its way", () => {
   it("shows a record's way back before the session is known", () => {
     nav.pathname = "/c/acme/calls/0192f0aa-0000-7000-8000-0000000000a1";
     render(
-      <PageTopFrame on title="Call logs">
+      <PageTopFrame on title="Calls">
         <PageLoading />
       </PageTopFrame>,
     );
     expect(screen.getByRole("link", { name: "All calls" }).getAttribute("href")).toBe("/c/acme/calls");
-    expect(screen.queryByText("Call logs")).toBeNull();
+    expect(screen.queryByText("Calls")).toBeNull();
     expect(shape()).toBe("columns");
   });
 
@@ -69,6 +69,6 @@ describe("the shape of a page on its way", () => {
     nav.pathname = "/c/acme/calls";
     const first = document.createElement("div");
     first.innerHTML = renderToString(<ClientShellFallback slug="acme" />);
-    expect(first.querySelector("main h1")?.textContent).toBe("Call logs");
+    expect(first.querySelector("main h1")?.textContent).toBe("Calls");
   });
 });

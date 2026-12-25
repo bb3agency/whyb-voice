@@ -3,7 +3,7 @@
 A forward that showed the business's own published number (D-746) names its caller only
 through the lead, and the erasure never matches that call by the number it showed, so an
 erasure of the business's line would certify erasing a person while every forwarded
-caller's record stays. The Data rights erase, the rights desk's erasure log and Remembered
+caller's record stays. The Data requests erase, the rights desk's erasure log and Remembered
 callers' forget each refuse one of the account's own numbers (published, or held with us)
 with a problem saying why, and audit the refusal; a caller's own number is still erased.
 A subject export of one of those numbers is refused too: a held number is the `to_e164` of

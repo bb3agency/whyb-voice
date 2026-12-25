@@ -6,6 +6,9 @@ import IntegrationsPage from "@/app/c/[slug]/integrations/page";
 
 import { renderClientPage } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * An operator viewing an account (D-22) moves between Integrations and its API keys screen

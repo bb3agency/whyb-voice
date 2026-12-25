@@ -104,7 +104,7 @@ export const page: IntegrationPageCopy = {
         },
         {
           kind: "p",
-          text: "New leads that reach Zoho first can be sent on to the agent for a call. That is a separate connection: Lead sources & hours, Add source, Website or app form, Zoho.",
+          text: "New leads that reach Zoho first can be sent on to the agent for a call. That is a separate connection: Sources and hours, Add source, Website or app form, Zoho.",
         },
       ],
     },

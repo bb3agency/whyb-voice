@@ -1,8 +1,9 @@
 "use client";
 
+import { Gauge } from "lucide-react";
+
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Metric } from "@/components/console/metric";
-import { Section } from "@/components/console/section";
 import { ProblemNotice, Skeleton, formatCount, formatDuration } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import {
@@ -15,6 +16,8 @@ import {
 } from "@/lib/api/proof";
 
 import { istDayLabel } from "../analyticsFigures";
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
 const WEEKS = 4;
 /** Nothing to measure, wherever a figure would stand: words at a figure's size read as a result. */
@@ -69,12 +72,20 @@ const COLUMNS: DataColumn<WeekSpeed>[] = [
  */
 export function ReplySpeed({ session }: { session: Session }) {
   const speed = useReplySpeed(session, WEEKS);
+  const totals = speed.data?.weeks.filter((week) => week.language === ALL_LANGUAGES) ?? [];
+  const usual = secondsText(totals[totals.length - 1]?.reply_typical_ms ?? null);
 
   return (
-    <Section
-      panel
-      title="How fast your agent answered"
-      description="Last 4 weeks, not the dates above"
+    <FoldSection
+      id="performance-reply-speed"
+      title="Reply speed"
+      tone="agent"
+      icon={Gauge}
+      value={
+        <RowValue chip={speed.data && speed.error ? "Did not refresh" : null}>
+          {speed.data ? (usual ? `Usually ${usual} this week` : "Not measured this week") : speed.error ? NOT_LOADED : null}
+        </RowValue>
+      }
       info={
         <p>
           The last four weeks, whatever dates are chosen above. From the caller stopping to
@@ -84,6 +95,7 @@ export function ReplySpeed({ session }: { session: Session }) {
         </p>
       }
     >
+      <p className="mb-3 text-meta text-ink-muted">How fast your agent answered. Last 4 weeks, not the dates above.</p>
       {/* A failed refresh keeps the weeks it had, under the notice. */}
       {speed.error ? <ProblemNotice what={speed.data ? "Your answer times did not refresh." : "Your answer times did not load."} error={speed.error} onRetry={() => void speed.refetch()} /> : null}
       {!speed.data ? (
@@ -92,7 +104,7 @@ export function ReplySpeed({ session }: { session: Session }) {
       ) : (
         <ReplySpeedBody weeks={speed.data.weeks} />
       )}
-    </Section>
+    </FoldSection>
   );
 }
 

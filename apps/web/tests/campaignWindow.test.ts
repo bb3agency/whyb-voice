@@ -41,7 +41,7 @@ describe("the campaign calling window", () => {
 });
 
 /**
- * A campaign calls in its own hours and days, else its business's from Lead sources & hours, as the
+ * A campaign calls in its own hours and days, else its business's from Sources and hours, as the
  * server resolves them (`apps/api/campaigns/business_window.py`).
  */
 describe("when a campaign calls", () => {

@@ -207,6 +207,7 @@ export function FoldSection({
   title,
   tone,
   aside,
+  asideOnPhone = true,
   hint,
   info,
   value,
@@ -216,10 +217,13 @@ export function FoldSection({
   id,
   icon,
   reveal = 0,
+  found = false,
   children,
 }: {
   /** Each new value opens the section ("Show me" landing on something inside a folded one). */
   reveal?: number;
+  /** A search found something inside: open while it lasts, then as the person had left it. */
+  found?: boolean;
   title: string;
   tone: FoldTone;
   /** One line under the name, inside the card. */
@@ -228,6 +232,8 @@ export function FoldSection({
   info?: ReactNode;
   /** A short status beside the name, such as "2 checks to answer". */
   aside?: ReactNode;
+  /** In rows, on a phone: false keeps the value and leaves out the status, where the value says it. */
+  asideOnPhone?: boolean;
   /** In rows: what the section holds now, on its one line. */
   value?: ReactNode;
   /** In rows: nothing is left to do in it. */
@@ -251,9 +257,9 @@ export function FoldSection({
   const setOpen = useCallback(
     (next: boolean) => {
       setOpenState(next);
-      writeFold(storageKey, next);
+      if (!found) writeFold(storageKey, next);
     },
-    [storageKey],
+    [storageKey, found],
   );
   // Read after mount, not in useState: the server render has no storage to read.
   // A link that names this section (`#line-test-call`, from the agent's Try it) opens it over
@@ -261,13 +267,24 @@ export function FoldSection({
   // jump found no target: scroll to it here.
   const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    const named = id != null && window.location.hash.slice(1) === id;
-    const saved = readFold(storageKey);
-    if (named) {
+    const openNamed = () => {
+      if (id == null || window.location.hash.slice(1) !== id) return false;
       setOpenState(true);
       sectionRef.current?.scrollIntoView?.({ block: "start" });
-    } else if (saved != null) setOpenState(saved);
+      return true;
+    };
+    const saved = readFold(storageKey);
+    if (!openNamed() && saved != null) setOpenState(saved);
+    // The same link pressed on the page itself changes only the address's end.
+    window.addEventListener("hashchange", openNamed);
+    return () => window.removeEventListener("hashchange", openNamed);
   }, [storageKey, id]);
+  const wasFound = useRef(false);
+  useEffect(() => {
+    if (found) setOpenState(true);
+    else if (wasFound.current) setOpenState(readFold(storageKey) ?? defaultOpen ?? !row);
+    wasFound.current = found;
+  }, [found, storageKey, defaultOpen, row]);
   useEffect(() => {
     if (reveal > 0) setOpen(true);
   }, [reveal, setOpen]);
@@ -290,6 +307,8 @@ export function FoldSection({
   }, [command, setOpen]);
   const look = TONE[tone];
   const Icon = icon ?? look.icon;
+  // A phone has no room for both: what waits is said and not what is set, but a failed read is.
+  const phoneAside = asideOnPhone && value !== NOT_LOADED;
   const about = useMemo(
     () =>
       hint && info ? (
@@ -309,7 +328,8 @@ export function FoldSection({
           data-place={look.place}
           className={`relative flex min-h-14.5 items-center gap-x-3 rounded-[inherit] px-(--panel-x) py-2.5 ${open ? "rounded-b-none bg-(--place-tint)" : ""}`}
         >
-          <h2 className="min-w-33 shrink-0 sm:min-w-36.5">
+          {/* A long name takes a second line on a phone, and never the arrow's place. */}
+          <h2 className="min-w-33 shrink sm:min-w-36.5 sm:shrink-0">
             {/* As in the card below: the button holds the name alone and its ::after is the whole row. */}
             <button
               type="button"
@@ -330,11 +350,11 @@ export function FoldSection({
               <span className="text-body font-semibold text-ink">{title}</span>
             </button>
           </h2>
-          <div className="pointer-events-none min-w-0 flex-1 truncate text-body text-ink-muted">{value}</div>
+          <div className={`pointer-events-none min-w-0 flex-1 truncate text-body text-ink-muted ${aside && phoneAside ? "max-sm:invisible" : ""}`}>{value}</div>
           {aside ? (
             <span
               data-place="festival"
-              className="pointer-events-none shrink-0 rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place) max-sm:hidden"
+              className={`pointer-events-none shrink-0 rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place) ${phoneAside ? "" : "max-sm:hidden"}`}
             >
               {aside}
             </span>

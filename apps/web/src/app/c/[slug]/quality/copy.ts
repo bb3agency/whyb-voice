@@ -33,15 +33,16 @@ export const QUALITY_COPY = {
 
   limitsTitle: "Known limits",
   limitsNone: "None. Every detail was captured.",
+  limitsShort: "None",
   limitsIntro: "These come back blank, never wrong.",
   limitsWhy: "Your team can follow up a blank detail. A wrong one they cannot.",
   colDetail: "Detail",
   colMissed: "Missed in",
   limitsLabel: "Details the agent does not yet reliably pick up",
 
-  defectTitle: "What counts as a problem",
+  defectTitle: "What is a problem",
   defectSubtitle: "Wrong or made-up details, missed notices",
-  notTitle: "What this report does not tell you",
+  notTitle: "Not in this report",
   notSubtitle: "Not your live calls. No real call data.",
   notSubtitleNoTrend: "Not your live calls. No real call data. No trend yet.",
 } as const;
@@ -54,3 +55,5 @@ export const verdictLine = (problems: number, total: number): string =>
 export const monthEnding = (day: string): string => `For the month ending ${day}`;
 
 export const tricky = (count: number): string => `${count} of these ${count === 1 ? "is a trick call" : "are trick calls"}`;
+/** The same for the folded row, after how many calls there were. */
+export const trickyShort = (count: number): string => `${count} trick`;

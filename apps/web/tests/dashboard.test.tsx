@@ -288,12 +288,23 @@ const NOT_OWED_GUIDE = {
   live_agents: 0,
 };
 
-/** "Needs you" once the account is set up, folded to one line on a phone; open it. */
+/** "Next steps" while the account is being set up, "Needs you" afterwards. */
 async function openNextSteps(root: Pick<typeof screen, "findByRole"> = screen): Promise<HTMLElement> {
-  const section = (await root.findByRole("heading", { name: /^(Next steps|Needs you)$/ })).closest("section") as HTMLElement;
-  const show = within(section).queryByRole("button", { name: "Show" });
-  if (show) fireEvent.click(show);
-  return section;
+  return (await root.findByRole("heading", { name: /^(Next steps|Needs you)$/ })).closest("section") as HTMLElement;
+}
+
+/** One of the page's folded rows, opened. A closed row's body is out of the accessibility tree. */
+async function openRow(name: string | RegExp): Promise<HTMLElement> {
+  const button = await screen.findByRole("button", { name });
+  // It opens as this browser last left it.
+  if (button.getAttribute("aria-expanded") === "false") fireEvent.click(button);
+  return button.closest("[data-fold-row]") as HTMLElement;
+}
+
+/** What the set-up bar's ⓘ says: the band, the fixes left and how it is worked out. */
+async function aboutSetUp(card: HTMLElement): Promise<string> {
+  fireEvent.click(await within(card).findByRole("button", { name: "About How this is worked out" }));
+  return (await screen.findByRole("dialog", { name: "How this is worked out" })).textContent ?? "";
 }
 
 function routes(over: Record<string, unknown> = {}) {
@@ -359,7 +370,7 @@ describe("the home screen ranks the day's work (ux-audit D2)", () => {
     await renderClientPage(page, routes({ "/v1/dashboard": { ...EMPTY_DASHBOARD, daily_7d: [...WEEK.slice(0, 6), today] } }));
     const steps = await openNextSteps();
     expect(steps.textContent).toContain("3 missed calls today");
-    expect(within(steps).getByRole("link", { name: "See missed calls" }).getAttribute("href")).toBe(
+    expect(within(steps).getByRole("link", { name: /See missed calls/ }).getAttribute("href")).toBe(
       "/c/acme/calls?status=missed&day=2026-08-13&test_calls=false",
     );
   });
@@ -373,9 +384,8 @@ describe("the home screen ranks the day's work (ux-audit D2)", () => {
     );
     const steps = await openNextSteps();
     expect(steps.textContent).toContain("3 things waiting");
-    expect(within(steps).getByRole("link", { name: "Review all" }).getAttribute("href")).toBe("/c/acme/attention");
-    // The queue's full list is Needs attention, one tap from the heading.
-    expect(within(steps).getByRole("link", { name: "See all" }).getAttribute("href")).toBe("/c/acme/attention");
+    // The line itself opens the queue's full list.
+    expect(within(steps).getByRole("link", { name: /3 things waiting. Review all/ }).getAttribute("href")).toBe("/c/acme/attention");
     expect(container.textContent).toContain("3");
   });
 
@@ -510,7 +520,7 @@ describe("the dashboard renders what the server said, or says it could not", () 
     }
   });
 
-  it("shows each recent call's summary on one line and, for an owner, what it cost", async () => {
+  it("shows each recent call on one line: which way, who, how it ended, when and, for an owner, what it cost", async () => {
     const call: CallSummary = {
       id: "c2",
       agent_id: "a1",
@@ -538,36 +548,57 @@ describe("the dashboard renders what the server said, or says it could not", () 
 
     await renderClientPage(page, routes({ "/v1/calls?limit=6": [call] }));
 
-    // What the call captured is on the call's own page; the row keeps to two lines.
-    expect((await screen.findByText("Asked about rice.")).getAttribute("title")).toBe("Asked about rice.");
-    expect(screen.queryByText(/Two kilos of rice/)).toBeNull();
-    const cost = screen.getByText("₹12.5");
+    const list = await screen.findByRole("list", { name: "Latest calls" });
+    const row = within(list).getByRole("listitem");
+    expect(within(row).getByRole("img", { name: "Incoming" })).toBeTruthy();
+    expect(within(row).getByRole("link", { name: "+91 98765 43211" }).getAttribute("href")).toBe("/c/acme/calls/c2");
+    expect(within(row).getByText("Answered").getAttribute("data-result")).toBe("other");
+    // Short, with the whole of it on the element.
+    const when = within(row).getByText("13 Aug");
+    expect(when.getAttribute("title")).toBe("13 Aug, 10:00\u00a0am");
+    const cost = within(row).getByText("₹12.5");
     // Named for a screen reader beside the figure, since the list has no column header.
     expect(cost.previousElementSibling?.textContent).toBe("Cost ");
+    // What was said and what it captured are on Calls and on the call's own page.
+    expect(row.textContent).not.toMatch(/Asked about rice|Two kilos of rice/);
   });
 
-  it("gives a call nobody answered no length, as the call log does", async () => {
-    const missed: CallSummary = {
-      id: "c4",
+  it("says a call waits on somebody in place of how it ended, and ticks one marked done", async () => {
+    const call = (over: Partial<CallSummary>): CallSummary => ({
+      id: "c5",
       agent_id: "a1",
       campaign: null,
       inbound_line: null,
       agent_name: "Reception",
-      direction: "inbound",
-      status: "no_answer",
-      caller_e164: "+919876543213",
+      direction: "outbound",
+      status: "completed",
+      caller_e164: "+919876543215",
       started_at: "2026-08-13T04:30:00Z",
-      duration_s: 0,
-      outcome_tag: "missed",
-      summary_state: "empty",
+      duration_s: 40,
+      outcome_tag: "answered",
+      summary_state: "ready",
       test_call: false,
       cut_short: false,
       sentiment: null,
       summary: null,
       lead_id: null,
-    };
-    await renderClientPage(page, routes({ "/v1/calls?limit=6": [missed] }));
-    expect((await screen.findByText("Length")).parentElement?.textContent).toBe("Length —");
+      ...over,
+    });
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/calls?limit=6": [
+          call({ id: "asked", outcome_tag: "needs_you" }),
+          call({ id: "marked", follow_up_state: "needs_you" }),
+          call({ id: "done", outcome_tag: "needs_you", follow_up_state: "resolved" }),
+        ],
+      }),
+    );
+    const [asked, marked, done] = within(await screen.findByRole("list", { name: "Latest calls" })).getAllByRole("listitem");
+    expect(within(asked!).getByText("Needs you").getAttribute("data-result")).toBe("callback");
+    expect(within(marked!).getByText("Needs you").getAttribute("data-result")).toBe("callback");
+    expect(done!.textContent).toContain("marked done");
+    expect(done!.querySelector('[data-result="callback"]')).toBeNull();
   });
 
   it("shows no cost when the server sent no cost, as it does for staff", async () => {
@@ -602,13 +633,16 @@ describe("the dashboard renders what the server said, or says it could not", () 
     // Wait for the query to answer before reading the DOM: these screens paint a
     // skeleton first, and an empty container would pass a `not.toContain` for the
     // wrong reason.
-    await screen.findByText("Captured after hours, 7 days");
+    const row = await openRow("Captured after hours");
     expect(guessed.textContent).toContain("Using 9am–9pm");
+    // Said on the closed row too, so a guess never reads as a fact.
+    expect(row.textContent).toContain("0, outside 9am to 9pm");
     // The fix is a button to the hours step of business setup, offered only to a role that
     // may edit it: this reader holds no `org:manage`.
     expect(screen.queryByRole("link", { name: "Add your hours" })).toBeNull();
     cleanup();
     await renderClientPage(page, routes({ "/v1/me": { ...ME, permissions: [...ME.permissions, "org:manage"] } }));
+    expect((await openRow("Captured after hours")).textContent).toContain("Hours not added");
     expect((await screen.findByRole("link", { name: "Add your hours" })).getAttribute("href")).toBe(
       "/c/acme/settings/business?mode=steps&step=hours",
     );
@@ -623,7 +657,7 @@ describe("the dashboard renders what the server said, or says it could not", () 
         },
       }),
     );
-    await screen.findByText("Using your opening hours");
+    await screen.findByText("0, outside your opening hours");
     expect(measured.textContent).toContain("Using your opening hours");
     expect(measured.textContent).not.toContain("Add your hours");
   });
@@ -884,10 +918,10 @@ describe("the calling credit tile", () => {
   it("shows the balance the server sent, with somewhere to act on it", async () => {
     await renderClientPage(page, routes({ "/v1/me": OWNER }));
 
-    const tile = (await screen.findByText("Calling credit left")).parentElement;
-    expect(tile?.textContent).toContain("171 to 240 min");
-    expect(tile?.textContent).toContain("Estimated from ₹3,400");
-    const link = await within(tile as HTMLElement).findByRole("link");
+    const tile = (await screen.findByText("Credit left")).closest("section");
+    expect(tile?.textContent).toContain("₹3,400");
+    expect(tile?.textContent).toContain("About 10 days, 171 to 240 min");
+    const link = await within(tile as HTMLElement).findByRole("link", { name: "Add credit" });
     expect(link.getAttribute("href")).toContain("/c/acme/billing?tab=credits");
   });
 
@@ -899,7 +933,7 @@ describe("the calling credit tile", () => {
         "/v1/billing/wallet": wallet({ balance_inr: "0.00", is_low: true, outbound_stopped: true }),
       }),
     );
-    const tile = (await screen.findByText("Calling credit left")).parentElement as HTMLElement;
+    const tile = (await screen.findByText("Credit left")).closest("section") as HTMLElement;
     expect(tile.textContent).toContain("Calls in and out stopped");
     const step = (await openNextSteps()).querySelector('[data-step="credit"]') as HTMLElement;
     expect(step.textContent).toContain("Ask the account owner to add credit.");
@@ -923,7 +957,7 @@ describe("the calling credit tile", () => {
       }),
     );
 
-    const tile = (await screen.findByText("Calling credit left")).parentElement;
+    const tile = (await screen.findByText("Credit left")).closest("section");
     // NEVER THE FIGURE ALONE. "₹0.00" on a dashboard is a number a skimming owner reads
     // past; "calls have stopped" is not — and since D-551 the INCOMING half travels with
     // it, because a client who does not know their phone has gone quiet loses a day.
@@ -944,7 +978,7 @@ describe("the calling credit tile", () => {
         }),
       }),
     );
-    const tile = (await screen.findByText("Calling credit left")).parentElement;
+    const tile = (await screen.findByText("Credit left")).closest("section");
     expect(tile?.textContent).toContain("No minutes left");
     expect(tile?.textContent).not.toContain("Healthy");
     expect(tile?.textContent).toContain("Running low");
@@ -961,7 +995,7 @@ describe("the calling credit tile", () => {
     await screen.findByRole("heading", { name: "This week" });
     // A tenant with no wallet is not a tenant whose wallet is empty. A zero here would be
     // the same false alarm the credit screen refuses to raise.
-    expect(container.textContent).not.toContain("Calling credit left");
+    expect(container.textContent).not.toContain("Credit left");
   });
 
   it("says calls are on us until the trial ends instead of warning about a low balance", async () => {
@@ -981,7 +1015,7 @@ describe("the calling credit tile", () => {
       }),
     );
 
-    const tile = (await screen.findByText("Calling credit left")).parentElement;
+    const tile = (await screen.findByText("Credit left")).closest("section");
     expect(tile?.textContent).toContain(
       "Free trial until 10 Oct, 10:58\u00a0pm IST",
     );
@@ -1004,7 +1038,7 @@ describe("the calling credit tile", () => {
       }),
     );
 
-    const tile = (await screen.findByText("Calling credit left")).parentElement;
+    const tile = (await screen.findByText("Credit left")).closest("section");
     expect(tile?.textContent).toMatch(/Trial: (5|6) hours left\. Add credit/);
     expect(within(tile as HTMLElement).getByRole("link", { name: /Add credit/ })).toBeTruthy();
   });
@@ -1024,7 +1058,7 @@ describe("the calling credit tile", () => {
 
     // Read again each time: the loading row is replaced once the spend lands.
     await waitFor(() => {
-      const tile = screen.getByText("Spend this month").parentElement;
+      const tile = screen.getByText("Spend this month").closest("section");
       expect(tile?.textContent).toContain("₹0");
       expect(tile?.textContent).toContain("120.5 min free in trial (worth ₹602.5)");
     });
@@ -1100,20 +1134,47 @@ describe("this week", () => {
       "/v1/agents": [agentRow()],
       "/v1/campaigns": [{ id: "c1", name: "Recall", status: "completed" }],
     });
-    expect(await figure(card, "Calls")).toContain("29↑ +70.6%");
-    // What the changes are against is said once, beside the heading.
-    expect(within(card).getAllByText("Against the 7 days before")).toHaveLength(1);
+    expect(await figure(card, "Calls this week")).toContain("29↑ +70.6%");
     // A rate moves in points, not as a percentage of a percentage.
-    expect(await figure(card, "Answer rate")).toContain("69%↑ +4.5 points");
+    expect(await figure(card, "Picked up")).toContain("69%↑ +4.5 points");
     // An unjudged business reads its interested callers, never "leads" (lane D `leadWords`).
     expect(await figure(card, "Interested callers")).toContain("6↑ +200%");
-    expect(await figure(card, "Average call length")).toContain("1:34↓ −21.7%");
+    expect(await figure(card, "Average call")).toContain("1:34↓ −21.7%");
+    // What the changes are against, and what each figure counts, is behind the one ⓘ.
+    fireEvent.click(within(card).getByRole("button", { name: "About this week" }));
+    const about = (await screen.findByRole("dialog", { name: "this week" })).textContent;
+    expect(about).toContain("against the 7 days before");
+    expect(about).toContain("Your test calls are not counted");
+    expect(about).toContain("Interested callers: people who showed interest.");
     // Nothing urgent: the week's calls lead; an inbound agent cannot dial, so no campaign.
     expect(await actions(card)).toEqual([
       { name: "See calls", primary: true },
       { name: "Add credit", primary: false },
-      { name: "Add an agent", primary: false },
     ]);
+    // The third is on the panel it is about.
+    const agents = screen.getByRole("heading", { name: "Agents" }).closest("section") as HTMLElement;
+    expect(within(agents).getByRole("link", { name: "Add an agent" }).getAttribute("href")).toBe("/c/acme/agents/new");
+    expect(screen.queryByRole("link", { name: /^Campaigns/ })).toBeNull();
+  });
+
+  it("keeps campaigns one press away when the top has no room for them", async () => {
+    await recap({
+      "/v1/dashboard": BUSY_WEEK,
+      "/v1/agents": [agentRow({ direction: "outbound" })],
+      "/v1/campaigns": [
+        { id: "c1", name: "Recall", status: "running" },
+        { id: "c2", name: "Camp", status: "completed" },
+      ],
+    });
+    const row = await screen.findByRole("link", { name: /^Campaigns/ });
+    expect(row.getAttribute("href")).toBe("/c/acme/campaigns");
+    expect(row.textContent).toContain("1 running of 2");
+  });
+
+  it("says how many calls today beside the chart of each day", async () => {
+    await recap({ "/v1/dashboard": BUSY_WEEK, "/v1/agents": [agentRow()] });
+    const chart = screen.getByRole("heading", { name: "Calls each day" }).closest("figure") as HTMLElement;
+    expect(chart.textContent).toContain("4 today");
   });
 
   it("does not invent a comparison in a first week", async () => {
@@ -1122,7 +1183,7 @@ describe("this week", () => {
       "/v1/analytics/stats?test_calls=false": stats({ calls: { value: "8", previous: "0", change_pct: null } }),
       "/v1/agents": [agentRow()],
     });
-    expect(await figure(card, "Calls")).toContain("None in the 7 days before");
+    expect(await figure(card, "Calls this week")).toContain("None in the 7 days before");
     expect(card.textContent).not.toContain("%");
   });
 
@@ -1133,7 +1194,7 @@ describe("this week", () => {
       "/v1/agents": [agentRow()],
     });
     await within(card).findByRole("alert");
-    expect(within(card).queryByText("Calls")).toBeNull();
+    expect(within(card).queryByText("Calls this week")).toBeNull();
   });
 
   it("says a quiet week in a few chips instead of a row of zeroes", async () => {
@@ -1231,7 +1292,7 @@ describe("this week", () => {
       page,
       routes({ "/v1/me": { ...ME, role: "staff", permissions: ["calls:read", "leads:read"] } }),
     );
-    await screen.findByText("Captured after hours, 7 days");
+    await screen.findByText("Captured after hours");
     expect(screen.queryByText("Spend this month")).toBeNull();
     expect(calls.some((c) => c.path === "/v1/usage")).toBe(false);
   });
@@ -1253,7 +1314,7 @@ describe("this week", () => {
 /** Finding 15: one vocabulary for an agent's state, the roster's and the agent page's. */
 describe("your agents", () => {
   const agentsCard = async () =>
-    (await screen.findByRole("heading", { name: "Agents now" })).closest("section") as HTMLElement;
+    (await screen.findByRole("heading", { name: "Agents" })).closest("section") as HTMLElement;
 
   it("says each agent's state in the roster's words, with a way to it", async () => {
     await renderClientPage(
@@ -1341,7 +1402,7 @@ describe("unanswered questions", () => {
     const card = await needsYou();
     expect(card.textContent).toContain("2 questions not answered");
     // One topic: the list opens on that question, never on a blank page (D-893).
-    expect(within(card).getByRole("link", { name: "Teach answers" }).getAttribute("href")).toBe(
+    expect(within(card).getByRole("link", { name: /Teach answers/ }).getAttribute("href")).toBe(
       "/c/acme/agents/agent-1?section=training&question=pricing",
     );
   });
@@ -1358,7 +1419,7 @@ describe("unanswered questions", () => {
       }),
     );
     const card = await needsYou();
-    expect(within(card).getByRole("link", { name: "Teach answers" }).getAttribute("href")).toBe(
+    expect(within(card).getByRole("link", { name: /Teach answers/ }).getAttribute("href")).toBe(
       "/c/acme/knowledge?tab=questions",
     );
   });
@@ -1375,7 +1436,7 @@ describe("unanswered questions", () => {
       }),
     );
     const card = await needsYou();
-    expect(within(card).getByRole("link", { name: "Teach answers" }).getAttribute("href")).toBe(
+    expect(within(card).getByRole("link", { name: /Teach answers/ }).getAttribute("href")).toBe(
       "/c/acme/knowledge?question=pricing",
     );
   });
@@ -1513,9 +1574,11 @@ describe("proof on the home screen (D-944)", () => {
 
   it("shows the owner the rupees per lead from the server's string", async () => {
     await renderClientPage(page, routes({ "/v1/me": OWNER_WITH_BILLING }));
-    expect(await screen.findByText("Cost per lead, 7 days")).toBeTruthy();
-    // The label also heads the loading row, so wait for the figure itself.
-    expect(await screen.findByText("₹30")).toBeTruthy();
+    // The closed row says the answer; the rest of it is inside.
+    expect(await screen.findByText("₹30 per lead")).toBeTruthy();
+    const row = await openRow("Cost per result");
+    expect(within(row).getByText("Cost per lead, 7 days")).toBeTruthy();
+    expect(within(row).getByText("₹30")).toBeTruthy();
     expect(screen.getByRole("link", { name: /4 leads for ₹120/ }).getAttribute("href")).toBe(
       "/c/acme/billing?tab=usage",
     );
@@ -1532,7 +1595,7 @@ describe("proof on the home screen (D-944)", () => {
         },
       }),
     );
-    await screen.findByText("Captured after hours, 7 days");
+    await screen.findByText("Captured after hours");
     await waitFor(() => expect(calls.some((c) => c.path === "/v1/analytics/cost-per-result")).toBe(true));
     await waitFor(() => expect(screen.queryByText("Working out what each result cost")).toBeNull());
     expect(screen.queryByText("Cost per lead, 7 days")).toBeNull();
@@ -1543,7 +1606,7 @@ describe("proof on the home screen (D-944)", () => {
       page,
       routes({ "/v1/me": { ...ME, permissions: ["calls:read", "leads:read"] } }),
     );
-    await screen.findByText("Captured after hours, 7 days");
+    await screen.findByText("Captured after hours");
     expect(calls.some((c) => c.path === "/v1/analytics/cost-per-result")).toBe(false);
     expect(screen.queryByText("Cost per lead, 7 days")).toBeNull();
   });
@@ -1557,12 +1620,12 @@ describe("proof on the home screen (D-944)", () => {
         "PUT /v1/notifications/daily-summary": { enabled: true, email_addresses: 1, whatsapp: false },
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Send me a daily summary" }));
+    const row = await openRow("Daily summary");
+    expect(row.textContent).toContain("Off");
+    fireEvent.click(within(row).getByRole("button", { name: "Send me a daily summary" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({ enabled: true });
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: "Send me a daily summary" })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Daily summary" })).toBeNull());
   });
 });
 
@@ -1581,7 +1644,8 @@ describe("next steps", () => {
       .getAllByRole("link")
       .filter((link) => link.closest("[data-step]") !== null)
       .map((link) => ({
-        name: link.textContent,
+        // In "Needs you" the line is the link, and what it does is said after its words.
+        name: link.textContent?.split(/\. (?=[A-Z][^.]*$)/).at(-1),
         href: link.getAttribute("href"),
         primary: link.className.includes("bg-action"),
       }));
@@ -1665,9 +1729,10 @@ describe("next steps", () => {
     expect(meter.getAttribute("aria-valuenow")).toBe("62");
     expect(meter.getAttribute("aria-valuetext")).toBe("62 out of 100, Nearly there");
     expect(card.textContent).toContain("62%");
-    expect(card.textContent).toContain("Nearly there");
-    expect(card.textContent).toContain("2 fixes to reach 100%");
-    expect(card.textContent).not.toContain("shown here");
+    const about = await aboutSetUp(card);
+    expect(about).toContain("Nearly there");
+    expect(about).toContain("2 fixes to reach 100%");
+    expect(about).not.toContain("shown here");
     // Two fixes on one screen are two problems, each named by what it does, for its agent.
     expect(stepLinks(card).map((link) => link.name)).toEqual(["Give it a job", "Put changes live"]);
     expect(card.textContent).toContain("For Reception");
@@ -1677,7 +1742,7 @@ describe("next steps", () => {
   it("says nothing is left to fix at 100", async () => {
     await renderClientPage(page, routes({ "/v1/readiness": readinessRead(100, []) }));
     const card = await nextSteps();
-    expect(await within(card).findByText("Nothing left to fix")).toBeTruthy();
+    expect(await aboutSetUp(card)).toContain("Nothing left to fix");
     expect(card.textContent).toContain("100%");
   });
 
@@ -1842,7 +1907,7 @@ describe("a refresh of this week's figures or the cost per lead that fails", () 
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     await renderClientPage(page, table, "acme", client);
     expect(await screen.findByText("₹30")).toBeTruthy();
-    expect(await screen.findByText("Answer rate")).toBeTruthy();
+    expect(await screen.findByText("Picked up")).toBeTruthy();
 
     table["/v1/analytics/stats?test_calls=false"] = problem(503, { title: "Service unavailable" });
     table[COST_PER_RESULT_ROUTE] = problem(503, { title: "Service unavailable" });
@@ -1852,7 +1917,9 @@ describe("a refresh of this week's figures or the cost per lead that fails", () 
 
     await waitFor(() => expect(screen.getAllByRole("alert").length).toBeGreaterThanOrEqual(2));
     expect(screen.getByText("₹30")).toBeTruthy();
-    expect(screen.getByText("Answer rate")).toBeTruthy();
+    expect(screen.getByText("Picked up")).toBeTruthy();
+    // The cost is in a closed row, which says there is something to see inside.
+    expect(screen.getByText("Did not refresh. ₹30 per lead")).toBeTruthy();
   });
 });
 
@@ -1909,8 +1976,8 @@ describe("a re-read that fails after the home screen's figures arrived", () => {
     const table: Record<string, unknown> = routes({ "/v1/calls?limit=6": [call] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     const { container } = await renderClientPage(page, table, "acme", client);
-    expect(await screen.findByText("Asked about the Sunday timings.")).toBeTruthy();
-    await screen.findByText("Calling credit left");
+    expect(await screen.findByText("+91 98765 43219")).toBeTruthy();
+    await screen.findByText("Credit left");
     await waitFor(() => expect(container.textContent).toContain("₹15,158"));
     expect(container.textContent).toContain("₹3,400");
 
@@ -1926,7 +1993,7 @@ describe("a re-read that fails after the home screen's figures arrived", () => {
     await waitFor(() => expect(screen.getAllByRole("alert").length).toBeGreaterThanOrEqual(3));
 
     // They were true when read; a failed re-read says so beside them and hides nothing.
-    expect(screen.getByText("Asked about the Sunday timings.")).toBeTruthy();
+    expect(screen.getByText("+91 98765 43219")).toBeTruthy();
     expect(container.textContent).toContain("₹15,158");
     expect(container.textContent).toContain("₹3,400");
   });
@@ -1960,5 +2027,65 @@ describe("what the home screen knew when a re-read fails", () => {
     expect(screen.getByText("Your main line is not answering")).toBeTruthy();
     expect(container.querySelector('[data-step="queue"]')?.textContent).toContain("4");
     expect(screen.getByText("Could not check your to-do list")).toBeTruthy();
+  });
+});
+
+describe("the quieter parts, one row each with its answer on it", () => {
+  const OWNER: Me = { ...ME, permissions: [...ME.permissions, "org:manage"] };
+
+  it("says how calls ended and how callers sounded, and opens on the whole of each", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/dashboard": {
+          ...EMPTY_DASHBOARD,
+          calls_connected_7d: 5,
+          calls_not_connected_7d: 2,
+          outcome_split: { answered: 5, missed: 2 },
+          sentiment_split: { positive: 3, negative: 1 },
+        },
+      }),
+    );
+    await screen.findByText("5 spoke, 2 missed");
+    expect(screen.queryByRole("table", { name: "How calls ended" })).toBeNull();
+    const ended = await openRow("How calls ended");
+    expect(within(ended).getByRole("table", { name: "How calls ended" }).textContent).toContain("Missed2");
+    const sounded = await openRow("How callers sounded");
+    expect(sounded.textContent).toContain("75% positive, 25% negative");
+    expect(within(sounded).getByRole("table", { name: "How callers sounded" })).toBeTruthy();
+  });
+
+  it("says none yet rather than a zero that reads as a result", async () => {
+    await renderClientPage(page, routes());
+    expect((await openRow("How calls ended")).textContent).toContain("None yet");
+    expect((await openRow("How callers sounded")).textContent).toContain("None rated yet");
+  });
+
+  it("names a read that failed on the closed row, with the way back inside", async () => {
+    await renderClientPage(
+      page,
+      routes({ "/v1/me": OWNER, "/v1/copilot/pins": problem(503), "/v1/notifications/daily-summary": problem(503) }),
+    );
+    for (const name of ["Your charts", "Daily summary"]) {
+      const row = await openRow(name);
+      expect(row.textContent).toContain("Did not load");
+      expect(within(row).getByRole("button", { name: "Try again" })).toBeTruthy();
+    }
+  });
+
+  it("keeps the jobs an agent can be given one press away", async () => {
+    await renderClientPage(page, routes({ "/v1/me": OWNER, "/v1/agents": [agentRow()] }));
+    const row = await openRow("Give an agent a new job");
+    expect(within(row).getAllByRole("link").length).toBeGreaterThan(0);
+  });
+
+  it("folds Needs you to how many things and how ready", async () => {
+    await renderClientPage(page, routes({ "/v1/attention": { counts: { lead_blocked: 3 }, items: [], total: 3 } }));
+    const card = await openNextSteps();
+    fireEvent.click(within(card).getByRole("button", { name: "Hide Needs you" }));
+    expect(card.querySelector("#next-steps-list")?.textContent).toBe("1 thing to do");
+    expect(within(card).queryByRole("link")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Show Needs you" }));
+    expect(within(card).getByRole("link", { name: /3 things waiting/ })).toBeTruthy();
   });
 });

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Pin } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, FileText, Link2, MessageCircleQuestion, Pin, StickyNote } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { RowMenu, type MenuItem } from "@/components/arc/menu";
@@ -10,8 +10,8 @@ import { SearchField } from "@/components/arc/search-field";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { EmptySketch } from "@/components/console/emptySketch";
+import { OPEN_ROW_QUIET } from "@/components/console/openRowQuiet";
 import { Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
@@ -43,18 +43,19 @@ import {
 import { useHeldRows } from "@/lib/useHeldRows";
 import { useDirtyReport, useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { EVEN_ROWS } from "@/components/console/rowValue";
+import { FoldGroup, openFold } from "../campaigns/FoldSection";
 import { AgentScripts } from "./AgentScripts";
 import { BusinessBasics, basicsCount, profileBasics } from "./BusinessBasics";
-import { Group, NoMatch, ROWS_IN_PANEL, useRowFocus } from "./KnowledgeGroup";
+import { Group, NONE_YET, NoMatch, Part, useRowFocus } from "./KnowledgeGroup";
 import { FindByMeaning, StillInScripts } from "./KnowledgeNotices";
 import { NotesList, noteTone } from "./NotesList";
-import { ProfileKnowledge, profileMatchCount } from "./ProfileKnowledge";
+import { ProfileOffers, ProfileQuestions, ProfileRead, profileMatchCount, useProfileRows } from "./ProfileKnowledge";
 import { factTopics } from "./TeachBox";
 import { UploadRow } from "./UploadList";
 import { uploadState } from "./uploadCopy";
 
-/** One panel a kind, the page's own distance apart. */
-const STACK = "flex flex-col gap-(--panel-gap,1.25rem)";
+const ROWS = `${EVEN_ROWS} ${OPEN_ROW_QUIET}`;
 
 function matches(query: string, ...values: (string | null | undefined)[]): boolean {
   const q = query.trim().toLocaleLowerCase();
@@ -62,10 +63,11 @@ function matches(query: string, ...values: (string | null | undefined)[]): boole
 }
 
 /**
- * EVERYTHING THE AGENTS HAVE BEEN GIVEN, in one searchable list grouped by what it is:
- * pinned facts (in every agent's instructions, winning over anything else), the other facts
- * and answers, files, links, and notes typed before the teach box. Every row is shared by
- * all the agents (D-689), so no row names one.
+ * EVERYTHING THE AGENTS HAVE BEEN GIVEN, one row for each kind of it: the business details, the
+ * questions and facts, files, web pages, notes typed before the teach box, and the pinned facts (in
+ * every agent's instructions, winning over anything else). A row says how much it holds and whether
+ * any of it is not in use, and opens on its list. All of it is shared by all the agents (D-689), so
+ * no row names one.
  *
  * Files and links are read from the uploads list rather than `/v1/kb/knows`' items: only
  * an upload row carries its kind (`source_kind`), and the kind decides whether its words
@@ -76,9 +78,12 @@ export function WhatItKnows({
   canWrite,
   notes: notesRead,
   onAnswerQuestions,
+  after,
 }: {
   canWrite: boolean;
   notes: ReturnType<typeof useKbNotes>;
+  /** One more row at the end, whatever there is above it. */
+  after?: ReactNode;
   /** Opens the Questions to answer view, on one question when it names one. */
   onAnswerQuestions?: (key: string) => void;
 }) {
@@ -90,6 +95,7 @@ export function WhatItKnows({
   // The box shows each letter at once; up to 300 facts under it follow when there is time.
   const query = useDeferredValue(typed);
   const clearQuery = () => setTyped("");
+  const topics = factTopics(useBusinessCapabilities()).join(", ");
   // The form to pin a fact, held here: a search that empties the group must not close it.
   const [pinningNew, setPinningNew] = useState(false);
 
@@ -111,19 +117,25 @@ export function WhatItKnows({
   const pinnedRows = useHeldRows(pinned.filter((f) => matches(query, f.text, f.question)), factId);
   const otherRows = useHeldRows(other.filter((f) => matches(query, f.text, f.question)), factId);
 
+  const profileRows = useProfileRows(profile.data, query);
+  // A link to a part of this page, followed while the page is open: its row opens under it.
+  useEffect(() => {
+    const landed = () => {
+      const id = window.location.hash.slice(1);
+      if (Object.values<string>(ANCHORS).includes(id)) openFold(id);
+    };
+    window.addEventListener("hashchange", landed);
+    return () => window.removeEventListener("hashchange", landed);
+  }, []);
+
   if (knows.isLoading) {
     return (
-      <div className={STACK}>
+      <FoldGroup rows className={ROWS}>
         <Panel>
-          <Skeleton rows={2} label="Loading what your agents know" />
+          <Skeleton rows={8} label="Loading what your agents know" />
         </Panel>
-        <Panel>
-          <Skeleton rows={4} label="Loading pinned facts" />
-        </Panel>
-        <Panel>
-          <Skeleton rows={8} label="Loading your business profile" />
-        </Panel>
-      </div>
+        {after}
+      </FoldGroup>
     );
   }
   const filtered = query.trim() !== "";
@@ -163,6 +175,7 @@ export function WhatItKnows({
   if (empty) {
     // Teach your agents, on this same page, is the one way in, so the empty list offers no second form.
     return (
+      <FoldGroup rows className={ROWS}>
       <Panel>
         <EmptyState
           align="start"
@@ -187,129 +200,136 @@ export function WhatItKnows({
           }
         />
       </Panel>
+      {after}
+      </FoldGroup>
     );
   }
 
   // A re-read that failed after the list arrived keeps it (it was true when read).
   const uploadsFailed = !uploads.isLoading && !uploads.data;
 
+  const factsShown = knows.data !== undefined && !(filtered && shownOther.length === 0);
+  const questionsShown = profile.data !== undefined && !(filtered && profileRows.questions.rows.length === 0);
+  // Counted once both of its lists are in; the notice of one that failed stands above the rows.
+  const answers = knows.data && profile.data ? other.length + profile.data.faqs.length : null;
+  const answersValue =
+    answers === null
+      ? knows.isError || profile.isError
+        ? "Some did not load"
+        : null
+      : answers > 0
+        ? formatCountOf(answers, "answer")
+        : NONE_YET;
+  const without = knows.data?.pinned_not_yet_on.filter((entry) => entry.reason !== "on_the_way").length ?? 0;
+
   return (
-    <div className={STACK}>
-      {/* One read that failed takes only its own rows with it. After the page arrived, what is
-          below was true when read. */}
-      {knows.error || (uploads.error && uploads.data) ? (
-        <Panel className="space-y-3">
-          {knows.error ? (
-            <ProblemNotice
-              what={knows.data ? "What your agents know did not load again." : "Pinned facts and facts did not load."}
-              note={knows.data ? "The list below is from a moment ago." : undefined}
-              error={knows.error}
-              onRetry={() => void knows.refetch()}
-            />
+    <>
+      {/* On the tabs' line where the window has room for both, else a line of its own under them. It
+          leaves the end of that line to Open all (`FoldGroup`), so it is as tall as the gap that needs. */}
+      <SearchField
+        label="Search what your agents know"
+        hideLabel
+        value={typed}
+        onValueChange={setTyped}
+        placeholder="Search"
+        className="mb-3 w-full sm:max-w-60 sm:pr-0 xl:absolute xl:right-28 xl:top-0 xl:mb-0"
+      />
+      <FoldGroup rows className={ROWS}>
+        {/* One read that failed takes only its own rows with it. After the page arrived, what is
+            below was true when read. */}
+        {knows.error || (uploads.error && uploads.data) ? (
+          <Panel className="space-y-3">
+            {knows.error ? (
+              <ProblemNotice
+                what={knows.data ? "Knowledge did not load again." : "Pinned facts and facts did not load."}
+                note={knows.data ? "The list below is from a moment ago." : undefined}
+                error={knows.error}
+                onRetry={() => void knows.refetch()}
+              />
+            ) : null}
+            {uploads.error && uploads.data ? (
+              <ProblemNotice
+                what="Your files and links did not load again."
+                note="The list below is from a moment ago."
+                error={uploads.error}
+                onRetry={() => void uploads.refetch()}
+              />
+            ) : null}
+          </Panel>
+        ) : null}
+        <StillInScripts />
+        <FindByMeaning />
+        <ProfileRead />
+
+        {filtered && shown === 0 ? (
+          <NoMatch message="Nothing matches your search." onClear={clearQuery} />
+        ) : null}
+
+        {/* What the business details tell every agent (D-968). */}
+        {profile.data ? (
+          <>
+            <BusinessBasics id={ANCHORS.business} profile={profile.data} query={query} />
+            <ProfileOffers id={ANCHORS.offers} profile={profile.data} rows={profileRows.offers} searching={filtered} />
+          </>
+        ) : null}
+
+        <Group
+          id={ANCHORS.facts}
+          title="Questions and answers"
+          tone="script"
+          icon={MessageCircleQuestion}
+          value={answersValue}
+          chip={factsChip(knows.data?.facts_state, other.length)}
+          done={answers !== null && answers > 0}
+          searching={filtered}
+          hidden={!factsShown && !questionsShown}
+          info={<p>Your agents answer from these. What does not fit in memory, they look up.</p>}
+        >
+          {profile.data && questionsShown ? (
+            <ProfileQuestions profile={profile.data} rows={profileRows.questions} />
           ) : null}
-          {uploads.error && uploads.data ? (
+          {factsShown ? (
+            <Part
+              title="Facts and answers"
+              count={other.length}
+              status={<FactsStatus state={knows.data?.facts_state ?? ""} any={other.length > 0} />}
+            >
+              {shownOther.length === 0 ? (
+                <p className="text-meta text-ink-muted">Facts you write show here.</p>
+              ) : (
+                <ul className="divide-y divide-line border-y border-line">
+                  {shownOther.map((fact) => (
+                    <FactRow key={fact.id} fact={fact} canWrite={canWrite} onHold={otherRows.hold} />
+                  ))}
+                </ul>
+              )}
+            </Part>
+          ) : null}
+        </Group>
+
+        {uploadsFailed ? (
+          <Panel>
             <ProblemNotice
-              what="Your files and links did not load again."
-              note="The list below is from a moment ago."
-              error={uploads.error}
+              what="Your files and links did not load."
+              error={uploads.error ?? new Error("No answer yet.")}
               onRetry={() => void uploads.refetch()}
             />
-          ) : null}
-        </Panel>
-      ) : null}
-      <StillInScripts />
-      <FindByMeaning />
-      <Panel className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="text-body font-semibold text-ink">
-              {counted
-                ? `${formatCount(tally.total)} ${tally.total === 1 ? "thing" : "things"} your agents know`
-                : "What your agents know"}
-            </p>
-            <NeedsYouTally
-              rows={[
-                ...files.map((u) => ({ tone: uploadState(u).tone, anchor: ANCHORS.files })),
-                ...links.map((u) => ({ tone: uploadState(u).tone, anchor: ANCHORS.links })),
-                ...notes.map((n) => ({ tone: noteTone(n.state), anchor: ANCHORS.notes })),
-              ]}
-            />
-          </div>
-          <TallyList tally={tally} />
-        </div>
-        <SearchField
-          label="Search what your agents know"
-          hideLabel
-          value={typed}
-          onValueChange={setTyped}
-          placeholder="Search"
-          className="w-full lg:max-w-60"
-        />
-      </Panel>
-
-      {filtered && shown === 0 ? (
-        <NoMatch message="Nothing matches your search." onClear={clearQuery} />
-      ) : null}
-
-      {!knows.data || (filtered && shownPinned.length === 0 && !pinningNew) ? null : (
-        <div id={ANCHORS.pinned} className="scroll-mt-24 empty:hidden">
-          <PinnedFacts
-            facts={shownPinned}
-            all={pinned}
-            canWrite={canWrite}
-            filtered={filtered}
-            notYetOn={knows.data.pinned_not_yet_on}
-            onHold={pinnedRows.hold}
-            adding={pinningNew}
-            onAdding={setPinningNew}
-          />
-        </div>
-      )}
-
-      {/* Everything the business details tell every agent, together (D-968). */}
-      <div id={ANCHORS.business} className={`scroll-mt-24 empty:hidden ${STACK}`}>
-        {profile.data ? <BusinessBasics profile={profile.data} query={query} /> : null}
-        <ProfileKnowledge query={query} />
-      </div>
-
-      <div id={ANCHORS.facts} className="scroll-mt-24 empty:hidden">
-        <Group
-          title="Facts and answers"
-          count={other.length}
-          hidden={!knows.data || (filtered && shownOther.length === 0)}
-          info={<p>Your agents answer from these. What does not fit in memory, they look up.</p>}
-          status={<FactsStatus state={knows.data?.facts_state ?? ""} any={other.length > 0} />}
-        >
-          {shownOther.length === 0 ? (
-            <p className="text-meta text-ink-muted">Facts you write show here.</p>
-          ) : (
-            <ul className="divide-y divide-line border-y border-line">
-              {shownOther.map((fact) => (
-                <FactRow key={fact.id} fact={fact} canWrite={canWrite} onHold={otherRows.hold} />
-              ))}
-            </ul>
-          )}
-        </Group>
-      </div>
-
-      {uploadsFailed ? (
-        <Panel>
-          <ProblemNotice
-            what="Your files and links did not load."
-            error={uploads.error ?? new Error("No answer yet.")}
-            onRetry={() => void uploads.refetch()}
-          />
-        </Panel>
-      ) : uploads.isLoading ? (
-        <Panel>
-          <Skeleton rows={3} label="Loading your files and links" />
-        </Panel>
-      ) : (
-        <>
-          <div id={ANCHORS.files} className="scroll-mt-24 empty:hidden">
+          </Panel>
+        ) : uploads.isLoading ? (
+          <Panel>
+            <Skeleton rows={3} label="Loading your files and links" />
+          </Panel>
+        ) : (
+          <>
             <Group
+              id={ANCHORS.files}
               title="Files"
-              count={files.length}
+              tone="materials"
+              icon={FileText}
+              value={files.length > 0 ? files.map((upload) => upload.name).join(", ") : NONE_YET}
+              chip={waitingWords(files.map((upload) => uploadState(upload).tone))}
+              done={files.length > 0}
+              searching={filtered}
               hidden={filtered && shownFiles.length === 0}
               info={<p>Open a file to see what your agents learned from it.</p>}
             >
@@ -323,15 +343,19 @@ export function WhatItKnows({
                 </ul>
               )}
             </Group>
-          </div>
 
-          {/* Links only once there is one: an empty "Links" group would invite a kind of
-              item whose words do not reach the agents yet (D-868). */}
-          {links.length > 0 ? (
-            <div id={ANCHORS.links} className="scroll-mt-24 empty:hidden">
+            {/* Only once there is one: an empty group would invite a kind of item whose words do not
+                reach the agents yet (D-868). */}
+            {links.length > 0 ? (
               <Group
-                title="Links"
-                count={links.length}
+                id={ANCHORS.links}
+                title="Web pages"
+                tone="people"
+                icon={Link2}
+                value={formatCountOf(links.length, "page")}
+                chip={waitingWords(links.map((upload) => uploadState(upload).tone))}
+                done
+                searching={filtered}
                 hidden={filtered && shownLinks.length === 0}
                 info={<p>Open a page to see what we read from it.</p>}
               >
@@ -341,62 +365,100 @@ export function WhatItKnows({
                   ))}
                 </ul>
               </Group>
-            </div>
-          ) : null}
-        </>
-      )}
+            ) : null}
+          </>
+        )}
 
-      {notesRead.isLoading ? (
-        <Panel>
-          <Skeleton rows={2} label="Loading your notes" />
-        </Panel>
-      ) : allNotes.length > 0 ? (
-        <div id={ANCHORS.notes} className="scroll-mt-24 empty:hidden">
+        {notesRead.isLoading ? (
+          <Panel>
+            <Skeleton rows={2} label="Loading your notes" />
+          </Panel>
+        ) : allNotes.length > 0 ? (
           <Group
-            title="Notes you wrote earlier"
-            count={notes.length}
+            id={ANCHORS.notes}
+            title="Notes"
+            tone="test"
+            icon={StickyNote}
+            value={notes.length > 0 ? formatCountOf(notes.length, "note") : "None in use"}
+            chip={waitingWords(notes.map((note) => noteTone(note.state)), "not accepted")}
+            done={notes.length > 0}
+            searching={filtered}
             hidden={filtered && !shownAnyNote}
-            info={<p>Longer notes added before you could write facts one by one.</p>}
+            info={<p>Longer notes you wrote before you could write facts one by one.</p>}
           >
             <NotesList notes={allNotes} canWrite={canWrite} query={(name) => matches(query, name)} />
           </Group>
+        ) : null}
+
+        {knows.data ? (
+          <Group
+            id={ANCHORS.pinned}
+            title="Pinned facts"
+            tone="task"
+            icon={Pin}
+            value={pinned.length > 0 ? formatCountOf(pinned.length, "fact") : NONE_YET}
+            chip={without > 0 ? { tone: "warn", words: `Not on ${formatCountOf(without, "agent")} yet` } : null}
+            done={pinned.length > 0}
+            searching={filtered}
+            hidden={filtered && shownPinned.length === 0 && !pinningNew}
+            info={
+              <p>
+                Every agent uses these on every call, over anything else. Keep them short: {topics}.
+              </p>
+            }
+          >
+            <PinnedFacts
+              facts={shownPinned}
+              all={pinned}
+              canWrite={canWrite}
+              filtered={filtered}
+              notYetOn={knows.data.pinned_not_yet_on}
+              onHold={pinnedRows.hold}
+              adding={pinningNew}
+              onAdding={setPinningNew}
+            />
+          </Group>
+        ) : null}
+
+        <AgentScripts id={ANCHORS.scripts} query={query} />
+        {filtered ? null : after}
+      </FoldGroup>
+      {counted && !filtered ? (
+        <div className="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 px-0.5 text-meta text-ink-muted">
+          <p>
+            <span className="tabular-nums">
+              {formatCount(tally.total)} {tally.total === 1 ? "thing" : "things"} your agents know
+            </span>
+            , shared by all of them
+          </p>
+          <TallyList tally={tally} />
         </div>
       ) : null}
-
-      <AgentScripts query={query} />
-    </div>
+    </>
   );
 }
 
-/**
- * The rows that are not reaching the agents, counted by kind beside the total, so an owner
- * sees there is something to open without scrolling every group. Only waiting and broken
- * rows are counted, and only when there are some: a row of "0" chips would say nothing.
- * Each chip leads to the group that holds the first row it counts.
- */
-export function NeedsYouTally({ rows }: { rows: { tone: NoticeTone; anchor: string }[] }) {
-  const waiting = rows.filter((row) => row.tone === "warn");
-  const broken = rows.filter((row) => row.tone === "stop");
-  if (waiting.length === 0 && broken.length === 0) return null;
-  const link = "rounded-md underline-offset-2 hover:underline touch:py-3";
-  return (
-    <ul aria-label="Not in use yet" className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {broken[0] && (
-        <li>
-          <a href={`#${broken[0].anchor}`} className={link}>
-            <StatusPill tone="stop">{formatCount(broken.length)} not working</StatusPill>
-          </a>
-        </li>
-      )}
-      {waiting[0] && (
-        <li>
-          <a href={`#${waiting[0].anchor}`} className={link}>
-            <StatusPill tone="warn">{formatCount(waiting.length)} waiting</StatusPill>
-          </a>
-        </li>
-      )}
-    </ul>
-  );
+/** What of a kind is not reaching the agents, for its row: refused, or waiting to be read or checked. */
+export function waitingWords(tones: readonly NoticeTone[], refused = "not working"): { tone: NoticeTone; words: string } | null {
+  const broken = tones.filter((tone) => tone === "stop").length;
+  const waiting = tones.filter((tone) => tone === "warn").length;
+  if (broken === 0 && waiting === 0) return null;
+  // Both at once do not fit a phone's row; which is which is said on each item inside.
+  const words =
+    broken > 0 && waiting > 0
+      ? `${formatCount(broken + waiting)} not in use`
+      : broken > 0
+        ? `${formatCount(broken)} ${refused}`
+        : `${formatCount(waiting)} waiting`;
+  return { tone: broken > 0 ? "stop" : "warn", words };
+}
+
+/** The facts are published together, so one word stands for all of them; nothing once they are in use. */
+function factsChip(state: string | undefined, facts: number): { tone: NoticeTone; words: string } | null {
+  if (facts === 0) return null;
+  if (state === "in_review") return { tone: "warn", words: "In review" };
+  if (state === "publishing") return { tone: "neutral", words: "Reaching your agents" };
+  return null;
 }
 
 /**
@@ -438,7 +500,6 @@ function PinnedFacts({
   const session = useClientSession();
   const { href } = useClientRealm();
   const reorder = useReorderPinned(session);
-  const topics = factTopics(useBusinessCapabilities()).join(", ");
   // The refusal is drawn above the list; the new order is the success.
   const reorderFeedback = useActionFeedback(reorder, { errorDisplay: "inline" });
   /** Which arrow was pressed, so only that one shows the move's state. */
@@ -473,25 +534,7 @@ function PinnedFacts({
     pressed === `${id}:${by}` ? reorderFeedback.status : "idle";
 
   return (
-    <Section
-      panel
-      title="Pinned facts"
-      headingLevel={3}
-      info={
-        <p>
-          Every agent uses these on every call, over anything else. Keep them short:{" "}
-          {topics}.
-        </p>
-      }
-      action={
-        canWrite && !adding ? (
-          <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setAdding(true)}>
-            Pin a fact
-          </button>
-        ) : undefined
-      }
-    >
-      <div className={ROWS_IN_PANEL}>
+    <>
         {adding ? <PinnedForm onDone={() => setAdding(false)} /> : null}
         {reorder.error ? <ProblemNotice what="Could not change the order." error={reorder.error} /> : null}
         {notYetOn.length > 0 ? (
@@ -544,8 +587,12 @@ function PinnedFacts({
             })}
           </ul>
         )}
-      </div>
-    </Section>
+        {canWrite && !adding ? (
+          <button type="button" className={`${SECONDARY_BUTTON_SM} ${facts.length > 0 ? "mt-5" : "mt-3"}`} onClick={() => setAdding(true)}>
+            Pin a fact
+          </button>
+        ) : null}
+    </>
   );
 }
 
@@ -864,14 +911,16 @@ function FactRow({
   );
 }
 
-/** Where each group sits on the page, for the tally's jump links. */
+/** Each group's element id, for the links under the list and for one from elsewhere. */
 export const ANCHORS = {
   pinned: "knows-pinned",
   business: "knows-business",
+  offers: "knows-offers",
   facts: "knows-facts",
   files: "knows-files",
   links: "knows-links",
   notes: "knows-notes",
+  scripts: "knows-scripts",
 } as const;
 
 export interface KnowledgeTally {
@@ -888,8 +937,8 @@ export interface KnowledgeTally {
 
 /**
  * HOW MUCH THE AGENTS KNOW, counted where it came from. Only what reaches them counts: a
- * file, link or note that is waiting, refused or still being read is not known yet (the
- * tally beside it says so), and facts still on their way are not either. A file counts the
+ * file, link or note that is waiting, refused or still being read is not known yet (its
+ * row says so), and facts still on their way are not either. A file counts the
  * things read out of it (`UploadOut.facts_count`), the same number its row shows; a link
  * counts once, as its agents read the page itself.
  */
@@ -929,7 +978,7 @@ export function knowledgeTally({
 function TallyList({ tally }: { tally: KnowledgeTally }) {
   const entries: { anchor: string; label: string }[] = [];
   if (tally.business > 0) {
-    entries.push({ anchor: ANCHORS.business, label: `${formatCount(tally.business)} from your business profile` });
+    entries.push({ anchor: ANCHORS.business, label: `${formatCount(tally.business)} from your business details` });
   }
   if (tally.pinned > 0)
     entries.push({ anchor: ANCHORS.pinned, label: `${formatCount(tally.pinned)} pinned` });
@@ -954,6 +1003,8 @@ function TallyList({ tally }: { tally: KnowledgeTally }) {
         <li key={entry.anchor}>
           <a
             href={`#${entry.anchor}`}
+            // Said to the row as well: pressed a second time the address does not change.
+            onClick={() => openFold(entry.anchor)}
             className="text-meta tabular-nums text-ink-muted underline-offset-2 hover:text-ink hover:underline touch:py-3"
           >
             {entry.label}

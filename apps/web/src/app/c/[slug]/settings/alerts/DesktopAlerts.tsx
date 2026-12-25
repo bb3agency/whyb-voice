@@ -1,11 +1,15 @@
 "use client";
 
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { Monitor } from "lucide-react";
+
+import { TEXT_ACTION } from "@/components/console/section";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useClientSession } from "@/lib/api/session";
 import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
 import { turnOffDesktopAlerts, turnOnDesktopAlerts, useDesktopAlertState } from "@/lib/desktopAlerts";
 
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection } from "../../campaigns/FoldSection";
 import { DeviceRow } from "./DeviceRow";
 
 /**
@@ -19,10 +23,14 @@ export function DesktopAlerts() {
   const top = leadWords(useAccountCapabilities()).hotLeads;
 
   return (
-    <Section
-      panel
+    <FoldSection
+      id="on-this-computer"
       title="On this computer"
-      description="Pop-ups while this page is open."
+      tone="materials"
+      icon={Monitor}
+      value={<RowValue>{state === "on" ? "On" : state === "off" ? "Off" : "Not available"}</RowValue>}
+      done={state === "on"}
+      hint="Pop-ups while this page is open."
     >
       <DeviceRow
         label="Desktop alerts"
@@ -45,6 +53,6 @@ export function DesktopAlerts() {
           </button>
         ) : null}
       </DeviceRow>
-    </Section>
+    </FoldSection>
   );
 }

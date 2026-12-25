@@ -202,61 +202,6 @@ async function chooseDelete(name: string) {
   return screen.getByRole("dialog");
 }
 
-describe("which of my agents is on the dearer voice", () => {
-  /*
-   * A TIER IS A PRICE (D-547: two voice qualities at two per-minute rates on every credit
-   * lot), and until this badge the roster carried no voice at all — an owner could only
-   * answer "which of my agents is on Studio?" by opening every agent in turn.
-   *
-   * The name is the SERVER's or there is none. Mapping `provider` to "Studio" in the
-   * browser would be the second copy of `billing/rates.VOICE_TIER_LABELS` the marketing
-   * provenance rule exists to prevent, and the only fallback such a copy has is the
-   * VENDOR's name — the one name a client-facing surface may not print (founder, 7 Sep
-   * 2026). So an API build that does not send the field renders no badge at all.
-   *
-   * The rows carrying the field are plain literals handed to the route map, which takes
-   * `unknown`: `AgentOut` does not declare `voice_tier_label` on this build, and a cast
-   * onto the wire type is what `tests/wireFixtureGuard.test.ts` forbids.
-   */
-  it("badges each row with the voice quality the API named", async () => {
-    await renderClientPage(
-      page,
-      routes({
-        "/v1/agents": [
-          {
-            ...agent({ id: "a-studio", name: "Front desk" }),
-            voice_tier_label: "Studio",
-          },
-          {
-            ...agent({ id: "a-clear", name: "Weekend line" }),
-            voice_tier_label: "Clear",
-          },
-        ],
-        "/v1/agents/stats": [],
-      }),
-    );
-
-    await screen.findByText("Front desk");
-    const working = roster();
-    expect(within(working).getByText("Studio voice")).toBeTruthy();
-    expect(within(working).getByText("Clear voice")).toBeTruthy();
-    // The QUALITY, never the vendor that synthesises it.
-    expect(working.textContent).not.toMatch(/sarvam|cartesia/i);
-  });
-
-  it("prints no badge at all when the API does not carry the name", async () => {
-    // Absent renders absent. A row that fell back to "Clear" would tell an owner their
-    // agent is on the cheaper voice on the strength of nothing.
-    await renderClientPage(page, routes({ "/v1/agents/stats": [] }));
-
-    await screen.findByText("Reception");
-    const working = roster();
-    expect(within(working).queryByLabelText(/voice$/)).toBeNull();
-    expect(working.textContent).not.toContain("Studio");
-    expect(working.textContent).not.toContain("Clear");
-  });
-});
-
 describe("which agents are working right now", () => {
   it("puts a live, published agent under 'Working right now' and nothing else there", async () => {
     await renderClientPage(
@@ -272,7 +217,7 @@ describe("which agents are working right now", () => {
 
     await screen.findByText("Front desk");
     // CHANGED with D-657: one list, working agents first, instead of two headed groups.
-    // The bucket is the pill on the row, and the header counts the working ones.
+    // The bucket is the pill on the row.
     const names = within(roster())
       .getAllByRole("listitem")
       .map((li) => li.textContent ?? "");
@@ -280,7 +225,6 @@ describe("which agents are working right now", () => {
     expect(names[1]).toContain("Weekend line");
     expect(within(row("Front desk")).getByText("Live")).toBeTruthy();
     expect(within(row("Weekend line")).getByText("Ready, not taking calls")).toBeTruthy();
-    expect(screen.getByText("1 of 2 live")).toBeTruthy();
   });
 
   it("does not call an agent live when it is not on the calling system, whatever its status says", async () => {
@@ -304,35 +248,7 @@ describe("which agents are working right now", () => {
 
     await screen.findByText("Half built");
     expect(within(row("Half built")).getByText("Being set up")).toBeTruthy();
-    // The one sentence the old empty "Working right now" group carried, now in the header.
-    expect(screen.getByText("0 of 1 live")).toBeTruthy();
-  });
-
-  it("says how many lines each answering agent picks up in parallel", async () => {
-    // The honest per-agent deployment fact and the only one: inbound is a per-number
-    // binding at the engine, so an agent bound to three numbers takes three calls at once.
-    // Outbound concurrency is an account-level pool, so an outbound-only agent gets no
-    // such line rather than a number that could not be true.
-    await renderClientPage(
-      page,
-      routes({
-        "/v1/agents": [
-          agent({ id: "a-in", name: "Front desk", inbound_number_count: 3 }),
-          agent({
-            id: "a-out",
-            name: "Follow-ups",
-            direction: "outbound",
-            inbound_number_count: 0,
-          }),
-        ],
-        "/v1/agents/stats": [],
-      }),
-    );
-
-    await screen.findByText("Front desk");
-    const working = roster();
-    expect(within(working).getByText(/3 numbers/)).toBeTruthy();
-    expect(within(working).queryByText(/Answers 0 numbers/)).toBeNull();
+    expect(within(row("Half built")).queryByText("Live")).toBeNull();
   });
 });
 
@@ -557,8 +473,9 @@ describe("the archive is a second request, and a failed one is not an empty one"
 
     await screen.findByText("Old receptionist");
     const archive = screen
-      .getByRole("heading", { name: "Deleted (1)" })
+      .getByRole("heading", { name: "Deleted" })
       .closest("section") as HTMLElement;
+    expect(archive.textContent).toContain("1 agent, bring one back");
     expect(within(archive).getByText("Old receptionist")).toBeTruthy();
     /* Read off the SECTION's own text, not by a regex over the document: "Retired " sits
        on a `<span>` inside an `<a>` that also matches it, and a bare `getByText` there
@@ -585,87 +502,8 @@ describe("the archive is a second request, and a failed one is not an empty one"
   });
 });
 
-/**
- * WHICH AGENTS ARE OFF THE ACCOUNT DEFAULT — the roster's own model question (D-454/455).
- *
- * `/c/<slug>/settings/models` tells an owner in as many words that "one agent can be put
- * on a different model from the rest", and the roster is where they would look for which.
- * It is a MONEY question, not a curiosity: a per-agent override is charged at the plan's
- * `llm_model_surcharge` for every minute that agent runs (D-455), so the busiest agent on
- * the dearest model is the combination nobody sets on purpose and nobody could find.
- *
- * The badge is read off `llm_tier_source`, never off `llm_tier !== null`. The two agree
- * today; the day the server adds a fourth level the derived version starts badging agents
- * as having their OWN model when they do not, on the one screen an owner scans for exactly
- * that — and it would be silent about it.
- */
-describe("the roster says which agents carry their own AI model", () => {
-  it("names the tier on an agent that overrides, and on no other row", async () => {
-    await renderClientPage(
-      page,
-      routes({
-        "/v1/agents": [
-          agent({
-            id: "a-own",
-            name: "Front desk",
-            llm_tier: "plus",
-            llm_tier_effective: "plus",
-            llm_tier_label: "Plus",
-            llm_tier_source: "agent",
-            llm_surcharged: true,
-          }),
-          agent({ id: "a-inherits", name: "Weekend line" }),
-        ],
-      }),
-    );
-
-    await screen.findByText("Front desk");
-    const live = roster();
-    const own = within(live)
-      .getByText("Front desk")
-      .closest("li") as HTMLElement;
-    const inherits = within(live)
-      .getByText("Weekend line")
-      .closest("li") as HTMLElement;
-
-    expect(own.textContent).toContain("AI model: Plus");
-    // The default is NOT printed on every row: a column of identical identifiers hides the
-    // one row that differs, which is the opposite of what a roster scan is for.
-    expect(inherits.textContent).not.toContain("Standard");
-    expect(inherits.textContent).not.toContain("AI model");
-  });
-
-  it("says nothing about an agent following its organisation's choice", async () => {
-    // `organization` is the client having chosen — for ALL their agents. It is the
-    // settings screen's fact, not this row's: badging it here would mark every agent on
-    // the account and say nothing about any of them.
-    await renderClientPage(
-      page,
-      routes({
-        "/v1/agents": [
-          agent({
-            id: "a-org",
-            name: "Front desk",
-            llm_tier: null,
-            llm_tier_effective: "plus",
-            llm_tier_label: "Plus",
-            llm_tier_source: "organization",
-            llm_surcharged: true,
-          }),
-        ],
-      }),
-    );
-
-    await screen.findByText("Front desk");
-    const row = within(roster())
-      .getByText("Front desk")
-      .closest("li");
-    expect(row!.textContent).not.toContain("AI model");
-  });
-});
-
 describe("the activity figures come from the server or are absent", () => {
-  it("prints the call count and when the agent was last used", async () => {
+  it("prints the call count when today's figures cannot be read", async () => {
     await renderClientPage(
       page,
       routes({
@@ -680,7 +518,6 @@ describe("the activity figures come from the server or are absent", () => {
     await screen.findByText("Reception");
     const working = roster();
     expect(await within(working).findByText(/4,102 calls/)).toBeTruthy();
-    expect(within(working).getByText(/^last /)).toBeTruthy();
   });
 
   it("says nothing at all rather than '0 calls' while the figures have not arrived", async () => {
@@ -831,7 +668,7 @@ describe("is it working today? (W8.3)", () => {
     expect(rosterState(agent({ published: false, status: "draft" }))).toBe("not_live");
   });
 
-  it("says today's calls and interested people on the row, and offers Try it", async () => {
+  it("says today's calls on the row, and offers Try it", async () => {
     await renderClientPage(
       page,
       routes({
@@ -842,7 +679,7 @@ describe("is it working today? (W8.3)", () => {
         },
       }),
     );
-    expect(await screen.findByText(/Today: 12 calls · 3 interested/)).toBeTruthy();
+    expect(await screen.findByText("12 calls today")).toBeTruthy();
     expect(screen.getByRole("link", { name: /^Try it: / }).getAttribute("href")).toContain(
       "/agents/agent-1?section=training",
     );
@@ -851,7 +688,7 @@ describe("is it working today? (W8.3)", () => {
   it("shows no Today line when the read fails, never a zero it does not know", async () => {
     await renderClientPage(page, routes({ [TODAY_PATH]: problem(503, { title: "Unavailable" }) }));
     await screen.findAllByText("Reception");
-    await waitFor(() => expect(screen.queryByText(/Today:/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/today/)).toBeNull());
   });
 
   it("finds an agent by name and by state once there are more than five", async () => {
@@ -873,5 +710,27 @@ describe("is it working today? (W8.3)", () => {
     await waitFor(() =>
       expect(within(screen.getByRole("list", { name: "Your agents" })).getAllByRole("listitem")).toHaveLength(1),
     );
+  });
+});
+
+describe("Improve with Pip", () => {
+  it("is a button over the list, and in a menu on a phone", async () => {
+    const wide = window.matchMedia;
+    const first = await renderClientPage(page, routes());
+    expect(await screen.findByRole("button", { name: /^Improve with Pip/ })).toBeTruthy();
+    first.unmount();
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await renderClientPage(page, routes());
+      fireEvent.click(await screen.findByRole("button", { name: "More actions for your agents" }));
+      expect(await screen.findByRole("menuitem", { name: "Improve with Pip" })).toBeTruthy();
+    } finally {
+      window.matchMedia = wide;
+    }
   });
 });

@@ -92,6 +92,10 @@ export function OrganizationDefault({
         <ul className="space-y-2 text-body text-ink-muted">
           <li>Changing the model does not change the voice your callers hear.</li>
           <li>
+            Some models add a per-minute charge. Each option shows it. &ldquo;No extra
+            charge&rdquo; means nothing is added.
+          </li>
+          <li>
             {/* A SURCHARGE, not a replacement rate: the plan's per-minute rate is unchanged
               and this is added to it (`plans.llm_model_surcharge`). One span inside the
               flex <li>, so the link stays inline text rather than its own flex item. */}
@@ -102,7 +106,7 @@ export function OrganizationDefault({
                 href={href(`/c/${slug}/billing?tab=usage`)}
                 className="font-emphasis text-brand-strong underline underline-offset-2 dark:text-brand-bright touch:py-3.5"
               >
-                Usage tab of Credits &amp; billing
+                Overview of Billing
               </Link>
               .
             </span>

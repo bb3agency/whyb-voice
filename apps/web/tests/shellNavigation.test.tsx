@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react-query";
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -141,10 +141,19 @@ async function renderClientShell(at: string): Promise<HTMLElement> {
     );
     container = render(ui).container;
   });
-  // The account's name and seat come from a read, which one flush does not always settle; offline
+  // The account's name comes from a read, which one flush does not always settle; offline
   // nothing is read.
-  if (onlineManager.isOnline()) await waitFor(() => expect(container.textContent).toContain("Owner"));
+  if (onlineManager.isOnline()) await waitFor(() => expect(accountButton(container)).toBeTruthy());
   return container;
+}
+
+/** The person at the end of the client's top bar, once the server said whose account it is. */
+const accountButton = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('header button[aria-label="Your account: Acme"]');
+
+async function openAccountMenu(container: HTMLElement): Promise<HTMLElement> {
+  await act(async () => fireEvent.click(accountButton(container)!));
+  return screen.findByRole("menu");
 }
 
 beforeEach(() => {
@@ -261,7 +270,9 @@ describe("where am I", () => {
         expect(crumb?.textContent?.trim()).toBe(link!.textContent?.trim());
         return;
       }
-      expect(heading?.textContent?.trim()).toBe(link!.textContent?.trim());
+      // Under a tab the page keeps that screen's own name, and the menu lights its entry (D-1205).
+      expect(heading?.textContent?.trim()).toBe("Call quality checks");
+      expect(link!.textContent?.trim()).toBe("Call quality");
     },
   );
 
@@ -347,30 +358,27 @@ describe("currentNavItem", () => {
  * whether it exists is not.
  */
 /**
- * The client shell's identity block names the account you are signed into, inside a fixed
- * 255px panel. A real business name ("Sri Lakshmi Multispeciality Dental Clinic") does not fit
- * one line, and this is the one line in the console that answers "whose data am I about to
- * change", so it wraps instead of being cut.
+ * The top bar names the business on one line beside the product's name, where a real one ("Sri
+ * Lakshmi Multispeciality Dental Clinic") does not fit. It answers "whose data am I about to change",
+ * so the whole name is on it for a pointer, and the account menu says it uncut.
  */
 describe("the account name is readable, not merely present", () => {
-  it("wraps the whole organisation name instead of cutting it", async () => {
+  it("is in the bar with its whole name, and wraps in the account menu", async () => {
     const container = await renderClientShell("/c/acme");
-    const named = [...container.querySelectorAll<HTMLElement>("[title]")].find(
-      (el) => el.getAttribute("title") === "Acme",
+    expect(container.querySelector('header [title="Acme"]')?.textContent).toBe("Acme");
+    await openAccountMenu(container);
+    const named = [...document.querySelectorAll<HTMLElement>("span")].filter(
+      (el) => el.textContent === "Acme" && el.className.includes("[overflow-wrap:anywhere]"),
     );
-    expect(named, "the sidebar does not name the account").toBeTruthy();
-    expect(named?.className).not.toContain("truncate");
-    expect(named?.className).toContain("whitespace-normal");
+    expect(named.length, "the account menu does not name the account").toBeGreaterThan(0);
   });
 });
 
 describe("whose seat this is, in words (audit 8 Nov W4-08)", () => {
   it("names the role as the team screen does, never the raw value", async () => {
-    const container = await renderClientShell("/c/acme");
-    const seat = [...container.querySelectorAll<HTMLElement>("span")].find(
-      (el) => el.textContent === "Owner",
-    );
-    expect(seat, "the sidebar shows the raw role value").toBeTruthy();
+    await openAccountMenu(await renderClientShell("/c/acme"));
+    expect(screen.getByText("Owner")).toBeTruthy();
+    expect(screen.queryByText("owner")).toBeNull();
   });
 
   it("says an operator is viewing rather than their own role, and never invents one", () => {
@@ -384,16 +392,12 @@ describe("whose seat this is, in words (audit 8 Nov W4-08)", () => {
 
 describe("your own account", () => {
   it("is reachable from the client console", async () => {
-    const container = await renderClientShell("/c/acme");
-    const account = [...container.querySelectorAll("a[href]")].filter(
+    const menu = await openAccountMenu(await renderClientShell("/c/acme"));
+    const account = [...menu.querySelectorAll("a[href]")].filter(
       (a) => a.getAttribute("href") === clientAccountPath("acme"),
     );
     expect(account, "no link from the console to your account").toHaveLength(1);
-    // The accessible name survives the collapsed rail, so it is asserted on the element
-    // rather than on the expanded label alone.
-    expect(account[0].textContent).toMatch(/^Your account/);
-    // The name itself is the way there, so it is the row that names the business.
-    expect(account[0].textContent).toContain("Acme");
+    expect(account[0].textContent).toBe("Your account");
   });
 });
 

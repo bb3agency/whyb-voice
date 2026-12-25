@@ -1,7 +1,8 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { CreditLeft, minutesLine } from "@/components/admin/credit";
+import { CreditAmount, CreditLeft, creditLine, minutesLine } from "@/components/admin/credit";
+import type { TenantSummary } from "@/lib/api/admin";
 
 /**
  * Credit in the operator console is stated MINUTES FIRST, RUPEES SECOND (founder,
@@ -70,5 +71,24 @@ describe("credit left", () => {
 
   it("has no minutes line without tiers", () => {
     expect(minutesLine({ plan_tier: "prepaid", credit_inr: "1.00", minutes_left: [] })).toBeNull();
+  });
+});
+
+describe("the credit as one amount, in the list of clients", () => {
+  const CLIENT = { plan_tier: "prepaid", credit_inr: "210.00", minutes_left: [{ voice_tier: "clear", label: "Clear", minutes: 40 }] };
+  const said = (over: Partial<TenantSummary>) =>
+    render(<CreditAmount credit={{ ...CLIENT, ...over } as TenantSummary} />).container.textContent;
+
+  it("says in words what an operator scans the list for", () => {
+    expect(said({})).toBe("₹210");
+    expect(said({ credit_inr: "-1200.50" })).toBe("Overdrawn: -₹1,200.50");
+    expect(said({ minutes_left: [{ voice_tier: "clear", label: "Clear", minutes: 0 }] })).toBe("₹210, no minutes");
+    expect(said({ credit_inr: "0.00", minutes_left: null })).toBe("On trial");
+    expect(said({ plan_tier: "managed", credit_inr: null, minutes_left: null })).toBe("Moving to credits");
+  });
+
+  it("says what the balance buys, and money that is in no pack", () => {
+    expect(creditLine({ ...CLIENT, credit_unpacked_inr: "50.00" } as TenantSummary)).toBe("Clear 40 min, ₹50.00 not in a pack yet");
+    expect(creditLine({ ...CLIENT, minutes_left: null } as TenantSummary)).toBeNull();
   });
 });

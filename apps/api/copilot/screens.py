@@ -5,7 +5,7 @@ who may open it.
 
 Verbatim, from a live dashboard, with the person on the money screen — which at the time
 was one of FOUR of them, and was called "Calling credit". It is a single screen called
-"Credits & billing" now (D-525), and the fold is part of the fix: half of what made
+"Billing" now (D-525), and the fold is part of the fix: half of what made
 this exchange possible was that "the billing page" had four candidates and no hub.
 
     Client:   I can't see any billing page?
@@ -16,7 +16,7 @@ this exchange possible was that "the billing page" had four candidates and no hu
               page, which is about calling credit.
 
 Three failures in four lines. It DENIED a screen that exists (the client was on it — our
-name for it is "Credits & billing", theirs is "billing"). It then CONTRADICTED itself in one
+name for it is "Billing", theirs is "billing"). It then CONTRADICTED itself in one
 breath by naming a capitalised "Billing page" that is not a screen in this product. And
 it could not say where anything IS, because it had no way to know.
 
@@ -97,16 +97,18 @@ from typing import Final
 from apps.api.copilot.identity import ASSISTANT_NAME
 from apps.api.core.rbac import ROLE_PERMISSIONS, Permission
 
-#: The heading a group carries in the sidebar. `None` is a group with no heading (the
-#: primary one at the top, and the footer that holds Pip), so a screen in it is described
-#: as "in the left sidebar" rather than "under <heading>".
+#: The sidebar entry a screen sits under, whose other screens are tabs or rows beside it (D-1205).
+#: `None` is a screen that is an entry of its own, described as "in the left sidebar" rather
+#: than "under <entry>".
 Group = str | None
 
-CALLING: Final = "Calling"
-RESULTS: Final = "Results"
 KNOWLEDGE: Final = "Knowledge"
-RULES: Final = "Rules & records"
-ACCOUNT: Final = "Account"
+INBOUND: Final = "Inbound"
+CALLS: Final = "Calls"
+LEADS: Final = "Leads"
+PERFORMANCE: Final = "Performance"
+BILLING: Final = "Billing"
+SETTINGS: Final = "Settings"
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,7 +130,7 @@ class Screen:
     summary: str
     #: The words a CLIENT uses for it when they do not know our name. This is the half the
     #: defect was actually about: "billing", "payment", "top up", "recharge", "wallet" all
-    #: mean Credits & billing, and no artefact in the frontend knows that.
+    #: mean Billing, and no artefact in the frontend knows that.
     #:
     #: Lower case, no duplicates, and deliberately SHORT — enough to bridge a person's word
     #: to ours, not a thesaurus. Every screen must have at least one, which is what stops a
@@ -150,7 +152,7 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         name="Dashboard",
         group=None,
         summary="The account at a glance — today's calls, what needs doing, and the balance.",
-        aliases=("home", "overview", "main page", "front page"),
+        aliases=("home", "overview", "main page"),
     ),
     Screen(
         route="/c/{slug}/attention",
@@ -161,21 +163,10 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         permission="leads:read",
     ),
     Screen(
-        route="/c/{slug}/improve",
-        name="Improve",
-        group=None,
-        summary=(
-            "What would make results better across every campaign and line: number health, "
-            "the weekly summary, campaigns compared, repeated mistakes and Pip's fixes."
-        ),
-        aliases=("improve results", "weekly summary", "compare campaigns", "spam", "what works"),
-        permission="leads:read",
-    ),
-    Screen(
         route="/c/{slug}/agents",
         name="Agents",
-        group=CALLING,
-        summary="The AI voice agents and whether each is live; one agent's page has the tabs "
+        group=None,
+        summary="The AI voice agents and whether each is live; one agent's page has the rows "
         "below.",
         aliases=(
             "bots",
@@ -191,9 +182,45 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         ),
     ),
     Screen(
+        route="/c/{slug}/knowledge",
+        name="Knowledge",
+        group=KNOWLEDGE,
+        summary=(
+            "Everything the agents can tell callers: facts and answers, files and links, and "
+            "the questions they could not answer, and the company training."
+        ),
+        aliases=(
+            "what your agents know",
+            "knowledge base",
+            "faq",
+            "training",
+            "documents",
+            "sources",
+        ),
+    ),
+    Screen(
+        route="/c/{slug}/settings/business",
+        name="Business details",
+        group=KNOWLEDGE,
+        summary="The business's hours, address, what it offers, common questions, "
+        "staff, how callers go ahead, people who take calls and languages — what every "
+        "agent says. "
+        "Every answer on one page, or one question at a time, every question skippable.",
+        aliases=(
+            "business profile",
+            "business setup",
+            "onboarding",
+            "getting started",
+            "opening hours",
+            "address",
+            "prices",
+            "escalation contacts",
+        ),
+    ),
+    Screen(
         route="/c/{slug}/campaigns",
         name="Campaigns",
-        group=CALLING,
+        group=None,
         summary=(
             "Outbound calling campaigns — each its own script, settings and notes in one "
             "agent's voice; start or stop any time, watch it run."
@@ -203,14 +230,54 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
     Screen(
         route="/c/{slug}/inbound",
         name="Inbound",
-        group=CALLING,
+        group=INBOUND,
         summary="What each number says when called, and in whose voice.",
         aliases=("incoming calls",),
     ),
     Screen(
+        route="/c/{slug}/phone-number",
+        name="Phone numbers",
+        group=INBOUND,
+        summary=(
+            "Two sections: the numbers WHYB Voice provides (getting one, which agent answers "
+            "it, calls at once, the save-our-number message), and the business's existing "
+            "number forwarded to one of them (phone codes, the forwarding test)."
+        ),
+        aliases=(
+            "phone number",
+            "forwarding",
+            "existing number",
+            "call forwarding",
+            "forward my number",
+            "test forwarding",
+        ),
+    ),
+    Screen(
+        route="/c/{slug}/settings/line-protection",
+        name="If a line fails",
+        group=INBOUND,
+        summary="What happens to callers if an agent cannot take calls, the backup phone "
+        "calls go to, and anything that went wrong with a line lately.",
+        aliases=("line protection", "backup number", "fallback phone", "line down", "outage"),
+    ),
+    Screen(
+        route="/c/{slug}/calls",
+        name="Calls",
+        group=CALLS,
+        summary="Every call, with its recording, transcript and outcome.",
+        aliases=("call logs", "call history", "recordings", "transcripts"),
+    ),
+    Screen(
+        route="/c/{slug}/callbacks",
+        name="Call-backs",
+        group=CALLS,
+        summary="Call-backs an agent promised a caller, and when they are due.",
+        aliases=("callback", "call back", "promised calls", "call me back"),
+    ),
+    Screen(
         route="/c/{slug}/make-a-call",
         name="Make a call",
-        group=CALLING,
+        group=CALLS,
         summary=(
             "Have an agent call one person now or at a time you pick, by number or from a "
             "lead or a call, and see the calls placed this way."
@@ -219,45 +286,16 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         permission="leads:dispatch",
     ),
     Screen(
-        route="/c/{slug}/phone-number",
-        name="Phone numbers",
-        group=CALLING,
-        summary=(
-            "Two sections: the numbers WHYB Voice provides (getting one, which agent answers "
-            "it, calls at once, the save-our-number message), and the business's existing "
-            "number forwarded to one of them (phone codes, the forwarding test)."
-        ),
-        aliases=(
-            "phone number",
-            "your phone number",
-            "my number",
-            "did",
-            "forwarding",
-            "existing number",
-            "call forwarding",
-            "forward my number",
-            "divert",
-            "test forwarding",
-        ),
-    ),
-    Screen(
-        route="/c/{slug}/calls",
-        name="Call logs",
-        group=RESULTS,
-        summary="Every call, with its recording, transcript and outcome.",
-        aliases=("calls", "call history", "recordings", "transcripts"),
-    ),
-    Screen(
         route="/c/{slug}/leads",
         name="Leads",
-        group=RESULTS,
+        group=LEADS,
         summary="The people the agents talked to, and what was captured about each one.",
         aliases=("contacts", "customers", "enquiries", "crm", "prospects"),
     ),
     Screen(
         route="/c/{slug}/follow-ups",
         name="Follow-ups",
-        group=RESULTS,
+        group=LEADS,
         summary=(
             "Steps each lead goes through on its own after it arrives or a call (calls, waits, "
             "WhatsApp, handing to a teammate): turn one on, pause or adjust it, start it for "
@@ -276,100 +314,14 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         permission="leads:read",
     ),
     Screen(
-        route="/c/{slug}/callbacks",
-        name="Call-backs",
-        group=RESULTS,
-        summary="Call-backs an agent promised a caller, and when they are due.",
-        aliases=("callback", "call back", "promised calls", "call me back"),
-    ),
-    Screen(
-        route="/c/{slug}/performance",
-        name="Performance",
-        group=RESULTS,
-        summary="How the calling is going — connect rate, outcomes, busiest hours.",
-        aliases=("analytics", "reports", "stats", "metrics", "results"),
-        permission="calls:read",
-    ),
-    Screen(
-        route="/c/{slug}/quality",
-        name="Quality",
-        group=RESULTS,
-        summary="Sampled calls reviewed for how well the agent handled them.",
-        aliases=("qa", "call quality", "reviews", "scoring"),
-    ),
-    Screen(
-        route="/c/{slug}/knowledge",
-        name="What your agents know",
-        group=KNOWLEDGE,
-        summary=(
-            "Everything the agents can tell callers: facts and answers, files and links, and "
-            "the questions they could not answer, and the company training."
-        ),
-        aliases=(
-            "knowledge",
-            "knowledge base",
-            "faq",
-            "training",
-            "documents",
-            "sources",
-        ),
-    ),
-    Screen(
-        route="/c/{slug}/agreements",
-        name="Agreements",
-        group=RULES,
-        summary="The documents the account owner has to accept before calling can start.",
-        aliases=("contracts", "terms", "sign up documents", "paperwork", "consent forms"),
-    ),
-    Screen(
-        route="/c/{slug}/verify-business",
-        name="Verify your business",
-        group=RULES,
-        summary=(
-            "Where the owner verifies the business and their ID, accepts the no-cold-calls "
-            "pledge and confirms calling numbers to unlock outbound calling, and sees what "
-            "is on file and what still blocks it."
-        ),
-        aliases=(
-            "kyc",
-            "calling numbers",
-            "confirm numbers",
-            "declare numbers",
-            "trai declaration",
-            "business proof",
-            "upload documents",
-            "digilocker",
-            "pledge",
-            "activation",
-            "verification",
-            "identity",
-        ),
-    ),
-    Screen(
-        route="/c/{slug}/do-not-call",
-        name="Do not call",
-        group=RULES,
-        summary="Numbers never called again, adding one, and complaints about calls.",
-        aliases=("dnc", "dnd", "blocklist", "opt out", "blacklist", "stop calling"),
-    ),
-    Screen(
-        route="/c/{slug}/messaging-consent",
-        name="Messaging consent",
-        group=RULES,
-        summary="Who has agreed to be messaged, and the record of that agreement.",
-        aliases=("sms consent", "whatsapp consent", "permission to message", "opt in"),
-    ),
-    Screen(
         route="/c/{slug}/lead-sources",
-        name="Lead sources & hours",
-        group=RULES,
+        name="Sources and hours",
+        group=LEADS,
         summary=(
             "Where new leads come from and how they are called: agent, timing, hours, holidays, "
             "held leads."
         ),
         aliases=(
-            "leads & hours",
-            "leads and hours",
             "lead sources",
             "where leads came from",
             "calling hours",
@@ -377,63 +329,18 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
             "after hours",
             "retries",
             "answering machine",
-            "lists",
             "imports",
-            "data source",
             "indiamart",
         ),
     ),
     Screen(
-        route="/c/{slug}/data-rights",
-        name="Data rights",
-        group=RULES,
-        summary="Requests from people to see or delete what is held about them.",
-        aliases=("dpdp", "privacy requests", "deletion", "erasure", "data request"),
-    ),
-    Screen(
-        route="/c/{slug}/caller-notice",
-        name="Your privacy notice",
-        group=RULES,
-        summary="The privacy notice this business shows its own callers.",
-        aliases=("privacy policy", "privacy notice", "caller notice"),
-    ),
-    Screen(
-        route="/c/{slug}/breach-playbook",
-        name="If data leaks",
-        group=RULES,
-        summary="Steps if customer data leaks.",
-        aliases=("data breach",),
-    ),
-    Screen(
-        route="/c/{slug}/settings/business",
-        name="Business profile",
-        group=ACCOUNT,
-        summary="The business's hours, address, what it offers, common questions, "
-        "staff, how callers go ahead, people who take calls and languages — what every "
-        "agent says. "
-        "Every answer on one page, or one question at a time, every question skippable.",
-        aliases=(
-            "business details",
-            "business setup",
-            "setup",
-            "onboarding",
-            "getting started",
-            "setup wizard",
-            "opening hours",
-            "address",
-            "prices",
-            "price list",
-            "escalation contacts",
-            "business info",
-        ),
-    ),
-    Screen(
         route="/c/{slug}/settings/lead-details",
-        name="Lead details",
-        group=ACCOUNT,
+        name="What is noted",
+        group=LEADS,
         summary="What every call writes down for a lead: the standard details and this "
         "business's own, which the owner can add, rename or remove.",
         aliases=(
+            "lead details",
             "lead fields",
             "captured details",
             "lead columns",
@@ -443,55 +350,44 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
         ),
     ),
     Screen(
-        route="/c/{slug}/settings/team",
-        name="Team",
-        group=ACCOUNT,
-        summary="Who can sign in to this account, and what each of them may do.",
-        aliases=("users", "members", "staff", "invite", "colleagues", "access"),
+        route="/c/{slug}/performance",
+        name="Performance",
+        group=PERFORMANCE,
+        summary="How the calling is going — connect rate, outcomes, busiest hours.",
+        aliases=("analytics", "reports", "stats", "metrics", "results"),
+        permission="calls:read",
     ),
     Screen(
-        route="/c/{slug}/settings/alerts",
-        name="Alerts",
-        group=ACCOUNT,
-        summary="What WHYB Voice is allowed to notify this account about.",
-        aliases=("notifications", "emails", "reminders", "warnings"),
+        route="/c/{slug}/improve",
+        name="Improve",
+        group=PERFORMANCE,
+        summary=(
+            "What would make results better across every campaign and line: number health, "
+            "the weekly summary, campaigns compared, repeated mistakes and Pip's fixes."
+        ),
+        aliases=("improve results", "weekly summary", "compare campaigns", "spam", "what works"),
+        permission="leads:read",
     ),
     Screen(
-        route="/c/{slug}/settings/line-protection",
-        name="Line protection",
-        group=ACCOUNT,
-        summary="What happens to callers if an agent cannot take calls, the backup phone "
-        "calls go to, and anything that went wrong with a line lately.",
-        aliases=("backup number", "forward calls", "fallback phone", "line down", "outage"),
-    ),
-    Screen(
-        route="/c/{slug}/settings/call-notices",
-        name="Call notices",
-        group=ACCOUNT,
-        summary="Whether every call says it is an AI and that it is recorded, one switch "
-        "each for the whole account.",
-        aliases=("ai notice", "recording notice", "disclosure", "call recording notice"),
-    ),
-    Screen(
-        route="/c/{slug}/settings/models",
-        name="AI model",
-        group=ACCOUNT,
-        summary="Which AI model the agents think with, and what each costs a minute.",
-        aliases=("model", "ai settings", "brain", "llm"),
+        route="/c/{slug}/quality",
+        name="Practice calls",
+        group=PERFORMANCE,
+        summary="Sampled calls reviewed for how well the agent handled them.",
+        aliases=("quality", "qa", "call quality", "reviews", "scoring"),
     ),
     Screen(
         route="/c/{slug}/integrations",
         name="Integrations",
-        group=ACCOUNT,
+        group=None,
         summary="Connections to other apps this account uses.",
         aliases=("api", "webhooks", "connections", "crm sync", "zapier"),
     ),
     Screen(
         route="/c/{slug}/billing",
-        name="Credits & billing",
-        group=ACCOUNT,
+        name="Billing",
+        group=BILLING,
         # THE SCREEN THE DEFECT WAS ABOUT, and it is now ONE screen instead of four
-        # (D-525). It was "Credits & billing", and Usage, Spend and Invoice sat beside it —
+        # (D-525). It was "Billing", and Usage, Spend and Invoice sat beside it —
         # four sidebar entries all answering a piece of "what am I paying?", which is
         # exactly the shape that made the assistant look foolish: asked for "the billing
         # page" it had four candidates, no hub, and no way to know which piece the client
@@ -541,11 +437,111 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
     Screen(
         route="/c/{slug}/ai-assist",
         name="AI usage",
-        group=ACCOUNT,
+        group=BILLING,
         # The noun stays "AI help": it is what the invoice and the ledger call the extra block.
         summary="This month's AI help: used, left, adding more.",
         aliases=("ai help", "ai allowance", "ai assistance"),
         permission="billing:read",
+    ),
+    Screen(
+        route="/c/{slug}/settings",
+        name="Settings",
+        group=SETTINGS,
+        summary="A row for each page below.",
+        aliases=("preferences",),
+    ),
+    Screen(
+        route="/c/{slug}/settings/team",
+        name="Team",
+        group=SETTINGS,
+        summary="Who can sign in to this account, and what each of them may do.",
+        aliases=("users", "members", "staff", "invite", "colleagues", "access"),
+    ),
+    Screen(
+        route="/c/{slug}/settings/alerts",
+        name="Alerts",
+        group=SETTINGS,
+        summary="What WHYB Voice is allowed to notify this account about.",
+        aliases=("notifications", "emails", "reminders", "warnings"),
+    ),
+    Screen(
+        route="/c/{slug}/settings/call-notices",
+        name="Call notices",
+        group=SETTINGS,
+        summary="Whether every call says it is an AI and that it is recorded, one switch "
+        "each for the whole account.",
+        aliases=("ai notice", "recording notice", "disclosure", "call recording notice"),
+    ),
+    Screen(
+        route="/c/{slug}/settings/models",
+        name="AI model",
+        group=SETTINGS,
+        summary="Which AI model the agents think with, and what each costs a minute.",
+        aliases=("model", "ai settings", "brain", "llm"),
+    ),
+    Screen(
+        route="/c/{slug}/do-not-call",
+        name="Do not call",
+        group=SETTINGS,
+        summary="Numbers never called again, adding one, and complaints about calls.",
+        aliases=("dnc", "dnd", "blocklist", "opt out", "blacklist", "stop calling"),
+    ),
+    Screen(
+        route="/c/{slug}/messaging-consent",
+        name="Messaging consent",
+        group=SETTINGS,
+        summary="Who has agreed to be messaged, and the record of that agreement.",
+        aliases=("sms consent", "whatsapp consent", "permission to message", "opt in"),
+    ),
+    Screen(
+        route="/c/{slug}/agreements",
+        name="Agreements",
+        group=SETTINGS,
+        summary="The documents the account owner has to accept before calling can start.",
+        aliases=("contracts", "terms", "sign up documents", "paperwork", "consent forms"),
+    ),
+    Screen(
+        route="/c/{slug}/verify-business",
+        name="Verify your business",
+        group=SETTINGS,
+        summary=(
+            "Where the owner verifies the business and their ID, accepts the no-cold-calls "
+            "pledge and confirms calling numbers to unlock outbound calling, and sees what "
+            "is on file and what still blocks it."
+        ),
+        aliases=(
+            "kyc",
+            "calling numbers",
+            "confirm numbers",
+            "declare numbers",
+            "trai declaration",
+            "upload documents",
+            "digilocker",
+            "pledge",
+            "activation",
+            "verification",
+        ),
+    ),
+    Screen(
+        route="/c/{slug}/data-rights",
+        name="Data requests",
+        group=SETTINGS,
+        summary="Requests from people to see or delete what is held about them.",
+        aliases=("data rights", "dpdp", "privacy requests", "deletion", "erasure", "data request"),
+    ),
+    Screen(
+        route="/c/{slug}/caller-notice",
+        name="Privacy notice",
+        group=SETTINGS,
+        summary="The privacy notice this business shows its own callers.",
+        aliases=("privacy policy", "privacy notice", "caller notice"),
+    ),
+    Screen(
+        route="/c/{slug}/breach-playbook",
+        name="If data leaks",
+        group=SETTINGS,
+        summary="Steps if customer data leaks.",
+        aliases=("data breach",),
     ),
     Screen(
         route="/c/{slug}/assistant",
@@ -562,49 +558,49 @@ CLIENT_SCREENS: Final[tuple[Screen, ...]] = (
 
 @dataclass(frozen=True, slots=True)
 class AgentTab:
-    """One tab of an agent's own page, and what an owner finds on it."""
+    """One row of an agent's own page, and what an owner finds in it."""
 
     name: str
     holds: str
 
 
-#: The tabs of one agent's page, in the order the page shows them. A copy of `AGENT_TABS` in
+#: The rows of one agent's page, in the order the page shows them. A copy of `AGENT_TABS` in
 #: `apps/web/.../agents/[agentId]/sections/agentSections.tsx`, held equal by `screens_test.py`,
 #: because Pip once sent an owner to "the Training tab" for the script, which was on Script.
-#: `holds` is what `AgentWorkspace.tsx` renders under each tab.
-#: Six tabs (redesign 28 Nov 2026): an agent is the voice and has no script of its own
-#: (D-997); What it says lists its campaigns and Inbound lines, whose own pages hold the words.
+#: `holds` is what `AgentWorkspace.tsx` renders in each row (D-1205).
 AGENT_PAGE_TABS: Final[tuple[AgentTab, ...]] = (
-    AgentTab(
-        "What it says",
-        "call notices, its campaigns and lines with first words, setup left",
-    ),
-    AgentTab("What it knows", "questions to answer, mistakes, try it, facts, tests"),
-    AgentTab("Actions", "what it does during a call"),
-    AgentTab("What it notes", "details each job notes, how calls end; edited in Lead details"),
+    AgentTab("Opening", "call notices, first words of each line and campaign"),
     AgentTab("Voice", "its voice and languages"),
-    AgentTab(
-        "Settings",
-        "call handling, hand-over, caller memory, alerts, AI model, name and language, hours",
-    ),
+    AgentTab("What it knows", "questions, mistakes, try it, facts, tests"),
+    AgentTab("Actions", "what it does during a call"),
+    AgentTab("What it notes", "details each job notes, how calls end; edited on What is noted"),
+    AgentTab("Hand over to", "who takes a call"),
+    AgentTab("Settings", "call handling, caller memory, alerts, AI model, name"),
 )
 
 
 def render_agent_tabs() -> str:
-    """The agent page's tabs as one line of the static directory."""
+    """The agent page's rows as one line of the static directory."""
     tabs = "; ".join(f"{tab.name} ({tab.holds})" for tab in AGENT_PAGE_TABS)
-    return f"An agent's page has these tabs and no others: {tabs}."
+    return f"An agent's page lists its lines and campaigns, then rows that open: {tabs}."
+
+
+#: Pip's own page is opened from Ask Pip in the bar, and is no entry of the full sidebar.
+PIP_ROUTE: Final = "/c/{slug}/assistant"
 
 
 def where_is(screen: Screen) -> str:
     """The screen's location as a person would say it out loud.
 
-    "Credits & billing, under Account in the left sidebar" — the sentence the
+    "Call-backs, under Calls in the left sidebar" — the sentence the
     founder asked for, composed in ONE place so the prompt, the tests and any future
     caller cannot each invent their own phrasing. No route, no identifier: the two things
     banned from client-facing text.
     """
-    if screen.group is None:
+    if screen.route == PIP_ROUTE:
+        return f"{screen.name}'s page, from Ask {screen.name} at the top of every screen"
+    # The first screen of an entry has the entry's own name.
+    if screen.group is None or screen.group == screen.name:
         return f"{screen.name}, in the left sidebar"
     return f"{screen.name}, under {screen.group} in the left sidebar"
 
@@ -623,7 +619,7 @@ def match_route(route: str) -> Screen | None:
 
     A DEEPER ROUTE RESOLVES TO ITS SCREEN, longest prefix wins — the rule `lib/nav.ts`
     already applies in the browser so the header and the sidebar agree, applied here so
-    the assistant agrees with both. `/c/{slug}/calls/{callId}` is Call logs; it is not
+    the assistant agrees with both. `/c/{slug}/calls/{callId}` is Calls; it is not
     nothing.
     """
     normalised = _normalise(route)
@@ -664,7 +660,7 @@ def _open_to_staff(screen: Screen) -> bool:
     """May a member of staff open this screen? Read off `core/rbac.ROLE_PERMISSIONS`.
 
     **NOT "does it declare a permission at all", WHICH IS WHAT THIS LINE SAID FIRST AND WAS
-    WRONG ON THE ONE SCREEN THE WHOLE CHANGE IS ABOUT.** Credits & billing declares
+    WRONG ON THE ONE SCREEN THE WHOLE CHANGE IS ABOUT.** Billing declares
     `wallet:read`, and `wallet:read` is a permission STAFF HOLD — the founder's 2 Sep 2026
     decision that everyone on a client's team can see why dialling stopped, while only the
     owner may buy. A directory that read "declares a permission" as "owner only" would have
@@ -726,11 +722,11 @@ def render_directory() -> str:
         f"{render_agent_tabs()}\n"
         "\n"
         "HOW TO USE THIS LIST:\n"
-        '- Asked WHERE something is, name the screen and where it sits — "Credits & '
-        'billing, under Account in the left sidebar".\n'
+        '- Asked WHERE something is, name it and where it sits: "Call-backs, under Calls '
+        'in the left sidebar". Under Settings it is a row; elsewhere, a tab.\n'
         '- THEY WILL NOT USE OUR NAME FOR IT. Match their words against "Also asked for '
         "as\" (to pay, top up or recharge, or for an invoice or this month's cost, means "
-        "Credits & billing), then say our name and theirs. Never invent a screen name, "
+        "Billing), then say our name and theirs. Never invent a screen name, "
         "never capitalise their word as if it were one, and never say a screen does not "
         "exist because they called it something else.\n"
         "- CHECK WHETHER THEY ARE ALREADY ON IT: the SCREEN STATE carries the address of "

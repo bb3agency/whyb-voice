@@ -105,7 +105,7 @@ export const page: IntegrationPageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "To be told when a call ends, add Your own system under Send results to. To place calls or add leads from your code, the owner makes an API key under Integrations, API keys. The [developer page](/developers) lists every request and event.",
+          text: "To be told when a call ends, press Send results somewhere under Integrations and choose Your own system. To place calls or add leads from your code, the owner makes an API key under Integrations, API keys. The [developer page](/developers) lists every request and event.",
         },
       ],
     },

@@ -5,6 +5,9 @@ import IntegrationsPage from "@/app/c/[slug]/integrations/page";
 
 import { problem, renderClientPage, type Routes } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 // Google's picker runs in Google's own iframe; here it answers as if the owner chose a file.
 vi.mock("@/lib/googlePicker", () => ({
@@ -111,12 +114,12 @@ function options(over: Record<string, unknown> = {}) {
 }
 
 /**
- * Both forms sit in the "Add destination" drawer since the round-2 redesign, one at a
+ * Both forms sit in the "Add a destination" drawer since the round-2 redesign, one at a
  * time behind a choice of destination. The drawer renders in a portal, so assertions
  * read the dialog or `document.body` rather than the page root.
  */
 async function openDrawer(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: "Add destination" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Send results somewhere" }));
   return screen.findByRole("dialog");
 }
 
@@ -641,7 +644,7 @@ describe("D-587 on the create paths", () => {
       /Only an account owner can change these connections/,
     );
     // Both forms are reached through one button since the round-2 redesign; it is the gate.
-    expect(screen.getByRole("button", { name: "Add destination" })).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Send results somewhere" })).toHaveProperty(
       "disabled",
       true,
     );

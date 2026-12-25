@@ -7,7 +7,7 @@
 3. The line's call-back switch is its own Follow-up, narrowed to the line, read back from
    the live Follow-ups; a missed call to another line does not start it.
 4. A new line starts with it on when an agent can place the call, and off when none can.
-5. Call logs read the account's own retention periods.
+5. Calls read the account's own retention periods.
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here; the engine is the fake.
 """

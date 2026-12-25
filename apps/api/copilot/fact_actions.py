@@ -3,7 +3,7 @@
 The first-agent chat (D-854) asks the owner for the three things callers ask most and their
 answers. A question and its answer has ONE home: the business profile's common questions
 (`tenancy/business_profile.Faq`), which every agent of the business carries in its facts
-and which both the Business profile screen and What your agents know show and edit.
+and which both the Business details screen and Knowledge show and edit.
 
 `confirm`, not `immediate`: the answers reach the callers of every live agent on the save,
 and an answer said to a caller cannot be taken back. One card carries all of them, so the
@@ -77,7 +77,7 @@ def _clean(pair: _Pair) -> Faq:
         raise WriteRefusedError(
             "an answer contains something shaped like a phone number, an email address or an "
             "identity number, which you may not write; say the person can add it on "
-            "What your agents know themselves"
+            "Knowledge themselves"
         )
     return Faq(question=question, answer=answer)
 
@@ -96,12 +96,12 @@ async def _checked(session: AsyncSession, actor: ToolActor, args: Mapping[str, A
         raise WriteRefusedError(
             "the business already answers "
             + "; ".join(f"“{question}”" for question in repeated)
-            + ", so leave that one out or change it on What your agents know"
+            + ", so leave that one out or change it on Knowledge"
         )
     if len(profile.faqs) + len(adding) > MAX_FAQS:
         raise WriteRefusedError(
             f"the business profile holds at most {MAX_FAQS} common questions; "
-            "remove one on What your agents know first"
+            "remove one on Knowledge first"
         )
     return adding
 
@@ -121,7 +121,7 @@ async def _plan_add(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
         current=None,
         proposed="\n".join(f"{faq.question} — {faq.answer}" for faq in adding),
         cost=None,
-        reversal="Change or remove any of them on What your agents know at any time.",
+        reversal="Change or remove any of them on Knowledge at any time.",
         args={"faqs": [faq.model_dump() for faq in adding]},
     )
 
@@ -165,7 +165,7 @@ BUSINESS_FAQS_ADD: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="business_profile.updated",
-    where="on the What your agents know screen",
+    where="on the Knowledge screen",
     schema=action_schema(
         "business_faqs_add",
         "Add up to three caller questions to the business's common questions, each with the "

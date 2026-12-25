@@ -9,6 +9,9 @@ import type { KbNote } from "@/lib/api/kb";
 import { expectNoA11yViolations } from "./a11y";
 import { businessProfileFixture } from "./businessProfileFixture";
 import { problem, renderClientPage, type Routes } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * Typed notes on the knowledge page (D-893 L7): rename in place, remove behind a question
@@ -56,6 +59,7 @@ async function renderNotes(me: Me = OWNER, notes: KbNote[] = [PARKING, DIWALI], 
     "/v1/kb/notes": { notes },
     "/v1/kb/uploads": [],
     "/v1/teach/questions": { items: [], open_count: 0 },
+    ...SCRIPT_COUNTS,
     "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
     "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
     "/v1/kb/teach/open": { teaching: null },

@@ -1,14 +1,13 @@
 "use client";
 
 /**
- * ITS JOBS, ON "WHAT IT SAYS" — one row per campaign and Inbound line in this agent's voice
- * (`GET /v1/agents/{id}/jobs`), each with its state, the first thing it says there, and the
- * way to where those words are changed.
+ * ITS JOBS: every campaign and Inbound line in this agent's voice (`GET /v1/agents/{id}/jobs`),
+ * drawn twice. `JobRows` stands first on the agent's page, one line each, and opens the job.
+ * `JobOpenings` is in the Opening row: the first thing it says on each, and the way to where
+ * those words are changed.
  *
- * The rows link to the job's own page rather than editing in place: a campaign's or a line's
- * script has one editor, on its page (D-997), and a second one here would be two places for
- * one script. The campaign link asks for its Script tab (`?tab=script`, PLAN.md §3); until
- * the campaign page has that tab the address opens its default view, which is the same page.
+ * Neither edits in place: a campaign's or a line's script has one editor, on its page (D-997), and
+ * a second one here would be two places for one script. The campaign link asks for its Script tab.
  *
  * The first thing it says comes from the job's own script: a line's from the account's line
  * list (one read for every row), a campaign's from its workspace read, the same cached query
@@ -19,12 +18,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
-import { ChevronRight, Phone, PhoneIncoming } from "lucide-react";
+import { ChevronRight, Megaphone, Phone, PhoneIncoming, Plus } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import { ShowAll } from "@/components/showAll";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatPhone } from "@/components/ui";
 import { useAgentJobs, type AgentJob } from "@/lib/api/agentJobs";
 import type { Agent } from "@/lib/api/agents";
 import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
@@ -46,7 +45,87 @@ export function jobScriptPath(slug: string, job: Pick<AgentJob, "id" | "kind">):
     : `/c/${slug}/campaigns/${job.id}?tab=script`;
 }
 
-export function AgentJobsList({ agent, slug }: { agent: Agent; slug: string }) {
+/**
+ * The jobs as rows of the page's one card, and at their foot the way to give it another. A part of
+ * `FoldGroup rows` by its `data-fold-row`, so the rows that fold follow straight on.
+ */
+export function JobRows({ agent, slug }: { agent: Agent; slug: string }) {
+  const { session } = useClientRealm();
+  const jobs = useAgentJobs(session, agent.id);
+  const hasLine = jobs.isSuccess && jobs.data.jobs.some((job) => job.kind === "inbound_line");
+  const lines = useInboundLines(session, hasLine);
+  const [all, setAll] = useState(false);
+  const listId = useId();
+  const some = jobs.isSuccess && jobs.data.jobs.length > 0;
+  return (
+    <section data-fold-row className="divide-y divide-line overflow-hidden border-line bg-surface">
+      <h2 className="sr-only">Its jobs</h2>
+      {jobs.isPending ? (
+        <div className="px-(--panel-x) py-3">
+          <Skeleton rows={2} label="Finding its campaigns and Inbound lines" />
+        </div>
+      ) : jobs.isError ? (
+        <div className="px-(--panel-x) py-3">
+          <ProblemNotice what="Its jobs did not load." error={jobs.error} onRetry={() => void jobs.refetch()} />
+        </div>
+      ) : (
+        <>
+          {some ? (
+            <ul id={listId} aria-label="Its jobs" className="divide-y divide-line">
+              {(all ? jobs.data.jobs : jobs.data.jobs.slice(0, JOBS_SHOWN)).map((job) => (
+                <JobLine key={`${job.kind}:${job.id}`} job={job} slug={slug} lines={lines} />
+              ))}
+            </ul>
+          ) : null}
+          {jobs.data.jobs.length > JOBS_SHOWN || jobs.data.total > jobs.data.jobs.length ? (
+            <div className="px-(--panel-x) py-2 [&>p]:pb-0">
+              <ShowAll count={jobs.data.jobs.length} shown={JOBS_SHOWN} all={all} onChange={setAll} listId={listId} />
+              <MoreJobs total={jobs.data.total} listed={jobs.data.jobs.length} slug={slug} />
+            </div>
+          ) : null}
+          <NewJob agent={agent} slug={slug} another={some} />
+        </>
+      )}
+    </section>
+  );
+}
+
+/** One job, the same line as a folded row: what it is, what it does, and how it stands. */
+function JobLine({ job, slug, lines }: { job: AgentJob; slug: string; lines: ReturnType<typeof useInboundLines> }) {
+  const { href } = useClientRealm();
+  const answers = job.kind === "inbound_line";
+  const line = answers ? lines.data?.find((one) => one.id === job.id) : undefined;
+  const numbers = line?.numbers ?? [];
+  const Icon = answers ? PhoneIncoming : Megaphone;
+  return (
+    <li data-place={answers ? "sea" : "rose"}>
+      <Link
+        href={href(answers ? `/c/${slug}/inbound/${job.id}` : `/c/${slug}/campaigns/${job.id}`)}
+        className="flex min-h-14.5 items-center gap-x-3 px-(--panel-x) py-2.5 transition-colors duration-(--duration-fast) hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+      >
+        <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-(--place-tint) text-(--place)">
+          <Icon className="size-4.25" />
+        </span>
+        {/* A name is as long as its owner made it: it gives way to two lines before the state does. */}
+        <span className="line-clamp-2 min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere] max-sm:flex-1 sm:max-w-[50%] sm:min-w-25.5">{job.name}</span>
+        <span className="min-w-0 flex-1 truncate text-body text-ink-muted max-sm:hidden">
+          {!answers
+            ? "Calls people"
+            : numbers.length > 0
+              ? `Answers ${formatPhone(numbers[0].e164)}${numbers.length > 1 ? ` and ${formatCount(numbers.length - 1)} more` : ""}`
+              : line
+                ? "Answers calls, no number yet"
+                : "Answers calls"}
+        </span>
+        <span className="shrink-0">{answers ? line ? <LineStatusPill line={line} /> : null : <CampaignStatusPill status={job.status} />}</span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint" />
+      </Link>
+    </li>
+  );
+}
+
+/** What it says first on each job. */
+export function JobOpenings({ agent, slug }: { agent: Agent; slug: string }) {
   const { session } = useClientRealm();
   const jobs = useAgentJobs(session, agent.id);
   const hasLine = jobs.isSuccess && jobs.data.jobs.some((job) => job.kind === "inbound_line");
@@ -56,34 +135,29 @@ export function AgentJobsList({ agent, slug }: { agent: Agent; slug: string }) {
   const lines = useInboundLines(session, hasLine);
 
   return (
-    <Section panel headingLevel={3} title="Its jobs" description="What it says on each.">
+    <Section panel headingLevel={3} title="First words on each job">
       {jobs.isPending ? (
         <Skeleton rows={2} label="Finding its campaigns and Inbound lines" />
       ) : jobs.isError ? (
         <ProblemNotice what="Its jobs did not load." error={jobs.error} onRetry={() => void jobs.refetch()} />
+      ) : jobs.data.jobs.length === 0 ? (
+        <p className="text-body text-ink-muted">No job yet. It says nothing until it has one.</p>
       ) : (
-        <div>
-          {jobs.data.jobs.length === 0 ? (
-            <p className="mb-4 text-body text-ink-muted">No job yet. It says nothing until it has one.</p>
-          ) : (
-            <>
-              <ul id={listId} aria-label="Its jobs" className="-mt-2 divide-y divide-line">
-                {(all ? jobs.data.jobs : jobs.data.jobs.slice(0, JOBS_SHOWN)).map((job) => (
-                  <li key={`${job.kind}:${job.id}`}>
-                    {job.kind === "inbound_line" ? (
-                      <LineRow job={job} slug={slug} lines={lines} />
-                    ) : (
-                      <CampaignRow job={job} slug={slug} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <ShowAll count={jobs.data.jobs.length} shown={JOBS_SHOWN} all={all} onChange={setAll} listId={listId} />
-              <MoreJobs total={jobs.data.total} listed={jobs.data.jobs.length} slug={slug} />
-            </>
-          )}
-          <NewJob agent={agent} slug={slug} another={jobs.data.jobs.length > 0} />
-        </div>
+        <>
+          <ul id={listId} aria-label="First words on each job" className="-my-3.5 divide-y divide-line">
+            {(all ? jobs.data.jobs : jobs.data.jobs.slice(0, JOBS_SHOWN)).map((job) => (
+              <li key={`${job.kind}:${job.id}`}>
+                {job.kind === "inbound_line" ? (
+                  <LineRow job={job} slug={slug} lines={lines} />
+                ) : (
+                  <CampaignRow job={job} slug={slug} />
+                )}
+              </li>
+            ))}
+          </ul>
+          <ShowAll count={jobs.data.jobs.length} shown={JOBS_SHOWN} all={all} onChange={setAll} listId={listId} />
+          <MoreJobs total={jobs.data.total} listed={jobs.data.jobs.length} slug={slug} />
+        </>
       )}
     </Section>
   );
@@ -213,9 +287,16 @@ function NewJob({ agent, slug, another }: { agent: Agent; slug: string; another:
   const calls = agent.direction !== "inbound";
   const answers = agent.direction !== "outbound";
   return (
-    <div className={`space-y-2 ${another ? "border-t border-line pt-3.5" : ""}`}>
-      <p className="text-body font-semibold text-ink">{another ? "Give it another job" : "Give it a job"}</p>
-      <div className="flex flex-wrap gap-2">
+    <div className="px-(--panel-x) py-2.5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span aria-hidden data-place="green" className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-(--place-tint) text-(--place)">
+          <Plus className="size-4.25" />
+        </span>
+        <p className="min-w-0 text-body text-ink-muted">
+          <span className="font-semibold text-ink">{another ? "Give it another job" : "Give it a job"}</span>
+          {another ? null : <span className="block text-meta">It says nothing until it has one.</span>}
+        </p>
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
         {calls && (
           <Link
             href={href(`/c/${slug}/campaigns/new?${AGENT_PARAM}=${encodeURIComponent(agent.id)}`)}
@@ -245,8 +326,13 @@ function NewJob({ agent, slug, another }: { agent: Agent; slug: string; another:
             Answer calls
           </ActionButton>
         )}
+        </div>
       </div>
-      {create.error != null && <ProblemNotice error={create.error} />}
+      {create.error != null && (
+        <div className="mt-2">
+          <ProblemNotice error={create.error} />
+        </div>
+      )}
     </div>
   );
 }

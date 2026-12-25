@@ -15,6 +15,10 @@ import {
   type ProblemResponse,
   type Routes,
 } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+
+everyRowOpen();
+teachingOpen();
 
 /**
  * The knowledge approval gate (FLOWS §7), ranked third.
@@ -143,6 +147,7 @@ async function renderKnowledge(
     // have something to render if either came back.
     "/v1/agents": AGENTS,
     "/v1/kb/notes": Array.isArray(sources) ? { notes: sources } : sources,
+    ...SCRIPT_COUNTS,
     "/v1/kb/staff-curation": STAFF_CURATION,
     "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
     "/v1/teach/questions": { items: [], open_count: 0 },

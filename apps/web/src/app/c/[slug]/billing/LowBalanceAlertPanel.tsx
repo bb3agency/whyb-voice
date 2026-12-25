@@ -1,25 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BellRing } from "lucide-react";
+import { Mail } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { StatusPill } from "@/components/console/statusPill";
 import { MoneyInput } from "@/components/arc/money-input";
 import { TEXT_ACTION } from "@/components/console/section";
-import { Disclosure, FIELD_HINT, ProblemNotice, hasNonZeroDigit } from "@/components/ui";
+import { FIELD_HINT, ProblemNotice, hasNonZeroDigit } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { rupeeFault, sameRupees } from "@/lib/api/credits";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useSetLowBalanceAlert, type Wallet } from "@/lib/api/wallet";
 
+import { FoldSection } from "../campaigns/FoldSection";
+import { RowValue } from "@/components/console/rowValue";
+
 /**
  * THE LOW-CREDIT WARNING LINE. The owner is emailed, and the dashboard says so, when the
  * balance falls below it. "0" stops that warning; the one that says credit has RUN OUT is
  * always sent, because that is when calls stop. Money stays a decimal string (hard rule 7).
  *
- * A collapsed card beside auto top-up: the line it is set to is on the closed row.
+ * A row beside auto top-up: the line it is set to is on the folded row.
  */
 /** Only the warning line's two fields: the panel reads nothing else of the wallet. */
 export type AlertLine = Pick<Wallet, "low_balance_threshold_inr" | "low_balance_alert_chosen">;
@@ -34,26 +36,21 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
   const fault = rupeeFault(line);
   const problem = fault === "missing" || fault === "shape" ? "Enter an amount, or 0 to stop this warning." : null;
   const off = fault === "zero";
+  const on = hasNonZeroDigit(wallet.low_balance_threshold_inr);
   const puttingBack = save.variables === null;
   const changed = problem !== null || !sameRupees(line, wallet.low_balance_threshold_inr);
 
   return (
-    <Disclosure
-      narrow
+    <FoldSection
+      id="low-credit-email"
       title="Low-credit email"
-      icon={<BellRing className="h-4 w-4" />}
-      status={
-        hasNonZeroDigit(wallet.low_balance_threshold_inr) ? (
-          <StatusPill tone="ok">Below {formatPayableINR(wallet.low_balance_threshold_inr)}</StatusPill>
-        ) : (
-          <StatusPill>Off</StatusPill>
-        )
-      }
-      subtitle="Emails the owner when credit drops below this"
-      showLabel="Change"
-      hideLabel="Close"
+      tone="details"
+      icon={Mail}
+      value={<RowValue>{on ? `Below ${formatPayableINR(wallet.low_balance_threshold_inr)}` : "Off"}</RowValue>}
+      done={on}
+      hint="Emails the owner when credit drops below this"
     >
-      <div className="settings-enter space-y-3">
+      <div className="space-y-3 sm:max-w-md">
         <MoneyInput
           label="Warn me below"
           value={line}
@@ -99,6 +96,6 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
         )}
         {save.error ? <ProblemNotice error={save.error} /> : null}
       </div>
-    </Disclosure>
+    </FoldSection>
   );
 }

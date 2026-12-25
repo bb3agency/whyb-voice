@@ -7,6 +7,7 @@ import LeadSourcesPage from "@/app/c/[slug]/lead-sources/page";
 import { LEAD_CALLING_DEFAULT, LEAD_CALLING_ROUTES } from "./fixtures/leadCalling";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 import { problem, renderClientPage, stillLoading } from "./harness";
+import { openRows } from "./listTools";
 
 const OWNER = {
   user_id: "u1",
@@ -38,6 +39,7 @@ describe("the calling plan being changed", () => {
       "acme",
       client,
     );
+    await openRows();
     const start = (await screen.findByLabelText("Start calling at")) as HTMLSelectElement;
     fireEvent.change(start, { target: { value: "10:00" } });
     plan = {
@@ -82,6 +84,7 @@ describe("the calling plan being changed", () => {
       client,
     );
     const puts = () => calls.filter((c) => c.method === "PUT").map((c) => JSON.parse(c.body ?? "{}"));
+    await openRows();
     const start = (await screen.findByLabelText("Start calling at")) as HTMLSelectElement;
     fireEvent.change(start, { target: { value: "10:00" } });
     // Somebody else saves, and this screen reads the plan again behind the change.

@@ -13,15 +13,17 @@ import {
   sidebarNavClass,
 } from "@/components/sidebarCollapse";
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS } from "@/components/ui";
-import { clientNavigation } from "@/lib/clientNav";
-import { clientPageTitle } from "@/lib/clientPageTitle";
+import { clientNavigation, sidebarEntries } from "@/lib/clientNav";
+import { clientPageHeading, clientPageTitle } from "@/lib/clientPageTitle";
 import { GUIDE_MAIN_CLASS, isFirstAgentGuide } from "@/lib/firstAgentGuide";
 import { useLook } from "@/lib/look";
 import { placeOf } from "@/lib/places";
+import { placeOnScreen } from "@/lib/placeTabs";
 
 import { KeptAnnouncement } from "./ClientAnnouncements";
 import { clientPlace, opensRecord, PageLoading } from "./ClientPageTop";
-import { currentItem, SELECTED_ROW } from "./ClientSidebar";
+import { currentItem, MENU_PART, SELECTED_ROW } from "./ClientSidebar";
+import { PlaceTabsShape } from "./PlaceTabs";
 import { GuideOpening } from "./agents/first/guide";
 
 const GREY = "block shrink-0 rounded-md bg-ink/[0.06]";
@@ -49,6 +51,7 @@ export function ClientShellFallback({
   const current = currentItem(groups, pathname);
   const look = useLook();
   const title = clientPageTitle(slug, pathname);
+  const place = placeOnScreen(groups, pathname);
   if (isFirstAgentGuide(pathname))
     return (
       <main id={MAIN_CONTENT_ID} tabIndex={-1} className={GUIDE_MAIN_CLASS}>
@@ -88,37 +91,17 @@ export function ClientShellFallback({
           className="hidden w-[15.9375rem] shrink-0 flex-col border-r border-line bg-surface lg:flex"
         >
           <div className={sidebarNavClass}>
-            {groups.map((group, index) => (
-              <div
-                key={group.heading ?? `${group.footer ? "footer" : "main"}-${index}`}
-                className={group.footer ? "mt-2 border-t border-line pt-3" : "mb-4"}
-              >
-                {/* The real sidebar's heading face (`SidebarGroupHeading`), so nothing changes
-                    size when it replaces this one. */}
-                {group.heading && (
-                  <span className="mb-1 block h-7 truncate px-4 text-[0.75rem] leading-7 text-ink-faint [:root:has([data-look=whyb])_&]:text-meta">
-                    {group.heading}
+            {sidebarEntries(groups).map((entry) => {
+              const active = current !== undefined && entry.screens.includes(current);
+              return (
+                <div key={entry.href} data-place={placeOf(entry.href)} className={entry.divider ? MENU_PART : undefined}>
+                  <span className={`${SIDEBAR_ROW_CLASS} ${active ? SELECTED_ROW : "text-ink-muted"}`}>
+                    <PlaceIcon icon={entry.icon} active={active} />
+                    <span className="truncate">{entry.label}</span>
                   </span>
-                )}
-                {group.items.map((item) => {
-                  const active = item === current;
-                  return (
-                    <span
-                      key={item.href}
-                      data-place={placeOf(item.href)}
-                      className={`${SIDEBAR_ROW_CLASS} ${
-                        active
-                          ? SELECTED_ROW
-                          : "text-ink-muted"
-                      }`}
-                    >
-                      <PlaceIcon icon={item.icon} active={active} />
-                      <span className="truncate">{item.label}</span>
-                    </span>
-                  );
-                })}
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
           {/* The credit left, whose account this is, and the buttons under it. */}
           <div className={SIDEBAR_FOOTER_CLASS}>
@@ -141,7 +124,12 @@ export function ClientShellFallback({
               {look && opensRecord(pathname) ? (
                 <PageLoading at={at} />
               ) : (
-                <PageTopFrame on={look !== undefined} title={title} badge={clientPlace(slug, pathname)}>
+                <PageTopFrame
+                  on={look !== undefined}
+                  title={clientPageHeading(slug, pathname)}
+                  badge={clientPlace(slug, pathname)}
+                  tabs={place?.tabs ? <PlaceTabsShape place={place} /> : null}
+                >
                   <PageLoading at={at} />
                 </PageTopFrame>
               )}

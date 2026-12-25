@@ -625,7 +625,7 @@ async def _actions_part(session: AsyncSession, agent_id: UUID) -> list[str]:
         # The readiness card's reminder (`agents/readiness.advice_for`), in Pip's words.
         lines.append(
             "No calendar is connected, and this agent places calls that book visits: you "
-            "may suggest connecting one on its Actions tab so it offers times the business "
+            "may suggest connecting one under Actions on its page so it offers times the business "
             "is really free."
         )
     return lines

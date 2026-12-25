@@ -4,12 +4,14 @@ import Link from "next/link";
 import { Handshake } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { StatusPill } from "@/components/console/statusPill";
 import { CopyButton } from "@/components/interior/copy-button";
-import { Disclosure, FIELD_HINT, ProblemNotice, formatINR } from "@/components/ui";
+import { FIELD_HINT, ProblemNotice, formatINR } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { partnerLinkUrl, useMakePartnerLink, usePartnerLink } from "@/lib/api/partners";
+
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+import { RowValue } from "@/components/console/rowValue";
 
 /**
  * THE PARTNER LINK (D-1055). A business that signs up through it is recorded as referred by
@@ -25,17 +27,16 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
   const reward = link.data?.reward_inr ?? null;
 
   return (
-    <Disclosure
-      narrow
+    <FoldSection
+      id="partner-link"
       title="Partner link"
-      icon={<Handshake className="h-4 w-4" />}
+      tone="settings"
+      icon={Handshake}
       /* Nothing is claimed before the answer is in: a link may exist. */
-      status={link.data ? code ? <StatusPill tone="ok">Made</StatusPill> : <StatusPill>Not made</StatusPill> : undefined}
-      subtitle="Refer a business and earn calling credit"
-      showLabel="Open"
-      hideLabel="Close"
+      value={<RowValue>{link.error && !link.data ? NOT_LOADED : "Refer a business, earn calling credit"}</RowValue>}
+      done={code !== null}
     >
-      <div className="settings-enter space-y-3">
+      <div className="space-y-3">
         {link.error ? <ProblemNotice what="Your partner link did not load." error={link.error} onRetry={() => void link.refetch()} /> : null}
         <p className="text-body text-ink-muted">
           {reward
@@ -66,6 +67,6 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
         {link.data && !code && write.reason ? <p className={FIELD_HINT}>{write.reason}</p> : null}
         {make.error ? <ProblemNotice error={make.error} /> : null}
       </div>
-    </Disclosure>
+    </FoldSection>
   );
 }

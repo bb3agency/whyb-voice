@@ -139,7 +139,7 @@ async def test_an_empty_wallet_is_the_cause_and_opens_billing(
         await _diagnose("agent_diagnose", tenant_id, agent_id=str(await _agent(tenant_id)))
     )
     assert cause.key == "credit"
-    assert cause.fix is not None and cause.fix.screen == "Credits & billing"
+    assert cause.fix is not None and cause.fix.screen == "Billing"
     assert cause.fix.route == "/c/{slug}/billing"
 
 
@@ -245,7 +245,7 @@ async def test_an_account_with_no_knowledge_is_told_to_add_some() -> None:
     result = await _diagnose("knowledge_diagnose", tenant_id, agent_id=None)
     cause = _cause(result)
     assert cause.key == "added"
-    assert cause.fix is not None and cause.fix.screen == "What your agents know"
+    assert cause.fix is not None and cause.fix.screen == "Knowledge"
 
 
 async def test_a_bad_id_is_a_sentence_the_model_can_act_on() -> None:
@@ -488,4 +488,4 @@ async def test_only_a_problem_with_the_line_explains_a_missed_call() -> None:
         healer = next(c for c in _dx(result).checks if c.key == "healer")
         assert healer.status == status, kind
     assert healer.detail.count("IST") == 1
-    assert healer.fix is not None and healer.fix.screen == "Line protection"
+    assert healer.fix is not None and healer.fix.screen == "If a line fails"

@@ -382,15 +382,17 @@ describe("the client shell's identity block", () => {
     });
 
     expect(await screen.findByText("Account not read")).toBeTruthy();
-    expect(
-      screen.getByText("Reload to see whose account this is"),
-    ).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Your account" })));
+    expect(await screen.findByText("Reload to see whose account this is")).toBeTruthy();
   });
 
   it("says whose account it is when the server answered", async () => {
     await renderClientShell({ "/v1/attention": { total: 0, items: [] } });
 
-    expect(await screen.findByText("Acme")).toBeTruthy();
+    // In the bar beside the product's name, and in the account menu with the person's seat.
+    expect(await screen.findByTitle("Acme")).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Your account: Acme" })));
+    expect(await screen.findByText("Owner")).toBeTruthy();
     expect(screen.queryByText("Account not read")).toBeNull();
   });
 });
@@ -425,11 +427,9 @@ describe("the client shell's live-calls pill", () => {
     expect(pill.getAttribute("href")).toBe("/c/acme/calls?status=in_progress");
     // The number is the count, never a caller's digits.
     expect(pill.getAttribute("href")).not.toMatch(/\d{10}/);
-    expect(pill.textContent).toBe("Live: 2 calls");
-    // On a phone the dot stands for "Live:", and what is counted is said as long as it fits; the
-    // words stay for a screen reader.
-    const words = [...pill.querySelectorAll("span")].filter((s) => /^ ?(Live:|calls)/.test(s.textContent?.trim() ?? "") && s.children.length === 0);
-    expect(words.map((s) => s.className)).toEqual([expect.stringContaining("max-sm:sr-only"), expect.stringContaining("max-[22.5rem]:sr-only")]);
+    expect(pill.textContent).toBe("2 calls now");
+    // On a phone the same words stand under the business's name.
+    expect(screen.getByRole("link", { name: "Acme. 2 calls in progress now" }).textContent).toBe("Acme2 calls now");
   });
 
   it("opens the one live call itself, where the live panel shows who is speaking", async () => {
@@ -439,7 +439,7 @@ describe("the client shell's live-calls pill", () => {
     });
     const pill = await screen.findByRole("link", { name: "1 call in progress now" });
     expect(pill.getAttribute("href")).toBe("/c/acme/calls/c-live");
-    expect(pill.textContent).toBe("Live: 1 call");
+    expect(pill.textContent).toBe("1 call now");
   });
 
   it("keeps the menu and the page when the bell's, the calls' and the agents' lists are malformed", async () => {
@@ -452,12 +452,13 @@ describe("the client shell's live-calls pill", () => {
     });
     expect(await screen.findByLabelText(/^Notifications: we could not check/)).toBeTruthy();
     expect(screen.getByText("screen")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Call logs" })).toBeTruthy();
+    // Both the menu and a phone's bar at the foot.
+    expect(screen.getAllByRole("link", { name: "Calls" }).length).toBeGreaterThan(0);
   });
 
   it("renders nothing when no call is live", async () => {
     await renderClientShell({ "/v1/attention": { total: 0, items: [] } });
-    await screen.findByText("Acme");
+    await screen.findByTitle("Acme");
     expect(screen.queryByRole("link", { name: /in progress now/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Live calls/ })).toBeNull();
   });
@@ -470,6 +471,6 @@ describe("the client shell's live-calls pill", () => {
     expect(
       await screen.findByRole("link", { name: /^Live calls: could not check/ }),
     ).toBeTruthy();
-    expect(screen.getByText("could not check", { exact: false })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Acme\. Live calls: could not check/ })).toBeTruthy();
   });
 });

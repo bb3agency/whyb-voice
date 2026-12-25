@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminLayout from "@/app/admin/layout";
 import AdminClientsPage from "@/app/admin/page";
@@ -13,6 +13,17 @@ import { act } from "@testing-library/react";
 
 import { problem, renderAdminPage, stillLoading, type Routes } from "./harness";
 import { NO_UNFINISHED } from "./businessProfileFixture";
+
+/** Which entry's tabs are drawn: a screen that is not the first of its entry is one of them. */
+let pathname = "/admin";
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  usePathname: () => pathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
+}));
+beforeEach(() => {
+  pathname = "/admin";
+});
 
 /**
  * What the admin realm's identity read drives — the nav and the screens' own gates.
@@ -201,11 +212,11 @@ describe("the admin nav, once the console knows who it is", () => {
     // the screen until it is asked for, and a press asks for it as hover and focus do.
     const entry = operationsEntry(container)!;
     const described = document.getElementById(entry.getAttribute("aria-describedby") ?? "");
-    expect(described?.textContent).toMatch(/open the operations console\. Ask a super admin/);
+    expect(described?.textContent).toMatch(/to open Operations, Alerts, Auto-healer or Voice response time\. Ask a super admin/);
     expect(described?.hidden).toBe(true);
     expect(screen.queryByRole("tooltip")).toBeNull();
     fireEvent.click(entry);
-    expect((await screen.findByRole("tooltip")).textContent).toMatch(/open the operations console\. Ask a super admin/);
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(/to open Operations, Alerts, Auto-healer or Voice response time\. Ask a super admin/);
   });
 
   it("does NOT hide the entry it refuses", async () => {
@@ -225,12 +236,7 @@ describe("the admin nav, once the console knows who it is", () => {
     expect(operationsEntry(container)?.tagName).toBe("BUTTON");
     expect(container.textContent).toContain("Operations");
     // And the entries this session CAN use are untouched — one refusal, not a blanket.
-    for (const label of [
-      "Clients",
-      "Client health",
-      "Held accounts",
-      "New client",
-    ]) {
+    for (const label of ["Clients", "To review", "Health", "All clients"]) {
       const entry = Array.from(container.querySelectorAll("a")).find(
         (node) => node.textContent?.trim() === label,
       );
@@ -242,6 +248,7 @@ describe("the admin nav, once the console knows who it is", () => {
     // The founder's ask, at the seam it was asked for: "only super admin has access to
     // ops config panel and it should be added to the sidebar in the super admin login".
     // Before this it had no entry at all — the panel was the bottom third of Operations.
+    pathname = "/admin/ops/engine";
     const { container } = renderAdminPage(
       <AdminLayout>
         <p>screen</p>
@@ -252,6 +259,8 @@ describe("the admin nav, once the console knows who it is", () => {
     await waitFor(() =>
       expect(navEntry(container, "Platform configuration")?.tagName).toBe("A"),
     );
+    // The first screen of Settings, so the menu opens it too.
+    expect(navEntry(container, "Settings")?.getAttribute("href")).toBe("/admin/ops/config");
     expect(
       navEntry(container, "Platform configuration")?.getAttribute("href"),
     ).toBe("/admin/ops/config");
@@ -262,6 +271,7 @@ describe("the admin nav, once the console knows who it is", () => {
     // deliberately in both directions: this entry is gone, and the other refused entry on
     // the same screen is still there with its reason. A future change that hid every
     // refused entry would pass the first assertion and fail the second.
+    pathname = "/admin/ops/engine";
     const { container } = renderAdminPage(
       <AdminLayout>
         <p>screen</p>
@@ -274,13 +284,15 @@ describe("the admin nav, once the console knows who it is", () => {
     );
     expect(operationsEntry(container)?.tagName).toBe("BUTTON");
     expect(navEntry(container, "Platform configuration")).toBeNull();
+    // Its neighbours among the tabs are there, closed.
+    expect(navEntry(container, "Switch engine")?.getAttribute("aria-disabled")).toBe("true");
     expect(container.querySelector('a[href="/admin/ops/config"]')).toBeNull();
     // Not hidden AND explained — hidden means hidden. A leftover sentence naming the
     // permission would be the entry back in a costume.
     expect(container.textContent).not.toContain("platform:config");
     // The doctrine still holds for everything else.
     expect(container.textContent).toContain("Operations");
-    expect(container.textContent).toContain("open the operations console");
+    expect(container.textContent).toContain("to open Operations, Alerts");
   });
 
   it("keeps Platform configuration hidden while the identity read is in flight", async () => {

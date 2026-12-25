@@ -16,8 +16,8 @@ import {
   tooMany,
 } from "@/app/c/[slug]/do-not-call/copy";
 import { CONSENT_COPY, lapsedOn } from "@/app/c/[slug]/messaging-consent/copy";
-import { PERFORMANCE_COPY, periodHeadline } from "@/app/c/[slug]/performance/copy";
-import { QUALITY_COPY, monthEnding, tricky, verdictLine } from "@/app/c/[slug]/quality/copy";
+import { PERFORMANCE_COPY } from "@/app/c/[slug]/performance/copy";
+import { QUALITY_COPY, monthEnding, tricky, trickyShort, verdictLine } from "@/app/c/[slug]/quality/copy";
 
 import { SHORT_LINE } from "./shortCopy";
 
@@ -64,11 +64,11 @@ const COMPOSED: string[] = [
   showingLatest("500"),
   charsLeft(280),
   lapsedOn("30 Sept 2026, 11:45 pm"),
-  periodHeadline("30 Sept 2025 – 30 Sept 2026"),
   verdictLine(0, 120),
   verdictLine(12, 120),
   monthEnding("30 September 2026"),
   tricky(18),
+  trickyShort(18),
   usedOf("₹12,345"),
   aboutMore("12,345"),
   rowPrep("12"),

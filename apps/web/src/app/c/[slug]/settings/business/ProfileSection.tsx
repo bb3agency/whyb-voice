@@ -1,12 +1,11 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { toFirstWrong } from "@/components/businessProfile/fields";
-import { Section } from "@/components/console/section";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import {
@@ -20,14 +19,27 @@ import {
 import { useClientSession } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, type FoldTone } from "../../campaigns/FoldSection";
+
+/** What a topic's row says while it is folded. */
+export interface AnswerSays {
+  /** The stored answer in a few words. */
+  value: ReactNode;
+  chip?: { tone: "warn" | "neutral"; words: string } | null;
+  /** Answered, with nothing missing in it. */
+  done: boolean;
+}
+
 /** One topic of the profile, saved on its own. Save is offered only when this topic
  *  differs from what is stored. */
 export function ProfileSection({
   step,
+  look,
   edit,
   canWrite,
   problem,
-  mark,
+  says,
   render,
 }: {
   step: SectionCopy;
@@ -36,8 +48,8 @@ export function ProfileSection({
   edit: ProfileEditing;
   canWrite: boolean;
   problem: string | null;
-  /** Whether this topic is answered, beside its name. */
-  mark?: ReactNode;
+  look: { tone: FoldTone; icon: LucideIcon };
+  says: AnswerSays;
   render: (errorAt: (path: string) => string | undefined) => ReactNode;
 }) {
   const session = useClientSession();
@@ -49,8 +61,22 @@ export function ProfileSection({
   useUnsavedGuard(dirty);
   const fields = save.error instanceof ApiProblem ? save.error.fields : undefined;
 
+  // Typing that is folded away unsaved is said before anything else about the topic.
+  const chip = dirty ? ({ tone: "warn", words: "Not saved" } as const) : says.chip;
   return (
-    <Section panel title={step.short} info={step.hint} action={mark}>
+    <FoldSection
+      id={`answers-${step.id}`}
+      title={step.short}
+      tone={look.tone}
+      icon={look.icon}
+      info={step.hint}
+      done={says.done && !chip}
+      value={
+        <RowValue chip={chip?.words} tone={chip?.tone}>
+          {says.value}
+        </RowValue>
+      }
+    >
       <form
         noValidate
         onSubmit={(event) => {
@@ -107,6 +133,6 @@ export function ProfileSection({
           </p>
         ) : null}
       </form>
-    </Section>
+    </FoldSection>
   );
 }

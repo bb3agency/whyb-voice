@@ -1,8 +1,6 @@
 "use client";
 
 import { ProblemNotice, Skeleton } from "@/components/ui";
-import { InfoTip } from "@/components/console/infoTip";
-import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { useOrganizationLlmDefaults } from "@/lib/api/llmModels";
 import { useClientSession } from "@/lib/api/session";
@@ -112,23 +110,6 @@ export function ModelsScreen({ slug }: { slug: string }) {
     <PageStack>
       {/* The ⓘ sits in the line it explains: as a header action it wrapped to a row of its
           own on a phone, a lone icon under the sentence. */}
-      <PageTop
-        summary={
-          <>
-            The AI all your agents use.{" "}
-            {/* Of the options below, so not where the model is included and there are none (D-750). */}
-            {state.data && state.data.tier_choosable !== false ? (
-              // Negative margin: the 44px touch target must not stretch the line it sits in.
-              <InfoTip label="AI model" align="end" className="touch:-my-2.5">
-                <p>
-                  Some models add a per-minute charge. Each option shows it. &ldquo;No extra
-                  charge&rdquo; means nothing is added.
-                </p>
-              </InfoTip>
-            ) : null}
-          </>
-        }
-      />
       {state.error != null && (
         <Panel>
           <ProblemNotice error={state.error} what="Your AI model did not load." onRetry={() => void state.refetch()} />

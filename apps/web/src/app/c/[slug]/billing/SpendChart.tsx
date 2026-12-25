@@ -1,31 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import type { UseQueryResult } from "@tanstack/react-query";
 
 import { BarChart } from "@/components/arc/bar-chart";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { Metric, MetricRow } from "@/components/console/metric";
 import { AgentName } from "@/components/console/agentMark";
-import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   ProblemNotice,
-  RestrictionNote,
   Skeleton,
   formatINR,
   hasNonZeroDigit,
 } from "@/components/ui";
 import {
-  useSpendSeries,
   type AgentDailySpend,
   type SpendDay,
+  type SpendSeries,
   type SpendWindowDays,
 } from "@/lib/api/billingHistory";
-import type { Session } from "@/lib/api/client";
-
-import { OWNER_ONLY_SPENDING } from "./UsageTab";
 
 const WINDOWS: SpendWindowDays[] = [7, 30, 90];
 
@@ -63,22 +58,20 @@ const AGENT_COLUMNS: DataColumn<AgentDailySpend>[] = [
  * days are peer views of one series). Owner-only, like every figure behind `billing:read`:
  * the read is not even sent for a session that may not see it.
  */
-export function SpendOverTime({ session, allowed }: { session: Session; allowed: boolean | null }) {
-  const [days, setDays] = useState<SpendWindowDays>(30);
-  const series = useSpendSeries(session, { days }, { enabled: allowed === true });
-
-  if (allowed === false) {
-    return (
-      <Panel>
-        <RestrictionNote reason={OWNER_ONLY_SPENDING} />
-      </Panel>
-    );
-  }
-
+export function SpendOverTime({
+  series,
+  days,
+  onDays,
+}: {
+  /** Read by the row this stands in, which says so while folded when it did not load. */
+  series: UseQueryResult<SpendSeries>;
+  days: SpendWindowDays;
+  onDays: (days: SpendWindowDays) => void;
+}) {
   const data = series.data;
   return (
     <Section
-      panel
+      headingLevel={3}
       title="Spending"
       info={
         <p>
@@ -90,7 +83,7 @@ export function SpendOverTime({ session, allowed }: { session: Session; allowed:
         <SegmentedControl
           label="Spending period"
           value={String(days)}
-          onValueChange={(next) => setDays(Number(next) as SpendWindowDays)}
+          onValueChange={(next) => onDays(Number(next) as SpendWindowDays)}
           options={WINDOWS.map((window) => ({ value: String(window), label: `${window} days` }))}
         />
       }

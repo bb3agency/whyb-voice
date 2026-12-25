@@ -3,10 +3,20 @@
 import Link from "next/link";
 import type { UseQueryResult } from "@tanstack/react-query";
 import {
+  CalendarCheck,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   CircleAlert,
   LoaderCircle,
+  MessageCircleQuestion,
+  PhoneMissed,
+  Store,
+  Target,
+  Wallet,
+  Wrench,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -41,11 +51,13 @@ import { QUESTION_PARAM, QUESTIONS_TAB } from "@/lib/api/teachQuestions";
 import { activeTrial, walletState, type useWallet } from "@/lib/api/wallet";
 import { callersWord, useBusinessCapabilities } from "@/lib/businessCapabilities";
 import { useStageLabels } from "@/lib/api/leadStages";
-import { stageLabel } from "@/lib/goalStage";
+import { goalReachedWords, stageLabel } from "@/lib/goalStage";
+import { lookup } from "@/lib/lookup";
+import type { Place } from "@/lib/places";
 
-import { useMedia } from "./agents/[agentId]/script/useMedia";
 import { readinessBand } from "./agents/AgentReadiness";
 import { HOME, READINESS_WHY } from "./_ui/copy";
+import { HOME_ROW, HOME_ROW_LINK, HomeRows } from "./homeRows";
 
 /**
  * Most urgent first: what has stopped, then getting the account working, then what needs a
@@ -81,6 +93,8 @@ type Step = {
   text: ReactNode;
   /** One short line under the text. */
   detail?: ReactNode;
+  /** The text says what is wrong but not what to do, so a line without a button says that too. */
+  sayAction?: true;
   /** Where the step is done, realm-relative ("/leads"). Without it, or a `retry`, the row has no button. */
   to?: string;
   /**
@@ -118,7 +132,7 @@ function fixShape(fix: ReadinessFix, agentId: string | undefined): { problem?: s
       return { problem: "unanswered", label: HOME.readinessAction.missed };
     case "knowledge":
       // With too little on file it opens Knowledge to add more; with enough, the agent's
-      // Training tab, to answer what it was asked (`agents/readiness.score`).
+      // What it knows row, to answer what it was asked (`agents/readiness.score`).
       return training
         ? { problem: "unanswered", label: HOME.readinessAction.answerQuestions }
         : { problem: "knowledge", label: HOME.readinessAction.addKnowledge };
@@ -176,14 +190,13 @@ export function NextSteps({
   session: Session;
   href: (path: string) => string;
   /**
-   * Once the account is set up the list stands beside the figures, as "Needs you", and can be
-   * folded. On a phone, where it would push the figures down, it starts folded to one line
-   * (how many things, how ready), unless calls have stopped: that step cannot wait.
+   * Once the account is set up the list stands beside the figures, as "Needs you": one line per
+   * thing, each the way to it, and the set-up bar. It can be folded to one line (how many things,
+   * how ready).
    */
   folded?: boolean;
 }) {
-  const [opened, setOpened] = useState<boolean | null>(null);
-  const besideTheFigures = useMedia("(min-width: 40rem)");
+  const [open, setOpen] = useState(true);
   const caps = useBusinessCapabilities();
   const stageLabels = useStageLabels();
   const steps: Step[] = [];
@@ -193,7 +206,7 @@ export function NextSteps({
   const hideFeedback = useActionFeedback(hide, {
     errorTitle: "Could not hide the setup step",
     successToast: "Setup step hidden",
-    successDescription: "It is always under Settings, Business profile.",
+    successDescription: "It is always under Settings, Business details.",
   });
 
   if (wallet.data && activeTrial(wallet.data) === null) {
@@ -208,6 +221,7 @@ export function NextSteps({
         detail: canAddCredit ? undefined : HOME.creditOwner,
         to: canAddCredit ? "/billing?tab=credits" : undefined,
         label: HOME.creditAction,
+        sayAction: true,
       });
     }
   }
@@ -270,6 +284,7 @@ export function NextSteps({
         // is where it gets added, so it stands for the readiness fix that asks for both.
         problem: left.some((step) => KNOWLEDGE_STEPS.has(step.id)) ? "knowledge" : undefined,
         label: HOME.setupAction[next],
+        sayAction: true,
         extra: canHideSetup ? (
           <HideSetup onHide={() => hideFeedback.run({ action: "dismiss" })} pending={hide.isPending} />
         ) : null,
@@ -328,10 +343,18 @@ export function NextSteps({
       rank: "opportunity",
       // Green, as on the call log: a goal reached is good news that wants a follow-up.
       chip: { tone: "ok", label: stageLabel("hot", stageLabels) },
+      // With no chip beside it, the line names the stage itself.
       text: (
         <>
           <span className="font-semibold tabular-nums">{formatCount(data.hot_leads_open)}</span>{" "}
-          {HOME.goalWaiting(data.hot_leads_open, caps.callerNoun ?? "person", callersWord(caps, "people"))}
+          {folded
+            ? HOME.goalReached(
+                data.hot_leads_open,
+                caps.callerNoun ?? "person",
+                callersWord(caps, "people"),
+                goalReachedWords(stageLabels),
+              )
+            : HOME.goalWaiting(data.hot_leads_open, caps.callerNoun ?? "person", callersWord(caps, "people"))}
         </>
       ),
       // Only the people counted here, as Improve's own row opens them.
@@ -341,7 +364,7 @@ export function NextSteps({
   }
 
   if (unanswered > 0) {
-    // One agent's gaps open on its Training tab, which leads with its Questions to answer
+    // One agent's gaps open on its What it knows row, which leads with its Questions to answer
     // (D-826, D-893); several agents' open the same list, account-wide, on Knowledge. One
     // topic opens on that question, never on a blank page.
     const complete = gaps.data?.items.length === unanswered;
@@ -436,81 +459,95 @@ export function NextSteps({
   // A heading over the only group left says nothing the section title does not.
   const headed = now.length > 0 && better.length > 0;
 
-  const open = !folded || (opened ?? (besideTheFigures || ranked.some((step) => step.rank === "stopped")));
-  const title = folded ? HOME.needsTitle : HOME.nextTitle;
-  const toggle = folded ? (
-    <button
-      type="button"
-      aria-expanded={open}
-      aria-controls="next-steps-list"
-      onClick={() => setOpened(!open)}
-      className={TEXT_ACTION}
-    >
-      {open ? HOME.nextHide : HOME.nextShow}
-    </button>
-  ) : null;
-
-  if (!open) {
+  if (folded) {
     return (
-      <Section panel title={title} action={toggle}>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-ink-muted">
-          <span>{counting ? HOME.nextCounting : HOME.nextSummary(ranked.length)}</span>
-          {score !== null ? (
-            <>
-              <span aria-hidden className="text-ink-faint">·</span>
-              <span className="tabular-nums">{HOME.nextReady(Math.round(score))}</span>
-            </>
-          ) : null}
-        </p>
+      <Section
+        panel
+        title={HOME.needsTitle}
+        action={
+          <span className="flex items-center gap-1">
+            {ranked.length > 0 && !counting ? (
+              <span className="rounded-[7px] bg-danger-soft px-2 py-0.5 text-meta font-semibold tabular-nums text-danger">
+                <span aria-hidden>{ranked.length}</span>
+                <span className="sr-only">{HOME.nextSummary(ranked.length)}</span>
+              </span>
+            ) : null}
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls="next-steps-list"
+              aria-label={`${open ? HOME.nextHide : HOME.nextShow} ${HOME.needsTitle}`}
+              onClick={() => setOpen(!open)}
+              className={`${QUIET_ICON_BUTTON} -my-0.5 -mr-2 touch:-my-2.5 touch:-mr-3.5`}
+            >
+              <ChevronDown aria-hidden className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+          </span>
+        }
+      >
+        {open ? (
+          <div id="next-steps-list">
+            {ranked.length > 0 ? (
+              <HomeRows>
+                {ranked.map((step) => (
+                  <StepLine key={step.key} step={step} href={href} className={enter(step.key)} />
+                ))}
+              </HomeRows>
+            ) : counting ? (
+              <p className="text-body text-ink-muted">{HOME.nextCounting}</p>
+            ) : (
+              <AllClear />
+            )}
+            {score !== null ? (
+              <div className={ranked.length > 0 ? "-mx-(--panel-x) border-t border-line px-(--panel-x) pt-3" : "mt-3"}>
+                <SetUpBar score={score} fixesLeft={fixesLeft} fixesHere={fixesHere} />
+              </div>
+            ) : readiness.isLoading ? (
+              <div className="mt-3">
+                <Skeleton rows={1} label={HOME.readinessLoading} />
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <p id="next-steps-list" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-ink-muted">
+            <span>{counting ? HOME.nextCounting : HOME.nextSummary(ranked.length)}</span>
+            {score !== null ? <span className="tabular-nums">{HOME.nextReady(Math.round(score))}</span> : null}
+          </p>
+        )}
       </Section>
     );
   }
 
   const row = (step: Step) => (
-    <StepRow key={step.key} step={step} primary={!folded && step === top && !step.retry} wide={!folded} href={href} className={enter(step.key)} />
+    <StepRow key={step.key} step={step} primary={step === top && !step.retry} href={href} className={enter(step.key)} />
   );
 
   return (
     <Section
       panel
-      title={title}
+      title={HOME.nextTitle}
       action={
-        <>
-          {/* Only when the attention queue holds something: it is the full list of problems,
-              not of these steps, so offering it with an empty queue would contradict this list. */}
-          {attention.data && attention.data.total > 0 ? (
-            <Link href={href("/attention")} className={TEXT_ACTION}>
-              {HOME.seeAll}
-            </Link>
-          ) : null}
-          {toggle}
-        </>
+        // Only when the attention queue holds something: it is the full list of problems, not of
+        // these steps, so offering it with an empty queue would contradict this list.
+        attention.data && attention.data.total > 0 ? (
+          <Link href={href("/attention")} className={TEXT_ACTION}>
+            {HOME.seeAll}
+          </Link>
+        ) : undefined
       }
     >
       <div id="next-steps-list" className="space-y-4">
         {headed ? (
           <>
-            {folded ? (
-              // The panel is called "Needs you", so a heading saying it again is left out.
-              <ActionRows>{[top, ...now].map(row)}</ActionRows>
-            ) : (
-              <>
-                <ActionRows>{row(top)}</ActionRows>
-                <StepGroup title={HOME.groupNow}>{now.map(row)}</StepGroup>
-              </>
-            )}
+            <ActionRows>{row(top)}</ActionRows>
+            <StepGroup title={HOME.groupNow}>{now.map(row)}</StepGroup>
             <StepGroup title={HOME.groupBetter}>{better.map(row)}</StepGroup>
           </>
         ) : ranked.length > 0 ? (
           <ActionRows>{ranked.map(row)}</ActionRows>
         ) : null}
 
-        {allClear ? (
-          <p className="flex items-center gap-2 text-body text-ink-muted">
-            <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
-            {HOME.allClear}
-          </p>
-        ) : null}
+        {allClear ? <AllClear /> : null}
 
         {score !== null ? (
           <div className={ranked.length > 0 ? "border-t border-line pt-4" : ""}>
@@ -524,14 +561,136 @@ export function NextSteps({
   );
 }
 
+function AllClear() {
+  return (
+    <p className="flex items-center gap-2 text-body text-ink-muted">
+      <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
+      {HOME.allClear}
+    </p>
+  );
+}
+
+/** Each kind of thing in its own colour and sign. A read that failed has neither. */
+const LINE_LOOK: Readonly<Record<string, { place: Place; icon: LucideIcon }>> = {
+  credit: { place: "sunrise", icon: Wallet },
+  setup: { place: "green", icon: Store },
+  queue: { place: "sunrise", icon: Target },
+  missed: { place: "rose", icon: PhoneMissed },
+  hot: { place: "garden", icon: CalendarCheck },
+  gaps: { place: "evening", icon: MessageCircleQuestion },
+  fix: { place: "sea", icon: Wrench },
+};
+
+/** One thing that waits, on one line of "Needs you": the line itself opens where it is done. */
+function StepLine({ step, href, className }: { step: Step; href: (path: string) => string; className: string }) {
+  const look = lookup(LINE_LOOK, step.key.split(":")[0]!);
+  const Icon = look?.icon ?? CircleAlert;
+  const stopped = step.rank === "stopped";
+  const said = step.to !== undefined && step.sayAction === true;
+  return (
+    <li data-step={step.key} className={`flex ${HOME_ROW} ${className}`}>
+      <span
+        aria-hidden
+        data-place={look?.place}
+        className={`inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] ${
+          stopped ? "bg-danger-soft text-danger" : look ? "bg-(--place-tint) text-(--place)" : "bg-surface-muted text-ink-muted"
+        }`}
+      >
+        <Icon className="size-4.25" />
+      </span>
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <p className={`text-body ${stopped ? "font-semibold text-danger" : "text-ink"}`}>
+          {step.to !== undefined ? (
+            <Link href={href(step.to)} className={HOME_ROW_LINK}>
+              {step.text}
+              {said ? null : <span className="sr-only">. {step.label}</span>}
+            </Link>
+          ) : (
+            step.text
+          )}
+        </p>
+        {said || step.detail ? (
+          <p className="text-meta text-ink-muted">
+            {said ? `${step.label}${step.detail ? ". " : ""}` : null}
+            {step.detail}
+          </p>
+        ) : null}
+      </div>
+      {step.retry ? (
+        <button type="button" onClick={step.retry} className={`${SECONDARY_BUTTON_SM} shrink-0`}>
+          {step.label}
+        </button>
+      ) : null}
+      {step.extra ? <span className="relative shrink-0">{step.extra}</span> : null}
+      {step.to !== undefined ? <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint" /> : null}
+    </li>
+  );
+}
+
+type Readiness = { score: number; fixesLeft: number; fixesHere: number };
+
+/** The share as a whole number in 0 to 100, and its band (the same bands as the ring on each agent). */
+function readiness100(score: number) {
+  const value = Math.max(0, Math.min(100, Math.round(score)));
+  return { value, band: readinessBand(value, READINESS_BANDS) };
+}
+
+/** How many fixes are left, and how many of them this list shows. */
+function fixesWords(value: number, { fixesLeft, fixesHere }: Readiness): string | null {
+  if (fixesLeft > 0) return HOME.readinessLeft(fixesLeft, fixesHere);
+  return value >= 100 ? HOME.readinessDone : null;
+}
+
+function ReadinessBar({ value, band }: ReturnType<typeof readiness100>) {
+  return (
+    <div
+      role="meter"
+      aria-label={HOME.readinessTitle}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={value}
+      aria-valuetext={`${value} out of 100${band ? `, ${band.label}` : ""}`}
+      className="mt-2 h-2 overflow-hidden rounded-full bg-surface-muted"
+    >
+      <div
+        className={`h-full rounded-full forced-color-adjust-none ${band ? BAND_FILL[band.tone] : "bg-brand"} motion-safe:transition-[width] motion-safe:duration-(--duration-slow) motion-safe:ease-out`}
+        style={{ width: `${value}%` }}
+      />
+    </div>
+  );
+}
+
+/** The foot of "Needs you": the share and its bar on two lines. What it means, how many fixes are
+ *  left and how it is worked out are behind the ⓘ. */
+function SetUpBar(readiness: Readiness) {
+  const reading = readiness100(readiness.score);
+  const fixes = fixesWords(reading.value, readiness);
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3 text-body text-ink">
+        <span className="flex items-center gap-1">
+          Set up
+          <InfoTip label={HOME.readinessHow}>
+            {reading.band ? <p className="font-semibold">{reading.band.label}</p> : null}
+            {fixes ? <p>{fixes}</p> : null}
+            <p>{READINESS_WHY}</p>
+          </InfoTip>
+        </span>
+        <span className="font-semibold tabular-nums">{HOME.readinessScore(reading.value)}</span>
+      </div>
+      <ReadinessBar {...reading} />
+    </div>
+  );
+}
+
 /**
  * How ready the agents are, as a reading with its meaning beside it: the share, the band
- * in words (the same bands as the ring on each agent), a bar, and how many fixes are left.
+ * in words, a bar, and how many fixes are left.
  * The band's word travels with its colour, so colour is never the only signal.
  */
-function ReadinessMeter({ score, fixesLeft, fixesHere }: { score: number; fixesLeft: number; fixesHere: number }) {
-  const value = Math.max(0, Math.min(100, Math.round(score)));
-  const band = readinessBand(value, READINESS_BANDS);
+function ReadinessMeter(readiness: Readiness) {
+  const { value, band } = readiness100(readiness.score);
+  const fixes = fixesWords(value, readiness);
   return (
     <div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -546,25 +705,8 @@ function ReadinessMeter({ score, fixesLeft, fixesHere }: { score: number; fixesL
           {band ? <span className={`text-meta font-emphasis ${BAND_INK[band.tone]}`}>{band.label}</span> : null}
         </p>
       </div>
-      <div
-        role="meter"
-        aria-label={HOME.readinessTitle}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={value}
-        aria-valuetext={`${value} out of 100${band ? `, ${band.label}` : ""}`}
-        className="mt-2 h-2 overflow-hidden rounded-full bg-surface-muted"
-      >
-        <div
-          className={`h-full rounded-full forced-color-adjust-none ${band ? BAND_FILL[band.tone] : "bg-brand"} motion-safe:transition-[width] motion-safe:duration-(--duration-slow) motion-safe:ease-out`}
-          style={{ width: `${value}%` }}
-        />
-      </div>
-      {fixesLeft > 0 ? (
-        <p className="mt-2 text-meta text-ink-muted">{HOME.readinessLeft(fixesLeft, fixesHere)}</p>
-      ) : value >= 100 ? (
-        <p className="mt-2 text-meta text-ink-muted">{HOME.readinessDone}</p>
-      ) : null}
+      <ReadinessBar value={value} band={band} />
+      {fixes ? <p className="mt-2 text-meta text-ink-muted">{fixes}</p> : null}
     </div>
   );
 }
@@ -590,21 +732,18 @@ function StepAction({ step, primary, href }: { step: Step; primary: boolean; hre
 function StepRow({
   step,
   primary,
-  wide,
   href,
   className,
 }: {
   step: Step;
   primary: boolean;
-  /** As broad as the page (while setting up) rather than in the side column. */
-  wide: boolean;
   href: (path: string) => string;
   className: string;
 }) {
   return (
     <ActionRow
       data-step={step.key}
-      wide={wide}
+      wide
       className={className}
       lead={
         step.chip ? (

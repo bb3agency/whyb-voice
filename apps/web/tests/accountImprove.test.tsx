@@ -24,6 +24,7 @@ import {
 } from "./fixtures/accountImprove";
 import { FIXTURE_CAMPAIGN_ID, campaignPage, detailRoutes, progressFixture } from "./campaignFixtures";
 import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
+import { everyRowOpen } from "./rows";
 
 /**
  * The account Improve page (founder, 24-25 Nov 2026): each card's empty, too-few and data
@@ -40,6 +41,8 @@ const OWNER: Me = {
   organization: null,
 };
 
+everyRowOpen();
+
 const IMPROVE = "/v1/improve";
 const LATEST = "/v1/improve/weekly-summaries?limit=2";
 
@@ -52,10 +55,10 @@ async function render(ui: React.ReactElement, data: AccountImprove, extra: Route
 }
 
 describe("the sidebar", () => {
-  it("has one Improve entry right after Needs attention", () => {
-    const items = clientNavigation("acme")[0]!.items.map((i) => i.label);
-    expect(items.filter((l) => l === "Improve")).toHaveLength(1);
-    expect(items.indexOf("Improve")).toBe(items.indexOf("Needs attention") + 1);
+  it("has Improve once, as a tab of Performance", () => {
+    const groups = clientNavigation("acme");
+    const holding = groups.filter((group) => group.items.some((item) => item.href === "/c/acme/improve"));
+    expect(holding.map((group) => group.heading)).toEqual(["Performance"]);
   });
 });
 
@@ -143,7 +146,7 @@ describe("Past weeks", () => {
   });
 });
 
-describe("Compare your campaigns", () => {
+describe("Compare campaigns", () => {
   it("says no campaign has calls yet", async () => {
     await render(<CompareCard slug="acme" />, account());
     expect(await screen.findByText("No campaign or line has calls in the last 30 days.")).toBeTruthy();
@@ -282,7 +285,7 @@ describe("a draft Pip could not write", () => {
   });
 });
 
-describe("Mistakes across campaigns", () => {
+describe("Shared mistakes", () => {
   it("needs two campaigns or lines with calls", async () => {
     await render(<MistakePatternsCard slug="acme" />, account());
     expect(await screen.findByText("This needs calls on two or more campaigns or lines.")).toBeTruthy();
@@ -298,7 +301,7 @@ describe("Mistakes across campaigns", () => {
       <MistakePatternsCard slug="acme" />,
       account({ compare: FULL_ACCOUNT_IMPROVE.compare, patterns: FULL_ACCOUNT_IMPROVE.patterns }),
     );
-    const row = within(await screen.findByRole("list", { name: "Mistakes across campaigns" })).getByRole("listitem");
+    const row = within(await screen.findByRole("list", { name: "Shared mistakes" })).getByRole("listitem");
     expect(row.textContent).toContain("7 calls on 3 campaigns and lines");
     expect(row.textContent).toContain("Likely the agent or company training, not one script.");
     expect(within(row).getByRole("link", { name: /Asha's settings/ }).getAttribute("href")).toBe("/c/acme/agents/agent-1");
@@ -309,7 +312,7 @@ describe("Mistakes across campaigns", () => {
   });
 });
 
-describe("Questions no agent could answer", () => {
+describe("Open questions", () => {
   it("says every question had an answer", async () => {
     await render(<KnowledgeGapsCard slug="acme" />, account(), { "/v1/teach/questions": { items: [], open_count: 0 } });
     expect(await screen.findByText("Your agents had an answer for everything callers asked.")).toBeTruthy();
@@ -320,13 +323,13 @@ describe("Questions no agent could answer", () => {
     const { container } = await render(<KnowledgeGapsCard slug="acme" />, account(), {
       "/v1/teach/questions": { items: [CALLER_QUESTION, setup], open_count: 2 },
     });
-    const rows = within(await screen.findByRole("list", { name: "Questions no agent could answer" })).getAllByRole("listitem");
+    const rows = within(await screen.findByRole("list", { name: "Open questions" })).getAllByRole("listitem");
     expect(rows).toHaveLength(1);
     expect(rows[0]!.textContent).toContain("Asked on 6 calls to 2 agents");
     expect(within(rows[0]!).getByRole("link", { name: /Teach an answer/ }).getAttribute("href")).toBe(
       "/c/acme/knowledge?question=delivery",
     );
-    expect(screen.getByRole("link", { name: "What your agents know" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Knowledge" })).toBeTruthy();
     await expectNoA11yViolations(container, "KnowledgeGapsCard");
   });
 });
@@ -434,13 +437,13 @@ describe("the page", () => {
     });
     expect(await screen.findByText(WEEKLY_SUMMARY.paragraph)).toBeTruthy();
     for (const title of [
-      "Compare your campaigns",
+      "Compare campaigns",
       "Number health",
-      "Mistakes across campaigns",
-      "Questions no agent could answer",
+      "Shared mistakes",
+      "Open questions",
       "Cost per result",
       "People waiting on you",
-      "Contact list health",
+      "Contact lists",
       "Pip's fixes",
     ]) {
       expect(await screen.findByRole("heading", { level: 2, name: title })).toBeTruthy();
@@ -463,8 +466,8 @@ describe("the page when the shared read fails", () => {
     expect(alerts).toHaveLength(1);
     expect(alerts[0]!.textContent).toContain("Your campaign figures did not load.");
     expect(within(alerts[0]!).getByRole("button", { name: "Try again" })).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Compare your campaigns" })).toBeNull();
-    expect(await screen.findByRole("heading", { name: "Questions no agent could answer" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Compare campaigns" })).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Open questions" })).toBeTruthy();
   });
 });
 

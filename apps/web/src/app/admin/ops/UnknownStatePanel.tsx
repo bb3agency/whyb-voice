@@ -12,12 +12,16 @@ import { NoticeBox } from "@/components/ui";
  * is no control here on purpose: an operator who needs the switch during an outage needs
  * the runbook's curl, not a button that posts a transition computed from nothing.
  */
-export function UnknownStatePanel({ reason }: { reason: string | null }) {
+export function UnknownStatePanel({ reason, alone }: { reason: string | null; /** No row below holds the other two. */ alone: boolean }) {
   return (
-    // The strip above links to all three panels this one stands in for.
+    // Links land here for all three panels this one stands in for.
     <div id="outbound" className="scroll-mt-4">
-      <span id="slowdown" />
-      <span id="registration" />
+      {alone ? (
+        <>
+          <span id="slowdown" />
+          <span id="registration" />
+        </>
+      ) : null}
       <Panel>
         <NoticeBox tone="warn" title="We do not know whether outgoing calls are halted">
           {/* The load-shed mode lives on the same row and failed with it. Its control is

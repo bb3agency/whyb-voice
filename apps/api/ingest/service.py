@@ -515,7 +515,7 @@ async def new_lead_caller(
 
 @dataclass(frozen=True, slots=True)
 class SourceCaller:
-    """Who calls one lead source's new leads, as its row on the Lead sources & hours screen says."""
+    """Who calls one lead source's new leads, as its row on the Sources and hours screen says."""
 
     caller: NewLeadCaller
     agent_name: str | None

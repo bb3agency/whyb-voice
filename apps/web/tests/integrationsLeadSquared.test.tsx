@@ -5,6 +5,9 @@ import IntegrationsPage from "@/app/c/[slug]/integrations/page";
 
 import { problem, renderClientPage, type Routes } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * LeadSquared as a destination (D-942): the keys and the destination in one form.
@@ -78,7 +81,7 @@ function render(over: Partial<Routes> = {}) {
 }
 
 async function openLeadSquared(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: "Add destination" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Send results somewhere" }));
   const dialog = await screen.findByRole("dialog");
   fireEvent.click(within(dialog).getByRole("radio", { name: /LeadSquared/ }));
   return dialog;

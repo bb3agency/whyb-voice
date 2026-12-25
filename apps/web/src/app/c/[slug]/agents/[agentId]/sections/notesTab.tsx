@@ -6,14 +6,13 @@
  * Read-only on purpose. Since D-1028 the list of details belongs to each campaign and Inbound
  * line, and Lead details is the one screen that edits every job's list and the agent's call
  * outcomes (D-1029, D-836). Editing here as well would be a second editor for one list, the
- * drift D-1029 removed; so each job shows what it notes with a link to that job, and the tab
+ * drift D-1029 removed; so each job shows what it notes with a link to that job, and the row
  * carries one link to Lead details.
  */
 
 import Link from "next/link";
 import { useId, useState } from "react";
 
-import { PageColumns, PageStack } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { ShowAll } from "@/components/showAll";
 import { ProblemNotice, Skeleton } from "@/components/ui";
@@ -22,56 +21,36 @@ import type { Agent } from "@/lib/api/agents";
 import { useCallOutcomes } from "@/lib/api/callOutcomes";
 import { useJobNotes } from "@/lib/api/campaignWorkspace";
 import { useClientRealm } from "@/lib/api/session";
-import { CopilotSurfaceScope } from "@/lib/copilot/registry";
 
 import { leadMoveWords } from "@/components/leadFields/CallOutcomesView";
 import { useStageLabel } from "@/lib/api/leadStages";
 
 import { JOBS_SHOWN, MoreJobs } from "./agentJobsList";
+import { RowParts } from "./agentRows";
 
 const LEAD_DETAILS = (slug: string) => `/c/${slug}/settings/lead-details`;
 
 export function NotesTab({ agent, slug }: { agent: Agent; slug: string }) {
   const { href } = useClientRealm();
   return (
-    <CopilotSurfaceScope
-      route="/c/{slug}/agents/{id}"
-      title={`Agent: what it notes (${agent.name})`}
-      realm="client"
-      facts={[
-        { key: "agent_id", label: "Agent id", value: agent.id },
-        {
-          key: "what_is_here",
-          label: "What this tab holds",
-          value:
-            "the details each of its campaigns and Inbound lines writes down after a call, and how its calls can end; both are changed on Lead details",
-        },
-      ]}
-    >
-      <PageStack>
-        <PageColumns
-          side={
-            <Section panel headingLevel={3} title="How its calls can end">
-              <Outcomes agent={agent} />
-            </Section>
-          }
-        >
-          <Section
-            panel
-            headingLevel={3}
-            title="What each job writes down"
-            description="Each campaign and Inbound line keeps its own list."
-            action={
-              <Link href={href(LEAD_DETAILS(slug))} className={TEXT_ACTION}>
-                Change in Lead details
-              </Link>
-            }
-          >
-            <JobsNotes agent={agent} slug={slug} />
-          </Section>
-        </PageColumns>
-      </PageStack>
-    </CopilotSurfaceScope>
+    <RowParts>
+      <Section
+        panel
+        headingLevel={3}
+        title="What each job writes down"
+        description="Each campaign and Inbound line keeps its own list."
+        action={
+          <Link href={href(LEAD_DETAILS(slug))} className={TEXT_ACTION}>
+            Change on What is noted
+          </Link>
+        }
+      >
+        <JobsNotes agent={agent} slug={slug} />
+      </Section>
+      <Section panel headingLevel={3} title="How its calls can end">
+        <Outcomes agent={agent} />
+      </Section>
+    </RowParts>
   );
 }
 

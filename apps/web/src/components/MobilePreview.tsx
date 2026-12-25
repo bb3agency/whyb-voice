@@ -10,41 +10,36 @@
  * shows what a phone shows. The frame is our own origin, which `frame-ancestors 'self'` and
  * the edge's `X-Frame-Options: SAMEORIGIN` allow and every other origin is still refused.
  *
- * The button is shown only from 1024px up and never inside the frame itself. It is a look, not a
+ * It is offered only from 1024px up (the account menu) and never inside the frame itself. It is a look, not a
  * setting: every visit starts wide, so nobody opens their console and finds it in a small frame.
  */
 
-import { Smartphone, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useFocusTrap } from "@/lib/focusTrap";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 
 /** The screen of a common phone. The height gives way to a shorter window. */
 const PHONE = { w: 390, h: 844 };
 const LABEL = "Phone view";
 
-export function PhoneViewButton() {
+/**
+ * Whether the phone view is offered here (a wide window that is not itself the frame), what opens it,
+ * and the frame to draw while it is open.
+ */
+export function usePhoneView(): { offered: boolean; open: () => void; frame: ReactNode } {
   const [framed, setFramed] = useState(true);
   const [open, setOpen] = useState(false);
+  const wide = useMediaQuery("(min-width: 64rem)");
   useEffect(() => setFramed(window.self !== window.top), []);
-  if (framed) return null;
-  return (
-    <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-label={LABEL}
-        title={LABEL}
-        onClick={() => setOpen(true)}
-        className="press hidden h-9 w-9 items-center justify-center rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:flex"
-      >
-        <Smartphone aria-hidden className="h-4 w-4" />
-      </button>
-      {open && <PhoneFrame onClose={() => setOpen(false)} />}
-    </>
-  );
+  return {
+    offered: wide && !framed,
+    open: () => setOpen(true),
+    frame: open ? <PhoneFrame onClose={() => setOpen(false)} /> : null,
+  };
 }
 
 function PhoneFrame({ onClose }: { onClose: () => void }) {

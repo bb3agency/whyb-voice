@@ -42,14 +42,13 @@ export function LineNotice({ session, href }: { session: Session; href: string }
   return (
     <Link
       href={href}
-      className={`${HOME_NOTICE_LINK} items-start`}
+      className={`${HOME_NOTICE_LINK} items-start space-y-0!`}
     >
-      <span className="flex min-w-0 flex-1 basis-40 items-start gap-2">
-        <span className="min-w-0">
-          <span className="block font-emphasis">{first.headline}</span>
-          <span className="block text-ink-muted">{first.what_we_did}</span>
-          {more > 0 && <span className="block text-meta text-ink-muted">{HOME.lineMore(more)}</span>}
-        </span>
+      {/* Side by side while they fit, so on a computer the notice is one line. */}
+      <span className="flex min-w-0 flex-1 basis-40 flex-wrap gap-x-3">
+        <span className="font-emphasis">{first.headline}</span>
+        <span className="text-ink-muted">{first.what_we_did}</span>
+        {more > 0 && <span className="text-ink-muted">{HOME.lineMore(more)}</span>}
       </span>
       <span className="flex shrink-0 items-center gap-1 font-emphasis text-brand-strong underline-offset-2 group-hover/notice:underline">
         {HOME.lineDetails}

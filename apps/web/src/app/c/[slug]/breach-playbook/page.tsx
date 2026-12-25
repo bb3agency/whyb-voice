@@ -3,7 +3,6 @@
 import Link from "next/link";
 
 import { InfoTip } from "@/components/console/infoTip";
-import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { CopyButton } from "@/components/interior/copy-button";
@@ -42,7 +41,6 @@ export default function BreachPlaybookPage() {
 
   return (
     <PageStack>
-      <PageTop summary={COPY.description} />
       <p role="note" className={`${NOTICE_BASE} ${NOTICE_BAR.warn} text-meta leading-snug`}>
         {COPY.notAdvice}
       </p>

@@ -17,13 +17,16 @@ import {
 
 import { NEUTRAL_WORDING, profileDigests } from "./businessProfileFixture";
 import { problem, renderClientPage } from "./harness";
+import { everyRowOpen } from "./rows";
 
 /**
- * The client's business profile (D-695): the setup wizard, the Business profile screen
+ * The client's business profile (D-695): the setup wizard, the Business details screen
  * and the wire mapping between them. What matters is that a step saves only its own topic,
  * that "closed" and "not answered" stay different answers, that prices stay the digits
  * typed, and that every step can be skipped.
  */
+
+everyRowOpen();
 
 const OWNER = {
   realm: "client",
@@ -480,7 +483,7 @@ describe("the business profile screen", () => {
   });
 });
 
-describe("the setup checklist on Business profile (founder, 22 Oct 2026)", () => {
+describe("the setup checklist on Business details (founder, 22 Oct 2026)", () => {
   it("shows even when the dashboard does not", async () => {
     const off = profile({ setup: { ...profile().setup, dismissed: true, on_dashboard: false } });
     await renderClientPage(<SetupChecklist />, {

@@ -609,7 +609,7 @@ function rowFix(
 ): { href: string; label: string } | null {
   if (campaign.status === "paused") {
     if (campaign.pause_reason === "out_of_credit") return { href: at("/billing?tab=credits"), label: "Add credit" };
-    if (campaign.pause_reason === "spend_cap") return { href: at("/billing?tab=usage"), label: "Raise limit" };
+    if (campaign.pause_reason === "spend_cap") return { href: at("/billing?tab=usage#spending-limit"), label: "Raise limit" };
     if (reviewOwed) return { href: detail, label: "Review" };
   }
   // The row shows no question, so the button names what it asks for: "Answer" alone

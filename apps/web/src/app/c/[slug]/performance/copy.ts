@@ -2,8 +2,8 @@
  * The words this screen writes itself, one short line each (`tests/simpleCopyLegal.test.ts`).
  * What each chart's figures mean stays behind its ⓘ (`PerformanceCharts.tsx`).
  */
-/** The funnel's title, naming the business's callers ("From calls to users"). */
-export const funnelTitle = (callers: string) => `From calls to ${callers}`;
+/** The funnel's row, in the account's own word for its leads. */
+export const funnelTitle = (leads: string) => `Calls to ${leads}`;
 
 export const PERFORMANCE_COPY = {
   refused: "You need access to call records. Ask the account owner.",
@@ -11,7 +11,6 @@ export const PERFORMANCE_COPY = {
   testCalls: "Include test calls",
   /** Beside "Your own test calls are not counted.", where there is no other call to show. */
   countTests: "Count them",
-  glanceTitle: "This period",
   glance: "This period at a glance",
   loadingFigures: "Loading the figures",
   activityTitle: "Calls each day",
@@ -20,20 +19,20 @@ export const PERFORMANCE_COPY = {
   activityEmpty: "No calls in this period yet.",
   activityError: "Your calls over time did not load.",
   outcomesTitle: "How calls ended",
-  busyTitle: "When it gets busy",
+  busyTitle: "Busy hours",
   busyShow: "Show",
   busyCalls: "Calls",
   /** For "Interested patients" and the like, which a phone cuts on a switch. */
   busyInterested: "Interested",
   busyError: "Your busy hours did not load.",
-  lengthTitle: "How long calls last",
+  lengthTitle: "Call length",
   lengthCompare: "Compare by",
   lengthError: "Your call lengths did not load.",
   lengthEmpty: "No completed calls in this period.",
   funnelEmpty: "No calls in this period yet.",
   outcomesEmpty: "No call results yet.",
 
-  periodTitle: "Totals",
+  periodTitle: "Week by week",
   periodNote: "India time. Weeks start on Monday.",
   periodGroup: "Group by",
   periodError: "Your totals did not load.",
@@ -53,7 +52,6 @@ export const PERFORMANCE_COPY = {
   spendNarrowed: "Spend is shown for the whole account, without filters.",
   /** Under a panel whose figures the filters do not reach. */
   everyCall: "Every call, not filtered",
+  notFiltered: "Not filtered",
   download: "Download",
 } as const;
-
-export const periodHeadline = (range: string): string => `How your agents did, ${range}.`;

@@ -3,7 +3,7 @@ and the one AI draft every business gets (founder decision 15, 10 Oct 2026; ever
 5 Nov 2026).
 
 What a call notes is its campaign's or inbound line's own list (D-1028), edited on that job's
-What it notes and on the Lead details screen, one card per job (D-1029). This module holds
+What it notes and on What is noted, under Leads, one card per job (D-1029). This module holds
 what those lists start from and the account-wide writes that reach several at once:
 
 * **The business's starting set** (`starting_business_fields`): what its owner kept of the AI
@@ -263,7 +263,7 @@ async def review_draft(session: AsyncSession, *, tenant_id: UUID, keep: list[str
 #: Agents one business runs, read at most this many at a time: a handful in practice, and a
 #: ceiling against a pathological roster rather than a product limit.
 MAX_AGENTS: Final = 50
-#: Campaigns, and separately lines, the Lead details screen lists: open ones only, which a
+#: Campaigns, and separately lines, the What is noted screen lists: open ones only, which a
 #: business keeps to a handful, so a ceiling against a pathological account.
 MAX_JOBS: Final = 200
 

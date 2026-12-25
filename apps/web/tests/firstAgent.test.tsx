@@ -951,14 +951,14 @@ describe("meet your agent", () => {
         [`DELETE /v1/first-run/documents/${broken}`]: { ...withFiles, documents: withFiles.documents.slice(0, 2), documents_left: 1 },
       }),
     );
-    await screen.findByText("That's the most files for now. Add more under What your agents know.");
+    await screen.findByText("That's the most files for now. Add more under Knowledge.");
     const step = screen.getByRole("region", { name: "This step" });
     expect(within(step).getByText("menu.jpg")).toBeTruthy();
     expect(within(step).getByText("Reading it…")).toBeTruthy();
     expect(within(step).getByText("Read. Not used on calls yet.")).toBeTruthy();
     expect(within(step).getByText("Could not read this file.")).toBeTruthy();
     // At the bound, no picker: the line says where more go.
-    expect(within(step).getByText("That's the most files for now. Add more under What your agents know.")).toBeTruthy();
+    expect(within(step).getByText("That's the most files for now. Add more under Knowledge.")).toBeTruthy();
     fireEvent.click(within(step).getByRole("button", { name: "Try another file" }));
     await waitFor(() =>
       expect(calls.some((call) => call.method === "DELETE" && call.path === `/v1/first-run/documents/${broken}`)).toBe(true),

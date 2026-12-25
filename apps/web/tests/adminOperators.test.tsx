@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import AdminLayout from "@/app/admin/layout";
@@ -36,6 +36,13 @@ import {
   stillLoading,
   type Routes,
 } from "./harness";
+
+// Beside its neighbours: it is a tab of Settings.
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  usePathname: () => "/admin/operators",
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
+}));
 
 /**
  * The operator allowlist — who may sign in to the admin console, and in which tier.
@@ -307,7 +314,7 @@ describe("the nav entry that reaches this screen", () => {
    */
   function entry(container: HTMLElement): HTMLElement | null {
     return (
-      Array.from(container.querySelectorAll<HTMLElement>("a, span")).find(
+      Array.from(container.querySelectorAll<HTMLElement>("a, button")).find(
         (node) => node.textContent?.trim() === "Admin accounts",
       ) ?? null
     );
@@ -339,7 +346,7 @@ describe("the nav entry that reaches this screen", () => {
       </AdminLayout>,
       shell(NORMAL_ADMIN),
     );
-    await waitFor(() => expect(entry(dead.container)?.tagName).toBe("SPAN"));
+    await waitFor(() => expect(entry(dead.container)?.getAttribute("aria-disabled")).toBe("true"));
     // The reason sits in the sentence beside the dead entry rather than only in a `title`
     // a mouse has to discover — in plain words, without the raw permission scope.
     expect(dead.container.textContent).toContain("does not have permission to");

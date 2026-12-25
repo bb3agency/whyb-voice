@@ -9,6 +9,9 @@ import type { Endpoint } from "@/lib/api/integrations";
 
 import { problem, renderClientPage } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * INT-1 — stopping an outbound endpoint, which is the most expensive mis-click in this

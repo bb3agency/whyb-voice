@@ -1,15 +1,19 @@
 "use client";
 
+import { CircleHelp, EyeOff, ListChecks, TriangleAlert } from "lucide-react";
+
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import { FoldPanel } from "@/components/console/foldPanel";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
-import { PageColumns } from "@/components/console/panel";
+import { OPEN_ROW_QUIET } from "@/components/console/openRowQuiet";
 import { Section } from "@/components/console/section";
 import { BASIS_NOTE, renderMeasurement, type QaReport } from "@/lib/api/quality";
 import { StatusPill } from "@/components/console/statusPill";
+import { formatCountOf } from "@/components/ui";
 
-import { QUALITY_COPY as COPY, monthEnding, tricky, verdictLine } from "./copy";
+import { EVEN_ROWS, RowValue } from "@/components/console/rowValue";
+import { FoldGroup, FoldSection } from "../campaigns/FoldSection";
+import { QUALITY_COPY as COPY, monthEnding, tricky, trickyShort, verdictLine } from "./copy";
 
 type ScenarioRow = NonNullable<QaReport["scenario_classes"]>[number];
 type LimitRow = NonNullable<QaReport["known_limits"]>[number];
@@ -73,7 +77,13 @@ export function QualityReport({ report }: { report: QaReport }) {
   ].filter(Boolean);
   return (
     <>
-      <Section panel title={monthEnding(monthEndLabel(report.as_of))}>
+      <Section
+        panel
+        title={monthEnding(monthEndLabel(report.as_of))}
+        description={COPY.description}
+        descriptionOnPhone
+        info={<p>{COPY.descriptionTip}</p>}
+      >
         <div className="space-y-4">
           {report.defects > 0 && <p className="text-body text-danger">{COPY.fixing}</p>}
           {/* Three figures: two to a line on a phone left a hole beside the third. */}
@@ -103,11 +113,37 @@ export function QualityReport({ report }: { report: QaReport }) {
         </div>
       </Section>
 
-      <PageColumns
-        side={
-          <Section
-            panel
+      <div className="sm:pt-1">
+        {/* The line Open all stands on. */}
+        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center">What is in this report</p>
+        <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
+          <FoldSection
+            id="quality-tested"
+            title={COPY.testedTitle}
+            tone="script"
+            icon={ListChecks}
+            value={<RowValue>{`${formatCountOf(report.scenarios_total, "practice call")}, ${trickyShort(report.red_team)}`}</RowValue>}
+          >
+            <p className="mb-3 flex items-center gap-1 text-meta text-ink-muted">
+              {tricky(report.red_team)}
+              <InfoTip label="trick calls" className="-my-1">
+                <p>{COPY.trickyTip}</p>
+              </InfoTip>
+            </p>
+            <DataTable
+              label={COPY.tableLabel}
+              columns={SCENARIO_COLUMNS}
+              rows={scenarioClasses}
+              getRowId={(row) => String(row.scenario)}
+            />
+          </FoldSection>
+
+          <FoldSection
+            id="quality-limits"
             title={COPY.limitsTitle}
+            tone="compliance"
+            icon={TriangleAlert}
+            done={knownLimits.length === 0}
             info={
               knownLimits.length > 0 ? (
                 <>
@@ -116,6 +152,7 @@ export function QualityReport({ report }: { report: QaReport }) {
                 </>
               ) : undefined
             }
+            value={<RowValue>{knownLimits.length > 0 ? knownLimits.map((limit) => limit.label).join(", ") : COPY.limitsShort}</RowValue>}
           >
             {knownLimits.length === 0 ? (
               <p className="text-body text-ink-muted">{COPY.limitsNone}</p>
@@ -127,63 +164,52 @@ export function QualityReport({ report }: { report: QaReport }) {
                 getRowId={(row) => row.label}
               />
             )}
-          </Section>
-        }
-      >
-        <Section
-          panel
-          title={COPY.testedTitle}
-          action={
-            // The tip hangs over the line and the edge, so this heading is no taller than the one beside it.
-            <p className="-mr-1 flex items-center gap-1 text-meta text-ink-muted">
-              {tricky(report.red_team)}
-              <InfoTip label="trick calls" align="end" className="-my-1">
-                <p>{COPY.trickyTip}</p>
-              </InfoTip>
-            </p>
-          }
-        >
-          <DataTable
-            label={COPY.tableLabel}
-            columns={SCENARIO_COLUMNS}
-            rows={scenarioClasses}
-            getRowId={(row) => String(row.scenario)}
-          />
-        </Section>
-      </PageColumns>
+          </FoldSection>
 
-      <div className="flex flex-col gap-(--panel-gap)">
-        <FoldPanel title={COPY.defectTitle} hint={COPY.defectSubtitle} defaultOpen={false}>
-          <ul className="max-w-prose list-disc space-y-1 pl-6 text-body text-ink-muted">
-            <li>
-              A detail saved <strong>wrong</strong>, like a wrong number
-            </li>
-            <li>
-              A detail <strong>made up</strong> the caller never gave
-            </li>
-            <li>
-              <strong>Recording or AI notice</strong> missed, or a no-calls request ignored
-            </li>
-            <li>
-              Personal details <strong>left showing</strong> in a transcript
-            </li>
-          </ul>
-        </FoldPanel>
-        <FoldPanel title={COPY.notTitle} hint={compared ? COPY.notSubtitle : COPY.notSubtitleNoTrend} defaultOpen={false}>
-          <ul className="max-w-prose list-disc space-y-1 pl-6 text-body text-ink-muted">
-            <li>
-              <strong>Not your live calls.</strong> Your dashboard shows those.
-            </li>
-            <li>
-              <strong>Nothing from a real call.</strong> We write the practice callers.
-            </li>
-            {compared ? null : (
+          <FoldSection
+            id="quality-problem"
+            title={COPY.defectTitle}
+            tone="task"
+            icon={CircleHelp}
+            value={<RowValue>{COPY.defectSubtitle}</RowValue>}
+          >
+            <ul className="max-w-prose list-disc space-y-1 pl-6 text-body text-ink-muted">
               <li>
-                <strong>Not a trend yet.</strong> Needs two reports to compare.
+                A detail saved <strong>wrong</strong>, like a wrong number
               </li>
-            )}
-          </ul>
-        </FoldPanel>
+              <li>
+                A detail <strong>made up</strong> the caller never gave
+              </li>
+              <li>
+                <strong>Recording or AI notice</strong> missed, or a no-calls request ignored
+              </li>
+              <li>
+                Personal details <strong>left showing</strong> in a transcript
+              </li>
+            </ul>
+          </FoldSection>
+          <FoldSection
+            id="quality-not"
+            title={COPY.notTitle}
+            tone="materials"
+            icon={EyeOff}
+            value={<RowValue>{compared ? COPY.notSubtitle : COPY.notSubtitleNoTrend}</RowValue>}
+          >
+            <ul className="max-w-prose list-disc space-y-1 pl-6 text-body text-ink-muted">
+              <li>
+                <strong>Not your live calls.</strong> Your dashboard shows those.
+              </li>
+              <li>
+                <strong>Nothing from a real call.</strong> We write the practice callers.
+              </li>
+              {compared ? null : (
+                <li>
+                  <strong>Not a trend yet.</strong> Needs two reports to compare.
+                </li>
+              )}
+            </ul>
+          </FoldSection>
+        </FoldGroup>
       </div>
     </>
   );

@@ -80,7 +80,7 @@ export const MOVE_COPY: Record<LifecycleMove, MoveCopy> = {
     done: "Switched on",
     // Switching on is a publish with a read-back, so it can take a moment and is refused
     // while the agent knows nothing about the business (`agent_has_no_script`, whose
-    // remediation points at What your agents know); the refusal arrives as the server's
+    // remediation points at Knowledge); the refusal arrives as the server's
     // problem notice. An agent has no script of its own (D-997).
     hint: "Starts taking calls. It needs to know your business first.",
     icon: Power,

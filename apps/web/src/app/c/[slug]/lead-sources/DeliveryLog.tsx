@@ -1,15 +1,16 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
+import { Inbox, RotateCcw } from "lucide-react";
 
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { Section } from "@/components/console/section";
 import { ProblemNotice, Skeleton, formatCount, formatIST } from "@/components/ui";
 import type { IngestActivityItem, useIngestActivity } from "@/lib/api/leadSources";
 import { deliveryProblem, deliveryRowKeys } from "@/lib/leadSourceRows";
 import { lookup } from "@/lib/lookup";
+
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
 import { RowFold } from "./SourcesList";
 import { sourceLabel } from "./sourceKinds";
@@ -119,18 +120,23 @@ export function DeliveryLog({
     },
   ];
 
+  const turnedAway = deliveries?.filter((item) => item.outcome === "rejected").length ?? 0;
   return (
-    <div id={DELIVERIES_ID} className="scroll-mt-4">
-    <Section
-      panel
+    <FoldSection
+      id={DELIVERIES_ID}
       title="Recent deliveries"
-      action={
-        deliveries ? (
-          <span className="text-meta text-ink-faint">
-            {formatCount(deliveries.length)} {deliveries.length === 1 ? "delivery" : "deliveries"}
-          </span>
-        ) : undefined
+      tone="settings"
+      icon={Inbox}
+      value={
+        deliveries
+          ? deliveries.length === 0
+            ? "None yet"
+            : `${formatCount(deliveries.length)} ${deliveries.length === 1 ? "delivery" : "deliveries"}`
+          : activity.isLoading
+            ? undefined
+            : NOT_LOADED
       }
+      aside={turnedAway > 0 ? `${formatCount(turnedAway)} turned away` : undefined}
     >
       {activity.isLoading ? (
         <div className="max-sm:min-h-146">
@@ -152,7 +158,6 @@ export function DeliveryLog({
       ) : (
         <EmptyState illustration={<EmptySketch kind="deliveries" />} message="No deliveries yet. Every lead sent shows here." />
       )}
-    </Section>
-    </div>
+    </FoldSection>
   );
 }

@@ -105,6 +105,26 @@ describe("A chart that is its own panel", () => {
       "Show as table: Busy hours",
     ]);
   });
+
+  it("puts its key beside the title when compact, and its table button still says what it does", () => {
+    render(
+      <BarChart
+        heading={2}
+        compact
+        title="Calls each day"
+        categories={["Mon"]}
+        series={[
+          { label: "Completed", values: [3] },
+          { label: "No answer", values: [1] },
+        ]}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Show as table: Calls each day" });
+    expect(button.textContent).toBe("");
+    expect(button.closest("figure")?.querySelectorAll("[data-legend]")).toHaveLength(2);
+    fireEvent.click(button);
+    expect(screen.getByRole("button", { name: "Hide table: Calls each day" })).toBeTruthy();
+  });
 });
 
 describe("BarChart", () => {

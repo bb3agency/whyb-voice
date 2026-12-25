@@ -48,12 +48,8 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { FoldPanel } from "@/components/console/foldPanel";
 import { HowItWorks } from "@/components/console/howItWorks";
-import { Panel } from "@/components/console/panel";
 import { SaveBar } from "@/components/console/saveBar";
-import { Section } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import {
   FIELD,
@@ -79,7 +75,6 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-import { TRANSFER_ANCHOR } from "../[agentId]/sections/agentSections";
 import { move, ontoLatest, toDraft, type HandoverDraft } from "./handoverDraft";
 import { HandoverRow } from "./handoverRow";
 
@@ -114,18 +109,18 @@ export function Handover({ agent }: { agent: Agent }) {
 
   useUnsavedGuard(dirty);
 
-  // Read again each time the tab is come back to: one that fails then must not take the list, and what is being
+  // Read again each time the page is come back to: one that fails then must not take the list, and what is being
   // changed in it, off the screen.
   const unread = !handoff.data && handoff.error ? handoff : !profile.data && profile.error ? profile : null;
   if (handoff.isLoading || profile.isLoading || unread) {
     return (
-      <Panel>
+      <>
         {unread ? (
           <ProblemNotice what="Who takes its calls did not load." error={unread.error} onRetry={() => void unread.refetch()} />
         ) : (
           <Skeleton rows={4} />
         )}
-      </Panel>
+      </>
     );
   }
   if (!handoff.data || !profile.data) return null;
@@ -185,40 +180,18 @@ export function Handover({ agent }: { agent: Agent }) {
   // No switch or list where no call can be put through: both would save and change nothing.
   // The list is kept, and is back with the first line that can.
   if (data.unavailable_reason === "platform_cannot_transfer" && data.recent.length === 0) {
-    return (
-      <Section panel headingLevel={3} title="Transfer to a person">
-        <p className="text-body text-ink-muted">{data.remediation}</p>
-      </Section>
-    );
+    return <p className="text-body text-ink-muted">{data.remediation}</p>;
   }
 
-  // Folded, it says whether calls are put through; what needs the owner opens it.
-  const attention = nobodyChosen || (needsHours && Boolean(data.remediation));
   return (
-    <FoldPanel
-      id={TRANSFER_ANCHOR}
-      title="Transfer to a person"
-      headingLevel={3}
-      aside={
-        attention ? (
-          <StatusPill tone="warn">{nobodyChosen ? "Nobody chosen" : "Check the hours"}</StatusPill>
-        ) : enabled ? (
-          "On"
-        ) : (
-          "Off"
-        )
-      }
-      // Read from the saved list, which is in before this is first drawn.
-      defaultOpen={
-        data.enabled && (!data.members.some((member) => member.active) || data.unavailable_reason === "hours_unknown")
-      }
-    >
+    <>
       <ReadAgainFailed
         className="mb-3"
         what="Who takes its calls did not load again."
         read={handoff.error ? handoff : profile}
       />
-      <p className="text-body text-ink-muted">
+      <h3 className="text-body font-semibold text-ink">Transfer to a person</h3>
+      <p className="mt-1 text-body text-ink-muted">
         Choose who takes the call, from your{" "}
         <Link href={contactsHref} className="font-emphasis text-brand-strong hover:underline">
           business profile
@@ -379,7 +352,7 @@ export function Handover({ agent }: { agent: Agent }) {
           </ul>
         </div>
       )}
-    </FoldPanel>
+    </>
   );
 }
 

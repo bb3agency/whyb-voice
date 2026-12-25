@@ -261,7 +261,7 @@ PLAYBOOKS: Final[tuple[Playbook, ...]] = (
     ),
     Playbook(
         key="line_protection",
-        title="Line protection",
+        title="If a line fails",
         triggers=(AGENT_LINE_BROKEN, AGENT_REPEAT_HANGUPS),
         action="Repair once; if calls still fail, hand callers to the client's own phone "
         "where the platform can, otherwise answer with a polite can't-take-your-call line; "

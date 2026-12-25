@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, type Ref } from "react";
+import { Snail } from "lucide-react";
 
 import { useLanded } from "@/app/admin/useLanded";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SavedTick } from "@/components/console/savedTick";
-import { Section } from "@/components/console/section";
 import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox } from "@/components/ui";
 import { TypedConfirmation } from "@/components/typedConfirmation";
 import { useFormValidation } from "@/components/formValidation";
@@ -21,6 +21,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { FormFoot } from "./FormFoot";
 import { Consequence, LockedReason, loadShedModeCopy } from "./opsLanguage";
 import type { OpsAccess } from "./opsAccess";
+import { ToolFold, Wrong } from "./ToolFold";
 import { useInlineForm } from "./useInlineForm";
 
 /** Two sentences per mode: what it is doing now, and what choosing it would do. */
@@ -116,9 +117,15 @@ export function LoadShedPanel({
   const note = lookup(LOAD_SHED, current);
 
   return (
-    <Section
-      panel
+    <ToolFold
+      id="slowdown"
       title="Slowdown"
+      tone="task"
+      icon={Snail}
+      value={!known ? "Not known" : current === "normal" ? "Off" : <Wrong>{loadShedModeCopy(current).label}</Wrong>}
+      chip={!known || !note ? "Look" : current === "normal" ? null : "On"}
+      done={known && current === "normal"}
+      alarm={known && current !== "normal"}
       info={
         <p>
           Never shed, in any mode: health checks, engine webhooks (a dropped callback is a
@@ -160,7 +167,7 @@ export function LoadShedPanel({
         )}
         {!access.allowed && <LockedReason reason={access.reason} />}
       </div>
-    </Section>
+    </ToolFold>
   );
 }
 

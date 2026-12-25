@@ -363,10 +363,10 @@
    * the role so a heading cannot be set at body weight by accident.
    */
   /* A converted page's own title (`PageTop`), from `sm` up; `title` on a phone. */
-  --text-page: 1.6875rem;
-  --text-page--line-height: 2rem;
-  --text-page--font-weight: 600;
-  --text-page--letter-spacing: -0.02em;
+  --text-page: 1.75rem;
+  --text-page--line-height: 2.25rem;
+  --text-page--font-weight: 500;
+  --text-page--letter-spacing: -0.015em;
   --text-title: 1.375rem;
   --text-title--line-height: 1.75rem;
   --text-title--font-weight: 600;

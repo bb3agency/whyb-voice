@@ -54,7 +54,7 @@ const RUNWAY = note({
   id: "0192f0aa-7777-7000-8000-000000000003",
   kind: "credit_runway",
   line: "Your credit may run out in 4 days.",
-  button: { kind: "open", label: "Add credit", screen: "Credits & billing", route: "/c/{slug}/billing", prompt: null },
+  button: { kind: "open", label: "Add credit", screen: "Billing", route: "/c/{slug}/billing", prompt: null },
   unread: false,
 });
 

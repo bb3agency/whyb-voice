@@ -3,15 +3,16 @@
 import { BuildStamp } from "@/components/UpdateWatcher";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Lock, Menu, ShieldCheck } from "lucide-react";
 
 import { adminAccess, useAdminMe } from "@/app/admin/access";
-import { ADMIN_NAV as NAV, type NavItem } from "@/app/admin/adminNav";
+import { adminPageHeading, adminPlace, currentItem, menuEntries, type MenuEntry } from "@/app/admin/adminNav";
 import { AdminCommandPalette } from "@/app/admin/AdminCommandPalette";
-import { AdminShellFallback } from "@/app/admin/AdminShellFallback";
-import { useNavFolds } from "@/app/admin/navFolds";
+import { AdminPlaceTabs } from "@/app/admin/AdminPlaceTabs";
+import { AdminShellFallback, MENU_PART } from "@/app/admin/AdminShellFallback";
+import { useMenuCounts } from "@/app/admin/menuCounts";
 import { Providers } from "@/app/providers";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ToastProvider } from "@/components/arc/toast";
@@ -20,15 +21,12 @@ import { AuthPageFrame } from "@/components/authPage";
 import { BrandIcon } from "@/components/brand";
 import { NavDrawer } from "@/components/navDrawer";
 import {
-  HELD_OPEN,
   SIDEBAR_FOOTER_CLASS,
   SIDEBAR_IDENTITY_ROW_CLASS,
   SIDEBAR_ROW_CLASS,
   HeaderBrand,
   SidebarBrand,
   SidebarCollapseRow,
-  SidebarGroupBody,
-  SidebarGroupHeading,
   SidebarLabel,
   sidebarFadeClass,
   sidebarNavClass,
@@ -40,7 +38,6 @@ import { InfoTip } from "@/components/console/infoTip";
 import { FrameGuard } from "@/components/frameGuard";
 import { PageTopFrame } from "@/components/console/pageTop";
 import { PlaceIcon } from "@/components/console/placeMark";
-import { placeOf } from "@/lib/places";
 import { LookMarker } from "@/components/lookMarker";
 import { AdminCopilotDock } from "@/components/admin/adminCopilotDock";
 import { OfflineBanner } from "@/components/offline";
@@ -67,7 +64,6 @@ import { NotificationCenter, type NotificationItem } from "@/components/arc/noti
 import { ApiProblem } from "@/lib/api/client";
 import { useLook } from "@/lib/look";
 import { useTabTitle } from "@/lib/tabTitle";
-import { currentNavItem } from "@/lib/nav";
 import { AdminIdleTimeoutModal } from "@/components/authn/adminIdleTimeoutModal";
 import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
@@ -97,7 +93,7 @@ import {
  * `globals.css` and `components/ui.tsx` and carries no session at all.
  *
  * It is built to feel like the client shell's SIBLING rather than its copy: the same
- * grouped sidebar, the same 72px sticky header, the same one-list-drives-the-title rule.
+ * short sidebar, the same 72px sticky header, the same one-list-drives-the-title rule.
  * Three things are deliberately different, and each is a safety property rather than a
  * decoration:
  *
@@ -115,28 +111,6 @@ import {
  * The `fixed inset-0` shell the client realm already uses is what makes the main panel
  * own its own scrolling, which is why the migration is a fix and not only a repaint.
  */
-
-/**
- * The nav entry this path belongs to — the ONE answer the header title and the sidebar
- * highlight both read.
- *
- * They used to be two rules four lines apart: the title by longest prefix and the
- * highlight (with it `aria-current="page"`) by exact match, so on `/admin/tenants/<id>`
- * and its seven children the header read "Clients" while the sidebar lit nothing. The
- * comment on `/admin/ops/dnc` above even relies on the longest-match rule in prose while
- * the highlight beside that title was computed by the other one.
- *
- * The rule itself is `lib/nav.currentNavItem`, not a local copy: Next's route-file typing
- * rejects any export from a `layout.tsx` that is not one of its own conventions
- * (`OmitWithTag` in `.next/types`), so a rule the client shell also needs cannot live
- * here. What stays here is only the fallback label, which is per-shell.
- */
-function currentItem(pathname: string): NavItem | undefined {
-  return currentNavItem(
-    NAV.flatMap((group) => group.items),
-    pathname,
-  );
-}
 
 /**
  * An entry this session cannot use is SHOWN AND DEAD, never hidden — and the choice is
@@ -159,43 +133,26 @@ function currentItem(pathname: string): NavItem | undefined {
  *    with their reason; a nav that hid instead would mean the console answered the same
  *    question two different ways depending on where you asked it.
  *
+ * An entry holds several screens, so it stands closed only when every one of them is refused, and its
+ * reason then names them (`menuEntries`). While one is open the entry leads to the first that is, and
+ * the refused ones are closed among its tabs (`AdminPlaceTabs`).
+ *
  * The one case that must not be treated as a refusal is not knowing: see `adminAccess`,
  * where navigation deliberately fails OPEN.
  *
- * ## THE ONE EXCEPTION, AND IT IS ONE ENTRY
+ * ## The exception
  *
- * `hideUnlessAllowed` makes an entry ABSENT rather than dead, and exactly one entry sets
- * it: Platform configuration. The founder asked for it in those terms when they drew the
- * tier boundary ("only super admin has access to ops config panel"), and the doctrine's
- * three reasons are weighed rather than waved past:
+ * `hideUnlessAllowed` makes a screen ABSENT rather than dead: Platform configuration ("only super
+ * admin has access to ops config panel", the founder) and Voice comparison. The first reason above
+ * does not hold for them: the tier boundary puts them with one account by product decision, so no
+ * operator will be told to open one and none of them has anybody to ask. Hiding still buys no
+ * security and is not claimed to: the API refuses every route on the screen.
  *
- * 1. **"A console whose shape depends on the viewer cannot be talked about"** is the
- *    strongest of the three and it is the one that does not apply here. It has force
- *    where the refused person might be ASKED to open the screen, or has an access request
- *    to make — which is true of Operations ("open Operations and halt outbound") and true
- *    of Admin accounts ("open Admin accounts and add her"). It is not true of this one:
- *    the tier boundary puts this surface with ONE account by product decision, not by a
- *    grant somebody might make tomorrow, so no operator will ever be told to open it and
- *    none of them has anybody to ask. A permanently dead entry with a sentence under it
- *    is not information, it is furniture.
- * 2. **"Hiding buys no security"** — still true, and nothing here is claimed to. The API
- *    refuses every route on the screen, and typing the URL gets a normal admin the screen
- *    with three withheld cards and no requests fired. This is not a control.
- * 3. **"It is one mechanism, not two"** — this is the cost, stated rather than hidden.
- *    The console now answers "may I?" two ways in one list, and the flag exists so the
- *    exception is a declared property of ONE entry that a reviewer can see in the data
- *    rather than a branch somebody has to find in the rendering.
- *
- * WHICH SIDE OF THE UNKNOWN IT FALLS ON IS THE OPPOSITE, AND HAS TO BE. Every other
- * entry stays a live link while the identity read is in flight or after it failed, so an
- * unreadable identity cannot lock an operator out of the console (BACKEND-PATTERNS §6).
- * A hidden entry cannot use that rule: `refused` is false in both of those states, so
- * `!refused` would show this entry to every normal admin for the whole in-flight window
- * and permanently after a failed read — the opposite of what it is for. It renders on
- * `allowed` instead: absent until the server has said yes. The cost is one appearance on
- * first load, and it is bounded to this entry; the incident surface it sits under is
- * still shown unconditionally, so nothing about this decision can keep somebody from the
- * big red switch while `/v1/admin/me` is unwell.
+ * WHICH SIDE OF THE UNKNOWN IT FALLS ON IS THE OPPOSITE, AND HAS TO BE. Everything else stays a live
+ * link while the identity read is in flight or after it failed, so an unreadable identity cannot lock
+ * an operator out of the console (BACKEND-PATTERNS §6). `refused` is false in both of those states, so
+ * a hidden screen keyed on `!refused` would show to every normal admin for the whole in-flight window
+ * and permanently after a failed read. It renders on `allowed`: absent until the server has said yes.
  */
 function Sidebar({
   isMobileOpen,
@@ -209,84 +166,88 @@ function Sidebar({
   // ONE identity read for the whole nav — `adminAccess` is a pure verdict on it, so the
   // number of entries can change without breaking the rules of hooks.
   const me = useAdminMe();
-  // The SAME entry the header names — see `currentItem`. Identity comparison rather than
-  // a second match: two computations cannot disagree if there is only one.
+  // The SAME screen the page's name comes from: two computations cannot disagree if there is only one.
   const current = currentItem(pathname);
-  const folds = useNavFolds();
+  const counts = useMenuCounts();
   const navId = useId();
   const navRef = useRef<HTMLElement>(null);
   useCurrentRowInView(navRef, current?.href);
 
-  const renderItem = (item: NavItem) => {
-    const active = item === current;
-    const access = adminAccess(me, item.permission, item.action);
-
-    // The hidden entry, decided BEFORE the refusal branch and on the other boolean —
-    // `allowed`, not `!refused`. See the doctrine above: an entry that must be absent for
-    // everyone but its holder cannot render on a verdict that is false while we are still
-    // asking.
-    if (item.hideUnlessAllowed && !access.allowed) return null;
-
+  const renderEntry = ({ group, heading, opens, refusal }: MenuEntry) => {
+    const { icon } = group;
+    const active = current !== undefined && group.items.includes(current);
+    // An entry is open on every one of its screens, and "this page" only on the one it leads to.
+    const here = opens === current ? "page" : active ? "true" : undefined;
     const row = active
       ? "bg-(--place-tint) font-semibold text-ink"
-      : access.refused
+      : refusal
         ? "text-ink-faint hover:bg-ink/[0.04]"
         : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink";
 
-    // `refused`, not `!allowed`: while the identity read is in flight, and if it FAILED,
-    // every entry stays a live link. Nothing appears or disappears under the pointer, and
-    // an unreadable identity cannot lock an operator out of a console whose ops surface is
-    // never load-shed for exactly that reason (BACKEND-PATTERNS §6).
-    if (access.refused) {
-      const reasonId = `${navId}-why-${item.href}`;
+    if (refusal) {
+      const reasonId = `${navId}-why-${opens.href}`;
       return (
-        // The sentence is not under every row: an admin has a dozen of these, and the menu became a
-        // wall of text. It comes on hover, focus and a tap, and describes the button to a screen
-        // reader whether or not it is on screen.
-        <Fragment key={item.href}>
-          <Tooltip
-            content={isCollapsed ? `${item.label}. ${access.reason ?? ""}` : access.reason}
-            side="right"
-            at="once"
-            opensOnPress
-          >
+        // The sentence is not under the row, where several would make the menu a wall of text. It
+        // comes on hover, focus and a tap, and describes the button to a screen reader whether or
+        // not it is on screen.
+        <>
+          <Tooltip content={isCollapsed ? `${heading}. ${refusal}` : refusal} side="right" at="once" opensOnPress>
             <button
               type="button"
               aria-disabled="true"
-              aria-current={active ? "page" : undefined}
+              aria-current={here}
               aria-describedby={reasonId}
-              data-place={placeOf(item.href)}
+              data-place={group.place}
               className={`${SIDEBAR_ROW_CLASS} w-full cursor-default ${row}`}
             >
-              <PlaceIcon icon={item.icon} active={active} quiet />
-              <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
-              {/* Pulled out on both sides, or "Planned maintenance" would be cut. */}
+              <PlaceIcon icon={icon} active={active} quiet />
+              <SidebarLabel isCollapsed={isCollapsed}>{heading}</SidebarLabel>
               <Lock aria-hidden className={`-mx-2 h-3.5 w-3.5 shrink-0 ${sidebarFadeClass(isCollapsed)}`} />
             </button>
           </Tooltip>
           <span hidden id={reasonId}>
-            {access.reason}
+            {refusal}
           </span>
-        </Fragment>
+        </>
       );
     }
 
+    const known = group.items.flatMap((item) => counts[item.href] ?? []);
+    const waiting = known.reduce((sum, each) => sum + each, 0);
     return (
-      <Tooltip key={item.href} content={item.label} side="right" at="once" off={!isCollapsed}>
+      <Tooltip content={heading} side="right" at="once" off={!isCollapsed}>
         <Link
-          href={item.href}
+          href={opens.href}
           onClick={onClose}
-          aria-current={active ? "page" : undefined}
-          data-place={placeOf(item.href)}
+          aria-current={here}
+          data-place={group.place}
           // Geometry (padding, the 44px finger target, the clip that keeps a collapsing row
           // from pushing its icon off centre) is `SIDEBAR_ROW_CLASS`, shared with the client
           // shell so the two consoles' rows cannot drift apart or animate differently.
           className={`${SIDEBAR_ROW_CLASS} transition-colors ${row}`}
         >
-          <PlaceIcon icon={item.icon} active={active} />
+          <span className="relative flex shrink-0">
+            <PlaceIcon icon={icon} active={active} />
+            {/* The closed rail fades the count out with the label, so the icon keeps a dot. */}
+            {waiting > 0 && (
+              <span
+                aria-hidden
+                className={`absolute -right-1 -top-1 size-2 rounded-full bg-danger ring-2 ring-surface ${isCollapsed ? "opacity-0 lg:opacity-100" : "opacity-0"}`}
+              />
+            )}
+          </span>
           {/* MOUNTED IN BOTH STATES, faded and clipped rather than removed — see
               `components/sidebarCollapse.tsx`. */}
-          <SidebarLabel isCollapsed={isCollapsed}>{item.label}</SidebarLabel>
+          <SidebarLabel isCollapsed={isCollapsed}>{heading}</SidebarLabel>
+          {/* No zero, and nothing while the lists are read: the menu does not claim that nobody waits. */}
+          {waiting > 0 && (
+            <span
+              aria-label={`${waiting} waiting`}
+              className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-danger-soft px-1.5 text-meta font-semibold text-danger ${sidebarFadeClass(isCollapsed)}`}
+            >
+              {waiting > 99 ? "99+" : waiting}
+            </span>
+          )}
         </Link>
       </Tooltip>
     );
@@ -304,52 +265,13 @@ function Sidebar({
     >
       <SidebarBrand onClose={onClose} title="WHYB Voice admin" subtitle="Operator console" />
 
-      <nav ref={navRef} aria-label="Main menu" className={`${sidebarNavClass} [--row-y:0.3125rem]`}>
+      <nav ref={navRef} aria-label="Main menu" className={sidebarNavClass}>
         <div>
-          {NAV.map((group, index) => {
-            const { heading } = group;
-            const holdsCurrent = current !== undefined && group.items.includes(current);
-            // The current page's group stays open, so its highlight is never folded away. The
-            // collapsed rail has no heading to press, so there every group's icons are shown.
-            // A group this account may use nothing in starts folded: its entries and their
-            // reasons are one press away rather than a column of refusals.
-            const allRefused = group.items.every(
-              (item) => adminAccess(me, item.permission, item.action).refused,
-            );
-            const open =
-              heading === null ||
-              holdsCurrent ||
-              isCollapsed ||
-              (folds.chosen(heading) ?? !(group.startsFolded || allRefused));
-            const bodyId = `${navId}-group-${index}`;
-            return (
-              <div
-                key={heading ?? "main"}
-                // Closed groups stand one under the other: with the space of an open one between them the
-                // last was cut in half at the foot of a 900px screen.
-                className={open ? "mb-3" : ""}
-                role={heading ? "group" : undefined}
-                aria-label={heading ?? undefined}
-              >
-                {heading && (
-                  <SidebarGroupHeading
-                    isCollapsed={isCollapsed}
-                    toggle={{
-                      open,
-                      onToggle: () => folds.set(heading, !open),
-                      controls: bodyId,
-                      held: holdsCurrent ? HELD_OPEN : undefined,
-                    }}
-                  >
-                    {heading}
-                  </SidebarGroupHeading>
-                )}
-                <SidebarGroupBody id={bodyId} open={open}>
-                  {group.items.map(renderItem)}
-                </SidebarGroupBody>
-              </div>
-            );
-          })}
+          {menuEntries((item) => adminAccess(me, item.permission, item.action)).map((entry) => (
+            <div key={entry.heading} className={entry.group.divider ? MENU_PART : undefined}>
+              {renderEntry(entry)}
+            </div>
+          ))}
         </div>
       </nav>
 
@@ -602,12 +524,24 @@ function AdminPageTop({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const oneClient = tenantIdOf(pathname) !== null;
   const on = useLook() !== undefined && !oneClient;
-  const item = currentItem(pathname);
-  const title = item?.label ?? "Clients";
+  const place = adminPlace(pathname);
   // `TenantShell` names the tab too, by the client.
-  useTabTitle(oneClient ? null : title);
+  useTabTitle(oneClient ? null : (place?.item.label ?? "Clients"));
+  const home = place?.group.items[0];
   return (
-    <PageTopFrame on={on} title={title} badge={item && { place: placeOf(item.href), icon: item.icon }}>
+    <PageTopFrame
+      on={on}
+      title={adminPageHeading(place)}
+      badge={place ? { place: place.group.place, icon: place.item.icon ?? place.group.icon } : undefined}
+      back={place?.item.byButton && home && place.group.heading ? { href: home.href, label: place.group.heading } : undefined}
+      tabs={
+        place?.tabs ? (
+          <FrameGuard part="tabs">
+            <AdminPlaceTabs place={place} />
+          </FrameGuard>
+        ) : null
+      }
+    >
       {children}
     </PageTopFrame>
   );
@@ -654,7 +588,7 @@ function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
               // header cut "Platform configuration" to "Platform configur…"; at 320px one word of it
               // is wider than the title gets at the title size, hence the smaller size there.
               <h1 className="line-clamp-2 min-w-0 text-heading leading-tight text-ink sm:text-title">
-                {currentItem(pathname)?.label ?? "Clients"}
+                {adminPageHeading(adminPlace(pathname))}
               </h1>
             )}
           </div>

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useRef, type ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -108,6 +108,10 @@ function stubDesktopViewport(): void {
         return noopList(query, false);
       // A phone on its side, where the strips over the bar scroll away with the page.
       if (query === "(max-height: 500px)") return noopList(query, false);
+      // The client's top bar: a phone's own view of a page is offered on a computer, and a phone's menu
+      // also holds Help.
+      if (query === "(min-width: 64rem)") return noopList(query, true);
+      if (query === "(max-width: 39.99rem)") return noopList(query, false);
       if (query !== "(max-width: 1023.98px)") {
         throw new Error(`unexpected media query in the shell: ${query}`);
       }
@@ -154,8 +158,8 @@ async function renderClientShell(): Promise<HTMLElement> {
     );
     container = render(ui).container;
   });
-  // The account link says who is signed in once that is read; a name taken before then changes by itself.
-  await waitFor(() => expect(sidebarLinkNames(container).some((name) => name.includes("Owner"))).toBe(true));
+  // The menu is settled once the account is read; a name taken before then may change by itself.
+  await waitFor(() => expect(container.querySelector('header button[aria-label="Your account: Acme"]')).toBeTruthy());
   return container;
 }
 
@@ -202,8 +206,11 @@ describe.each([
     await renderShell();
     collapse();
     // `getByLabelText` resolves an accessible name, so this fails if the label is deleted
-    // rather than faded — the one control a person must always be able to find.
-    expect(screen.getByLabelText("Sign out")).toBeTruthy();
+    // rather than faded — the one control a person must always be able to find. A client's is in the
+    // account menu in the top bar, which the panel's width never touches.
+    const account = screen.queryByRole("button", { name: "Your account: Acme" });
+    if (account) await act(async () => fireEvent.click(account));
+    expect(account ? await screen.findByRole("menuitem", { name: "Sign out" }) : screen.getByLabelText("Sign out")).toBeTruthy();
   });
 
   it("offers one toggle whose state and name follow the panel", async () => {

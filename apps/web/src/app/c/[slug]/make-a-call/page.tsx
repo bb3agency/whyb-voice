@@ -25,7 +25,7 @@ export default function MakeCallPage() {
       <Panel className="space-y-3">
         <RestrictionNote reason="Only an account owner can place calls. Ask them to make this call." />
         <Link href={href(`/c/${session.orgSlug}/calls`)} className={SECONDARY_BUTTON}>
-          Back to Call logs
+          Back to Calls
         </Link>
       </Panel>
     );

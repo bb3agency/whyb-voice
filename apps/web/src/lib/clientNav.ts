@@ -14,8 +14,7 @@
  * depends on, both cheap to keep:
  *
  *  - one entry per line, in the form `{ href: `/c/${slug}/x`, label: "Y", icon: Z },`
- *  - one `heading:` per group, `null` for a group with no heading (the primary one and the
- *    footer).
+ *  - one `heading:` per group, `null` for a group whose screens are sidebar entries themselves.
  *
  * A screen added, renamed or removed here and not in `screens.py` turns that test red —
  * which is the whole point: the defect that produced it was an assistant telling a client,
@@ -47,6 +46,7 @@ import {
   PhoneOutgoing,
   PhoneOff,
   ScrollText,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -62,7 +62,6 @@ import {
 
 import { PipIcon } from "@/components/illustration/pip";
 import type { LeadNouns } from "@/lib/businessCapabilities";
-import { lookup } from "@/lib/lookup";
 
 export interface NavItem {
   href: string;
@@ -89,22 +88,22 @@ export interface NavItem {
 }
 
 export interface NavGroup {
-  /** Null for a group that carries no heading: the primary one, and the footer. */
+  /** The sidebar entry the group's screens sit under. Null for screens that are entries themselves. */
   heading: string | null;
-  /**
-   * Drawn at the foot of the list under a hairline rather than in reading order. Pip is the
-   * one entry there: it answers questions about every screen above it, so it belongs to
-   * none of their groups.
-   */
+  /** The menu draws a line over the group. */
+  divider?: boolean;
+  /** Not in the full menu: Pip, who answers questions about every screen and opens from the bar. */
   footer?: boolean;
   items: NavItem[];
 }
 
 /**
- * The groups follow what an owner is doing when they open the sidebar: setting agents to
- * work (Calling), reading what came of it (Results), teaching them (Knowledge), the legal
- * duties (Rules & records) and the account itself (Account). About seven entries a group,
- * so each reads at a glance (docs/design/redesign-2026-11-28/PLAN.md §4).
+ * THE CONSOLE'S SCREENS, BY THE MENU ENTRY THEY SIT UNDER (founder, 26 Dec 2026: the 34 entries were
+ * "too much for an average user"). A group with a `heading` is ONE entry of the sidebar: it opens the
+ * group's first screen, and the others are tabs beside it (`lib/placeTabs.ts`), rows on the Settings
+ * page, or a button on it (Make a call). A screen in a group without one is an entry of its own.
+ *
+ * Every screen keeps its own address, so a link in an email, a bookmark and Pip still land on it.
  */
 export function clientNavigation(slug: string): NavGroup[] {
   return [
@@ -115,109 +114,149 @@ export function clientNavigation(slug: string): NavGroup[] {
         // Directly under Dashboard because it is the daily triage queue, the one list with a
         // time cost attached to ignoring it; the header bell promotes the same queue.
         { href: `/c/${slug}/attention`, label: "Needs attention", icon: Target },
-        // D-1044: beside Needs attention, its other half: that queue is what is broken or
-        // blocked; this is what would make results better, across the account.
-        { href: `/c/${slug}/improve`, label: "Improve", icon: TrendingUp },
       ],
     },
     {
-      heading: "Calling",
+      heading: null,
+      divider: true,
       items: [
         { href: `/c/${slug}/agents`, label: "Agents", icon: Bot },
-        { href: `/c/${slug}/campaigns`, label: "Campaigns", icon: Megaphone },
-        // D-997: what each of the business's numbers says when called, in one agent's voice.
-        // "Inbound" stays the word (founder, 16 Nov and 28 Nov 2026).
-        { href: `/c/${slug}/inbound`, label: "Inbound", icon: PhoneIncoming },
-        // One person, one call, now or at a time (founder, 5 Nov 2026): the one-person
-        // counterpart of Campaigns. "Make a call" over "Dialer", a campaign word in this trade.
-        { href: `/c/${slug}/make-a-call`, label: "Make a call", icon: PhoneOutgoing },
-        // WHYB Voice's numbers and the client's existing one forwarded to them, as two
-        // sections of one screen. The path keeps its old segment so existing links land.
-        { href: `/c/${slug}/phone-number`, label: "Phone numbers", icon: Hash },
-      ],
-    },
-    {
-      heading: "Results",
-      items: [
-        { href: `/c/${slug}/calls`, label: "Call logs", icon: Logs },
-        { href: `/c/${slug}/leads`, label: "Leads", icon: Users },
-        // D-940: the steps each lead goes through after it arrives or after a call.
-        { href: `/c/${slug}/follow-ups`, label: "Follow-ups", icon: Workflow },
-        // A promised call-back is work waiting to happen, checked daily by whoever watches
-        // the leads, so it sits with them rather than with the records below.
-        { href: `/c/${slug}/callbacks`, label: "Call-backs", icon: CalendarClock },
-        { href: `/c/${slug}/performance`, label: "Performance", icon: BarChart3 },
-        { href: `/c/${slug}/quality`, label: "Quality", icon: ShieldCheck },
       ],
     },
     {
       heading: "Knowledge",
       items: [
-        // D-874: named for what an owner asks ("what do my agents know?"), not for the
-        // machinery. The path keeps its old segment so existing links still land.
-        { href: `/c/${slug}/knowledge`, label: "What your agents know", icon: BookOpen },
+        { href: `/c/${slug}/knowledge`, label: "Knowledge", icon: BookOpen },
+        // The business's own facts, which every agent answers with (D-695). What the agents know
+        // starts from them, and Settings has a row for them too.
+        { href: `/c/${slug}/settings/business`, label: "Business details", icon: Store },
       ],
     },
     {
-      heading: "Rules & records",
+      heading: null,
       items: [
-        // FIRST IN THIS GROUP because it gates the rest of it: until the owner has accepted,
-        // `agreements_blocker` refuses every dial and every publish, so a client working down
-        // this list meets the door at the top rather than the refusal at the bottom.
-        { href: `/c/${slug}/agreements`, label: "Agreements", icon: FileSignature },
-        // The other door: the identity check that legally gates outbound dialling (D-692)
-        // and (D-875) what we hold; `/verification` redirects here.
-        { href: `/c/${slug}/verify-business`, label: "Verify your business", icon: BadgeCheck },
-        { href: `/c/${slug}/do-not-call`, label: "Do not call", icon: PhoneOff },
-        { href: `/c/${slug}/messaging-consent`, label: "Messaging consent", icon: MessageSquare },
+        { href: `/c/${slug}/campaigns`, label: "Campaigns", icon: Megaphone },
+      ],
+    },
+    {
+      // "Inbound" stays the word (founder, 16 Nov and 28 Nov 2026).
+      heading: "Inbound",
+      items: [
+        // D-997: what each of the business's numbers says when called, in one agent's voice.
+        { href: `/c/${slug}/inbound`, label: "Inbound", icon: PhoneIncoming },
+        // WHYB Voice's numbers and the client's existing one forwarded to them, as two
+        // sections of one screen. The path keeps its old segment so existing links land.
+        { href: `/c/${slug}/phone-number`, label: "Phone numbers", icon: Hash },
+        // What happens to callers if an agent cannot take calls (D-701).
+        { href: `/c/${slug}/settings/line-protection`, label: "If a line fails", icon: LifeBuoy },
+      ],
+    },
+    {
+      heading: "Calls",
+      divider: true,
+      items: [
+        { href: `/c/${slug}/calls`, label: "Calls", icon: Logs },
+        { href: `/c/${slug}/callbacks`, label: "Call-backs", icon: CalendarClock },
+        // One person, one call, now or at a time (founder, 5 Nov 2026): the one-person
+        // counterpart of Campaigns. "Make a call" over "Dialer", a campaign word in this trade.
+        { href: `/c/${slug}/make-a-call`, label: "Make a call", icon: PhoneOutgoing },
+      ],
+    },
+    {
+      heading: "Leads",
+      items: [
+        { href: `/c/${slug}/leads`, label: "Leads", icon: Users },
+        // D-940: the steps each lead goes through after it arrives or after a call.
+        { href: `/c/${slug}/follow-ups`, label: "Follow-ups", icon: Workflow },
         // One screen per client (D-716): how new leads are called, the after-hours queue
         // and the sources they come from.
-        { href: `/c/${slug}/lead-sources`, label: "Lead sources & hours", icon: GitMerge },
-        { href: `/c/${slug}/data-rights`, label: "Data rights", icon: ScrollText },
-        { href: `/c/${slug}/caller-notice`, label: "Your privacy notice", icon: BookLock },
-        // D-943: what to do, in order, if customers' data leaks.
-        { href: `/c/${slug}/breach-playbook`, label: "If data leaks", icon: ShieldAlert },
+        { href: `/c/${slug}/lead-sources`, label: "Sources and hours", icon: GitMerge },
+        // What every call writes down for a lead (founder decision 15).
+        { href: `/c/${slug}/settings/lead-details`, label: "What is noted", icon: ClipboardList },
       ],
     },
     {
-      heading: "Account",
+      heading: "Performance",
       items: [
-        // The business's own facts, which every agent answers with (D-695): first because an
-        // agent cannot take calls without them.
-        { href: `/c/${slug}/settings/business`, label: "Business profile", icon: Store },
-        // What every call writes down for a lead (founder decision 15): beside the profile
-        // because a custom business's own details are drafted from it.
-        { href: `/c/${slug}/settings/lead-details`, label: "Lead details", icon: ClipboardList },
+        { href: `/c/${slug}/performance`, label: "Performance", icon: BarChart3 },
+        // D-1044: what would make results better, across the account.
+        { href: `/c/${slug}/improve`, label: "Improve", icon: TrendingUp },
+        { href: `/c/${slug}/quality`, label: "Practice calls", icon: ShieldCheck },
+      ],
+    },
+    {
+      heading: null,
+      divider: true,
+      items: [
+        { href: `/c/${slug}/integrations`, label: "Integrations", icon: Blocks },
+      ],
+    },
+    {
+      heading: "Billing",
+      items: [
+        // ONE hub (D-525); the four old routes redirect into the tab that answers them. It reads
+        // on `wallet:read`, which staff hold, so a staff member still sees why dialling stopped;
+        // the owner's figures are refused per tab inside the screen.
+        { href: `/c/${slug}/billing`, label: "Billing", icon: Wallet },
+        // What WHYB Voice absorbs until a ceiling, as against what the client is billed for.
+        { href: `/c/${slug}/ai-assist`, label: "AI usage", icon: Sparkles },
+      ],
+    },
+    {
+      // Set once, or a duty to look up: a row each on the Settings page, in this order.
+      heading: "Settings",
+      items: [
+        { href: `/c/${slug}/settings`, label: "Settings", icon: Settings },
         { href: `/c/${slug}/settings/team`, label: "Team", icon: UserCog },
-        // What we send the OWNER, which is why it is here and not under Rules & records:
-        // that group is about the client's obligations to their customers.
+        // What we send the OWNER.
         { href: `/c/${slug}/settings/alerts`, label: "Alerts", icon: BellRing },
-        // What happens to callers if an agent cannot take calls (D-701). Beside Alerts: both
-        // are about what we do for the owner when something needs them.
-        { href: `/c/${slug}/settings/line-protection`, label: "Line protection", icon: LifeBuoy },
         // The AI and recording notices every call opens with, one switch each for the whole
         // account (D-1021).
         { href: `/c/${slug}/settings/call-notices`, label: "Call notices", icon: Speech },
         // An ACCOUNT-wide default that happens to be about agents; one agent can still be put
         // on its own model, and that control is on the agent.
         { href: `/c/${slug}/settings/models`, label: "AI model", icon: BrainCircuit },
-        { href: `/c/${slug}/integrations`, label: "Integrations", icon: Blocks },
-        // ONE hub, four tabs (D-525); the four old routes redirect into the tab that answers
-        // them. It reads on `wallet:read`, which staff hold, so a staff member still sees why
-        // dialling stopped; the owner's figures are refused per tab inside the screen.
-        { href: `/c/${slug}/billing`, label: "Credits & billing", icon: Wallet },
-        // What WHYB Voice absorbs until a ceiling, as against what the client is billed for.
-        { href: `/c/${slug}/ai-assist`, label: "AI usage", icon: Sparkles },
+        { href: `/c/${slug}/do-not-call`, label: "Do not call", icon: PhoneOff },
+        { href: `/c/${slug}/messaging-consent`, label: "Messaging consent", icon: MessageSquare },
+        // Until the owner has accepted, `agreements_blocker` refuses every dial and every publish,
+        // so the menu's Settings entry carries their count.
+        { href: `/c/${slug}/agreements`, label: "Agreements", icon: FileSignature },
+        // The other door: the identity check that legally gates outbound dialling (D-692)
+        // and (D-875) what we hold; `/verification` redirects here.
+        { href: `/c/${slug}/verify-business`, label: "Verify your business", icon: BadgeCheck },
+        { href: `/c/${slug}/data-rights`, label: "Data requests", icon: ScrollText },
+        { href: `/c/${slug}/caller-notice`, label: "Privacy notice", icon: BookLock },
+        // D-943: what to do, in order, if customers' data leaks.
+        { href: `/c/${slug}/breach-playbook`, label: "If data leaks", icon: ShieldAlert },
       ],
     },
     {
       heading: null,
       footer: true,
       items: [
+        // Opened from Ask Pip in the bar over every screen, and an entry only in the trial's short menu.
         { href: `/c/${slug}/assistant`, label: "Pip", icon: PipIcon },
       ],
     },
   ];
+}
+
+/** One entry of the sidebar: where it opens, and every address it is the menu's word for. */
+export interface NavEntry extends NavItem {
+  /** Begins a part of the menu, with a line over it. */
+  divider: boolean;
+  screens: NavItem[];
+}
+
+/** The sidebar's entries, top to bottom. Pip is not one: Ask Pip is in the bar over every screen. */
+export function sidebarEntries(groups: NavGroup[]): NavEntry[] {
+  return groups.flatMap((group): NavEntry[] => {
+    if (group.footer) return [];
+    const [first] = group.items;
+    if (group.heading !== null && first)
+      return [{ ...first, label: group.heading, divider: group.divider === true, screens: group.items }];
+    return group.items.map((item, at) => ({ ...item, divider: group.divider === true && at === 0, screens: [item] }));
+  });
 }
 
 /**
@@ -255,24 +294,16 @@ export function showsTrialNav(trial: { on_trial: boolean; minutes_used: number }
   return trial !== undefined && trial.on_trial && trial.minutes_used === 0;
 }
 
-/** Labels an account whose agents all help customers reads (`useLeadNouns`), by path. */
-const NAV_LABEL_FOR_CALLERS: Readonly<Record<string, keyof LeadNouns>> = {
-  leads: "Leads",
-  "settings/lead-details": "LeadDetails",
-};
-
 /**
- * The navigation in this account's words: the leads entries renamed with `nouns`, paths kept.
- * Applied by the readers that render a label (`ClientSidebar`, `clientPageTitle`), so the list
+ * The navigation in this account's words: the leads entry and its screen renamed with `nouns`, paths
+ * kept. Applied by the readers that render a label (`ClientSidebar`, `clientPageTitle`), so the list
  * above stays the one literal `screens_test.py` parses.
  */
 export function inAccountWords(groups: NavGroup[], slug: string, nouns: LeadNouns): NavGroup[] {
-  const prefix = `/c/${slug}/`;
-  return groups.map((group) => ({
-    ...group,
-    items: group.items.map((item) => {
-      const key = item.href.startsWith(prefix) ? lookup(NAV_LABEL_FOR_CALLERS, item.href.slice(prefix.length)) : undefined;
-      return key ? { ...item, label: nouns[key] } : item;
-    }),
-  }));
+  const leads = `/c/${slug}/leads`;
+  return groups.map((group) =>
+    group.items[0]?.href === leads
+      ? { ...group, heading: nouns.Leads, items: group.items.map((item) => (item.href === leads ? { ...item, label: nouns.Leads } : item)) }
+      : group,
+  );
 }

@@ -17,6 +17,9 @@ import {
   WHATSAPP_READY,
 } from "./fixtures/whatsapp";
 import { problem, renderAdminPage, renderClientPage, type Routes } from "./harness";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 // Meta's window runs on facebook.com; here it answers as if the owner finished it.
 vi.mock("@/lib/facebookSignup", async (original) => ({
@@ -106,7 +109,7 @@ describe("a template's name and preview", () => {
 describe("Integrations > WhatsApp", () => {
   it("is the place a Connect WhatsApp link elsewhere lands on", async () => {
     await renderClientPage(<IntegrationsPage />, routes());
-    const section = await screen.findByRole("heading", { name: "WhatsApp from your own number" });
+    const section = await screen.findByRole("heading", { name: "WhatsApp number" });
     expect(section.closest(`#${WHATSAPP_ANCHOR}`)).not.toBeNull();
     expect(whatsappConnectPath("acme")).toBe(`/c/acme/integrations#${WHATSAPP_ANCHOR}`);
   });

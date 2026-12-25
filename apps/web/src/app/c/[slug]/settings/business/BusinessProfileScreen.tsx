@@ -3,15 +3,27 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  Building2,
+  Clock,
+  Info,
+  Languages,
+  ListChecks,
+  MapPin,
+  MessageCircleQuestion,
+  PhoneForwarded,
+  Tag,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
 import { SectionEditor, stepProblem } from "@/components/businessProfile/SectionEditor";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
+import { OPEN_ROW_QUIET } from "@/components/console/openRowQuiet";
+import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl, type SegmentedOption } from "@/components/interior/segmented-control";
-import { Disclosure, ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, Skeleton, formatCountOf } from "@/components/ui";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
 import {
   FACTS_SECTION,
@@ -32,11 +44,12 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { UnsavedRegistry, type UnsavedRegistryValue } from "@/lib/useUnsavedGuard";
 
+import { EVEN_ROWS, RowValue } from "@/components/console/rowValue";
+import { FoldGroup, FoldSection, type FoldTone } from "../../campaigns/FoldSection";
 import { SetupChecklist } from "../../SetupChecklist";
 import { BusinessCopySection } from "./BusinessCopySection";
-import { ProfileSection } from "./ProfileSection";
+import { ProfileSection, type AnswerSays } from "./ProfileSection";
 import { SetupWizard } from "./SetupWizard";
-import { StepList } from "./StepList";
 
 const MODES: SegmentedOption[] = [
   { value: "all", label: "All answers" },
@@ -44,7 +57,7 @@ const MODES: SegmentedOption[] = [
 ];
 
 /**
- * Business profile: the business's facts, which every agent of the account answers with
+ * Business details: the business's facts, which every agent of the account answers with
  * (D-695). Two ways through the same facts, saved by the same call: every topic on one
  * page, or one question at a time (`?mode=steps`, where a new client starts and where the
  * dashboard's next steps resume). One screen rather than two sidebar entries, so a client
@@ -77,8 +90,9 @@ export function BusinessProfileScreen() {
   return (
     <PageStack>
       <PageTop
+        // Over all the answers the same is said on the line above them.
         summary={
-          answers ? (
+          steps && answers ? (
             <>
               <b>
                 {answers.filter((step) => step.state === "done").length} of {answers.length} answers given.
@@ -87,7 +101,7 @@ export function BusinessProfileScreen() {
             </>
           ) : undefined
         }
-        summaryPending={read.isPending && "8 of 8 answers given. Your agents answer with these."}
+        summaryPending={steps && read.isPending && "8 of 8 answers given. Your agents answer with these."}
         actions={
           <SegmentedControl
             label="How to answer"
@@ -140,7 +154,7 @@ function AllAnswers() {
 
   useCopilotSurface({
     route: "/c/{slug}/settings/business",
-    title: "Business profile",
+    title: "Business details",
     realm: "client",
     fields: [],
     facts: [
@@ -199,7 +213,7 @@ function Profile({
   href: (path: string) => string;
   canWrite: boolean;
   reason: string | null;
-  /** Under the topics, which "Your examples" points back up to. */
+  /** The last row, under the topics it points back up to. */
   children: ReactNode;
 }) {
   // Each section saves its own topic, and this draft keeps whatever is being typed in the
@@ -213,111 +227,143 @@ function Profile({
   const blocking = new Set<SectionId>(reason === null ? profile.blockers.map((blocker) => blocker.step) : []);
   const sections = [...stepsFor(profile.wording), FACTS_SECTION];
 
-  const jumps = (
-    <StepList
-      items={sections.map((step) => ({
-        id: step.id,
-        label: step.short,
-        state: states[step.id],
-        needed: blocking.has(step.id),
-      }))}
-      onPick={(id) => document.getElementById(`answers-${id}`)?.scrollIntoView({ block: "start" })}
-    />
-  );
+  const answers = profile.setup.steps;
 
   return (
     <>
       {reason && <RestrictionNote reason={reason} />}
-      <PageColumns
-        mixed
-        stickySide
-        side={
-          <InOrder place={2}>
-            <div className="flex flex-col gap-(--panel-gap)">
-              <Section panel title="Your business">
-                <dl className="space-y-3">
-                  <div>
-                    <dt className="text-meta text-ink-muted">Business name</dt>
-                    <dd className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{profile.business_name}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-meta text-ink-muted">Legal name</dt>
-                    <dd className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
-                      {profile.legal_name ?? (
-                        <Link
-                          href={href("/verify-business")}
-                          className="font-emphasis text-brand-strong hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
-                        >
-                          Verify your business
-                        </Link>
-                      )}
-                    </dd>
-                    <dd className="text-meta text-ink-muted">
-                      {profile.legal_name ? "From your verification." : "We take it from your papers."}
-                    </dd>
-                  </div>
-                </dl>
-              </Section>
-              {/* Only where it stands beside the answers: in one column it would be one more
-                  screenful before the first of them. */}
-              <nav aria-label="Jump to an answer" className="hidden @4xl:block">
-                <Section panel title="On this page">
-                  {jumps}
-                </Section>
-              </nav>
-            </div>
-          </InOrder>
-        }
-      >
-        {profile.setup.complete && profile.blockers.length === 0 ? null : (
-          <InOrder place={1}>
-            <Panel>
-              <SetupChecklist />
-            </Panel>
-          </InOrder>
-        )}
-        <InOrder place={3}>
-          <div className="flex flex-col gap-(--panel-gap)">
-            {/* In one column the page is several screens long: the same jumps, folded away. */}
-            <nav aria-label="On this page" className="@4xl:hidden">
-              <Disclosure title="On this page">{jumps}</Disclosure>
-            </nav>
-            {sections.map((step) => (
-              <div key={step.id} id={`answers-${step.id}`} className="scroll-mt-5">
-                <ProfileSection
-                  step={step}
-                  edit={edit}
-                  canWrite={canWrite}
-                  problem={stepProblem(draft, step.id)}
-                  mark={
-                    <AnswerMark
-                      state={states[step.id]}
-                      needed={blocking.has(step.id)}
-                      open={step.id === "hours" ? daysNotSet(saved) : 0}
-                      empty={states[step.id] === "done" && isEmpty(saved, step.id)}
-                    />
-                  }
-                  render={(errorAt) => (
-                    <SectionEditor
-                      step={step.id}
-                      draft={draft}
-                      onChange={setDraft}
-                      disabled={!canWrite}
-                      readOnly={reason !== null}
-                      errorAt={errorAt}
-                      wording={profile.wording}
-                      languages={languages}
-                    />
-                  )}
-                />
+      {profile.setup.complete && profile.blockers.length === 0 ? null : (
+        <Panel>
+          <SetupChecklist />
+        </Panel>
+      )}
+      <div>
+        {/* The line Open all stands on. */}
+        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center">
+          {answers.filter((step) => step.state === "done").length} of {answers.length} answers given
+        </p>
+        <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
+          <FoldSection
+            id="answers-name"
+            title="Business name"
+            tone="settings"
+            icon={Building2}
+            value={
+              <RowValue chip={profile.legal_name ? null : "No legal name yet"} tone="neutral">
+                {profile.business_name}
+              </RowValue>
+            }
+          >
+            <dl className="space-y-3">
+              <div>
+                <dt className="text-meta text-ink-muted">Business name</dt>
+                <dd className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{profile.business_name}</dd>
               </div>
-            ))}
-            {children}
-          </div>
-        </InOrder>
-      </PageColumns>
+              <div>
+                <dt className="text-meta text-ink-muted">Legal name</dt>
+                <dd className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
+                  {profile.legal_name ?? (
+                    <Link
+                      href={href("/verify-business")}
+                      className="font-emphasis text-brand-strong hover:underline touch:inline-flex touch:min-h-11 touch:items-center"
+                    >
+                      Verify your business
+                    </Link>
+                  )}
+                </dd>
+                <dd className="text-meta text-ink-muted">
+                  {profile.legal_name ? "From your verification." : "We take it from your papers."}
+                </dd>
+              </div>
+            </dl>
+          </FoldSection>
+          {sections.map((step) => (
+            <ProfileSection
+              key={step.id}
+              step={step}
+              look={LOOKS[step.id]}
+              edit={edit}
+              canWrite={canWrite}
+              problem={stepProblem(draft, step.id)}
+              says={answerSays(saved, step.id, states[step.id], blocking.has(step.id), languages)}
+              render={(errorAt) => (
+                <SectionEditor
+                  step={step.id}
+                  draft={draft}
+                  onChange={setDraft}
+                  disabled={!canWrite}
+                  readOnly={reason !== null}
+                  errorAt={errorAt}
+                  wording={profile.wording}
+                  languages={languages}
+                />
+              )}
+            />
+          ))}
+          {children}
+        </FoldGroup>
+      </div>
     </>
   );
+}
+
+const LOOKS: Record<SectionId, { tone: FoldTone; icon: LucideIcon }> = {
+  hours: { tone: "task", icon: Clock },
+  branches: { tone: "materials", icon: MapPin },
+  services: { tone: "compliance", icon: Tag },
+  faqs: { tone: "script", icon: MessageCircleQuestion },
+  staff: { tone: "agent", icon: Users },
+  booking: { tone: "test", icon: ListChecks },
+  contacts: { tone: "people", icon: PhoneForwarded },
+  languages: { tone: "settings", icon: Languages },
+  facts: { tone: "details", icon: Info },
+};
+
+/** What is stored for one topic, for its folded row, and what is still to be done about it. */
+function answerSays(
+  saved: ProfileDraft,
+  section: SectionId,
+  state: "done" | "skipped" | "todo" | undefined,
+  needed: boolean,
+  languages: ReturnType<typeof useAgentLanguageChoices>,
+): AnswerSays {
+  const open = section === "hours" ? daysNotSet(saved) : 0;
+  const empty = isEmpty(saved, section) || (section === "hours" && open === 7);
+  return {
+    value: (empty ? "" : answerWords(saved, section, languages)) || "None yet",
+    chip: needed ? { tone: "warn", words: "Needed" } : state === "skipped" ? { tone: "neutral", words: "Skipped" } : null,
+    // The server counts the week as answered from its first day, and a topic gone through with nothing
+    // in it as done: neither gets a tick here.
+    done: state === "done" && !empty && open === 0,
+  };
+}
+
+function answerWords(saved: ProfileDraft, section: SectionId, languages: ReturnType<typeof useAgentLanguageChoices>): string {
+  const named = (words: (string | null | undefined)[]) => words.map((word) => word?.trim()).filter(Boolean).join(", ");
+  switch (section) {
+    case "hours": {
+      const open = daysNotSet(saved);
+      return open === 0 ? "Every day set" : `${formatCountOf(open, "day")} not set`;
+    }
+    case "branches":
+      return named(saved.branches.map((branch) => branch.label || branch.address)) || formatCountOf(saved.branches.length, "branch", "branches");
+    case "services":
+      return named(saved.services.map((service) => service.name));
+    case "faqs":
+      return formatCountOf(saved.faqs.length, "question");
+    case "staff":
+      return named(saved.staff.map((person) => person.name));
+    case "booking":
+      return saved.booking_rules.trim();
+    case "contacts":
+      return named(saved.escalation_contacts.map((contact) => contact.name));
+    case "languages":
+      return named(saved.languages.map((tag) => languages.find((choice) => choice.value === tag)?.label ?? tag));
+    case "facts": {
+      const given = saved.facts.filter((fact) => fact.value.trim() !== "").length;
+      return given > 0 ? formatCountOf(given, "fact") : "";
+    }
+  }
 }
 
 /** A topic the owner went through and left with nothing in it. */
@@ -340,26 +386,4 @@ function isEmpty(profile: ProfileDraft, section: SectionId): boolean {
 /** Days with no answer: neither closed nor given its times. */
 function daysNotSet(profile: ProfileDraft): number {
   return profile.business_hours.filter((row) => !row.closed && (row.opens === "" || row.closes === "")).length;
-}
-
-function AnswerMark({
-  state,
-  needed,
-  open,
-  empty,
-}: {
-  state?: "done" | "skipped" | "todo";
-  needed: boolean;
-  open: number;
-  /** Gone through, with nothing in it: "Done" would stand over an empty list. */
-  empty: boolean;
-}) {
-  if (needed) return <StatusPill tone="warn">Needed</StatusPill>;
-  // The server counts the week as answered from its first day; the days it still lacks are said.
-  if (state === "done" && open > 0)
-    return <span className="text-meta text-ink-muted">{open === 1 ? "1 day not set" : `${open} days not set`}</span>;
-  if (empty) return <span className="text-meta text-ink-muted">None yet</span>;
-  if (state === "done") return <StatusPill tone="ok">Done</StatusPill>;
-  if (state === "skipped") return <StatusPill>Skipped</StatusPill>;
-  return null;
 }

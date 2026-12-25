@@ -1,4 +1,4 @@
-"""Suggested changes to what one campaign or inbound line notes, as the Lead details screen and
+"""Suggested changes to what one campaign or inbound line notes, as the What is noted screen and
 the job's own What it notes read and answer them (D-889; per job since D-1029).
 
     GET  /v1/campaigns/{campaign_id}/lead-suggestions                        the suggestions

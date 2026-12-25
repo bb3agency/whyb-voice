@@ -4,7 +4,7 @@
  * PRACTICE TESTS — the agent callers hear now is asked the questions real callers asked, the
  * owner's saved tests and the four rules every agent keeps, each test tried several times
  * (D-724, rebuilt by D-823 and D-828, redesigned by D-844). It sits behind the "Practice
- * callers" disclosure at the foot of the Training tab and declares its copilot surface only
+ * callers" disclosure at the foot of What it knows and declares its copilot surface only
  * while open (`declare`).
  *
  * The screen's job: show the owner what is wrong and the one thing to do about it, in as few
@@ -35,7 +35,6 @@ import {
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { PRICES_QUESTION, knowledgeQuestionsHref } from "@/lib/api/teachQuestions";
 import { openAssistant } from "@/lib/copilot/launcher";
-import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { ImprovementReview, holderName } from "../script/ImprovementReview";
@@ -45,6 +44,7 @@ import { AgentLanguagesContext } from "./TestConversation";
 import { Results } from "./TestResults";
 import { FirstRun, Running, Stopped, Verdict } from "./TestSummary";
 import { NOTHING_CHANGED_CODE, SETTING_LINK, countsOf, isFixable, oursNote } from "./testCopy";
+import { useRowSurface } from "../../rowSurface";
 
 /** What Pip is asked for the fixes, in the words the owner sees in its ask box (D-820). */
 export const FIX_ALL_REQUEST = "Suggest fixes for the tests this agent failed.";
@@ -97,7 +97,7 @@ export function TestSection({
   // A refused "Test again" with nothing changed is not a failure of the button.
   const runStatus: FeedbackStatus = refusal ? "idle" : runFeedback.status;
 
-  useCopilotSurface(
+  useRowSurface(
     declare
       ? {
           route: "/c/{slug}/agents/{id}",

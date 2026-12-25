@@ -5,7 +5,7 @@ import { Section } from "@/components/console/section";
 import { ScrollRegion, formatINR, formatIST, formatISTDate } from "@/components/ui";
 import { formatINRExact } from "@/lib/numberDisplay";
 
-import { formatWhole, isVoiceTier, lotRate, type WalletLots } from "./lots";
+import { isVoiceTier, lotRate, type WalletLots } from "./lots";
 
 /**
  * THE LOT QUEUE — what credit is left, at which rates, in the order it will be spent.
@@ -52,7 +52,7 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
 
   return (
     <Section
-      panel
+      headingLevel={3}
       title="Your credit, by purchase"
       description="Each keeps its own rates. Oldest is used first."
     >
@@ -115,46 +115,5 @@ export function LotsPanel({ lots }: { lots: WalletLots }) {
       </table>
       </ScrollRegion>
     </Section>
-  );
-}
-
-/**
- * The runway, as a figure per voice quality (plan §0 Q7) — for a wallet that HAS credit.
- *
- * **NO OPEN LOTS, NO RUNWAY LINES.** This component answers "how long does what you have
- * last", and a wallet with nothing in it has no answer to give — "about 0 minutes on Clear"
- * beside a banner that already said the account has no credit is one fact reported twice,
- * the second time in the unit a client plans in. The hero above says it once, in the
- * register that belongs to it (day one is not an outage). The same applies to a spent-out
- * or overdrawn wallet, where every lot is closed and there is no rate left to run down.
- *
- * The condition is the LOTS, not the minutes being zero: a wallet with credit whose runway
- * the server declines to price sends `null`, which is filtered below and is a different
- * fact — "we cannot say" is not "you have none".
- *
- * One balance can no longer buy one number of minutes: the wallet holds several lots at
- * several rates and the answer depends on which voice the agent that takes the call speaks
- * with. The server sums it lot by lot at each lot's own rate — the same walk the debit
- * makes — so nothing here divides anything, which is exactly what the old
- * `minutes_left` (one balance ÷ one list rate) did and why it is not rendered any more.
- *
- * A quality the server declines to answer for prints nothing rather than a zero.
- */
-export function TierRunwayLines({ lots }: { lots: WalletLots }) {
-  if (lots.lots.length === 0) return null;
-  const priced = lots.tiers.filter((tier) => tier.minutes_left !== null);
-  if (priced.length === 0) return null;
-  return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
-      {priced.map((tier) => (
-        <span key={tier.voice_tier}>
-          about{" "}
-          <strong className="font-semibold tabular-nums text-ink">
-            {formatWhole(tier.minutes_left ?? "")} minutes
-          </strong>{" "}
-          on {tier.label}
-        </span>
-      ))}
-    </p>
   );
 }

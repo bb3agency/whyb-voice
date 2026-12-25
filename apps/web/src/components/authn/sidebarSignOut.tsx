@@ -52,7 +52,11 @@ export interface SidebarSignOutProps {
   readonly beside?: ReactNode;
 }
 
-export function SidebarSignOut({ authn, signInPath, isCollapsed, children, beside }: SidebarSignOutProps) {
+/**
+ * Signing out, for a control that has no room to say it was refused (the closed rail, a menu that has
+ * closed): the refusal is a toast, which stays until it is dismissed.
+ */
+export function useSignOut({ authn, signInPath, asToast }: Pick<SidebarSignOutProps, "authn" | "signInPath"> & { asToast: boolean }) {
   // `assign`, not the router: the whole point is to discard every cache and provider this
   // console built while signed in. A client-side navigation would keep the React tree, and
   // its TanStack cache of another account's data, alive across the change.
@@ -61,7 +65,6 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed, children, besid
     window.location.assign(signInPath);
   };
 
-  const button = useRef<HTMLButtonElement>(null);
   const toasts = useToast();
   const signOut = useMutation({
     ...SEND_NOW,
@@ -70,7 +73,7 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed, children, besid
     onError: (error) => {
       if (isSessionGone(error)) {
         leave();
-      } else if (isCollapsed) {
+      } else if (asToast) {
         toasts.toast({
           id: "sign-out",
           kind: "error",
@@ -87,7 +90,12 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed, children, besid
   const feedback = useActionFeedback(signOut, { errorDisplay: "inline" });
   const busy = feedback.status === "pending";
   const refused = signOut.error != null && !isSessionGone(signOut.error);
+  return { busy, refused, signOut: () => feedback.run() };
+}
 
+export function SidebarSignOut({ authn, signInPath, isCollapsed, children, beside }: SidebarSignOutProps) {
+  const { busy, refused, signOut } = useSignOut({ authn, signInPath, asToast: isCollapsed });
+  const button = useRef<HTMLButtonElement>(null);
   return (
     <div className="space-y-2">
       <div className={`flex items-center gap-0.5 ${isCollapsed ? "lg:flex-col" : ""}`}>
@@ -101,7 +109,7 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed, children, besid
           aria-disabled={busy || undefined}
           aria-busy={busy || undefined}
           onClick={() => {
-            if (!busy) feedback.run();
+            if (!busy) signOut();
           }}
           title="Sign out"
           aria-label={busy ? "Signing out…" : "Sign out"}
@@ -128,7 +136,7 @@ export function SidebarSignOut({ authn, signInPath, isCollapsed, children, besid
               onClick={() => {
                 // This notice goes while it works, and focus would go with it.
                 button.current?.focus();
-                feedback.run();
+                signOut();
               }}
               className={TEXT_ACTION}
             >

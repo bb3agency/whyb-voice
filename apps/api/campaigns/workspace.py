@@ -3,7 +3,7 @@ just a voice which will deliver the message ... The campaign will control what a
 agents deliver").
 
 The campaign holds what its calls say; the agent it is given is the voice. Pip writes the
-script from the main task and the sources the campaign picked from What your agents know
+script from the main task and the sources the campaign picked from Knowledge
 (founder, 16 Nov 2026: one place to add things; `kb/picks.py`), through
 `workers/campaign_script.py` and the one script writer `workers/script_writer.write_script`;
 the owner reviews it with the same
@@ -96,7 +96,7 @@ class Workspace:
     main_task: str
     script: CallScript | None
     proposal: CampaignProposal | None
-    #: The sources from What your agents know it is written from.
+    #: The sources from Knowledge it is written from.
     sources: tuple[UUID, ...]
     #: Pip is writing the outcome of a step that has none (`step_outcomes`).
     step_outcomes_pending: bool = False
@@ -304,7 +304,7 @@ async def set_sources(
     kb_source_ids: list[UUID],
     created_by: UUID | None,
 ) -> None:
-    """The sources from What your agents know that Pip writes this campaign from, replacing
+    """The sources from Knowledge that Pip writes this campaign from, replacing
     the last choice. A source of another account is invisible under RLS and refused."""
     await _campaign_row(session, campaign_id, lock=True)
     await replace_picks(
@@ -326,7 +326,7 @@ async def pick_source(
     created_by: UUID | None,
 ) -> None:
     """Pick one more source, keeping the others: a file or link added from the campaign page
-    goes into What your agents know and is picked here."""
+    goes into Knowledge and is picked here."""
     await _campaign_row(session, campaign_id, lock=True)
     await add_pick(
         session,
@@ -349,7 +349,7 @@ async def add_note(
     auto_approve: bool,
 ) -> UUID:
     """A note written on the campaign page, or an answer to a question its calls raised, goes
-    into What your agents know as a typed note and the campaign picks it. Answers its id.
+    into Knowledge as a typed note and the campaign picks it. Answers its id.
 
     The name is made free ("Name (2)") rather than taken as given: a note sharing a name with
     an item already there would be that item's next version and replace it, which nobody
@@ -395,7 +395,7 @@ async def add_link(
     created_by: UUID | None,
     auto_approve: bool,
 ) -> tuple[UUID, UUID]:
-    """A web page added on the campaign page goes into What your agents know exactly as
+    """A web page added on the campaign page goes into Knowledge exactly as
     `POST /v1/kb/links` puts it, and the campaign picks it. Answers its source and upload ids.
 
     A name it is given is made free, as `add_note`'s is: taken as given, a name another item

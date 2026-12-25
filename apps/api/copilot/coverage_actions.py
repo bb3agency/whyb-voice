@@ -202,7 +202,7 @@ async def _plan_agent_alert(
         current=_in_call_words(view.in_call),
         proposed=_in_call_words(parsed.in_call),
         cost=None,
-        reversal="Switch it back at any time on the agent's Settings tab.",
+        reversal="Switch it back at any time under Settings on the agent's page.",
         args={"agent_id": str(parsed.agent_id), "in_call": parsed.in_call},
     )
 
@@ -237,7 +237,7 @@ AGENT_TEAM_ALERT_SET: Final = ActionTool(
     permission="org:manage",
     object_type="agent",
     audit_action="agent.team_alert_set",
-    where="on the agent's Settings tab",
+    where="under Settings on the agent's page",
     schema=action_schema(
         "agent_team_alert_set",
         "Whether one agent may message the business's team while a caller is on the line. "
@@ -603,7 +603,7 @@ async def _plan_refresh(session: AsyncSession, actor: ToolActor, args: Mapping[s
         current=str(row["review_state"] if parsed.act == "approve" else row["read_state"]),
         proposed="approved" if parsed.act == "approve" else "reading",
         cost=None,
-        reversal="Remove it on the What your agents know screen if it should not be there.",
+        reversal="Remove it on the Knowledge screen if it should not be there.",
         args={"item": parsed.item, "act": parsed.act},
     )
 
@@ -645,7 +645,7 @@ KNOWLEDGE_REFRESH: Final = ActionTool(
     permission=CURATE_PERMISSION,
     object_type="kb_upload",
     audit_action="kb.refreshed",
-    where="on the What your agents know screen",
+    where="on the Knowledge screen",
     schema=action_schema(
         "knowledge_refresh",
         "Approve a waiting file or link, or read a PDF or web page again." + PROPOSES_ONLY,
@@ -788,7 +788,7 @@ _SWITCH_WORDS: Final[dict[str, tuple[str, str, str, str]]] = {
     # (what it is, where it lives, what on means, what off means)
     "staff_knowledge": (
         "Staff may add and change knowledge",
-        "on the What your agents know screen",
+        "on the Knowledge screen",
         "Members with the staff role can add knowledge; it reaches agents without review.",
         "Only the owner can add or change knowledge.",
     ),

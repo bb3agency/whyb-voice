@@ -6,7 +6,7 @@ import type { LeadFacets } from "@/lib/api/leads";
 import { capturedValue } from "@/lib/leadLabels";
 
 /** A choice in the words the table and the person's page print it in. */
-const choiceWords = (value: string) => capturedValue({ type: "enum", value }) ?? value;
+export const choiceWords = (value: string) => capturedValue({ type: "enum", value }) ?? value;
 
 /**
  * The server's facets, and with them any value being filtered on that it no longer lists (nobody

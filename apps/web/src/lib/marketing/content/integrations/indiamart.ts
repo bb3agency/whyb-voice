@@ -40,7 +40,7 @@ export const page: IntegrationPageCopy = {
         {
           kind: "steps",
           items: [
-            { title: "Get your address", body: "Open Lead sources & hours and press Add source. Choose Portal or CRM, then IndiaMART, and press Add lead source. Copy the address, which is shown only once." },
+            { title: "Get your address", body: "Open Sources and hours and press Add source. Choose Portal or CRM, then IndiaMART, and press Add lead source. Copy the address, which is shown only once." },
             { title: "Open the Push API in IndiaMART", body: "Sign in to the seller site, open Lead Manager, then the three dots menu, and choose Push API under Import/Export Leads." },
             { title: "Paste the address", body: "If we are not in the list of CRMs, choose Other, type a name and paste the address as the webhook URL. IndiaMART sends an OTP to your main mobile number to confirm." },
             { title: "Test it", body: "Press Test in IndiaMART. Then look at Recent deliveries on our screen: the test is marked as accepted, or shows the reason it was not." },
@@ -102,7 +102,7 @@ export const page: IntegrationPageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "The Follow-up called Call new leads sets the agent, how long to wait and whether to try again. Lead sources & hours holds your calling days, holidays and hours, inside 9 am to 9 pm. For an enquiry at midnight, pick one: call when you open, three hours after you open, the next day, or hold it until you say so.",
+          text: "The Follow-up called Call new leads sets the agent, how long to wait and whether to try again. Sources and hours holds your calling days, holidays and hours, inside 9 am to 9 pm. For an enquiry at midnight, pick one: call when you open, three hours after you open, the next day, or hold it until you say so.",
         },
       ],
     },

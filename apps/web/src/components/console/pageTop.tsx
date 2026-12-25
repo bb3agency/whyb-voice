@@ -18,7 +18,7 @@ import { PlaceTile, type PlaceBadge } from "@/components/console/placeMark";
 
 /** The places in the shell's page top that a screen fills. */
 type Slots = { back: HTMLElement | null; name: HTMLElement | null; mark: HTMLElement | null; status: HTMLElement | null; summary: HTMLElement | null; actions: HTMLElement | null };
-type Frame = { on: boolean; slots: Slots; setTitle: (title: string | null, control?: boolean) => void };
+type Frame = { on: boolean; slots: Slots; setTitle: (title: string | null, control?: boolean, back?: boolean) => void };
 
 const FrameContext = createContext<Frame | null>(null);
 
@@ -31,7 +31,10 @@ const GRID = "mb-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3";
 const NAMED = "flex min-w-0 items-stretch gap-3";
 const NAME_LINE = "flex min-w-0 flex-wrap content-center items-center gap-x-3 gap-y-1.5";
 const STATUS = "flex flex-wrap items-center gap-2";
-const TITLE = "min-w-0 text-title text-ink [overflow-wrap:anywhere] sm:text-page";
+/** The size of a page's name, for a name that is edited in place too. */
+// `!` because the bare `h1` rule in `globals.css` sets the headings' weight outside every layer.
+export const PAGE_NAME = "text-page font-medium! max-sm:text-[1.5rem]";
+const TITLE = `min-w-0 ${PAGE_NAME} text-ink [overflow-wrap:anywhere]`;
 const SUMMARY = "mt-1 max-w-[80ch] text-body text-ink-muted [text-wrap:pretty] [&_b]:whitespace-nowrap [&_b]:font-semibold [&_b]:text-ink [&_strong]:font-semibold [&_strong]:text-ink";
 // On a phone the actions go under the sentence at full width, where the thumb is. `flex-auto`, so a
 // button that does not fit beside its neighbour takes the next line rather than breaking its words.
@@ -57,6 +60,8 @@ export function PageTopFrame({
   on,
   badge,
   level = 1,
+  back: home,
+  tabs,
   children,
 }: {
   title: string;
@@ -66,10 +71,14 @@ export function PageTopFrame({
   badge?: PlaceBadge;
   /** 2 under a record whose own name is the document's `h1` (one client in the admin console). */
   level?: 1 | 2;
+  /** The way back to the page this one is a row or a button of, where the screen gives none itself. */
+  back?: { href: string; label: string };
+  /** The pages beside this one, under its name (`PlaceTabs`). */
+  tabs?: ReactNode;
   children: ReactNode;
 }) {
   const Heading = level === 2 ? "h2" : "h1";
-  const [own, setOwn] = useState<{ title: string | null; control: boolean }>({ title: null, control: false });
+  const [own, setOwn] = useState<{ title: string | null; control: boolean; back: boolean }>({ title: null, control: false, back: false });
   const [name, setName] = useState<HTMLElement | null>(null);
   const [back, setBack] = useState<HTMLElement | null>(null);
   const [mark, setMark] = useState<HTMLElement | null>(null);
@@ -80,7 +89,7 @@ export function PageTopFrame({
     () => ({
       on,
       slots: { back, name, mark, status, summary, actions },
-      setTitle: (next, control = false) => setOwn({ title: next, control }),
+      setTitle: (next, control = false, way = false) => setOwn({ title: next, control, back: way }),
     }),
     [on, back, name, mark, status, summary, actions],
   );
@@ -88,8 +97,11 @@ export function PageTopFrame({
     <FrameContext.Provider value={frame}>
       {on ? (
         <header data-slot="page-top" className={GRID}>
+          {/* Before the screen's own, so the browser counts neither as inside the other. */}
+          {home && !own.back ? <div className={BACK_LINE}><Back {...home} /></div> : null}
           <div ref={setBack} className={BACK_LINE} />
-          <div className="flex min-w-0 flex-1 basis-72 items-start gap-3.5">
+          {/* The name stands level with its tile, and at its top once a sentence follows it. */}
+          <div className="flex min-w-0 flex-1 basis-72 items-center gap-3.5 has-[[data-slot=page-sentence]>*]:items-start">
             {badge && own.title === null && !own.control ? <PlaceTile {...badge} /> : null}
             <div className="min-w-0 flex-1">
             <div className={NAMED}>
@@ -102,7 +114,7 @@ export function PageTopFrame({
                 <div ref={setStatus} className={`${STATUS} empty:hidden`} />
               </div>
             </div>
-            <div ref={setSummary} className="empty:hidden" />
+            <div ref={setSummary} data-slot="page-sentence" className="empty:hidden" />
             </div>
           </div>
           <div ref={setActions} className={`${ACTIONS} empty:hidden`} />
@@ -110,6 +122,7 @@ export function PageTopFrame({
       ) : null}
       {/* In a fragment of its own: beside the header the page arrives as a lazy server chunk in a
           list, and React checked the keys of what it resolved to ("Each child in a list"). */}
+      {on ? tabs : null}
       <>{children}</>
     </FrameContext.Provider>
   );
@@ -154,11 +167,12 @@ export function PageTop(props: PageTopProps) {
   const setTitle = frame?.setTitle;
   const title = props.title ?? null;
   const control = props.titleControl != null;
+  const goesBack = props.back != null;
   useBrowserLayoutEffect(() => {
     if (!setTitle) return;
-    setTitle(title, control);
+    setTitle(title, control, goesBack);
     return () => setTitle(null);
-  }, [setTitle, title, control]);
+  }, [setTitle, title, control, goesBack]);
 
   const back = props.back ? <Back {...props.back} /> : null;
   const held =

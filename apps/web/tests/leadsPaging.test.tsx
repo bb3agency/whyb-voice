@@ -8,6 +8,7 @@ import type { Lead, LeadList } from "@/lib/api/leads";
 
 import { lensOf, renderClientPage, type ApiCall } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
+import { pageMenuItem } from "./listTools";
 
 /**
  * The leads table's PAGE is part of what the owner is looking at, and two things moved it
@@ -121,8 +122,10 @@ describe("the leads page keeps the owner on a page that exists", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Page 2" }));
     expect(await screen.findByText("Person 101")).toBeTruthy();
 
-    fireEvent.click(await screen.findByRole("button", { name: /Choose columns/ }));
+    fireEvent.click(await pageMenuItem("Choose columns"));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Source" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
     await waitFor(() => {
       const searches = calls.filter((c) => c.path === "/v1/leads/search" && c.method === "POST");

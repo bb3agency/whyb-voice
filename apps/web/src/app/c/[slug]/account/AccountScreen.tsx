@@ -5,7 +5,6 @@ import Link from "next/link";
 import { EmailRow, SessionsSection } from "@/components/authn/accountSections";
 import { MobileNumberRow } from "@/components/authn/mobileNumberRow";
 import { PasswordRow } from "@/components/authn/passwordRow";
-import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
@@ -47,7 +46,6 @@ function OwnAccount() {
 
   return (
     <>
-      <PageTop summary="How you sign in, and where you are signed in." />
       <PageStack>
         <PageColumns side={<YouPanel />}>
           <Section panel title="Sign-in">

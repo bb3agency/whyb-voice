@@ -31,7 +31,6 @@ import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { PanelSections } from "@/components/console/panel";
 import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
-import { ServiceLogo } from "@/components/console/serviceLogo";
 import { CopyButton } from "@/components/interior/copy-button";
 import { StatusPill } from "@/components/console/statusPill";
 import {
@@ -50,6 +49,7 @@ import { PROVIDER_LABELS, useCredentialUsage, type IntegrationCredential } from 
 import type { Session } from "@/lib/api/client";
 import {
   TEMPLATE_REVIEW_HOURS,
+  WHATSAPP_ANCHOR,
   accountAlertWords,
   limitLabel,
   qualityLabel,
@@ -70,6 +70,8 @@ import { prepareEmbeddedSignup, runEmbeddedSignup } from "@/lib/facebookSignup";
 import { wordsFor } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED, openFold } from "../../campaigns/FoldSection";
 import { INTEGRATION_KEYS } from "../anchors";
 import { WhatStops } from "../UsedBy";
 import { WhatWeCanDo, YourAccount } from "./AccountControl";
@@ -79,9 +81,15 @@ import { KeyGuides } from "./KeyGuides";
 import { MetaGuide } from "./MetaGuide";
 import { ProfileCard, type PictureSave } from "./ProfileCard";
 import { Templates } from "./Templates";
-import { connectionSteps, headline, type ConnectionStep, type StepState } from "./steps";
+import { connectionSteps, headline, lastSendFailed, rowState, type ConnectionStep, type StepState } from "./steps";
 
-const LOGO = <ServiceLogo service="whatsapp" className="h-6 w-6" />;
+const ROW = {
+  id: WHATSAPP_ANCHOR,
+  title: "WhatsApp number",
+  tone: "agent",
+  icon: MessageCircle,
+  hint: "Send confirmations and payment links during calls.",
+} as const;
 
 type GuideKind = "aisensy" | "interakt" | "meta_cloud";
 
@@ -96,12 +104,15 @@ export function WhatsAppSection({
   session,
   canWrite,
   providerKeys = [],
+  usedBy,
   onPasteKey,
 }: {
   session: Session;
   canWrite: boolean;
   /** Keys already pasted for WhatsApp: agents send with these, so this is not a first set-up. */
   providerKeys?: readonly IntegrationCredential[];
+  /** Who uses the number or the key it sends with (`UsedBy`). */
+  usedBy?: ReactNode;
   onPasteKey: (kind: GuideKind) => void;
 }) {
   const overview = useWhatsApp(session);
@@ -125,6 +136,7 @@ export function WhatsAppSection({
   const pinNotice = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!pin) return;
+    openFold(WHATSAPP_ANCHOR);
     pinNotice.current?.scrollIntoView?.({ block: "center" });
     pinNotice.current?.focus({ preventScroll: true });
   }, [pin]);
@@ -151,33 +163,41 @@ export function WhatsAppSection({
 
   if (overview.isPending) {
     return (
-      <Section panel icon={LOGO} title="WhatsApp from your own number">
+      <FoldSection {...ROW}>
         <Skeleton rows={3} />
-      </Section>
+      </FoldSection>
     );
   }
   // Only with nothing to show: a repeat that fails must not take away what the owner is typing.
   if (!overview.data) {
     return (
-      <Section panel icon={LOGO} title="WhatsApp from your own number">
+      <FoldSection {...ROW} value={<RowValue>{NOT_LOADED}</RowValue>}>
         <ProblemNotice what="Your WhatsApp did not load." error={overview.error} onRetry={() => void overview.refetch()} />
-      </Section>
+      </FoldSection>
     );
   }
 
   const { setup, accounts } = overview.data;
   const live = accounts.filter((a) => a.status !== "disconnected");
+  // The first number with something to act on speaks for them all.
+  const waits = live.map(rowState).find((state) => state !== null) ?? null;
   const sendsByKey = providerKeys.length > 0 && !moving && !showKeys && choice === null;
 
   return (
-    <div ref={top} className="scroll-mt-5">
-    <Section
-      panel
-      icon={LOGO}
-      title="WhatsApp from your own number"
-      description="Send confirmations and payment links during calls."
+    <FoldSection
+      {...ROW}
+      value={
+        <RowValue chip={waits?.text} tone={waits?.tone}>
+          {live.length > 0
+            ? live.map((account) => account.display_phone_number ?? "Number being set up").join(", ")
+            : providerKeys.length > 0
+              ? providerKeys.map((key) => key.label).join(", ")
+              : "Not connected"}
+        </RowValue>
+      }
+      done={waits === null && (live.length > 0 || providerKeys.length > 0)}
     >
-      <div className="space-y-8">
+      <div ref={top} className="scroll-mt-20 space-y-8">
         {overview.isError && <ProblemNotice what="Your WhatsApp did not load." error={overview.error} onRetry={() => void overview.refetch()} />}
         {pin && (
           <div ref={pinNotice} tabIndex={-1}>
@@ -215,6 +235,8 @@ export function WhatsAppSection({
             onPin={setPin}
           />
         ))}
+
+        {live.length > 0 || sendsByKey ? usedBy : null}
 
         {live.length === 0 && sendsByKey && (
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -324,8 +346,7 @@ export function WhatsAppSection({
           </div>
         )}
       </div>
-    </Section>
-    </div>
+    </FoldSection>
   );
 }
 
@@ -567,12 +588,7 @@ function Problems({
   const expired = account.token_state === "invalid";
   // A failure is news only until a later message arrives, and one over payment is the payment
   // row's to say.
-  const sendFailedLast =
-    account.last_send_error !== null &&
-    account.payment !== "problem" &&
-    (account.last_delivered_at === null ||
-      (account.last_send_error_at !== null &&
-        Date.parse(account.last_send_error_at) > Date.parse(account.last_delivered_at)));
+  const sendFailedLast = account.payment !== "problem" && lastSendFailed(account);
   const manager = (
     <a href={managerUrl} target="_blank" rel="noreferrer" className={SECONDARY_BUTTON_SM}>
       Open WhatsApp Manager

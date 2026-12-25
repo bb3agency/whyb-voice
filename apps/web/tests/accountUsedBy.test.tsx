@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { UsedBy, WhatStops } from "@/app/c/[slug]/integrations/UsedBy";
 import { WhatsAppSection } from "@/app/c/[slug]/integrations/whatsapp/WhatsAppSection";
-import { WhatsAppEntry, useWhatsAppState } from "@/app/c/[slug]/integrations/whatsapp/WhatsAppEntry";
+import { useWhatsAppState } from "@/app/c/[slug]/integrations/whatsapp/WhatsAppEntry";
 import type { CredentialUsage } from "@/lib/api/actions";
 import { useClientSession } from "@/lib/api/session";
 
@@ -65,12 +65,12 @@ describe("the WhatsApp number", () => {
     [`/v1/whatsapp/accounts/${ACCOUNT.id}/history`]: noReply(),
   };
 
-  it("says on its row who uses it, through the key the connection holds", async () => {
-    const Row = () => (
-      <ul>
-        <WhatsAppEntry whatsApp={useWhatsAppState(useClientSession(), [])} usage={[use()]} />
-      </ul>
-    );
+  it("says in its row who uses it, through the key the connection holds", async () => {
+    const Row = () => {
+      const session = useClientSession();
+      const { connections } = useWhatsAppState(session, []);
+      return <WhatsAppSection session={session} canWrite usedBy={<UsedBy usage={[use()]} ids={connections} />} onPasteKey={() => undefined} />;
+    };
     await renderClientPage(<Row />, routes);
     expect(await screen.findByText("Used by Varsha and Kiran")).toBeTruthy();
   });

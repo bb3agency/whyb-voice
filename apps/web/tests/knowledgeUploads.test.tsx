@@ -12,6 +12,13 @@ import {
   stillLoading,
   type Routes,
 } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+
+/** The list's own row, not the group's folded line, which names what it holds too. */
+const IN_A_ROW = { selector: "li *" };
+
+everyRowOpen();
+teachingOpen();
 
 /**
  * DOCUMENTS, PHOTOGRAPHS AND LINKS on the client's knowledge screen (D-534) — the states,
@@ -96,6 +103,7 @@ async function renderKnowledge(
   const rendered = await renderClientPage(<KnowledgePage />, {
     "/v1/me": ME,
     "/v1/kb/notes": { notes: [] },
+    ...SCRIPT_COUNTS,
     "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
     "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
     "/v1/teach/questions": { items: [], open_count: 0 },
@@ -478,7 +486,7 @@ describe("what each state means to the person who sent the file", () => {
   it("says a live document is what the agent is using now", async () => {
     const { container } = await renderKnowledge([upload({ is_live: true })]);
 
-    await screen.findByText("Price list.docx");
+    await screen.findByText("Price list.docx", IN_A_ROW);
     expect(container.textContent).toContain("In use");
     expect(container.textContent).toContain("Your agents use this on calls");
   });
@@ -492,7 +500,7 @@ describe("what each state means to the person who sent the file", () => {
       }),
     ]);
 
-    await screen.findByText("Price list.docx");
+    await screen.findByText("Price list.docx", IN_A_ROW);
     expect(container.textContent).toContain("Reading your file");
     expect(container.textContent).toContain("About a minute");
   });
@@ -512,7 +520,7 @@ describe("what each state means to the person who sent the file", () => {
       }),
     ]);
 
-    await screen.findByText("Scan.pdf");
+    await screen.findByText("Scan.pdf", IN_A_ROW);
     expect(container.textContent).toContain("Could not be read");
     expect(container.textContent).toContain("only pictures");
     expect(container.textContent).not.toContain("In review");
@@ -557,7 +565,7 @@ describe("text a machine read is confirmed by a person before a caller hears it"
       [`/v1/kb/sources/${SOURCE_ID}/preview`]: CHUNKS,
     });
 
-    await screen.findByText("Rates board");
+    await screen.findByText("Rates board", IN_A_ROW);
     expect(container.textContent).toContain("Check what we read");
     fireEvent.click(
       screen.getByRole("button", { name: /read it and confirm/i }),
@@ -591,7 +599,7 @@ describe("text a machine read is confirmed by a person before a caller hears it"
       [`/v1/kb/sources/${SOURCE_ID}/preview`]: CHUNKS,
     });
 
-    await screen.findByText("Rates board");
+    await screen.findByText("Rates board", IN_A_ROW);
     fireEvent.click(
       screen.getByRole("button", { name: /read it and confirm/i }),
     );
@@ -619,7 +627,7 @@ describe("text a machine read is confirmed by a person before a caller hears it"
       }),
     });
 
-    await screen.findByText("Rates board");
+    await screen.findByText("Rates board", IN_A_ROW);
     fireEvent.click(
       screen.getByRole("button", { name: /read it and confirm/i }),
     );
@@ -645,7 +653,7 @@ describe("text a machine read is confirmed by a person before a caller hears it"
       [`DELETE /v1/kb/uploads/${UPLOAD_ID}`]: { still_in_scripts: [] },
     });
 
-    await screen.findByText("Rates board");
+    await screen.findByText("Rates board", IN_A_ROW);
     fireEvent.click(
       screen.getByRole("button", { name: /read it and confirm/i }),
     );
@@ -680,7 +688,7 @@ describe("text a machine read is confirmed by a person before a caller hears it"
       }),
     ]);
 
-    await screen.findByText("Price list.docx");
+    await screen.findByText("Price list.docx", IN_A_ROW);
     expect(
       screen.queryByRole("button", { name: /read it and confirm/i }),
     ).toBeNull();
@@ -702,7 +710,7 @@ describe("a row that moves on its own", () => {
       { [`/v1/kb/uploads/${UPLOAD_ID}`]: stillLoading() },
     );
 
-    await screen.findByText("Price list.docx");
+    await screen.findByText("Price list.docx", IN_A_ROW);
     expect(container.textContent).toContain("Going to your agents");
     expect(container.textContent).toContain(
       "Sending to your agents",
@@ -727,7 +735,7 @@ describe("a row that moves on its own", () => {
       },
     );
 
-    await screen.findByText("Price list.docx");
+    await screen.findByText("Price list.docx", IN_A_ROW);
     await waitFor(() =>
       expect(container.textContent).toContain("Your agents use this on calls"),
     );
@@ -739,7 +747,7 @@ describe("a row that moves on its own", () => {
   it("asks nothing at all about a row that has stopped moving", async () => {
     const { calls } = await renderKnowledge([upload({ is_live: true })]);
 
-    await screen.findByText("Price list.docx");
+    await screen.findByText("Price list.docx", IN_A_ROW);
     expect(calls.some((c) => c.path === `/v1/kb/uploads/${UPLOAD_ID}`)).toBe(
       false,
     );
@@ -758,7 +766,7 @@ describe("a row that moves on its own", () => {
       }),
     ]);
 
-    await screen.findByText("Price list.docx");
+    await screen.findByText("Price list.docx", IN_A_ROW);
     expect(calls.some((c) => c.path === `/v1/kb/uploads/${UPLOAD_ID}`)).toBe(
       false,
     );
@@ -771,7 +779,7 @@ describe("removing a document, and reading the original", () => {
       [`DELETE /v1/kb/uploads/${UPLOAD_ID}`]: { still_in_scripts: [] },
     });
 
-    await screen.findByText("Price list.docx");
+    await screen.findByText("Price list.docx", IN_A_ROW);
     // Remove lives in the row's menu since the round-2 redesign (RowMenu).
     fireEvent.click(screen.getByRole("button", { name: "More actions for Price list.docx" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: /^remove$/i }));
@@ -802,7 +810,7 @@ describe("removing a document, and reading the original", () => {
       },
     });
 
-    await screen.findByText("Price list.docx");
+    await screen.findByText("Price list.docx", IN_A_ROW);
     // Not painted as an href: it would be dead by the time anybody pressed it, and a dead
     // link on the review step reads as "your document is gone".
     expect(calls.some((c) => c.path.endsWith("/original"))).toBe(false);
@@ -879,7 +887,7 @@ describe("the steps a moving upload is on (D-658)", () => {
 
   it("draws no steps for an upload that is already in use", async () => {
     await renderKnowledge([upload({ is_live: true })]);
-    await screen.findByText("Price list.docx");
+    await screen.findByText("Price list.docx", IN_A_ROW);
     expect(screen.queryByRole("list", { name: /Progress of/ })).toBeNull();
   });
 });

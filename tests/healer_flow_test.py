@@ -248,7 +248,7 @@ async def test_a_pause_keeps_where_a_held_line_is_so_it_is_given_back_after() ->
                 {"i": incident_id},
             )
         ).scalar_one()
-    # Line protection resumes from `held:…`; anything else waits for a person for ever.
+    # If a line fails resumes from `held:…`; anything else waits for a person for ever.
     assert after is not None and after.last_outcome == "held:paused"
     assert after.state == "mitigated" and skips == 1
 
@@ -918,7 +918,7 @@ async def test_a_line_that_breaks_again_is_shown_held_and_the_owner_is_told_agai
 
 
 async def test_the_client_list_shows_every_kind_of_incident_the_healer_writes() -> None:
-    """A kind the list did not know made the whole Line protection list fail to load: the
+    """A kind the list did not know made the whole If a line fails list fail to load: the
     backup-voice kind was missing."""
     from typing import get_args
 

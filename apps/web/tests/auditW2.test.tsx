@@ -5,6 +5,10 @@ import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { renderClientPage } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+
+everyRowOpen();
+teachingOpen();
 
 /**
  * Frontend audit lane W2 (8 Nov 2026): the knowledge screens.
@@ -25,6 +29,7 @@ const KNOWLEDGE_READS = {
   "/v1/agents": [],
   "/v1/kb/notes": { notes: [] },
   "/v1/kb/uploads": [],
+  ...SCRIPT_COUNTS,
   "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
   "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
   "/v1/teach/questions": { items: [], open_count: 0 },

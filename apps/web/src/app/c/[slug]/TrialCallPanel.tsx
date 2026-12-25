@@ -60,7 +60,7 @@ import { windowWords } from "./campaigns/callingWindow";
  * every other dashboard would be noise — and the dashboard says its own read's failure.
  *
  * A paying account has no card here: its test calls are placed per agent, on the agent's
- * Training tab (`agents/[agentId]/sections/tryIt.tsx`, D-859; founder, 4 Nov 2026).
+ * What it knows (`agents/[agentId]/sections/tryIt.tsx`, D-859; founder, 4 Nov 2026).
  */
 export function TrialCallPanel({
   slug,

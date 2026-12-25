@@ -304,19 +304,6 @@ export function useLeadsLens(
     setOffset(0);
   }, [filterKey]);
 
-  /** How many of the "More filters" are narrowing the rows, for its closed state. */
-  const moreInUse =
-    (assignedTo ? 1 : 0) +
-    Object.values(facetValues).filter((values) => values.length > 0).length +
-    (created ? 1 : 0) +
-    (lastCall ? 1 : 0) +
-    (lastOutcome ? 1 : 0) +
-    (direction ? 1 : 0) +
-    (testCalls ? 0 : 1) +
-    (followUp ? 1 : 0) +
-    (callbackOpen !== undefined ? 1 : 0) +
-    captured.length;
-
   /** `MoreFilters`' call half, given the details this account captures. */
   const callFilters = (capturedFields: LeadCallFilters["capturedFields"]): LeadCallFilters => ({
     created,
@@ -341,7 +328,6 @@ export function useLeadsLens(
   return {
     lens,
     filtered: anyFilterInForce(lens),
-    moreInUse,
     callFilters,
     /** The key a selection must be cleared on: the lens AND the page. */
     currentLens: lensKey(lens, { limit: PAGE_SIZE, offset: offset || undefined }),

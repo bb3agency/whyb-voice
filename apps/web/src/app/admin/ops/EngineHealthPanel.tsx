@@ -1,14 +1,16 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Activity } from "lucide-react";
 
-import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { NoticeBox, ProblemNotice, Skeleton, formatCount, formatCountOf, formatIST } from "@/components/ui";
 import { adminSession } from "@/lib/api/admin";
 import { apiRequest } from "@/lib/api/client";
 import { untilRefused } from "@/lib/api/queryRetry";
 import type { components } from "@/lib/api/schema";
+
+import { ToolFold, Wrong } from "./ToolFold";
 
 export type EngineHealth = components["schemas"]["EngineHealthOut"];
 
@@ -26,10 +28,21 @@ export function useEngineHealth() {
   });
 }
 
+/** What this screen may know of it, for `DeadLetterState`'s reason: a read that failed is not "answering". */
+export type EngineHealthState = { status: "loading" } | { status: "unreadable" } | { status: "read"; health: EngineHealth };
+
+export function engineHealthState(query: { data: EngineHealth | undefined; error: unknown; isLoading: boolean }): EngineHealthState {
+  if (query.error) return { status: "unreadable" };
+  if (query.data) return { status: "read", health: query.data };
+  return { status: query.isLoading ? "loading" : "unreadable" };
+}
+
 const KIND_WORDS: Record<string, string> = {
   unreachable: "no answer",
   server_error: "answered with a server error",
 };
+
+const ROW = { id: "engine-health", title: "Voice platform", tone: "progress", icon: Activity } as const;
 
 /**
  * Whether the voice engine is answering. The dial hold is what clients see (their "calls are
@@ -38,26 +51,34 @@ const KIND_WORDS: Record<string, string> = {
  */
 export function EngineHealthPanel() {
   const health = useEngineHealth();
-  const title = "Is the voice platform answering?";
-  if (health.isLoading) {
+  if (health.isLoading || health.error || !health.data) {
     return (
-      <Section panel title={title}>
-        <Skeleton rows={2} />
-      </Section>
-    );
-  }
-  if (health.error || !health.data) {
-    return (
-      <Section panel title={title}>
-        <ProblemNotice error={health.error} what="Whether the voice platform answers did not load." onRetry={() => void health.refetch()} />
-      </Section>
+      <ToolFold {...ROW} read={health.isLoading ? "reading" : "failed"}>
+        {health.isLoading ? (
+          <Skeleton rows={2} />
+        ) : (
+          <ProblemNotice error={health.error} what="Whether the voice platform answers did not load." onRetry={() => void health.refetch()} />
+        )}
+      </ToolFold>
     );
   }
   const data = health.data;
+  const wrong = data.held || data.run_is_outage;
   return (
-    <Section
-      panel
-      title={title}
+    <ToolFold
+      {...ROW}
+      value={
+        data.held ? (
+          <Wrong>Dials held since {formatIST(data.held_since)}</Wrong>
+        ) : data.run_is_outage ? (
+          <Wrong>Failing since {formatIST(data.run_since)}</Wrong>
+        ) : (
+          "Answering"
+        )
+      }
+      chip={wrong ? "Look" : null}
+      done={!wrong}
+      alarm={wrong}
       info={
         <p>
           {data.hold_after_dial_failures} failed dials in a row pause all dialling (page{" "}
@@ -125,6 +146,6 @@ export function EngineHealthPanel() {
           </>
         )}
       </dl>
-    </Section>
+    </ToolFold>
   );
 }

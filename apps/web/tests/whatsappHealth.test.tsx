@@ -11,6 +11,9 @@ import { limitLabel, qualityLabel, rejectionReason, sendErrorWords } from "@/lib
 
 import { ACCOUNT, ADMIN_WHATSAPP, TEMPLATES, WHATSAPP_CONNECTED, WHATSAPP_DETAIL_ROUTES } from "./fixtures/whatsapp";
 import { renderAdminPage, renderClientPage, type Routes } from "./harness";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 vi.mock("@/lib/facebookSignup", async (original) => ({
   ...(await original<typeof import("@/lib/facebookSignup")>()),

@@ -1,32 +1,16 @@
 "use client";
 
 /**
- * WHAT IT SAYS — the tab that opens first (redesign 28 Nov 2026, PLAN.md §2).
- *
- * In this order:
- *
- * 1. Changes waiting to go live, when there are any: the one thing on the page that is
- *    already different from what callers hear.
- * 2. What every call keeps to: the truthful-answer guarantee and where the two opening
- *    notices stand. They are HERE because this tab opens first, so neither is ever behind a
- *    tab switch (doctrine §8 rule 7, hard rule 5). The notices are the account's switches
- *    (D-1021), so this shows them and links to the one place they are changed.
- * 3. Its jobs: one row per campaign and Inbound line in its voice, with the first thing it
- *    says there and a link to where those words are changed. The agent has no script of its
- *    own (D-997); the words live on the job, and this is how they are found from the agent.
- * 4. What is left before its first call, then the readiness score and the caller-screen
- *    suggestion, which say how to make it better once it works.
- *
- * Its latest calls left this tab for the header's "Calls (n)" link.
+ * SET UP, at the side of the agent's rows: how ready it is, and what is left before its first call.
+ * The steps lead while any is left; once all are done they are one folded line under the score.
  */
 
 import Link from "next/link";
 import { RotateCw } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatINR } from "@/components/ui";
+import { SECONDARY_BUTTON_SM, Skeleton, formatINR } from "@/components/ui";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
 import { TEXT_ACTION } from "@/components/console/section";
 import { movesFor } from "@/lib/agentState";
@@ -38,37 +22,22 @@ import { useTrialPanel } from "@/lib/api/trialCalls";
 import { activeTrial, trialEndsAt, useWallet, walletState, type Wallet } from "@/lib/api/wallet";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
-import { useCopilotSurface } from "@/lib/copilot/registry";
-import { noFill } from "@/lib/copilot/types";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { LifecycleError, MOVE_COPY, switchedOn } from "../../AgentLifecycle";
 import { AgentReadinessPanel } from "../../AgentReadiness";
-import { CallerHelpSuggestion } from "../../panels/callerScreen";
-import { OpeningNotices } from "../../panels/openingNotices";
-import { PendingBanner } from "../../panels/publishing";
-import { AgentJobsList } from "./agentJobsList";
 
 const PHONE = "(max-width: 639px)";
 
 /** The checklist step that gives the agent work. */
-export const JOB_STEP = "Give it a job: an Inbound line or a campaign";
+const JOB_STEP = "Give it a job: an Inbound line or a campaign";
 
 /** True on a phone-width viewport; false on the server and in a browser without matchMedia. */
 function useIsPhone(): boolean {
   return useMediaQuery(PHONE);
 }
 
-export function WhatItSays({
-  agent,
-  slug,
-  onPutLive,
-}: {
-  agent: Agent;
-  slug: string;
-  /** Opens the header's Put it live dialog. */
-  onPutLive: () => void;
-}) {
+export function SetUp({ agent, slug }: { agent: Agent; slug: string }) {
   const session = useClientSession();
   const pending = usePendingChanges(session, agent.id);
   // Switching on is a publish, and publish refuses an account with unaccepted agreements
@@ -80,88 +49,21 @@ export function WhatItSays({
   // On a free trial "switched on" means ready for test calls from the shared trial number:
   // the switch gets it ready (`/prepare`), and calls are placed from the dashboard.
   const trial = useTrialPanel(session, agent.status !== "live");
-  const onTrial = trial.data?.on_trial === true;
-
-  // The tab that opens first, so this is what the assistant sees on an agent unless another
-  // tab is open.
-  useCopilotSurface({
-    route: "/c/{slug}/agents/{id}",
-    title: `Agent: ${agent.name}`,
-    realm: "client",
-    fields: [],
-    facts: [
-      { key: "agent_id", label: "Agent id", value: agent.id },
-      { key: "name", label: "Agent name", value: agent.name },
-      { key: "status", label: "Status", value: agent.status },
-      { key: "published", label: "Callers hear the latest version", value: agent.published ? "yes" : "no" },
-      { key: "direction", label: "Calls it handles", value: agent.direction },
-      { key: "ai_disclosure_enabled", label: "Says it is an AI at the start (all calls)", value: agent.ai_disclosure_enabled ? "yes" : "no" },
-      { key: "recording_notice_enabled", label: "Says the call is recorded at the start (all calls)", value: agent.recording_notice_enabled ? "yes" : "no" },
-      { key: "script_opening_line", label: "Opening line (its greeting, from the script)", value: agent.script_opening_line.trim() || "none written" },
-      { key: "first_words", label: "What callers hear first", value: agent.first_words.trim() || "nothing yet" },
-      ...(agent.first_words_when_calling != null
-        ? [
-            {
-              key: "first_words_when_calling",
-              label: "What people it calls hear first",
-              value: agent.first_words_when_calling.trim() || "nothing yet",
-            },
-          ]
-        : []),
-      {
-        key: "pending",
-        label: "Changes waiting to go live",
-        value: pending.data ? (pending.data.has_pending ? "yes" : "none") : pending.error ? "could not be read" : "still loading",
-      },
-      {
-        key: "what_is_here",
-        label: "What this tab holds",
-        value:
-          "what every call keeps to (the truthful answers and the opening notices), each Inbound line and campaign in its voice with the first thing it says there and a link to change its words, what is left before its first call, and its readiness score",
-      },
-    ],
-    apply: noFill,
-  });
-
   return (
-    <PageStack>
-      {pending.error && (
-        <Panel>
-          <ProblemNotice what="What is waiting to go live did not load." error={pending.error} onRetry={() => void pending.refetch()} />
-        </Panel>
-      )}
-      {pending.data?.has_pending && (
-        <Panel>
-          <PendingBanner state={pending.data} onPutLive={onPutLive} />
-        </Panel>
-      )}
-      <PageColumns
-        side={
-          <>
-            <AgentReadinessPanel
-              agentId={agent.id}
-              slug={slug}
-              steps={
-              <SetupChecklist
-                agent={agent}
-                slug={slug}
-                pending={pending}
-                agreements={agreements}
-                wallet={wallet}
-                onTrial={onTrial}
-              />
-              }
-            />
-            <Panel className="empty:hidden">
-              <CallerHelpSuggestion agent={agent} />
-            </Panel>
-          </>
-        }
-      >
-        <OpeningNotices agent={agent} />
-        <AgentJobsList agent={agent} slug={slug} />
-      </PageColumns>
-    </PageStack>
+    <AgentReadinessPanel
+      agentId={agent.id}
+      slug={slug}
+      steps={
+        <SetupChecklist
+          agent={agent}
+          slug={slug}
+          pending={pending}
+          agreements={agreements}
+          wallet={wallet}
+          onTrial={trial.data?.on_trial === true}
+        />
+      }
+    />
   );
 }
 

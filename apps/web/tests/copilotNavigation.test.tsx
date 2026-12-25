@@ -51,11 +51,11 @@ const SESSION: Session = { orgSlug: "acme" };
 /** The frame the server sends for "take me to billing". Every string is its own. */
 const TO_CREDITS = {
   tool: "open_screen",
-  screen: "Credits & billing",
+  screen: "Billing",
   route: "/c/{slug}/billing",
-  where: "Credits & billing, under Account in the left sidebar",
+  where: "Billing, in the left sidebar",
   detail:
-    "Opening Credits & billing, under Account in the left sidebar.",
+    "Opening Billing, in the left sidebar.",
   reversal: "Your browser's back button brings you back to this screen.",
 };
 
@@ -77,7 +77,7 @@ function navigationChunks(
   frame: Record<string, unknown> = TO_CREDITS,
 ): string[] {
   return [
-    'event: text\ndata: {"delta":"Opening Credits & billing for you."}\n\n',
+    'event: text\ndata: {"delta":"Opening Billing for you."}\n\n',
     `event: navigate\ndata: ${JSON.stringify(frame)}\n\n`,
     'event: done\ndata: {"disclosure":null,"metered":true}\n\n',
   ];
@@ -253,7 +253,7 @@ describe('"take me to billing page"', () => {
     // change, so a move nobody clicked for has to say where it went.
     expect(
       screen.getByText(
-        "Opened Credits & billing, under Account in the left sidebar.",
+        "Opened Billing, in the left sidebar.",
       ),
     ).toBeTruthy();
     // …and where the caret is when they get there: the skip-link target, not the sidebar.
@@ -272,13 +272,13 @@ describe('"take me to billing page"', () => {
 
     expect(nav.pushed).toEqual([]);
     expect(
-      screen.getByRole("dialog", { name: "Open Credits & billing?" }),
+      screen.getByRole("dialog", { name: "Open Billing?" }),
     ).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Stay here" }));
     });
     expect(nav.pushed).toEqual([]);
-    // The receipt goes with the refusal: "Opening Credits & billing" stops being true the
+    // The receipt goes with the refusal: "Opening Billing" stops being true the
     // moment they say no.
     expect(screen.queryByText(TO_CREDITS.detail)).toBeNull();
   });
@@ -290,7 +290,7 @@ describe('"take me to billing page"', () => {
     await act(async () => {
       fireEvent.keyDown(stay, { key: "Escape" });
     });
-    expect(screen.queryByRole("dialog", { name: "Open Credits & billing?" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Open Billing?" })).toBeNull();
     expect(nav.pushed).toEqual([]);
     // The panel the person chose to stay in is still open. (Read off the launcher: a
     // closing panel stays in the DOM for its exit animation.)
@@ -301,7 +301,7 @@ describe('"take me to billing page"', () => {
     await askToBeTaken(HAS_A_FORM);
     await act(async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: "Open Credits & billing" }),
+        screen.getByRole("button", { name: "Open Billing" }),
       );
     });
     expect(nav.pushed).toEqual(["/c/acme/billing"]);

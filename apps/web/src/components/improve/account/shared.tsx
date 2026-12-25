@@ -7,8 +7,11 @@
  */
 
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
+import { ProblemNotice, Skeleton, type NoticeTone } from "@/components/ui";
 import { useAccountImprove, type AccountImprove } from "@/lib/api/accountImprove";
 import { useClientRealm } from "@/lib/api/session";
 import { clockRange } from "@/lib/clock";
@@ -16,6 +19,61 @@ import { clockRange } from "@/lib/clock";
 export type AccountCardProps = {
   slug: string;
 };
+
+/** What a card's folded row says: its answer, and what is left to do about it. */
+export interface RowSays {
+  value: string | null;
+  chip?: { tone: NoticeTone; words: string } | null;
+  /** Looked at, with nothing to do. */
+  done?: boolean;
+}
+
+/** One card of the page as a row that says its answer; its figures and buttons are inside. */
+export function AccountRow({
+  id,
+  title,
+  tone,
+  icon,
+  hint,
+  info,
+  says,
+  children,
+}: {
+  id: string;
+  title: string;
+  tone: FoldTone;
+  icon: LucideIcon;
+  hint: string;
+  info?: ReactNode;
+  says: RowSays;
+  children: ReactNode;
+}) {
+  return (
+    <FoldSection
+      id={id}
+      title={title}
+      tone={tone}
+      icon={icon}
+      hint={hint}
+      info={info}
+      done={says.done}
+      value={
+        <RowValue chip={says.chip?.words} tone={says.chip?.tone}>
+          {says.value}
+        </RowValue>
+      }
+    >
+      {children}
+    </FoldSection>
+  );
+}
+
+/** `say` over the read the cards share, once there is one. */
+export function useRowSays(say: (data: AccountImprove) => RowSays): RowSays {
+  const read = useAccountImprove(useClientRealm().session);
+  if (read.data) return say(read.data);
+  return { value: read.isLoading ? null : NOT_LOADED };
+}
 
 export function WithAccountImprove({
   label,

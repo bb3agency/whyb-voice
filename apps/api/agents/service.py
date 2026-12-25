@@ -930,9 +930,7 @@ def _assert_has_a_script(agent: AgentRow) -> str:
         ),
         # An agent has no script of its own (D-997): what it knows comes from the business,
         # and a new agent's first body is written from it (`lifecycle.first_body_from_facts`).
-        remediation=(
-            "Add what your business offers on What your agents know. Then put it on the phone."
-        ),
+        remediation=("Add what your business offers on Knowledge. Then put it on the phone."),
     )
 
 

@@ -1,16 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useEffect } from "react";
 
 import { PanelBoundary } from "@/app/admin/PanelBoundary";
 import { useAdminAccess } from "@/app/admin/access";
+import { FoldGroup, openFold } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ReadFailure } from "@/components/admin/readFailure";
-import { KeepRoom } from "@/components/arc/waiting";
-import { FoldPanels } from "@/components/console/foldPanel";
-import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
-import { Skeleton } from "@/components/ui";
 import { usePlatformState } from "@/lib/api/admin";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
@@ -18,7 +14,7 @@ import { noFill } from "@/lib/copilot/types";
 import { AuditChainPanel } from "./AuditChainPanel";
 import { CarrierRecordingsPanel } from "./CarrierRecordingsPanel";
 import { EngineDriftPanel } from "./EngineDriftPanel";
-import { EngineHealthPanel } from "./EngineHealthPanel";
+import { engineHealthState, EngineHealthPanel, useEngineHealth } from "./EngineHealthPanel";
 import { LoadShedPanel } from "./LoadShedPanel";
 import { OutboundHaltPanel } from "./OutboundHaltPanel";
 import { OpsStatusStrip } from "./OpsStatusStrip";
@@ -30,7 +26,6 @@ import { VendorDeletionsPanel } from "./VendorDeletionsPanel";
 import { WebhooksPanel } from "./WebhooksPanel";
 import { opsAccess } from "./opsAccess";
 import { deadLetterState, engineDriftState } from "./opsSurfaceState";
-import { OpsJumps } from "./ToolFold";
 
 /**
  * The operations surface — the big red switch, the load-shed mode, the one legal fact
@@ -172,8 +167,13 @@ import { OpsJumps } from "./ToolFold";
 
 export function OpsSurface() {
   const state = usePlatformState();
-  const [jumps, setJumps] = useState<Readonly<Record<string, number>>>({});
-  const jump = useCallback((id: string) => setJumps((was) => ({ ...was, [id]: (was[id] ?? 0) + 1 })), []);
+  const health = engineHealthState(useEngineHealth());
+  // A link pressed on this same page changes the address without mounting the row it names.
+  useEffect(() => {
+    const landed = () => openFold(window.location.hash.slice(1));
+    window.addEventListener("hashchange", landed);
+    return () => window.removeEventListener("hashchange", landed);
+  }, []);
   const mayManage = useAdminAccess("ops:manage", "change platform-wide switches");
   // The SAME permission — every route on `/v1/ops` is `ops:manage` — asked with a second
   // sentence, because the refusal is read beside the control and "you cannot change
@@ -274,9 +274,6 @@ export function OpsSurface() {
 
   return (
     <PageStack>
-      <PageTop
-        summary="Each switch here affects every client and needs a reason."
-      />
       {/* An account that may not see them is told so below, where the switches would be. */}
       {state.error && !mayManage.refused && (
         <Panel>
@@ -287,100 +284,53 @@ export function OpsSurface() {
           />
         </Panel>
       )}
+      {!state.isLoading && !platform && <UnknownStatePanel reason={access.reason} alone={!state.data} />}
       {/* Every part has its own boundary: one that meets a value it does not know must not take the
           big red switch off the page with it. */}
+      {/* Out of sight, not taken down, while the state cannot be read: a poll that fails once
+          would otherwise throw away the reason somebody is typing. */}
+      {state.data && (
+        <div id={platform && "outbound"} hidden={!platform} className="empty:hidden">
+          <PanelBoundary title="Outgoing calls">
+            <OutboundHaltPanel state={state.data} known={platform !== undefined} access={access} />
+          </PanelBoundary>
+        </div>
+      )}
       <PanelBoundary title="The summary">
-        <OpsStatusStrip platform={platform} deadLetters={deadLetters} engineDrift={engineDrift} onJump={jump} />
+        <OpsStatusStrip
+          platform={platform}
+          deadLetters={deadLetters}
+          engineDrift={engineDrift}
+          health={health}
+          onJump={openFold}
+        />
       </PanelBoundary>
 
-      {/* The switches are never folded: in an incident they must be one glance away. They come first,
-          side by side where there is room, then what the platform says of itself. */}
-      <div className="@container">
-        <div className="grid grid-cols-1 gap-(--panel-gap,1.25rem) *:scroll-mt-4 @4xl:grid-cols-2 @4xl:*:grid">
-          {state.isLoading ? (
-            <>
-              <KeepRoom name="ops.outbound">
-                <Panel>
-                  <Skeleton rows={3} />
-                </Panel>
-              </KeepRoom>
-              <KeepRoom name="ops.slowdown">
-                <Panel>
-                  <Skeleton rows={3} />
-                </Panel>
-              </KeepRoom>
-            </>
-          ) : (
-            <>
-              {!platform && (
-                <div className="@4xl:col-span-2">
-                  <UnknownStatePanel reason={access.reason} />
-                </div>
-              )}
-              {/* Out of sight, not taken down, while the state cannot be read: a poll that fails once
-                  would otherwise throw away the reason somebody is typing. */}
-              {state.data && (
-                <>
-                  <div id={platform && "outbound"} hidden={!platform}>
-                    <PanelBoundary title="Outgoing calls">
-                      <KeepRoom name="ops.outbound">
-                        <OutboundHaltPanel state={state.data} known={platform !== undefined} access={access} />
-                      </KeepRoom>
-                    </PanelBoundary>
-                  </div>
-                  <div id={platform && "slowdown"} hidden={!platform}>
-                    <PanelBoundary title="Slowdown">
-                      <KeepRoom name="ops.slowdown">
-                        <LoadShedPanel state={state.data} known={platform !== undefined} access={access} />
-                      </KeepRoom>
-                    </PanelBoundary>
-                  </div>
-                </>
-              )}
-            </>
-          )}
-          <div id="engine-health">
-            <PanelBoundary title="Whether the voice platform answers">
-              <KeepRoom name="ops.health">
-                <EngineHealthPanel />
-              </KeepRoom>
-            </PanelBoundary>
-          </div>
-          {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on
-              the agent's own screen (D-121/D-123). */}
-          <div id="drift">
-            <PanelBoundary title="What the voice platform is running">
-              <KeepRoom name="ops.drift">
-                <Section
-                  panel
-                  title="What the voice platform is running"
-                  info={
-                    <p>
-                      Every half hour we read each agent back from the voice platform (one for each live
-                      line, running campaign, test copy and script test) and compare it with what we
-                      published. The check only reads; it changes nothing.
-                    </p>
-                  }
-                >
-                  <EngineDriftPanel drift={engineDrift} />
-                </Section>
-              </KeepRoom>
-            </PanelBoundary>
-          </div>
-        </div>
-      </div>
-
-      {/* Gated on the permission and NOT on `access`: none of these but the registration acts on
-          the platform row, so an unreadable row is no reason to withhold them. */}
-      <OpsJumps.Provider value={jumps}>
-        <FoldPanels header={<h2 className="text-heading text-ink">Recovery and records</h2>}>
+      <section aria-labelledby="ops-rows">
+        {/* As tall as the button of the rows, which is pulled up beside it. */}
+        <h2 id="ops-rows" className="mb-3 flex h-9 items-center text-heading text-ink">
+          Switches and records
+        </h2>
+        {/* One left edge for what each row holds now. */}
+        <FoldGroup rows className="sm:[&>[data-fold-row]>div>h2]:min-w-60">
           <PanelBoundary title="Stuck messages">
             <OutboxReplayPanel access={mayRecover} queue={deadLetters} />
           </PanelBoundary>
-          {/* Where vendors report to us: set up or not, last heard, last refused (D-1136). */}
-          <PanelBoundary title="Webhooks">
-            <WebhooksPanel access={mayRecover} />
+          {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on
+              the agent's own screen (D-121/D-123). */}
+          <PanelBoundary title="Agents that differ">
+            <EngineDriftPanel drift={engineDrift} />
           </PanelBoundary>
+          <PanelBoundary title="Voice platform">
+            <EngineHealthPanel />
+          </PanelBoundary>
+          {state.data ? (
+            <PanelBoundary title="Slowdown">
+              <LoadShedPanel state={state.data} known={platform !== undefined} access={access} />
+            </PanelBoundary>
+          ) : null}
+          {/* From here on gated on the permission and NOT on `access`: none of these but the
+              registration acts on the platform row, so an unreadable row is no reason to withhold them. */}
           {/* What an erasure leaves for a person to ask a vendor for (D-1097). */}
           <PanelBoundary title="Deletions to ask for">
             <VendorDeletionsPanel access={mayRecover} />
@@ -388,6 +338,10 @@ export function OpsSurface() {
           {/* Recordings the phone company holds, which we never ask it to make (WP5). */}
           <PanelBoundary title="Carrier recordings">
             <CarrierRecordingsPanel access={mayRecover} />
+          </PanelBoundary>
+          {/* Where vendors report to us: set up or not, last heard, last refused (D-1136). */}
+          <PanelBoundary title="Webhooks">
+            <WebhooksPanel access={mayRecover} />
           </PanelBoundary>
           {/* Our call loop on Pipecat Cloud: instances, calls, secret set, logs. */}
           <PanelBoundary title="Call loop on Pipecat Cloud">
@@ -397,14 +351,12 @@ export function OpsSurface() {
             <AuditChainPanel access={mayRecover} />
           </PanelBoundary>
           {state.data ? (
-            <div hidden={!platform}>
-              <PanelBoundary title="Our telemarketer registration">
-                <TmRegistrationPanel registration={state.data.tm_registration} access={access} />
-              </PanelBoundary>
-            </div>
+            <PanelBoundary title="Our telemarketer registration">
+              <TmRegistrationPanel registration={state.data.tm_registration} known={platform !== undefined} access={access} />
+            </PanelBoundary>
           ) : null}
-        </FoldPanels>
-      </OpsJumps.Provider>
+        </FoldGroup>
+      </section>
     </PageStack>
   );
 }

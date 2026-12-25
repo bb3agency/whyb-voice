@@ -120,7 +120,7 @@ class InboundLineOut(_Out):
     live: bool
     #: Live, but its last script save or change of voice is not on calls yet.
     awaits_put_live: bool
-    #: The sources from What your agents know this line is written from.
+    #: The sources from Knowledge this line is written from.
     source_ids: list[UUID]
     numbers: list[LineNumberOut]
     #: The languages its calls are in, main first: a step's examples are written in each.
@@ -378,7 +378,7 @@ class InboundLineSourcesIn(BaseModel):
     "/{line_id}/sources",
     response_model=InboundLineOut,
     openapi_extra=permission_meta("org:manage"),
-    summary="Choose the sources from What your agents know that Pip writes this line from",
+    summary="Choose the sources from Knowledge that Pip writes this line from",
 )
 async def set_sources(
     line_id: UUID, payload: InboundLineSourcesIn, principal: Writer

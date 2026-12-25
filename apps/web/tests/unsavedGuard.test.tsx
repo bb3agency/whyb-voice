@@ -155,8 +155,6 @@ describe("an editor that has been touched", () => {
         contacts: [{ id: "c1", label: "Ravi", phone_e164: "+919000000001", note: null }],
       },
     });
-    const fold = await screen.findByRole("button", { name: "Transfer to a person" });
-    if (fold.getAttribute("aria-expanded") === "false") fireEvent.click(fold);
     fireEvent.click(await screen.findByRole("button", { name: "Add a note about Ravi" }));
 
     // Nothing typed yet: the same screen must not ask.

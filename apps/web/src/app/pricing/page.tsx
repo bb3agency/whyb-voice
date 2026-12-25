@@ -109,7 +109,7 @@ function otherCharges(card: PublicRateCard | null): readonly Detail[] {
             </p>
           ) : (
             <p>
-              {formatPayableINR(fee)} a month, the same for every client. You pay it in Credits &amp; billing, and
+              {formatPayableINR(fee)} a month, the same for every client. You pay it in Billing, and
               it is never taken from your calling credit. Free-trial accounts do not pay it. If it is unpaid seven
               days after it is due, outgoing calls pause until you pay, and incoming calls keep being answered.
             </p>

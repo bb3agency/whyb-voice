@@ -32,7 +32,8 @@ import { destinationName } from "./destinationName";
 /** On a phone the rest of a row stands under its name, past the icon. */
 const UNDER_NAME = "max-sm:pl-13!";
 
-const unlinked = (endpoint: Endpoint) =>
+/** A sheet whose Google account is gone: nothing reaches it. */
+export const unlinked = (endpoint: Endpoint) =>
   endpoint.active && endpoint.kind === SHEET_KIND && !endpoint.secret_fingerprint;
 
 /** What signs or carries its deliveries: which secret for a webhook, whether an account is

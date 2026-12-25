@@ -25,7 +25,15 @@ export interface LeadRowKit {
   renderCell: (column: LeadColumn, lead: Lead) => ReactNode;
   /** Once per row, in its first cell — an inline edit that failed and reverted. */
   rowFailure: (lead: Lead) => ReactNode;
+  /** The same, whichever control it was about: for a row that shows the stage outside its column. */
+  failure: (lead: Lead) => ReactNode;
   callCell: (lead: Lead) => ReactNode;
+  /** The call button as an icon, for a one-line row. */
+  callIcon: (lead: Lead) => ReactNode;
+  /** The stage in its own chip, changeable in place, as wide as its words. */
+  stageChip: (lead: Lead) => ReactNode;
+  /** What the last call came to, else what is next, on one line. */
+  lastLine: (lead: Lead) => ReactNode;
   ownerCell: (lead: Lead, className: string) => ReactNode;
   statusCell: (lead: Lead, className: string) => ReactNode;
   hrefFor: (lead: Lead) => string;

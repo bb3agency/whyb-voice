@@ -908,7 +908,7 @@ async def undo_dismissal(
                 code="question_not_waiting",
                 title="That could not be undone",
                 detail="This question was answered or removed again since, so it was not put back.",
-                remediation="If your agents still need an answer, add it to What your agents know.",
+                remediation="If your agents still need an answer, add it to Knowledge.",
             )
     return Reopened(key=key, gaps_reopened=reopened, changed=bool(reopened or unsettled))
 

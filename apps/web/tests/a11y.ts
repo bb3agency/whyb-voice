@@ -325,7 +325,7 @@ export const UNSWEPT_SCREENS: Record<string, string> = {
       // CLOSED BY: deleting these files, a decision about old links.
       "a server redirect into a tab of the agent page (D-825) — it renders no markup to " +
         "scan, and under jsdom `redirect()` throws `NEXT_REDIRECT`. What it redirects TO is " +
-        "swept: the agent page under `section=training` and `section=script`.",
+        "swept: the agent page under `section=training` and `section=opening`.",
     ]),
   ),
   ...Object.fromEntries(

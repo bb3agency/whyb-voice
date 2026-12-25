@@ -174,7 +174,7 @@ export function UploadRow({
           {steps && (
             <Disclosure
               variant="inline"
-              headingLevel={4}
+              headingLevel={3}
               title={`Step ${steps.current + 1} of ${steps.steps.length}`}
               showLabel="Show steps"
               hideLabel="Hide steps"

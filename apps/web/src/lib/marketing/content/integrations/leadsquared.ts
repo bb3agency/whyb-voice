@@ -22,7 +22,7 @@ export const page: IntegrationPageCopy = {
           caption: "The two directions side by side",
           head: ["What we compare", "LeadSquared to the agent", "The agent to LeadSquared"],
           rows: [
-            ["Where you set it", "Lead sources & hours, Add source", "Integrations, Send results to"],
+            ["Where you set it", "Sources and hours, Add source", "Integrations, Send results somewhere"],
             ["What LeadSquared needs", "A webhook on lead creation", "Your access key, secret key and API host"],
             ["What moves", "Phone, name, email, lead ID, do-not-call mark", "Phone, name, and the call details you pick"],
             ["When", "When a lead is created in LeadSquared", "After a lead or a call is finished here"],
@@ -67,7 +67,7 @@ export const page: IntegrationPageCopy = {
           kind: "steps",
           items: [
             { title: "Find your keys", body: "In LeadSquared: My Profile, Settings, API and Webhooks, API Access Keys. The API host is on the same page. The secret key is shown only once, so copy it then." },
-            { title: "Add the destination", body: "Under Integrations, find Send results to, add a destination and choose LeadSquared. Paste the host and both keys." },
+            { title: "Add the destination", body: "Under Integrations, press Send results somewhere and choose LeadSquared. Paste the host and both keys." },
             { title: "Name a field for the call result", body: "Make a field in LeadSquared first, for example mx_Call_Outcome, and type its name. Leave this empty if you only want new leads sent. You can map other details, such as budget, to more fields." },
           ],
         },

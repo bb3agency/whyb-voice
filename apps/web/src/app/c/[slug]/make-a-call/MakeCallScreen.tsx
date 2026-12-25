@@ -256,7 +256,6 @@ export function MakeCallScreen({
               ? { href: href(`/c/${session.orgSlug}/leads/${leadId}`), label: `Back to the ${nouns.lead}` }
               : undefined
         }
-        summary="Have an agent call one person, now or at a time you pick."
       />
       <AnswersOnlyNotice />
       {/* On a phone: the form, what is booked, the history. */}

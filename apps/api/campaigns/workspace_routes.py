@@ -123,7 +123,7 @@ class WorkspaceOut(_Out):
     main_task: str
     script: CallScript | None
     proposal: CampaignProposalOut | None
-    #: The sources from What your agents know the campaign is written from.
+    #: The sources from Knowledge the campaign is written from.
     source_ids: list[UUID]
     #: Pip is writing the outcome of a step that has none; the call flow shows it at work.
     step_outcomes_pending: bool = False
@@ -714,7 +714,7 @@ class CampaignSourcesIn(BaseModel):
     "/{campaign_id}/sources",
     response_model=WorkspaceOut,
     openapi_extra=permission_meta("leads:dispatch"),
-    summary="Choose the sources from What your agents know that Pip writes the campaign from",
+    summary="Choose the sources from Knowledge that Pip writes the campaign from",
 )
 async def set_sources(
     campaign_id: UUID,
@@ -779,7 +779,7 @@ async def _note_added(
     response_model=WorkspaceOut,
     status_code=201,
     openapi_extra=permission_meta("kb:write"),
-    summary="Write a note into What your agents know and pick it for the campaign",
+    summary="Write a note into Knowledge and pick it for the campaign",
 )
 async def add_note(
     campaign_id: UUID,
@@ -811,7 +811,7 @@ class CampaignLinkIn(BaseModel):
     response_model=WorkspaceOut,
     status_code=201,
     openapi_extra=permission_meta("kb:write"),
-    summary="Add a web page to What your agents know and pick it for the campaign",
+    summary="Add a web page to Knowledge and pick it for the campaign",
 )
 async def add_link(
     campaign_id: UUID,
@@ -1024,7 +1024,7 @@ class CampaignAnswerIn(BaseModel):
     response_model=WorkspaceOut,
     status_code=201,
     openapi_extra=permission_meta("kb:write"),
-    summary="Answer a question the agent could not: a note in What your agents know, picked",
+    summary="Answer a question the agent could not: a note in Knowledge, picked",
 )
 async def answer_question(
     campaign_id: UUID,
@@ -1033,9 +1033,9 @@ async def answer_question(
     request: Request,
     principal: KbWriter,
 ) -> WorkspaceOut:
-    """The answer goes into What your agents know, so every agent can give it, and the
+    """The answer goes into Knowledge, so every agent can give it, and the
     campaign picks it, so the next script Pip writes works it in; the owner updates the
-    script to put it on calls. The question leaves What your agents know's own list too."""
+    script to put it on calls. The question leaves Knowledge's own list too."""
     teach_questions.refuse_holding(payload.answer)
     await _note_added(
         session,
@@ -1675,7 +1675,7 @@ async def end_campaign_test_call(
     response_model=WorkspaceOut,
     status_code=201,
     openapi_extra=permission_meta("kb:write"),
-    summary="Upload a file into What your agents know and pick it; a copy there is reused",
+    summary="Upload a file into Knowledge and pick it; a copy there is reused",
 )
 async def upload_source(
     campaign_id: UUID,

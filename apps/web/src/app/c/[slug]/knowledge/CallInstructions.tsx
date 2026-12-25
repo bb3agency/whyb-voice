@@ -48,7 +48,7 @@ export function CallInstructions({
   return (
     <div className="space-y-2">
       <p className="text-body text-ink">{count}. Not used as facts.</p>
-      <Disclosure variant="inline" headingLevel={4} title="See them">
+      <Disclosure variant="inline" headingLevel={3} title="See them">
         {list}
       </Disclosure>
       <WhereTheyAreUsed />

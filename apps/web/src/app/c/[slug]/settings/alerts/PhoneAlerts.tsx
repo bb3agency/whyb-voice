@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Smartphone } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
 import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import {
   usePausePhoneDevice,
@@ -24,6 +24,8 @@ import {
 } from "@/lib/desktopAlerts";
 import { thisDeviceId } from "@/lib/phoneDevice";
 
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
 import { DeviceRow } from "./DeviceRow";
 
 /**
@@ -35,8 +37,29 @@ import { DeviceRow } from "./DeviceRow";
 export function PhoneAlerts() {
   const session = useClientSession();
   const status = usePushStatus(session);
+  const devices = status.data?.devices ?? [];
   return (
-    <Section panel title="On your phone" description="Alerts even when WHYB Voice is closed.">
+    <FoldSection
+      id="on-your-phone"
+      title="On your phone"
+      tone="script"
+      icon={Smartphone}
+      value={
+        <RowValue chip={devices.some((device) => pausedWords(device) !== null) ? "Paused" : null}>
+          {!status.data
+            ? status.isError
+              ? NOT_LOADED
+              : null
+            : devices.length > 0
+              ? devices.map((device) => device.label ?? "Unnamed").join(", ")
+              : status.data.available
+                ? "Off"
+                : "Not yet"}
+        </RowValue>
+      }
+      done={devices.length > 0}
+      hint="Alerts even when WHYB Voice is closed."
+    >
       {status.error != null ? (
         <ProblemNotice error={status.error} what="Phone alerts did not load." onRetry={() => void status.refetch()} />
       ) : !status.data ? (
@@ -44,7 +67,7 @@ export function PhoneAlerts() {
       ) : (
         <PhoneAlertRows status={status.data} />
       )}
-    </Section>
+    </FoldSection>
   );
 }
 

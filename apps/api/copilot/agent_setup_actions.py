@@ -271,7 +271,7 @@ AGENT_PREPARE: Final = ActionTool(
     permission="org:manage",
     object_type="agent",
     audit_action="agent.prepared",
-    where="under Try it on the agent's What it knows tab",
+    where="with Try it at the top of the agent's page",
     schema=action_schema(
         "agent_prepare",
         "Propose getting a draft or paused agent ready to try in chat, without taking calls. "
@@ -611,7 +611,7 @@ async def _plan_settings(session: AsyncSession, actor: ToolActor, args: Mapping[
     if values.get("caller_memory") is True and not current.caller_memory and not current.attested:
         raise WriteRefusedError(
             "switching caller memory on first needs the owner to confirm what these calls "
-            "collect, on the agent's Settings tab; send them there, do not switch it on here"
+            "collect, under Settings on the agent's page; send them there, do not switch it on here"
         )
     for_all = _for_all(parsed)
     shared = [s for s in values if for_all and s in call_handling.SETTING_FIELDS]
@@ -648,7 +648,7 @@ async def _plan_settings(session: AsyncSession, actor: ToolActor, args: Mapping[
         current="; ".join(was),
         proposed="; ".join(becomes),
         cost=None,
-        reversal="Change them back the same way, or on the agent's Voice and Settings tabs.",
+        reversal="Change them back the same way, or under Voice and Settings on the agent's page.",
         args={
             "agent_id": str(parsed.agent_id),
             "changes": [
@@ -810,7 +810,7 @@ AGENT_SETTINGS_SET: Final = ActionTool(
     permission="agents:write",
     object_type="agent",
     audit_action="agent.settings_set",
-    where="on the agent's Voice and Settings tabs",
+    where="under Voice and Settings on the agent's page",
     schema=action_schema(
         "agent_settings_set",
         "Propose changing how an agent sounds and handles calls. Each change is a `setting` "

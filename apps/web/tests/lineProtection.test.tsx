@@ -9,7 +9,7 @@ import { normaliseIndianMobile } from "@/lib/api/healer";
 import { problem, renderClientPage, type Routes } from "./harness";
 
 /**
- * The client's Line protection screen and the public status page (D-701).
+ * The client's If a line fails screen and the public status page (D-701).
  *
  * What matters: the problem is described in the server's own words; the backup phone is
  * an Indian mobile or nothing; turning a held line back on and approving a script rollback

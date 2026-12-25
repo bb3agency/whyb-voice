@@ -106,7 +106,7 @@ describe("auto top-up and the payment route it needs", () => {
     expect(add.getAttribute("href")).toBe("/c/acme/account#mobile-number");
   });
 
-  it("offers the method and the switch where online payment is on, and states the setting while closed", async () => {
+  it("offers the method and the switch where online payment is on", async () => {
     await renderClientPage(<Panel />, {
       "/v1/me": ME,
       "/v1/billing/auto-recharge": SETTINGS,
@@ -116,10 +116,7 @@ describe("auto top-up and the payment route it needs", () => {
     expect(await screen.findByRole("button", { name: /Approve a payment method/ })).toBeTruthy();
     expect(screen.getByRole("switch", { name: /Top up automatically/ })).toBeTruthy();
     expect(screen.queryByText(/needs online payment/i)).toBeNull();
-    // The closed row says what it is set to, and offers to set it up.
-    const summary = screen.getByText("Auto top-up").closest("summary");
-    expect(summary?.textContent).toContain("Off");
-    expect(summary?.textContent).toContain("Set up");
+    // What the folded row says is in `credits.test.tsx`.
   });
 });
 

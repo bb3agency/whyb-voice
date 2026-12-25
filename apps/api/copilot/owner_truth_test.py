@@ -254,7 +254,7 @@ def test_pip_does_not_say_it_buys_numbers() -> None:
 # --- 4. the screens it names ----------------------------------------------------------------
 
 
-#: "on the Lead sources & hours screen", "opens from the Do not call screen".
+#: "on the Sources and hours screen", "opens from the Do not call screen".
 _NAMED_SCREEN = re.compile(r"\bthe ([A-Z][\w&'-]*(?: [\w&'-]+){0,4}?) screen\b")
 
 

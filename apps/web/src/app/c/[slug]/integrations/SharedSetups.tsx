@@ -8,14 +8,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { PhoneCall, Plus } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { IconTile } from "@/components/console/iconTile";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useActionSetups, useConnectionsStatus, useCredentials, useSaveSetups } from "@/lib/api/actions";
 import { useBusinessCopy } from "@/lib/api/businessCopy";
@@ -49,6 +49,8 @@ import {
   jobOf,
 } from "../agents/actions/rows";
 import { namesOf } from "../agents/actions/sharing";
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
 import { INTEGRATIONS_ON_CALLS } from "./anchors";
 import { FootedDrawer } from "@/components/formFoot";
 import { SetupDrawer } from "./SetupDrawer";
@@ -86,6 +88,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
   }, [covering]);
   useEffect(() => {
     if (!goTo) return;
+    openFold(goTo);
     document.getElementById(goTo)?.scrollIntoView?.({ block: "start" });
     setGoTo(null);
   }, [goTo]);
@@ -107,15 +110,28 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
     </button>
   );
 
+  const toFix = rows.filter((parts) => integrationProblem(parts, creds.data)).length;
+
   return (
-    <div id={INTEGRATIONS_ON_CALLS} className="scroll-mt-5">
-      <Section
-        panel
+    <>
+      <FoldSection
+        id={INTEGRATIONS_ON_CALLS}
         title="Used on calls"
+        tone="people"
+        icon={PhoneCall}
         info={<p>To save somewhere else for one campaign or line, customise it on that campaign&rsquo;s or line&rsquo;s page.</p>}
-        action={rows.length > 0 ? add : undefined}
+        value={
+          <RowValue chip={toFix > 0 ? `${toFix} to fix` : null}>
+            {setups.data
+              ? rows.map((parts) => integrationTitle(parts, eg)).join(", ") || "Nothing set up yet"
+              : setups.isPending
+                ? null
+                : NOT_LOADED}
+          </RowValue>
+        }
+        done={rows.length > 0 && toFix === 0}
       >
-        {/* Always in sight, on a phone too: an integration set up here does nothing until 2 and 3. */}
+        {/* In sight in the open row, on a phone too: an integration set up here does nothing until 2 and 3. */}
         <ol aria-label="How to use one" className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-meta text-ink-muted">
           <li>1. Set it up here, once.</li>
           <li>
@@ -175,7 +191,8 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
             )}
           </AccountFixes>
         )}
-      </Section>
+        {rows.length > 0 ? <div className="mt-4 border-t border-line pt-4">{add}</div> : null}
+      </FoldSection>
 
       <FootedDrawer
         open={adding !== null}
@@ -246,6 +263,6 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
           onClose={() => setOpened(null)}
         />
       ) : null}
-    </div>
+    </>
   );
 }

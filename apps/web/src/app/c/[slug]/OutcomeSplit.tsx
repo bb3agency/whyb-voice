@@ -1,10 +1,15 @@
 "use client";
 
+import { PieChart } from "lucide-react";
+
 import { BarChart } from "@/components/arc/bar-chart";
-import { Panel } from "@/components/console/panel";
 import { formatCount } from "@/components/ui";
 import { OUTCOME_ORDER, endingLabel } from "@/lib/callReview";
 import { callResult, type ResultFamily } from "@/lib/resultTone";
+
+import { FoldSection } from "./campaigns/FoldSection";
+
+const TITLE = "How calls ended";
 
 /** Full class names, so the build keeps them. */
 const FILL: Record<ResultFamily, string> = {
@@ -32,16 +37,25 @@ export function outcomeFill(key: string): string {
  * calls-per-day chart and one outcome split). A ranked horizontal bar list, longest first,
  * each bar with its count at the tip, so it reads without a legend. The keys are the
  * server's tags (`call_back_booked`, `missed` …), named as the call log names them.
+ *
+ * A row until opened, which says how many people we spoke to and how many calls were missed: the
+ * server's own two counts of the same week, not a sum of the bars.
  */
-export function OutcomeSplit({ split }: { split: Record<string, number> }) {
+export function OutcomeSplit({ split, spoke, missed }: { split: Record<string, number>; spoke: number; missed: number }) {
   const rows = Object.entries(split)
     .filter(([, count]) => count > 0)
     .sort((a, b) => b[1] - a[1]);
   return (
-    <Panel>
+    <FoldSection
+      id="how-calls-ended"
+      title={TITLE}
+      tone="people"
+      icon={PieChart}
+      value={spoke + missed > 0 ? `${formatCount(spoke)} spoke, ${formatCount(missed)} missed` : "None yet"}
+    >
       <BarChart
-        title="How calls ended"
-        heading={2}
+        title={TITLE}
+        hideTitle
         description="Last 7 days"
         orientation="horizontal"
         showValues
@@ -53,6 +67,6 @@ export function OutcomeSplit({ split }: { split: Record<string, number> }) {
         ]}
         empty="No outcomes recorded in the last 7 days yet."
       />
-    </Panel>
+    </FoldSection>
   );
 }

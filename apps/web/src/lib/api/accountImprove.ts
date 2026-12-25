@@ -4,7 +4,7 @@
  * The account-wide Improve page (`GET /v1/improve`, `campaigns/account_improve.py`) and Pip's
  * weekly summaries (`GET /v1/improve/weekly-summaries`). One read feeds every section; the
  * knowledge gaps come from the teach questions (`teachQuestions.ts`), which already serve
- * "What your agents know".
+ * "Knowledge".
  */
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";

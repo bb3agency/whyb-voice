@@ -1,43 +1,42 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import { Megaphone } from "lucide-react";
+
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatINR } from "@/components/ui";
-import { Section } from "@/components/console/section";
-import { PinnedCards } from "@/components/copilot/PinnedCards";
+import { LinkRow } from "@/components/console/linkRows";
 import { LIVE_PAGE, LIVE_STATUS } from "@/components/console/liveCalls";
-import { Metric } from "@/components/console/metric";
 import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { useAgentStats, useAgents } from "@/lib/api/agents";
+import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
+import { useAgents } from "@/lib/api/agents";
 import { useAnalyticsStats } from "@/lib/api/analytics";
 import { useAttention } from "@/lib/api/attention";
 import { setupHref, useBusinessProfile } from "@/lib/api/businessProfile";
-import { useCampaignNumbers, useCampaigns } from "@/lib/api/campaigns";
+import { useCampaignNumbers, useCampaigns, type CampaignSummary } from "@/lib/api/campaigns";
 import { useFirstRun } from "@/lib/api/firstRun";
 import { useForwarding } from "@/lib/api/forwarding";
 import { goLiveOffered, useGoLive } from "@/lib/api/goLive";
 import { useLineIncidents } from "@/lib/api/healer";
 import { useCalls, useDashboard, useMe, useUsage, useWriteAccess } from "@/lib/api/hooks";
 import { useKnowledgeGaps } from "@/lib/api/knowledgeGaps";
-import { useLeadStages, useStageLabels } from "@/lib/api/leadStages";
+import { useLeadStages } from "@/lib/api/leadStages";
 import { usePins } from "@/lib/api/pins";
 import { useCostPerResult, useDailySummary } from "@/lib/api/proof";
 import { useAccountReadiness } from "@/lib/api/readiness";
 import { useClientRealm } from "@/lib/api/session";
-import { activeTrial, trialEndsAt, useWallet } from "@/lib/api/wallet";
-import { callersWord, useBusinessCapabilities } from "@/lib/businessCapabilities";
+import { activeTrial, trialEndsAt, useWallet, walletState } from "@/lib/api/wallet";
 import { openAssistant } from "@/lib/copilot/launcher";
 import { resolveDestination } from "@/lib/copilot/navigate";
 import { useCopilotNotes } from "@/lib/copilot/notes";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
-import { goalReachedWords } from "@/lib/goalStage";
+import { isDeleted } from "@/lib/agentState";
 import { unanswered, useHold } from "@/lib/useHold";
 
+import { AfterHours } from "./AfterHours";
 import { AgentsAtAGlance } from "./AgentsAtAGlance";
 import { CallingCreditTile } from "./CallingCreditTile";
 import { CostPerLead } from "./CostPerLead";
@@ -48,11 +47,14 @@ import { ReadFailedRow } from "./homeNotices";
 import { LatestCalls } from "./LatestCalls";
 import { LineNotice } from "./LineNotice";
 import { OutcomeSplit } from "./OutcomeSplit";
+import { PinnedRow } from "./PinnedRow";
 import { PipNotes } from "./PipNotes";
 import { SentimentSplit } from "./SentimentSplit";
 import { SpendThisMonth } from "./SpendThisMonth";
 import { NextSteps } from "./NextSteps";
-import { WeekActions, WeekRecap } from "./WeekRecap";
+import { WeekActions, WeekRecap, besideTheName, placeActions, recapActions } from "./WeekRecap";
+import { CampaignTop } from "./campaigns/CampaignTop";
+import { FoldGroup } from "./campaigns/FoldSection";
 import { ExistingNumberPrompt } from "@/components/forwarding/ExistingNumberPrompt";
 import { HOME } from "./_ui/copy";
 import { JobStartersCard } from "./JobStartersCard";
@@ -109,15 +111,12 @@ export function DashboardScreen({ slug }: { slug: string }) {
   const recent = useCalls(session, { limit: 6 });
   // The calls on the line now: the top bar's own query, so no extra request.
   const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
-  const caps = useBusinessCapabilities();
-  const stageLabels = useStageLabels();
   // The triage queue's size — same query key the header bell reads, so this costs no
   // extra request. The dashboard is the daily entry point and used to never link to
   // the one list with a time cost attached to ignoring it (ux-audit D2). Renders
   // nothing until the server answers, and nothing on zero — exactly as the bell does.
   const attention = useAttention(session);
   const agents = useAgents(session);
-  const agentStats = useAgentStats(session);
   // Last 7 IST days against the 7 before, the server's default window, without the owner's
   // own test calls: the cost-per-lead tile beside it leaves them out too (L3-05).
   const stats = useAnalyticsStats(session, { testCalls: false });
@@ -150,7 +149,7 @@ export function DashboardScreen({ slug }: { slug: string }) {
    * their requests would leave a round trip late and each card would push the page down.
    * Calling the same hooks here (same keys, so no second request) starts them in parallel,
    * and the skeleton below waits for them, so the page arrives in one paint. Pip's notes stand
-   * with them, and the business's own stage names are in the sentence at the top; a view-as session never reads those, so it does not wait for them. A failed
+   * with them, and the business's own stage names are in "Needs you"; a view-as session never reads those, so it does not wait for them. A failed
    * notice read does not hold the page, and one still in flight does for a few seconds only
    * (`useHold`): the figures are worth more than a page that does not move.
    */
@@ -293,8 +292,11 @@ export function DashboardScreen({ slug }: { slug: string }) {
   if (firstRunUndecided || dashboard.isLoading || holding) {
     return (
       <>
-        <PageTop summaryPending="Your agents handled 12 calls today. 3 people reached the goal, waiting for a follow-up." />
+        <PageTop />
         <PageStack>
+          <Panel>
+            <Skeleton rows={2} />
+          </Panel>
           <PageColumns
             side={
               <Panel>
@@ -371,70 +373,40 @@ export function DashboardScreen({ slug }: { slug: string }) {
   // Counted only from a read that arrived: while it is in flight nothing is claimed, and a failed
   // one says so in the notices below rather than reading as "nobody is on a call".
   const onCalls = new Map<string, number>();
-  let onNow = 0;
   if (live.isSuccess) {
     for (const call of live.data) {
       if (call.agent_id) onCalls.set(call.agent_id, (onCalls.get(call.agent_id) ?? 0) + 1);
     }
-    onNow = live.data.length;
   }
+
+  const offered = recapActions({
+    data,
+    agents: agents.data?.filter((agent) => !isDeleted(agent)),
+    wallet: wallet.data,
+    campaigns: campaigns.data,
+    access: {
+      addCredit: creditAccess.allowed,
+      createAgent: agentAccess.allowed,
+      runCampaigns: campaignAccess.allowed,
+    },
+  });
+  const actions = placeActions(offered);
+  // What the top has no room for, on this width or on a phone, keeps a place further down.
+  const further = (key: "campaign" | "create-agent") => offered.find((action) => action.key === key && action !== actions.phone);
+  const campaignsRow = further("campaign");
+  const addAgent = further("create-agent");
+  // An invoiced account has no credit to show, and staff are not shown the month's bill.
+  const showsMoney = seesSpend || !wallet.data || walletState(wallet.data) !== "not-prepaid";
+  // On a phone what needs you comes after the calls, unless calls have stopped: that cannot wait.
+  const stopped = wallet.data !== undefined && walletState(wallet.data) === "stopped";
 
   return (
     <>
-      <PageTop
-        summary={
-          <>
-            {data.calls_today > 0 ? (
-              <>
-                Your agents handled{" "}
-                <b>
-                  {formatCount(data.calls_today)} {HOME.callsToday(data.calls_today)}
-                </b>{" "}
-                today.
-              </>
-            ) : (
-              HOME.noCallsToday
-            )}
-            {data.hot_leads_open > 0 ? (
-              <>
-                {" "}
-                <b>{formatCount(data.hot_leads_open)}</b>{" "}
-                {HOME.goalReached(
-                  data.hot_leads_open,
-                  caps.callerNoun ?? "person",
-                  callersWord(caps, "people"),
-                  goalReachedWords(stageLabels),
-                )}
-                , {HOME.waitingFollowUp}.
-              </>
-            ) : null}
-            {onNow > 0 ? (
-              <>
-                {" "}
-                <b>{onNow >= LIVE_PAGE ? `${LIVE_PAGE}+` : onNow}</b> {HOME.onNow(onNow)}
-              </>
-            ) : null}
-          </>
-        }
-        actions={
-          <WeekActions
-            data={data}
-            agents={agents.data}
-            wallet={wallet.data}
-            campaigns={campaigns.data}
-            access={{
-              addCredit: creditAccess.allowed,
-              createAgent: agentAccess.allowed,
-              runCampaigns: campaignAccess.allowed,
-            }}
-            quiet={settingUp}
-            href={path}
-          />
-        }
-      />
+      {besideTheName(actions) ? <CampaignTop list /> : null}
+      <PageTop actions={<WeekActions actions={actions} quiet={settingUp} href={path} />} />
       <PageStack>
-        {/* What needs the owner first, each rendering nothing when there is nothing to say. */}
-        <Panel className="space-y-3 empty:hidden">
+        {/* What has gone wrong, each rendering nothing when there is nothing to say. */}
+        <Panel className="space-y-2 py-3! empty:hidden">
           {/* A poll that failed after the figures arrived: they stay (they were true when read)
               and this says they may be behind. */}
           {dashboard.error ? <ProblemNotice what="These figures did not refresh." error={dashboard.error} onRetry={() => void dashboard.refetch()} /> : null}
@@ -463,6 +435,19 @@ export function DashboardScreen({ slug }: { slug: string }) {
               {HOME.liveFailed}
             </ReadFailedRow>
           ) : null}
+        </Panel>
+
+        {data.trial?.on_trial ? <TrialCallPanel slug={slug} trial={data.trial} canAddCredit={creditAccess.allowed} /> : null}
+
+        {/* With no agent live, giving one a job is the page; the steps lead while the account is
+            being set up. Each fact on this page is still said once. */}
+        {hasAgent === false ? jobs : null}
+        {settingUp ? nextSteps : null}
+
+        <WeekRecap data={data} stats={stats} agents={agents.data} />
+
+        {/* What is offered or noticed, under the figures: none of it is a fault. */}
+        <Panel className="space-y-2 py-3! empty:hidden">
           <ExistingNumberPrompt session={session} href={href} />
           <PipNotes
             session={session}
@@ -474,104 +459,98 @@ export function DashboardScreen({ slug }: { slug: string }) {
           />
         </Panel>
 
-        {data.trial?.on_trial ? <TrialCallPanel slug={slug} trial={data.trial} canAddCredit={creditAccess.allowed} /> : null}
-
-        {/* With no agent live, giving one a job is the page; the steps lead while the account is
-            being set up. Each fact on this page is still said once. */}
-        {hasAgent === false ? jobs : null}
-        {settingUp ? nextSteps : null}
-
         {/* `place` is the order on a phone, where both columns are one. */}
         <PageColumns
           mixed
           side={
             <>
-              <InOrder place={2}>{settingUp ? null : nextSteps}</InOrder>
+              <InOrder place={stopped ? 1 : 4}>{settingUp ? null : nextSteps}</InOrder>
               <InOrder place={5}>
                 <AgentsAtAGlance
                   agents={agents}
-                  stats={agentStats}
                   onTrial={data.trial?.on_trial === true}
                   live={onCalls}
                   href={path}
+                  add={addAgent && { href: path(addAgent.href), phoneOnly: actions.top.includes(addAgent) }}
                 />
               </InOrder>
               <InOrder place={6}>
-                {/* MONEY — what is left to spend, then what this month has cost. Each read has
+                {/* MONEY: what is left to spend, then what this month has cost. Each read has
                     its own loading and failure arm (§52); a failed read is never a dash. */}
-                <Section panel title="Credit and spend">
-                  <div className="@container">
-                    <div className="divide-y divide-line *:first:pt-0 *:last:pb-0 @xl:grid @xl:grid-cols-2 @xl:gap-x-8 @xl:gap-y-6 @xl:divide-y-0 @xl:*:py-0">
+                {showsMoney ? (
+                  <Panel as="section">
+                    <h2 className="sr-only">Credit and spend</h2>
+                    <PanelSections>
                       <CallingCreditTile
                         wallet={wallet}
                         href={path("/billing?tab=credits")}
                         canAddCredit={creditAccess.allowed}
                       />
-                      {seesSpend && <SpendThisMonth usage={usage} href={path("/billing?tab=usage")} />}
-                      <CostPerLead session={session} href={path("/billing?tab=usage")} />
-                      {/* WHICH definition produced the after-hours number, from the field the API
-                          added for exactly this reason: a guess and a fact must not read the same. */}
-                      <Metric
-                        className="py-4"
-                        label="Captured after hours, 7 days"
-                        value={formatCount(data.after_hours_captured_7d)}
-                        flashValue={String(data.after_hours_captured_7d)}
-                        hint={
-                          data.after_hours_basis === "business_hours" ? (
-                            HOME.afterHoursOwn
-                          ) : (
-                            <>
-                              <span className="block">{HOME.afterHoursDefault}</span>
-                              {/* The hours question of the business profile, offered to the roles that may edit it. */}
-                              {agentAccess.allowed ? (
-                                <Link href={setupHref(path, "hours")} className={`${SECONDARY_BUTTON_SM} mt-2`}>
-                                  {HOME.afterHoursAdd}
-                                </Link>
-                              ) : null}
-                            </>
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                </Section>
-              </InOrder>
-              <InOrder place={7}>
-                <DailySummaryOffer session={session} />
-              </InOrder>
-              <InOrder place={9}>
-                {/* `?? {}` is a PAYLOAD default, not an envelope one: `data` is narrowed above,
-                    and `sentiment_split` is optional on the wire because it has a server-side
-                    default. An absent split from a response that arrived means none scored. */}
-                <Panel>
-                  <SentimentSplit split={data.sentiment_split ?? {}} />
-                </Panel>
+                      {seesSpend && <SpendThisMonth usage={usage} href={path("/billing?tab=usage#where-it-went")} />}
+                    </PanelSections>
+                  </Panel>
+                ) : null}
               </InOrder>
             </>
           }
         >
-          <InOrder place={3}>
+          <InOrder place={2}>
             <Panel>
-              <DailyCalls days={data.daily_7d} />
+              <DailyCalls days={data.daily_7d} today={data.calls_today} />
             </Panel>
           </InOrder>
-          <InOrder place={4}>
+          <InOrder place={3}>
             <LatestCalls recent={recent} allHref={path("/calls")} callHref={(id) => path(`/calls/${id}`)} />
           </InOrder>
-          <InOrder place={1}>
-            {/* The page's one block of figures. */}
-            <WeekRecap data={data} stats={stats} agents={agents.data} />
+          <InOrder place={7}>
+            {/* The quieter parts, one row each with its answer on it. The rows' answers start on one
+                line, and Open all is left out: it stands level with tabs, which this page has none of. */}
+            <div className="[&>div>button]:hidden">
+              <FoldGroup rows className="sm:[&>[data-fold-row]>div:first-child>h2]:min-w-55">
+                {/* `?? {}` is a PAYLOAD default, not an envelope one: `data` is narrowed above, and
+                    the splits are optional on the wire because they have a server-side default. An
+                    absent split from a response that arrived means none was counted. */}
+                <OutcomeSplit
+                  split={data.outcome_split ?? {}}
+                  spoke={data.calls_connected_7d}
+                  missed={data.calls_not_connected_7d}
+                />
+                <SentimentSplit split={data.sentiment_split ?? {}} />
+                <PinnedRow session={session} realm="client" canEdit={pinAccess.allowed} />
+                <CostPerLead session={session} href={path("/billing?tab=usage#cost-per-result")} />
+                <AfterHours
+                  count={data.after_hours_captured_7d}
+                  basis={data.after_hours_basis}
+                  hoursHref={agentAccess.allowed ? setupHref(path, "hours") : undefined}
+                />
+                <DailySummaryOffer session={session} />
+                {hasAgent === true ? jobs : null}
+                {campaignsRow ? (
+                  <section data-fold-row className="overflow-hidden border-line bg-surface">
+                    <ul>
+                      <LinkRow
+                        href={path(campaignsRow.href)}
+                        icon={Megaphone}
+                        place="rose"
+                        title="Campaigns"
+                        value={campaignsSaid(campaigns.data)}
+                      />
+                    </ul>
+                  </section>
+                ) : null}
+              </FoldGroup>
+            </div>
           </InOrder>
-          <InOrder place={8}>
-            <OutcomeSplit split={data.outcome_split ?? {}} />
-          </InOrder>
-          <InOrder place={10}>
-            {/* The charts people kept from the assistant (D-934). Nothing until one is pinned. */}
-            <PinnedCards session={session} realm="client" canEdit={pinAccess.allowed} />
-          </InOrder>
-          <InOrder place={11}>{hasAgent === true ? jobs : null}</InOrder>
         </PageColumns>
       </PageStack>
     </>
   );
+}
+
+/** How many campaigns are calling now, or how many there are. Nothing while they are unread. */
+function campaignsSaid(campaigns: CampaignSummary[] | undefined): string | undefined {
+  if (!campaigns) return undefined;
+  const running = campaigns.filter((campaign) => campaign.status === "running").length;
+  const all = `${formatCount(campaigns.length)} ${campaigns.length === 1 ? "campaign" : "campaigns"}`;
+  return running > 0 ? `${formatCount(running)} running of ${formatCount(campaigns.length)}` : all;
 }

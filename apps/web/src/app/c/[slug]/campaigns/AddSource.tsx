@@ -23,7 +23,7 @@ const NAME_MAX = 200;
 
 export const SOURCES_HINT = "What Pip reads to write this campaign's script.";
 export const SOURCES_INFO =
-  "Pick from What your agents know. Anything you add here goes there too, so every agent can use it.";
+  "Pick from Knowledge. Anything you add here goes there too, so every agent can use it.";
 
 const BUTTON_LABEL: Record<Kind, string> = { file: "Upload a file", link: "Add a link", note: "Write a note" };
 

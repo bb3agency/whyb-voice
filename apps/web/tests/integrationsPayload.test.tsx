@@ -7,6 +7,9 @@ import type { Delivery, Endpoint } from "@/lib/api/integrations";
 
 import { browserOffline, problem, renderClientPage } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * "What did you send?" on the integrations screen (D-23).
@@ -179,7 +182,7 @@ describe("the retained delivery body", () => {
     expect(await screen.findByText(BODY)).toBeTruthy();
     expect(calls.filter((c) => c.path === payloadPath)).toHaveLength(1);
 
-    fireEvent.click(screen.getAllByRole("button", { name: /^Close/ })[0]!);
+    fireEvent.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: /^Close/ })[0]!);
     await waitFor(() => expect(screen.queryByText(BODY)).toBeNull());
 
     fireEvent.click(await screen.findByRole("button", { name: "Open" }));
@@ -201,7 +204,7 @@ describe("the retained delivery body", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open" }));
     await showExact();
     expect(await screen.findByText(BODY)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: /^Close/ })[0]!);
+    fireEvent.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: /^Close/ })[0]!);
 
     await waitFor(() => expect(document.body.textContent).not.toContain(BODY));
   });

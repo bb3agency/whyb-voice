@@ -10,6 +10,8 @@ import {
   type PipecatCloudOverview,
 } from "@/lib/api/pipecatCloud";
 
+import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
+
 import { renderAdminPage } from "./harness";
 
 /** The call loop on Pipecat Cloud: silent on our own server; on Pipecat Cloud its calls,
@@ -78,7 +80,7 @@ describe("PipecatCloudPanel", () => {
   });
 
   it("says the loop runs on our own server and shows nothing of Pipecat Cloud", async () => {
-    renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+    renderAdminPage(<FoldGroup rows><PipecatCloudPanel access={ALLOWED} /></FoldGroup>, {
       [PIPECAT_CLOUD_PATH]: { runs_on: "own_server" },
     });
     expect(await screen.findByText(/runs on our own server/)).toBeTruthy();
@@ -86,7 +88,7 @@ describe("PipecatCloudPanel", () => {
   });
 
   it("shows the calls against the most instances, and says when the warm price is not confirmed", async () => {
-    renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, { [PIPECAT_CLOUD_PATH]: HOSTED });
+    renderAdminPage(<FoldGroup rows><PipecatCloudPanel access={ALLOWED} /></FoldGroup>, { [PIPECAT_CLOUD_PATH]: HOSTED });
     expect(await screen.findByText("1 of 10")).toBeTruthy();
     expect(screen.getByText(/price of a warm minute not confirmed yet/)).toBeTruthy();
     // No restarts reported: the ready count stands alone.
@@ -96,7 +98,7 @@ describe("PipecatCloudPanel", () => {
 
   it("shows the instances' restarts and the image running", async () => {
     const agent = HOSTED.agent!;
-    renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+    renderAdminPage(<FoldGroup rows><PipecatCloudPanel access={ALLOWED} /></FoldGroup>, {
       [PIPECAT_CLOUD_PATH]: {
         ...HOSTED,
         agent: {
@@ -115,7 +117,7 @@ describe("PipecatCloudPanel", () => {
     [null, "ready", "Saved. It takes effect when the loop is created."],
     [null, "pending", "The loop reads this when it is created."],
   ])("says what a synced secret does, with a loop and before one (%#)", async (agent, status, words) => {
-    renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+    renderAdminPage(<FoldGroup rows><PipecatCloudPanel access={ALLOWED} /></FoldGroup>, {
       [PIPECAT_CLOUD_PATH]: { ...HOSTED, agent, secret_set: { ...HOSTED.secret_set!, status } },
     });
     expect(await screen.findByText(words)).toBeTruthy();
@@ -135,11 +137,11 @@ describe("PipecatCloudPanel", () => {
       ["Still starting", "Press again in a minute."],
     ],
   ])("tests the call service and says what it found (%#)", async (found, shown) => {
-    const { calls } = renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+    const { calls } = renderAdminPage(<FoldGroup rows><PipecatCloudPanel access={ALLOWED} /></FoldGroup>, {
       [PIPECAT_CLOUD_PATH]: HOSTED,
       "POST /v1/ops/call-service/test": found,
     });
-    expect(await screen.findByText("Takes calls", { selector: "span" })).toBeTruthy();
+    expect(await screen.findByText("Takes calls", { selector: "div" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Call loop on Pipecat Cloud" }));
     fireEvent.click(await screen.findByRole("button", { name: "Test the call service" }));
     for (const words of shown) expect(await screen.findByText(words)).toBeTruthy();
@@ -148,7 +150,7 @@ describe("PipecatCloudPanel", () => {
   });
 
   it("has nothing to test before the loop is made", async () => {
-    renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+    renderAdminPage(<FoldGroup rows><PipecatCloudPanel access={ALLOWED} /></FoldGroup>, {
       [PIPECAT_CLOUD_PATH]: { ...HOSTED, agent: null },
     });
     expect(await screen.findByText("No agent yet")).toBeTruthy();
@@ -156,7 +158,7 @@ describe("PipecatCloudPanel", () => {
   });
 
   it("asks for the build id before it sends anything", async () => {
-    const { calls } = renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+    const { calls } = renderAdminPage(<FoldGroup rows><PipecatCloudPanel access={ALLOWED} /></FoldGroup>, {
       [PIPECAT_CLOUD_PATH]: { ...HOSTED, agent: null },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Create the agent" }));
@@ -166,7 +168,7 @@ describe("PipecatCloudPanel", () => {
   });
 
   it("saves the instances, stops a session and syncs the secret, each under its step-up", async () => {
-    const { calls } = renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+    const { calls } = renderAdminPage(<FoldGroup rows><PipecatCloudPanel access={ALLOWED} /></FoldGroup>, {
       [PIPECAT_CLOUD_PATH]: HOSTED,
       [`PUT ${PIPECAT_CLOUD_PATH}/scaling`]: HOSTED.agent,
       [`${PIPECAT_CLOUD_PATH}/sessions/${SESSION}`]: HOSTED.active?.[0],
@@ -177,7 +179,7 @@ describe("PipecatCloudPanel", () => {
       [`POST ${PIPECAT_CLOUD_PATH}/secrets/sync`]: { queued: true },
     });
     // Taking calls, so it stands folded with that on its row.
-    expect(await screen.findByText("Takes calls", { selector: "span" })).toBeTruthy();
+    expect(await screen.findByText("Takes calls", { selector: "div" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Call loop on Pipecat Cloud" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save copies" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
@@ -206,7 +208,7 @@ describe("PipecatCloudPanel", () => {
   it("leaves the reader on the next session once one is stopped", async () => {
     const other = { ...HOSTED.active![0], session_id: "1e7b3a0f-6d6e-4c37-9c0a-6f5a0b0c1d2e", created_at: "2026-12-11T09:00:00Z" };
     let active = [HOSTED.active![0], other];
-    renderAdminPage(<PipecatCloudPanel access={ALLOWED} />, {
+    renderAdminPage(<FoldGroup rows><PipecatCloudPanel access={ALLOWED} /></FoldGroup>, {
       [PIPECAT_CLOUD_PATH]: () => ({ ...HOSTED, active, active_total: active.length }),
       [`${PIPECAT_CLOUD_PATH}/sessions/${SESSION}`]: HOSTED.active![0],
       [`DELETE ${PIPECAT_CLOUD_PATH}/sessions/${SESSION}`]: () => {
@@ -214,7 +216,7 @@ describe("PipecatCloudPanel", () => {
         return { session_id: SESSION, status: "terminated" };
       },
     });
-    expect(await screen.findByText("Takes calls", { selector: "span" })).toBeTruthy();
+    expect(await screen.findByText("Takes calls", { selector: "div" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Call loop on Pipecat Cloud" }));
     fireEvent.click((await screen.findAllByRole("button", { name: /^Open the session/ }))[0]);
     fireEvent.click(await screen.findByRole("button", { name: "Stop this session" }));

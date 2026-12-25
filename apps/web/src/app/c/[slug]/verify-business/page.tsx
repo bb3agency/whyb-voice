@@ -119,16 +119,8 @@ export default function VerifyBusinessPage() {
     <PageStack>
       <PageTop
         back={wayBack}
-        // Nothing is said of the steps while a record they rest on did not load.
-        summary={
-          next
-            ? "Finish these steps to make outgoing calls."
-            : checking
-              ? "We are checking your details."
-              : statuses.length > 0 && statuses.every((step) => step.state === "done")
-                ? "Your business is verified."
-                : undefined
-        }
+        // What is left to do, and what is done, is on the steps; only that nothing is asked is not.
+        summary={checking ? "We are checking your details." : undefined}
         // A jump on this page stays quiet: the filled button is the step's own.
         actions={
           next && (next.id === "pledge" ? access.pledge : access.write).allowed ? (

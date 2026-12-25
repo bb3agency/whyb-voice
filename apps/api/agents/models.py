@@ -2530,9 +2530,9 @@ class CompanyTraining(PKMixin, TimestampMixin, Base):
 
 
 class CompanyTrainingMaterial(PKMixin, TimestampMixin, Base):
-    """RETIRED (D-996): nothing reads or writes it. The training is written from What your
-    agents know instead of a list of its own. The table shipped in 0.4.24 and is dropped in a
-    later release, never in the one that stopped writing it (hard rule 8)."""
+    """RETIRED (D-996): nothing reads or writes it. The training is written from Knowledge
+    instead of a list of its own. The table shipped in 0.4.24 and is dropped in a later release,
+    never in the one that stopped writing it (hard rule 8)."""
 
     __tablename__ = "company_training_materials"
     __table_args__ = (
@@ -2636,7 +2636,7 @@ class InboundLine(PKMixin, TimestampMixin, Base):
 
 
 class InboundLineSource(PKMixin, TimestampMixin, Base):
-    """A source from What your agents know that an inbound line was written from (D-997)."""
+    """A source from Knowledge that an inbound line was written from (D-997)."""
 
     __tablename__ = "inbound_line_sources"
     __table_args__ = (UniqueConstraint("inbound_line_id", "kb_source_id", name="line_source"),)

@@ -1,5 +1,5 @@
 """Pip's actions on what an agent does in a call and what it writes down (D-893 lane L4):
-its in-call actions (the Actions tab) and its lead details (the Lead details screen).
+its in-call actions (the Actions tab) and its lead details (the What is noted screen).
 
 * `agent_action_set`, `agent_action_switch`, `agent_action_remove` — `actions/agent_tools`,
   the functions behind the Integrations page's Save, the agent's switches and a campaign's or
@@ -316,7 +316,7 @@ async def _plan_action_set(
         reversal=(
             "“Use the shared one” puts it back."
             if job is not None
-            else "Switch it off on the agent's Actions tab at any time."
+            else "Switch it off under Actions on the agent's page at any time."
         ),
         args={
             "agent_id": str(parsed.agent_id),
@@ -415,7 +415,7 @@ AGENT_ACTION_SET: Final = ActionTool(
     permission="org:manage",
     object_type="agent",
     audit_action="action_tool.saved",
-    where="on the agent's Actions tab",
+    where="under Actions on the agent's page",
     schema=action_schema(
         "agent_action_set",
         "Propose adding (`action_id` null) or changing one of an agent's in-call actions "
@@ -496,7 +496,7 @@ async def _plan_every_agent(session: AsyncSession, parsed: _SwitchArgs) -> Plan:
         current=None,
         proposed="every agent" if parsed.enabled else "the agents that have it",
         cost=None,
-        reversal="Each agent has its own switch on its Actions tab.",
+        reversal="Each agent has its own switch under Actions on its page.",
         args=parsed.model_dump(mode="json"),
     )
 
@@ -551,7 +551,10 @@ async def _plan_switch(session: AsyncSession, actor: ToolActor, args: Mapping[st
         current=current,
         proposed=word,
         cost=None,
-        reversal=f"Switch it {'off' if parsed.enabled else 'on'} again on the Actions tab.",
+        reversal=(
+            f"Switch it {'off' if parsed.enabled else 'on'} again under Actions on the "
+            "agent's page."
+        ),
         args={
             "agent_id": str(parsed.agent_id),
             "action_id": None if parsed.action_id is None else str(parsed.action_id),
@@ -640,7 +643,7 @@ AGENT_ACTION_SWITCH: Final = ActionTool(
     permission="org:manage",
     object_type="agent",
     audit_action="action_tool.switched",
-    where="on the agent's Actions tab",
+    where="under Actions on the agent's page",
     schema=action_schema(
         "agent_action_switch",
         "Propose switching one in-call action on or off, or all of an agent's actions "
@@ -680,7 +683,7 @@ async def _plan_remove(session: AsyncSession, actor: ToolActor, args: Mapping[st
         current=f"{tool.name} ({'on' if tool.enabled else 'off'})",
         proposed="removed",
         cost=None,
-        reversal="It stays set up: switch it on for this agent again on its Actions tab.",
+        reversal="It stays set up: switch it on for this agent again under Actions on its page.",
         args={"agent_id": str(parsed.agent_id), "action_id": str(parsed.action_id)},
     )
 
@@ -705,7 +708,7 @@ AGENT_ACTION_REMOVE: Final = ActionTool(
     permission="org:manage",
     object_type="agent",
     audit_action="action_tool.deleted",
-    where="on the agent's Actions tab",
+    where="under Actions on the agent's page",
     schema=action_schema(
         "agent_action_remove",
         "Propose removing one of an agent's in-call actions." + PROPOSES_ONLY,
@@ -790,7 +793,7 @@ async def _plan_keep(session: AsyncSession, actor: ToolActor, args: Mapping[str,
             "`keep` names keys that are not in the draft; use the draft's own keys"
         )
     keep = list(dict.fromkeys(parsed.keep))
-    # The jobs the Lead details screen ticks by default: nobody chose their list.
+    # The jobs the What is noted screen ticks by default: nobody chose their list.
     jobs = [j for j in await _open_jobs(session, actor.tenant_id) if j.untouched] if keep else []
     kept = ", ".join(labels[key] for key in keep)
     return Plan(
@@ -838,7 +841,7 @@ LEAD_FIELDS_KEEP_DRAFT: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="lead_fields.draft_reviewed",
-    where="on the Lead details screen",
+    where="on What is noted, under Leads",
     schema=action_schema(
         "lead_fields_keep_draft",
         "Propose keeping some of the lead details `lead_fields_draft` drafted (by key; an "
@@ -923,7 +926,7 @@ LEAD_FIELDS_RESET: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="lead_fields.replaced",
-    where="on the Lead details screen",
+    where="on What is noted, under Leads",
     schema=action_schema(
         "lead_fields_reset",
         "Propose replacing what campaigns and lines note with the business's standard set (or "
@@ -1045,7 +1048,7 @@ LEAD_SUGGESTION_ANSWER: Final = ActionTool(
     permission="org:manage",
     object_type="campaign",
     audit_action="lead_suggestions.answered",
-    where="on the Lead details screen or the job's own notes",
+    where="on What is noted, under Leads, or the job's own notes",
     schema=action_schema(
         "lead_suggestion_answer",
         "Propose accepting or turning down one suggested change to what a campaign or line "

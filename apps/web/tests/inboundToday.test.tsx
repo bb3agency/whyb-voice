@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { RetentionLine } from "@/app/c/[slug]/calls/RetentionLine";
 import LineCallersPage from "@/app/c/[slug]/inbound/[lineId]/callers/page";
-import { MissedCallBackSwitch, TodayCounts } from "@/app/c/[slug]/inbound/LineToday";
+import { MissedCallBackSwitch, LineTiles, TodayCounts, averageToday } from "@/app/c/[slug]/inbound/LineToday";
 import InboundPage from "@/app/c/[slug]/inbound/page";
 import type { Me } from "@/lib/api/client";
 import type { InboundLine } from "@/lib/api/inboundLines";
@@ -81,14 +81,14 @@ describe("the inbound list", () => {
       "/v1/inbound-lines/today": { day: "2026-11-28", lines: [TODAY] },
     });
     const row = (await screen.findByRole("list", { name: "Your Inbound lines" })).querySelector("li") as HTMLElement;
-    const answered = await within(row).findByRole("link", { name: "14 answered: Front desk" });
+    const answered = await within(row).findByRole("link", { name: "14 answered today: Front desk" });
     expect(answered.getAttribute("href")).toBe(
       `/c/acme/calls?inbound_line_id=${LINE_ID}&day=2026-11-28&status=completed&test_calls=false`,
     );
-    expect(within(row).getByRole("link", { name: "2 missed: Front desk" }).getAttribute("href")).toBe(
+    expect(within(row).getByRole("link", { name: "2 missed today: Front desk" }).getAttribute("href")).toBe(
       `/c/acme/calls?inbound_line_id=${LINE_ID}&day=2026-11-28&status=missed&test_calls=false`,
     );
-    expect(within(row).getByRole("link", { name: "3 want a call-back: Front desk" }).getAttribute("href")).toBe(
+    expect(within(row).getByRole("link", { name: "3 want a call-back today: Front desk" }).getAttribute("href")).toBe(
       `/c/acme/inbound/${LINE_ID}/callers?show=asked`,
     );
     expect(within(row).getByRole("link", { name: "Call back 4: Front desk" }).getAttribute("href")).toBe(
@@ -101,15 +101,55 @@ describe("the inbound list", () => {
       "/v1/me": ME,
       "/v1/inbound-lines": { lines: [LINE] },
     });
-    expect(await screen.findByText("No calls yet today.")).toBeTruthy();
+    expect(await screen.findByText("No calls yet today")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /^Call back/ })).toBeNull();
   });
 
   it("says so when today's calls did not load", async () => {
-    await renderClientPage(<TodayCounts slug="acme" lineId={LINE_ID} day={undefined} today={undefined} failed />, {
+    await renderClientPage(<TodayCounts slug="acme" lineId={LINE_ID} line="Front desk" day={undefined} today={undefined} failed />, {
       "/v1/me": ME,
     });
     expect(screen.getByText("Today's calls did not load.")).toBeTruthy();
+  });
+});
+
+describe("the four figures at the top of a line's page", () => {
+  const routes = (calls: unknown[]) => ({
+    "/v1/me": ME,
+    "/v1/inbound-lines/today": { day: "2026-11-28", lines: [{ ...TODAY, answered: 2, missed: 0 }] },
+    [`/v1/inbound-lines/${LINE_ID}/calls`]: { calls },
+  });
+  const call = (id: string, over = {}) => ({
+    id,
+    started_at: "2026-11-28T04:30:00Z",
+    duration_s: 100,
+    status: "completed",
+    outcome_tag: null,
+    ...over,
+  });
+
+  it("opens the calls behind each count, and averages today's answered calls", async () => {
+    await renderClientPage(
+      <LineTiles slug="acme" lineId={LINE_ID} />,
+      routes([
+        call("a"),
+        call("b", { duration_s: 200 }),
+        // Yesterday evening in India, though the same day further west.
+        call("c", { duration_s: 900, started_at: "2026-11-27T18:00:00Z" }),
+        call("d", { duration_s: 0, status: "missed" }),
+      ]),
+    );
+    const day = await screen.findByRole("region", { name: "Today" });
+    expect(within(day).getByRole("link", { name: /Answered today\s*2/ }).getAttribute("href")).toContain("status=completed");
+    expect(within(day).getByRole("link", { name: /Want a call-back\s*3/ }).getAttribute("href")).toContain("/callers?show=asked");
+    // Nothing is behind a nought.
+    expect(within(day).queryByRole("link", { name: /Missed/ })).toBeNull();
+    expect(await within(day).findByText("2:30")).toBeTruthy();
+  });
+
+  it("gives no average when the list does not hold every call of today", () => {
+    expect(averageToday([call("a")], "2026-11-28", 2)).toBeNull();
+    expect(averageToday([], "2026-11-28", 0)).toBeNull();
   });
 });
 

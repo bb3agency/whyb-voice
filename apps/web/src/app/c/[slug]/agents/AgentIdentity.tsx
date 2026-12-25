@@ -63,9 +63,9 @@ import { hasKey } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { unspokenNote } from "@/lib/voiceShelf";
 
+import { useRowSurface } from "./rowSurface";
 import { DIRECTIONS } from "./DirectionChoice";
 import { PURPOSES, type AgentPurpose } from "./PurposeChoice";
-import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 import { AGENT_NAME_MAX_CHARS } from "@/lib/textLimits";
 
@@ -126,7 +126,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
   const voice = held ?? catalogue.data?.voices.find((entry) => entry.voice_id === voiceId);
   const unspoken = voice ? unspokenNote(voice, mainLanguage) : null;
 
-  useCopilotSurface(
+  useRowSurface(
     {
           route: "/c/{slug}/agents/{id}",
           title: "Agent: what it is",

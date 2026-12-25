@@ -1,11 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { formatCount } from "@/components/ui";
 import { Pagination } from "@/components/interior/pagination";
 import { type LeadLens, type LeadList } from "@/lib/api/leads";
 import { useStageLabel } from "@/lib/api/leadStages";
 
-import { PAGE_SIZE } from "./leadsTable";
+import { PAGE_SIZE, scopeLabel } from "./leadsTable";
 
 /**
  * WHERE YOU ARE IN THE LIST, AND HOW TO REACH THE REST. Both render only from a response
@@ -20,6 +22,8 @@ export function LeadsFooter({
   page = offset,
   lens,
   onOffsetChange,
+  about,
+  checks,
 }: {
   leads: { data: LeadList | undefined };
   items: unknown[];
@@ -29,6 +33,10 @@ export function LeadsFooter({
   page?: number;
   lens: LeadLens;
   onOffsetChange: (offset: number) => void;
+  /** More about the counts, behind an (i). */
+  about?: ReactNode;
+  /** What every call from this list is checked against. */
+  checks?: ReactNode;
 }) {
   const stageLabel = useStageLabel();
   if (!leads.data) return null;
@@ -45,9 +53,10 @@ export function LeadsFooter({
             : formatCount(items.length)}
         </span>{" "}
         of {formatCount(total)}
-        {total === 1 ? " person" : " people"}
-        {lens.status ? ` at ${stageLabel(lens.status)}` : ""}
+        {` ${scopeLabel(lens, total, stageLabel)}`}
+        {about ? <span className="ml-1.5 inline-flex align-middle">{about}</span> : null}
       </p>
+      {checks}
       {/* The way past row 100 (ux-audit L1). Numbered pages rather than load-more: a CRM
           table is revisited by position ("they were on page 3"). */}
       {total > PAGE_SIZE && (

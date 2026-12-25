@@ -2,7 +2,7 @@
 
 `knowledge_sources` finds items or, given one's [ref] as `find`, opens it; `search_knowledge`
 (`copilot/tools.py`) searches their words with `scope: "everything"`. Both call
-`kb/store.py`, the module the What your agents know screen's reader calls, so Pip and the
+`kb/store.py`, the module the Knowledge screen's reader calls, so Pip and the
 page cannot disagree about what is on file or whether the agents use it.
 
 Concise by default (PIP-AGENT-PLAN §2a): a find returns one line per item, ten at a time;
@@ -85,7 +85,7 @@ async def _knowledge_sources(
             "knowledge",
             matching="those filters" if filtered else None,
             account_has_any=None,
-            next_step="Facts, files and links are added on the What your agents know screen.",
+            next_step="Facts, files and links are added on the Knowledge screen.",
         )
     step_results.offer(
         (

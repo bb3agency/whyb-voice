@@ -1,12 +1,11 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { Download, Timer } from "lucide-react";
 import { useState } from "react";
 
 import { StatsBand, type StatItem } from "@/components/arc/stats-band";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount } from "@/components/ui";
 import {
@@ -18,6 +17,8 @@ import {
 } from "@/lib/api/analytics";
 import type { Session } from "@/lib/api/client";
 import { saveCsv, tableCsv } from "@/lib/csvDownload";
+
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
 import { sourceLabel } from "./sourceKinds";
 
@@ -99,35 +100,11 @@ function sourceCells(row: SpeedSource, added: string | null): string[] {
   ];
 }
 
-/**
- * The same week's answer in one sentence, for the top of the page. It shares the panel's first
- * read, so it asks the server nothing more; nothing is said until a lead has been called.
- */
-export function SpeedSentence({ session }: { session: Session }) {
-  const speed = useSpeedToLead(session, "7d");
-  const total = speed.data?.total;
-  // The sentence's room while it is read: a second line arriving moves the whole page.
-  if (speed.isLoading) {
-    return (
-      <span aria-hidden className="invisible">
-        {" "}
-        Half your new leads were called within 2 min, last 7 days.
-      </span>
-    );
-  }
-  if (!total || total.median_s === null) return null;
-  return (
-    <>
-      {" "}
-      Half your new leads were called within <b>{waitWords(total.median_s)}</b> in the last 7 days.
-      {total.waiting > 0 ? (
-        <>
-          {" "}
-          <b>{formatCount(total.waiting)}</b> {total.waiting === 1 ? "is" : "are"} waiting.
-        </>
-      ) : null}
-    </>
-  );
+/** The answer in a few words, for the folded row: of the period chosen inside it. */
+export function speedWords(total: SpeedFigures, period: string): string {
+  if (total.leads === 0) return `No new leads in ${period}`;
+  const wait = total.median_s === null ? "None called yet" : `Half called within ${waitWords(total.median_s)} in ${period}`;
+  return total.waiting > 0 ? `${wait}, ${formatCount(total.waiting)} waiting` : wait;
 }
 
 /**
@@ -161,20 +138,21 @@ export function SpeedToLead({
   ];
 
   return (
-    <Section
-      panel
+    <FoldSection
+      id="how-fast-we-called"
       title={SPEED_COPY.title}
+      tone="results"
+      icon={Timer}
       info={SPEED_COPY.info}
-      action={
-        <SegmentedControl
-          label={SPEED_COPY.period}
-          value={period}
-          onValueChange={(next) => setPeriod(PERIODS.find((p) => p.value === next)?.value ?? "7d")}
-          options={PERIODS}
-          className="max-[22.4375rem]:[&_[role=radio]]:px-1"
-        />
-      }
+      value={data ? speedWords(data.total, PERIODS.find((each) => each.value === period)?.label ?? "") : speed.error ? NOT_LOADED : undefined}
     >
+      <SegmentedControl
+        label={SPEED_COPY.period}
+        value={period}
+        onValueChange={(next) => setPeriod(PERIODS.find((p) => p.value === next)?.value ?? "7d")}
+        options={PERIODS}
+        className="mb-4 max-[22.4375rem]:[&_[role=radio]]:px-1"
+      />
       {speed.error && !data ? (
         <ProblemNotice what={SPEED_COPY.error} error={speed.error} onRetry={() => void speed.refetch()} />
       ) : !data ? (
@@ -218,6 +196,6 @@ export function SpeedToLead({
           </div>
         </div>
       )}
-    </Section>
+    </FoldSection>
   );
 }

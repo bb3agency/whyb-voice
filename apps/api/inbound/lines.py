@@ -1,7 +1,7 @@
 """The rules of an inbound line (D-997, founder 16 Nov 2026).
 
 A line says what one or more of the business's numbers say when called, in the voice of one
-of its agents: the owner's main task, the sources from What your agents know it was written
+of its agents: the owner's main task, the sources from Knowledge it was written
 from, its own call script (Pip writes it, the owner reviews it), and which of the agent's
 actions it uses. Several numbers may share a line; a line may be a draft with no number, so a
 trial account's first test call has something to ring.
@@ -373,7 +373,7 @@ async def set_sources(
     kb_source_ids: list[UUID],
     created_by: UUID | None,
 ) -> None:
-    """The sources from What your agents know that Pip writes this line from, replacing the
+    """The sources from Knowledge that Pip writes this line from, replacing the
     last choice. A source of another account is invisible under RLS and refused as missing."""
     await _lock(session, line_id)
     await replace_picks(

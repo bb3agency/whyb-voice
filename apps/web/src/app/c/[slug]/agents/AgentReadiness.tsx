@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * THE READINESS SCORE (D-870) on the agent pages: the kit `Gauge` with what to fix on one
- * agent's Overview, and a compact score on each row of the roster.
+ * THE READINESS SCORE (D-870) on the agent pages: a bar with what to fix beside one agent's
+ * rows, and the same bar on each line of the list.
  *
  * The score, its parts and the fixes are the server's (`GET /v1/agents/{id}/readiness`,
  * `GET /v1/readiness`); nothing here recomputes them. Each fix's `href` is realm-relative
@@ -13,8 +13,9 @@
 import clsx from "clsx";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 
-import { Gauge, READINESS_BANDS, type GaugeBand } from "@/components/arc/gauge";
+import { READINESS_BANDS, type GaugeBand } from "@/components/arc/gauge";
 import { Section } from "@/components/console/section";
 import { NOTICE_DOT } from "@/components/console/statusPill";
 import { Disclosure, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, type NoticeTone } from "@/components/ui";
@@ -30,21 +31,19 @@ export function readinessBand(score: number, bands: GaugeBand[] = READINESS_BAND
 const BAND_INK = { danger: "text-danger", warn: "text-warn", good: "text-success" } as const;
 
 /**
- * The roster's score, in the band's colour. The band's own word ("Nearly there") is not said here:
+ * The list's score: its bar and its figure. The band's own word ("Nearly there") is not said here:
  * beside "Live" or "Ready, not taking calls" it reads as a second, contradicting state. `null` (no
  * score in the read) renders nothing rather than a guess.
  */
 export function ReadinessScore({ score }: { score: number | null | undefined }) {
   if (score === null || score === undefined) return null;
-  const band = readinessBand(score);
   return (
-    <span
-      className={clsx(
-        "shrink-0 whitespace-nowrap text-meta font-semibold tabular-nums",
-        band ? BAND_INK[band.tone] : "text-ink-muted",
-      )}
-    >
-      {score} of 100 ready
+    <span title={`Set up: ${score} of 100`} className="flex w-full items-center gap-2.5">
+      <ReadinessBar score={score} className="h-1.5 min-w-10 flex-1" />
+      <span className="w-9 shrink-0 text-meta tabular-nums text-ink-muted">
+        <span className="sr-only">Set up: </span>
+        {score}%
+      </span>
     </span>
   );
 }
@@ -115,7 +114,21 @@ export function ReadinessAdvice({
   );
 }
 
-/** One agent's score with what to fix, on its Overview. */
+/** The score as a bar in its band's colour; the number stands beside it, so this is only the picture. */
+export function ReadinessBar({ score, className = "" }: { score: number; className?: string }) {
+  const tone = readinessBand(score)?.tone;
+  return (
+    <span aria-hidden className={clsx("block overflow-hidden rounded-full bg-ink/[0.07]", className)}>
+      <span
+        data-tone={tone}
+        className={clsx("block h-full rounded-full", tone === "good" ? "bg-brand" : tone === "danger" ? "bg-chart-danger" : "bg-chart-warn")}
+        style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
+      />
+    </span>
+  );
+}
+
+/** One agent's score, what would raise it and by how much, beside its rows. */
 export function AgentReadinessPanel({
   agentId,
   slug,
@@ -130,31 +143,38 @@ export function AgentReadinessPanel({
   const { href } = useClientRealm();
   const readiness = useAgentReadiness(session, agentId);
   const link = (path: string) => href(`/c/${slug}${path}`);
+  const band = readiness.data ? readinessBand(readiness.data.score) : undefined;
 
   return (
-    <Section panel headingLevel={3} title="How ready it is">
-      {steps && <div className="mb-5 space-y-3 empty:hidden">{steps}</div>}
+    <Section
+      panel
+      title="Set up"
+      action={
+        readiness.data ? (
+          <span className={clsx("text-[1.25rem] leading-6 font-semibold tabular-nums", band ? BAND_INK[band.tone] : "text-ink")}>
+            <span className="sr-only">Readiness: </span>
+            {readiness.data.score}%
+          </span>
+        ) : undefined
+      }
+    >
+      {readiness.data ? <ReadinessBar score={readiness.data.score} className="-mt-1 mb-4 h-2" /> : null}
+      {/* The score's own bar is the only one: the steps say "4 of 6 done" in words. */}
+      {steps && <div className="mb-4 space-y-3 empty:hidden [&_[role=progressbar]]:hidden">{steps}</div>}
       {readiness.isLoading ? (
         <Skeleton rows={3} label="Working out how ready it is" />
       ) : readiness.error ? (
         <ProblemNotice what="How ready it is did not load." error={readiness.error} onRetry={() => void readiness.refetch()} />
       ) : readiness.data ? (
         <div className="space-y-4">
-          <Gauge
-            value={readiness.data.score}
-            label="Readiness"
-            fixes={fixesFor(readiness.data, link)}
-            fixesTitle="What would raise it"
-            fixesHeadingLevel={4}
-            allDoneText="Nothing to fix."
-            pointsLabel={(points) => `+${points}`}
-          />
+          <Fixes fixes={fixesFor(readiness.data, link)} />
           <ReadinessAdvice advice={readiness.data.advice ?? []} link={link} />
           {/* The panel's last thing: its own foot comes off, open or shut. */}
           <Disclosure
             variant="inline"
-            headingLevel={4}
+            headingLevel={3}
             title="How the score is made"
+            subtitle={band?.label}
             className="-mb-3 [&:not([open])]:-mb-1.5 touch:[&:not([open])]:-mb-3"
           >
             <ul className="divide-y divide-line">
@@ -177,5 +197,26 @@ export function AgentReadinessPanel({
         </div>
       ) : null}
     </Section>
+  );
+}
+
+/** What would raise the score, each with the points it adds and the way to it. */
+function Fixes({ fixes }: { fixes: ReturnType<typeof fixesFor> }) {
+  if (fixes.length === 0) return <p className="text-body text-ink-muted">Nothing to fix.</p>;
+  return (
+    <ul aria-label="What would raise it" className="divide-y divide-line border-y border-line">
+      {fixes.map((fix) => (
+        <li key={fix.id}>
+          <Link
+            href={fix.href}
+            className="-mx-2 flex min-h-11 items-center gap-3 rounded-md px-2 py-2.5 text-body text-ink transition-colors duration-(--duration-fast) hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+          >
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{fix.label}</span>
+            <span className="shrink-0 text-meta font-semibold tabular-nums text-success">+{fix.points}</span>
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint" />
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

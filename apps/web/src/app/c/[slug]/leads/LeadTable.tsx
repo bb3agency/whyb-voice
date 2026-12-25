@@ -1,29 +1,58 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { Copy, MessageSquareText, UserRound } from "lucide-react";
 
-import { formatPhone } from "@/components/ui";
+import { formatIST, formatPhone } from "@/components/ui";
 import { EmptyState } from "@/components/console/emptyState";
 import { EmptySketch } from "@/components/console/emptySketch";
+import { Panel } from "@/components/console/panel";
 import { RowMenu } from "@/components/arc/menu";
 import { copyText } from "@/components/interior/copy-button";
-import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import type { Lead } from "@/lib/api/leads";
+import { DataTable, sortRows, type DataColumn, type SortState } from "@/components/console/dataTable";
+import { IN_CARD, LIST_TABLE, LIST_TABLE_NAMED, ROW_MENU } from "@/components/console/listTools";
+import type { Lead, LeadColumn } from "@/lib/api/leads";
 import { useLeadNouns } from "@/lib/businessCapabilities";
 import { useStageLabels } from "@/lib/api/leadStages";
 import { goalReachedWords } from "@/lib/goalStage";
+import { shortWhen } from "@/lib/shortWhen";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 
 import { LeadsPhoneList } from "./LeadsPhoneList";
 import { LEADS_AS_LIST, USUAL_COLUMNS, cellClass, cellWidth, columnName, sortFor } from "./leadsTable";
+import { STATUSES } from "./StatusSelect";
 import type { LeadRowKit } from "./leadRowKit";
 
+/** The server's own name column, for a list whose chosen columns leave it out. */
+const NAME_COLUMN: LeadColumn = { key: "name", label: "Name", kind: "fixed", type: "text" };
+
+/** The orders a one-line row can be put in, which has no column name to press. `id` as in `lineColumns`. */
+export const LINE_ORDERS = [
+  { value: "when desc", label: "Latest call first" },
+  { value: "when asc", label: "Oldest call first" },
+  { value: "name asc", label: "Name, A to Z" },
+  { value: "name desc", label: "Name, Z to A" },
+  { value: "status asc", label: "Stage, first to last" },
+  { value: "status desc", label: "Stage, last to first" },
+] as const;
+
+const LINE_SORT: Record<string, DataColumn<Lead>["sort"]> = {
+  name: { value: (lead) => lead.name },
+  status: { value: (lead) => STATUSES.indexOf(lead.status), kind: "number" },
+  when: { value: (lead) => lead.last_call_at ?? lead.created_at, kind: "time", first: "desc" },
+};
+
+function sortOf(order: string): SortState {
+  const [id, direction] = order.split(" ");
+  return id ? { id, direction: direction === "desc" ? "desc" : "asc" } : null;
+}
 
 /**
- * THE LEADS TABLE — every lead an agent captured, one row each.
+ * THE LEADS — every person an agent captured, ONE LINE EACH (founder, 26 Dec 2026): who, their stage, what
+ * the last call came to, when, and the call button. Choosing columns turns the same rows into the table of
+ * those columns; choosing people brings the tick boxes and the column names.
  *
- * The data columns are the SERVER's resolved list in the server's order — the same list
+ * In the table the data columns are the SERVER's resolved list in the server's order — the same list
  * `export.csv` writes its header from — so the screen and the file cannot hold different
  * columns. Headers sort the rows on this page; `partialNote` says so when the filter
  * matches more than one page. Loading and failure are given once by the screen, so this
@@ -38,22 +67,59 @@ export function LeadTable({
   partialNote,
   addSource,
   choosing = false,
+  oneLine,
+  order = "",
 }: {
   kit: LeadRowKit;
   partialNote?: string;
   /** What an account with nobody yet can do about it: a link to its lead sources. */
   addSource?: ReactNode;
-  /** The phone list shows its tick boxes. */
+  /** The rows show their tick boxes. */
   choosing?: boolean;
+  /** No columns chosen: a line each rather than the table. */
+  oneLine: boolean;
+  /** One of `LINE_ORDERS`, over the rows on this page; empty is the server's own order. */
+  order?: string;
 }) {
   const reached = goalReachedWords(useStageLabels());
   const nouns = useLeadNouns();
   const {
     items, columns, canCall, maySelect, ticked, setTicked,
-    renderCell, rowFailure, callCell,
+    renderCell, rowFailure, callCell, callIcon, stageChip, lastLine, failure,
     filtered, askTerm, onClearFilters, hrefFor, callHref, followUp, targetOf,
   } = kit;
   const asList = useMediaQuery(LEADS_AS_LIST);
+
+  const rowMenu = useCallback(
+    (lead: Lead, className?: string) => (
+        <RowMenu
+        label={lead.name ?? formatPhone(lead.phone_e164)}
+        className={className}
+        items={[
+          ...followUp.menuItems(targetOf(lead)).filter((item) => !(canCall && item.id === "call")),
+          { id: "open", label: "Open the lead", icon: <UserRound className="h-4 w-4" />, href: hrefFor(lead), separated: true },
+          ...(lead.last_call_id
+            ? [
+                {
+                  id: "last-call",
+                  label: "Open the last call",
+                  icon: <MessageSquareText className="h-4 w-4" />,
+                  href: callHref(lead.last_call_id),
+                },
+              ]
+            : []),
+          {
+            id: "copy",
+            label: "Copy phone number",
+            hint: formatPhone(lead.phone_e164),
+            icon: <Copy className="h-4 w-4" />,
+            onSelect: () => void copyText(lead.phone_e164),
+          },
+        ]}
+      />
+    ),
+    [canCall, hrefFor, callHref, followUp, targetOf],
+  );
 
   const tableColumns = useMemo(() => {
     const out: DataColumn<Lead>[] = [];
@@ -86,50 +152,95 @@ export function LeadTable({
       cell: (lead) => (
         <span className="flex items-center justify-end gap-1">
           {canCall ? callCell(lead) : null}
-          <RowMenu
-            label={lead.name ?? formatPhone(lead.phone_e164)}
-            items={[
-              ...followUp.menuItems(targetOf(lead)).filter((item) => !(canCall && item.id === "call")),
-              { id: "open", label: "Open the lead", icon: <UserRound className="h-4 w-4" />, href: hrefFor(lead), separated: true },
-              ...(lead.last_call_id
-                ? [
-                    {
-                      id: "last-call",
-                      label: "Open the last call",
-                      icon: <MessageSquareText className="h-4 w-4" />,
-                      href: callHref(lead.last_call_id),
-                    },
-                  ]
-                : []),
-              {
-                id: "copy",
-                label: "Copy phone number",
-                icon: <Copy className="h-4 w-4" />,
-                onSelect: () => void copyText(lead.phone_e164),
-              },
-            ]}
-          />
+          {rowMenu(lead)}
         </span>
       ),
     });
     return out;
-  }, [columns, canCall, renderCell, rowFailure, callCell, hrefFor, callHref, followUp, targetOf]);
+  }, [columns, canCall, renderCell, rowFailure, callCell, rowMenu]);
+
+  const lineColumns = useMemo<DataColumn<Lead>[]>(() => {
+    // The names of the columns are read out always, and drawn beside the tick box of them all.
+    const named = choosing ? {} : { renderHeader: () => null };
+    const name = columns.find((column) => column.kind === "fixed" && column.key === "name") ?? NAME_COLUMN;
+    return [
+      {
+        id: "name",
+        header: "Name",
+        ...named,
+        className: "sm:min-w-40 xl:min-w-52 max-w-64 text-body font-semibold text-ink",
+        sort: LINE_SORT.name,
+        cell: (lead) => (
+          <>
+            {renderCell(name, lead)}
+            {failure(lead)}
+          </>
+        ),
+      },
+      {
+        id: "status",
+        header: "Stage",
+        ...named,
+        className: "xl:min-w-44",
+        sort: LINE_SORT.status,
+        cell: stageChip,
+      },
+      {
+        id: "last",
+        header: "Last call",
+        ...named,
+        width: "grow",
+        className: "text-body text-ink-muted",
+        cell: lastLine,
+      },
+      {
+        id: "when",
+        header: "When",
+        ...named,
+        align: "right",
+        className: "whitespace-nowrap text-body tabular-nums text-ink-muted",
+        sort: LINE_SORT.when,
+        cell: (lead) => {
+          const at = lead.last_call_at ?? lead.created_at;
+          return (
+            <time dateTime={at} title={`${lead.last_call_at ? "Last called" : "Added"} ${formatIST(at)}`}>
+              {shortWhen(at)}
+            </time>
+          );
+        },
+      },
+      {
+        id: "actions",
+        header: canCall ? "Call" : "More",
+        renderHeader: () => null,
+        className: "w-px",
+        cell: (lead) => (
+          <span className="flex items-center justify-end gap-3">
+            {canCall ? callIcon(lead) : null}
+            {rowMenu(lead, ROW_MENU)}
+          </span>
+        ),
+      },
+    ];
+  }, [choosing, columns, canCall, renderCell, failure, stageChip, lastLine, callIcon, rowMenu]);
+  const inOrder = useMemo(() => sortRows(items, lineColumns, sortOf(order)), [items, lineColumns, order]);
 
   return (
     <div>
       {items.length && asList ? (
-        <LeadsPhoneList kit={kit} choosing={choosing} />
+        <LeadsPhoneList kit={kit} items={inOrder} choosing={choosing} detailed={!oneLine} />
       ) : items.length ? (
         <DataTable
-          rows={items}
-          columns={tableColumns}
+          rows={oneLine ? inOrder : items}
+          columns={oneLine ? lineColumns : tableColumns}
           getRowId={(lead) => lead.id}
           label={nouns.Leads}
           partialNote={partialNote}
+          className={oneLine ? (choosing ? LIST_TABLE_NAMED : LIST_TABLE) : "border-0! rounded-none!"}
           // THE HEADER CHECKBOX IS PAGE-SCOPED; extending to the whole filtered query is a
           // separate, named act on the bulk bar (PatternFly, Helios).
           selection={
-            maySelect
+            maySelect && (choosing || !oneLine)
               ? {
                   selected: ticked,
                   onChange: setTicked,
@@ -148,23 +259,27 @@ export function LeadTable({
           }}
         />
       ) : filtered || askTerm ? (
-        /* With a filter on, the emptiness belongs to the filter (`filtered` is one answer
-           over the whole lens), never to the business. */
-        <EmptyState
-          variant="filtered"
-          message={askTerm ? "No answers match that question." : "No people match these filters."}
-          onClear={filtered ? onClearFilters : undefined}
-          clearLabel="Clear filters"
-        />
+        // With a filter on, the emptiness belongs to the filter (`filtered` is one answer
+        // over the whole lens), never to the business.
+        <Panel className={IN_CARD}>
+          <EmptyState
+            variant="filtered"
+            message={askTerm ? "No answers match that question." : "No people match these filters."}
+            onClear={filtered ? onClearFilters : undefined}
+            clearLabel="Clear filters"
+          />
+        </Panel>
       ) : (
-        <EmptyState
-          illustration={<EmptySketch kind="leads" />}
-          // People, not leads: a lead is only someone who showed interest
-          // (crm/lead_definition.py), so "every answered call becomes a lead" was untrue.
-          message="Nobody here yet."
-          hint="Each answered call adds the caller here. Or send in leads from your forms and ads."
-          action={addSource}
-        />
+        <Panel className={IN_CARD}>
+          <EmptyState
+            illustration={<EmptySketch kind="leads" />}
+            // People, not leads: a lead is only someone who showed interest
+            // (crm/lead_definition.py), so "every answered call becomes a lead" was untrue.
+            message="Nobody here yet."
+            hint="Each answered call adds the caller here. Or send in leads from your forms and ads."
+            action={addSource}
+          />
+        </Panel>
       )}
     </div>
   );

@@ -1162,7 +1162,7 @@ _KNOWLEDGE_WIDE_K: Final = 20
 #: prompt instruction with no code behind it, reaching the dashboard leg.
 _NOTHING_PUBLISHED = (
     "Nothing in this account's published knowledge matches that. Say so — do not guess "
-    "what the agent might say — and suggest adding it on the What your agents know screen "
+    "what the agent might say — and suggest adding it on the Knowledge screen "
     "if it should be "
     "there."
 )
@@ -1232,7 +1232,7 @@ async def _nothing_published(session: AsyncSession) -> str:
             "This account has not added anything to its knowledge base yet, so its agents "
             "know only what is in its business profile. Nothing is missing or "
             "broken — there is simply nothing published to search. Facts, files and links "
-            "are added on the What your agents know screen."
+            "are added on the Knowledge screen."
         )
     if not any(source["published_at"] is not None for source in sources):
         waiting = sum(1 for source in sources if source["status"] == "pending_approval")
@@ -1344,7 +1344,7 @@ async def _search_everything(session: AsyncSession, tenant_id: UUID, question: s
     if not hits:
         return (
             "Nothing the business gave us mentions that. Say so; it can be added on the "
-            "What your agents know screen."
+            "Knowledge screen."
         )
     lines = [
         f"- {hit.text[:MAX_PASSAGE_CHARS]} [{hit.name}"

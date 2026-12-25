@@ -170,7 +170,7 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
             "Kept: what they wanted, what happened, and preferences like language, call time or contact.",
             "Never kept: health details, amounts of money, or their exact words.",
             "Used only for that person's calls with you, never shared. Deleted after 180 days, or sooner if asked.",
-            "Nothing about notes is said on calls. Your privacy notice page writes that sentence for you.",
+            "Nothing about notes is said on calls. Your Privacy notice page writes that sentence for you.",
             "If the statement you confirm changes, memory pauses on every agent until you accept the new one.",
           ]}
         />

@@ -10,7 +10,7 @@ import { renderClientPage, type ApiCall, type Routes } from "./harness";
 
 /**
  * A campaign's Sources fold (founder, 16 Nov 2026): the campaign picks from What your agents
- * know, and "Add a file or note" adds to What your agents know and picks it. One place holds
+ * know, and "Add a file or note" adds to Knowledge and picks it. One place holds
  * the files, so nothing here keeps a list of its own.
  */
 
@@ -97,7 +97,7 @@ describe("a campaign's sources", () => {
     expect(onTheRow()).toBe("Diwali offer");
   });
 
-  it("adds a note to What your agents know and picks it", async () => {
+  it("adds a note to Knowledge and picks it", async () => {
     const rendered = await render({
       [`POST ${base}/sources/note`]: workspaceFixture({ source_ids: [NEW_ID] }),
     });
@@ -164,7 +164,7 @@ describe("a campaign's sources", () => {
 
   it("offers adding a file or note when the account knows nothing yet", async () => {
     await render({ "/v1/kb/notes": { notes: [] }, "/v1/kb/uploads": [] });
-    expect(await screen.findByText("Nothing added to What your agents know yet.")).toBeTruthy();
+    expect(await screen.findByText("Nothing added to Knowledge yet.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add a file or note" })).toBeTruthy();
   });
 });

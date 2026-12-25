@@ -115,7 +115,7 @@ export function CallerHelpSuggestion({ agent }: { agent: Agent }) {
               up.
             </li>
           )}
-          <li>You can change either on the Settings tab.</li>
+          <li>You can change either in Settings.</li>
         </ul>
       }
       action={

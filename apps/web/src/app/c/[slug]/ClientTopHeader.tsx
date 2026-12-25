@@ -3,17 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef } from "react";
-import { Menu } from "lucide-react";
+import { Menu, Wallet as WalletIcon } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { NotificationCenter, type NotificationItem } from "@/components/arc/notification-center";
 import { ClientCopilotDock } from "@/components/copilot/CopilotDock";
 import { BrandIcon } from "@/components/brand";
-import { LIVE_STATUS, LIVE_PAGE, LiveCallsPill } from "@/components/console/liveCalls";
+import { LiveCallsPill, useLiveNow } from "@/components/console/liveCalls";
 import { FrameGuard } from "@/components/frameGuard";
-import { PhoneViewButton } from "@/components/MobilePreview";
 import { BAR_STATUS } from "@/components/console/statusPill";
-import { HeaderBrand } from "@/components/sidebarCollapse";
 import {
   NOTICE_DOT,
   PRIMARY_BUTTON_SM,
@@ -26,7 +24,7 @@ import {
 } from "@/components/ui";
 import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU } from "@/lib/accountTour";
 import { useAttention } from "@/lib/api/attention";
-import { useCalls, useWriteAccess } from "@/lib/api/hooks";
+import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import {
   BELL_ROWS,
   useMarkNotificationsSeen,
@@ -35,17 +33,17 @@ import {
 } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
 import { creditLeftPhrase, minutesLeftPhrase, useWallet, walletState, type Wallet } from "@/lib/api/wallet";
-import { useLeadNouns } from "@/lib/businessCapabilities";
-import { clientPageTitle } from "@/lib/clientPageTitle";
 import { usePersonDesktopAlerts } from "@/lib/desktopAlerts";
-import { useLook } from "@/lib/look";
 
+import { AccountMenu } from "./AccountMenu";
 import { useOnlyOwnerAddsCredit } from "./addCredit";
+import { BusinessName } from "./BusinessSwitch";
 import { consoleHref } from "./ClientAnnouncements";
 import { ClientFind } from "./ClientFind";
 import { HelpMenu } from "./HelpMenu";
+import { NewMenu } from "./NewMenu";
 import { HOME } from "./_ui/copy";
-import { TrialChip, trialView } from "./TrialBanner";
+import { TrialChip, trialLabels, trialView } from "./TrialBanner";
 
 /**
  * Failures read red, things slowing down read amber, good news green and news blue, so a
@@ -58,103 +56,156 @@ const TONE: Record<Notification["tone"], NotificationItem["tone"]> = {
   critical: "danger",
 };
 
+/**
+ * THE BAR OVER EVERY SCREEN (founder, 26 Dec 2026: "more functional as well as minimal … proper
+ * information"): whose console this is, one field that finds anything, one box with the calls and the
+ * credit, New, Pip, help, the bell and the person. Nothing in it is a box unless it is pressed or read as
+ * one thing.
+ */
 export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuToggle: () => void }) {
-  const pathname = usePathname();
-  const title = clientPageTitle(slug, pathname, useLeadNouns());
-  // Under the WHYB look the page says its own name (`ClientPageTop`). Beside the live calls, the
-  // trial and the bell the bar had about 90px left for it at 1440px.
-  const look = useLook();
-
   return (
     // The header spans the window, over the sidebar too: the product's name stands over the
     // panel and the rest rides the same rail as the content below (`SHELL_RAIL_CLASS`).
-    // On a phone the controls keep their size when the words are set larger, or five of them do not fit.
-    // The trial's words take the room of one more: the live calls give way to them first, then Pip,
-    // which the bar at the foot has.
-    <header className={`group/bar @container max-sm:[--spacing:4px] sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
+    // On a phone the controls keep their size when the words are set larger, or they do not fit.
+    <header className="max-sm:[--spacing:4px] sticky top-0 z-header flex h-14 shrink-0 items-center border-b border-line bg-surface">
       <FrameGuard part="desktop alerts">
         <DesktopAlerts />
       </FrameGuard>
-      <HeaderBrand title="WHYB Voice" subtitle="AI agents" />
-      <div className="min-w-0 flex-1 px-4 lg:px-8">
+      <div data-header-brand className="hidden w-[15.9375rem] shrink-0 items-center gap-3 px-[1.125rem] lg:flex">
+        <BrandIcon size={36} />
+        <div className="min-w-0 flex-1">
+          <span className="block truncate text-body font-semibold leading-5 text-ink">WHYB Voice</span>
+          <BusinessName slug={slug} />
+        </div>
+      </div>
+      <div className="min-w-0 flex-1 px-3 sm:px-4 lg:px-8">
         <div className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}>
-          {/* `shrink-0` until the Find box has words to give up: the bar's right side grows with a live
-              call and low credit, and squeezed this side to nothing, drawing one over the other. */}
-          <div className={`flex items-center gap-1.5 sm:gap-3 ${look ? "min-w-0 max-xl:shrink-0" : "min-w-0 sm:shrink-0"}`}>
-            {look ? (
-              <span className="flex sm:hidden">
-                <BrandIcon size={32} />
-              </span>
-            ) : null}
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+            <span className="flex shrink-0 lg:hidden">
+              <BrandIcon size={32} />
+            </span>
+            {/* On a phone the menu button gives way: the bar at the bottom has the same menu under
+                "More". */}
             <button
               type="button"
               onClick={onMenuToggle}
               aria-label="Open navigation"
               {...{ [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU }}
-              className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 max-sm:[@media(min-height:501px)]:hidden lg:hidden dark:hover:bg-white/5"
+              className="press flex size-9 shrink-0 items-center justify-center rounded-[10px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:size-11 max-sm:[@media(min-height:501px)]:hidden lg:hidden"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="size-4.75" />
             </button>
-            {/* On a phone the menu button gives way: the bar at the bottom has the same menu under
-                "More". The old look's title is a step down there, and allowed a second line. */}
-            {look ? (
-              <ClientFind slug={slug} compact />
-            ) : (
-              <h1 className="line-clamp-2 text-heading text-ink max-[22rem]:text-body max-[22rem]:font-semibold [overflow-wrap:anywhere] sm:line-clamp-1 sm:text-title">{title}</h1>
-            )}
+            <PhoneTitle slug={slug} />
+            <div className="hidden min-w-0 sm:block xl:max-w-[28.75rem] xl:flex-1">
+              <ClientFind slug={slug} />
+            </div>
           </div>
 
-          <div className={`flex items-center gap-1.5 sm:gap-2 ${look ? "shrink-0 lg:gap-3" : "shrink-0 sm:min-w-0 sm:shrink lg:gap-1 xl:gap-3 *:shrink-0"}`}>
-            {/* Find a person, call or screen (W7.4): Ctrl/Cmd+K, an icon on a phone. */}
-            {look ? null : <ClientFind slug={slug} compact />}
-            {/* Calls in progress now, from the existing 20-second call poll. Renders
-                nothing unless at least one call is live. */}
-            <span className="contents *:shrink-0 group-has-[[data-trial]]/bar:@max-[22rem]:hidden">
-              <FrameGuard part="live calls">
-                <LiveCallsPill slug={slug} compact />
-              </FrameGuard>
-            </span>
-            {/* While a trial runs (or a test-calls trial has run out unpaid) the trial chip
-                stands in for the credit chip: the trial is what the balance means then. */}
-            <FrameGuard part="trial chip">
-              <TrialChip slug={slug} />
-            </FrameGuard>
-            <FrameGuard part="credit chip">
-              <CreditChip slug={slug} />
-            </FrameGuard>
-            {/* The page as a phone shows it, from 1024px up only (global rule 13). */}
-            <PhoneViewButton />
-            {/* Help (W12.3): from `sm` up; on a phone the same help is a row in the menu. */}
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-2.5">
+            <StatusBox slug={slug} />
             <span className="hidden sm:flex">
-              <HelpMenu slug={slug} />
+              <NewMenu slug={slug} />
             </span>
-            <FrameGuard
-              part="bell"
-              fallback={(retry) => (
-                <NotificationCenter
-                  heading="Notifications"
-                  label="Notifications: we could not check for new items. Open to try again."
-                  state="error"
-                  onRetry={retry}
-                  items={[]}
-                />
-              )}
-            >
-              <NotificationBell slug={slug} />
+            {/* The screen assistant, in the bar rather than floating over the page. Inside
+                `ClientRealmProvider` (it reads the realm session, view-as included); its panel opens
+                under this bar. On a phone the bar at the foot opens it. */}
+            <FrameGuard part="Pip">
+              <ClientCopilotDock placement="header" />
             </FrameGuard>
-            {/* The screen assistant, in the bar rather than floating over the page: a floating
-                button sat on top of whatever filled the bottom-right corner. Inside
-                \`ClientRealmProvider\` (it reads the realm session, view-as included); its panel opens
-                under this bar. */}
-            <span className="contents *:shrink-0 group-has-[[data-trial]]/bar:@max-[16rem]:hidden">
-              <FrameGuard part="Pip">
-                <ClientCopilotDock placement="header" />
-              </FrameGuard>
+            <span className="flex items-center sm:hidden">
+              <ClientFind slug={slug} />
             </span>
+            <div className="flex items-center gap-0.5">
+              <span className="hidden sm:flex">
+                <HelpMenu slug={slug} />
+              </span>
+              <FrameGuard
+                part="bell"
+                fallback={(retry) => (
+                  <NotificationCenter
+                    heading="Notifications"
+                    label="Notifications: we could not check for new items. Open to try again."
+                    state="error"
+                    onRetry={retry}
+                    items={[]}
+                  />
+                )}
+              >
+                <NotificationBell slug={slug} />
+              </FrameGuard>
+            </div>
+            <FrameGuard part="account menu">
+              <AccountMenu slug={slug} />
+            </FrameGuard>
           </div>
         </div>
       </div>
     </header>
+  );
+}
+
+/** Calls and credit in one outline. Each part draws nothing when it has nothing to say, and then so does the box. */
+function StatusBox({ slug }: { slug: string }) {
+  return (
+    <div className="hidden h-9.5 shrink-0 items-stretch divide-x divide-line overflow-hidden rounded-[10px] border border-line empty:hidden sm:flex">
+      <FrameGuard part="live calls">
+        <LiveCallsPill slug={slug} />
+      </FrameGuard>
+      {/* While a trial runs (or a test-calls trial has run out unpaid) the trial stands in for the
+          credit: the trial is what the balance means then. */}
+      <FrameGuard part="trial chip">
+        <TrialChip slug={slug} />
+      </FrameGuard>
+      <FrameGuard part="credit chip">
+        <CreditChip slug={slug} />
+      </FrameGuard>
+    </div>
+  );
+}
+
+/**
+ * On a phone, where the box has no room: the business, and under its name the one thing worth knowing
+ * now. Credit that is about to stop calls comes first, then the trial, then the calls.
+ */
+function PhoneTitle({ slug }: { slug: string }) {
+  const { session, href } = useClientRealm();
+  const name = useMe(session).data?.organization?.name;
+  const wallet = useWallet(session).data;
+  const now = useLiveNow(slug);
+  const state = wallet && trialView(wallet) === null ? walletState(wallet) : undefined;
+  const trial = trialView(wallet);
+  const line =
+    wallet && (state === "low" || state === "stopped")
+      ? {
+          words: state === "stopped" ? "Calls stopped" : shortBalance(wallet),
+          label: state === "stopped" ? "Calls stopped" : creditLeftPhrase(wallet),
+          href: href(`/c/${slug}/billing?tab=credits`),
+          dot: NOTICE_DOT[state === "stopped" ? "stop" : "warn"],
+        }
+      : trial !== null
+        ? {
+            words: trial.kind === "ended" ? "Trial ended" : `Trial, ${trialLabels(trial.trial).long} left`,
+            label: trial.kind === "ended" ? "Free trial ended" : `Free trial: ${trialLabels(trial.trial).full}`,
+            href: href(`/c/${slug}/billing?tab=credits`),
+            dot: trial.kind === "ended" ? NOTICE_DOT.warn : "bg-(--place)",
+          }
+        : now.words !== null
+          ? { words: now.words, label: now.label, href: now.href, dot: now.live ? "bg-brand" : "bg-ink-faint" }
+          : null;
+  const title = <span className="block truncate text-body font-semibold leading-5 text-ink">{name ?? "WHYB Voice"}</span>;
+  if (line === null) return <span className="min-w-0 sm:hidden">{title}</span>;
+  return (
+    <Link
+      href={line.href}
+      aria-label={`${name ?? "WHYB Voice"}. ${line.label}`}
+      className="flex min-h-11 min-w-0 flex-col justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:hidden"
+    >
+      {title}
+      <span className="flex min-w-0 items-center gap-1.5 text-meta leading-4 text-ink-muted">
+        <span aria-hidden data-place="evening" className={`size-[7px] shrink-0 rounded-full ${line.dot}`} />
+        <span className="truncate">{line.words}</span>
+      </span>
+    </Link>
   );
 }
 
@@ -282,52 +333,45 @@ export function CreditStrip({ slug }: { slug: string }) {
 }
 
 /**
- * Credit in the bar, ONLY when it is about to stop calls or already has: a healthy balance is
- * in the menu (`BalanceRow`), because in the bar it is usually not news. Words carry the state,
- * the warn colour only repeats them.
+ * The credit part of the box: what is left, for those who may see money; amber when it is about to stop
+ * calls and red when it has, for everybody. Words carry the state, the colour only repeats them. Not on a
+ * phone: `PhoneTitle` and `CreditStrip` say it there.
  */
 function CreditChip({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const wallet = useWallet(session);
-  // The campaigns bar, whose menu has no balance, shows the minutes left while calls run (W9.3).
-  // Same query as the live pill.
-  const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
   const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
-  // Not on a phone: `CreditStrip` under the bar (on the dashboard, "Next steps") says it there with
-  // the same button.
-  const look = useLook() !== undefined;
   const askOwner = useOnlyOwnerAddsCredit(session);
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
   const state = walletState(wallet.data);
+  if (state === "not-prepaid") return null;
   if (state !== "low" && state !== "stopped") {
-    if (look) return null;
-    // A failed live read is said by the live pill beside this ("couldn't check").
-    if (live.isPending || live.isError) return null;
-    const minutes = minutesLeftPhrase(wallet.data);
-    if (!billing || !minutes || live.data.length === 0) return null;
+    if (!billing) return null;
     return (
       <Link
-        href={href(`/c/${slug}/billing?tab=credits`)}
-        aria-label={minutes}
-        className={`${BAR_STATUS} max-sm:hidden text-ink`}
+        href={href(`/c/${slug}/billing`)}
+        aria-label={minutesLeftPhrase(wallet.data) ?? `${formatINR(wallet.data.balance_inr)} left`}
+        title={minutesLeftPhrase(wallet.data) ?? undefined}
+        className={`${BAR_STATUS} text-ink`}
       >
-        <ShortWhenTight titled words={minutes} short={shortBalance(wallet.data)} />
+        <WalletIcon aria-hidden className="size-4 text-ink-muted" />
+        {shortBalance(wallet.data)}
       </Link>
     );
   }
-  const text = state === "stopped" ? "Calls stopped" : creditLeftPhrase(wallet.data);
-  const short = state === "stopped" ? "Stopped" : shortBalance(wallet.data);
+  const stopped = state === "stopped";
+  const text = stopped ? "Calls stopped" : creditLeftPhrase(wallet.data);
   return (
     <Link
       href={href(`/c/${slug}/billing?tab=credits`)}
       aria-label={`${text}. ${askOwner ? HOME.creditOwner : HOME.creditAction}`}
       title={askOwner ? HOME.creditOwner : undefined}
-      className={`${BAR_STATUS} max-sm:hidden text-ink`}
+      className={`${BAR_STATUS} ${stopped ? "bg-danger-soft text-danger hover:bg-danger-soft" : "bg-warn-soft text-warn hover:bg-warn-soft"}`}
     >
-      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[state === "stopped" ? "stop" : "warn"]}`} />
-      <ShortWhenTight titled={!look} words={text} short={short} />
-      {askOwner ? null : <span className="text-brand-strong">{HOME.creditAction}</span>}
+      <WalletIcon aria-hidden className="size-4" />
+      {stopped ? "Calls stopped" : shortBalance(wallet.data)}
+      {askOwner ? null : <span className="font-semibold text-brand-strong">{HOME.creditAction}</span>}
     </Link>
   );
 }
@@ -337,18 +381,4 @@ function shortBalance(wallet: Wallet): string {
   const counts = wallet.minutes_left?.map((tier) => tier.minutes) ?? [];
   if (counts.length === 0) return formatINR(wallet.balance_inr);
   return `${formatCount(Math.min(...counts))} min left`;
-}
-
-/**
- * The figure alone where the whole phrase has no room: up to 1280px, and up to 1536px in a bar
- * that also holds the page's title (`titled`), where the phrase pushed the bell and Pip off the
- * screen's edge.
- */
-function ShortWhenTight({ words, short, titled }: { words: string; short: string; titled: boolean }) {
-  return (
-    <>
-      <span className={titled ? "max-2xl:hidden" : "max-xl:hidden"}>{words}</span>
-      <span className={titled ? "2xl:hidden" : "xl:hidden"}>{short}</span>
-    </>
-  );
 }

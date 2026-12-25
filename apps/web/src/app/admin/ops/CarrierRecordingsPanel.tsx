@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Disc } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { StatusPill } from "@/components/console/statusPill";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap, formatCount, formatIST } from "@/components/ui";
 import {
@@ -43,14 +43,11 @@ export function CarrierRecordingsPanel({ access }: { access: OpsAccess }) {
       title="Carrier recordings"
       description="Recordings Plivo holds from the last 29 days. We never ask it to record."
       read={list.error ? "failed" : list.data ? "read" : "reading"}
-      owed={rows.length > 0}
-      state={
-        !list.data ? null : !list.data.connected ? (
-          "Not connected"
-        ) : (
-          <StatusPill tone={list.data.total > 0 ? "warn" : "ok"}>{formatCount(list.data.total)} held</StatusPill>
-        )
-      }
+      tone="materials"
+      icon={Disc}
+      value={!list.data?.connected ? "Not connected" : list.data.total > 0 ? `${formatCount(list.data.total)} held` : "None held"}
+      chip={list.data?.connected && list.data.total > 0 ? "Look" : null}
+      done={list.data?.connected === true && list.data.total === 0}
     >
       {list.error ? (
         <ProblemNotice error={list.error} what="The carrier's recordings did not load." onRetry={() => void list.refetch()} />

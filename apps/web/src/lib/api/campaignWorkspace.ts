@@ -149,7 +149,7 @@ export function useRewriteStepOutcomes(session: Session, campaignId: string) {
   );
 }
 
-/** The sources from What your agents know that Pip writes the campaign from. */
+/** The sources from Knowledge that Pip writes the campaign from. */
 export function useSetCampaignSources(session: Session, campaignId: string) {
   return useWorkspaceMutation(session, campaignId, (sourceIds: string[]) =>
     apiRequest<CampaignWorkspace>(session, `${base(campaignId)}/sources`, {
@@ -159,7 +159,7 @@ export function useSetCampaignSources(session: Session, campaignId: string) {
   );
 }
 
-/** What "Add a file or note" adds: it goes into What your agents know and is picked. */
+/** What "Add a file or note" adds: it goes into Knowledge and is picked. */
 export type NewCampaignSource =
   | { kind: "file"; file: File }
   | { kind: "link"; url: string; name?: string }
@@ -189,7 +189,7 @@ export function useAddCampaignSource(session: Session, campaignId: string) {
     mutationFn: (item: NewCampaignSource) => addSource(session, campaignId, item),
     onSuccess: (out) => {
       client.setQueryData(workspaceKey(session.orgSlug, campaignId), out);
-      // The new item is in What your agents know now, so the pick list shows it.
+      // The new item is in Knowledge now, so the pick list shows it.
       invalidateKnowledgeLists(client, session);
     },
   });
@@ -280,7 +280,7 @@ export function useCampaignQuestions(session: Session, campaignId: string, enabl
   });
 }
 
-/** The answer goes into What your agents know as a note, and the campaign picks it. */
+/** The answer goes into Knowledge as a note, and the campaign picks it. */
 export function useAnswerQuestion(session: Session, campaignId: string) {
   const client = useQueryClient();
   return useMutation({

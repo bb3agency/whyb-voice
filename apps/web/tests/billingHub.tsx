@@ -18,11 +18,10 @@ import { renderClientPage, stillLoading, type Routes } from "./harness";
  * `next/navigation` per file to smuggle a query string in would test the mock; CLICKING
  * the control tests the control, which is the thing that has to work.
  *
- * Since the round-2 redesign the hub is a wallet header over three peer views on a
- * SegmentedControl (D-525, D-655): "Usage" (the default), "Transactions" and
- * "Statements" are radios, and "Credits" is the Add credit drawer the header's primary
- * button opens. "Overview" is the default view — the wallet panels it held now sit at the
- * foot of Usage — so it clicks nothing.
+ * The hub is the calling credit over three tabs (D-525, D-1205): "Overview" (the default, whose
+ * parts are folded rows, so asking for it opens them all), "Payments" and "Statements"; and
+ * "Credits" is the Add credit drawer the header's primary button opens. Ask for no view and the
+ * Overview stands as it is found, folded.
  *
  * ## The routes every view costs, and why some have defaults
  *
@@ -76,8 +75,10 @@ export function hubUsageIdle(): Routes {
 
 export async function renderBillingHub(
   routes: Routes,
-  view?: "Overview" | "Credits" | "Transactions" | "Usage" | "Statements",
+  view?: "Overview" | "Credits" | "Payments" | "Statements",
 ) {
+  // Which rows were left open is remembered per browser, and every test starts as a new one.
+  for (const key of Object.keys(window.localStorage)) if (key.startsWith("whyb:fold:")) window.localStorage.removeItem(key);
   const rendered = await renderClientPage(
     <BillingPage params={Promise.resolve({ slug: "acme" })} />,
     {
@@ -91,8 +92,11 @@ export async function renderBillingHub(
     // The drawer is portalled to <body>, outside the render container, so a suite reading
     // `container.textContent` on the Credits view reads the whole document instead.
     return { ...rendered, container: document.body };
-  } else if (view !== undefined && view !== "Overview" && view !== "Usage") {
-    fireEvent.click(await screen.findByRole("radio", { name: view }));
+  } else if (view === "Overview") {
+    // Its rows are folded, and a folded row's figures are in no reader's way until it is opened.
+    fireEvent.click(await screen.findByRole("button", { name: "Open all" }));
+  } else if (view !== undefined) {
+    fireEvent.click(await screen.findByRole("tab", { name: view }));
   }
   return rendered;
 }

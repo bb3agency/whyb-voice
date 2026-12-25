@@ -67,9 +67,9 @@ describe("the troubleshoot card", () => {
           detail: "Your credit has run out, so agents stop answering.",
           fix: {
             label: "Add credit",
-            screen: "Credits & billing",
+            screen: "Billing",
             route: "/c/{slug}/billing",
-            where: "Credits & billing, under Account in the left sidebar",
+            where: "Billing, in the left sidebar",
           },
         },
       ],
@@ -78,8 +78,8 @@ describe("the troubleshoot card", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add credit" }));
     expect(onNavigate).toHaveBeenCalledWith({
       route: "/c/{slug}/billing",
-      screen: "Credits & billing",
-      where: "Credits & billing, under Account in the left sidebar",
+      screen: "Billing",
+      where: "Billing, in the left sidebar",
     });
   });
 

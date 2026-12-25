@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, X } from "lucide-react";
+import { Lock, PhoneOutgoing, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -9,7 +9,7 @@ import { ActionButton, type FeedbackStatus } from "@/components/arc/feedback";
 import { todayIST } from "@/components/arc/ist-dates";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
   Disclosure,
   FIELD_HINT,
@@ -29,7 +29,9 @@ import { fieldsOntoLatest, rowsOntoLatest } from "@/lib/ontoLatest";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { withSaved } from "@/lib/withSaved";
 
-import { CALLING_HOURS_ANCHOR, openCallingHours } from "./callingHours";
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+
+import { CALLING_HOURS_ANCHOR, CALLING_PLAN_ID, openCallingHours } from "./callingHours";
 
 type Plan = LeadCallingInput;
 type Weekday = NonNullable<Plan["days"]>[number];
@@ -180,6 +182,8 @@ function Group({
   );
 }
 
+const ROW = { id: CALLING_PLAN_ID, title: "How new leads are called", tone: "test", icon: PhoneOutgoing } as const;
+
 /**
  * The account's calling hours, for the whole business (founder decision 10, D-716). New
  * leads and every campaign that sets none of its own call inside them.
@@ -245,16 +249,16 @@ export function CallingPlan({
 
   if (plan.isLoading || (!draft && !plan.error)) {
     return (
-      <Section panel title="How new leads are called">
+      <FoldSection {...ROW}>
         <Skeleton rows={8} />
-      </Section>
+      </FoldSection>
     );
   }
   if (!plan.data || !draft) {
     return (
-      <Section panel title="How new leads are called">
+      <FoldSection {...ROW} value={NOT_LOADED}>
         <ProblemNotice what="Your calling plan did not load." error={plan.error} onRetry={() => void plan.refetch()} />
-      </Section>
+      </FoldSection>
     );
   }
 
@@ -282,8 +286,19 @@ export function CallingPlan({
   const afterHoursLabel = AFTER_HOURS.find((o) => o.value === draft.after_hours)?.label ?? "";
   const newLeads = plan.data.new_leads_follow_up;
 
+  // Folded, the row still says what is wrong or not finished inside it, the most pressing first.
+  const waits = problem
+    ? "Check the hours"
+    : dirty
+      ? "Not saved"
+      : newLeads && newLeads.status !== "live"
+        ? "New leads not called"
+        : plan.data.trial_notice
+          ? "Test calls only"
+          : undefined;
+
   return (
-    <Section panel title="How new leads are called">
+    <FoldSection {...ROW} value={`${whenWords(draft)}, ${afterHoursLabel.toLowerCase()}`} aside={waits}>
       <form
         className="space-y-5"
         noValidate
@@ -545,6 +560,6 @@ export function CallingPlan({
           </span>
         </div>
       </form>
-    </Section>
+    </FoldSection>
   );
 }

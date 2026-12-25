@@ -26,9 +26,9 @@ import type { Session } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
-import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
+import { useRowSurface } from "../rowSurface";
 import { INTEGRATIONS_ON_CALLS, SEND_RESULTS } from "../../integrations/anchors";
 import { AccountFixes } from "./AccountFixes";
 import { ActionRow } from "./ActionRow";
@@ -92,7 +92,7 @@ export function Actions({
 
   // THIS SECTION, DECLARED TO THE ASSISTANT, before the loading branches because a hook cannot
   // be conditional. Facts only: a switch is not something to flip by "filling" it.
-  useCopilotSurface({
+  useRowSurface({
     route: "/c/{slug}/agents/{id}",
     title: "Agent: which integrations it may use",
     realm: "client",

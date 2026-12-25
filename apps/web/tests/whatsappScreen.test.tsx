@@ -17,6 +17,9 @@ import {
   WHATSAPP_READY,
 } from "./fixtures/whatsapp";
 import { problem, renderClientPage, type Routes } from "./harness";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 vi.mock("@/lib/facebookSignup", async (original) => ({
   ...(await original<typeof import("@/lib/facebookSignup")>()),
@@ -71,8 +74,8 @@ describe("an answer without a field this page reads", () => {
     const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { messages: _messages, ...older } = ACCOUNT;
     await screenWith({}, { "/v1/whatsapp": { ...WHATSAPP_CONNECTED, accounts: [older] } });
-    expect(await screen.findByRole("button", { name: "Add destination" })).toBeTruthy();
-    expect(await screen.findByRole("heading", { name: "Send results to" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Send results somewhere" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Results go to" })).toBeTruthy();
     quiet.mockRestore();
   });
 });
@@ -209,8 +212,9 @@ describe("before connecting", () => {
 describe("a connected number", () => {
   it("shows the steps with what each waits for", async () => {
     await screenWith(NEW);
-    // In the list of accounts and in the section itself.
-    expect(await screen.findAllByText("Setting up, 3 of 5 done")).toHaveLength(2);
+    // On the account's box and on its row, and in full inside the row.
+    expect(await screen.findAllByText("3 of 5 done", { selector: "[data-pill]" })).toHaveLength(2);
+    expect(screen.getByText("Setting up, 3 of 5 done")).toBeTruthy();
     expect(screen.getByText("In review at Meta.")).toBeTruthy();
     expect(screen.getByText("3 of 12 approved. Meta takes up to 24 hours.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
@@ -218,7 +222,7 @@ describe("a connected number", () => {
 
   it("says why the name was declined and where to change it", async () => {
     await screenWith({ name_status: "DECLINED", name_rejection: "NAME_FORMAT_UNACCEPTABLE" });
-    expect(await screen.findAllByText("Name declined")).toHaveLength(2);
+    expect(await screen.findAllByText("Name declined")).toHaveLength(3);
     expect(screen.getByText(/Declined. Meta does not allow the way it is written./)).toBeTruthy();
     expect(screen.queryByText(/NAME_FORMAT/)).toBeNull();
     expect(screen.getAllByRole("link", { name: "Change the name in Meta" })).toHaveLength(1);
@@ -279,7 +283,7 @@ describe("a connected number", () => {
       last_send_error: "131042",
       last_send_error_at: "2026-12-18T06:00:00Z",
     });
-    expect(await screen.findAllByText("Payment problem")).toHaveLength(2);
+    expect(await screen.findAllByText("Payment problem")).toHaveLength(3);
     expect(screen.getByRole("link", { name: "Fix payment in Meta" })).toBeTruthy();
     // Said once: the failed message is the same fact.
     expect(screen.queryByText("Last message not delivered")).toBeNull();
@@ -374,21 +378,18 @@ describe("a connected number", () => {
 describe("WhatsApp in the list of accounts", () => {
   const row = async (over: Routes = {}, account: Partial<WhatsAppAccount> = {}) => {
     await screenWith(account, over);
-    await screen.findByRole("heading", { name: "WhatsApp from your own number" });
+    await screen.findByRole("heading", { name: "WhatsApp number" });
     const logo = document.querySelector('li img[src="/brand/services/whatsapp.svg"]');
     return within(logo?.closest("li") as HTMLElement);
   };
 
-  it("stands with the connected accounts with the section's own word, and leads to the section", async () => {
+  it("stands with the accounts with its row's own word, and leads to the row", async () => {
     const whatsapp = await row({}, NEW);
-    expect(await whatsapp.findByText("Setting up, 3 of 5 done")).toBeTruthy();
-    expect(whatsapp.getByText(String(ACCOUNT.display_phone_number))).toBeTruthy();
+    expect(await whatsapp.findByText("3 of 5 done")).toBeTruthy();
+    const line = screen.getByRole("heading", { name: "WhatsApp number" }).parentElement as HTMLElement;
+    expect(line.textContent).toContain(String(ACCOUNT.display_phone_number));
     const target = whatsapp.getByRole("link", { name: "Manage WhatsApp" }).getAttribute("href");
     expect(document.getElementById(String(target).slice(1))).toBeTruthy();
-    // Above "Connect more", where the services not connected yet stand.
-    const more = screen.getByRole("heading", { name: "Connect more" });
-    const place = whatsapp.getByText("WhatsApp").compareDocumentPosition(more);
-    expect(place & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("offers to connect when there is none", async () => {
@@ -405,7 +406,8 @@ describe("WhatsApp in the list of accounts", () => {
       ],
     });
     expect(await whatsapp.findByText("Connected")).toBeTruthy();
-    expect(whatsapp.getByText(/^Shop number, /)).toBeTruthy();
+    const line = screen.getByRole("heading", { name: "WhatsApp number" }).parentElement as HTMLElement;
+    expect(line.textContent).toContain("Shop number");
   });
 
   it("says nothing about the state when it could not be read", async () => {

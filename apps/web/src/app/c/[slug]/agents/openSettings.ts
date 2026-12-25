@@ -22,8 +22,8 @@ export function useOpenOnlyAgentSettings(
   const only = agents?.length === 1 ? agents[0] : undefined;
   useEffect(() => {
     if (!asked || !only) return;
-    // No `#call-handling`: `href` appends the view-as marker after it. Call handling opens
-    // the Settings tab, so the tab alone lands on it.
+    // No `#call-handling`: `href` appends the view-as marker after it. Call handling comes
+    // first in the Settings row, so the row alone lands on it.
     router.replace(href(`/c/${slug}/agents/${only.id}?section=settings`));
   }, [asked, only, slug, href, router]);
   return asked && (agents?.length ?? 0) > 1;

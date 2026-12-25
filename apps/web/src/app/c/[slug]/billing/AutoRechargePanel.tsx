@@ -1,19 +1,16 @@
 "use client";
 
-import { Panel } from "@/components/console/panel";
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import Link from "next/link";
 
 import { TEXT_ACTION_DANGER } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
 import { ActionButton, hasFailed, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { MoneyInput } from "@/components/arc/money-input";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
-  Disclosure,
   NoticeBox,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
@@ -43,7 +40,11 @@ import { usePaymentWindow } from "@/lib/usePaymentWindow";
 import { Why } from "@/components/why";
 import { wordsFor } from "@/lib/plainWords";
 
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+import { RowValue } from "@/components/console/rowValue";
 import { answeredBy } from "./unconfirmed";
+
+const ROW = { id: "auto-top-up", title: "Auto top-up", tone: "agent", icon: RefreshCw } as const;
 
 /** The approval's refusal while the approver's login has no mobile number. */
 const NEEDS_CONTACT = "auto_recharge_needs_contact";
@@ -55,8 +56,8 @@ export function autoTopUpLasts(months: number): string {
 
 /**
  * Auto top-up (D-699): approve UPI Autopay or a card once, then choose when we top up, by
- * how much, and the most in a month. One collapsed card on the billing screen; the state
- * ("On", "Off") is on its closed row so nobody opens it to find out.
+ * how much, and the most in a month. One row of the billing Overview; what it is set to is on
+ * the folded row so nobody opens it to find out.
  *
  * Money stays a decimal STRING (hard rule 7). The fields show whole rupees (`MoneyInput`
  * with `paise={false}`) and hand back canonical strings, which are sent as they are.
@@ -74,9 +75,12 @@ export function autoTopUpLasts(months: number): string {
 export function AutoRechargePanel({
   session,
   available = true,
+  waiting = false,
 }: {
   session: Session;
   available?: boolean;
+  /** Whether this account can pay online is still being read: nothing is claimed before it is. */
+  waiting?: boolean;
 }) {
   const write = useWriteAccess(session, "org:manage", "change auto top-up");
   const canManage = write.allowed;
@@ -143,10 +147,11 @@ export function AutoRechargePanel({
   }, [savedThreshold, savedAmount, savedCap]);
 
   /* A failed re-read keeps what is on screen: the amounts being typed are in it. */
-  if (!data) {
+  if (!data || waiting) {
+    const loading = waiting || settings.isLoading;
     return (
-      <Panel>
-        {settings.isLoading ? (
+      <FoldSection {...ROW} value={<RowValue>{loading ? null : NOT_LOADED}</RowValue>}>
+        {loading ? (
           <Skeleton rows={1} label="Loading auto top-up" />
         ) : (
           <ProblemNotice
@@ -155,27 +160,16 @@ export function AutoRechargePanel({
             onRetry={() => void settings.refetch()}
           />
         )}
-      </Panel>
+      </FoldSection>
     );
   }
   const confirmed = data.mandate_status === "confirmed";
   const hasApproval = data.mandate_status !== "none";
   if (!available && !hasApproval && !data.enabled) {
     return (
-      <Panel>
-        <div role="note" aria-label="Auto top-up" className="flex items-start gap-3">
-          <span
-            aria-hidden
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink-muted"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[0.9375rem] font-semibold text-ink">Auto top-up</p>
-            <p className="text-meta text-ink-muted">{UNAVAILABLE}</p>
-          </div>
-        </div>
-      </Panel>
+      <FoldSection {...ROW} value={<RowValue>Off</RowValue>}>
+        <p role="note" className="text-body text-ink-muted">{UNAVAILABLE}</p>
+      </FoldSection>
     );
   }
 
@@ -253,26 +247,27 @@ export function AutoRechargePanel({
   const approvalProblem = checkoutProblem ?? latestFailure(start, confirm);
   const methodName = data.mandate_method === "card" ? "Card" : "UPI Autopay";
   return (
-    <Disclosure
-      narrow
-      title="Auto top-up"
-      icon={<RefreshCw className="h-4 w-4" />}
+    <FoldSection
+      {...ROW}
+      hint="Refill credit automatically when it runs low"
       /* Off by the owner's choice is a quiet state; off because a payment failed is one to
-         look at, and the warn dot says so before the panel is opened. */
-      status={
-        <StatusPill tone={data.enabled ? "ok" : data.disabled_reason ? "warn" : "neutral"}>
-          {data.enabled ? "On" : "Off"}
-        </StatusPill>
+         look at, and its row says so before it is opened. */
+      value={
+        unchecked && withTheBank ? (
+          <RowValue chip="Being checked">Do not approve again yet</RowValue>
+        ) : data.enabled ? (
+          <RowValue>
+            {formatPayableINR(data.amount_inr)} when below {formatPayableINR(data.threshold_inr)}
+          </RowValue>
+        ) : data.disabled_reason ? (
+          <RowValue chip="Off">{data.disabled_reason}</RowValue>
+        ) : (
+          <RowValue>Off</RowValue>
+        )
       }
-      subtitle={
-        data.enabled
-          ? `Adds ${formatPayableINR(data.amount_inr)} when credit falls below ${formatPayableINR(data.threshold_inr)}`
-          : "Refill credit automatically when it runs low"
-      }
-      showLabel={confirmed || data.enabled ? "Change" : "Set up"}
-      hideLabel="Close"
+      done={data.enabled && !(unchecked && withTheBank)}
     >
-      <div className="settings-enter space-y-6">
+      <div className="space-y-6 sm:max-w-md">
         {data.disabled_reason && (
           <NoticeBox tone="warn" title={data.disabled_reason} />
         )}
@@ -475,7 +470,7 @@ export function AutoRechargePanel({
           method again.
         </ConfirmDialog>
       )}
-    </Disclosure>
+    </FoldSection>
   );
 }
 

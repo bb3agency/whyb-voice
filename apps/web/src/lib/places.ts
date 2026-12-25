@@ -36,6 +36,9 @@ const CLIENT: Readonly<Record<string, Place>> = {
   "ai-assist": "evening",
   models: "evening",
   help: "evening",
+  // Under `settings`: tabs of Knowledge and of Inbound.
+  business: "garden",
+  "line-protection": "sea",
 };
 
 /** By the first word after `/admin/`. */
@@ -60,5 +63,5 @@ export function placeOf(path: string): Place {
   const words = (path.split(/[?#]/)[0] ?? "").split("/").filter(Boolean);
   if (words[0] === "admin") return lookup(ADMIN, words[1] ?? "") ?? "green";
   const [, , first = "", second = ""] = words;
-  return lookup(CLIENT, first === "settings" ? second : first) ?? "green";
+  return lookup(CLIENT, first === "settings" && second ? second : first) ?? "green";
 }

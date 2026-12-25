@@ -25,7 +25,7 @@ import { DATA_RIGHTS_COPY as COPY, otherNumber } from "./copy";
 import { DESK_COPY } from "./deskCopy";
 
 /**
- * Data rights (DPDP §11, SEC-COMP §4): the two requests a data principal can make of a
+ * Data requests (DPDP §11, SEC-COMP §4): the two requests a data principal can make of a
  * client, and the certificate that answers the second. The register is the page; exporting
  * and erasing are tasks that open in a drawer, each with its consequences stated above
  * its control (`SubjectExport.tsx`, `Erasure.tsx`, `Register.tsx`).
@@ -68,7 +68,7 @@ export default function DataRightsPage() {
   // is carried into the fact rather than flattened into "nobody asked" (§52).
   useCopilotSurface({
     route: "/c/{slug}/data-rights",
-    title: "Data rights",
+    title: "Data requests",
     realm: "client",
     fields: [],
     facts: [
@@ -119,13 +119,10 @@ export default function DataRightsPage() {
       <PageTop
         summaryPending={desk.isLoading && "2 open · 1 due soon · 0 overdue"}
         summary={
-          <span className="inline-flex flex-wrap items-center gap-x-1">
-            {COPY.description}
-            {/* Only counts the server sent: "0 overdue" over a failed read is a legal claim. */}
-            {desk.data && desk.data.items.length > 0 ? (
-              <b>{DESK_COPY.counts(desk.data.open, desk.data.due_soon, desk.data.overdue)}</b>
-            ) : null}
-          </span>
+          // Only counts the server sent: "0 overdue" over a failed read is a legal claim.
+          desk.data && desk.data.items.length > 0 ? (
+            <b>{DESK_COPY.counts(desk.data.open, desk.data.due_soon, desk.data.overdue)}</b>
+          ) : undefined
         }
         actions={
           <>

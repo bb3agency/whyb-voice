@@ -1,9 +1,13 @@
 "use client";
 
+import { Bot } from "lucide-react";
+
 import { NoticeBox, Skeleton, formatCount, formatIST } from "@/components/ui";
+import { useDriftedAgents } from "@/lib/api/admin";
 
 import { DriftedAgents } from "./DriftedAgents";
 import type { EngineDriftState } from "./opsSurfaceState";
+import { ToolFold, Wrong } from "./ToolFold";
 
 /**
  * What the voice platform is ACTUALLY running, versus what we published (D-123).
@@ -48,7 +52,39 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
   // agent has drifted" there is accurate but says nothing about whether the job is alive.
   const swept = read !== null && read.oldest_checked_at !== null;
 
+  const unread = read === null ? 0 : read.undetermined + read.never_checked;
   return (
+    <ToolFold
+      id="drift"
+      title="Agents that differ"
+      tone="details"
+      icon={Bot}
+      read={drift.status === "loading" ? "reading" : read ? "read" : "failed"}
+      value={
+        read === null ? null : read.out_of_sync > 0 ? (
+          <>
+            {formatCount(read.out_of_sync)} of {formatCount(read.live_agents)} run something else
+            <CallsOutStopped />
+          </>
+        ) : !swept ? (
+          "Not checked yet"
+        ) : unread > 0 ? (
+          `${formatCount(unread)} of ${formatCount(read.live_agents)} not checked`
+        ) : (
+          `None of ${formatCount(read.live_agents)}`
+        )
+      }
+      chip={read !== null && (read.out_of_sync > 0 || !swept || unread > 0) ? "Look" : null}
+      done={swept && read !== null && read.out_of_sync === 0 && unread === 0}
+      description="What the voice platform is running, against what we published."
+      info={
+        <p>
+          Every half hour we read each agent back from the voice platform (one for each live
+          line, running campaign, test copy and script test) and compare it with what we
+          published. The check only reads; it changes nothing.
+        </p>
+      }
+    >
     <div className="space-y-3">
         {drift.status === "loading" && <Skeleton rows={2} />}
 
@@ -141,5 +177,18 @@ export function EngineDriftPanel({ drift }: { drift: EngineDriftState }) {
           </table>
         )}
     </div>
+    </ToolFold>
+  );
+}
+
+/** The one difference that stops calls, said on the row and not only in the list inside it. Reads the
+ *  list `DriftedAgents` reads. */
+function CallsOutStopped() {
+  const stopped = useDriftedAgents().data?.filter((agent) => agent.truthful_answer_missing).length ?? 0;
+  if (stopped === 0) return null;
+  return (
+    <>
+      , <Wrong>calls out stopped for {formatCount(stopped)}</Wrong>
+    </>
   );
 }

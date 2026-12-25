@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import BalancesPage from "@/app/admin/balances/page";
-import { BalancesHomeCard, BalancesStrip } from "@/components/admin/balances";
+import { BalancesHomeCard, BalancesHomeRow, BalancesStrip } from "@/components/admin/balances";
 import { WARNINGS_PATH } from "@/lib/api/adminWarnings";
 import { BALANCES_PATH } from "@/lib/api/balances";
 import { pageMemory } from "@/lib/pageMemory";
@@ -306,8 +306,12 @@ describe("how I am warned", () => {
 
 describe("outside the page", () => {
   it("is one quiet line on the home while nothing runs out", async () => {
-    await renderAdminRoute(<BalancesHomeCard />, routes(balances([service({}), service(UNKNOWN)])));
-    expect(await screen.findByText(/No service is running out\. 1 not known\./)).toBeTruthy();
+    // Under the clients, and nothing over them.
+    const quiet = balances([service({}), service({ ...UNKNOWN, needed_for_calls: false })]);
+    await renderAdminRoute(<><BalancesHomeCard /><BalancesHomeRow /></>, routes(quiet));
+    const row = await screen.findByRole("link", { name: /No service is running out\. 1 not known\./ });
+    expect(row.getAttribute("href")).toBe("/admin/balances");
+    expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(screen.queryByRole("heading")).toBeNull();
   });
 
@@ -331,6 +335,18 @@ describe("outside the page", () => {
   it("does not fall silent on the home when the read fails", async () => {
     await renderAdminRoute(<BalancesHomeCard />, routes(FAILS));
     expect(await screen.findByText("Balances did not load.")).toBeTruthy();
+  });
+
+  it("keeps the place of a warning that stood there last time, and of nothing else", async () => {
+    const waits = { [BALANCES_PATH]: () => new Promise<Response>(() => undefined) };
+    pageMemory.removeItem("whyb.last.admin.balances.home");
+    await renderAdminRoute(<BalancesHomeCard />, routes(null, waits));
+    expect(screen.queryByText(/Checking what is left/)).toBeNull();
+    cleanup();
+    pageMemory.setItem("whyb.last.admin.balances.home", JSON.stringify("stood"));
+    await renderAdminRoute(<BalancesHomeCard />, routes(null, waits));
+    expect(await screen.findByText(/Checking what is left/)).toBeTruthy();
+    pageMemory.removeItem("whyb.last.admin.balances.home");
   });
 
   it("puts a strip over the console only when calls are at risk", async () => {

@@ -1,7 +1,8 @@
 "use client";
 
+import { CalendarClock } from "lucide-react";
+
 import { useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
 import { ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -12,6 +13,9 @@ import {
   type DailySummarySlot,
 } from "@/lib/api/proof";
 import { useClientSession } from "@/lib/api/session";
+
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
 
 /**
  * THE OWNER'S DAILY SUMMARY (D-944): one switch. Off until the owner turns it on. Each
@@ -31,7 +35,25 @@ export function DailySummary() {
   const timing = typeof save.variables === "object" ? save.variables : null;
 
   return (
-    <Section panel title="Daily summary" description="Your day on the phones, once a day.">
+    <FoldSection
+      id="daily-summary"
+      title="Daily summary"
+      tone="progress"
+      icon={CalendarClock}
+      value={
+        <RowValue>
+          {state.data
+            ? state.data.enabled
+              ? SLOTS.find((slot) => slot.value === state.data.slot)?.label
+              : "Off"
+            : state.isError
+              ? NOT_LOADED
+              : null}
+        </RowValue>
+      }
+      done={state.data?.enabled ?? false}
+      hint="Your day on the phones, once a day."
+    >
       {state.error ? (
         <ProblemNotice error={state.error} what="Your daily summary did not load." onRetry={() => void state.refetch()} />
       ) : !state.data ? (
@@ -58,7 +80,7 @@ export function DailySummary() {
           {save.error != null && <ProblemNotice error={save.error} />}
         </div>
       )}
-    </Section>
+    </FoldSection>
   );
 }
 

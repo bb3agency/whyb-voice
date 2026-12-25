@@ -391,3 +391,30 @@ export function lapseDateFromToday(months: number, now: Date = new Date()): stri
   // 06:30 UTC is noon in India, so no zone conversion can move it onto another day.
   return formatISTDate(new Date(Date.UTC(year, target, Math.min(day, lastDay), 6, 30)).toISOString());
 }
+
+/**
+ * The runway, as a figure per voice quality (plan §0 Q7) — for a wallet that HAS credit.
+ *
+ * **NO OPEN LOTS, NO RUNWAY FIGURES.** These answer "how long does what you have
+ * last", and a wallet with nothing in it has no answer to give — "about 0 minutes on Clear"
+ * beside a banner that already said the account has no credit is one fact reported twice,
+ * the second time in the unit a client plans in. The hero above says it once, in the
+ * register that belongs to it (day one is not an outage). The same applies to a spent-out
+ * or overdrawn wallet, where every lot is closed and there is no rate left to run down.
+ *
+ * The condition is the LOTS, not the minutes being zero: a wallet with credit whose runway
+ * the server declines to price sends `null`, which is filtered below and is a different
+ * fact — "we cannot say" is not "you have none".
+ *
+ * One balance can no longer buy one number of minutes: the wallet holds several lots at
+ * several rates and the answer depends on which voice the agent that takes the call speaks
+ * with. The server sums it lot by lot at each lot's own rate — the same walk the debit
+ * makes — so nothing here divides anything, which is exactly what the old
+ * `minutes_left` (one balance ÷ one list rate) did and why it is not rendered any more.
+ *
+ * A quality the server declines to answer for is left out rather than shown as a zero.
+ */
+export function pricedTiers(lots: WalletLots | undefined): WalletLots["tiers"] {
+  if (!lots || lots.lots.length === 0) return [];
+  return lots.tiers.filter((tier) => tier.minutes_left !== null);
+}

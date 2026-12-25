@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
 
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -30,7 +31,7 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
 import { DRAWER_FIELDS, DRAWER_FORM, FormFoot } from "./FormFoot";
 import type { OpsAccess } from "./opsAccess";
-import { ToolFold } from "./ToolFold";
+import { ToolFold, Wrong } from "./ToolFold";
 import { useNextRow } from "./useNextRow";
 
 /**
@@ -57,14 +58,11 @@ export function VendorDeletionsPanel({ access }: { access: OpsAccess }) {
       id="vendor-deletions"
       title="Deletions to ask for"
       read={board.error ? "failed" : board.data ? "read" : "reading"}
-      owed={waiting.length > 0}
-      state={
-        board.data ? (
-          <StatusPill tone={waiting.some((row) => stateOf(row).tone === "stop") ? "stop" : waiting.length > 0 ? "warn" : "ok"}>
-            {waiting.length} waiting
-          </StatusPill>
-        ) : null
-      }
+      tone="results"
+      icon={Trash2}
+      value={waiting.length === 0 ? "Nothing to ask for" : <Waiting rows={waiting} />}
+      chip={waiting.some(isLate) ? "Late" : waiting.length > 0 ? "Look" : null}
+      done={waiting.length === 0}
       description="Copies only the vendor can delete. Ask in writing, then record the answer."
       info={
         <p>
@@ -149,8 +147,26 @@ function scopeWords(row: VendorDeletion): string {
   return row.scope === "one_person" ? `one caller of ${row.client}` : `everything of ${row.client}`;
 }
 
+const isLate = (row: VendorDeletion) => new Date(row.due_at).getTime() < Date.now();
+
+/** "1 not asked, 2 no answer": red where the asking itself is late or may not have gone. */
+function Waiting({ rows }: { rows: VendorDeletion[] }) {
+  const unsure = rows.filter((row) => row.email_unconfirmed).length;
+  const unasked = rows.filter((row) => row.status === "open" && !row.email_unconfirmed);
+  const asked = rows.length - unsure - unasked.length;
+  const words = unasked.length > 0 ? `${unasked.length} not asked` : null;
+  return (
+    <>
+      {unsure > 0 ? <Wrong>{unsure} may not have been sent</Wrong> : null}
+      {unsure > 0 && words ? ", " : null}
+      {words && unasked.some(isLate) ? <Wrong>{words}</Wrong> : words}
+      {asked > 0 ? `${unsure > 0 || words ? ", " : ""}${asked} no answer` : null}
+    </>
+  );
+}
+
 function stateOf(row: VendorDeletion): { text: string; tone: NoticeTone } {
-  const late = new Date(row.due_at).getTime() < Date.now();
+  const late = isLate(row);
   if (row.email_unconfirmed) return { text: "Email may not have gone", tone: "stop" };
   if (row.status === "open") return { text: late ? "Not asked, late" : "Not asked", tone: late ? "stop" : "warn" };
   return { text: late ? "No answer, late" : "Waiting for an answer", tone: late ? "warn" : "neutral" };

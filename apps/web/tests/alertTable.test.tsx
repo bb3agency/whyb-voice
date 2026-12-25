@@ -8,6 +8,9 @@ import { WHATSAPP_ALERTS_PATH } from "@/lib/api/whatsappAlerts";
 
 import { ALERTS_PAGE_READS, alertPreferencesFixture, pushStatusFixture } from "./fixtures/alertPreferences";
 import { noContent, problem, renderClientPage, stillLoading, type Routes } from "./harness";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * ALERTS YOU CAN SHAPE (D-1048): the table draws only the cells the server offers, an

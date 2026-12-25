@@ -13,7 +13,7 @@ import { asText } from "@/lib/copilot/types";
  * every agent answers from them (D-689); rules pick their agent in the review. A caller's
  * question is answered in the Questions to answer list instead (D-893).
  *
- * On another screen (an agent's Training tab) the box sits inside a `CopilotSurfaceScope`,
+ * On another screen (an agent's What it knows) the box sits inside a `CopilotSurfaceScope`,
  * which supplies that screen's route and title and merges this field with the rest of it.
  */
 export function useKnowledgeCopilot({
@@ -25,7 +25,7 @@ export function useKnowledgeCopilot({
 }) {
   useCopilotSurface({
     route: "/c/{slug}/knowledge",
-    title: "What your agents know",
+    title: "Knowledge",
     realm: "client",
     fields: [
       {

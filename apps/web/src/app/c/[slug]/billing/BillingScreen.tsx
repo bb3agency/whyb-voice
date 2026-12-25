@@ -1,12 +1,12 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { SegmentedControl } from "@/components/interior/segmented-control";
+import { PageStack, Panel } from "@/components/console/panel";
+import { PLACE_TAB_ON, Tabs } from "@/components/interior/tabs";
 import {
   PRIMARY_BUTTON,
   ProblemNotice,
@@ -18,10 +18,12 @@ import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { useCreditPacks, useTopUpCapability } from "@/lib/api/billing";
 import { formatINRExact } from "@/lib/numberDisplay";
 import type { Session } from "@/lib/api/client";
-import { useMe } from "@/lib/api/hooks";
+import { useMe, useUsage } from "@/lib/api/hooks";
 import { oldestUnpaid, usePlatformFee } from "@/lib/api/platformFee";
 import { currentISTMonth } from "@/lib/api/invoice";
 import { useClientRealm } from "@/lib/api/session";
+import { clientNavigation } from "@/lib/clientNav";
+import { placeLinks } from "@/lib/placeTabs";
 import { useWayBack } from "@/lib/useWayBack";
 import {
   activeTrial,
@@ -39,6 +41,7 @@ import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { asText } from "@/lib/copilot/types";
 import { unanswered, useHold } from "@/lib/useHold";
 
+import { CampaignTop } from "../campaigns/CampaignTop";
 import { AddCreditDrawer, OWNER_ADDS_CREDIT } from "./AddCredit";
 import { AutoRechargePanel } from "./AutoRechargePanel";
 import { LowBalanceAlertPanel } from "./LowBalanceAlertPanel";
@@ -57,20 +60,20 @@ import { StatementsView } from "./StatementsView";
 import { TransactionsTab } from "./TransactionsTab";
 import { RefundsOnTheWay } from "./RefundsOnTheWay";
 import { UnfinishedPayments } from "./UnfinishedPayments";
-import { SpendLimit } from "./UsageTab";
+import { CappedNotice, SpendLimit } from "./UsageTab";
 import { UsageView } from "./UsageView";
 import { useTopUpPayment } from "./useTopUpPayment";
 import { WalletHero, WalletNotice } from "./WalletHero";
-import { WhereItWent } from "./WhereItWent";
 import { BILLING_VIEWS, isBillingView, resolveBillingTab, type BillingView } from "./tabs";
 
 /**
- * CREDITS & BILLING — one hub (D-525): a wallet header over three views.
+ * BILLING — one hub (D-525): the calling credit over three views.
  *
  * The client realm once had four money screens and none answered "what am I paying?".
  * D-525 made them one, and the round-2 redesign made that one a wallet header — balance,
  * runway and the screen's one primary action, Add credit — above three PEER VIEWS of the
- * account's money (Usage, Transactions, Statements) on a SegmentedControl (D-655). The four
+ * account's money, a row of tabs since D-1205 (Overview, Payments, Statements), with AI usage
+ * beside them as the page of its own it is. The four
  * old routes still redirect here, and `?tab=` still resolves (`tabs.ts`).
  *
  * The view is in the URL: read on mount and written on every change, so a support
@@ -102,14 +105,14 @@ import { BILLING_VIEWS, isBillingView, resolveBillingTab, type BillingView } fro
  * NO `<h1>`: the app shell renders the page title from the nav list it also renders.
  */
 export function BillingScreen({ slug }: { slug: string }) {
-  const { session } = useClientRealm();
+  const { session, href } = useClientRealm();
   const me = useMe(session);
   const wallet = useWallet(session);
   const searchParams = useSearchParams();
   const wayBack = useWayBack();
 
   /*
-   * THE HISTORY, read HERE as well as in the Transactions tab — and it costs no request:
+   * THE HISTORY, read HERE as well as in Payments — and it costs no request:
    * both callers share one query key, so TanStack serves the second from the cache of the
    * first. What the Overview hero needs from it is one bit the wallet read structurally
    * cannot carry: `outbound_stopped` is identically true for an account that has spent
@@ -176,6 +179,17 @@ export function BillingScreen({ slug }: { slug: string }) {
     unanswered(wallet) ||
       (prepaid && (unanswered(attempts) || unanswered(refunds) || (!billingRefused && unanswered(fee)))),
   );
+  // The month's own total, which the Overview reads anyway. Never asked for by staff, nor shown them.
+  const maySpending = me.data !== undefined && !billingRefused;
+  const usage = useUsage(session, maySpending).data;
+  const spent = maySpending ? usage : undefined;
+  const [overviewSeen, setOverviewSeen] = useState(view === "usage");
+  if (view === "usage" && !overviewSeen) setOverviewSeen(true);
+  /* A link to one row (`#spending-limit`) opens it as it mounts, which is before the views are
+     shown, so the page is taken to it once they are. */
+  useEffect(() => {
+    if (!arriving && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.({ block: "start" });
+  }, [arriving]);
   const [addingCredit, setAddingCredit] = useState(initial.addCredit);
   const [followedTab, setFollowedTab] = useState(tabParam);
   if (tabParam !== followedTab) {
@@ -222,7 +236,7 @@ export function BillingScreen({ slug }: { slug: string }) {
    */
   useCopilotSurface({
     route: "/c/{slug}/billing",
-    title: "Credits & billing",
+    title: "Billing",
     realm: "client",
     saves: "view",
     fields: [
@@ -417,7 +431,7 @@ export function BillingScreen({ slug }: { slug: string }) {
     me.data !== undefined ? !billingRefused : me.isError ? true : null;
 
   /*
-   * The credit and its settings, beside the views — §52, all three arms. A skeleton while it is in flight, the server's
+   * The credit, over the views — §52, all three arms. A skeleton while it is in flight, the server's
    * own refusal when it failed, and a refusal rather than a blank for the case neither arm
    * catches: TanStack PARKS a query while the browser is offline, reporting no error and no
    * data. It is scoped to this part, not the screen: a failed balance read must not take
@@ -443,18 +457,18 @@ export function BillingScreen({ slug }: { slug: string }) {
     return (
       <>
         <ReadAgainFailed className="mb-(--panel-gap)" what="Your calling credit did not load again." read={wallet} />
-        {money ? <WalletHero wallet={money} lots={lots} /> : <InvoicedAccount />}
+        {money ? <WalletHero wallet={money} lots={lots} spentThisMonth={spent?.month_charges_inr} /> : <InvoicedAccount />}
       </>
     );
   };
 
   /* The credit lots are the detail behind the balance (which purchase is spent next, at what
-     rate), so they open the Usage view rather than sitting between the balance and the
+     rate), so they stand in "Your rates" rather than between the balance and the
      history. Only for a prepaid wallet that loaded, as when they were in the header. */
   const shownLots = money ? lots : undefined;
 
-  const view_ = () => {
-    switch (view) {
+  const view_ = (tab: string) => {
+    switch (tab) {
       case "transactions":
         return <TransactionsTab session={session} labels={labels} />;
       case "statements":
@@ -471,17 +485,27 @@ export function BillingScreen({ slug }: { slug: string }) {
             lots={shownLots}
             card={packs.data}
             labels={labels}
-          />
+          >
+            {prepaid && !billingRefused ? <AutoTopUp session={session} /> : null}
+            {money && !billingRefused ? <LowBalanceAlertPanel session={session} wallet={money} /> : null}
+            {/* Its own read, so a failed month's figures never hide the control that caps them. */}
+            {billingRefused ? null : <SpendLimit session={session} />}
+            {prepaid && !billingRefused && !feeLeads ? <PlatformFeeCard session={session} row /> : null}
+            {prepaid ? <RefundsOnTheWay session={session} row /> : null}
+            {/* D-1055: this account's partner link, owner-only like the rows above. */}
+            {prepaid && !billingRefused ? <PartnerLinkPanel session={session} /> : null}
+          </UsageView>
         );
     }
   };
+  const neighbours = placeLinks(clientNavigation(slug), `/c/${slug}/billing`).map((link) => ({ ...link, href: href(link.href) }));
 
   return (
     <PageStack>
+      {/* On a phone Add credit stands beside the name; not where a way back has to stand over it. */}
+      {wayBack ? null : <CampaignTop list />}
       <PageTop
         back={wayBack}
-        // No figure here: the balance stands at the same height beside it, and first on a phone.
-        summary={money ? "What you have left, where it went, and your statements." : undefined}
         actions={
           // Paying is the owner's: staff are told so below, not after a press.
           prepaid && !billingRefused ? (
@@ -495,96 +519,54 @@ export function BillingScreen({ slug }: { slug: string }) {
       {prepaid && billingRefused ? <RestrictionNote reason={OWNER_ADDS_CREDIT} /> : null}
       {/* What stops calls leads the page. */}
       {money ? <WalletNotice wallet={money} funded={funded} /> : null}
-      <PageColumns
-        mixed
-        side={
-          <>
-            <InOrder place={1}>{credit()}</InOrder>
-            {/* It reads as part of the Usage view, and stands on this side to keep the page short. */}
-            {money && view === "usage" && billingAllowed === true ? (
-              <InOrder place={5}>
-                <WhereItWent session={session} />
-              </InOrder>
-            ) : null}
-            {prepaid && !billingRefused ? (
-              <>
-                {/* D-707: the monthly platform fee, a separate payment from calling credit. In one
-                    column it stands over the views only while there is a fee to pay. */}
-                <InOrder place={feeLeads ? 3 : 6}>
-                  <PlatformFeeCard session={session} />
-                </InOrder>
-                <InOrder place={7}>
-                  <div className="flex flex-col gap-3">
-                    <AutoTopUp session={session} />
-                    {money ? <LowBalanceAlertPanel session={session} wallet={money} /> : null}
-                    {/* D-1055: this account's partner link, owner-only like the panels above. */}
-                    <PartnerLinkPanel session={session} />
-                  </div>
-                </InOrder>
-              </>
-            ) : null}
-            {/* Its own read, so a failed month's figures never hide the control that caps them. */}
-            {billingRefused ? null : (
-              <InOrder place={8}>
-                {/* Alone under the balance it was pushed away by all that arrives between them. */}
-                <div hidden={arriving}>
-                  <SpendLimit session={session} />
-                </div>
-              </InOrder>
-            )}
-          </>
-        }
-      >
-        {/* Beside the balance, never above it: what did not finish comes after what is left. */}
+      <div>{credit()}</div>
+      {/* What is unfinished or owed stands over the views, never behind a folded row. */}
+      <div className="grid grid-cols-1 items-start gap-(--panel-gap) empty:hidden lg:grid-cols-2 lg:*:only:col-span-full">
         {prepaid ? (
-          <InOrder place={2}>
-            <UnfinishedPayments
-              session={session}
-              held={arriving}
-              onAddCredit={
-                billingRefused
-                  ? undefined
-                  : () => {
-                      // A new payment, whatever the drawer was left on: this row has had its answer.
-                      payment.clear();
-                      setAddingCredit(true);
-                    }
-              }
-            />
-          </InOrder>
+          <UnfinishedPayments
+            session={session}
+            held={arriving}
+            onAddCredit={
+              billingRefused
+                ? undefined
+                : () => {
+                    // A new payment, whatever the drawer was left on: this row has had its answer.
+                    payment.clear();
+                    setAddingCredit(true);
+                  }
+            }
+          />
         ) : null}
-        {prepaid ? (
-          <InOrder place={2}>
-            <RefundsOnTheWay session={session} held={arriving} />
-          </InOrder>
-        ) : null}
-        {/* D-525 + D-655: three peer views of the account's money. */}
-        {/* A block of its own, so it goes rather than moves when what stands above arrives. */}
-        {arriving ? (
-          <InOrder place={3}>
-            <Panel>
-              <Skeleton rows={6} label="Loading your spending" />
-            </Panel>
-          </InOrder>
-        ) : null}
-        <InOrder place={4}>
-          {/* Hidden, not held back, while it waits: its own reads start with the page's. */}
-          <div hidden={arriving} className="flex flex-col gap-(--panel-gap)">
-            <SegmentedControl
-              label="Billing view"
-              fill
-              // Three words fit whole on the narrowest phone.
-              className="max-[22.4375rem]:[&_[role=radio]]:px-1.5"
-              value={view}
-              onValueChange={selectView}
-              options={BILLING_VIEWS.map((item) => ({ value: item.value, label: item.label }))}
-            />
-            <div key={view} className="settings-enter">
-              {view_()}
-            </div>
-          </div>
-        </InOrder>
-      </PageColumns>
+        {/* A row of the Overview; the other views have no rows. */}
+        {prepaid && view !== "usage" ? <RefundsOnTheWay session={session} held={arriving} /> : null}
+        {/* D-707: the monthly platform fee, a separate payment from calling credit. */}
+        {prepaid && !billingRefused && feeLeads ? <PlatformFeeCard session={session} /> : null}
+      </div>
+      {view === "usage" && billingAllowed === true ? <CappedNotice session={session} /> : null}
+      {/* A block of its own, so it goes rather than moves when what stands above arrives. */}
+      {arriving ? (
+        <Panel>
+          <Skeleton rows={6} label="Loading your spending" />
+        </Panel>
+      ) : null}
+      {/* D-525 + D-655: three peer views of the account's money. Hidden, not held back, while it
+          waits: its own reads start with the page's. */}
+      <div hidden={arriving} data-place="green">
+        <Tabs
+          label="Billing"
+          variant="pills"
+          value={view}
+          onValueChange={selectView}
+          items={BILLING_VIEWS.map((item) => ({ ...item, accent: PLACE_TAB_ON }))}
+          links={{ at: BILLING_VIEWS.length, items: neighbours }}
+          // A payment being approved and an amount half typed stay as they are behind another view.
+          keepMounted={overviewSeen ? ["usage"] : []}
+          panelClassName="pt-3.5"
+          // Open all stands at the end of the tabs, inside the Overview (`FoldGroup rows`).
+          listClassName={view === "usage" ? "sm:mr-32" : ""}
+          renderPanel={(tab) => view_(tab)}
+        />
+      </div>
       <AddCreditDrawer
         session={session}
         payment={payment}
@@ -605,10 +587,9 @@ export function BillingScreen({ slug }: { slug: string }) {
  */
 function AutoTopUp({ session }: { session: Session }) {
   const capability = useTopUpCapability(session);
-  if (capability.isLoading) return null;
   const available =
     capability.data !== undefined &&
     capability.data.online_payments_available &&
     capability.data.provider_orders_available;
-  return <AutoRechargePanel session={session} available={available} />;
+  return <AutoRechargePanel session={session} available={available} waiting={capability.isLoading} />;
 }

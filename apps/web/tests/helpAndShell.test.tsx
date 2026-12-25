@@ -92,7 +92,7 @@ describe("help pages", () => {
 
   it("numbers only the topics that are steps, and leads from each to the others", async () => {
     await renderClientPage(<HelpTopicPage params={topicParams("credits")} />, { "/v1/me": OWNER });
-    const point = await screen.findByText("Add credit under Credits & billing.");
+    const point = await screen.findByText("Add credit under Billing.");
     expect(point.closest("ul")).toBeTruthy();
     const more = screen.getByRole("navigation", { name: "More answers" });
     expect(within(more).getAllByRole("link")).toHaveLength(7);

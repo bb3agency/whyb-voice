@@ -13,6 +13,7 @@ import { useClientSession } from "@/lib/api/session";
 
 import { REPLY_SPEED_FIXTURE } from "./fixtures/proof";
 import { problem, renderClientPage, stillLoading } from "./harness";
+import { everyRowOpen } from "./rows";
 
 /**
  * The performance report — the screen an owner uses to decide whether the agent is worth
@@ -167,6 +168,15 @@ function routes(over: Record<string, unknown> = {}) {
 const REPLY_SPEED_PATH = "/v1/analytics/reply-speed?weeks=4";
 const REPLY_SPEED = REPLY_SPEED_FIXTURE;
 
+everyRowOpen();
+
+/** The test-call switch, behind Filters. */
+async function testCallSwitch(): Promise<HTMLInputElement> {
+  const filters = await screen.findByRole("button", { name: /^Filters/ });
+  if (filters.getAttribute("aria-expanded") === "false") fireEvent.click(filters);
+  return screen.getByRole<HTMLInputElement>("switch", { name: "Include test calls" });
+}
+
 /** A figure of the stats band: its label's parent holds the value, change and hint. */
 async function figure(label: string): Promise<string> {
   const band = await screen.findByRole("region", { name: "This period at a glance" });
@@ -216,7 +226,7 @@ describe("the performance report", () => {
 
   it("puts the server's Monday on the chart's Monday", async () => {
     await renderClientPage(page, routes());
-    const table = await screen.findByRole("table", { name: "When it gets busy" });
+    const table = await screen.findByRole("table", { name: "Busy hours" });
     const ten = within(table).getByRole("rowheader", { name: "10am" }).closest("tr") as HTMLElement;
     const six = within(table).getByRole("rowheader", { name: "6pm" }).closest("tr") as HTMLElement;
     // Column 0 is the hour; Monday is column 1, Sunday column 7.
@@ -226,7 +236,7 @@ describe("the performance report", () => {
 
   it("states the server's median and 90th percentile, not ones re-derived from the bins", async () => {
     await renderClientPage(page, routes());
-    const table = await screen.findByRole("table", { name: "How long calls last" });
+    const table = await screen.findByRole("table", { name: "Call length" });
     const row = within(table).getByRole("rowheader", { name: "Front desk" }).closest("tr") as HTMLElement;
     expect(row.textContent).toContain("1:35");
     expect(row.textContent).toContain("2:31");
@@ -235,7 +245,7 @@ describe("the performance report", () => {
 
   it("draws the funnel and the outcomes for the chosen range", async () => {
     await renderClientPage(page, routes());
-    const funnel = await screen.findByRole("table", { name: "From calls to customers" });
+    const funnel = await screen.findByRole("table", { name: "Calls to leads" });
     expect(funnel.textContent).toContain("51");
     expect(funnel.textContent).toContain("14");
     const outcomes = await screen.findByRole("table", { name: "How calls ended" });
@@ -256,8 +266,8 @@ describe("the performance report", () => {
         [`/v1/analytics/call-groups?${including}&by=caller&min_calls=2&limit=25`]: groups(),
       }),
     );
-    const toggle = await screen.findByRole("switch", { name: "Include test calls" });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    const toggle = await testCallSwitch();
+    expect(toggle.checked).toBe(false);
     await act(async () => fireEvent.click(toggle));
     await waitFor(() => expect(calls.some((call) => call.path === `/v1/analytics/stats?${including}`)).toBe(true));
     // The funnel and outcomes count them too.
@@ -287,7 +297,8 @@ describe("the performance report", () => {
       }),
     );
     expect((await screen.findByRole("table", { name: "How calls ended" })).textContent).toContain("Appointment booked");
-    await act(async () => fireEvent.click(screen.getByRole("switch", { name: "Include test calls" })));
+    const toggle = await testCallSwitch();
+    await act(async () => fireEvent.click(toggle));
     await waitFor(() => expect(screen.queryByRole("table", { name: "How calls ended" })).toBeNull());
   });
 
@@ -319,11 +330,12 @@ describe("the performance report", () => {
       [`/v1/analytics/call-groups?${including}&by=caller&min_calls=2&limit=25`]: groups(),
     });
     const left = await renderClientPage(page, answers);
-    fireEvent.click(await screen.findByRole("switch", { name: "Include test calls" }));
+    fireEvent.click(await testCallSwitch());
     left.unmount();
     await renderClientPage(page, answers);
-    const toggle = await screen.findByRole("switch", { name: "Include test calls" });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    // Said while the filters are closed too.
+    expect(await screen.findByRole("button", { name: "Filters, 1 on" })).toBeTruthy();
+    expect((await testCallSwitch()).checked).toBe(true);
   });
 
   it("explains a missing permission instead of answering with an error", async () => {
@@ -349,7 +361,7 @@ describe("the performance report", () => {
 describe("how fast the agent answered (D-944)", () => {
   it("leads with this week's usual wait, splits it by language, and never shows a zero for an unmeasured week", async () => {
     const { container } = await renderClientPage(page, routes());
-    expect(await screen.findByRole("heading", { name: "How fast your agent answered" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Reply speed" })).toBeTruthy();
     expect(await screen.findByText("Usual wait this week")).toBeTruthy();
     expect(screen.getAllByText("1.4 s").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Too few calls").length).toBeGreaterThan(0);
@@ -470,10 +482,10 @@ describe("the period table and who called (D-893 L7)", () => {
     const ended = await screen.findByRole("table", { name: "How calls ended" });
     expect(ended.textContent).toContain("Call-back booked");
     expect(ended.textContent).toContain("No answer");
-    const length = screen.getByRole("heading", { name: "How long calls last" }).closest("figure") as HTMLElement;
+    const length = screen.getByRole("heading", { name: "Call length" }).closest("section") as HTMLElement;
     await act(async () => fireEvent.click(within(length).getByRole("radio", { name: "Outcome" })));
     await screen.findByRole("rowheader", { name: "Hung up early" });
-    const table = screen.getByRole("table", { name: "How long calls last" });
+    const table = screen.getByRole("table", { name: "Call length" });
     expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual([
       "Needs you",
       "Hung up early",
@@ -526,12 +538,12 @@ describe("the business's own words that cannot be read", () => {
   it("draws the panels in the general words, and asks a few times, never without end", async () => {
     const { calls } = await renderClientPage(page, routes({ "/v1/business-copy": problem(503) }));
     expect(await screen.findByRole("region", { name: "This period at a glance" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /^From calls to / })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Calls to / })).toBeTruthy();
     const asked = () => calls.filter((call) => call.path === "/v1/business-copy").length;
     const settled = asked();
     await act(() => new Promise((done) => setTimeout(done, 600)));
     expect(asked() - settled).toBeLessThanOrEqual(1);
-    expect(screen.getByRole("heading", { name: /^From calls to / })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Calls to / })).toBeTruthy();
   });
 });
 
@@ -542,5 +554,28 @@ describe("a list that did not load", () => {
       const notice = (await screen.findByText(what)).closest("[role=alert]") as HTMLElement;
       expect(within(notice).getByRole("button", { name: "Try again" })).toBeTruthy();
     }
+  });
+});
+
+describe("what the page is narrowed to", () => {
+  it("stays in sight over closed filters, each with its way out", async () => {
+    const answers = routes({ "/v1/agents": [], "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] } });
+    // The same figures for the narrowed reads.
+    const narrowed = Object.fromEntries(
+      Object.entries(answers).map(([path, answer]) => [path.replace("test_calls=false", "test_calls=false&direction=inbound"), answer]),
+    );
+    const { calls } = await renderClientPage(page, { ...narrowed, ...answers });
+    fireEvent.click(await screen.findByRole("button", { name: "Filters" }));
+    await act(async () => {
+      fireEvent.change(screen.getByRole("combobox", { name: "Which way" }), { target: { value: "inbound" } });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Filters, 1 on" }));
+    expect(screen.queryByRole("combobox", { name: "Which way" })).toBeNull();
+    await waitFor(() => expect(calls.some((call) => call.path.includes("direction=inbound"))).toBe(true));
+    // The two rows the filter does not reach say so.
+    expect(screen.getAllByText("Not filtered")).toHaveLength(2);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove: Incoming" })));
+    expect(screen.getByRole("button", { name: "Filters" })).toBeTruthy();
+    expect(screen.queryByText("Not filtered")).toBeNull();
   });
 });

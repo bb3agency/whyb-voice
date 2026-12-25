@@ -1,10 +1,8 @@
-import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { partTone } from "@/app/c/[slug]/agents/AgentReadiness";
-import { NeedsYouTally } from "@/app/c/[slug]/knowledge/WhatItKnows";
+import { waitingWords } from "@/app/c/[slug]/knowledge/WhatItKnows";
 import { noteTone } from "@/app/c/[slug]/knowledge/NotesList";
-import type { NoticeTone } from "@/components/ui";
 import { businessOutcomeKind, callOutcome } from "@/lib/callReview";
 
 /**
@@ -24,21 +22,17 @@ describe("a readiness part's tone", () => {
   });
 });
 
-describe("the knowledge tally", () => {
-  const rowsOf = (...tones: NoticeTone[]) => tones.map((tone, at) => ({ tone, anchor: `row-${at}` }));
-
-  it("counts waiting and broken rows in words", () => {
-    render(<NeedsYouTally rows={rowsOf("ok", "warn", "warn", "stop", "neutral")} />);
-    expect(screen.getByText("1 not working")).toBeTruthy();
-    expect(screen.getByText("2 waiting")).toBeTruthy();
-    // Each leads to the first row it counts.
-    expect(screen.getByRole("link", { name: "1 not working" }).getAttribute("href")).toBe("#row-3");
-    expect(screen.getByRole("link", { name: "2 waiting" }).getAttribute("href")).toBe("#row-1");
+describe("what of a kind is not in use, on its row", () => {
+  it("counts waiting and refused items in words", () => {
+    expect(waitingWords(["ok", "warn", "warn", "neutral"])).toEqual({ tone: "warn", words: "2 waiting" });
+    expect(waitingWords(["ok", "stop"])).toEqual({ tone: "stop", words: "1 not working" });
+    expect(waitingWords(["stop"], "not accepted")).toEqual({ tone: "stop", words: "1 not accepted" });
+    // Neither is left out where there are both.
+    expect(waitingWords(["warn", "warn", "stop"])).toEqual({ tone: "stop", words: "3 not in use" });
   });
 
-  it("says nothing when every row is in use or on its way", () => {
-    const { container } = render(<NeedsYouTally rows={rowsOf("ok", "neutral")} />);
-    expect(container.textContent).toBe("");
+  it("says nothing when every item is in use or on its way", () => {
+    expect(waitingWords(["ok", "neutral"])).toBeNull();
   });
 
   it("reads a note's tone from the badge's own table", () => {

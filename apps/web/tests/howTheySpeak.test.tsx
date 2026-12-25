@@ -7,12 +7,15 @@ import { KnowledgeScreen } from "@/app/c/[slug]/knowledge/KnowledgeScreen";
 import type { CompanyTraining } from "@/lib/api/companyTraining";
 
 import { noReply, problem, renderClientPage } from "./harness";
+import { everyRowOpen } from "./rows";
 
 /*
  * HOW THEY SPEAK (D-996): the one training every agent is given, a tab of What your agents
  * know. Pip writes it by itself in the background and saves it live (D-1034); the screen says
  * when and why, the owner can still edit it, and Rewrite now runs the same write.
  */
+
+everyRowOpen();
 
 const PATH = "/v1/company-training";
 const OWNER = {
@@ -180,9 +183,9 @@ describe("Company training", () => {
       fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
       expect(screen.getByRole("textbox", { name: "Training" })).toHaveProperty("value", "Be short and kind.");
       expect(window.location.search).toBe("?tab=training");
-      fireEvent.click(screen.getByRole("tab", { name: "Questions to answer" }));
+      fireEvent.click(screen.getByRole("tab", { name: "Questions" }));
       fireEvent.click(await screen.findByRole("button", { name: "Discard changes" }));
-      expect(screen.getByRole("tab", { name: "Questions to answer", selected: true })).toBeTruthy();
+      expect(screen.getByRole("tab", { name: "Questions", selected: true })).toBeTruthy();
       // The address follows, so a reload opens the same tab.
       expect(window.location.search).toBe("?tab=questions");
     } finally {
@@ -202,7 +205,7 @@ describe("Company training", () => {
         "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
         "/v1/business-profile": noReply(),
       });
-      expect(await screen.findByRole("tab", { name: "Company training", selected: true })).toBeTruthy();
+      expect(await screen.findByRole("tab", { name: "Training", selected: true })).toBeTruthy();
       expect(await screen.findByText(TAB_LEAD)).toBeTruthy();
     } finally {
       window.history.replaceState(null, "", "/");

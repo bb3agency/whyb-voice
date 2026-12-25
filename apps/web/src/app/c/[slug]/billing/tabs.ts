@@ -2,18 +2,19 @@
  * The billing hub's views, and the `?tab=` vocabulary that reaches them, in one place.
  *
  * D-525 made billing ONE screen; round 2 made it a wallet header (balance, runway, Add
- * credit) above three PEER VIEWS of the account's money — Usage, Transactions, Statements —
- * switched by a SegmentedControl, which D-655 allows for peer views of the same data.
+ * credit) above three PEER VIEWS of the account's money, which are tabs since D-1205: Overview,
+ * Payments and Statements, with AI usage beside them as a page of its own. The words are the
+ * row of tabs' own (`lib/placeTabs.ts`), and Pip names the views by the labels here.
  *
  * The `?tab=` values are a link contract older than this layout: `/credits`, `/usage`,
  * `/spend` and `/invoice` redirect into them (`lib/billingRedirect.ts`), and the dashboard,
  * the launch gate and the number purchase link to `?tab=credits` and `?tab=usage`. So the
  * retired values still resolve: `credits` opens the Add credit drawer over the default
- * view, and `overview` lands on Usage, where the wallet's own panels now live.
+ * view, and `overview` lands on `usage`, which is what the Overview tab is called in an address.
  */
 export const BILLING_VIEWS = [
-  { value: "usage", label: "Usage" },
-  { value: "transactions", label: "Transactions" },
+  { value: "usage", label: "Overview" },
+  { value: "transactions", label: "Payments" },
   { value: "statements", label: "Statements" },
 ] as const;
 

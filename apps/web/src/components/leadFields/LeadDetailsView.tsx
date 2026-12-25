@@ -18,7 +18,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, Lock, Pencil, Plus } from "lucide-react";
+import { ChevronRight, ListChecks, ListStart, Lock, Pencil, Plus } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import {
@@ -29,7 +29,7 @@ import {
   type JobNotesSource,
   type OfferedSet,
 } from "@/app/c/[slug]/campaigns/CampaignNotes";
-import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
+import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
@@ -61,11 +61,12 @@ import type {
   ReplaceOut,
 } from "@/lib/api/leadFields";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
-import { InOrder, PageColumns } from "@/components/console/panel";
+import { InOrder, PageColumns, Panel } from "@/components/console/panel";
 import { lookup } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { Why } from "@/components/why";
 
+import { LeadPart } from "./LeadPart";
 import { ApplyToJobs, JobStatusPill, appliedSentence, useJobPicks } from "./ApplyToJobs";
 
 /** A step of its own in the old look; inside a panel the panel is the frame. */
@@ -120,16 +121,19 @@ export function LeadDetailsView({
   writes: LeadDetailsWrites;
   source: JobNotesSource;
   links: JobLinks | null;
-  /** Under the lists, on a page of its own. */
+  /** More rows under the campaigns and lines (`FoldSection`s). Passing them makes every part a row that says
+   *  what it holds and opens in place; without them each is a panel, as an operator reads it. */
   after?: ReactNode;
-  /** Under "Always captured", beside the lists. Passing it lays the view out in two columns. */
+  /** Under "Always captured", beside the lists. Passing it lays the panels out in two columns. */
   side?: ReactNode;
 }) {
+  const rows = after !== undefined;
   const your = audience === "client" ? "your" : "this client's";
   const campaigns = data.jobs.filter((job) => job.kind === "campaign");
   const lines = data.jobs.filter((job) => job.kind === "line");
   const core = (
     <CoreFields
+      row={rows}
       data={data}
       reload={writes.reload}
       canWrite={canWrite}
@@ -137,15 +141,22 @@ export function LeadDetailsView({
       audience={audience}
     />
   );
+  const drafted = data.draft?.status === "done" && !data.draft.reviewed ? data.draft.fields.length : 0;
+  const drafting = data.draft?.status === "queued" || data.draft?.status === "running";
   const lists = (
     <>
-      <Section
-        panel
+      <LeadPart
+        row={rows}
+        id="new-ones-start-with"
+        tone="generate"
+        icon={ListStart}
         title="New campaigns and lines start with"
         description={origin(data, your)}
+        value={drafting ? "Being drafted" : data.starting_fields.map((field) => field.label).join(", ") || "Only the fixed details"}
+        aside={drafted > 0 ? `${drafted} to check` : undefined}
       >
         <StartingSet data={data} canWrite={canWrite} writes={writes} audience={audience} />
-      </Section>
+      </LeadPart>
 
       <JobNotesSourceProvider source={source}>
         <JobList
@@ -172,6 +183,16 @@ export function LeadDetailsView({
     </>
   );
   const refusal = writeReason ? <RestrictionNote reason={writeReason} /> : null;
+  if (rows)
+    return (
+      <FoldGroup rows>
+        {refusal}
+        {core}
+        {lists}
+        <GroupName>Stages and endings</GroupName>
+        {after}
+      </FoldGroup>
+    );
   if (side !== undefined)
     return (
       <>
@@ -191,8 +212,6 @@ export function LeadDetailsView({
             </div>
           </InOrder>
         </PageColumns>
-        {/* Across both columns: beside the short side it left a third of the page empty. */}
-        {after}
       </>
     );
   return (
@@ -205,7 +224,12 @@ export function LeadDetailsView({
   );
 }
 
-/** What the screen is for, in one line: at the page's top, or over the view. */
+/** A quiet heading between two runs of rows. */
+function GroupName({ children }: { children: ReactNode }) {
+  return <h2 className="-mb-3 px-0.5 text-body font-semibold text-ink-muted">{children}</h2>;
+}
+
+/** What the screen is for, in one line: over the operator's view. */
 export const LEAD_DETAILS_LINE = "What agents write down on each call.";
 
 /** `CoreLabelsIn.labels`' limit (`lead_fields.CORE_LABEL_MAX_CHARS`). */
@@ -214,12 +238,14 @@ const CORE_LABEL_MAX = 40;
 const labelsOf = (data: LeadFields) => Object.fromEntries(data.core_fields.map((f) => [f.key, f.label]));
 
 function CoreFields({
+  row,
   data,
   reload,
   canWrite,
   rename,
   audience,
 }: {
+  row: boolean;
   data: LeadFields;
   reload: () => Promise<LeadFields>;
   canWrite: boolean;
@@ -262,8 +288,12 @@ function CoreFields({
     rename.reset();
   };
   return (
-    <Section
-      panel
+    <LeadPart
+      row={row}
+      id="always-captured"
+      tone="details"
+      icon={Lock}
+      value={fields.map((field) => field.label).join(", ")}
       title="Always captured"
       description={audience === "client" ? "On every call. Name them in your own words." : "On every call, by the names they use."}
       action={
@@ -329,7 +359,7 @@ function CoreFields({
           ))}
         </ul>
       )}
-    </Section>
+    </LeadPart>
   );
 }
 
@@ -729,41 +759,48 @@ function JobList({
   const offered = data.starting_fields.length
     ? { label: data.has_standard_set && !keptDraft(data) ? `Standard ${data.business_type_label.toLowerCase()} details` : "The starting details", fields: data.starting_fields }
     : null;
-  return (
-    <Section panel title={copy.title} description={copy.hint}>
-      {jobs.length === 0 ? (
-        <EmptyState
-          align="start"
-          message={copy.empty}
-          hint={audience === "operator" ? "The client has none yet." : "New ones start with the details above."}
-          action={
-            links && canWrite ? (
-              <Link href={links.create(kind)} className={SECONDARY_BUTTON}>
-                <Plus aria-hidden className="h-4 w-4" />
-                {copy.create}
-              </Link>
-            ) : undefined
-          }
-        />
-      ) : audience === "operator" ? (
-        <JobRows source={source} jobs={jobs} canWrite={canWrite} refusal={writeReason ?? undefined} offered={offered} />
-      ) : (
-        <Jobs many={jobs.length > 1}>
-          {jobs.map((job) => (
-            <JobNotes
+  const none = (
+    <EmptyState
+      align="start"
+      message={copy.empty}
+      hint={audience === "operator" ? "The client has none yet." : "New ones start with the details above."}
+      action={
+        links && canWrite ? (
+          <Link href={links.create(kind)} className={SECONDARY_BUTTON}>
+            <Plus aria-hidden className="h-4 w-4" />
+            {copy.create}
+          </Link>
+        ) : undefined
+      }
+    />
+  );
+  if (audience === "client")
+    return (
+      <>
+        <GroupName>{copy.title}</GroupName>
+        {jobs.length === 0 ? (
+          <Panel>{none}</Panel>
+        ) : (
+          jobs.map((job) => (
+            <JobRow
               key={job.id}
-              kind={kind}
-              jobId={job.id}
-              title={job.name}
-              aside={<JobStatusPill job={job} />}
-              hint={<JobHint job={job} links={links} />}
+              job={job}
+              source={source}
+              links={links}
               canWrite={canWrite}
               refusal={writeReason ?? undefined}
               offered={offered}
-              takeEffect={(now) => (kind === "campaign" ? notesTakeEffect(now, job.status) : lineNotesTakeEffect(now))}
             />
-          ))}
-        </Jobs>
+          ))
+        )}
+      </>
+    );
+  return (
+    <Section panel title={copy.title} description={copy.hint}>
+      {jobs.length === 0 ? (
+        none
+      ) : (
+        <JobRows source={source} jobs={jobs} canWrite={canWrite} refusal={writeReason ?? undefined} offered={offered} />
       )}
     </Section>
   );
@@ -846,9 +883,55 @@ function Waiting({ source, job }: { source: JobNotesSource; job: LeadFieldsJob }
   );
 }
 
-/** Collapse all and Expand all only where there is more than one to fold. */
-function Jobs({ many, children }: { many: boolean; children: ReactNode }) {
-  return many ? <FoldGroup className="space-y-3">{children}</FoldGroup> : <>{children}</>;
+/**
+ * One campaign or line on the client's page: what it notes as the row's value, its suggested changes as the
+ * chip, and the same editor its own page has once it is open.
+ */
+function JobRow({
+  job,
+  source,
+  links,
+  canWrite,
+  refusal,
+  offered,
+}: {
+  job: LeadFieldsJob;
+  source: JobNotesSource;
+  links: JobLinks | null;
+  canWrite: boolean;
+  refusal?: string;
+  offered: OfferedSet | null;
+}) {
+  // The same reads its editor makes, so the row follows a save and an accepted change.
+  const notes = source.useNotes(job.kind, job.id);
+  const waiting = source.useSuggestions(job.kind, job.id).query.data?.suggestions.length ?? 0;
+  const fields = notes.data?.fields ?? job.fields;
+  return (
+    <FoldSection
+      id={`${job.kind}-notes-${job.id}`}
+      title={job.name}
+      tone="details"
+      icon={ListChecks}
+      value={fields.map((field) => field.label).join(", ") || "Name and number only"}
+      aside={waiting > 0 ? (waiting === 1 ? "1 suggestion" : `${waiting} suggestions`) : undefined}
+      hint={LIST_COPY[job.kind].hint}
+      info={`The agent asks for these on this ${job.kind}'s calls and writes them on the lead.`}
+    >
+      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
+        <JobStatusPill job={job} />
+        <JobHint job={job} links={links} />
+      </div>
+      <JobNotes
+        bare
+        kind={job.kind}
+        jobId={job.id}
+        canWrite={canWrite}
+        refusal={refusal}
+        offered={offered}
+        takeEffect={(now) => (job.kind === "campaign" ? notesTakeEffect(now, job.status) : lineNotesTakeEffect(now))}
+      />
+    </FoldSection>
+  );
 }
 
 function JobHint({ job, links }: { job: LeadFieldsJob; links: JobLinks | null }): ReactNode {

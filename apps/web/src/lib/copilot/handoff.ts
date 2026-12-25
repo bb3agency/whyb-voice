@@ -2,7 +2,7 @@
  * Where a confirmed Pip action's result is waiting, for the one link its outcome card offers.
  *
  * Some actions finish somewhere else: Pip queues the fixes for an agent's failed tests, and
- * they arrive on that agent's Training tab a minute or two later. The outcome says so in the
+ * they arrive on that agent's page a minute or two later. The outcome says so in the
  * server's words; this adds the way there, so the person is not left with a sentence and a
  * button that only closes the card. Keyed by the wire's tool name and read through `lookup`;
  * a tool not listed here gets no link, which is every action whose result is already on the
@@ -11,7 +11,7 @@
 
 import { lookup } from "@/lib/lookup";
 
-/** The Practice callers card on an agent's Training tab: where suggested fixes are reviewed. */
+/** The Practice callers card on an agent's page: where suggested fixes are reviewed. */
 export const PRACTICE_CALLERS_ANCHOR = "practice-callers";
 
 interface Handoff {

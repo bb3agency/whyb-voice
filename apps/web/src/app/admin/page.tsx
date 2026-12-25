@@ -6,10 +6,12 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
-import { BalancesHomeCard } from "@/components/admin/balances";
-import { CreditLeft } from "@/components/admin/credit";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
+import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
+import { PinnedRow } from "@/app/c/[slug]/PinnedRow";
+import { BalancesHomeCard, BalancesHomeRow } from "@/components/admin/balances";
+import { CreditAmount, creditLine } from "@/components/admin/credit";
 import {
-  LIST_HEAD,
   OffsetPager,
   PagedRows,
   StatusPill,
@@ -18,7 +20,6 @@ import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
-import { PinnedCards } from "@/components/copilot/PinnedCards";
 import { adminSession } from "@/lib/api/admin";
 import { RowMenu } from "@/components/arc/menu";
 import { SearchField } from "@/components/arc/search-field";
@@ -30,7 +31,7 @@ import {
   ProblemNotice,
   RestrictionNote,
   ScrollRegion,
-  formatCount,
+  formatCountOf,
   formatIST,
   istDateStamp,
 } from "@/components/ui";
@@ -51,6 +52,7 @@ import { viewAsHref } from "@/lib/api/session";
 import { useBusinessTypeLabel } from "@/lib/businessTypes";
 import { lookup } from "@/lib/lookup";
 
+import { lastCallWords } from "./lastCall";
 import { NoOwnerAccounts } from "./NoOwnerAccounts";
 import { PanelBoundary } from "./PanelBoundary";
 import { TENANT_STATUS_TONE, tenantStateLabel } from "./tenants/[tenantId]/statePill";
@@ -62,8 +64,8 @@ import { TENANT_STATUS_TONE, tenantStateLabel } from "./tenants/[tenantId]/state
  * are they at all", which is why this screen lists everybody including the healthy and
  * the health board lists nobody who is fine.
  *
- * The honesty rule the design pass had to survive here is the same one the client
- * dashboard states: every number comes from the API or is not shown. The old header read
+ * The honesty rule is the client dashboard's: every number comes from the API or is not shown. The old
+ * header read
  * `{tenants.data?.length ?? 0} accounts`, which printed "0 accounts · health at a glance"
  * while the request was in flight AND after it failed — an operator glancing at a
  * console that says they have no clients has been told something false in the calmest
@@ -243,20 +245,10 @@ export default function AdminClientsPage() {
   });
 
   return (
-    <PageStack>
+    // The search is pulled up onto the row of tabs over the page, and stands against this box.
+    <PageStack className="relative">
+      <CampaignTop list />
       <PageTop
-        // Only from a page that ARRIVED, and the MATCHING total rather than the rows on
-        // screen: a count is the most trusted thing on a directory and the cheapest to get
-        // wrong. Nothing while loading or after a failed read — "0 accounts" is a claim.
-        summary={
-          page ? (
-            <>
-              <b>{formatCount(page.total)}</b> {page.total === 1 ? "account" : "accounts"}
-              {narrowed ? " match" : ""}.
-            </>
-          ) : undefined
-        }
-        summaryPending={tenants.isLoading}
         actions={
           // Gated on `admin:tenants` from the identity read: a dead control rather than a link to
           // a form that will refuse the submission.
@@ -287,93 +279,91 @@ export default function AdminClientsPage() {
         <NoOwnerAccounts />
       </PanelBoundary>
 
-      <Panel className="space-y-4">
+      <div className="flex min-w-0 flex-col gap-3">
       {/* THE SEARCH AND THE FILTERS ARE THE SERVER'S: the roster is paged, so a filter over
           the loaded page would narrow 25 accounts and claim to have searched the platform. */}
-      <div className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchField
-            label="Search clients by name or address"
-            hideLabel
-            slashToFocus
-            value={q}
-            onValueChange={setQ}
-            onSearch={(settled) => narrow(() => setTerm(settled.trim()))}
-            placeholder="Search by name or address"
-            className="min-w-0 flex-1 basis-60"
-          />
-          <label className="min-w-0 max-sm:w-full">
-            <span className="sr-only">Sort</span>
-            <select
-              value={sort}
-              onChange={(event) => setSort(event.target.value as DirectorySort)}
-              className={`${FIELD_INLINE} max-sm:w-full`}
-            >
-              {(Object.keys(SORT_LABELS) as DirectorySort[]).map((value) => (
-                <option key={value} value={value}>
-                  {SORT_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {/* State is what a list of clients is narrowed by; the account type waits behind a press,
-            and the button says when it is on. Each row scrolls behind an edge shadow on a phone,
-            the only cue a hidden scrollbar leaves. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <ScrollRegion label="Filter clients" className="min-w-0 [scrollbar-width:none] max-sm:-mx-4 max-sm:scroll-shadow-x max-sm:px-4 sm:-mx-1 sm:px-1">
-            <div className="flex w-max items-center gap-1.5 sm:w-auto sm:flex-wrap">
-              <FilterChip label="Any state" active={!status} onClick={() => narrow(() => setStatus(""))} />
-              {STATUS_FILTERS.map((value) => (
-                <FilterChip
-                  key={value}
-                  label={tenantStateLabel(value)}
-                  active={status === value}
-                  onClick={() => narrow(() => setStatus(status === value ? "" : value))}
-                />
-              ))}
-            </div>
-          </ScrollRegion>
-          <button
-            type="button"
-            className={`${TEXT_ACTION} sm:mx-0`}
-            aria-expanded={more}
-            aria-controls="clients-more-filters"
-            onClick={() => setMore((was) => !was)}
+      <SearchField
+        label="Search clients by name or address"
+        hideLabel
+        slashToFocus
+        value={q}
+        onValueChange={setQ}
+        onSearch={(settled) => narrow(() => setTerm(settled.trim()))}
+        placeholder="Search by name or address"
+        className="sm:absolute sm:right-0 sm:-top-13 sm:w-72"
+      />
+      {/* State is what a list of clients is narrowed by; the account type waits behind a press,
+          and the button says when it is on. Each row scrolls behind an edge shadow on a phone,
+          the only cue a hidden scrollbar leaves. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <ScrollRegion label="Filter clients" className="min-w-0 [scrollbar-width:none] max-sm:-mx-4 max-sm:basis-[calc(100%+2rem)] max-sm:scroll-shadow-x max-sm:px-4 sm:-mx-1 sm:px-1">
+          <div className="flex w-max items-center gap-1.5 sm:w-auto sm:flex-wrap">
+            <FilterChip label="Any state" active={!status} onClick={() => narrow(() => setStatus(""))} />
+            {STATUS_FILTERS.map((value) => (
+              <FilterChip
+                key={value}
+                label={tenantStateLabel(value)}
+                active={status === value}
+                onClick={() => narrow(() => setStatus(status === value ? "" : value))}
+              />
+            ))}
+          </div>
+        </ScrollRegion>
+        <button
+          type="button"
+          className={`${TEXT_ACTION} sm:mx-0`}
+          aria-expanded={more}
+          aria-controls="clients-more-filters"
+          onClick={() => setMore((was) => !was)}
+        >
+          {planTier ? "More filters (1 on)" : "More filters"}
+          <ChevronDown aria-hidden className={`h-4 w-4 motion-safe:transition-transform ${more ? "rotate-180" : ""}`} />
+        </button>
+        <label className="ml-auto min-w-0">
+          <span className="sr-only">Sort</span>
+          <select
+            value={sort}
+            onChange={(event) => setSort(event.target.value as DirectorySort)}
+            className={FIELD_INLINE}
           >
-            {planTier ? "More filters (1 on)" : "More filters"}
-            <ChevronDown aria-hidden className={`h-4 w-4 motion-safe:transition-transform ${more ? "rotate-180" : ""}`} />
-          </button>
-        </div>
-        <div id="clients-more-filters" hidden={!more}>
-          <ScrollRegion label="Filter by account type" className="[scrollbar-width:none] max-sm:-mx-4 max-sm:scroll-shadow-x max-sm:px-4 sm:-mx-1 sm:px-1">
-            <div className="flex w-max items-center gap-1.5 sm:w-auto sm:flex-wrap">
-              <FilterChip label="Any account type" active={!planTier} onClick={() => narrow(() => setPlanTier(""))} />
-              {PLAN_FILTERS.map((value) => (
-                <FilterChip
-                  key={value}
-                  label={planLabel(value)}
-                  active={planTier === value}
-                  onClick={() => narrow(() => setPlanTier(planTier === value ? "" : value))}
-                />
-              ))}
-            </div>
-          </ScrollRegion>
-        </div>
+            {(Object.keys(SORT_LABELS) as DirectorySort[]).map((value) => (
+              <option key={value} value={value}>
+                {SORT_LABELS[value]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div id="clients-more-filters" hidden={!more}>
+        <ScrollRegion label="Filter by account type" className="[scrollbar-width:none] max-sm:-mx-4 max-sm:scroll-shadow-x max-sm:px-4 sm:-mx-1 sm:px-1">
+          <div className="flex w-max items-center gap-1.5 sm:w-auto sm:flex-wrap">
+            <FilterChip label="Any account type" active={!planTier} onClick={() => narrow(() => setPlanTier(""))} />
+            {PLAN_FILTERS.map((value) => (
+              <FilterChip
+                key={value}
+                label={planLabel(value)}
+                active={planTier === value}
+                onClick={() => narrow(() => setPlanTier(planTier === value ? "" : value))}
+              />
+            ))}
+          </div>
+        </ScrollRegion>
       </div>
 
       {tenants.error && (
-        <ProblemNotice
-          error={tenants.error}
-          what={rows ? "The client list did not refresh." : "Clients did not load."}
-          onRetry={() => void tenants.refetch()}
-        />
+        <Panel>
+          <ProblemNotice
+            error={tenants.error}
+            what={rows ? "The client list did not refresh." : "Clients did not load."}
+            onRetry={() => void tenants.refetch()}
+          />
+        </Panel>
       )}
 
       {tenants.error && !rows ? null : (
-      <div>
+      <Panel>
         {tenants.isLoading || pastTheEnd ? (
-          <WaitingTable tall rows={5} columns={5} label="Loading the clients" />
+          <WaitingTable rows={5} columns={4} label="Loading the clients" />
         ) : !rows ? (
           /* Deliberately NOT the empty state: "there are no clients" is a claim about the
              world that a parked read is not evidence for. */
@@ -407,53 +397,52 @@ export default function AdminClientsPage() {
             />
           )
         ) : (
-          // A TABLE ON EVERY WIDTH (founder, 10 Oct 2026): on a phone it scrolls sideways
-          // with a shadow at the clipped edge rather than stacking each client into a card,
-          // so an operator compares the same columns on any screen.
+          // One line for each client, two on a phone, and no column headings: each cell names
+          // itself to a screen reader and reads by itself to everybody else.
           <PagedRows busy={tenants.isPlaceholderData}>
-          {/* What Tab brings into view stops clear of the name, which stays at the left on a phone. */}
-          <ScrollRegion label="Clients" className="scroll-shadow-x relative max-sm:-mx-4 max-sm:scroll-pl-[12rem] max-sm:pr-4 sm:-mx-2 sm:px-2">
-            <div className="min-w-[787px] sm:min-w-[644px]">
-            {/* Column labels for a sighted reader. Each cell below names itself to a screen
-                reader, so this row is decoration and is hidden from assistive technology. */}
-            <div aria-hidden className={`grid gap-x-2 border-b border-line pb-2 max-sm:ml-4 ${ROW_GRID} ${LIST_HEAD}`}>
-              <span className="max-sm:sticky max-sm:left-0 max-sm:z-raised max-sm:-ml-4 max-sm:bg-surface max-sm:pl-4">Client</span>
-              <span>Plan</span>
-              <span>Status</span>
-              <span>Credit left</span>
-              <span>Last call</span>
-              <span />
-            </div>
-            <ul aria-label="Clients" className="-mb-3 divide-y divide-line max-sm:ml-4">
+            <ul aria-label="Clients" className="-mx-(--panel-x) -my-(--panel-y) divide-y divide-line">
               {rows.map((tenant) => (
                 <ClientRow key={tenant.id} tenant={tenant} sameName={rows.some((other) => other.id !== tenant.id && nameKey(other) === nameKey(tenant))} />
               ))}
             </ul>
-            </div>
-          </ScrollRegion>
           </PagedRows>
         )}
-      </div>
+      </Panel>
       )}
 
-      {/* Says WHICH rows are on screen: "26-50 of 312" is what an operator reads back on a
-          support call, and it cannot be off by one the way a derived page index can. */}
-      {page && page.rows.length > 0 && page.total > page.rows.length && (
-        <OffsetPager
-          offset={page.offset}
-          shown={page.rows.length}
-          total={page.total}
-          pageSize={DIRECTORY_PAGE_SIZE}
-          busy={tenants.isPlaceholderData}
-          onOffset={setOffset}
-        />
-      )}
-      </Panel>
+      {/* The MATCHING total, and only from a page that ARRIVED: a count is the most trusted thing on
+          a directory, and "0 accounts" over a failed read is a claim. Paged, it says WHICH rows are
+          on screen: "26-50 of 312" is what an operator reads back on a support call. */}
+      {page && page.rows.length > 0 ? (
+        page.total > page.rows.length ? (
+          <OffsetPager
+            offset={page.offset}
+            shown={page.rows.length}
+            total={page.total}
+            pageSize={DIRECTORY_PAGE_SIZE}
+            busy={tenants.isPlaceholderData}
+            onOffset={setOffset}
+          />
+        ) : (
+          <p className="text-meta text-ink-muted">
+            {formatCountOf(page.total, "account")}
+            {narrowed ? (page.total === 1 ? " matches" : " match") : ""}
+          </p>
+        )
+      ) : null}
+      </div>
 
       {/* The charts operators kept from the assistant (D-934); nothing until one is pinned. After
           the list: above it, two charts pushed every client under the fold. */}
-      <PanelBoundary title="Pinned charts">
-        <PinnedCards session={adminSession()} realm="admin" canEdit />
+      <PanelBoundary title="Your charts">
+        <div className="[&:has(.fold-rows:empty)]:hidden">
+          <FoldGroup rows>
+            <PinnedRow session={adminSession()} realm="admin" canEdit named />
+          </FoldGroup>
+        </div>
+      </PanelBoundary>
+      <PanelBoundary title="Balances">
+        <BalancesHomeRow />
       </PanelBoundary>
     </PageStack>
   );
@@ -473,51 +462,50 @@ function addedOn(createdAt: string | null | undefined): string | null {
 }
 
 /**
- * Client · plan · status and flags · credit left · last call · menu.
+ * One client, one line (founder, 26 Dec 2026): the name, the state with its flags, the credit left and
+ * the last call. The kind of business, the day it was added, the hour of that call, the plan and the minutes on each voice are
+ * in the row's own menu. Hard rule 6: a cross-tenant screen carries accounts only — a name, a slug,
+ * figures and the gates holding them; nothing that identifies a person.
  *
- * The flexible tracks have content floors rather than `minmax(0,…)`: a zero floor let one cell
- * paint over the next. From `sm` the floors and gaps sum to 644px, the list's `min-w`, which is
- * under the 650px a panel has in a 1024px window beside the open sidebar and a classic scrollbar,
- * so a desktop never scrolls this list sideways. A phone does, behind the edge shadow, with the
- * client's name staying put and columns wide enough that nothing in them wraps to five lines.
- */
-const ROW_GRID =
-  "max-sm:grid-cols-[10.5rem_5.5rem_10.5rem_9rem_8.75rem_2.25rem] sm:grid-cols-[minmax(8rem,2fr)_5.5rem_minmax(7.5rem,1.2fr)_minmax(7.5rem,1fr)_minmax(7rem,0.8fr)_2.25rem]";
-
-/**
- * One client, one row (founder, 10 Oct 2026): name, plan, status with its flags, credit left
- * (minutes first, rupees second), last call. Hard rule 6: a cross-tenant screen carries
- * accounts only — a name, a slug, figures and the gates holding them; nothing that
- * identifies a person.
+ * On a phone the name and the menu share the first line and the rest wraps under them.
  */
 function ClientRow({ tenant, sameName }: { tenant: TenantSummary; sameName: boolean }) {
   const labelOf = useBusinessTypeLabel();
   const typeLabel = tenant.vertical_template ? labelOf(tenant.vertical_template) : "";
+  const added = addedOn(tenant.created_at);
   return (
-    <li
-      className={`relative isolate grid items-center gap-x-2 py-3 before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] ${ROW_GRID}`}
-    >
-      <div className="min-w-0 max-sm:sticky max-sm:left-0 max-sm:z-raised max-sm:-my-3 max-sm:-ml-4 max-sm:self-stretch max-sm:bg-surface max-sm:py-3 max-sm:pl-4 max-sm:pr-2">
+    <li className="relative flex flex-wrap items-center gap-x-3 gap-y-1.5 px-(--panel-x) py-3 before:pointer-events-none before:absolute before:inset-0 before:transition-colors before:duration-(--duration-fast) first:before:rounded-t-[11px] last:before:rounded-b-[11px] hover:before:bg-ink/[0.03] sm:min-h-14 sm:flex-nowrap sm:py-2.5">
+      <div className="order-1 min-w-0 max-sm:flex-1 max-sm:basis-[calc(100%-4rem)] sm:w-1/4 sm:min-w-40">
+        {/* The whole row opens the client; what else can be pressed stands above it. */}
         <Link
           href={`/admin/tenants/${tenant.id}`}
-          className="relative block rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3"
+          className="text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
         >
           {tenant.name}
         </Link>
-        {/* Each on its own line: run together they broke in the middle of a date. The date is what
-            newest-first sorts by. */}
         {/* Two branches with one name are told apart by their address, or the wrong one is opened. */}
-        {sameName ? <div className="text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{tenant.slug}</div> : null}
-        {typeLabel ? <div className="text-meta text-ink-muted">{typeLabel}</div> : null}
-        {addedOn(tenant.created_at) ? (
-          <div className="whitespace-nowrap text-meta text-ink-muted">Added {addedOn(tenant.created_at)}</div>
-        ) : null}
+        {sameName ? <span className="block text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{tenant.slug}</span> : null}
       </div>
-      <div className="col-start-6 row-start-1 justify-self-end">
+      <div className="relative order-2 shrink-0 sm:order-5">
         <RowMenu
           label={tenant.name}
           items={[
-            { id: "open", label: "Open", href: `/admin/tenants/${tenant.id}` },
+            {
+              id: "open",
+              label: "Open",
+              href: `/admin/tenants/${tenant.id}`,
+              detail: [
+                typeLabel,
+                added && `Added ${added}`,
+                tenant.last_call_at && `Last call ${formatIST(tenant.last_call_at)}`,
+              ].filter(Boolean).join(". ") || undefined,
+            },
+            {
+              id: "credit",
+              label: "Credit",
+              href: `/admin/tenants/${tenant.id}/credits`,
+              detail: [planLabel(tenant.plan_tier), creditLine(tenant)].filter(Boolean).join(". "),
+            },
             {
               // The marker selects the impersonating credential and grants nothing
               // (lib/api/session.tsx); everything viewed and changed is logged.
@@ -528,18 +516,12 @@ function ClientRow({ tenant, sameName }: { tenant: TenantSummary; sameName: bool
           ]}
         />
       </div>
-      {/* A trial is the one plan an operator acts on (convert it), so it alone takes the
-          info tone; the label still says it in words. */}
-      <div
-        className={`col-start-2 row-start-1 text-body ${tenant.plan_tier === "trial" ? "font-semibold text-info" : "text-ink"}`}
-      >
-        <span className="sr-only">Plan: </span>
-        {planLabel(tenant.plan_tier)}
-      </div>
-      <div className="col-start-3 row-start-1 flex flex-wrap items-center gap-1">
+      <div className="order-3 flex min-w-0 flex-wrap items-center gap-1 sm:flex-1">
         <StatusPill tone={lookup(TENANT_STATUS_TONE, tenant.status) ?? "neutral"}>
           {tenantStateLabel(tenant.status)}
         </StatusPill>
+        {/* The one plan an operator acts on: convert it. */}
+        {tenant.plan_tier === "trial" && <StatusPill tone="info">{planLabel(tenant.plan_tier)}</StatusPill>}
         {/* Outbound is refused pre-dispatch at the ceiling (TRD §9). */}
         {tenant.capped && <StatusPill tone="stop">Limit reached</StatusPill>}
         {/* The R-11 gates from `read_tenant_holds`, each opening this client's own page that clears
@@ -549,19 +531,19 @@ function ClientRow({ tenant, sameName }: { tenant: TenantSummary; sameName: bool
             key={rule}
             href={holdRule(rule)?.screen(tenant.id) ?? "/admin/holds"}
             aria-label={`${holdRule(rule)?.label ?? rule}: ${tenant.name}`}
-            className="rounded-[7px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
+            className="relative rounded-[7px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:inline-flex touch:min-h-11 touch:items-center"
           >
             <StatusPill tone="warn">{holdRule(rule)?.label ?? rule}</StatusPill>
           </Link>
         ))}
       </div>
-      <div className="col-start-4 row-start-1 text-body">
+      <div className="order-4 text-body sm:text-right">
         <span className="sr-only">Credit left: </span>
-        <CreditLeft credit={tenant} />
+        <CreditAmount credit={tenant} />
       </div>
-      <div className="col-start-5 row-start-1 text-meta text-ink-muted max-sm:whitespace-nowrap">
-        <span className="sr-only">Last call </span>
-        {formatIST(tenant.last_call_at)}
+      <div className="order-4 text-body text-ink-muted max-sm:ml-auto sm:w-28 sm:shrink-0 sm:text-right">
+        <span className="sr-only">Last call: </span>
+        {lastCallWords(tenant.last_call_at)}
       </div>
     </li>
   );

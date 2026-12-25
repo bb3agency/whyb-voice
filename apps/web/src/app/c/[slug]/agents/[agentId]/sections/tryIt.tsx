@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * PRACTICE CALL — hearing the agent on a real phone, in the agent's Training tab (D-825).
+ * PRACTICE CALL — hearing the agent on a real phone, in the agent's What it knows row (D-825).
  * Phone only: there is no in-browser call (founder, 19 Oct 2026).
  *
  * Built only from what already exists, never a new request:
@@ -168,7 +168,7 @@ function NoCallYet({
   );
 }
 
-/** Set by `bare`: the call half of the Training tab's Try it card, under a small title. */
+/** Set by `bare`: the call half of Try it, under a small title. */
 const BareContext = createContext(false);
 
 function PracticeFrame({

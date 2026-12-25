@@ -1,9 +1,10 @@
 "use client";
 
 import { InfoTip } from "@/components/console/infoTip";
-import { StatusPill } from "@/components/console/statusPill";
 import { useState, type Ref } from "react";
-import { RefreshCw } from "lucide-react";
+import { Inbox, RefreshCw } from "lucide-react";
+
+import { openFold } from "@/app/c/[slug]/campaigns/FoldSection";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -12,6 +13,7 @@ import {
   FIELD_HINT,
   FIELD_LABEL,
   NoticeBox,
+  SECONDARY_BUTTON_SM,
   ScrollRegion,
   Skeleton,
   formatCount,
@@ -28,7 +30,7 @@ import type { OpsAccess } from "./opsAccess";
 import { Consequence, LockedReason } from "./opsLanguage";
 import { stuckFact } from "./OpsStatusStrip";
 import type { DeadLetterState } from "./opsSurfaceState";
-import { ToolFold } from "./ToolFold";
+import { ToolFold, Wrong } from "./ToolFold";
 import { useInlineForm } from "./useInlineForm";
 
 /** `""` = the operator has not chosen yet; `"*"` = every job. Neither can collide with a
@@ -120,24 +122,50 @@ export function OutboxReplayPanel({
             : "Nothing is stuck, so there is nothing to resend."
         : null;
 
-  const stuck = sized === null ? null : stuckFact(sized);
+  // Said on the row whole, because each kind asks for something else: a resend, a look at the worker, or
+  // only time.
+  const waiting = sized === null ? 0 : sized.deferred + (sized.held_for_release ?? 0) + (sized.held_for_bulk_worker ?? 0);
+  const clear = sized !== null && stuckFact(sized).tone === "ok" && waiting === 0;
+  const others = [
+    stalled ? `${formatCount(sized.stalled_pending)} not sent` : null,
+    waiting > 0 ? `${formatCount(waiting)} waiting` : null,
+  ].filter(Boolean).join(", ");
 
   return (
     <ToolFold
       id="stuck"
       title="Stuck messages"
-      read={queue.status === "loading" ? "reading" : queue.status === "read" ? "read" : "failed"}
-      owed={
-        stuck?.tone === "warn" ||
-        (sized !== null &&
-          sized.deferred + (sized.held_for_release ?? 0) + (sized.held_for_bulk_worker ?? 0) > 0)
-      }
-      state={
-        stuck === null ? null : (
-          <StatusPill tone={stuck.tone === "warn" ? "warn" : stuck.tone === "ok" ? "ok" : "neutral"}>
-            {stuck.value === "None" ? "None stuck" : stuck.value}
-          </StatusPill>
+      tone="test"
+      icon={Inbox}
+      read={queue.status === "loading" ? "reading" : sized ? "read" : "failed"}
+      value={
+        sized !== null && sized.depth > 0 ? (
+          <>
+            <Wrong>{formatCount(sized.depth)} stuck</Wrong>
+            {others ? `, ${others}` : ""}
+          </>
+        ) : (
+          others || "None"
         )
+      }
+      chip={stalled && sized.depth === 0 ? "Look" : null}
+      done={clear}
+      action={
+        access.allowed && sized !== null && sized.depth > 0 && !form.open ? (
+          <button
+            type="button"
+            // On a phone it would leave no room for the count beside it; the same button is in the row.
+            className={`${SECONDARY_BUTTON_SM} max-sm:hidden`}
+            onClick={() => {
+              openFold("stuck");
+              replay.reset();
+              form.show();
+            }}
+          >
+            <RefreshCw aria-hidden className="h-3.5 w-3.5" />
+            Resend
+          </button>
+        ) : null
       }
       description="Resending retries them for every client at once, oldest first, up to 100 at a time."
       info={

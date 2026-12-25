@@ -48,7 +48,7 @@ from apps.workers.redaction import redact
 #: A note Pip writes is short knowledge, not a document: the page takes a document as a file.
 MAX_NOTE_CHARS: Final = 4000
 
-_WHERE: Final = "on the What your agents know screen"
+_WHERE: Final = "on the Knowledge screen"
 #: An item's [ref], as `knowledge_sources` prints it. No description: every word of a
 #: schema is paid on every request, and the read's own output shows the form.
 _ITEM: Final = {"type": "string"}
@@ -96,8 +96,8 @@ def _no_identifiers(*values: str) -> None:
         # The value is never named: this reason reaches a log line and the next prompt.
         raise WriteRefusedError(
             "it contains something shaped like a phone number, an email address or an "
-            "identity number, which you may not write; the person can add it on the What "
-            "your agents know screen themselves"
+            "identity number, which you may not write; the person can add it on "
+            "Knowledge themselves"
         )
 
 

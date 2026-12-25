@@ -11,6 +11,7 @@ import { leadStagesKeys } from "@/lib/api/leadStages";
 
 import { PLATFORM_LEAD_STAGES, lensOf, renderClientPage, stillLoading, type ApiCall } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
+import { pageMenuItem } from "./listTools";
 
 /**
  * W7.1 the desk, W7.2 team notes, W7.4 Find.
@@ -88,7 +89,7 @@ describe("the desk", () => {
 
   it("reads each stage, shows the card's want, and moves a card through the table's own write", async () => {
     const { calls } = await renderClientPage(<LeadsPage />, leadsRoutes());
-    fireEvent.click(await screen.findByRole("radio", { name: "Desk" }));
+    fireEvent.click(await pageMenuItem("Show as a desk"));
 
     const column = await screen.findByRole("region", { name: /by stage/ });
     await within(column).findByText("Ramesh Kumar");
@@ -107,12 +108,16 @@ describe("the desk", () => {
   });
 
   it("counts and exports every stage it shows, whatever stage the table was on", async () => {
-    await renderClientPage(<LeadsPage />, leadsRoutes());
+    await renderClientPage(<LeadsPage />, { ...leadsRoutes(), "/v1/me": { ...ME, permissions: [...ME.permissions, "calls:read_raw"] } });
     fireEvent.click(await screen.findByRole("radio", { name: /^Contacted/ }));
-    await waitFor(() => expect(document.body.textContent).toContain("people at Contacted"));
-    fireEvent.click(screen.getByRole("radio", { name: "Desk" }));
+    await waitFor(async () => expect((await pageMenuItem(/Export CSV/)).textContent).toContain("0 people"));
+    fireEvent.click(await pageMenuItem("Show as a desk"));
     await screen.findByRole("region", { name: /by stage/ });
-    await waitFor(() => expect(document.body.textContent).not.toContain("people at Contacted"));
+    await waitFor(async () => expect((await pageMenuItem(/Export CSV/)).textContent).toContain("31 people"));
+    // And back again, from the desk itself.
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent.click(await screen.findByRole("radio", { name: "List" }));
+    expect(await screen.findByRole("radio", { name: /^Contacted/ })).toBeTruthy();
   });
 
   it("opens the table for somebody sent to tick people, though the desk was last used", async () => {
@@ -226,7 +231,7 @@ describe("Find", () => {
   const FOUND = {
     people: [{ lead_id: "lead-a", name: "శ్రీనివాస్", phone_last4: "7345", status: "hot" }],
     calls: [],
-    screens: [{ route: "/c/{slug}/billing", name: "Credits & billing", group: "Account" }],
+    screens: [{ route: "/c/{slug}/billing", name: "Billing", group: "Account" }],
     calls_shown: true,
   };
 

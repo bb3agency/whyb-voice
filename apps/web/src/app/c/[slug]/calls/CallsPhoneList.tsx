@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useRef, type ReactNode } from "react";
 
 import { SwipeActions } from "@/components/arc/swipe-actions";
-import { AgentName } from "@/components/console/agentMark";
 import { LiveDot } from "@/components/console/liveCalls";
 import type { FollowUpActions, FollowUpTarget } from "@/components/calls/followUpActions";
-import { MonoValue, formatDuration, formatIST, formatPhone } from "@/components/ui";
-import { callRowLine, callTitle } from "@/lib/callReview";
+import { callTitle } from "@/lib/callReview";
 import type { ReadAheadProps } from "@/lib/readAhead";
+import { formatIST } from "@/components/ui";
 
 import {
   CallResult,
@@ -17,24 +16,26 @@ import {
   LiveResult,
   NeedsYouMark,
   TestCallTag,
+  UnopenedFacts,
+  WayMark,
   callAt,
   isLive,
-  wayWord,
 } from "./callColumns";
-import { CallSourceLabel, callSource } from "./callSource";
-import { type LogCall, LiveLength, LiveMark, LiveSheen, liveLine } from "./liveRows";
+import { type LogCall, LiveSheen } from "./liveRows";
 
 /** Further than a tap wanders: the row was pulled. */
 const SWIPED_PX = 40;
 
-const ROW = "relative isolate block min-w-0 px-(--panel-x,1rem) py-3";
+const ROW = "relative isolate block min-w-0 px-(--panel-x,1rem) py-3.5";
 
 /**
- * The call log on a phone, a card a call: who, then how it ended and when on one line, then what
- * it was about and through which agent, with the follow-up actions a swipe away (right: call back; left: mark, call back
- * later, WhatsApp). The row fits the screen, so a sideways swipe only ever means the actions;
- * the same actions are in each row's ⋯ menu where there is a mouse. A length or a time the
- * call does not have is left out rather than shown as a dash.
+ * The call log on a phone, a line a call: which way, who, and how it ended. What waits on a person stands
+ * under the name, and so does the time of a call nobody answered, which has no start for its own page to
+ * say. The rest (the number, what it was about, the agent, the length) is one press away on that page.
+ *
+ * The follow-up actions are a swipe away (right: call back; left: mark, call back later, WhatsApp). The row
+ * fits the screen, so a sideways swipe only ever means the actions; the same actions are in each row's ⋯
+ * menu where there is a mouse.
  *
  * A call still running (D-886) has no swipe: there is nothing to follow up yet. It is not a
  * link while its own page would have nothing to show (`LogCall.opens`).
@@ -67,71 +68,40 @@ export function CallsPhoneList({
         const to = event.changedTouches[0]?.clientX;
         if (from.current !== null && to !== undefined && Math.abs(to - from.current) > SWIPED_PX) onSwiped?.();
       }}
-      className="-mx-(--panel-x,1rem) divide-y divide-line">
+      className="divide-y divide-line border-t border-line">
       {rows.map((call) => {
         const live = call.live ?? null;
         const running = live?.state === "live";
-        const line = live ? { text: liveLine(live), pending: live.state === "unreported" } : callRowLine(call);
-        // Muted, not faint, under the live sheen: faint ink drops below 4.5:1 as the band passes.
-        const quiet = running ? "text-ink-muted" : "text-ink-faint";
         const at = callAt(call);
-        const source = callSource(call);
         const when = at ? formatIST(at) : null;
-        const length = live?.state === "live" ? (
-          live.startedAt ? <LiveLength startedAt={live.startedAt} /> : null
-        ) : call.duration_s ? (
-          formatDuration(call.duration_s)
-        ) : null;
         const body = (
           <>
             {running && <LiveSheen />}
-            {/* Its own line, so a long name uses the row's width. */}
-            <span className="flex min-w-0 items-center gap-2">
-              {(live ? running : isLive(call)) && <LiveDot />}
-              <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{callTitle(call)}</span>
-              {running && <LiveMark />}
-              {call.test_call && <TestCallTag />}
-            </span>
-            {/* How it ended and when share one line; the sentence under it has the row's whole width. */}
-            <span className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              {live ? <LiveResult live={live} /> : <CallResult call={call} />}
-              {when || length ? (
-                <span className={`whitespace-nowrap text-meta tabular-nums ${quiet}`}>
-                  {when}
-                  {when && length ? " · " : null}
-                  {length}
+            <span className="flex min-w-0 items-start gap-3 text-body">
+              <WayMark call={call} />
+              <span className="min-w-0 flex-1">
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                  <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{callTitle(call)}</span>
+                  {call.test_call && <TestCallTag />}
+                  <UnopenedFacts call={call} />
                 </span>
-              ) : null}
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 empty:hidden">
+                  {live ? null : (
+                    <>
+                      <NeedsYouMark call={call} />
+                      <FollowUpMark state={call.follow_up_state} />
+                      {when && !call.started_at ? <span className="text-meta tabular-nums text-ink-muted">{when}</span> : null}
+                    </>
+                  )}
+                </span>
+                {when && (live || call.started_at) ? <span className="sr-only">{when}</span> : null}
+              </span>
+              {/* Beside the name, and never wider than half the row: a business words its own outcomes. */}
+              <span className="flex min-h-lh max-w-[52%] shrink-0 items-center gap-2">
+                {(live ? running : isLive(call)) && <LiveDot />}
+                {live ? <LiveResult live={live} /> : <CallResult call={call} />}
+              </span>
             </span>
-            {line.text ? (
-              <span
-                title={line.pending ? undefined : line.text}
-                className={`mt-1 line-clamp-2 text-meta ${line.pending ? "italic text-ink-faint" : "text-ink-muted"}`}
-              >
-                {line.text}
-              </span>
-            ) : null}
-            <span className={`mt-1 block text-meta ${quiet}`}>
-              {call.lead_name?.trim() && call.caller_e164 ? (
-                <>
-                  <MonoValue className="whitespace-nowrap tabular-nums">{formatPhone(call.caller_e164)}</MonoValue> ·{" "}
-                </>
-              ) : null}
-              {wayWord(call)}
-            </span>
-            {call.agent_name || source ? (
-              <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-ink-muted">
-                {call.agent_name ? <AgentName id={call.agent_id} name={call.agent_name} /> : null}
-                {/* Text, not a link: the whole row is the call's link and links cannot nest. */}
-                {source ? <CallSourceLabel source={source} /> : null}
-              </span>
-            ) : null}
-            {!live ? (
-              <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
-                <NeedsYouMark call={call} />
-                {call.follow_up_state ? <FollowUpMark state={call.follow_up_state} /> : null}
-              </span>
-            ) : null}
           </>
         );
         const opens = call.opens ?? true;

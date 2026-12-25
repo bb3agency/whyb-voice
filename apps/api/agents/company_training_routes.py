@@ -1,5 +1,5 @@
 """How they speak (the company training): the owner's overview, the training every agent is
-given, and Pip's background write of it, shown as a tab of What your agents know. Pip writes
+given, and Pip's background write of it, shown as a tab of Knowledge. Pip writes
 it on its own (D-1034); the owner may edit it, and may ask for a rewrite now. Material to write
 it from is added to the knowledge itself. `agents/company_training.py` holds the rules."""
 

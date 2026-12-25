@@ -1,11 +1,14 @@
 "use client";
 
+import { SlidersHorizontal, X } from "lucide-react";
+
 import { TEXT_ACTION } from "@/components/console/section";
-import { FIELD, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { FIELD, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useAgents } from "@/lib/api/agents";
 import { useCampaigns } from "@/lib/api/campaigns";
 import type { Session } from "@/lib/api/client";
 import { useInboundLines } from "@/lib/api/inboundLines";
+import { useClientSession } from "@/lib/api/session";
 import { DIRECTIONS, type CallDirection } from "@/lib/callFilters";
 
 /** What the Performance screen is narrowed to, beside its dates (W8.2). */
@@ -46,10 +49,90 @@ export const FILTER_COPY = {
   goneAgent: "The agent you chose",
   goneSource: "The campaign or line you chose",
   unread: "Your agents, lines and campaigns did not load.",
+  open: "Filters",
+  withTests: "With test calls",
 } as const;
 
+/** Opens the filters. It says how many are on, so a closed panel never hides that the figures are not
+ *  of every call. */
+export function FiltersButton({ open, count, panelId, onToggle }: { open: boolean; count: number; panelId: string; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={count > 0 ? `${FILTER_COPY.open}, ${count} on` : FILTER_COPY.open}
+      aria-expanded={open}
+      aria-controls={panelId}
+      onClick={onToggle}
+      className={`${SECONDARY_BUTTON} aria-expanded:bg-ink/[0.06]`}
+    >
+      <SlidersHorizontal aria-hidden className="size-4" />
+      {FILTER_COPY.open}
+      {count > 0 ? (
+        <span aria-hidden data-place="evening" className="rounded-md bg-(--place-tint) px-1.5 text-meta font-semibold tabular-nums text-(--place)">
+          {count}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/** What the page is narrowed to, each with its way out, whether the filters are open or not. */
+export function ActiveFilters({
+  value,
+  onChange,
+  testCalls,
+  onTestCalls,
+}: {
+  value: Narrowing;
+  onChange: (next: Narrowing) => void;
+  testCalls: boolean;
+  onTestCalls: (on: boolean) => void;
+}) {
+  const session = useClientSession();
+  const agents = useAgents(session);
+  const campaigns = useCampaigns(session);
+  const lines = useInboundLines(session);
+  const source = value.campaignId
+    ? campaigns.data?.find((campaign) => campaign.id === value.campaignId)
+    : lines.data?.find((line) => line.id === value.lineId);
+  const chips: { key: string; words: string; drop: () => void }[] = [];
+  if (value.agentId)
+    chips.push({
+      key: "agent",
+      words: agents.data?.find((agent) => agent.id === value.agentId)?.name ?? FILTER_COPY.goneAgent,
+      drop: () => onChange({ ...value, agentId: undefined }),
+    });
+  if (value.campaignId || value.lineId)
+    chips.push({
+      key: "source",
+      words: source?.name ?? FILTER_COPY.goneSource,
+      drop: () => onChange({ ...value, campaignId: undefined, lineId: undefined }),
+    });
+  const way = DIRECTIONS.find((d) => d.value === value.direction);
+  if (way) chips.push({ key: "direction", words: way.label, drop: () => onChange({ ...value, direction: undefined }) });
+  if (testCalls) chips.push({ key: "tests", words: FILTER_COPY.withTests, drop: () => onTestCalls(false) });
+  if (chips.length === 0) return null;
+  return (
+    <ul aria-label="Filters on" className="flex flex-wrap gap-2">
+      {chips.map((chip) => (
+        <li key={chip.key} data-place="evening" className="min-w-0">
+          <button
+            type="button"
+            aria-label={`Remove: ${chip.words}`}
+            onClick={chip.drop}
+            className="press inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-lg bg-(--place-tint) px-2.5 text-meta font-semibold text-ink hover:bg-(--place-tint)/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11"
+          >
+            <span className="min-w-0 truncate">{chip.words}</span>
+            <X aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * Agent, campaign or line, and which way, inside the page's one filter row: native selects, the call log's own
+ * Agent, campaign or line, and which way, inside the page's filters: native selects, the call log's own
  * pattern (`calls/CallsScreen.tsx`), so the two screens filter alike. Every analytics read
  * on the page takes the same three.
  */

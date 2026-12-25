@@ -21,7 +21,7 @@ import {
   MonoValue,
 } from "@/components/ui";
 import { CopyButton } from "@/components/interior/copy-button";
-import { PageTop } from "@/components/console/pageTop";
+import { PAGE_NAME, PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { canDialOut } from "@/lib/agentState";
@@ -283,7 +283,7 @@ export function LeadDetailScreen({ slug, leadId }: { slug: string; leadId: strin
               value={person.name?.trim() ?? ""}
               placeholder={formatPhone(person.phone_e164)}
               label="Name"
-              textClassName="text-title sm:text-page"
+              textClassName={PAGE_NAME}
               // `LeadUpdateIn.name`'s limit.
               maxLength={120}
               wrap

@@ -10,6 +10,7 @@ import type { Lead, Member } from "@/lib/api/leads";
 import { problem, renderClientPage, type ApiCall } from "./harness";
 import { PLAN_ID, planFixture } from "./planFixture";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
+import { tickBox } from "./listTools";
 
 /**
  * Bulk actions and inline edit — slice AE, the half of the leads floor slice Z deferred.
@@ -201,7 +202,7 @@ async function bulkSummary(): Promise<HTMLElement> {
 
 /** Tick a row by the lead's own name — the label the screen actually gives the box. */
 async function tick(name: string) {
-  fireEvent.click(await screen.findByLabelText(`Select ${name}`));
+  fireEvent.click(await tickBox(`Select ${name}`));
 }
 
 /** Walk the bar's two-step control: review, then apply. */
@@ -227,7 +228,7 @@ describe("selection scope is never ambiguous", () => {
       routes({ "POST /v1/leads/search": leadList([LEAD_A, LEAD_B], 140) }),
     );
     fireEvent.click(
-      await screen.findByLabelText("Select all people on this page"),
+      await tickBox("Select all people on this page"),
     );
 
     expect(
@@ -251,7 +252,7 @@ describe("selection scope is never ambiguous", () => {
   it("does not offer the whole query when the page already holds every matching lead", async () => {
     await renderClientPage(<LeadsPage />, routes());
     fireEvent.click(
-      await screen.findByLabelText("Select all people on this page"),
+      await tickBox("Select all people on this page"),
     );
     // The bar still names the scope and the count; what is absent is the escape hatch,
     // because there is nothing off-screen for it to reach.
@@ -305,7 +306,7 @@ describe("selection scope is never ambiguous", () => {
 
     fireEvent.click(await screen.findByRole("radio", { name: /^Goal reached/ }));
     fireEvent.click(
-      await screen.findByLabelText("Select all people on this page"),
+      await tickBox("Select all people on this page"),
     );
     fireEvent.click(
       await screen.findByRole("button", {
@@ -365,7 +366,7 @@ describe("selection scope is never ambiguous", () => {
     });
 
     fireEvent.click(await screen.findByRole("radio", { name: /^Goal reached/ }));
-    fireEvent.click(await screen.findByLabelText("Select all people on this page"));
+    fireEvent.click(await tickBox("Select all people on this page"));
     fireEvent.click(
       await screen.findByRole("button", { name: /Select all 140 matching/ }),
     );
@@ -419,7 +420,7 @@ describe("selection scope is never ambiguous", () => {
     );
     await screen.findByText("Ramesh Kumar");
     expect(
-      await screen.findByLabelText("Select all people on this page"),
+      await tickBox("Select all people on this page"),
     ).toBeTruthy();
     expect(screen.getByLabelText("Select Ramesh Kumar")).toBeTruthy();
   });
@@ -511,7 +512,7 @@ describe("the confirmation states the consequences before the click", () => {
       routes({ "POST /v1/leads/search": leadList([LEAD_A, LEAD_B], 140) }),
     );
     fireEvent.click(
-      await screen.findByLabelText("Select all people on this page"),
+      await tickBox("Select all people on this page"),
     );
     fireEvent.click(
       await screen.findByRole("button", {
@@ -533,7 +534,7 @@ describe("the confirmation states the consequences before the click", () => {
 
   it("takes the count typed in Telugu digits, as the tick beside the box says it does", async () => {
     await renderClientPage(<LeadsPage />, routes({ "POST /v1/leads/search": leadList([LEAD_A, LEAD_B], 140) }));
-    fireEvent.click(await screen.findByLabelText("Select all people on this page"));
+    fireEvent.click(await tickBox("Select all people on this page"));
     fireEvent.click(await screen.findByRole("button", { name: /Select all 140 matching/ }));
     await review();
     fireEvent.change(screen.getByLabelText("Type 140 to confirm"), { target: { value: "౧౪౦" } });
@@ -671,7 +672,7 @@ describe("the result is the server's answer, and a partial failure reads as one"
         kind: "conflict",
       }),
     });
-    fireEvent.click(await screen.findByLabelText("Select all people on this page"));
+    fireEvent.click(await tickBox("Select all people on this page"));
     fireEvent.click(await screen.findByRole("button", { name: /Select all 140 matching/ }));
     await review();
     fireEvent.change(screen.getByLabelText("Type 140 to confirm"), { target: { value: "140" } });

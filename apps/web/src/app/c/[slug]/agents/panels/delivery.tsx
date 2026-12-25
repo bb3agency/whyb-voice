@@ -48,7 +48,7 @@ import { useEngineCatalogue } from "@/lib/api/engineCatalogue";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useLanes, useSetMyCallCap, type PendingState } from "@/lib/api/publishing";
 import { useClientSession } from "@/lib/api/session";
-import { useCopilotSurface } from "@/lib/copilot/registry";
+import { useRowSurface } from "../rowSurface";
 
 /**
  * The voice platform's own voices as cards, with a save that appears only once the choice
@@ -60,7 +60,7 @@ export function VoiceChoice({ agentId, state }: { agentId: string; state: Pendin
 
   // THE VOICE SECTION, DECLARED TO THE ASSISTANT: which voice callers hear. The choice itself
   // is made on the cards; nothing changes until the owner saves it.
-  useCopilotSurface({
+  useRowSurface({
     route: "/c/{slug}/agents/{id}",
     title: "Agent: voice",
     realm: "client",

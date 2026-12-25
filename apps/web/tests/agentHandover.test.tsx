@@ -20,11 +20,11 @@ import {
   noVoiceNotes,
 } from "./fixtures/sharedReads";
 import { noneReady } from "./fixtures/actions";
+import { agentPageReads } from "./fixtures/agentRows";
 
-// The handover panel lives in the workspace's Call handling section (D-657), so every test
-// here opens that section.
+// Who takes a call has a row of its own on the agent's page, so every test here opens it.
 vi.mock("next/navigation", () => ({
-  useSearchParams: () => new URLSearchParams("section=calls"),
+  useSearchParams: () => new URLSearchParams("section=handover"),
   usePathname: () => "/c/acme/agents/agent-1",
   useRouter: () => ({
     push: vi.fn(),
@@ -150,6 +150,7 @@ const PENDING = {
 
 function routes(over: Record<string, unknown> = {}) {
   return {
+    ...agentPageReads(),
     "/v1/me": OWNER,
     "/v1/agents/agent-1": AGENT,
     "/v1/agents/agent-1/pending": PENDING,
@@ -193,6 +194,7 @@ const PROFILE = {
   business_name: "Sri Clinic",
   legal_name: null,
   hours: [],
+  facts: [],
   branches: [],
   services: [],
   faqs: [],
@@ -256,10 +258,11 @@ function handoff(over: Partial<HandoffOut> = {}): HandoffOut {
   };
 }
 
-/** The panel's own heading, with the panel open: it starts folded unless it needs the owner. */
+/** The row's own name, once the row the address asked for is open and its list is drawn. */
 const panelHeading = async () => {
-  const name = await screen.findByRole("button", { name: "Transfer to a person" });
-  if (name.getAttribute("aria-expanded") === "false") fireEvent.click(name);
+  const name = await screen.findByRole("button", { name: "Hand over to" });
+  await waitFor(() => expect(name.getAttribute("aria-expanded")).toBe("true"));
+  await screen.findByRole("switch", { name: /Let callers reach your team/ });
   return name;
 };
 

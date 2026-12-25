@@ -201,3 +201,18 @@ def test_the_admin_inventory_matches_the_admin_sidebar() -> None:
         else:
             heading = None if name == "null" else name.strip('"')
     assert [screen.group for screen in admin_screens.ADMIN_SCREENS] == groups
+
+
+@pytest.mark.parametrize(
+    ("named", "where"),
+    [
+        ("Clients", "Clients, in the left sidebar"),
+        ("Client health", "Client health, under Clients in the left sidebar"),
+        ("Held accounts", "Held accounts, under To review in the left sidebar"),
+        ("Pip", "Pip's page, from Pip at the top of every screen"),
+    ],
+)
+def test_pip_says_where_an_admin_screen_is(named: str, where: str) -> None:
+    screen = admin_screens.find_admin_screen(named)
+    assert screen is not None
+    assert admin_screens.admin_where_is(screen) == where

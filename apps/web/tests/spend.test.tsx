@@ -454,7 +454,7 @@ describe("the client's spend screen", () => {
         "/v1/me": ME,
         [CLIENT_ROUTE]: CLIENT_SPEND,
       }),
-      "Usage",
+      "Overview",
     );
 
     await screen.findByText(LAKHS_RENDERED);
@@ -496,7 +496,7 @@ describe("the client's spend screen", () => {
         "/v1/me": ME,
         [CLIENT_ROUTE]: spiked,
       }),
-      "Usage",
+      "Overview",
     );
 
     await screen.findByText(LAKHS_RENDERED);
@@ -534,7 +534,7 @@ describe("the client's spend screen", () => {
         "/v1/me": ME,
         [CLIENT_ROUTE]: CLIENT_SPEND,
       }),
-      "Usage",
+      "Overview",
     );
     await screen.findByText(LAKHS_RENDERED);
     expect(container.textContent).toContain("Each call's share of this month");
@@ -543,14 +543,14 @@ describe("the client's spend screen", () => {
   it("calls a prepaid debit what it is, rather than a share of a month", async () => {
     /* Its own test rather than a second render inside the one above. `screen` queries the
        whole document and RTL does not unmount between renders, so two hubs in one test
-       body means two tab strips and `findByRole("tab", { name: "Usage" })` matching both —
+       body means two tab strips and `findByRole("tab", { name: "Overview" })` matching both —
        a failure about the harness, on an assertion about money. */
     const { container } = await renderBillingHub(
       clientRoutes({
         "/v1/me": ME,
         [CLIENT_ROUTE]: { ...CLIENT_SPEND, charge_basis: "wallet_debit" },
       }),
-      "Usage",
+      "Overview",
     );
     await screen.findByText(LAKHS_RENDERED);
     expect(container.textContent).toContain(
@@ -564,7 +564,7 @@ describe("the client's spend screen", () => {
         "/v1/me": ME,
         [CLIENT_ROUTE]: CLIENT_SPEND,
       }),
-      "Usage",
+      "Overview",
     );
     await screen.findByText(LAKHS_RENDERED);
     // The server's own subtraction, printed — not one this screen performed.
@@ -587,7 +587,7 @@ describe("the client's spend screen", () => {
           residual_reason: null,
         },
       }),
-      "Usage",
+      "Overview",
     );
     await screen.findByText(LAKHS_RENDERED);
     expect(container.textContent).not.toContain("add up to");
@@ -606,7 +606,7 @@ describe("the client's spend screen", () => {
         "/v1/billing/caps": stillLoading(),
         [CLIENT_ROUTE]: stillLoading(),
       }),
-      "Usage",
+      "Overview",
     );
     expect(
       await screen.findByText("Loading this month's breakdown"),
@@ -627,7 +627,7 @@ describe("the client's spend screen", () => {
           detail: "We could not read this month's usage.",
         }),
       }),
-      "Usage",
+      "Overview",
     );
     await screen.findByText("We could not read this month's usage.");
     expect(container.textContent).not.toContain("₹0");
@@ -642,7 +642,7 @@ describe("the client's spend screen", () => {
         "/v1/billing/caps": stillLoading(),
         [CLIENT_ROUTE]: { ...CLIENT_SPEND, calls: 0, by_agent: [], top_calls: [], top_calls_truncated: false },
       }),
-      "Usage",
+      "Overview",
     );
     expect(await screen.findAllByText(/^No calls in /)).toHaveLength(1);
     const box = screen.getByLabelText<HTMLInputElement>("Billing month for the breakdown");
@@ -678,7 +678,7 @@ describe("the client's spend screen", () => {
           studio_label: "Studio",
         },
       }),
-      "Usage",
+      "Overview",
     );
 
     await screen.findByText("Clear voice (120.5 min)");
@@ -716,7 +716,7 @@ describe("the client's spend screen", () => {
           minutes_left: 380,
         },
       }),
-      "Usage",
+      "Overview",
     );
     await screen.findByText(/of calling left this month/);
     expect(capped.container.textContent).toContain("380 minutes");
@@ -729,7 +729,7 @@ describe("the client's spend screen", () => {
         [CLIENT_ROUTE]: CLIENT_SPEND,
         "/v1/usage": { ...HUB_USAGE, plan_tier: "prepaid", minutes_left: 380 },
       }),
-      "Usage",
+      "Overview",
     );
     await screen.findByText("Total so far");
     expect(prepaid.container.textContent).not.toContain(
@@ -749,7 +749,7 @@ describe("the client's spend screen", () => {
         "/v1/me": ME,
         [CLIENT_ROUTE]: CLIENT_SPEND,
       }),
-      "Usage",
+      "Overview",
     );
 
     await screen.findByText("Total so far");
@@ -763,7 +763,6 @@ describe("the client's spend screen", () => {
       clientRoutes({
         "/v1/me": STAFF,
       }),
-      "Usage",
     );
     await screen.findByText("Only an account owner can see spending.");
     expect(container.textContent).not.toContain("₹");

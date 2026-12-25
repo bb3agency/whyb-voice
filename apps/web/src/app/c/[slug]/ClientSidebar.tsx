@@ -2,20 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, CircleHelp } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
 import { PlaceIcon } from "@/components/console/placeMark";
 import { NavDrawer } from "@/components/navDrawer";
 import {
-  HELD_OPEN,
   SIDEBAR_FOOTER_CLASS,
-  SIDEBAR_IDENTITY_ROW_CLASS,
   SIDEBAR_ROW_CLASS,
   SidebarBrand,
   SidebarGroupBody,
-  SidebarGroupHeading,
   SidebarLabel,
   SidebarCollapseRow,
   sidebarFadeClass,
@@ -24,13 +20,9 @@ import {
   useCurrentRowInView,
   useSidebarCollapse,
 } from "@/components/sidebarCollapse";
-import { Avatar } from "@/components/ui";
-import { clientAccountPath, clientAuthn, CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
 import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU, accountTourIdOf } from "@/lib/accountTour";
 import { useAgreementsReadiness } from "@/lib/api/agreements";
 import { useFirstRun } from "@/lib/api/firstRun";
-import { useMe } from "@/lib/api/hooks";
-import { seatLabel } from "@/lib/api/members";
 import { BELL_ROWS, useNotifications } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
 import { useTrialPanel } from "@/lib/api/trialCalls";
@@ -39,7 +31,9 @@ import {
   clientNavigation,
   inAccountWords,
   showsTrialNav,
+  sidebarEntries,
   trialNavigation,
+  type NavEntry,
   type NavGroup,
   type NavItem,
 } from "@/lib/clientNav";
@@ -47,7 +41,6 @@ import { useLook } from "@/lib/look";
 import { placeOf } from "@/lib/places";
 import { currentNavItem } from "@/lib/nav";
 
-import { BusinessSwitch } from "./BusinessSwitch";
 import { BalanceRow } from "./BalanceRow";
 
 /**
@@ -55,7 +48,7 @@ import { BalanceRow } from "./BalanceRow";
  * highlight both read.
  *
  * They used to be computed separately, four lines apart: the title by longest prefix and
- * the highlight by exact match. On `/calls/<id>` the header said "Call logs" while the
+ * the highlight by exact match. On `/calls/<id>` the header said "Calls" while the
  * sidebar lit nothing and no element in the document carried `aria-current="page"`. The
  * rule itself now lives in `lib/nav.ts` because Next's route typing forbids exporting it
  * from a layout, and both shells needed the same one.
@@ -74,6 +67,9 @@ export function currentItem(groups: NavGroup[], pathname: string): NavItem | und
 /** The current page's row: its part's own tint (`data-place` on the row), full ink and more weight. */
 export const SELECTED_ROW = "bg-(--place-tint) font-semibold text-ink";
 
+/** Round an entry that begins a part of the menu: the line over it. */
+export const MENU_PART = "mt-3 border-t border-line pt-3";
+
 /** A badge's fill: the text tokens, so the white count on them keeps 4.5:1. */
 const BADGE_FILL: Record<NonNullable<NavItem["badgeTone"]>, string> = {
   warn: "bg-warn",
@@ -91,7 +87,6 @@ export function ClientSidebar({
 }) {
   const pathname = usePathname();
   const { href, session } = useClientRealm();
-  const me = useMe(session);
   const { isCollapsed, toggle } = useSidebarCollapse();
   const look = useLook();
   // THE OUTSTANDING COUNT, injected rather than fetched inside `navigation()`, which is a
@@ -113,7 +108,7 @@ export function ClientSidebar({
   const groups = inAccountWords(clientNavigation(slug), slug, useLeadNouns()).map((group) => ({
     ...group,
     items: group.items.map((item): NavItem =>
-      item.href.endsWith("/agreements")
+      item.href === `/c/${slug}/settings`
         ? trialView
           ? item
           : { ...item, badge: outstanding, badgeTone: "stop" }
@@ -127,13 +122,12 @@ export function ClientSidebar({
   const current = currentItem(groups, pathname);
   const navRef = useRef<HTMLElement>(null);
   useCurrentRowInView(navRef, current?.href);
-  const help = `/c/${slug}/help`;
-  const onHelp = pathname === help || pathname.startsWith(`${help}/`);
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const everything = useShowEverything();
 
-  const renderItem = (item: NavItem, to: string = item.href) => {
-    const active = item.href === current?.href;
+  const renderItem = (item: NavItem | NavEntry, to: string = item.href) => {
+    // An entry is open on every one of its screens, and "this page" only on its own.
+    const here = item.href === current?.href;
+    const active = here || ("screens" in item && item.screens.some((screen) => screen.href === current?.href));
     const tourId = accountTourIdOf(item.href.slice(`/c/${slug}`.length));
     return (
       <Link
@@ -142,7 +136,7 @@ export function ClientSidebar({
         href={href(to)}
         onClick={onClose}
         title={isCollapsed ? item.label : undefined}
-        aria-current={active ? "page" : undefined}
+        aria-current={here ? "page" : active ? "true" : undefined}
         data-place={placeOf(item.href)}
         // Geometry (padding, the 44px finger target, the clip that keeps a collapsing row
         // from pushing its icon off centre) is `SIDEBAR_ROW_CLASS`, shared with the admin
@@ -189,65 +183,6 @@ export function ClientSidebar({
     );
   };
 
-  const viewing = Boolean(session.impersonateOrg) || me.data?.impersonating === true;
-  const accountHref = clientAccountPath(slug);
-  const onAccount = pathname === accountHref;
-  const identity = (
-    <>
-      {/* On your account the row is tinted the avatar's own colour, so the avatar turns white. */}
-      {me.data === undefined && me.error == null ? (
-        <span aria-hidden className="h-9 w-9 shrink-0 rounded-full bg-ink/[0.06] motion-safe:animate-pulse" />
-      ) : (
-      <Avatar name={me.data?.organization?.name ?? null} className={onAccount ? "h-9 w-9 bg-surface!" : undefined} />
-      )}
-      {/* `—` is an honest absence marker while the read is in flight and a
-          PERMANENT, unexplained one after it fails: two dashes where the account
-          name should be, on the one place in the shell that says whose account this
-          is, and no way to tell "still loading" from "we lost the API". `TopHeader`
-          and the admin shell's `HeldCount` both solved this by giving the failure a
-          mark of its own, and this is the same answer in the same amber.
-
-          `<span className="block">` rather than `<p>`: `SidebarLabel` is a `<span>`
-          (it has to be — its other call sites are inside `<a>` and `<button>`, where
-          a block-level label is the wrong element), and a `<p>` inside a `<span>` is
-          invalid markup that the parser silently unnests. */}
-      <SidebarLabel isCollapsed={isCollapsed}>
-        {me.error != null && me.data === undefined ? (
-          <>
-            <span className="block truncate text-body font-semibold text-warn">
-              Account not read
-            </span>
-            <span className="block truncate text-meta text-ink-muted">
-              Reload to see whose account this is
-            </span>
-          </>
-        ) : me.data === undefined ? (
-          // Grey shapes rather than the dashes below, which mean "none".
-          <span aria-hidden className="block space-y-2 py-1 motion-safe:animate-pulse">
-            <span className="block h-3 w-28 rounded bg-ink/[0.06]" />
-            <span className="block h-2.5 w-14 rounded bg-ink/[0.06]" />
-          </span>
-        ) : (
-          <>
-            {/* A business name is arbitrary ("Sri Lakshmi Multispeciality Dental Clinic") and
-                the panel is a fixed 255px, so it takes a third line at most, with the whole name as
-                its title; the drawer on a phone has no title to point at and shows all of it. One line
-                on the collapsed rail: wrapped in no width, its height would push the footer up. */}
-            <span
-              title={me.data?.organization?.name ?? undefined}
-              className={`text-body font-semibold text-ink ${isCollapsed ? "block truncate" : "block whitespace-normal [overflow-wrap:anywhere] lg:line-clamp-3"}`}
-            >
-              {me.data?.organization?.name ?? "—"}
-            </span>
-            <span className="block truncate text-meta text-ink-muted">
-              {seatLabel(me.data) ?? "—"}
-            </span>
-          </>
-        )}
-      </SidebarLabel>
-    </>
-  );
-
   return (
     <NavDrawer
       isOpen={isMobileOpen}
@@ -273,157 +208,43 @@ export function ClientSidebar({
               renderItem={renderItem}
             />
           ) : (
-            <GroupedNav
-              groups={groups}
-              current={current}
-              closed={isCollapsed ? NONE_CLOSED : closed}
-              onToggle={(heading) =>
-                setClosed((was) => {
-                  const next = new Set(was);
-                  if (!next.delete(heading)) next.add(heading);
-                  return next;
-                })
-              }
-              isCollapsed={isCollapsed}
-              renderItem={renderItem}
-            />
+            <Entries entries={sidebarEntries(groups)} renderItem={renderItem} />
           )}
         </div>
       </nav>
 
-      <div className={SIDEBAR_FOOTER_CLASS}>
-        {look ? <BalanceRow slug={slug} isCollapsed={isCollapsed} onOpen={onClose} /> : null}
-        {/* Whose account this is, which opens your own login. The same for the owner and for staff.
-            Your account is not in `clientNavigation()`: that list is the business's screens, and
-            this is about the person. A line of its own, so a long business name has the width. */}
-        {viewing ? (
-          // An operator has no login here, so there is no account page of theirs to open.
-          <div className={SIDEBAR_IDENTITY_ROW_CLASS}>{identity}</div>
-        ) : (
-          <Link
-            href={accountHref}
-            onClick={onClose}
-            title={isCollapsed ? ACCOUNT_LABEL : undefined}
-            aria-current={onAccount ? "page" : undefined}
-            className={`${SIDEBAR_IDENTITY_ROW_CLASS} transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${onAccount ? SELECTED_ROW : "hover:bg-ink/[0.04]"}`}
-            data-place={placeOf(accountHref)}
-          >
-            <span className="sr-only">{ACCOUNT_LABEL}:</span>
-            {identity}
-          </Link>
-        )}
-        {/* The last line: Help in the drawer (W12.3), where a phone's header has no room for its
-            menu; the collapse button beside the page, with no version, which Help shows; then
-            another business and the way out. */}
-        <SidebarSignOut
-          authn={clientAuthn}
-          signInPath={CLIENT_SIGN_IN_PATH}
-          isCollapsed={isCollapsed}
-          beside={<BusinessSwitch slug={slug} name={me.data?.organization?.name ?? null} viewing={viewing} />}
-        >
-          <Link
-            href={href(`/c/${slug}/help`)}
-            onClick={onClose}
-            aria-current={onHelp ? "page" : undefined}
-            data-place={placeOf(help)}
-            className={`${SIDEBAR_ROW_CLASS} transition-colors lg:hidden ${onHelp ? SELECTED_ROW : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"}`}
-          >
-            <PlaceIcon icon={CircleHelp} active={onHelp} />
-            <span>Help</span>
-          </Link>
-          {/* Level with the buttons beside it, and on the icons' own centre line. */}
-          <div className="max-lg:hidden [&>div]:mt-0 [&>div]:pl-1.5">
-            <SidebarCollapseRow isCollapsed={isCollapsed} onToggle={toggle}>
-              {null}
-            </SidebarCollapseRow>
-          </div>
-        </SidebarSignOut>
+      {/* Who is signed in, their businesses, Help and the way out are in the bar over every screen
+          (`ClientTopHeader`). What is left to call with has no room there on a phone while something
+          else is news, so the drawer has it. */}
+      <div className={`${SIDEBAR_FOOTER_CLASS} sm:max-lg:hidden max-sm:not-has-[a]:hidden`}>
+        <div className="sm:hidden">
+          <BalanceRow slug={slug} isCollapsed={false} onOpen={onClose} />
+        </div>
+        <div className="max-lg:hidden [&>div]:mt-0">
+          <SidebarCollapseRow isCollapsed={isCollapsed} onToggle={toggle}>
+            {null}
+          </SidebarCollapseRow>
+        </div>
       </div>
     </NavDrawer>
   );
 }
 
-const ACCOUNT_LABEL = "Your account";
+type RenderItem = (item: NavItem | NavEntry, to?: string) => ReactNode;
 
-const NONE_CLOSED: ReadonlySet<string> = new Set();
-
-type RenderItem = (item: NavItem, to?: string) => ReactNode;
-
-/**
- * The full sidebar: the primary entries, then each headed group, then the footer. A headed
- * group opens and closes from its heading; the one holding the current page is always open,
- * so the highlight can never be folded away.
- */
-function GroupedNav({
-  groups,
-  current,
-  closed,
-  onToggle,
-  isCollapsed,
-  renderItem,
-  collapsible = true,
-}: {
-  groups: NavGroup[];
-  current: NavItem | undefined;
-  closed: ReadonlySet<string>;
-  onToggle?: (heading: string) => void;
-  isCollapsed: boolean;
-  renderItem: RenderItem;
-  collapsible?: boolean;
-}) {
-  const baseId = useId();
-  return (
-    <>
-      {groups.map((group, index) => {
-        const { heading } = group;
-        if (group.footer) {
-          return (
-            <div key={`footer-${index}`} className="mt-2 border-t border-line pt-3">
-              {group.items.map((item) => renderItem(item))}
-            </div>
-          );
-        }
-        const holdsCurrent = group.items.some((item) => item.href === current?.href);
-        const open = heading === null || holdsCurrent || !closed.has(heading);
-        const bodyId = `${baseId}-group-${index}`;
-        return (
-          <div
-            key={heading ?? `main-${index}`}
-            className="mb-4"
-            role={heading ? "group" : undefined}
-            aria-label={heading ?? undefined}
-          >
-            {heading && (
-              <SidebarGroupHeading
-                isCollapsed={isCollapsed}
-                toggle={
-                  collapsible && onToggle
-                    ? {
-                        open,
-                        onToggle: () => onToggle(heading),
-                        controls: bodyId,
-                        held: holdsCurrent ? HELD_OPEN : undefined,
-                      }
-                    : undefined
-                }
-              >
-                {heading}
-              </SidebarGroupHeading>
-            )}
-            <SidebarGroupBody id={bodyId} open={open}>
-              {group.items.map((item) => renderItem(item))}
-            </SidebarGroupBody>
-          </div>
-        );
-      })}
-    </>
-  );
+/** The menu: twelve entries in four parts, all in sight (founder, 26 Dec 2026). */
+function Entries({ entries, renderItem }: { entries: NavEntry[]; renderItem: RenderItem }) {
+  return entries.map((entry) => (
+    <div key={entry.href} className={entry.divider ? MENU_PART : undefined}>
+      {renderItem(entry)}
+    </div>
+  ));
 }
 
 /**
  * The trial sidebar: the six entries a new owner needs before their first test call, then
- * "Show everything", which opens every other screen in place, grouped as the full sidebar
- * groups them. Opened with no toggle when the page shown is one of those others.
+ * "Show everything", which opens the full menu's other entries in place. Opened with no toggle when
+ * the page shown is under one of those others.
  */
 function TrialNav({
   slug,
@@ -448,12 +269,16 @@ function TrialNav({
   const shown = new Set(items.map((item) => item.href));
   const billing = `/c/${slug}/billing`;
   const agents = `/c/${slug}/agents`;
-  const rest = groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => !shown.has(item.href)) }))
-    .filter((group) => group.items.length > 0);
-  const forced = current !== undefined && !shown.has(current.href);
+  const entries = sidebarEntries(groups);
+  const rest = entries.filter((entry) => !shown.has(entry.href));
+  // A tab of an entry already in the short list (Call-backs) lights that entry.
+  const lit = entries.find((entry) => entry.screens.some((screen) => screen.href === current?.href));
+  const forced = current !== undefined && !shown.has(current.href) && !(lit && shown.has(lit.href));
   const open = everything.on || forced;
-  const draw = (item: NavItem) => renderItem(item, item.href === agents ? (agentsTo ?? item.href) : item.href);
+  const draw = (item: NavItem) => {
+    const screens = entries.find((entry) => entry.href === item.href)?.screens.filter((screen) => screen.href === item.href || !shown.has(screen.href));
+    return renderItem({ ...item, divider: false, screens: screens ?? [item] }, item.href === agents ? (agentsTo ?? item.href) : item.href);
+  };
   return (
     <>
       <div className="mb-2">{items.filter((item) => item.href !== billing).map(draw)}</div>
@@ -481,14 +306,7 @@ function TrialNav({
       </div>
       <SidebarGroupBody id={restId} open={open}>
         <div className="pt-2">
-          <GroupedNav
-            groups={rest}
-            current={current}
-            closed={NONE_CLOSED}
-            isCollapsed={isCollapsed}
-            renderItem={renderItem}
-            collapsible={false}
-          />
+          <Entries entries={rest} renderItem={renderItem} />
         </div>
       </SidebarGroupBody>
     </>

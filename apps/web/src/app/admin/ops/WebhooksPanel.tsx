@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Webhook as WebhookIcon } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION } from "@/components/console/section";
@@ -34,7 +35,7 @@ import { Answer } from "./Answer";
 import { configFindHref } from "./config/configSections";
 import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
-import { ToolFold } from "./ToolFold";
+import { ToolFold, Wrong } from "./ToolFold";
 
 const STATES: Record<VendorWebhook["state"], { text: string; tone: NoticeTone }> = {
   not_set_up: { text: "Not set up", tone: "neutral" },
@@ -60,22 +61,27 @@ export function WebhooksPanel({ access }: { access: OpsAccess }) {
   if (!access.allowed) return null;
   const rows = list.data?.webhooks ?? [];
   const broken = rows.filter((row) => row.state === "refusing" || row.state === "silent").length;
+  const reporting = rows.filter((row) => row.state === "receiving").length;
   return (
     <ToolFold
       id="webhooks"
       title="Webhooks"
       description="Where vendors report to us, and when each last did."
       read={list.error ? "failed" : list.data ? "read" : "reading"}
-      owed={broken > 0}
-      state={
-        !list.data ? null : broken > 0 ? (
-          <StatusPill tone="stop">{broken} to fix</StatusPill>
+      tone="agent"
+      icon={WebhookIcon}
+      value={
+        broken > 0 ? (
+          <Wrong>{broken} to fix</Wrong>
+        ) : reporting === rows.length ? (
+          "All reporting"
         ) : (
-          <StatusPill tone="ok">
-            {rows.filter((row) => row.state !== "not_set_up").length} of {rows.length} set up
-          </StatusPill>
+          `${rows.filter((row) => row.state !== "not_set_up").length} of ${rows.length} set up`
         )
       }
+      chip={broken > 0 ? "Look" : null}
+      owed={broken > 0}
+      done={rows.length > 0 && reporting === rows.length}
     >
       {/* A later read that fails leaves the rows: one may be open with a vendor's key typed into it. */}
       {list.data && <ReadAgainFailed className="mb-4" what="The webhooks did not refresh." read={list} />}

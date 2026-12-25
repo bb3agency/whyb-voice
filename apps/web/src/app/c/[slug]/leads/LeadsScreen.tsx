@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState, useRef } from "react";
+import { useCallback, useEffect, useId, useState, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { useIsMutating } from "@tanstack/react-query";
+import { Columns3, Download, ListChecks, SquareKanban, TableProperties } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { FilterToolbar, type ActiveFilter } from "@/components/arc/filter-toolbar";
+import { formatDateRange } from "@/components/arc/ist-dates";
+import type { MenuItem } from "@/components/arc/menu";
 import { useFollowUpActions } from "@/components/calls/followUpActions";
 import {
-  FIELD_INLINE,
-  FilterChip,
+  FIELD,
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
@@ -19,11 +23,14 @@ import {
 } from "@/components/ui";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
+import { FiltersButton, ListCard, PageMenu, QuickFilters, SearchButton } from "@/components/console/listTools";
+import { PageStack } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
-import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { PlanCard } from "@/components/copilot/PlanCard";
+import { PipMark } from "@/components/illustration/pip";
 import { SegmentedControl } from "@/components/interior/segmented-control";
+import { DIRECTIONS, FOLLOW_UP, OUTCOMES } from "@/lib/callFilters";
+import { openAssistant } from "@/lib/copilot/launcher";
 import { canDialOut } from "@/lib/agentState";
 import { useAgents } from "@/lib/api/agents";
 import { useFollowUps } from "@/lib/api/followUps";
@@ -46,11 +53,9 @@ import {
 } from "@/lib/api/leads";
 import { useLeadFields } from "@/lib/api/leadFields";
 import { lookup } from "@/lib/lookup";
-import { stageDot } from "@/lib/resultTone";
 import { useReadAhead } from "@/lib/readAhead";
-import { unanswered, useHold } from "@/lib/useHold";
 import { useMediaQuery } from "@/lib/useMediaQuery";
-import { useLeadStages, useStageLabel } from "@/lib/api/leadStages";
+import { useStageLabel } from "@/lib/api/leadStages";
 
 import { AddToCampaign, AddedNotice, type AddedToCampaign } from "./AddToCampaign";
 import {
@@ -60,24 +65,29 @@ import {
   startableByHand,
   type StartedFollowUp,
 } from "./StartFollowUp";
+import { choiceWords } from "./FacetPanel";
 import { BulkActionBar, EMPTY_SELECTION, type BulkSelection } from "./BulkActionBar";
-import { DialerPicker } from "./DialerPicker";
+import { ColumnChooser } from "./ColumnChooser";
+import { CampaignTop } from "../campaigns/CampaignTop";
+import { CheckedFirst, DialerPicker } from "./DialerPicker";
 import { LeadDesk } from "./LeadDesk";
-import { LeadTable } from "./LeadTable";
+import { LINE_ORDERS, LeadTable } from "./LeadTable";
 import { LeadsFooter } from "./LeadsFooter";
-import { ExportLeads, LeadsToolbar } from "./LeadsToolbar";
+import { LeadsSearch } from "./LeadsSearch";
 import { MoreFilters, capturedFieldsOf } from "./MoreFilters";
 import { STATUSES } from "./StatusSelect";
 import { anyFilterInForce, narrowedBeyondStatus } from "./leadFilters";
-import { LEADS_AS_LIST, PAGE_SIZE, exportRefusal, scopeLabel } from "./leadsTable";
+import { LEADS_AS_LIST, PAGE_SIZE, exportRefusal } from "./leadsTable";
 import { useLeadRowKit } from "./useLeadRowKit";
 import { useLeadsCopilotSurface } from "./leadsCopilotSurface";
 import { useLeadsLens } from "./useLeadsLens";
 
 type LeadsView = "table" | "desk";
 
-/** Below `sm` the filters start folded. */
+/** Below `sm` two stages stand in sight and the rest wait under More. */
 const PHONE = "(max-width: 639px)";
+const EVERY_STAGE: ReadonlySet<string> = new Set(["", ...STATUSES]);
+const STAGES_ON_A_PHONE: ReadonlySet<string> = new Set(["", "new"]);
 
 /** Which view this browser last chose, per account. Storage can be absent or refuse. */
 function viewKey(org: string): string {
@@ -105,13 +115,11 @@ function keepView(org: string, view: LeadsView): void {
  *
  * PRIMARY JOB (UX-DOCTRINE §10): *work the queue* — find a lead, move its stage, ring it.
  *
- * Above the rows there is ONE toolbar (search, the question box, columns, Filters) and the
- * stage chips with their counts. "Filters" opens what is used now and then (owner, call and
- * captured-answer filters, saved views; `MoreFilters`), and on a phone the question box and
- * columns with it, so the rows start near the top of the screen. The table starts on five columns —
- * who, what they want, what is next, the last call and the stage — and the business's own
- * fields wait in the column chooser. On a phone the table scrolls sideways inside its own
- * region with the Name column pinned, and the page itself never does (founder, 10 Oct 2026).
+ * ONE LINE PER PERSON (founder, 26 Dec 2026), under the stages with their counts. Search opens the two
+ * ways to find somebody, and Filters what is used now and then (owner, call and captured-answer filters,
+ * the order, saved views; `MoreFilters`). Whatever narrows the list is a chip under the stages that takes
+ * it off, so a closed panel never hides that people are left out. The page's ⋯ holds the CSV, the columns
+ * (choosing any turns the lines into a table with them, the business's own fields included), and the desk.
  *
  * Two properties belong to the SCREEN rather than to the components below:
  *
@@ -129,9 +137,6 @@ export function LeadsScreen() {
   const stageLabel = useStageLabel();
   // `href` carries the D-22 operator marker forward on the links to each lead.
   const { session, href } = useClientRealm();
-  // The business's own stage names: the sentence above the table waits for them, or it says one
-  // name, then another, and the longer one takes a second line.
-  const unnamed = useHold(unanswered(useLeadStages(session)));
   /** Which captured field is "what they want". A failed read falls back to the core key. */
   const leadFields = useLeadFields(session);
   const needKey = leadFields.data?.need_key ?? "need";
@@ -169,8 +174,11 @@ export function LeadsScreen() {
   const savedViews = useSavedViews(session);
   const exportLeads = useExportLeads(session);
   const nouns = useLeadNouns();
-  // The file arriving is the success; the button's tick says the export ran.
-  const exporting = useActionFeedback(exportLeads, { errorTitle: `Could not export these ${nouns.leads}` });
+  // Pressed in a menu, which has closed by the time the file is ready: a toast says it arrived.
+  const exporting = useActionFeedback(exportLeads, {
+    errorTitle: `Could not export these ${nouns.leads}`,
+    successToast: `Your ${nouns.leads} are downloaded`,
+  });
   const members = useMembers(session);
   /** One mutation for every inline edit, with each failure kept against its lead. */
   const rows = useLeadRowEdit(session);
@@ -323,6 +331,8 @@ export function LeadsScreen() {
     activeViewId: f.activeViewId,
   });
 
+  /** No columns chosen: a line each. */
+  const oneLine = f.chosenColumns === undefined;
   const readAhead = useReadAhead(usePrefetchLead(session));
   const kit = useLeadRowKit({
     session,
@@ -345,6 +355,7 @@ export function LeadsScreen() {
     onClearFilters: f.clearFilters,
     stageCount,
     readAhead,
+    oneLine,
   });
 
   const plan = (planId: string, onDismiss: () => void) => (
@@ -369,15 +380,21 @@ export function LeadsScreen() {
       ? "These people: name, full phone, then these columns."
       : `${exportTotal === 1 ? "1 person" : `${formatCount(exportTotal)} people`}: name, full phone, then these columns.`;
 
-  const { moreInUse } = f;
   const phone = useMediaQuery(PHONE);
   const asList = useMediaQuery(LEADS_AS_LIST);
   // Somebody sent here to start a Follow-up came to choose people.
   const [choosing, setChoosing] = useState(followUpId !== null);
-  const [filtersChosen, setFiltersChosen] = useState<boolean | null>(null);
-  // Open by itself while a filter is in force, until someone closes it. A phone has no room for
-  // that: its button carries the count.
-  const filtersOpen = filtersChosen ?? (!phone && moreInUse > 0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [order, setOrder] = useState("");
+  // Open while it holds words: rows narrowed by a hidden word would have no reason on screen.
+  const [searching, setSearching] = useState(false);
+  const searchOpen = searching || f.search !== "" || f.ask !== "";
+  const searchBox = useRef<HTMLInputElement>(null);
+  const openSearch = useCallback(() => {
+    flushSync(() => setSearching(true));
+    searchBox.current?.focus();
+  }, []);
   const panelId = useId();
 
   /** The server said this account has nobody yet, filters or not: there is nothing to narrow. */
@@ -385,12 +402,43 @@ export function LeadsScreen() {
   const desk = view === "desk" && !nobodyYet;
   const needLabel = leads.data?.available_columns.find((column) => column.key === needKey)?.label ?? null;
 
-  const interested = stageCount("interested") ?? 0;
-  const reached = stageCount("hot") ?? 0;
+  /** Everything narrowing the list but the stage and the words searched for, which their own controls show. */
+  const calls = f.callFilters(capturedFieldsOf(leads.data));
+  const labelOf = (options: readonly { value: string; label: string }[], value: string) =>
+    options.find((each) => each.value === value)?.label ?? value;
+  const active: ActiveFilter[] = [
+    ...(f.campaignId ? [{ id: "campaign", label: `One campaign's ${nouns.leads}`, onRemove: () => f.setCampaignId(undefined) }] : []),
+    ...(f.assignedTo ? [{ id: "mine", label: "Assigned to me", onRemove: () => f.setAssignedTo(undefined) }] : []),
+    ...(f.created ? [{ id: "created", label: `Came in ${formatDateRange(f.created.start, f.created.end)}`, onRemove: () => f.setCreated(null) }] : []),
+    ...(f.lastCall ? [{ id: "last-call", label: `Last called ${formatDateRange(f.lastCall.start, f.lastCall.end)}`, onRemove: () => f.setLastCall(null) }] : []),
+    ...(f.lastOutcome ? [{ id: "ended", label: `Last call: ${labelOf(OUTCOMES, f.lastOutcome)}`, onRemove: () => f.setLastOutcome(undefined) }] : []),
+    ...(f.direction ? [{ id: "way", label: labelOf(DIRECTIONS, f.direction), onRemove: () => f.setDirection(undefined) }] : []),
+    ...(f.followUp ? [{ id: "done", label: labelOf(FOLLOW_UP, f.followUp), onRemove: () => f.setFollowUp(undefined) }] : []),
+    ...(f.callbackOpen !== undefined
+      ? [{ id: "callback", label: f.callbackOpen ? "Call-back waiting" : "No call-back waiting", onRemove: () => f.setCallbackOpen(undefined) }]
+      : []),
+    ...(f.testCalls ? [] : [{ id: "tests", label: "Test calls left out", onRemove: () => f.setTestCalls(true) }]),
+    ...Object.entries(f.facetValues)
+      .filter(([, values]) => values.length > 0)
+      .map(([key, values]) => ({
+        id: `field-${key}`,
+        label: `${facets.data?.facets.find((facet) => facet.key === key)?.label ?? choiceWords(key)}: ${values.map(choiceWords).join(", ")}`,
+        onRemove: () => f.setFacetValues(Object.fromEntries(Object.entries(f.facetValues).filter(([other]) => other !== key))),
+      })),
+    ...f.captured.map((one, index) => ({
+      id: `captured-${index}`,
+      label: `${calls.capturedFields.find((field) => field.key === one.key)?.label ?? choiceWords(one.key)} ${one.op === "equals" ? "is" : "contains"} “${one.value}”`,
+      onRemove: () => f.setCaptured(f.captured.filter((_, at) => at !== index)),
+    })),
+  ];
+  const ordered = oneLine || asList ? LINE_ORDERS.find((each) => each.value === order) : undefined;
+  const chips: ActiveFilter[] = ordered ? [...active, { id: "order", label: ordered.label, onRemove: () => setOrder("") }] : active;
+  /** A read behind the closed panel failed, so its button alone would not say so. */
+  const filtersUnread = facets.error != null || (savedViews.error != null && !savedViews.data);
 
-  /** The list's tick boxes are asked for; the table's always stand. */
+  /** The lines' tick boxes are asked for; the table's always stand. */
   const chooser =
-    asList && !desk && kit.maySelect && items.length > 0 ? (
+    (asList || oneLine) && !desk && kit.maySelect && items.length > 0 ? (
       <>
         {choosing ? (
           <button type="button" className={TEXT_ACTION} onClick={() => kit.setTicked(new Set(items.map((lead) => lead.id)))}>
@@ -424,70 +472,98 @@ export function LeadsScreen() {
       choosing={chooser !== null && choosing}
     />
   );
-  /** The desk has no stage chips, so from `sm` up this stands where they were, not under a gap. */
-  const dialerBeside = desk && !phone;
+  /** The desk is not a list, so from `sm` up it says here what the list's foot would. */
+  const whoRings = nobodyYet ? null : (
+    <>
+      {dialerPicker}
+      {desk && canCall && unavailable === null ? <CheckedFirst /> : null}
+    </>
+  );
+  /** Nothing stands between the tabs and the list, so from `xl` this shares the tabs' line. */
+  const besideTabs = !exportAccess.reason && !mayEditLead.reason && unavailable === null;
+
+  const more: MenuItem[] = [
+    {
+      id: "export",
+      label: "Export CSV",
+      icon: <Download className="h-4 w-4" />,
+      disabled: !mayExport || Boolean(f.askTerm) || exporting.status === "pending",
+      // The whole refusal is printed on the page; here it is what to do, or how much the file holds.
+      hint: f.askTerm
+        ? "Clear the question first"
+        : !mayExport
+          ? exportAccess.reason
+            ? "Not allowed"
+            : "Checking…"
+          : exportTotal === null
+            ? undefined
+            : `${formatCount(exportTotal)} ${exportTotal === 1 ? "person" : "people"}`,
+      // WITHOUT `ask`. The API refuses a lens carrying a question on the export
+      // (`_ASK_CANNOT_BE_EXPORTED`): a ranking is not "the whole filtered set" the file
+      // promises. The item is disabled then, so this is the belt.
+      // With the search as typed: the list follows it a moment later, and a press in that
+      // moment took everybody.
+      onSelect: () => exporting.run({ ...lens, search: f.search.trim() || undefined, ask: undefined }),
+    },
+    ...(desk
+      ? []
+      : [
+          {
+            id: "columns",
+            label: "Choose columns",
+            icon: <Columns3 className="h-4 w-4" />,
+            disabled: !leads.data?.available_columns.length,
+            onSelect: () => setColumnsOpen(true),
+          },
+          ...(chooser && !choosing
+            ? [{ id: "choose", label: "Choose people", icon: <ListChecks className="h-4 w-4" />, onSelect: () => setChoosing(true) }]
+            : []),
+        ]),
+    {
+      id: "view",
+      label: desk ? (oneLine || asList ? "Show as a list" : "Show as a table") : "Show as a desk",
+      icon: desk ? <TableProperties className="h-4 w-4" /> : <SquareKanban className="h-4 w-4" />,
+      separated: true,
+      onSelect: () => chooseView(desk ? "table" : "desk"),
+    },
+  ];
+
+  /** Everybody the other filters leave: each person is at one stage. Unknown if the server left a stage out. */
+  const everyone = STATUSES.reduce<number | undefined>((sum, stage) => {
+    const count = leads.data ? stageCount(stage) : undefined;
+    return sum === undefined || count === undefined ? undefined : sum + count;
+  }, 0);
+  /** On a phone the desk shows one stage at a time, so there it has no "All". */
+  const stages = [
+    ...(desk ? [] : [{ value: "", label: "All", count: everyone === undefined ? undefined : formatCount(everyone) }]),
+    ...STATUSES.map((s) => ({
+      value: s,
+      label: stageLabel(s),
+      count: leads.data ? formatCount(stageCount(s)) : undefined,
+    })),
+  ];
 
   return (
     <PageStack>
+      <CampaignTop list />
       <PageTop
-        summaryPending={(leads.isLoading || unnamed) && "120 people. 12 at Interested, 8 at Ready to book."}
-        // No count until there IS one: "0 leads" while loading is a statement about the
-        // business, and the wrong one.
-        summary={
-          leads.data && !unnamed ? (
-            <>
-              <b className="tabular-nums">{formatCount(leads.data.total)}</b>{" "}
-              {scopeLabel(shown.lens, leads.data.total, stageLabel)}.
-              {/* What each stage holds, said only over a list no stage narrows. */}
-              {!shown.lens.status && interested + reached > 0 ? (
-                <>
-                  {" "}
-                  {[
-                    interested > 0 ? `${formatCount(interested)} at ${stageLabel("interested")}` : null,
-                    reached > 0 ? `${formatCount(reached)} at ${stageLabel("hot")}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(", ")}
-                  .
-                </>
-              ) : null}{" "}
-              <span className="inline-flex align-middle">
-                <InfoTip label="these counts" align="end">
-                  <p>
-                    {narrowedBeyondStatus(shown.lens)
-                      ? "Stage counts follow your other filters."
-                      : `Stage counts cover every ${nouns.lead}.`}
-                  </p>
-                  <p>Columns follow what your agent captures.</p>
-                </InfoTip>
-              </span>
-            </>
-          ) : undefined
-        }
         actions={nobodyYet || (leads.error && !leads.data) ? undefined : (
           <>
-            <AskAssistant
-              size="md"
-              label="Who to call first"
-              prompt={
-                selection.wholeQuery || selection.ids.length > 0
-                  ? `Summarise the ${nouns.leads} I've ticked and tell me who to call first.`
-                  : `Summarise the ${nouns.leads} on this screen and tell me who to call first.`
+            <button
+              type="button"
+              className={`${SECONDARY_BUTTON} min-h-9 max-sm:w-11 max-sm:px-0!`}
+              onClick={() =>
+                openAssistant({
+                  prompt: picking
+                    ? `Summarise the ${nouns.leads} I've ticked and tell me who to call first.`
+                    : `Summarise the ${nouns.leads} on this screen and tell me who to call first.`,
+                })
               }
-            />
-            <ExportLeads
-              status={exporting.status}
-              // WITHOUT `ask`. The API refuses a lens carrying a question on the export
-              // (`_ASK_CANNOT_BE_EXPORTED`): a ranking is not "the whole filtered set" the file
-              // promises. The button is disabled with that sentence, so this is the belt.
-              // With the search as typed: the table follows it a moment later, and a press in that
-              // moment took everybody.
-              onExport={() => exporting.run({ ...lens, search: f.search.trim() || undefined, ask: undefined })}
-              mayExport={mayExport}
-              ranked={Boolean(f.askTerm)}
-              refusal={exportRefused}
-              note={exportNote}
-            />
+            >
+              <PipMark size={16} className="shrink-0" />
+              <span className="max-sm:sr-only">Who to call first</span>
+            </button>
+            <PageMenu label={`More for your ${nouns.leads}`} busy={exporting.status === "pending"} items={more} />
           </>
         )}
       />
@@ -496,314 +572,354 @@ export function LeadsScreen() {
         <RestrictionNote reason={mayEditLead.reason} />
       </div>
 
-      <Panel className="flex flex-col gap-3">
-        {nobodyYet ? null : (
-          <>
-            <LeadsToolbar
-              search={f.search}
-              onSearch={f.setSearch}
-              ask={f.ask}
-              onAsk={(value) => {
-                f.setAsk(value);
-                if (value === "") f.setAskTerm("");
-              }}
-              onAskSubmit={() => {
-                f.setAskTerm(f.ask.trim());
-                f.setOffset(0);
-              }}
-              leads={leads}
-              // What the table is SHOWING: the server's resolved list once it has answered, so a
-              // column the server dropped is not shown ticked.
-              chosenColumns={leads.data?.columns.map((c) => c.key) ?? lens.columns}
-              onColumns={f.setChosenColumns}
-              columnsShown={!desk}
-              filtersOpen={filtersOpen}
-              onFiltersOpen={setFiltersChosen}
-              filtersInUse={(f.askTerm ? 1 : 0) + moreInUse}
-              filtersPanelIds={`${panelId}-find ${panelId}-more`}
-            />
-
-            {/* STAGE, with the server's count for each beside it — the one filter a client
-              uses most, and the stage tally in the same place. */}
-            <div className="flex items-start gap-3 max-[18rem]:flex-wrap">
-              <SegmentedControl
-                label="Filter by stage"
-                value={f.status ?? ""}
-                onValueChange={(next) => f.setStatus(next === "" ? undefined : next)}
-                options={[
-                  { value: "", label: "All" },
-                  ...STATUSES.map((s) => ({
-                    value: s,
-                    label: stageLabel(s),
-                    dot: stageDot(s),
-                    count: leads.data ? formatCount(stageCount(s)) : undefined,
-                  })),
-                ]}
-                className={desk ? "hidden!" : "min-w-0 flex-1 max-sm:hidden!"}
-              />
-              {/* L3-12: seven stages do not fit 375px, and a strip scrolled sideways hides the
-                stages a client looks for most. A phone gets the native picker instead, with
-                the same counts; `display: none` keeps only one of the two in the page. */}
-              <label className="flex min-w-0 flex-1 items-center gap-2 text-meta text-ink-muted max-[18rem]:basis-full sm:hidden">
-                Stage
-                <select
-                  value={desk ? deskStage : (f.status ?? "")}
-                  onChange={(e) => {
-                    if (desk) setDeskStage(e.target.value as LeadStatus);
-                    else f.setStatus(e.target.value === "" ? undefined : e.target.value);
-                  }}
-                  className={`${FIELD_INLINE} w-full min-w-0`}
-                >
-                  {/* The desk shows one stage at a time on a phone, so there is no "All" there. */}
-                  {desk ? null : <option value="">All</option>}
-                  {STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {stageLabel(s)}
-                      {leads.data ? ` (${formatCount(stageCount(s))})` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {dialerBeside ? <div className="min-w-0 flex-1">{dialerPicker}</div> : null}
-              <SegmentedControl
-                className="ml-auto shrink-0"
-                label="Show as"
-                value={view}
-                onValueChange={(next) => chooseView(next === "desk" ? "desk" : "table")}
-                options={[
-                  { value: "table", label: asList ? "List" : "Table" },
-                  { value: "desk", label: "Desk" },
-                ]}
-              />
-            </div>
-
-            {f.campaignId && (
-              <div role="group" aria-label="Campaign filter" className="flex flex-wrap items-center gap-2">
-                <FilterChip label={`One campaign's ${nouns.leads}`} active onClick={() => f.setCampaignId(undefined)} />
-                <button type="button" className={TEXT_ACTION} onClick={() => f.setCampaignId(undefined)}>
-                  Show all {nouns.leads}
-                </button>
-              </div>
-            )}
-
-            <div id={`${panelId}-more`} className={filtersOpen ? undefined : "hidden"}>
-              <MoreFilters
-                myUserId={myUserId}
-                assignedToMe={f.assignedTo !== undefined}
-                onAssignedToMe={(on) => f.setAssignedTo(on ? myUserId : undefined)}
-                impersonating={me.data?.impersonating}
-                facets={facets}
-                facetValues={f.facetValues}
-                onFacetValues={f.setFacetValues}
-                calls={f.callFilters(capturedFieldsOf(leads.data))}
-                views={savedViews}
-                activeViewId={f.activeViewId}
-                canSaveView={mayApplyView.allowed}
-                saveViewReason={mayApplyView.reason}
-                onApplyView={(view) => f.applyView(view, myUserId)}
-                viewFilters={f.viewFilters}
-                columns={f.chosenColumns ?? null}
-              />
-            </div>
-
-            {/* WHAT THE ROWS ARE when a question is in force: a ranked table looks exactly like
-              a filtered one. `semantic_truncated` is the server's own "is this all of them". */}
-            {f.askTerm && leads.data && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
-                <p className="min-w-0 [overflow-wrap:anywhere]">
-                  Best matches for <span className="font-emphasis text-ink">&ldquo;{f.askTerm}&rdquo;</span>
-                  {leads.data.semantic_truncated ? ". There may be more." : ""}
-                  {/* Here rather than at the top of the page, which pushed the box being typed in down. */}
-                  {mayExport && exportRefused ? ` ${exportRefused}` : ""}
-                </p>
-                <InfoTip label="this ranking" align="start">
-                  <p>Ranked by how closely each lead&rsquo;s answers match.</p>
-                  <p>Names, numbers and dates aren&rsquo;t searched here.</p>
-                  <p>Use the search box and filters for those.</p>
-                </InfoTip>
-                <button
-                  type="button"
-                  className={TEXT_ACTION}
-                  onClick={() => {
+      <div className="relative min-w-0">
+        <div
+          className={`mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 empty:hidden sm:justify-end ${
+            besideTabs ? "xl:absolute xl:-top-13 xl:right-0 xl:mb-0 xl:h-9" : ""
+          }`}
+        >
+          {whoRings}
+        </div>
+        <ListCard>
+          {nobodyYet ? null : (
+            <div className="flex flex-col gap-3 px-(--panel-x) py-3.5">
+              <div className="flex items-start justify-between gap-2">
+                {desk && !phone ? (
+                  <SegmentedControl
+                    className="mr-auto shrink-0"
+                    label="Show as"
+                    value={view}
+                    onValueChange={(next) => chooseView(next === "desk" ? "desk" : "table")}
+                    options={[
+                      { value: "table", label: oneLine || asList ? "List" : "Table" },
+                      { value: "desk", label: "Desk" },
+                    ]}
+                  />
+                ) : (
+                  <QuickFilters
+                    label={desk ? "Stage to show" : "Filter by stage"}
+                    moreLabel="More stages"
+                    options={stages}
+                    inSight={phone ? STAGES_ON_A_PHONE : EVERY_STAGE}
+                    value={desk ? deskStage : (f.status ?? "")}
+                    onValueChange={(next) => {
+                      const stage = STATUSES.find((each) => each === next);
+                      if (!desk) f.setStatus(stage);
+                      else if (stage) setDeskStage(stage);
+                    }}
+                  />
+                )}
+                <SearchButton
+                  label="Find a person"
+                  open={searchOpen}
+                  panelId={`${panelId}-find`}
+                  onOpen={openSearch}
+                  onToggle={() => {
+                    if (!searchOpen) return openSearch();
+                    // Closing it lets go of its words, or the list would stay narrowed by them unseen.
+                    setSearching(false);
+                    f.setSearch("");
                     f.setAsk("");
                     f.setAskTerm("");
                   }}
-                >
-                  Clear question
-                </button>
+                />
+                <FiltersButton
+                  open={filtersOpen}
+                  panelId={`${panelId}-more`}
+                  count={active.length}
+                  onToggle={() => setFiltersOpen(!filtersOpen)}
+                />
               </div>
-            )}
 
-            {dialerBeside ? null : dialerPicker}
-          </>
-        )}
+              <div id={`${panelId}-find`} hidden={!searchOpen}>
+                <LeadsSearch
+                  box={searchBox}
+                  search={f.search}
+                  onSearch={f.setSearch}
+                  ask={f.ask}
+                  onAsk={(value) => {
+                    f.setAsk(value);
+                    if (value === "") f.setAskTerm("");
+                  }}
+                  onAskSubmit={() => {
+                    f.setAskTerm(f.ask.trim());
+                    f.setOffset(0);
+                  }}
+                />
+              </div>
 
-        {!picking && followUpId && !started && !desk ? (
-          <NoticeBox tone="neutral" role="status">
-            {startingName ? `Tick the people for “${startingName}”.` : "Tick the people to start the Follow-up for."}
-          </NoticeBox>
-        ) : null}
+              <div id={`${panelId}-more`} hidden={!filtersOpen}>
+                <MoreFilters
+                  myUserId={myUserId}
+                  assignedToMe={f.assignedTo !== undefined}
+                  onAssignedToMe={(on) => f.setAssignedTo(on ? myUserId : undefined)}
+                  impersonating={me.data?.impersonating}
+                  facets={facets}
+                  facetValues={f.facetValues}
+                  onFacetValues={f.setFacetValues}
+                  calls={calls}
+                  views={savedViews}
+                  activeViewId={f.activeViewId}
+                  canSaveView={mayApplyView.allowed}
+                  saveViewReason={mayApplyView.reason}
+                  onApplyView={(view) => f.applyView(view, myUserId)}
+                  viewFilters={f.viewFilters}
+                  columns={f.chosenColumns ?? null}
+                  // The table's own column names order it.
+                  order={
+                    desk || (!oneLine && !asList) ? null : (
+                      <select value={order} onChange={(e) => setOrder(e.target.value)} aria-label="Order" className={`${FIELD} mt-0 w-full sm:w-auto`}>
+                        <option value="">As listed</option>
+                        {LINE_ORDERS.map((each) => (
+                          <option key={each.value} value={each.value}>
+                            {each.label}
+                          </option>
+                        ))}
+                      </select>
+                    )
+                  }
+                />
+              </div>
 
-        {leads.error && <ProblemNotice what={leads.data ? undefined : `Your ${nouns.leads} did not load.`} error={leads.error} onRetry={() => leads.refetch()} />}
-        {/* The team list failing leaves the rows fine and only the owner picker dead. */}
-        {members.error != null && <ProblemNotice error={members.error} onRetry={() => void members.refetch()} />}
+              {filtersUnread && !filtersOpen ? (
+                <p role="status" className="flex flex-wrap items-center gap-x-3 text-meta text-ink-muted">
+                  Some filters did not load.
+                  <button type="button" className={TEXT_ACTION} onClick={() => setFiltersOpen(true)}>
+                    Open filters
+                  </button>
+                </p>
+              ) : null}
+              {chips.length > 0 ? (
+                <FilterToolbar
+                  className="space-y-0!"
+                  active={chips}
+                  onClearAll={() => {
+                    f.clearFilters();
+                    setOrder("");
+                  }}
+                  removeLabel={(filter) => (filter.id === "order" ? `Back to the usual order, not ${filter.label}` : `Remove the filter: ${filter.label}`)}
+                />
+              ) : null}
+              {ordered && leads.data && leads.data.total > items.length ? (
+                <p className="text-meta text-ink-muted">{`Sorted within this page's ${formatCount(items.length)} ${nouns.leads}.`}</p>
+              ) : null}
 
-        {/* Loading and failure are one answer for both views. `leads.data` can survive a
-          failed REFETCH and those rows are real, so the guard is on data, not on error. */}
-        {desk ? null : leads.isLoading || (leads.isPlaceholderData && items.length === 0) ? (
-          <Skeleton rows={6} label={`Loading your ${nouns.leads}`} />
-        ) : !leads.data ? null : (
-          // The page before stands in while the next one is read; it is dimmed, never passed off as it.
-          <div
-            ref={rowsTop}
-            tabIndex={-1}
-            aria-busy={leads.isPlaceholderData || undefined}
-            className={`scroll-mt-4 outline-none transition-opacity ${leads.isPlaceholderData ? "opacity-50" : ""}`}
-          >
-          <LeadTable
-            kit={kit}
-            choosing={choosing}
-            addSource={
-              <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={SECONDARY_BUTTON}>
-                Set up Lead sources &amp; hours
-              </Link>
-            }
-            partialNote={
-              leads.data.total > items.length
-                ? `Sorted within this page's ${formatCount(items.length)} leads.`
-                : undefined
-            }
-          />
+              {/* WHAT THE ROWS ARE when a question is in force: a ranked table looks exactly like
+                a filtered one. `semantic_truncated` is the server's own "is this all of them". */}
+              {f.askTerm && leads.data && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
+                  <p className="min-w-0 [overflow-wrap:anywhere]">
+                    Best matches for <span className="font-emphasis text-ink">&ldquo;{f.askTerm}&rdquo;</span>
+                    {leads.data.semantic_truncated ? ". There may be more." : ""}
+                    {/* Here rather than at the top of the page, which pushed the box being typed in down. */}
+                    {mayExport && exportRefused ? ` ${exportRefused}` : ""}
+                  </p>
+                  <InfoTip label="this ranking" align="start">
+                    <p>Ranked by how closely each lead&rsquo;s answers match.</p>
+                    <p>Names, numbers and dates aren&rsquo;t searched here.</p>
+                    <p>Use the search box and filters for those.</p>
+                  </InfoTip>
+                  <button
+                    type="button"
+                    className={TEXT_ACTION}
+                    onClick={() => {
+                      f.setAsk("");
+                      f.setAskTerm("");
+                    }}
+                  >
+                    Clear question
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-3 px-(--panel-x) pb-3.5 empty:hidden first:pt-3.5">
+            {!picking && followUpId && !started && !desk ? (
+              <NoticeBox tone="neutral" role="status">
+                {startingName ? `Tick the people for “${startingName}”.` : "Tick the people to start the Follow-up for."}
+              </NoticeBox>
+            ) : null}
+
+            {leads.error && <ProblemNotice what={leads.data ? undefined : `Your ${nouns.leads} did not load.`} error={leads.error} onRetry={() => leads.refetch()} />}
+            {/* The team list failing leaves the rows fine and only the owner picker dead. */}
+            {members.error != null && <ProblemNotice error={members.error} onRetry={() => void members.refetch()} />}
           </div>
-        )}
-        {/* Under the rows and held at the foot of the screen, so ticking somebody moves no row. */}
-        <div className="sticky bottom-0 z-sticky space-y-2 rounded-card bg-surface empty:hidden">
-          {added ? (
-            <AddedNotice
-              {...added}
-              slug={session.orgSlug}
-              href={href}
-              onDismiss={() => backToList(() => setAdded(null))}
-              renderPlan={plan}
-            />
-          ) : null}
-          {started ? (
-            <StartedNotice
-              {...started}
-              slug={session.orgSlug}
-              href={href}
-              onDismiss={() => backToList(() => setStarted(null))}
-              renderPlan={plan}
-            />
-          ) : null}
-          {followUps.error != null && picking ? (
-            <ProblemNotice what="Your Follow-ups did not load." error={followUps.error} onRetry={() => followUps.refetch()} />
-          ) : null}
-          {unticked > 0 ? (
-            <NoticeBox
-              tone="neutral"
-              role="status"
-              action={
-                <button type="button" className={TEXT_ACTION} onClick={() => backToList(() => setUnticked(0))}>
-                  Dismiss
-                </button>
-              }
+
+          {/* Loading and failure are one answer for both views. `leads.data` can survive a
+            failed REFETCH and those rows are real, so the guard is on data, not on error. */}
+          {desk ? null : leads.isLoading || (leads.isPlaceholderData && items.length === 0) ? (
+            <div className="border-t border-line px-(--panel-x) py-(--panel-y) first:border-0">
+              <Skeleton rows={6} label={`Loading your ${nouns.leads}`} />
+            </div>
+          ) : !leads.data ? null : (
+            // The page before stands in while the next one is read; it is dimmed, never passed off as it.
+            <div
+              ref={rowsTop}
+              tabIndex={-1}
+              aria-busy={leads.isPlaceholderData || undefined}
+              className={`scroll-mt-4 border-t border-line outline-none transition-opacity ${leads.isPlaceholderData ? "opacity-50" : ""}`}
             >
-              {unticked === 1
-                ? "Someone you ticked is no longer on this page, so they are not chosen any more."
-                : `${formatCount(unticked)} people you ticked are no longer on this page, so they are not chosen any more.`}
-            </NoticeBox>
-          ) : null}
-          <BulkActionBar
-            onAsking={setAsking}
-            selection={selection}
-            // `undefined` while unknown: the confirmation states how many rows it changes,
-            // and a manufactured 0 there is the one number nobody would question (§52).
-            filteredTotal={total}
-            pageSize={items.length}
-            members={members.data}
-            canWrite={mayEditLead.allowed}
-            writeReason={mayEditLead.reason}
-            runStatus={bulkRun.status}
-            error={bulk.error}
-            result={bulkResult}
-            nameFor={nameFor}
-            onSelectWholeQuery={() => setSelection({ ids: [], wholeQuery: true })}
-            onClear={() => setSelection(EMPTY_SELECTION)}
-            onDismissResult={() => backToList(() => setBulkResult(null))}
-            renderPlan={(planId) => plan(planId, () => backToList(() => setBulkResult(null)))}
-            onRun={(body) =>
-              bulk.mutate(
-                { lens, body },
-                {
-                  onSuccess: (result) => {
-                    setBulkResult(result);
-                    setUnticked(0);
-                    // The selection is spent, and leaving it ticked invites a second run. Only
-                    // the ones that failed stay ticked, to be opened or tried again.
-                    const failed = new Set((result.failures ?? []).map((failure) => failure.lead_id));
-                    const ids = items.map((lead) => lead.id).filter((id) => failed.has(id));
-                    setSelection(ids.length > 0 ? { ids, wholeQuery: false } : EMPTY_SELECTION);
-                  },
-                },
-              )
-            }
-            campaign={
-              <AddToCampaign
-                session={session}
+            <LeadTable
+              kit={kit}
+              choosing={choosing}
+              oneLine={oneLine}
+              order={order}
+              addSource={
+                <Link href={href(`/c/${session.orgSlug}/lead-sources`)} className={SECONDARY_BUTTON}>
+                  Set up Sources and hours
+                </Link>
+              }
+              partialNote={
+                leads.data.total > items.length
+                  ? `Sorted within this page's ${formatCount(items.length)} leads.`
+                  : undefined
+              }
+            />
+            </div>
+          )}
+          {/* Under the rows and held at the foot of the screen, so ticking somebody moves no row. */}
+          <div className="sticky bottom-0 z-sticky space-y-2 bg-surface empty:hidden">
+            {added ? (
+              <AddedNotice
+                {...added}
                 slug={session.orgSlug}
                 href={href}
-                selection={selection}
-                lens={lens}
-                filteredTotal={total}
-                onAsking={setAsking}
-                canAdd={mayDispatch.allowed}
-                addReason={mayDispatch.reason}
-                onAdded={(next) => {
-                  setAdded(next);
-                  setUnticked(0);
-                  setSelection(EMPTY_SELECTION);
-                }}
+                onDismiss={() => backToList(() => setAdded(null))}
+                renderPlan={plan}
               />
-            }
-            startWithFollowUp={followUpId !== null}
-            followUp={
-              startable.length > 0 ? (
-                <StartFollowUp
+            ) : null}
+            {started ? (
+              <StartedNotice
+                {...started}
+                slug={session.orgSlug}
+                href={href}
+                onDismiss={() => backToList(() => setStarted(null))}
+                renderPlan={plan}
+              />
+            ) : null}
+            {followUps.error != null && picking ? (
+              <ProblemNotice what="Your Follow-ups did not load." error={followUps.error} onRetry={() => followUps.refetch()} />
+            ) : null}
+            {unticked > 0 ? (
+              <NoticeBox
+                tone="neutral"
+                role="status"
+                action={
+                  <button type="button" className={TEXT_ACTION} onClick={() => backToList(() => setUnticked(0))}>
+                    Dismiss
+                  </button>
+                }
+              >
+                {unticked === 1
+                  ? "Someone you ticked is no longer on this page, so they are not chosen any more."
+                  : `${formatCount(unticked)} people you ticked are no longer on this page, so they are not chosen any more.`}
+              </NoticeBox>
+            ) : null}
+            <BulkActionBar
+              onAsking={setAsking}
+              selection={selection}
+              // `undefined` while unknown: the confirmation states how many rows it changes,
+              // and a manufactured 0 there is the one number nobody would question (§52).
+              filteredTotal={total}
+              pageSize={items.length}
+              members={members.data}
+              canWrite={mayEditLead.allowed}
+              writeReason={mayEditLead.reason}
+              runStatus={bulkRun.status}
+              error={bulk.error}
+              result={bulkResult}
+              nameFor={nameFor}
+              onSelectWholeQuery={() => setSelection({ ids: [], wholeQuery: true })}
+              onClear={() => setSelection(EMPTY_SELECTION)}
+              onDismissResult={() => backToList(() => setBulkResult(null))}
+              renderPlan={(planId) => plan(planId, () => backToList(() => setBulkResult(null)))}
+              onRun={(body) =>
+                bulk.mutate(
+                  { lens, body },
+                  {
+                    onSuccess: (result) => {
+                      setBulkResult(result);
+                      setUnticked(0);
+                      // The selection is spent, and leaving it ticked invites a second run. Only
+                      // the ones that failed stay ticked, to be opened or tried again.
+                      const failed = new Set((result.failures ?? []).map((failure) => failure.lead_id));
+                      const ids = items.map((lead) => lead.id).filter((id) => failed.has(id));
+                      setSelection(ids.length > 0 ? { ids, wholeQuery: false } : EMPTY_SELECTION);
+                    },
+                  },
+                )
+              }
+              campaign={
+                <AddToCampaign
                   session={session}
-                  startable={startable}
-                  preselected={followUpId}
+                  slug={session.orgSlug}
+                  href={href}
                   selection={selection}
                   lens={lens}
                   filteredTotal={total}
                   onAsking={setAsking}
-                  canStart={mayDispatch.allowed}
-                  startReason={mayDispatch.reason}
-                  onStarted={(next) => {
-                    setStarted(next);
+                  canAdd={mayDispatch.allowed}
+                  addReason={mayDispatch.reason}
+                  onAdded={(next) => {
+                    setAdded(next);
                     setUnticked(0);
                     setSelection(EMPTY_SELECTION);
                   }}
                 />
-              ) : null
-            }
-          />
-        </div>
+              }
+              startWithFollowUp={followUpId !== null}
+              followUp={
+                startable.length > 0 ? (
+                  <StartFollowUp
+                    session={session}
+                    startable={startable}
+                    preselected={followUpId}
+                    selection={selection}
+                    lens={lens}
+                    filteredTotal={total}
+                    onAsking={setAsking}
+                    canStart={mayDispatch.allowed}
+                    startReason={mayDispatch.reason}
+                    onStarted={(next) => {
+                      setStarted(next);
+                      setUnticked(0);
+                      setSelection(EMPTY_SELECTION);
+                    }}
+                  />
+                ) : null
+              }
+            />
+          </div>
 
-        {!desk && (
-          <LeadsFooter
-            leads={leads}
-            items={items}
-            offset={shown.offset}
-            page={f.offset}
-            lens={shown.lens}
-            onOffsetChange={(next) => {
-              f.setOffset(next);
-              rowsTop.current?.scrollIntoView?.({ block: "start" });
-            }}
-          />
-        )}
-      </Panel>
+          {!desk && (
+            <div className="border-t border-line px-(--panel-x) py-3 empty:hidden">
+            <LeadsFooter
+              checks={canCall && unavailable === null ? <CheckedFirst /> : null}
+              about={
+                <InfoTip label="these counts" align="start">
+                  <p>
+                    {narrowedBeyondStatus(shown.lens)
+                      ? "Stage counts follow your other filters."
+                      : `Stage counts cover every ${nouns.lead}.`}
+                  </p>
+                  <p>Columns follow what your agent captures.</p>
+                </InfoTip>
+              }
+              leads={leads}
+              items={items}
+              offset={shown.offset}
+              page={f.offset}
+              lens={shown.lens}
+              onOffsetChange={(next) => {
+                f.setOffset(next);
+                rowsTop.current?.scrollIntoView?.({ block: "start" });
+              }}
+            />
+            </div>
+          )}
+        </ListCard>
+      </div>
 
       {/* On the canvas, not in the panel: each stage is a column of its own. None while the leads
           themselves did not load: the notice above says it once, not once a stage. */}
@@ -826,6 +942,16 @@ export function LeadsScreen() {
       ) : null}
 
       {followUp.dialogs}
+      {columnsOpen && leads.data ? (
+        <ColumnChooser
+          available={leads.data.available_columns}
+          // What the list was read with: the server's resolved columns, so one it dropped is not shown ticked.
+          chosen={leads.data.columns.map((c) => c.key)}
+          onChange={f.setChosenColumns}
+          onClose={() => setColumnsOpen(false)}
+          exportNote={exportNote}
+        />
+      ) : null}
     </PageStack>
   );
 }

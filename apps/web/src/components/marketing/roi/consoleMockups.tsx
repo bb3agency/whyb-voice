@@ -34,7 +34,7 @@ export function RoiConsoleMock({ voiceLabel }: { voiceLabel: string | null }) {
       // carry ~250px of fixed columns that would otherwise starve the Usage window.
       className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]"
     >
-      <Window title="Credits & billing" className="mk-rise mk-s1 min-w-0">
+      <Window title="Billing" className="mk-rise mk-s1 min-w-0">
         <span className="grid grid-cols-1 gap-3 p-4 min-[360px]:grid-cols-2 sm:p-5">
           <Panel className="mk-rise mk-s2 p-3.5">
             <span className="flex items-center gap-1.5 text-[13px] font-emphasis text-ink-muted">

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Plus } from "lucide-react";
 
 import {
   PRIMARY_BUTTON_SM,
@@ -18,6 +19,7 @@ import {
   trialTimeLeft,
   useWallet,
   walletState,
+  type Wallet,
   type WalletTrial,
 } from "@/lib/api/wallet";
 
@@ -43,6 +45,8 @@ import { HOME } from "./_ui/copy";
  * credit screen refuses to raise. It is a fact the read RETURNED, so nothing is being
  * hidden on our own ignorance — the loading and failed arms above it say so themselves.
  *
+ * The figure is the rupees; how long they last and the minutes they buy are the line under it.
+ *
  * Without `canAddCredit` the tile is the figure alone: the page its button opens shows those
  * people nothing but that spending is the owner's to see.
  */
@@ -57,7 +61,7 @@ export function CallingCreditTile({
 }) {
   if (wallet.isLoading) {
     return (
-      <MoneyRowPending label="Calling credit">
+      <MoneyRowPending label="Credit left">
         <Skeleton rows={2} label="Loading your calling credit" />
       </MoneyRowPending>
     );
@@ -67,7 +71,7 @@ export function CallingCreditTile({
   // print "—" to a client whose wallet may be empty (§52).
   if (!wallet.data) {
     return (
-      <MoneyRowPending label="Calling credit">
+      <MoneyRowPending label="Credit left">
         <ProblemNotice
           what="Your calling credit did not load."
           error={wallet.error ?? new Error(HOME.offline)}
@@ -87,46 +91,57 @@ export function CallingCreditTile({
   if (state === "not-prepaid") return null;
   const trial = activeTrial(wallet.data);
 
-  const quoted = minutesFigure(minutes);
+  // How long, then how many minutes; a wallet that buys none says only that.
+  // During a trial nothing is taken from the credit, so how long it lasts is not a question yet.
+  const lasts = trial === null ? runwayWords(wallet.data) : null;
+  const buys = minutesFigure(minutes);
+  const quoted = noMinutes ? "No minutes left" : lasts && buys ? `${lasts}, ${buys}` : (lasts ?? (buys && `About ${buys}`));
+  // A trial with days to go asks nothing, and its last day says how long is left on the button itself.
+  const button = canAddCredit && trial === null;
   const metric = (
-    <Metric
-      className="py-4"
-      label="Calling credit left"
-      value={quoted ?? formatINR(wallet.data.balance_inr)}
-      flashValue={wallet.data.balance_inr}
-      tone={
-        state === "stopped"
-          ? "danger"
-          : state === "low" || (trial !== null && trialTimeLeft(trial).lastDay)
-            ? "warn"
-            : "default"
-      }
-      status={creditStatus(state, trial)}
-      hint={
-        <>
-        {quoted !== null ? (
-          <span className="block">
-            {noMinutes ? "" : "Estimated from "}
-            {formatINR(wallet.data.balance_inr)} in your account
-          </span>
-        ) : null}
-        {!canAddCredit ? (
-          trial !== null ? trialHint(trial, false) : null
-        ) : trial !== null && !trialTimeLeft(trial).lastDay ? (
-          // A trial with days to go asks nothing: its line is a status, quiet, still a way in.
-          <Link href={href} className="underline decoration-ink/30 underline-offset-2 hover:text-ink touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
-            {trialHint(trial, true)}
-          </Link>
-        ) : (
-          <Link href={href} className={`${state === "stopped" ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM} mt-2`}>
-            {trial !== null
-              ? trialHint(trial, true)
-              : HOME.creditAction}
-          </Link>
-        )}
-        </>
-      }
-    />
+    <div className="flex items-start justify-between gap-3">
+      <Metric
+        className="flex-1"
+        label="Credit left"
+        value={formatINR(wallet.data.balance_inr)}
+        flashValue={wallet.data.balance_inr}
+        tone={
+          state === "stopped"
+            ? "danger"
+            : state === "low" || (trial !== null && trialTimeLeft(trial).lastDay)
+              ? "warn"
+              : "default"
+        }
+        status={creditStatus(state, trial)}
+        hint={
+          <>
+          {quoted ? <span className="block">{quoted}</span> : null}
+          {trial === null ? null : !canAddCredit ? (
+            trialHint(trial, false)
+          ) : !trialTimeLeft(trial).lastDay ? (
+            // Quiet, and still a way in.
+            <Link href={href} className="underline decoration-ink/30 underline-offset-2 hover:text-ink touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
+              {trialHint(trial, true)}
+            </Link>
+          ) : (
+            <Link href={href} className={`${SECONDARY_BUTTON_SM} mt-2`}>
+              {trialHint(trial, true)}
+            </Link>
+          )}
+          </>
+        }
+      />
+      {button ? (
+        <Link
+          href={href}
+          aria-label={HOME.creditAction}
+          className={`${state === "stopped" ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM} shrink-0`}
+        >
+          <Plus aria-hidden className="size-4 shrink-0" />
+          Add
+        </Link>
+      ) : null}
+    </div>
   );
   // A re-read that failed after the balance arrived keeps it, under the notice.
   return wallet.error ? (
@@ -140,10 +155,9 @@ export function CallingCreditTile({
 }
 
 /**
- * The credit's health in a word or two beside the figure, so the tile answers "am I fine?"
- * before the number is read, and the button under it only has to say what to do. None
- * during a trial: the trial line under the figure is the status then, and "healthy" would
- * describe a wallet the trial is masking (D-536).
+ * What is wrong with the credit, in a word or two beside the figure. None while it is healthy: the
+ * figure and how long it lasts say that. None during a trial either: the trial line under the figure
+ * is the status then (D-536).
  */
 function creditStatus(
   state: ReturnType<typeof walletState>,
@@ -152,7 +166,7 @@ function creditStatus(
   if (trial !== null) return undefined;
   if (state === "stopped") return { tone: "stop", label: HOME.creditStatusStopped };
   if (state === "low") return { tone: "warn", label: HOME.creditStatusLow };
-  return { tone: "ok", label: HOME.creditStatusHealthy };
+  return undefined;
 }
 
 /**
@@ -167,6 +181,17 @@ function trialHint(trial: WalletTrial, canAddCredit: boolean): string {
 }
 
 /**
+ * How long the credit lasts at the account's recent pace, null while there is no estimate: the page
+ * the credit is added on says why.
+ */
+function runwayWords({ runway }: Wallet): string | null {
+  if (runway.beyond_horizon) return "More than a year";
+  if (runway.basis !== "projected" || runway.days === null) return null;
+  if (runway.days < 1) return "Less than a day";
+  return `About ${formatCount(runway.days)} ${runway.days === 1 ? "day" : "days"}`;
+}
+
+/**
  * The minutes as a figure ("171 to 240 min"), null where none may be quoted. Short, unlike
  * `minutesLeftPhrase`: at a figure's size that sentence breaks in two, and the label above has
  * said "left" already.
@@ -175,6 +200,5 @@ function minutesFigure(minutes: number[]): string | null {
   if (minutes.length === 0) return null;
   const low = Math.min(...minutes);
   const high = Math.max(...minutes);
-  if (high === 0) return "No minutes left";
   return low === high ? `${formatCount(low)} min` : `${formatCount(low)} to ${formatCount(high)} min`;
 }

@@ -343,6 +343,7 @@ describe("D1-09 a view-as operator is not offered the owner's acts on do-not-cal
       "/v1/integrations/events": { events: ["lead.created"], sheets_delivery_available: false },
       "/v1/integrations/deliveries": [],
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Keys" }));
     const add = (await screen.findByRole("button", { name: "Add a key" })) as HTMLButtonElement;
     await waitFor(() => expect(add.disabled).toBe(true));
     expect(screen.queryByRole("button", { name: "Disconnect AiSensy key" })).toBeNull();

@@ -23,7 +23,7 @@
  * - `/admin/ops/dnc` keeps "Global do-not-call" instead of inheriting "Operations",
  *   which a plain `startsWith` in list order would give it.
  * - `/admin/new` keeps its own name instead of inheriting `/admin`'s.
- * - `/c/<slug>/calls/<id>` resolves to "Call logs" instead of falling through to the
+ * - `/c/<slug>/calls/<id>` resolves to "Calls" instead of falling through to the
  *   dashboard.
  *
  * The `/` boundary in the prefix test is load-bearing: without it `/admin/newsletter`

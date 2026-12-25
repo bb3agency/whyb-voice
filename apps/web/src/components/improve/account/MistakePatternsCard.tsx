@@ -8,22 +8,31 @@
  */
 
 import Link from "next/link";
+import { TriangleAlert } from "lucide-react";
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { ANY_LENGTH_LABEL, formatCount } from "@/components/ui";
 import { companyTrainingHref } from "@/lib/api/accountImprove";
 import { useClientRealm } from "@/lib/api/session";
 
-import { ImproveCard } from "../ImproveCard";
-import { Quiet, WithAccountImprove, holdersWord, type AccountCardProps } from "./shared";
+import { AccountRow, Quiet, WithAccountImprove, useRowSays, holdersWord, type AccountCardProps } from "./shared";
 
-export const PATTERNS_TITLE = "Mistakes across campaigns";
+export const PATTERNS_TITLE = "Shared mistakes";
 
 export function MistakePatternsCard({ slug }: AccountCardProps) {
   const { href } = useClientRealm();
+  const says = useRowSays(({ patterns, compare }) => {
+    if (compare.holders.length < patterns.min_holders) return { value: "Needs calls on two or more" };
+    const [first] = patterns.patterns;
+    if (!first) return { value: "None shared", done: true };
+    return { value: first.label, chip: { tone: "warn", words: `${formatCount(patterns.patterns.length)} to fix` } };
+  });
   return (
-    <ImproveCard
-      headingLevel={2}
+    <AccountRow
+      id="improve-mistakes"
+      tone="test"
+      icon={TriangleAlert}
+      says={says}
       title={PATTERNS_TITLE}
       hint="Mistakes that show up on more than one campaign or line."
       info="When many scripts share a mistake, the fix is in the agent or the company training."
@@ -70,6 +79,6 @@ export function MistakePatternsCard({ slug }: AccountCardProps) {
           );
         }}
       </WithAccountImprove>
-    </ImproveCard>
+    </AccountRow>
   );
 }

@@ -23,7 +23,7 @@ import type { LeadSuggestion, LeadSuggestionsApi } from "@/lib/api/leadSuggestio
 const SOURCE: Readonly<Record<LeadSuggestion["source"], string>> = {
   purpose: "What it's for",
   script: "Script",
-  business: "Business profile",
+  business: "Business details",
   facts: "Quick facts",
   calls: "Recent calls",
 };

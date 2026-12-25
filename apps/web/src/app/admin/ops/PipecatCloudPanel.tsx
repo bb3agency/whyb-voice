@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Cloud } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type ActionFeedback } from "@/components/arc/feedback";
 import { SearchField } from "@/components/arc/search-field";
-import { StatusPill } from "@/components/console/statusPill";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { FieldMessage, useFormValidation } from "@/components/formValidation";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
@@ -40,7 +40,7 @@ import { CallServiceTest } from "./CallServiceTest";
 import { configHref } from "./config/configSections";
 import { CopyId } from "./CopyId";
 import type { OpsAccess } from "./opsAccess";
-import { ToolFold } from "./ToolFold";
+import { ToolFold, Wrong } from "./ToolFold";
 import { useNextRow } from "./useNextRow";
 
 /**
@@ -62,6 +62,7 @@ export function PipecatCloudPanel({
   if (!access.allowed) return null;
   // Named once calls run there, or its address is kept for when they do or for standing in.
   const hostedHere = typeof overview.data?.agent_name === "string";
+  const takesCalls = overview.data?.connected === true && overview.data.agent?.available === true;
   return (
     <ToolFold
       id="pipecat-cloud"
@@ -69,18 +70,18 @@ export function PipecatCloudPanel({
       headingLevel={headingLevel}
       description="Instances, live calls, secret and warm-instance cost."
       read={overview.error ? "failed" : overview.data ? "read" : "reading"}
-      owed={hostedHere && overview.data?.connected === true && !overview.data.agent?.available}
-      state={
-        !overview.data ? null : !hostedHere ? (
-          "Our own server"
-        ) : !overview.data.connected ? (
-          "Not connected"
+      tone="settings"
+      icon={Cloud}
+      value={
+        !hostedHere ? "Our own server" : !overview.data?.connected ? "Not connected" : takesCalls ? (
+          "Takes calls"
         ) : (
-          <StatusPill tone={overview.data.agent?.available ? "ok" : "stop"}>
-            {overview.data.agent ? (overview.data.agent.available ? "Takes calls" : "Not taking calls") : "No agent yet"}
-          </StatusPill>
+          <Wrong>{overview.data.agent ? "Not taking calls" : "No agent yet"}</Wrong>
         )
       }
+      chip={hostedHere && overview.data?.connected && !takesCalls ? "Look" : null}
+      owed={hostedHere && overview.data?.connected === true && !takesCalls}
+      done={hostedHere && takesCalls}
     >
       {overview.data && <ReadAgainFailed className="mb-4" what="The call loop did not refresh." read={overview} />}
       {!overview.data ? (

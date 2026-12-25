@@ -21,6 +21,7 @@ import { NEUTRAL_WORDING, profileDigests } from "./businessProfileFixture";
 import { noneReady, notShared, unusedSetup } from "./fixtures/actions";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { noReply, problem, renderClientPage, type Routes } from "./harness";
+import { openRows } from "./listTools";
 
 /**
  * Client screens audit, 20 Dec 2026. TanStack keeps `data` when a background read fails, so a
@@ -246,6 +247,7 @@ describe("settings that keep their forms through a failed read", () => {
     const client = oneClient();
     await renderClientPage(<LeadDetailsScreen />, table as Routes, "acme", client);
     await screen.findByRole("heading", { name: "Always captured" });
+    await openRows();
     fireEvent.click(await screen.findByRole("button", { name: "Rename stages" }));
     const box = (await screen.findAllByRole("textbox"))[0]!;
     fireEvent.change(box, { target: { value: "Came to the shop" } });

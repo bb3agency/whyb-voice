@@ -2,11 +2,10 @@
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { CallOutcomesView } from "@/components/leadFields/CallOutcomesView";
-import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { LEAD_DETAILS_LINE, LeadDetailsView, type JobLinks } from "@/components/leadFields/LeadDetailsView";
+import { PageStack, Panel } from "@/components/console/panel";
+import { LeadDetailsView, type JobLinks } from "@/components/leadFields/LeadDetailsView";
 import { StageNamesView } from "@/components/leadFields/StageNamesView";
-import { ProblemNotice, Skeleton, formatCountOf } from "@/components/ui";
+import { ProblemNotice, Skeleton } from "@/components/ui";
 import { useCallOutcomes, useDraftCallOutcomes, useSaveCallOutcomes } from "@/lib/api/callOutcomes";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useLeadStages, useSaveLeadStages, useStageSuggestions } from "@/lib/api/leadStages";
@@ -23,10 +22,11 @@ import { noFill } from "@/lib/copilot/types";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 
 import { CLIENT_JOB_NOTES } from "../../campaigns/CampaignNotes";
+import { FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
 
 /**
- * Lead details: what every call of this business writes down (founder decision 15), one card
- * per campaign and Inbound line (D-1029). Readable by everyone on the account; changed by the
+ * Lead details: what every call of this business writes down (founder decision 15), one row
+ * per campaign and Inbound line (D-1029) that says what it notes. Readable by everyone on the account; changed by the
  * owner, and by an operator in a view-as session.
  */
 export function LeadDetailsScreen() {
@@ -71,7 +71,7 @@ export function LeadDetailsScreen() {
 
   useCopilotSurface({
     route: "/c/{slug}/settings/lead-details",
-    title: nouns.LeadDetails,
+    title: "What is noted",
     realm: "client",
     fields: [],
     facts: fields.data
@@ -131,7 +131,6 @@ export function LeadDetailsScreen() {
   if (!fields.data)
     return (
       <PageStack>
-        <PageTop summary={LEAD_DETAILS_LINE} />
         {fields.error ? (
           <Panel>
             <ProblemNotice
@@ -141,37 +140,14 @@ export function LeadDetailsScreen() {
             />
           </Panel>
         ) : (
-          <PageColumns
-            side={
-              <Panel>
-                <Skeleton rows={4} />
-              </Panel>
-            }
-          >
-            <Panel>
-              <Skeleton rows={8} label={`Loading the ${nouns.lead} details`} />
-            </Panel>
-          </PageColumns>
+          <Panel>
+            <Skeleton rows={8} label={`Loading the ${nouns.lead} details`} />
+          </Panel>
         )}
       </PageStack>
     );
-  const adding = fields.data.jobs.filter((job) => job.fields.length > 0).length;
   return (
     <PageStack>
-      <PageTop
-        summary={
-          <>
-            {LEAD_DETAILS_LINE} <b>{formatCountOf(fields.data.core_fields.length, "detail")}</b> on every call
-            {adding > 0 ? (
-              <>
-                , and <b>{formatCountOf(adding, "campaign or line", "campaigns and lines")}</b>{" "}
-                {adding === 1 ? "adds" : "add"} more
-              </>
-            ) : null}
-            .
-          </>
-        }
-      />
       {fields.error ? <ProblemNotice what={`Your ${nouns.lead} details did not load.`} error={fields.error} onRetry={() => void fields.refetch()} /> : null}
       <LeadDetailsView
         data={fields.data}
@@ -182,49 +158,49 @@ export function LeadDetailsScreen() {
         source={CLIENT_JOB_NOTES}
         links={links}
         after={
-          !outcomes.data ? (
-            <Panel>
-              {outcomes.error ? (
-                <ProblemNotice what="How calls end did not load." error={outcomes.error} onRetry={() => void outcomes.refetch()} />
-              ) : (
-                <Skeleton rows={4} label="Loading how calls end" />
-              )}
-            </Panel>
-          ) : (
-            <CallOutcomesView
-              data={outcomes.data}
-              canWrite={write.allowed}
-              save={saveOutcomes}
-              reload={async () => {
-                const read = await outcomes.refetch({ throwOnError: true });
-                return read.data ?? outcomes.data;
-              }}
-              draft={draftOutcomes}
-              examples={eg}
-            />
-          )
-        }
-        side={
-          !stages.data ? (
-            <Panel>
-              {stages.error ? (
-                <ProblemNotice what="Your stage names did not load." error={stages.error} onRetry={() => void stages.refetch()} />
-              ) : (
-                <Skeleton rows={3} label="Loading the stage names" />
-              )}
-            </Panel>
-          ) : (
-            <StageNamesView
-              data={stages.data}
-              suggestions={stageSuggestions}
-              canWrite={write.allowed}
-              save={saveStages}
-              reload={async () => {
-                const read = await stages.refetch({ throwOnError: true });
-                return read.data ?? stages.data;
-              }}
-            />
-          )
+          <>
+            {!stages.data ? (
+              <FoldSection id="stage-names" title="Stage names" tone="people" value={stages.error ? NOT_LOADED : undefined}>
+                {stages.error ? (
+                  <ProblemNotice what="Your stage names did not load." error={stages.error} onRetry={() => void stages.refetch()} />
+                ) : (
+                  <Skeleton rows={3} label="Loading the stage names" />
+                )}
+              </FoldSection>
+            ) : (
+              <StageNamesView
+                data={stages.data}
+                suggestions={stageSuggestions}
+                canWrite={write.allowed}
+                save={saveStages}
+                reload={async () => {
+                  const read = await stages.refetch({ throwOnError: true });
+                  return read.data ?? stages.data;
+                }}
+              />
+            )}
+            {!outcomes.data ? (
+              <FoldSection id="how-calls-end" title="How calls end" tone="results" value={outcomes.error ? NOT_LOADED : undefined}>
+                {outcomes.error ? (
+                  <ProblemNotice what="How calls end did not load." error={outcomes.error} onRetry={() => void outcomes.refetch()} />
+                ) : (
+                  <Skeleton rows={4} label="Loading how calls end" />
+                )}
+              </FoldSection>
+            ) : (
+              <CallOutcomesView
+                data={outcomes.data}
+                canWrite={write.allowed}
+                save={saveOutcomes}
+                reload={async () => {
+                  const read = await outcomes.refetch({ throwOnError: true });
+                  return read.data ?? outcomes.data;
+                }}
+                draft={draftOutcomes}
+                examples={eg}
+              />
+            )}
+          </>
         }
       />
     </PageStack>

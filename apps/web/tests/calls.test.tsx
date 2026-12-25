@@ -1,17 +1,19 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { cloneElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import CallsPage from "@/app/c/[slug]/calls/page";
 import type { CallSummary, Me } from "@/lib/api/client";
 import { ClientRealmProvider } from "@/lib/api/session";
+import * as launcher from "@/lib/copilot/launcher";
 import { useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
 
 import { dltRegistrationRoute } from "./campaignFixtures";
 import { agentRow } from "./fixtures/sharedReads";
-import { browserOffline, csv, problem, renderClientPage, stubDownloads } from "./harness";
+import { browserOffline, csv, noReply, problem, renderClientPage, stubDownloads } from "./harness";
 import { PLAN_ID, planFixture } from "./planFixture";
+import { openFilters, pageMenuItem } from "./listTools";
 
 /**
  * The call log — the screen a client opens when they want to know what actually
@@ -86,6 +88,7 @@ describe("the call log", () => {
     // back from is a list of things that already happened and cannot be acted on.
     // Printed grouped for reading (`formatPhone`); the E.164 form stays the value.
     expect(await screen.findByText("+91 98765 43210")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "+91 98765 43210" }).getAttribute("href")).toBe("/c/acme/calls/c1");
     // The half that did NOT change: an id is fine in a URL, a phone number is not,
     // because URLs reach logs, referrers and the browser's history.
     for (const link of Array.from(container.querySelectorAll("a"))) {
@@ -140,13 +143,13 @@ describe("the call log", () => {
       page,
       routes(fullPage, {
         "/v1/calls?limit=100&offset=100": [
-          call({ id: "c-oldest", summary: "The oldest call in the log" }),
+          call({ id: "c-oldest", lead_name: "The oldest caller" }),
         ],
       }),
     );
     await screen.findByText(/Showing the/);
     fireEvent.click(screen.getByRole("button", { name: "Show older calls" }));
-    await screen.findByText("The oldest call in the log");
+    await screen.findByText("The oldest caller");
     // Appended, and the short second page ends the log: the count is now the total.
     expect(container.textContent).toContain("101");
     expect(
@@ -154,20 +157,84 @@ describe("the call log", () => {
     ).toBeNull();
   });
 
-  it("filters on one row: outcome chips with Needs you first, the days, which way and the test-call switch", async () => {
+  it("shows the ways a call ends that are used daily with their counts, and the rest under More", async () => {
+    await renderClientPage(
+      page,
+      routes([
+        call(),
+        call({ id: "c2", outcome_tag: "missed" }),
+        call({ id: "c3", outcome_tag: "missed" }),
+        call({ id: "c4", outcome_tag: "transferred" }),
+      ]),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole("radio").map((each) => each.textContent)).toEqual([
+        "All4",
+        "Needs you0",
+        "Missed2",
+        "Call-back booked1",
+      ]),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "More ways a call ended" }));
+    const menu = await screen.findByRole("menu", { name: "More ways a call ended" });
+    expect(within(menu).getAllByRole("menuitem").map((each) => each.textContent)).toEqual([
+      "Answered0",
+      "Transferred1",
+      "Hung up early0",
+    ]);
+  });
+
+  it("gives a way of ending no count while there are older calls nobody has counted", async () => {
+    await renderClientPage(page, routes(Array.from({ length: 100 }, (_, i) => call({ id: `c-${i}` }))));
+    await screen.findByText(/Showing the/);
+    expect(screen.getAllByRole("radio").map((each) => each.textContent)).toEqual(["All", "Needs you", "Missed", "Call-back booked"]);
+  });
+
+  it("keeps the days, which way, the order and the test-call switch behind the filter button", async () => {
     await renderClientPage(page, routes([call()]));
     await screen.findByText("+91 98765 43210");
-
-    // The founder's outcome vocabulary (first-call review, decision 6), in the order an
-    // owner works them. "Resolved" is gone.
-    const chips = Array.from(
-      screen.getByRole("group", { name: "Show calls by how they ended" }).querySelectorAll("button"),
-    ).map((b) => b.textContent);
-    expect(chips).toEqual(["Needs you", "Call-back booked", "Answered", "Transferred", "Hung up early", "Missed"]);
+    expect(screen.queryByRole("combobox", { name: "Which way" })).toBeNull();
+    await openFilters();
     // When is a span of India-time days (the kit date-range picker), not a dropdown.
     expect(screen.getByRole("button", { name: "Dates" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Which way" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Order" })).toBeTruthy();
+    expect(screen.getByLabelText("Saved view")).toBeTruthy();
     expect((screen.getByRole("checkbox", { name: "Include test calls" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("puts the calls in the order chosen, and says so until it is taken off", async () => {
+    await renderClientPage(
+      page,
+      routes([call({ lead_name: "Short", duration_s: 10 }), call({ id: "c2", lead_name: "Long", duration_s: 300 })]),
+    );
+    const first = () => screen.getAllByRole("rowheader")[0].textContent;
+    await screen.findByText("Short");
+    expect(first()).toContain("Short");
+    await openFilters();
+    fireEvent.change(screen.getByRole("combobox", { name: "Order" }), { target: { value: "duration desc" } });
+    expect(first()).toContain("Long");
+    fireEvent.click(screen.getByRole("button", { name: /^Back to newest first/ }));
+    expect(first()).toContain("Short");
+  });
+
+  it("offers Make a call to somebody who may place one, and to nobody else", async () => {
+    const seen = await renderClientPage(page, routes([call()], { "/v1/me": { ...ME, permissions: ["calls:read", "leads:dispatch"] } }));
+    const link = await screen.findByRole("link", { name: "Make a call" });
+    expect(link.getAttribute("href")).toBe("/c/acme/make-a-call");
+    seen.unmount();
+    await renderClientPage(page, routes([call()]));
+    await screen.findByText("+91 98765 43210");
+    expect(screen.queryByRole("link", { name: "Make a call" })).toBeNull();
+  });
+
+  it("asks Pip to summarise the calls from the page's menu", async () => {
+    await renderClientPage(page, routes([call()]));
+    await screen.findByText("+91 98765 43210");
+    const asked = vi.spyOn(launcher, "openAssistant");
+    fireEvent.click(await pageMenuItem("Summarise my calls"));
+    expect(asked).toHaveBeenCalledWith({ prompt: expect.stringContaining("Summarise my latest calls") });
+    asked.mockRestore();
   });
 
   it("asks the server for the outcome the chip names", async () => {
@@ -176,7 +243,7 @@ describe("the call log", () => {
       routes([call()], { "/v1/calls?outcome=missed&limit=100": [] }),
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Missed" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Missed/ }));
     await screen.findByText("No calls match these filters.");
 
     // Server-side, not a client-side slice of a capped list — the difference decides
@@ -190,6 +257,7 @@ describe("the call log", () => {
       routes([call({ test_call: true })], { "/v1/calls?test_calls=false&limit=100": [] }),
     );
     expect(await screen.findByText("Test call")).toBeTruthy();
+    await openFilters();
     fireEvent.click(screen.getByRole("checkbox", { name: "Include test calls" }));
     await screen.findByText("No calls match these filters.");
     expect(calls.some((c) => c.path === "/v1/calls?test_calls=false&limit=100")).toBe(true);
@@ -203,6 +271,7 @@ describe("the call log", () => {
         "/v1/calls?follow_up=not_done&callback_open=false&limit=100": [],
       }),
     );
+    await openFilters();
     fireEvent.change(await screen.findByRole("combobox", { name: "Marked done" }), {
       target: { value: "not_done" },
     });
@@ -213,8 +282,9 @@ describe("the call log", () => {
     expect(
       calls.some((c) => c.path === "/v1/calls?follow_up=not_done&callback_open=false&limit=100"),
     ).toBe(true);
-    // The boxes above say it, so no chip repeats it; one press clears them all.
-    expect(screen.queryByRole("button", { name: "Remove the filter: Not marked done" })).toBeNull();
+    // Each is a chip that takes it off, whether or not the filters are open; one press clears them all.
+    expect(screen.getByRole("button", { name: "Remove the filter: Not marked done" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filters, 2 on" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     await screen.findByText("+91 98765 43210");
     expect((screen.getByRole("combobox", { name: "Marked done" }) as HTMLSelectElement).value).toBe("");
@@ -268,10 +338,11 @@ describe("exporting the call log (REDESIGN-2)", () => {
       "/v1/calls/export.csv?direction=inbound": csv("Started (India time),Direction\n"),
     });
 
+    await openFilters();
     fireEvent.change(await screen.findByRole("combobox", { name: "Which way" }), {
       target: { value: "inbound" },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+    fireEvent.click(await pageMenuItem("Export CSV"));
     await waitFor(() =>
       expect(calls.some((c) => c.path === "/v1/calls/export.csv?direction=inbound")).toBe(true),
     );
@@ -280,7 +351,8 @@ describe("exporting the call log (REDESIGN-2)", () => {
   it("offers no export to someone the server would refuse", async () => {
     await renderClientPage(page, routes([call()]));
     await screen.findByText("+91 98765 43210");
-    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+    await pageMenuItem("Summarise my calls");
+    expect(screen.queryByRole("menuitem", { name: "Export CSV" })).toBeNull();
   });
 });
 
@@ -291,6 +363,20 @@ describe("exporting the call log (REDESIGN-2)", () => {
  * owner to act: "Needs you" and a call back that is late.
  */
 describe("a call row", () => {
+  // The preview is for a pointer that can rest on a row; jsdom has none unless told.
+  const original = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("hover: hover"),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
   it("leads with the lead's name and the headline, never the last utterance", async () => {
     await renderClientPage(
       page,
@@ -300,18 +386,23 @@ describe("a call row", () => {
           headline: "Asked for green chilli; wants a call back today",
           summary: "agent: ధన్యవాదాలు అండి, మళ్ళీ మాట్లాడతాము.",
         }),
-      ]),
+      ], { "/v1/calls/c1": noReply() }),
     );
-    expect(await screen.findByRole("link", { name: "Lakshmi" })).toBeTruthy();
-    expect(screen.getByText("Asked for green chilli; wants a call back today")).toBeTruthy();
+    const link = await screen.findByRole("link", { name: "Lakshmi" });
+    // One line: the headline and the number are in the row's preview, and on the call's own page.
+    fireEvent.focus(link);
+    const preview = await screen.findByRole("dialog", { name: "Preview of the call with Lakshmi" });
+    expect(preview.textContent).toContain("Asked for green chilli; wants a call back today");
+    expect(preview.textContent).toContain("+91 98765 43210");
     expect(document.body.textContent).not.toContain("agent: ధన్యవాదాలు");
   });
 
   it("says the summary is on its way for a fresh call rather than printing nothing", async () => {
     await renderClientPage(
       page,
-      routes([call({ summary: null, headline: null, summary_state: "pending", outcome_tag: null })]),
+      routes([call({ summary: null, headline: null, summary_state: "pending", outcome_tag: null })], { "/v1/calls/c1": noReply() }),
     );
+    fireEvent.focus(await screen.findByRole("link", { name: "+91 98765 43210" }));
     expect(await screen.findByText("Summary on its way")).toBeTruthy();
   });
 
@@ -500,6 +591,7 @@ describe("saved views of the call log (D-893)", () => {
       "/v1/calls?outcome=needs_you&direction=inbound&test_calls=false&follow_up=not_done&limit=100": [call()],
       "POST /v1/calls/views": VIEW,
     });
+    await openFilters();
     fireEvent.change(await screen.findByRole("combobox", { name: "Which way" }), {
       target: { value: "inbound" },
     });
@@ -524,7 +616,7 @@ describe("a poll that fails after the log has arrived", () => {
     const table: Record<string, unknown> = routes([call()]);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     await renderClientPage(page, table, "acme", client);
-    expect(await screen.findByText("Caller asked for a Tuesday slot.")).toBeTruthy();
+    expect(await screen.findByText("+91 98765 43210")).toBeTruthy();
 
     table["/v1/calls?limit=100"] = problem(503, { title: "Service unavailable" });
     await act(async () => {
@@ -533,7 +625,7 @@ describe("a poll that fails after the log has arrived", () => {
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     // The rows were true when read; a failed re-read says so above them, it does not hide them.
-    expect(screen.getByText("Caller asked for a Tuesday slot.")).toBeTruthy();
+    expect(screen.getByText("+91 98765 43210")).toBeTruthy();
   });
 });
 
@@ -541,20 +633,29 @@ describe("where each call came from (D-1006)", () => {
   const CAMPAIGN = { id: "cmp-1", name: "Diwali offer" };
   const LINE = { id: "line-1", name: "Front desk" };
 
-  it("names each call's campaign or Inbound line and links to its page", async () => {
+  it("leads to each call's campaign or Inbound line from the row's menu", async () => {
     await renderClientPage(
       page,
-      routes([call({ campaign: CAMPAIGN }), call({ id: "c2", inbound_line: LINE }), call({ id: "c3" })]),
+      routes([
+        call({ lead_name: "Ravi", campaign: CAMPAIGN }),
+        call({ id: "c2", lead_name: "Lakshmi", inbound_line: LINE }),
+        call({ id: "c3", lead_name: "Priya" }),
+      ]),
     );
-    await screen.findAllByText("+91 98765 43210");
-    // Twice in the document, once on the screen: in a column of its own, and under the caller
-    // where there is no room for one.
-    const [campaign] = screen.getAllByRole("link", { name: "Campaign: Diwali offer" });
+    const open = async (name: string) => {
+      fireEvent.click(await screen.findByRole("button", { name: `More actions for ${name}` }));
+      return screen.findByRole("menu", { name: `Actions for ${name}` });
+    };
+    const campaign = within(await open("Ravi")).getByRole("menuitem", { name: "Open the campaign" });
     expect(campaign.getAttribute("href")).toBe("/c/acme/campaigns/cmp-1");
-    const [line] = screen.getAllByRole("link", { name: "Inbound line: Front desk" });
+    expect(campaign.textContent).toContain("Diwali offer");
+    fireEvent.keyDown(campaign, { key: "Escape" });
+    const line = within(await open("Lakshmi")).getByRole("menuitem", { name: "Open the Inbound line" });
     expect(line.getAttribute("href")).toBe("/c/acme/inbound/line-1");
-    // A call on neither carries no label.
-    expect(screen.getAllByRole("link", { name: /^(Campaign|Inbound line):/ })).toHaveLength(4);
+    expect(line.textContent).toContain("Front desk");
+    fireEvent.keyDown(line, { key: "Escape" });
+    // A call on neither has no such entry.
+    expect(within(await open("Priya")).queryByRole("menuitem", { name: /^Open the/ })).toBeNull();
   });
 
   it("opens on one line's calls from its page and names the line in a removable chip", async () => {
@@ -586,6 +687,7 @@ describe("where each call came from (D-1006)", () => {
         "/v1/calls?inbound_line_id=line-1&limit=100": [call({ inbound_line: LINE })],
       }),
     );
+    await openFilters();
     const from = (await screen.findByLabelText("From a campaign or an Inbound line")) as HTMLSelectElement;
     await waitFor(() => expect(within(from).getByRole("option", { name: "Diwali offer" })).toBeTruthy());
     fireEvent.change(from, { target: { value: "campaign:cmp-1" } });
@@ -657,7 +759,7 @@ describe("calling the unanswered again from one campaign's calls", () => {
       "/v1/agents": [agentRow({ id: "agent-out", direction: "outbound" })],
       "/v1/calls?outcome=missed&limit=100": [],
     }));
-    fireEvent.click(await screen.findByRole("button", { name: "Missed" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Missed/ }));
     expect(await screen.findByText("No calls match these filters.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Call again" })).toBeNull();
   });
@@ -672,7 +774,7 @@ describe("calling the unanswered again from one campaign's calls", () => {
       "/v1/calls?status=busy&outcome=missed&limit=100": [call({ outcome_tag: "missed" })],
     });
     try {
-      fireEvent.click(await screen.findByRole("button", { name: "Missed" }));
+      fireEvent.click(await screen.findByRole("radio", { name: /^Missed/ }));
       expect(await screen.findByRole("button", { name: /Remove the filter: Only busy/ })).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Call again" })).toBeNull();
     } finally {
@@ -694,7 +796,8 @@ describe("calling the unanswered again from one campaign's calls", () => {
       [`/v1/copilot/plans/${PLAN_ID}`]: planFixture({ tool: "calls_place_bulk" }),
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Missed" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Missed/ }));
+    await openFilters();
     fireEvent.change(screen.getByRole("combobox", { name: "Marked done" }), { target: { value: "not_done" } });
     fireEvent.click(await screen.findByRole("button", { name: "Call again" }));
     const dialog = await screen.findByRole("dialog", { name: "Call again" });

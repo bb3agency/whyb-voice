@@ -9,15 +9,15 @@
  */
 
 import Link from "next/link";
+import { Wrench } from "lucide-react";
 
 import { ActionRow, ActionRows } from "@/components/console/actionRow";
-import { SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
+import { SECONDARY_BUTTON_SM, formatCount, formatIST } from "@/components/ui";
 import { holderImproveHref, holderVersionsHref, type PipFix } from "@/lib/api/accountImprove";
 import { useClientRealm } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
-import { ImproveCard } from "../ImproveCard";
-import { Quiet, WithAccountImprove, hoursWords, type AccountCardProps } from "./shared";
+import { AccountRow, Quiet, WithAccountImprove, useRowSays, hoursWords, type AccountCardProps } from "./shared";
 
 export const FIXES_TITLE = `${ASSISTANT_NAME}'s fixes`;
 
@@ -40,9 +40,15 @@ function fixWords(fix: PipFix): string {
 
 export function PipFixesCard({ slug }: AccountCardProps) {
   const { href } = useClientRealm();
+  const says = useRowSays(({ fixes, window_days }) => ({
+    value: fixes.length > 0 ? `${formatCount(fixes.length)} in the last ${window_days} days` : "None needed lately",
+  }));
   return (
-    <ImproveCard
-      headingLevel={2}
+    <AccountRow
+      id="improve-fixes"
+      tone="agent"
+      icon={Wrench}
+      says={says}
       title={FIXES_TITLE}
       hint={`What ${ASSISTANT_NAME} changed on its own. Each can be put back.`}
     >
@@ -84,6 +90,6 @@ export function PipFixesCard({ slug }: AccountCardProps) {
           )
         }
       </WithAccountImprove>
-    </ImproveCard>
+    </AccountRow>
   );
 }

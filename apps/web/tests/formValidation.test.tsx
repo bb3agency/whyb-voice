@@ -15,7 +15,11 @@ import type { Me } from "@/lib/api/client";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { renderAdminPage, renderClientPage } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
 import { codeOnly } from "./sourceScan";
+
+everyRowOpen();
+teachingOpen();
 
 /**
  * The forms answer in OUR words now, and the browser answers in none.
@@ -289,6 +293,7 @@ describe("the teach box with too little in it", () => {
       "/v1/me": KB_ME,
       "/v1/agents": [],
       "/v1/kb/notes": { notes: [] },
+      ...SCRIPT_COUNTS,
       "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
       "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
       "/v1/teach/questions": { items: [], open_count: 0 },

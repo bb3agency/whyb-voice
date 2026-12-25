@@ -19,7 +19,7 @@ WHAT IT READS, AND WHY THOSE TWO ARTEFACTS:
   other direction.
 
 WHAT IT CANNOT READ IS THE SYNONYMS, because no artefact knows that a client says
-"billing" for Credits & billing. What it enforces there is that the field is non-empty and
+"billing" for Billing. What it enforces there is that the field is non-empty and
 that no two screens claim the same word — the failure mode a thesaurus produces.
 
 A PARSER WITH NO BLIND-SPOT CHECK IS A TEST THAT PASSES WHEN IT STOPS WORKING, so
@@ -47,7 +47,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 NAV_SOURCE = REPO_ROOT / "apps/web/src/lib/clientNav.ts"
 CLIENT_APP = REPO_ROOT / "apps/web/src/app/c/[slug]"
 
-#: `{ href: `/c/${slug}/billing`, label: "Credits & billing", icon: Wallet },` — one entry,
+#: `{ href: `/c/${slug}/billing`, label: "Billing", icon: Wallet },` — one entry,
 #: one line, which is the shape `clientNav.ts` documents as a parse contract.
 _ENTRY = re.compile(
     r"\{\s*href:\s*`/c/\$\{slug\}(?P<path>[^`]*)`,\s*label:\s*\"(?P<label>[^\"]+)\""
@@ -154,13 +154,15 @@ def test_the_parser_still_finds_the_nav() -> None:
     assert all(entry.name and entry.route.startswith("/c/{slug}") for entry in entries)
     assert {entry.group for entry in entries} == {
         None,
-        "Calling",
-        "Results",
         "Knowledge",
-        "Rules & records",
-        "Account",
+        "Inbound",
+        "Calls",
+        "Leads",
+        "Performance",
+        "Billing",
+        "Settings",
     }
-    # The footer's `heading: null` must reset the group, or Pip would be filed under Account.
+    # The footer's `heading: null` must reset the group, or Pip would be filed under Settings.
     assert entries[-1].name == "Pip" and entries[-1].group is None
 
 
@@ -229,7 +231,7 @@ def test_the_screens_shut_to_staff_are_the_ones_rbac_shuts() -> None:
     assert screens_module.screens_closed_to(ROLE_PERMISSIONS["owner"]) == ()
     # The wallet is the one billing-shaped screen staff CAN open (`wallet:read`, 2 Sep
     # 2026) — the whole reason a role check had to be per screen rather than per group.
-    assert "Credits & billing" not in {screen.name for screen in staff}
+    assert "Billing" not in {screen.name for screen in staff}
 
 
 # --- the synonyms ------------------------------------------------------------------------
@@ -250,11 +252,9 @@ def test_every_screen_carries_the_words_a_client_would_use() -> None:
 
 def test_the_word_the_client_actually_used_reaches_the_screen_they_were_on() -> None:
     """THE DEFECT, as a test. "billing", "payment", "top up", "recharge" and "wallet" are
-    the words a client uses for the screen this console calls Credits & billing, and the
+    the words a client uses for the screen this console calls Billing, and the
     copilot denied all of them."""
-    wallet = next(
-        screen for screen in screens_module.CLIENT_SCREENS if screen.name == "Credits & billing"
-    )
+    wallet = next(screen for screen in screens_module.CLIENT_SCREENS if screen.name == "Billing")
     for word in ("billing", "payment", "top up", "recharge", "wallet"):
         assert word in wallet.aliases
 
@@ -274,7 +274,7 @@ def test_the_directory_is_in_the_static_prefix_and_names_every_screen() -> None:
 def test_the_directory_says_owner_only_for_exactly_the_screens_rbac_shuts() -> None:
     """THE LINE THAT WAS WRONG FIRST, AND ON THE ONE SCREEN THE DEFECT WAS ABOUT.
 
-    "declares a permission" is not "owner only": Credits & billing declares `wallet:read`,
+    "declares a permission" is not "owner only": Billing declares `wallet:read`,
     which STAFF HOLD (2 Sep 2026), so a directory keyed on "has a permission" told a staff
     member the screen they can open is shut to them — the same lie, in the other
     direction, on the same screen. So the marker is derived from `ROLE_PERMISSIONS` and
@@ -286,14 +286,14 @@ def test_the_directory_says_owner_only_for_exactly_the_screens_rbac_shuts() -> N
     for screen in screens_module.CLIENT_SCREENS:
         line = next(row for row in directory.splitlines() if row.startswith(f"- {screen.name} — "))
         assert ("Owner only." in line) == (screen.name in shut), screen.name
-    assert "Credits & billing" not in shut
+    assert "Billing" not in shut
 
 
 def test_the_prompt_never_offers_a_screen_name_the_console_does_not_have() -> None:
-    """The second failure in the transcript: it named a capitalised "Billing page" that is
-    not a screen. Nothing in the directory may read as one."""
-    names = {screen.name for screen in screens_module.CLIENT_SCREENS}
-    assert "Billing" not in names
+    """The second failure in the transcript: it sent a person to a "Billing page" beside the
+    screen they were on. One screen answers to the word, and nothing reads as another."""
+    names = [screen.name for screen in screens_module.CLIENT_SCREENS]
+    assert names.count("Billing") == 1
     assert "Billing page" not in prompt_module.SYSTEM_PROMPT
 
 
@@ -330,13 +330,13 @@ def test_the_screen_a_person_is_on_is_recognised_however_the_route_arrives(route
     bar (`lib/copilot/fallback.ts`). Both are the same screen and the assistant must say
     so — the undeclared case is the one it can otherwise say least about."""
     found = screens_module.match_route(route)
-    assert found is not None and found.name == "Credits & billing"
+    assert found is not None and found.name == "Billing"
 
 
 def test_a_detail_route_resolves_to_its_own_screen() -> None:
     """Longest prefix wins, exactly as `lib/nav.ts` resolves it for the sidebar."""
     call = screens_module.match_route("/c/acme/calls/0198f000-0000-7000-8000-000000000000")
-    assert call is not None and call.name == "Call logs"
+    assert call is not None and call.name == "Calls"
     settings = screens_module.match_route("/c/acme/settings/models")
     assert settings is not None and settings.name == "AI model"
 
@@ -350,14 +350,20 @@ def test_a_route_that_belongs_to_no_screen_is_not_guessed_at() -> None:
 
 
 def test_where_is_names_the_screen_and_its_group_and_nothing_else() -> None:
-    """The founder's sentence: "Credits & billing, under Account in the left
-    sidebar". A screen in the primary group has no heading to name."""
+    """A screen with an entry of its own, and the first of an entry, is in the sidebar; the
+    others are under their entry's name, which is what the menu shows (D-1205)."""
     wallet = screens_module.match_route("/c/{slug}/billing")
     assert wallet is not None
-    assert screens_module.where_is(wallet) == "Credits & billing, under Account in the left sidebar"
+    assert screens_module.where_is(wallet) == "Billing, in the left sidebar"
     attention = screens_module.match_route("/c/{slug}/attention")
     assert attention is not None
     assert screens_module.where_is(attention) == "Needs attention, in the left sidebar"
+    callbacks = screens_module.match_route("/c/{slug}/callbacks")
+    assert callbacks is not None
+    assert screens_module.where_is(callbacks) == "Call-backs, under Calls in the left sidebar"
+    pip = screens_module.match_route("/c/{slug}/assistant")
+    assert pip is not None
+    assert "left sidebar" not in screens_module.where_is(pip)
 
 
 # --- the viewer element -------------------------------------------------------------------
@@ -377,9 +383,9 @@ def _render(viewer: context.Viewer | None) -> str:
 def test_the_block_names_the_screen_the_person_is_looking_at() -> None:
     """FAILURE ONE OF THREE, fixed: the copilot denied a screen the client was standing on
     because nothing joined "the address is /c/x/billing" to "this screen is called
-    Credits & billing"."""
+    Billing"."""
     rendered = _render(context.viewer_for(role="owner", route="/c/acme/billing"))
-    assert 'looking_at="Credits &amp; billing, under Account in the left sidebar"' in (rendered)
+    assert 'looking_at="Billing, in the left sidebar"' in (rendered)
     assert 'role="owner"' in rendered
 
 

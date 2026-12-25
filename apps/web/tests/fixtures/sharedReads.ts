@@ -98,8 +98,10 @@ export const EMPTY_NOTIFICATIONS = { items: [], unread: 0, attention_total: 0, s
 export const CLIENT_SHELL_ROUTES = {
   "/v1/maintenance": NO_MAINTENANCE,
   "/v1/legal/readiness": LEGAL_READY,
-  // No call in progress: the pill renders nothing.
+  // No call in progress.
   [LIVE_CALLS_PATH]: [],
+  // How many there were today, which the bar says while none is in progress.
+  "/v1/dashboard": { calls_today: 9 },
   // No trial running: the shell's trial strip renders nothing.
   "/v1/billing/wallet": prepaidWallet(),
   // Nothing announced, an empty bell, and nothing waiting (the desktop alerts' read).

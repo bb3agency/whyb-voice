@@ -14,6 +14,10 @@ import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { noContent, problem, renderClientPage, stillLoading, type Routes } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+
+everyRowOpen();
+teachingOpen();
 
 /** The teach box is the teach card's "Type or say it" way (D-968). */
 async function chooseSomethingElse() {
@@ -67,6 +71,7 @@ async function renderKnowledge(over: Routes = {}) {
     "/v1/agents": AGENTS,
     "/v1/kb/notes": { notes: [] },
     "/v1/kb/uploads": [],
+    ...SCRIPT_COUNTS,
     "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
     "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
     "/v1/teach/questions": { items: [], open_count: 0 },

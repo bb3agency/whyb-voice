@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * THE WORKSPACE HEADER — who the agent is, whether it is taking calls, and the one action
+ * THE AGENT'S HEADER — who the agent is, whether it is taking calls, and the one action
  * that moves it forward.
  *
  * - **The On/Off switch** is the agent's lifecycle: on is `POST .../activate` (which puts it
@@ -14,30 +14,26 @@
  * - **Get it ready** (a draft only) publishes it without taking calls, so the chat can try it
  *   (D-838); a refused move shows its reason, with setup links when it is missing facts.
  * - **Try it** opens What it knows at its Try it panel, where the chat and the practice call
- *   are (D-825), through the tabs' own unsaved-edits guard (D-826).
+ *   are (D-825).
  * - **Put it live** is the one filled button, and only while a version of the script is
  *   waiting to go live (one the admin console staged; `script/PutLive.tsx`).
  * - A deleted agent has one move: **Bring it back**.
- * - On a phone Calls and Show me around are in the ⋯ menu instead.
- * - **Show me around** (`tour`, live agents only) sits with `AgentLinks` at the end of the
- *   tabs' row rather than among the actions, so it never competes with them (D-855).
- * - **Calls (n)** sits beside it: a text link to the call logs filtered to this
- *   agent, deleted agents included, because the history is why an archive is kept. The
- *   count is `calls_total` from `GET /v1/agents/stats`; while that read is missing the link
- *   says "Calls" with no number rather than a guessed one.
+ * - The ⋯ menu holds its calls (`GET /v1/agents/stats` counts them; while that read is missing the
+ *   entry says "Calls" with no number rather than a guessed one), Show me around (D-855), a trial's
+ *   way to a test call, Undo and Delete, whose dialog Settings and the list open too
+ *   (`AgentDialogs.tsx`), held by `AgentWorkspace`.
  *
- * Delete is in the ⋯ menu and opens the dialog that Settings and the list open
- * (`AgentDialogs.tsx`), held by `AgentWorkspace`.
+ * What it does, its voice and what it spent are on the rows and beside them, so the line under the
+ * name is there only for a state the badge and the switch do not say.
  */
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { Check, ListOrdered, MessageSquareText, PhoneCall } from "lucide-react";
+import { Check, Headphones, ListOrdered } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import {
   formatCount,
-  formatINR,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
@@ -47,15 +43,13 @@ import { ConfirmDialog } from "@/components/confirmDialog";
 import { InfoTip } from "@/components/console/infoTip";
 import { AgentMark } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
-import { useSectionLink } from "@/components/console/settingsLayout";
 import { RowMenu, type RowMenuItem } from "@/components/arc/menu";
-import { DIRECTION_COPY, STATUS_COPY, isDeleted, movesFor } from "@/lib/agentState";
+import { STATUS_COPY, isDeleted, movesFor } from "@/lib/agentState";
 import { useAgentLifecycle, useAgentStats, type Agent, type LifecycleMove } from "@/lib/api/agents";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { usePendingChanges, type PendingChange } from "@/lib/api/publishing";
 import { useScript, useUndoScript } from "@/lib/api/script";
 import { useTrialPanel } from "@/lib/api/trialCalls";
-import { type Spend, useSpend } from "@/lib/api/spend";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -63,14 +57,13 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { LiveBadge, liveState } from "../../AgentBadge";
 import { SwitchOffDialog } from "../../AgentDialogs";
 import { LifecycleError, MOVE_COPY, broughtBack, switchedOn } from "../../AgentLifecycle";
-import { Facts } from "../../facts";
 import { SCRIPT_FIELD, stagedScript, voiceTierLine } from "../../panels/publishing";
 import { PromoWarning } from "../script/PromoWarning";
 import { PutLiveDialog, usePutLive } from "../script/PutLive";
 import { TOUR_PARAM, TRY_IT_ANCHOR } from "../tour/tourModel";
-import { TRY_PANEL_ANCHOR, showTryPanel } from "./agentSections";
+import { TRY_PANEL_ANCHOR } from "./agentSections";
 
-/** A quiet text link on the line under the header, the same look as the tour's trigger. */
+/** A deleted agent's quiet link on the line under the header. */
 const HEADER_LINK =
   "press inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 max-sm:px-2 max-sm:[&>svg]:hidden text-body font-emphasis text-brand-strong hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:hover:bg-white/5";
 
@@ -84,7 +77,7 @@ export function AgentHeader({
 }: {
   agent: Agent;
   slug: string;
-  /** Whether the Put it live dialog is open; "Review and put live" on the first tab opens it too. */
+  /** Whether the Put it live dialog is open; "Review and put live" on the notice over the rows opens it too. */
   puttingLive: PuttingLive;
   /** Opens the delete question; absent on a deleted agent. */
   onDelete?: () => void;
@@ -117,10 +110,6 @@ export function AgentHeader({
   const [askingOff, setAskingOff] = useState(false);
   const phone = useMediaQuery("(max-width: 639px)");
   const write = useWriteAccess(session, "org:manage", "change its voice and most settings");
-  // Owners see what this agent spent this month; staff without billing:read see nothing,
-  // and a failed read shows nothing rather than a guessed figure.
-  const billing = useWriteAccess(session, "billing:read", "see what this agent spent");
-  const spend = useSpend(session, undefined, { enabled: billing.allowed });
   const deleted = isDeleted(agent);
   const moves = movesFor(agent.status);
   const trial = useTrialPanel(session, !deleted && agent.status !== "live");
@@ -131,25 +120,20 @@ export function AgentHeader({
   const base = `/c/${slug}/agents/${agent.id}`;
   const callsHref = href(`/c/${slug}/calls?agent_id=${encodeURIComponent(agent.id)}`);
   const callsLabel = useCallsLabel(agent.id);
-  // Guarded by the layout when the header is drawn inside it; a plain link otherwise.
-  const knowledge = useSectionLink("knowledge");
-
   const items: RowMenuItem[] = deleted
     ? []
     : [
-        // On a phone the links beside the tabs are here, so the first panel starts higher.
-        ...(phone
-          ? [
-              { id: "calls", label: callsLabel, href: callsHref },
-              { id: "tour", label: "Show me around", href: href(`${base}?${TOUR_PARAM}=1`) },
-            ]
+        { id: "calls", label: callsLabel, href: callsHref },
+        ...(onTrial && agent.published && agent.status === "paused"
+          ? [{ id: "test-call", label: "Make a test call", href: href(`/c/${slug}`) }]
           : []),
+        { id: "tour", label: "Show me around", href: href(`${base}?${TOUR_PARAM}=1`) },
         ...(staged
           ? [
               {
                 id: "undo",
                 label: "Undo waiting changes",
-                separated: phone,
+                separated: true,
                 // Asked first: it throws away changes the owner may still want (A-27).
                 onSelect: () => setConfirmingUndo(true),
                 disabled: !write.allowed || undo.isPending,
@@ -162,7 +146,7 @@ export function AgentHeader({
               {
                 id: "delete",
                 label: "Delete…",
-                separated: phone && !staged,
+                separated: !staged,
                 tone: "danger" as const,
                 onSelect: onDelete,
                 disabled: !write.allowed,
@@ -181,17 +165,6 @@ export function AgentHeader({
       : agent.status !== "paused" && agent.published !== (agent.status === "live")
         ? `${live.detail} Status: ${status.label}.`
         : null;
-  const facts = [
-    stateLine,
-    deleted ? null : lookup(DIRECTION_COPY, agent.direction)?.label,
-    // The tier it speaks in, and that tier's rate (Clear or Studio only). On a phone, where the
-    // line is kept to one, the Voice tab says it.
-    phone ? null : voiceLine,
-    spend.isSuccess && !deleted ? agentMonthLine(spend.data, agent.id) : null,
-  ]
-    .filter((part): part is string => Boolean(part))
-    // Joined by dots, so no part keeps its own full stop.
-    .map((part, _place, all) => (all.length > 1 ? part.replace(/\.$/, "") : part));
   // On a phone it stands straight under the switch that was refused, above the next buttons.
   const refused = askingOff ? null : move.error;
   const restoreButton = deleted && moves.includes("restore") && (
@@ -215,7 +188,7 @@ export function AgentHeader({
         mark={<AgentMark id={agent.id} name={agent.name} size="lg" />}
         title={agent.name}
         status={<LiveBadge agent={agent} />}
-        summary={facts.length > 0 ? <Facts parts={facts} /> : null}
+        summary={stateLine}
         actions={
           // On a phone the switch, Try it and the ⋯ menu share the first row and what moves
           // the agent forward takes the second at full width. From `sm` it is one row with
@@ -235,17 +208,12 @@ export function AgentHeader({
                   }}
                 />
                 <Link
-                  href={`${knowledge?.href ?? href(`${base}?section=knowledge`)}#${TRY_PANEL_ANCHOR}`}
-                  onClick={(event) => {
-                    knowledge?.onClick(event);
-                    // With the tab already open nothing is drawn anew, so nothing else moves it.
-                    if (!event.defaultPrevented) showTryPanel();
-                  }}
+                  href={`${href(`${base}?section=knowledge`)}#${TRY_PANEL_ANCHOR}`}
                   scroll={false}
                   data-tour={TRY_IT_ANCHOR}
                   className={`${SECONDARY_BUTTON} justify-center whitespace-nowrap`}
                 >
-                  <MessageSquareText aria-hidden className="h-4 w-4 max-sm:hidden" />
+                  <Headphones aria-hidden className="h-4 w-4 max-sm:hidden" />
                   Try it
                 </Link>
                 {items.length > 0 && (
@@ -335,42 +303,15 @@ function useCallsLabel(agentId: string): string {
   return `Calls (${formatCount(count)})`;
 }
 
-/** At the end of the tabs' row: where its calls are, the tour and, on a trial, the place a test
- *  call is made from. */
-export function AgentLinks({
-  agent,
-  slug,
-  tour,
-}: {
-  agent: Agent;
-  slug: string;
-  /** The page tour's trigger, which also holds the tour. */
-  tour?: ReactNode;
-}) {
+/** Where a deleted agent's calls are: its history is why it is kept. */
+export function AgentCallsLink({ agent, slug }: { agent: Agent; slug: string }) {
   const { href } = useClientRealm();
-  const session = useClientSession();
-  const deleted = isDeleted(agent);
-  const callsLabel = useCallsLabel(agent.id);
-  const trial = useTrialPanel(session, !deleted && agent.status !== "live");
-  const onTrial = trial.data?.on_trial === true;
+  const label = useCallsLabel(agent.id);
   return (
-    // The padding hangs out at both ends, so the words stand on the page's edges.
-    <div className="-mx-3 flex flex-wrap items-center gap-x-1 gap-y-1 max-sm:-mx-2">
-      <Link
-        href={href(`/c/${slug}/calls?agent_id=${encodeURIComponent(agent.id)}`)}
-        className={`${HEADER_LINK} ${deleted ? "" : "max-sm:hidden"}`}
-      >
-        <ListOrdered aria-hidden className="h-4 w-4" />
-        {callsLabel}
-      </Link>
-      {!deleted && tour}
-      {onTrial && agent.published && agent.status === "paused" && (
-        <Link href={href(`/c/${slug}`)} className={HEADER_LINK}>
-          <PhoneCall aria-hidden className="h-4 w-4" />
-          Make a test call
-        </Link>
-      )}
-    </div>
+    <Link href={href(`/c/${slug}/calls?agent_id=${encodeURIComponent(agent.id)}`)} className={`${HEADER_LINK} -mx-3 max-sm:-mx-2`}>
+      <ListOrdered aria-hidden className="h-4 w-4" />
+      {label}
+    </Link>
   );
 }
 
@@ -460,7 +401,7 @@ function PutLiveButton({
   const agentOn = agent.published && agent.status === "live";
   const waiting = changes !== undefined && changes.some((change) => change.field === SCRIPT_FIELD);
   if (!script.data) {
-    // The notice on the first tab says a change is waiting, so a failed read here is said too.
+    // The notice over the rows says a change is waiting, so a failed read here is said too.
     if (!script.error || !waiting) return null;
     return (
       <ProblemNotice
@@ -471,7 +412,7 @@ function PutLiveButton({
     );
   }
   const out = script.data;
-  // Either read is enough to offer it: the notice on the first tab reads the other one, and the
+  // Either read is enough to offer it: the notice over the rows reads the other one, and the
   // server checks the version again before anything goes live.
   if (!out.has_pending && (done || !waiting)) {
     return done ? (
@@ -526,13 +467,4 @@ function PutLiveButton({
       )}
     </>
   );
-}
-
-/**
- * One agent's charge this month, as the header line reads it, or null when there is no
- * figure to show: an agent with no row in `by_agent` made no charged call this month.
- */
-function agentMonthLine(spend: Spend, agentId: string): string | null {
-  const row = spend.by_agent.find((entry) => entry.agent_id === agentId);
-  return row ? `${formatINR(row.charged_inr)} this month` : null;
 }

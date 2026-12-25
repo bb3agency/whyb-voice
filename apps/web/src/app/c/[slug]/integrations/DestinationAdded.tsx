@@ -52,7 +52,7 @@ export function DestinationAdded({
           </ActionButton>
         ) : null}
       </div>
-      {test.isSuccess ? <p className="text-meta text-ink-muted">It shows under “Recent deliveries” in a few seconds.</p> : null}
+      {test.isSuccess ? <p className="text-meta text-ink-muted">It shows under “Deliveries” in a few seconds.</p> : null}
     </div>
   );
 }

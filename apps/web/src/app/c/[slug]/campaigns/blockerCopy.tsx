@@ -145,7 +145,7 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
   },
   platform_fee_overdue: {
     text: "Platform fee unpaid. Outgoing calls paused.",
-    why: "Pay it in Credits & billing and calls start again.",
+    why: "Pay it in Billing and calls start again.",
     owner: "client",
   },
   payment_dispute: {
@@ -295,7 +295,7 @@ export function fixDestination(
   if (rule === "truthful_answer_drift") return { href: at("/agents"), label: "Open Agents" };
   if (rule === "no_credits" || rule === "trial_campaigns_unavailable")
     return { href: at("/billing?tab=credits"), label: "Add credit" };
-  if (rule === "spend_cap") return { href: at("/billing?tab=usage"), label: "Raise spending limit" };
+  if (rule === "spend_cap") return { href: at("/billing?tab=usage#spending-limit"), label: "Raise spending limit" };
   if (rule === "platform_fee_overdue") return { href: at("/billing"), label: "Pay the fee" };
   if (rule === "agreements_not_accepted") return { href: at("/agreements"), label: "Read and accept" };
   if (KYC_BLOCKERS.includes(rule)) return { href: at("/verify-business"), label: "Verify your business" };

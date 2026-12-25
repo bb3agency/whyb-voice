@@ -169,6 +169,7 @@ import CallNoticesPage from "@/app/c/[slug]/settings/call-notices/page";
 import ExistingNumberPage from "@/app/c/[slug]/phone-number/existing-number/page";
 import BusinessProfilePage from "@/app/c/[slug]/settings/business/page";
 import LeadDetailsPage from "@/app/c/[slug]/settings/lead-details/page";
+import SettingsPage from "@/app/c/[slug]/settings/page";
 import ClientLlmModelPage from "@/app/c/[slug]/settings/models/page";
 import TeamPage from "@/app/c/[slug]/settings/team/page";
 import BillingPage from "@/app/c/[slug]/billing/page";
@@ -589,6 +590,13 @@ function withLinkToken(
   element: React.ReactElement,
 ): React.ReactElement {
   window.history.replaceState(null, "", `${path}?token=a11y-sweep-token`);
+  return element;
+}
+
+/** A page of folded rows with these open, as its reader left them (`FoldSection`), so that what is in
+ *  them is swept too. */
+function withRowsOpen(ids: string[], element: React.ReactElement): React.ReactElement {
+  for (const id of ids) window.localStorage.setItem(`whyb:fold:/:${id}`, "open");
   return element;
 }
 
@@ -2718,6 +2726,10 @@ const CLIENT_SCREENS: Screen[] = [
       />
     ),
     routes: {
+      // What its shut rows say they hold.
+      "/v1/kb/uploads": [],
+      "/v1/kb/notes": { notes: [] },
+      "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
       "/v1/business-profile": businessProfileFixture(),
       "/v1/organization/llm-defaults": clientLlmTiers(),
       "/v1/agents/lanes": LANES,
@@ -3345,7 +3357,11 @@ const CLIENT_SCREENS: Screen[] = [
     // A live line with a source picked, an action, opening hours, a number and a call.
     file: "c/[slug]/inbound/[lineId]/page.tsx",
     realm: "client",
-    element: () => <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: INBOUND_LINE.id })} />,
+    element: () =>
+      withRowsOpen(
+        ["line-main-task", "line-sources", "line-script", "line-voice", "line-alerts", "line-hours", "line-numbers", "line-test-call", "line-calls", "line-improve", `line-notes-${INBOUND_LINE.id}`],
+        <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: INBOUND_LINE.id })} />,
+      ),
     routes: {
       "/v1/me": ME,
       [`/v1/inbound-lines/${INBOUND_LINE.id}`]: INBOUND_LINE,
@@ -4030,6 +4046,9 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/agents": [AGENT],
       // The owner's staff-curation switch (D-487). Without it `StaffCurationSwitch`
       // renders its ProblemNotice and the scan would cover an error panel.
+      // Counted on the Scripts row.
+      "/v1/inbound-lines": { lines: [] },
+      "/v1/campaigns": [],
       "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
       "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
       "/v1/teach/questions": { items: [], open_count: 0 },
@@ -4136,6 +4155,25 @@ const CLIENT_SCREENS: Screen[] = [
     realm: "client",
     element: () => <BusinessProfilePage />,
     routes: { "/v1/me": ME, "/v1/business-profile": businessProfileFixture(), "/v1/agents": [] },
+  },
+  {
+    file: "c/[slug]/settings/page.tsx",
+    realm: "client",
+    element: () => <SettingsPage />,
+    routes: {
+      "/v1/me": ME,
+      "/v1/business-profile": businessProfileFixture(),
+      "/v1/members": MEMBERS,
+      "/v1/invitations": [],
+      "/v1/team-alerts/contacts": teamAlertReads()["/v1/team-alerts/contacts"],
+      "/v1/organization/call-notices": { ai_disclosure_enabled: true, recording_notice_enabled: false },
+      "/v1/organization/llm-defaults": clientLlmTiers(),
+      "/v1/dnc?limit=500": [],
+      "/v1/legal/readiness": LEGAL_READINESS,
+      "/v1/compliance/kyc": KYC_RECORD_D692,
+      "/v1/compliance/outbound-pledge": PLEDGE,
+      "/v1/compliance/rights-requests?limit=100": { items: [], open: 2, due_soon: 0, overdue: 1, reminder_days: 7, response_days: 90 },
+    },
   },
   {
     file: "c/[slug]/settings/lead-details/page.tsx",
@@ -4583,7 +4621,7 @@ const ADMIN_SCREENS: Screen[] = [
         playbooks: [
           {
             key: "line_protection",
-            title: "Line protection",
+            title: "If a line fails",
             triggers: ["agent_line_broken"],
             woken_by: [
               {
@@ -4645,7 +4683,7 @@ const ADMIN_SCREENS: Screen[] = [
               meaning: "Most of its recent real calls failed or ended within ten seconds.",
               next_step: "Watch here.",
             },
-            group: "Line protection",
+            group: "If a line fails",
             automatic: true,
             progress: "Line broke again after it was given back; held until you switch it back on",
             ref: "000000i1",
@@ -6491,20 +6529,21 @@ const TRAINING_TAB_ROUTES = {
 };
 
 /**
- * The agent page's other tabs (D-997). Overview is swept by the screen's own entry; each
- * other tab is a separate mount and is swept under its own search, so moving a panel into
- * a tab cannot take it out of the sweep.
+ * The agent page's rows. Shut, they are swept by the screen's own entry; each opens under its own
+ * search and is swept so, because a row's part is drawn only once it is open.
  */
 const AGENT_WORKSPACE = CLIENT_SCREENS.find(
   (entry) => entry.file === "c/[slug]/agents/[agentId]/page.tsx",
 ) as Screen;
-const AGENT_SECTION_SCREENS: Screen[] = ["actions", "settings", "training"].map((id) => ({
+const AGENT_SECTION_SCREENS: Screen[] = ["opening", "voice", "actions", "notes", "handover", "settings", "training"].map((id) => ({
   ...AGENT_WORKSPACE,
   search: `section=${id}`,
   ...(id === "training" ? { routes: { ...AGENT_WORKSPACE.routes, ...TRAINING_TAB_ROUTES } } : {}),
-  // Settings opens on the Voice section, which lists the voice platform's voices. A client
-  // is sent no models (D-679).
-  ...(id === "settings"
+  ...(id === "notes"
+    ? { routes: { ...AGENT_WORKSPACE.routes, "/v1/call-outcomes": { max_outcomes: 8, agents: [] } } }
+    : {}),
+  // Voice lists the voice platform's voices. A client is sent no models (D-679).
+  ...(id === "voice" || id === "settings"
     ? {
         routes: {
           ...AGENT_WORKSPACE.routes,
@@ -6581,6 +6620,8 @@ describe("every screen is scanned by axe", () => {
     "%s",
     async (_file, screen) => {
       nav.params = new URLSearchParams(screen.search ?? "");
+      // A row opened by one entry is remembered; the next is swept as its own address leaves it.
+      window.localStorage.clear();
       const { container } =
         screen.realm === "client"
           ? await renderClientPage(screen.element(), screen.routes)

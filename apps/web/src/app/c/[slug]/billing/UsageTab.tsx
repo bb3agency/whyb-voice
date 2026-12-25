@@ -1,5 +1,6 @@
 "use client";
 
+import { Gauge } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -8,9 +9,7 @@ import { MoneyInput, compareMoney, toPaise } from "@/components/arc/money-input"
 import { NumberField } from "@/components/arc/number-field";
 import { StatsBand, type StatItem } from "@/components/arc/stats-band";
 import { UsageMeter } from "@/components/arc/usage-meter";
-import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
 import { MonthField } from "@/components/monthField";
 import {
   Disclosure,
@@ -35,6 +34,8 @@ import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
 import { sameRupees } from "@/lib/api/credits";
 import type { Session } from "@/lib/api/client";
 
+import { FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
+import { RowValue } from "@/components/console/rowValue";
 import { SpendPanel } from "./SpendPanel";
 import { Why } from "@/components/why";
 import { voiceUsage } from "./lots";
@@ -45,14 +46,13 @@ export const OWNER_ONLY_SPENDING = "Only an account owner can see spending.";
 /** The spending limit's anchor, so the capped notice can take the reader to it. */
 const SPEND_LIMIT_ID = "spending-limit";
 
+/** Where `UsageMeter` turns amber, so that a folded row says the same as the bar inside it. */
+const NEAR = 0.9;
+
 /**
- * USAGE — what this month has cost, which agent spent it, and the limit that stops it.
- *
- * The Usage tab of the billing hub (D-525). It is the old `/c/[slug]/usage` screen and the
- * old `/c/[slug]/spend` screen in one place, in the order the question is actually asked:
- * how much, then which agent, then which call, then the control that caps it. Those were
- * two sidebar entries, and a client had to already know that "Usage" answers the first and
- * "Spend" answers the second.
+ * USAGE — what this month has cost, which agent spent it, and the limit that stops it: the
+ * parts of the Overview's "Where it went" row that read `GET /v1/usage` and
+ * `GET /v1/billing/spend`, and the "Spending limit" row (`UsageView` puts them together).
  *
  * ## Deliberately absent: our supplier cost
  *
@@ -69,277 +69,269 @@ const SPEND_LIMIT_ID = "spending-limit";
  * `lib/numberDisplay.ts`) and a price per minute to the paisa; the paisa-exact figures are on the statement, which is
  * the tax document.
  *
- * ## THE PERMISSION IS THE TAB'S, NOT THE SCREEN'S
+ * ## THE PERMISSION IS THE ROWS', NOT THE SCREEN'S
  *
  * `GET /v1/usage`, `GET /v1/billing/caps` and `GET /v1/billing/spend` all require
  * `billing:read`, which `staff` does not hold — spend is an owner's business
  * (SEC-COMP §5). The hub itself reads on `wallet:read`, which staff DO hold, so the
- * refusal moved in here: a staff member keeps the balance, the runway and the reason
- * their dialling stopped, and is told in a sentence why the month's figures are not
- * theirs to see. Before the hub existed they met a whole-screen refusal instead.
- *
- * `refused` is decided by the CALLER (the hub reads `/v1/me` once for all four tabs)
- * rather than re-read here, so the tabs cannot disagree about one session.
+ * refusal is one sentence over the rows (`UsageView`): a staff member keeps the balance, the
+ * runway and the reason their dialling stopped, and none of what follows is drawn for them.
  */
-export function UsageTab({
-  session,
-  slug,
-  month,
-  onMonthChange,
-  refused,
-}: {
-  session: Session;
-  slug: string;
-  /** The IST billing month the per-agent breakdown is showing, `YYYY-MM`. */
-  month: string;
-  onMonthChange: (month: string) => void;
-  /** True when this session does NOT hold `billing:read`. */
-  refused: boolean;
-}) {
+
+/** Outgoing calls have stopped at the month's limit. Nothing while they have not. */
+export function CappedNotice({ session }: { session: Session }) {
+  const usage = useUsage(session);
+  if (!usage.data?.capped) return null;
+  return (
+    <div role="alert" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
+      {/* The cap is a safety rail the client chose; explaining it beats a silent
+          stop, which reads as an outage. Inbound is unaffected — the gate is
+          outbound-only — and saying so prevents a needless support call. */}
+      <p className="font-semibold">Outgoing calls paused. Spending limit reached.</p>
+      <p className="text-ink-muted">People calling you still get through.</p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+        <a href={`#${SPEND_LIMIT_ID}`} onClick={() => openFold(SPEND_LIMIT_ID)} className={`${SECONDARY_BUTTON} w-full justify-center sm:w-auto`}>
+          Raise my limit
+        </a>
+        <Why>
+          <p>
+            This month&apos;s limit is reached. If it is your plan&apos;s limit, talk to
+            us.
+          </p>
+        </Why>
+      </div>
+    </div>
+  );
+}
+
+/** How near the plan's own minutes are to used up, in the meter's words, for the folded row. */
+export function planMinutesState(data: UsagePanel | undefined): string | null {
+  if (!data || !(data.included_minutes > 0)) return null;
+  const share = Number(data.minutes_used) / data.included_minutes;
+  return share > 1 ? "Extra minutes" : share >= NEAR ? "Plan nearly used" : null;
+}
+
+/** The month's figures, and how much of the plan's minutes they are. */
+export function MonthSoFar({ session }: { session: Session }) {
+  const usage = useUsage(session);
+  const data = usage.data;
+  return (
+    <Section headingLevel={3} title={data ? `${formatBillingMonth(data.month)} so far (IST)` : "This month's usage"}>
+      {usage.error && <ProblemNotice what="This month's usage did not load." error={usage.error} onRetry={() => void usage.refetch()} />}
+
+      {/* A skeleton is not a number and a failure is not a zero: when the request has
+          not landed, the row shows neither figures nor a reassuring blank. */}
+      {!data ? (
+        usage.error ? null : <Skeleton rows={6} label="Loading this month's usage" />
+      ) : (
+        <div className="space-y-5">
+          {data.minutes_left !== null && !isPrepaid(data.plan_tier) && (
+            /* Runway framing: "about N minutes left" is what an owner plans around; a
+               rupee balance makes them do the division at the counter.
+
+               NOT FOR A PREPAID ACCOUNT, and that is a correction rather than a
+               restriction. `UsagePanelOut.minutes_left` is one field with two meanings
+               (`billing/service.py::usage_summary`): what is left of a monthly CAP for a
+               plan that has one, and — for a prepaid wallet — `prepaid_minutes_left`,
+               which divides the balance by the LIST rate. Under D-547 that second figure
+               is not true of anybody: credit is spent at the rates frozen on each
+               purchase and the answer differs by voice quality besides. The honest pair
+               is on the calling credit card, from the lot queue; here a prepaid account gets
+               nothing rather than a minute count nobody is charged at. */
+            <p className="text-body text-ink-muted">
+              About{" "}
+              <strong className="font-semibold tabular-nums text-ink">
+                {formatCount(data.minutes_left)} minutes
+              </strong>{" "}
+              of calling left this month.
+            </p>
+          )}
+
+          {/* Minutes arrive as the invoice's decimal strings and are shown under the display
+              rule (at most one decimal). The extra-charges figure carries its rate,
+              so an owner can check how it was arrived at and what the next minute costs. */}
+          <StatsBand label="This month so far" items={monthTiles(data)} />
+
+          {/* `Number()` sizes the bar only; every figure read is the server's string. The bar of
+              the minutes LIMIT stands with the limit itself (`SpendLimit`). */}
+          {data.included_minutes > 0 ? (
+            <UsageMeter
+              label="Minutes in your plan"
+              used={Number(data.minutes_used)}
+              limit={data.included_minutes}
+              usedText={`${formatDecimal(data.minutes_used)} min`}
+              limitText={`${formatCount(data.included_minutes)} min`}
+              overTone="warn"
+              stateWords={{ near: "Nearly used", over: "Extra minutes" }}
+              hint={
+                hasNonZeroDigit(data.overage_minutes)
+                  ? `Minutes past your plan are charged at ${formatINRExact(data.overage_rate_inr)} each.`
+                  : undefined
+              }
+            />
+          ) : null}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+/** What the month's total is made of. */
+export function MonthCharges({ session, slug }: { session: Session; slug: string }) {
   const usage = useUsage(session);
   /* THE TWO VOICE QUALITIES' SHARE OF THE MONTH, off the typed read: the six fields are
      generated and required on `UsagePanelOut`. Named by the SERVER — a client reads the
      quality's name, never the vendor's. */
   const voices = voiceUsage(usage.data);
-
-  if (refused) {
-    return (
-      <Panel>
-        <RestrictionNote reason={OWNER_ONLY_SPENDING} />
-      </Panel>
-    );
-  }
-
   const data = usage.data;
-
+  if (!data) return null;
   return (
-    <div className="flex flex-col gap-(--panel-gap)">
-      <Section panel title={data ? `${formatBillingMonth(data.month)} so far (IST)` : "This month's usage"}>
-        {usage.error && <ProblemNotice what="This month's usage did not load." error={usage.error} onRetry={() => void usage.refetch()} />}
-
-        {/* A skeleton is not a number and a failure is not a zero: when the request has
-            not landed, the tab shows neither figures nor a reassuring blank. */}
-        {!data ? (
-          usage.error ? null : <Skeleton rows={6} label="Loading this month's usage" />
-        ) : (
-          <div className="space-y-5">
-            {data.capped && (
-              <div role="alert" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
-                {/* The cap is a safety rail the client chose; explaining it beats a silent
-                    stop, which reads as an outage. Inbound is unaffected — the gate is
-                    outbound-only — and saying so prevents a needless support call. */}
-                <p className="font-semibold">Outgoing calls paused. Spending limit reached.</p>
-                <p className="text-ink-muted">People calling you still get through.</p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
-                  <a href={`#${SPEND_LIMIT_ID}`} className={`${SECONDARY_BUTTON} w-full justify-center sm:w-auto`}>
-                    Raise my limit
-                  </a>
-                  <Why>
-                    <p>
-                      This month&apos;s limit is reached. If it is your plan&apos;s limit, talk to
-                      us.
-                    </p>
-                  </Why>
-                </div>
-              </div>
+    // The breakdown behind the figures above, closed: the closed state states the total, and
+    // the rows are the working (UX-DOCTRINE §3 — a disclosure carries the fact, the click buys
+    // the detail).
+    <Disclosure
+      variant="inline"
+      headingLevel={3}
+      title="This month's charges"
+      // A prepaid month's total is the "Spent this month" figure just above it.
+      subtitle={
+        isPrepaid(data.plan_tier)
+          ? "What the month's spending is made of"
+          : `Total so far ${formatINR(data.month_charges_inr)}`
+      }
+    >
+      <dl className="-mt-2 divide-y divide-line text-body">
+        {/* A plan fee and extra usage exist only on an invoiced plan; a prepaid wallet
+            has neither, and a ₹0 row of each read as "calls are free" (OB-4). */}
+        {!isPrepaid(data.plan_tier) && (
+          <>
+            <Row label="Plan fee" value={formatINR(data.monthly_fee_inr)} />
+            {/* During a trial the overage is what the trial absorbs, not a charge:
+                the statement and "Total so far" leave it out, so this does too. */}
+            {!data.trial.active && (
+              <Row
+                label={`Extra usage (${formatDecimal(data.overage_minutes)} min × ${formatINRExact(data.overage_rate_inr)})`}
+                value={formatINR(data.overage_cost_inr)}
+              />
             )}
-
-            {data.minutes_left !== null && !isPrepaid(data.plan_tier) && (
-              /* Runway framing: "about N minutes left" is what an owner plans around; a
-                 rupee balance makes them do the division at the counter.
-
-                 NOT FOR A PREPAID ACCOUNT, and that is a correction rather than a
-                 restriction. `UsagePanelOut.minutes_left` is one field with two meanings
-                 (`billing/service.py::usage_summary`): what is left of a monthly CAP for a
-                 plan that has one, and — for a prepaid wallet — `prepaid_minutes_left`,
-                 which divides the balance by the LIST rate. Under D-547 that second figure
-                 is not true of anybody: credit is spent at the rates frozen on each
-                 purchase and the answer differs by voice quality besides. The honest pair
-                 is on the Overview tab, from the lot queue; here a prepaid account gets
-                 nothing rather than a minute count nobody is charged at. */
-              <p className="text-body text-ink-muted">
-                About{" "}
-                <strong className="font-semibold tabular-nums text-ink">
-                  {formatCount(data.minutes_left)} minutes
-                </strong>{" "}
-                of calling left this month.
-              </p>
-            )}
-
-            {/* Minutes arrive as the invoice's decimal strings and are shown under the display
-                rule (at most one decimal). The extra-charges figure carries its rate,
-                so an owner can check how it was arrived at and what the next minute costs. */}
-            <StatsBand label="This month so far" items={monthTiles(data)} />
-
-            {/* `Number()` sizes the bars only; every figure read is the server's string. */}
-            {data.included_minutes > 0 || data.cap_minutes !== null ? (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {data.included_minutes > 0 ? (
-                  <UsageMeter
-                    label="Minutes in your plan"
-                    used={Number(data.minutes_used)}
-                    limit={data.included_minutes}
-                    usedText={`${formatDecimal(data.minutes_used)} min`}
-                    limitText={`${formatCount(data.included_minutes)} min`}
-                    overTone="warn"
-                    stateWords={{ near: "Nearly used", over: "Extra minutes" }}
-                    hint={
-                      hasNonZeroDigit(data.overage_minutes)
-                        ? `Minutes past your plan are charged at ${formatINRExact(data.overage_rate_inr)} each.`
-                        : undefined
-                    }
-                  />
-                ) : null}
-                {data.cap_minutes !== null ? (
-                  <UsageMeter
-                    label="Your minutes limit"
-                    used={Number(data.minutes_used)}
-                    limit={data.cap_minutes}
-                    usedText={`${formatDecimal(data.minutes_used)} min`}
-                    limitText={`${formatCount(data.cap_minutes)} min`}
-                    overTone="danger"
-                    stateWords={{ near: "Near your limit", over: "Limit reached" }}
-                    hint="Outgoing calls pause here. Incoming still work."
-                  />
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+          </>
         )}
-      </Section>
+        {/* WHAT EACH VOICE QUALITY COST THIS MONTH (D-547), replacing the plan's
+            "standard rate / reduced rate" pair that was NULL on every plan and
+            therefore never rendered for anybody. These two are real: the minutes are
+            a part of `minutes_used` and the charges are the rupees the LOT SPLITS
+            took off the wallet, so this panel and the credit history cannot disagree
+            about a month. NO TOTAL IS TAKEN HERE (D-458) — "Total so far" below is
+            the server's own `month_charges_inr`, and adding two rupee strings in a
+            browser is the arithmetic that ends with the screen and the statement a
+            paisa apart.
 
-      <div className="flex flex-col gap-3">
-        {data ? (
-            <>
-            {/* The breakdown behind the four figures above, closed: the closed state states the
-                total, and the rows are the working (UX-DOCTRINE §3 — a disclosure carries the
-                fact, the click buys the detail). */}
-            <Disclosure
-              title="This month's charges"
-              // A prepaid month's total is the "Spent this month" figure just above it.
-              subtitle={
-                isPrepaid(data.plan_tier)
-                  ? "What the month's spending is made of"
-                  : `Total so far ${formatINR(data.month_charges_inr)}`
-              }
-            >
-              <dl className="-mt-3 divide-y divide-line text-body">
-                {/* A plan fee and extra usage exist only on an invoiced plan; a prepaid wallet
-                    has neither, and a ₹0 row of each read as "calls are free" (OB-4). */}
-                {!isPrepaid(data.plan_tier) && (
-                  <>
-                    <Row label="Plan fee" value={formatINR(data.monthly_fee_inr)} />
-                    {/* During a trial the overage is what the trial absorbs, not a charge:
-                        the statement and "Total so far" leave it out, so this does too. */}
-                    {!data.trial.active && (
-                      <Row
-                        label={`Extra usage (${formatDecimal(data.overage_minutes)} min × ${formatINRExact(data.overage_rate_inr)})`}
-                        value={formatINR(data.overage_cost_inr)}
-                      />
-                    )}
-                  </>
-                )}
-                {/* WHAT EACH VOICE QUALITY COST THIS MONTH (D-547), replacing the plan's
-                    "standard rate / reduced rate" pair that was NULL on every plan and
-                    therefore never rendered for anybody. These two are real: the minutes are
-                    a part of `minutes_used` and the charges are the rupees the LOT SPLITS
-                    took off the wallet, so this panel and the credit history cannot disagree
-                    about a month. NO TOTAL IS TAKEN HERE (D-458) — "Total so far" below is
-                    the server's own `month_charges_inr`, and adding two rupee strings in a
-                    browser is the arithmetic that ends with the screen and the statement a
-                    paisa apart.
+            A QUALITY WITH NO MINUTES GETS NO ROW. The six fields are required on the
+            wire now, so every month carries both qualities and a quiet one arrives as
+            `"0.0000"` — and a ₹0.00 row invites a question about nothing, which is
+            the rule the overage and surcharge rows above already follow. What is NOT
+            done is hiding a row for want of a CHARGE: minutes a trial absorbed are
+            minutes the client spoke, and they belong on the screen at ₹0.00. */}
+        {voices?.map((voice) =>
+          hasNonZeroDigit(voice.minutes) ? (
+            <Row
+              key={voice.provider}
+              label={`${voice.label} voice (${formatDecimal(voice.minutes)} min)`}
+              value={formatINR(voice.charges_inr)}
+            />
+          ) : null,
+        )}
+        {/* THE MODEL UPGRADE (D-455), on the screen because it is on the statement.
+            A client whose bill grew because they moved their agents onto a dearer
+            AI model has to be able to see WHICH decision did it — the line names the
+            tier (never the model behind it, D-680), exactly as `build_invoice` does, and multiplies out against the
+            rate beside it. Absent when the plan quotes no surcharge or nothing was
+            upgraded, which is every account today: a ₹0.00 row invites a question
+            about nothing, and is the same rule the overage rows follow. */}
+        {!data.trial.active && hasNonZeroDigit(data.llm_surcharge_inr) && (
+          <Row
+            label={`AI model upgrade${
+              data.llm_surcharge_tiers.length > 0
+                ? `, ${data.llm_surcharge_tiers.join(", ")}`
+                : ""
+            }${
+              /* ⚠ THIS WAS `formatINR(data.llm_surcharge_rate_inr ?? "0")`,
+                 WHICH PRINTED A RATE OF ₹0.00 BESIDE A NON-ZERO CHARGE. `?? "0"` is
+                 a manufactured money figure: `llm_surcharge_rate_inr` is `string |
+                 null` on the wire and the null means the plan quotes NO surcharge
+                 rate (`billing/service.py:2883`), not a rate of zero. Rendered
+                 inside this branch — which only runs on a non-zero charge — it
+                 produced the one line a client cannot reconcile: "40.00 min × ₹0.00"
+                 beside a real rupee amount, on the screen they check their statement
+                 against.
 
-                    A QUALITY WITH NO MINUTES GETS NO ROW. The six fields are required on the
-                    wire now, so every month carries both qualities and a quiet one arrives as
-                    `"0.0000"` — and a ₹0.00 row invites a question about nothing, which is
-                    the rule the overage and surcharge rows above already follow. What is NOT
-                    done is hiding a row for want of a CHARGE: minutes a trial absorbed are
-                    minutes the client spoke, and they belong on the screen at ₹0.00. */}
-                {voices?.map((voice) =>
-                  hasNonZeroDigit(voice.minutes) ? (
-                    <Row
-                      key={voice.provider}
-                      label={`${voice.label} voice (${formatDecimal(voice.minutes)} min)`}
-                      value={formatINR(voice.charges_inr)}
-                    />
-                  ) : null,
-                )}
-                {/* THE MODEL UPGRADE (D-455), on the screen because it is on the statement.
-                    A client whose bill grew because they moved their agents onto a dearer
-                    AI model has to be able to see WHICH decision did it — the line names the
-                    tier (never the model behind it, D-680), exactly as `build_invoice` does, and multiplies out against the
-                    rate beside it. Absent when the plan quotes no surcharge or nothing was
-                    upgraded, which is every account today: a ₹0.00 row invites a question
-                    about nothing, and is the same rule the overage rows follow. */}
-                {!data.trial.active && hasNonZeroDigit(data.llm_surcharge_inr) && (
-                  <Row
-                    label={`AI model upgrade${
-                      data.llm_surcharge_tiers.length > 0
-                        ? `, ${data.llm_surcharge_tiers.join(", ")}`
-                        : ""
-                    }${
-                      /* ⚠ THIS WAS `formatINR(data.llm_surcharge_rate_inr ?? "0")`,
-                         WHICH PRINTED A RATE OF ₹0.00 BESIDE A NON-ZERO CHARGE. `?? "0"` is
-                         a manufactured money figure: `llm_surcharge_rate_inr` is `string |
-                         null` on the wire and the null means the plan quotes NO surcharge
-                         rate (`billing/service.py:2883`), not a rate of zero. Rendered
-                         inside this branch — which only runs on a non-zero charge — it
-                         produced the one line a client cannot reconcile: "40.00 min × ₹0.00"
-                         beside a real rupee amount, on the screen they check their statement
-                         against.
+                 `billing/invoice.py:515` is the standard this now matches: the
+                 invoice omits the multiplication unless `surcharge_rate is not
+                 None`. The minutes and the amount are both still shown, so nothing
+                 checkable is withheld — what is dropped is the arithmetic we cannot
+                 state. */
+              data.llm_surcharge_rate_inr === null
+                ? ` (${formatDecimal(data.llm_surcharge_minutes)} min)`
+                : ` (${formatDecimal(data.llm_surcharge_minutes)} min × ${formatINRExact(
+                    data.llm_surcharge_rate_inr,
+                  )})`
+            }`}
+            value={formatINR(data.llm_surcharge_inr)}
+          />
+        )}
+        <Row
+          label="Total so far"
+          /* THE SERVER'S OWN TOTAL, not a sum taken here. It carries the retainer,
+             the overage and the model surcharge, and it is the same expression the
+             admin margin panel books as revenue — so "what this costs me" and "what
+             we earn" cannot disagree about one month. */
+          value={formatINR(data.month_charges_inr)}
+          emphasis
+        />
+      </dl>
+      {/* THE CONTROL THAT CAUSED THE CHARGE, FROM THE CHARGE. An owner reading a
+          line they did not expect needs the setting that produced it, not a support
+          ticket — and the model choice is theirs to change (D-454). Rendered only
+          when the charge exists: a pointer to a setting nobody is being charged for
+          is a suggestion to spend money. */}
+      {hasNonZeroDigit(data.llm_surcharge_inr) && <ModelUpgradeLink slug={slug} />}
+      <p className="mt-3 text-meta text-ink-muted">
+        Each call shows a few minutes after it ends.
+      </p>
+    </Disclosure>
+  );
+}
 
-                         `billing/invoice.py:515` is the standard this now matches: the
-                         invoice omits the multiplication unless `surcharge_rate is not
-                         None`. The minutes and the amount are both still shown, so nothing
-                         checkable is withheld — what is dropped is the arithmetic we cannot
-                         state. */
-                      data.llm_surcharge_rate_inr === null
-                        ? ` (${formatDecimal(data.llm_surcharge_minutes)} min)`
-                        : ` (${formatDecimal(data.llm_surcharge_minutes)} min × ${formatINRExact(
-                            data.llm_surcharge_rate_inr,
-                          )})`
-                    }`}
-                    value={formatINR(data.llm_surcharge_inr)}
-                  />
-                )}
-                <Row
-                  label="Total so far"
-                  /* THE SERVER'S OWN TOTAL, not a sum taken here. It carries the retainer,
-                     the overage and the model surcharge, and it is the same expression the
-                     admin margin panel books as revenue — so "what this costs me" and "what
-                     we earn" cannot disagree about one month. */
-                  value={formatINR(data.month_charges_inr)}
-                  emphasis
-                />
-              </dl>
-              {/* THE CONTROL THAT CAUSED THE CHARGE, FROM THE CHARGE. An owner reading a
-                  line they did not expect needs the setting that produced it, not a support
-                  ticket — and the model choice is theirs to change (D-454). Rendered only
-                  when the charge exists: a pointer to a setting nobody is being charged for
-                  is a suggestion to spend money. */}
-              {hasNonZeroDigit(data.llm_surcharge_inr) && <ModelUpgradeLink slug={slug} />}
-              <p className="mt-3 text-meta text-ink-muted">
-                Each call shows a few minutes after it ends.
-              </p>
-            </Disclosure>
-            </>
-        ) : null}
-
-        {/* WHICH AGENT AND WHICH CALL. Its own month picker, because it is the only part of
-            this tab that can look backwards — `GET /v1/usage` answers for the OPEN month
-            only, and driving both from one picker would silently show a past month's
-            breakdown under this month's totals. */}
-        <Disclosure
-          title="By agent and by call"
-          subtitle="Which agent and which call cost what"
-        >
-          <div className="space-y-5">
-            <MonthField month={month} onChange={onMonthChange} label="Billing month for the breakdown" />
-            <SpendPanel session={session} slug={slug} month={month} />
-          </div>
-        </Disclosure>
+/**
+ * WHICH AGENT AND WHICH CALL. Its own month picker, because it is the only part of
+ * the Overview that can look backwards — `GET /v1/usage` answers for the OPEN month
+ * only, and driving both from one picker would silently show a past month's
+ * breakdown under this month's totals.
+ */
+export function ByAgentAndCall({
+  session,
+  slug,
+  month,
+  onMonthChange,
+}: {
+  session: Session;
+  slug: string;
+  /** The IST billing month the breakdown is showing, `YYYY-MM`. */
+  month: string;
+  onMonthChange: (month: string) => void;
+}) {
+  return (
+    <Disclosure
+      variant="inline"
+      headingLevel={3}
+      title="By agent and by call"
+      subtitle="Which agent and which call cost what"
+    >
+      <div className="space-y-5 pt-1">
+        <MonthField month={month} onChange={onMonthChange} label="Billing month for the breakdown" />
+        <SpendPanel session={session} slug={slug} month={month} />
       </div>
-    </div>
+    </Disclosure>
   );
 }
 
@@ -394,6 +386,7 @@ export function SpendLimit({ session }: { session: Session }) {
   // the client's own instruction; operators move the plan's ceiling instead). `/v1/me`
   // still lists `org:manage` for view-as (D-587), so that refusal is stated here.
   const owner = useWriteAccess(session, "org:manage", "change your spending limit");
+  const usage = useUsage(session).data;
   const write: WriteAccess = session.impersonateOrg
     ? {
         allowed: false,
@@ -415,18 +408,32 @@ export function SpendLimit({ session }: { session: Session }) {
     setSpend(undefined);
   }, [saved]);
 
+  // The bar of the minutes limit is read with the month's own figures, which can know it is reached.
+  const minutesLimit = usage && usage.cap_minutes !== null ? { used: usage.minutes_used, limit: usage.cap_minutes } : null;
+  const state = limitState(caps.data, minutesLimit, usage?.capped ?? false);
+  const row = {
+    id: SPEND_LIMIT_ID,
+    title: "Spending limit",
+    tone: "task",
+    icon: Gauge,
+    hint: "Outgoing calls stop at it. Incoming never do.",
+  } as const;
+
   // A failed re-read keeps what is on screen: the limit being typed is in it.
-  if (!caps.data && (caps.isLoading || caps.error))
+  if (!caps.data)
     return (
-      <Panel>
+      <FoldSection {...row} value={<RowValue chip={state?.word} tone={state?.tone}>{caps.isLoading ? null : NOT_LOADED}</RowValue>}>
         {caps.isLoading ? (
           <Skeleton rows={3} />
         ) : (
-          <ProblemNotice error={caps.error} what="Your spending limit did not load." onRetry={() => void caps.refetch()} />
+          <ProblemNotice
+            error={caps.error ?? new Error("Your spending limit did not load.")}
+            what="Your spending limit did not load."
+            onRetry={() => void caps.refetch()}
+          />
         )}
-      </Panel>
+      </FoldSection>
     );
-  if (!caps.data) return null;
 
   const current = caps.data;
   const minutesField = minutes === undefined ? current.client_cap_minutes : minutes;
@@ -443,13 +450,18 @@ export function SpendLimit({ session }: { session: Session }) {
       (toPaise(spendField) !== null && toPaise(used) !== null && compareMoney(spendField, used) < 0));
 
   return (
-    <div id={SPEND_LIMIT_ID} className="scroll-mt-5">
-      <Section
-        panel
-        title="Your spending limit"
-        description="Outgoing calls stop at it. Incoming never do."
-        action={<LimitState caps={current} />}
-      >
+    <FoldSection
+      {...row}
+      value={
+        <RowValue chip={state?.word} tone={state?.tone}>
+          {hasLimit(current)
+            ? `${describeLimit(current.effective_cap_minutes, current.effective_cap_spend_inr)} a month`
+            : "No limit"}
+        </RowValue>
+      }
+      done={state === null && hasLimit(current)}
+    >
+      <div className="sm:max-w-xl">
         <dl className="divide-y divide-line border-y border-line text-body">
           <Row
             label="In force this month"
@@ -469,9 +481,8 @@ export function SpendLimit({ session }: { session: Session }) {
           />
         </dl>
 
-        {/* The rupee half of the limit as a bar. The minutes half is the "Monthly cap" meter
-            above; a rupee cap had only a sentence. `Number()` sizes the bar only — every
-            figure read is the server's string through `formatINR`. */}
+        {/* Each half of the limit as a bar. `Number()` sizes the bar only — every figure read is
+            the server's string through `formatINR`. */}
         {current.effective_cap_spend_inr !== null && !current.trial_active && (
           <UsageMeter
             className="mt-5"
@@ -484,6 +495,19 @@ export function SpendLimit({ session }: { session: Session }) {
             stateWords={{ near: "Near your limit", over: "Limit reached" }}
           />
         )}
+        {minutesLimit ? (
+          <UsageMeter
+            className="mt-5"
+            label="Your minutes limit"
+            used={Number(minutesLimit.used)}
+            limit={minutesLimit.limit}
+            usedText={`${formatDecimal(minutesLimit.used)} min`}
+            limitText={`${formatCount(minutesLimit.limit)} min`}
+            overTone="danger"
+            stateWords={{ near: "Near your limit", over: "Limit reached" }}
+            hint="Outgoing calls pause here. Incoming still work."
+          />
+        ) : null}
 
         <div className="mt-6 space-y-3">
           <RestrictionNote reason={write.reason} />
@@ -560,24 +584,33 @@ export function SpendLimit({ session }: { session: Session }) {
             </div>
           )}
         </div>
-      </Section>
-    </div>
+      </div>
+    </FoldSection>
   );
 }
 
 /**
- * The limit's state as one word beside the heading. "Reached" is the server's `capped`, the
- * flag the dial gate reads, never a comparison made here; how close the month is to the limit
- * is the meter's job, so this word does not guess at it.
+ * The limit's state as one word on its folded row. "Reached" is the server's `capped`, the flag the
+ * dial gate reads, or what a bar inside the row says: a red bar behind a quiet row would be a limit
+ * nobody was told of.
  */
-function LimitState({ caps }: { caps: Caps }) {
-  // The bar says how close a rupee limit is, in its own word; a second word could disagree with it.
-  if (caps.effective_cap_spend_inr !== null && !caps.trial_active) return null;
-  if (caps.capped) return <StatusPill tone="stop">Limit reached</StatusPill>;
-  if (caps.effective_cap_minutes === null && caps.effective_cap_spend_inr === null) {
-    return <StatusPill>No limit</StatusPill>;
-  }
-  return <StatusPill tone="ok">Within limit</StatusPill>;
+function limitState(
+  caps: Caps | undefined,
+  minutes: { used: string; limit: number } | null,
+  capped: boolean,
+): { word: string; tone: "stop" | "warn" } | null {
+  const shares = [
+    minutes && minutes.limit > 0 ? Number(minutes.used) / minutes.limit : 0,
+    caps && caps.effective_cap_spend_inr !== null && !caps.trial_active && Number(caps.effective_cap_spend_inr) > 0
+      ? Number(caps.spend_used_inr) / Number(caps.effective_cap_spend_inr)
+      : 0,
+  ];
+  if (capped || caps?.capped || shares.some((share) => share > 1)) return { word: "Limit reached", tone: "stop" };
+  return shares.some((share) => share >= NEAR) ? { word: "Near your limit", tone: "warn" } : null;
+}
+
+function hasLimit(caps: Caps): boolean {
+  return caps.effective_cap_minutes !== null || caps.effective_cap_spend_inr !== null;
 }
 
 /** Did the plan's stricter limit win over what was just typed? */

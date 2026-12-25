@@ -259,10 +259,10 @@ export function TrialChipView({
   // not a panel to open first.
   if (view.kind === "ended") {
     return (
-      <Link data-trial href={creditsHref} aria-label={`Free trial ended. ${askOwner ? HOME.creditOwner : HOME.creditAction}`} title={askOwner ? HOME.creditOwner : undefined} className={`${BAR_STATUS} text-ink max-md:gap-1 max-md:px-1.5`}>
+      <Link data-trial href={creditsHref} aria-label={`Free trial ended. ${askOwner ? HOME.creditOwner : HOME.creditAction}`} title={askOwner ? HOME.creditOwner : undefined} className={`${BAR_STATUS} bg-warn-soft text-warn hover:bg-warn-soft`}>
         <TrialMeter left={0} className="h-4 w-4" />
         <span>Trial ended</span>
-        {askOwner ? null : <span className="hidden text-brand-strong sm:inline">{HOME.creditAction}</span>}
+        {askOwner ? null : <span className="font-semibold text-brand-strong">{HOME.creditAction}</span>}
       </Link>
     );
   }
@@ -286,14 +286,11 @@ export function TrialChipView({
           type="button"
           data-trial
           aria-label={`Free trial: ${long}. Show details`}
-          className={`${BAR_STATUS} text-ink-muted hover:text-ink max-md:gap-1 max-md:px-1.5`}
+          data-place="evening"
+          className={`${BAR_STATUS} bg-(--place-tint) text-(--place) hover:bg-(--place-tint)`}
         >
           <TrialMeter left={trialShareLeft(running.trial)} className="h-4 w-4" />
-          <span className="md:hidden">
-            <span className="sr-only">Trial · </span>
-            {labels.long}
-          </span>
-          <span className="hidden md:inline">{long}</span>
+          Trial, {labels.long} left
         </button>
       }
     >

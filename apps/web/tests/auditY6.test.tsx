@@ -15,6 +15,10 @@ import type { KbUpload, KbUploadText } from "@/lib/api/kb";
 import { NEUTRAL_WORDING, businessProfileFixture } from "./businessProfileFixture";
 import { OWNER_ME, teamAlertReads } from "./fixtures/sharedReads";
 import { problem, renderClientPage, type ApiCall, type Routes } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+
+everyRowOpen();
+teachingOpen();
 
 /**
  * Frontend audit round 5, lane Y6 (10 Nov 2026): client settings, knowledge and the
@@ -96,6 +100,7 @@ function knowledge(me: Me, uploads: KbUpload[], over: Routes = {}) {
       "/v1/kb/uploads": uploads,
       ...Object.fromEntries(uploads.map((row) => [`/v1/kb/uploads/${row.id}`, row])),
       "/v1/teach/questions": { items: [], open_count: 0 },
+      ...SCRIPT_COUNTS,
       "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
       "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
       "/v1/kb/teach/open": { teaching: null },

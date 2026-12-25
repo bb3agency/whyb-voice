@@ -7,11 +7,12 @@
  * not see billing is told so instead of shown dashes.
  */
 
+import { IndianRupee } from "lucide-react";
+
 import { RestrictionNote, formatCount, formatINR } from "@/components/ui";
 import type { HolderRow } from "@/lib/api/accountImprove";
 
-import { ImproveCard } from "../ImproveCard";
-import { Quiet, WithAccountImprove } from "./shared";
+import { AccountRow, Quiet, WithAccountImprove, useRowSays } from "./shared";
 
 export const COST_TITLE = "Cost per result";
 
@@ -28,9 +29,17 @@ function ranked(holders: HolderRow[]): HolderRow[] {
 }
 
 export function CostPerResultCard() {
+  const says = useRowSays(({ compare }) => {
+    if (compare.total_spend_inr === null) return { value: "Shown to people who see billing" };
+    if (compare.total_cost_per_goal_inr !== null) return { value: `${formatINR(compare.total_cost_per_goal_inr)} per goal` };
+    return { value: Number(compare.total_spend_inr) > 0 ? `${formatINR(compare.total_spend_inr)} spent, no goal yet` : "Nothing spent yet" };
+  });
   return (
-    <ImproveCard
-      headingLevel={2}
+    <AccountRow
+      id="improve-cost"
+      tone="settings"
+      icon={IndianRupee}
+      says={says}
       title={COST_TITLE}
       hint="What your calls cost for each goal reached."
       info="The charges for each campaign's and line's calls, divided by the goals they reached."
@@ -79,6 +88,6 @@ export function CostPerResultCard() {
           );
         }}
       </WithAccountImprove>
-    </ImproveCard>
+    </AccountRow>
   );
 }

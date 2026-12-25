@@ -65,7 +65,7 @@ from apps.api.teach.models import (
 from apps.workers.redaction import redact
 
 _NULLABLE_TEXT: Final = {"anyOf": [{"type": "string"}, {"type": "null"}]}
-_WHERE_KNOWLEDGE: Final = "on What your agents know"
+_WHERE_KNOWLEDGE: Final = "on Knowledge"
 
 
 def _auto_approve(actor: ToolActor) -> bool:
@@ -434,7 +434,7 @@ async def _plan_run(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
             else "A new set: your saved tests and what real callers asked."
         ),
         current=None,
-        proposed="Results on the agent's What it knows tab in a few minutes.",
+        proposed="Results under What it knows on the agent's page in a few minutes.",
         cost="Uses your account's AI help allowance.",
         reversal="Nothing about the agent changes; a test only reads its answers.",
         args={
@@ -460,7 +460,7 @@ async def _execute_run(
     )
     return Executed(
         applied=True,
-        detail="The tests are running. Results appear on the agent's What it knows tab.",
+        detail="The tests are running. Results appear under What it knows on the agent's page.",
         audit_summary={
             "run_id": str(run.id),
             "retest": retest_of is not None,
@@ -478,7 +478,7 @@ AGENT_TESTS_RUN: Final = ActionTool(
     permission="org:manage",
     object_type="agent",
     audit_action="agent.tests_requested",
-    where="on the agent's What it knows tab",
+    where="under What it knows on the agent's page",
     schema=action_schema(
         "agent_tests_run",
         "Run an agent's practice tests; again true repeats the last set to compare."
@@ -512,7 +512,7 @@ async def _plan_add(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
     if await test_cases.saved_count(session, parsed.agent_id) >= test_cases.MAX_CASES_PER_AGENT:
         raise WriteRefusedError(
             f"this agent already keeps {test_cases.MAX_CASES_PER_AGENT} saved tests, so one "
-            "must be deleted on its What it knows tab first"
+            "must be deleted under What it knows on its page first"
         )
     lines = [
         _owner_words(line, limit=MAX_CASE_LINE_CHARS, what="caller_lines")
@@ -527,7 +527,7 @@ async def _plan_add(session: AsyncSession, actor: ToolActor, args: Mapping[str, 
         current=None,
         proposed=expected,
         cost=None,
-        reversal="Undo deletes it; you can also delete it on the What it knows tab.",
+        reversal="Undo deletes it; you can also delete it under What it knows on the agent's page.",
         args={
             "agent_id": str(parsed.agent_id),
             "caller_lines": lines,
@@ -554,7 +554,7 @@ async def _execute_add(
     )
     return Executed(
         applied=True,
-        detail="Saved with this agent's tests on its What it knows tab.",
+        detail="Saved with this agent's tests under What it knows on its page.",
         audit_summary={"agent_id": str(parsed.agent_id), "case_id": str(case.id)},
         object_id=str(case.id),
     )
@@ -600,7 +600,7 @@ AGENT_TEST_ADD: Final = ActionTool(
     permission="agents:write",
     object_type="agent_test_case",
     audit_action="agent_test_case.create",
-    where="on the agent's What it knows tab",
+    where="under What it knows on the agent's page",
     schema=action_schema(
         "agent_test_add",
         "Save a hand-written practice test: caller lines and what the agent should do. "

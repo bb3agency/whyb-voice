@@ -6,7 +6,7 @@ import { followUpKeys } from "@/lib/api/followUps";
 
 /**
  * What Pip does to a Follow-up refreshes the Follow-ups screens (their `followUpKeys.all`
- * prefix) and Lead sources & hours, which says whether "Call new leads" is on; a start plan also
+ * prefix) and Sources and hours, which says whether "Call new leads" is on; a start plan also
  * refreshes the leads it put on one. A tool missing from the map would refetch everything,
  * so each is asserted by name.
  */

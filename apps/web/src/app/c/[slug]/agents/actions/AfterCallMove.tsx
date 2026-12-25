@@ -2,7 +2,7 @@
 
 /**
  * AN INTEGRATION SET UP TO RUN AFTER THE CALL, and where that work lives now: after-call work is
- * a Follow-up, and call results reach a sheet or the client's own system from "Send results to".
+ * a Follow-up, and call results reach a sheet or the client's own system from "Results go to".
  * An older one keeps running until its owner moves it, so nothing they relied on stops silently.
  *
  * The move is never automatic. Setting up the other one and leaving this on would send twice, so
@@ -80,7 +80,7 @@ export function AfterCallMove({ setup, session }: { setup: ActionSetup; session:
       }
     >
       {home === "integrations"
-        ? "Call results now go out from “Send results to”, on this page."
+        ? "Call results now go out from Integrations, under “Results go to”."
         : "After-call steps now live in Follow-ups."}{" "}
       Set it up there, then switch this off for each agent, so nothing is sent twice.
     </NoticeBox>

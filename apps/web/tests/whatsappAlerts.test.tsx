@@ -19,6 +19,9 @@ import {
   stillLoading,
   type Routes,
 } from "./harness";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * WhatsApp hot-lead alerts — the client's own opt-in, and the operator's record of one.

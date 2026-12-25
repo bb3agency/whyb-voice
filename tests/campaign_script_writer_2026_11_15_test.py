@@ -79,7 +79,7 @@ async def _campaign(script: CallScript | None = None) -> tuple[UUID, UUID]:
             },
         )
         await workspace.save_main_task(session, campaign_id, MAIN_TASK)
-        # A live note in What your agents know, picked by the campaign, and one it did not
+        # A live note in Knowledge, picked by the campaign, and one it did not
         # pick, which the writer must not read.
         picked, other = uuid7(), uuid7()
         for source_id, name, words in (

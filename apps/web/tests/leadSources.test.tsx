@@ -15,6 +15,7 @@ import type {
 
 import { deliveryProblem } from "@/lib/leadSourceRows";
 import { problem, renderClientPage, stillLoading } from "./harness";
+import { openRows } from "./listTools";
 
 /**
  * Lead sources — where leads arrive from, and the screen a client opens at exactly the
@@ -177,6 +178,8 @@ async function renderPage(routes: Record<string, unknown> = {}, me: Me = ME) {
     ...routes,
   });
   await screen.findByText("Recent deliveries");
+  // Its parts are rows, closed at first; these tests are about what is in them.
+  await openRows();
   return rendered;
 }
 
@@ -226,7 +229,7 @@ describe("the delivery log", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(container.textContent).not.toContain("No deliveries yet");
     // …and no count in the card header either: it is only stated when rows were sent.
-    expect(container.textContent).not.toContain("0 deliveries");
+    expect(container.textContent).not.toContain("None yet");
   });
 
   it("says nothing has arrived only when the server said so", async () => {
@@ -234,7 +237,7 @@ describe("the delivery log", () => {
 
     await screen.findByText(/No deliveries yet/);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(container.textContent).toContain("0 deliveries");
+    expect(container.textContent).toContain("None yet");
   });
 
   it("shows a rejection with its reason, and absorbed retries as a count", async () => {
@@ -1295,6 +1298,7 @@ describe("the fields a lead source reads", () => {
       [MAPPING_PATH]: { id: FORM_SOURCE_ID, mapping: {} },
     });
     await screen.findByText("Recent deliveries");
+    await openRows();
     await chooseRowAction(FORM_SOURCE_ID, "Change field names");
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "full_name" } });
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save" }));
@@ -1432,7 +1436,7 @@ describe("a portal or CRM that pushes to an address", () => {
   );
 });
 
-describe("Call new leads, as Lead sources & hours shows it", () => {
+describe("Call new leads, as Sources and hours shows it", () => {
   const calling = (status: "paused" | "off") => ({
     "/v1/lead-calling": {
       ...LEAD_CALLING_ROUTES["/v1/lead-calling"],
@@ -1447,6 +1451,19 @@ describe("Call new leads, as Lead sources & hours shows it", () => {
     expect(screen.getByRole("link", { name: "Switch it back on" }).getAttribute("href")).toContain(
       "/follow-ups/00000000-0000-7000-8000-000000000001",
     );
+  });
+
+  it("says on its closed rows what each holds, and what waits inside", async () => {
+    await renderPage({
+      [ACTIVITY_PATH]: { items: [] },
+      ...calling("paused"),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Close all" }));
+    const row = (name: string) => screen.getByRole("button", { name }).closest("section")?.textContent ?? "";
+    expect(row("Where leads come from")).toContain("2 sources, all on");
+    expect(row("How new leads are called")).toContain("9am to 9pm");
+    expect(row("How new leads are called")).toContain("New leads not called");
+    expect(row("Recent deliveries")).toContain("None yet");
   });
 
   it("says a turned-off one is off", async () => {
@@ -1479,13 +1496,17 @@ describe("a calling plan that did not load", () => {
     expect(words).toContain("9:15am");
   });
 
-  it("opens the hours from the page's top", async () => {
+  it("opens the hours from the page's top, over their closed row", async () => {
     await renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Close all" }));
+    const row = screen.getByRole("button", { name: "How new leads are called" });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
     const start = await screen.findByLabelText("Start calling at");
     expect(start.closest("details")?.open).toBe(false);
     fireEvent.click(await screen.findByRole("button", { name: "Calling hours" }));
+    await waitFor(() => expect(document.activeElement).toBe(start));
+    expect(row.getAttribute("aria-expanded")).toBe("true");
     expect(start.closest("details")?.open).toBe(true);
-    expect(document.activeElement).toBe(start);
   });
 
   it("opens on the hours when a link asks for them", async () => {

@@ -295,7 +295,7 @@ function invalidateNotes(client: ReturnType<typeof useQueryClient>, session: Ses
   invalidateKnowledge(client, session);
 }
 
-/** After something was added to What your agents know from another page (a campaign's). */
+/** After something was added to Knowledge from another page (a campaign's). */
 export const invalidateKnowledgeLists = invalidateNotes;
 
 /** Rename a typed note: every version, so its history stays one item. */

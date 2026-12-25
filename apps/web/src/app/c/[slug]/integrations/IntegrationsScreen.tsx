@@ -1,21 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { Plus } from "lucide-react";
-import { useState } from "react";
+import { Code, Plus, Send } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { LinkRow } from "@/components/console/linkRows";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
 import {
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
-  SECONDARY_BUTTON_SM,
-  ScrollRegion,
   formatCount,
   formatCountOf,
   formatIST,
@@ -23,6 +21,7 @@ import {
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
 import {
   LEADSQUARED_KIND,
+  SHEET_KIND,
   useDeactivateEndpoint,
   useDeliveries,
   useDeliveryPayload,
@@ -33,24 +32,18 @@ import {
   type Endpoint,
   type SecretRotation,
 } from "@/lib/api/integrations";
-import { useCredentials } from "@/lib/api/actions";
 import { useClientRealm } from "@/lib/api/session";
-import { WHATSAPP_ANCHOR, useWhatsApp } from "@/lib/api/whatsapp";
+import { useWhatsApp } from "@/lib/api/whatsapp";
 
+import { RowBody, RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
 import { AddDestinationDrawer, type DestinationKind } from "./AddDestinationDrawer";
-import {
-  CALLER_MESSAGES,
-  DELIVERIES,
-  INTEGRATIONS_ON_CALLS,
-  INTEGRATION_ACCOUNTS,
-  INTEGRATION_KEYS,
-  SEND_RESULTS,
-} from "./anchors";
+import { SEND_RESULTS } from "./anchors";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { DeliveryLog } from "./DeliveryLog";
 import { EditEndpointDrawer } from "./EditEndpointDrawer";
-import { EndpointList } from "./EndpointList";
+import { EndpointList, unlinked } from "./EndpointList";
 import { OnceDrawer } from "./OnceDrawer";
 import { SectionBoundary } from "./SectionBoundary";
 import { SharedSetups } from "./SharedSetups";
@@ -70,22 +63,11 @@ import { destinationName } from "./destinationName";
  * re-fetchable: a settings page that re-displays a shared secret turns every screenshot
  * into a key disclosure. The list shows a fingerprint so two endpoints can be told apart.
  *
- * The order is: accounts agents use, keys, what agents do with them on calls,
- * where results go, WhatsApp, and what was sent. Destinations stand full width: their columns and three buttons do not fit a
- * side column.
+ * The accounts are boxes, and everything else is the rows of one card (D-1205): what agents do with
+ * the accounts on calls, where results go, WhatsApp, messages to callers, keys, and what was sent.
  *
  * No `<h1>`: the shell prints "Integrations".
  */
-const PARTS = [
-  { id: INTEGRATION_ACCOUNTS, label: "Accounts" },
-  { id: INTEGRATION_KEYS, label: "Keys" },
-  { id: INTEGRATIONS_ON_CALLS, label: "Used on calls" },
-  { id: SEND_RESULTS, label: "Send results to" },
-  { id: WHATSAPP_ANCHOR, label: "WhatsApp" },
-  { id: CALLER_MESSAGES, label: "Messages to callers" },
-  { id: DELIVERIES, label: "Deliveries" },
-] as const;
-
 export function IntegrationsScreen() {
   const { session, href } = useClientRealm();
   const endpoints = useEndpoints(session);
@@ -142,45 +124,34 @@ export function IntegrationsScreen() {
     payload.mutate(deliveryId);
   };
 
-  // The list's own read, from the cache; each half of the sentence is said once it lands.
-  const credentials = useCredentials(session);
-  const accounts = credentials.data?.length;
-  const live = endpoints.data?.filter((endpoint) => endpoint.active);
-  const paused = live?.filter((endpoint) => endpoint.paused_at).length ?? 0;
+  const live = endpoints.data?.filter((endpoint) => endpoint.active) ?? [];
+  const paused = live.filter((endpoint) => endpoint.paused_at).length;
+  const cutOff = live.some(unlinked);
+
+  /* A link to a part of this page (`#keys`, `#whatsapp`), here or in a drawer over it, opens the row
+     it names. The browser's own jump finds the row and leaves it folded. */
+  useEffect(() => {
+    const show = (id: string) => {
+      if (!id) return;
+      openFold(id);
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView?.({ block: "start" }));
+    };
+    const pressed = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (link?.hash && link.pathname === window.location.pathname) show(link.hash.slice(1));
+    };
+    const moved = () => show(window.location.hash.slice(1));
+    document.addEventListener("click", pressed);
+    window.addEventListener("hashchange", moved);
+    return () => {
+      document.removeEventListener("click", pressed);
+      window.removeEventListener("hashchange", moved);
+    };
+  }, []);
 
   return (
     <PageStack>
       <PageTop
-        summary={
-          <>
-            Accounts your agents use, and where leads go.
-            {accounts !== undefined ? (
-              <>
-                {" "}
-                <b>{accounts === 0 ? "No account" : formatCountOf(accounts, "account")}</b> connected.
-              </>
-            ) : null}
-            {live ? (
-              live.length === 0 ? (
-                " Results stay in WHYB. Send them somewhere too."
-              ) : (
-                <>
-                  {" "}
-                  Results go to <b>{formatCountOf(live.length, "destination")}</b>
-                  {paused > 0 ? (
-                    <>
-                      , <b>{formatCount(paused)}</b> paused
-                    </>
-                  ) : null}
-                  .
-                </>
-              )
-            ) : null}
-          </>
-        }
-        summaryPending={
-          credentials.isLoading ? "2 accounts connected. Results go to 2 destinations." : endpoints.isLoading && "Results go to 2 destinations."
-        }
         actions={
           <button
             type="button"
@@ -191,7 +162,7 @@ export function IntegrationsScreen() {
             className={broken || signedOut ? SECONDARY_BUTTON : PRIMARY_BUTTON}
           >
             <Plus aria-hidden className="h-4 w-4" />
-            Add destination
+            Send results somewhere
           </button>
         }
       />
@@ -199,35 +170,60 @@ export function IntegrationsScreen() {
 
       {/* One note: a reader who may change nothing needs no second one about accounts. */}
       {write.allowed && <RestrictionNote reason={connect.reason} />}
-      <nav aria-label="On this page">
-        <ScrollRegion
-          label="Parts of this page"
-          edgeCue="fade"
-          className="-mx-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          <ul className="flex w-max gap-2 p-0.5">
-            {PARTS.map((part) => (
-              <li key={part.id}>
-                <a href={`#${part.id}`} className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`}>
-                  {part.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </ScrollRegion>
-      </nav>
-      <ConnectedAccounts session={session} canWrite={write.allowed} canConnect={connect.allowed} onBroken={setBroken}>
+      <ConnectedAccounts
+        session={session}
+        canWrite={write.allowed}
+        canConnect={connect.allowed}
+        onBroken={setBroken}
+        after={
+          <>
+            <SectionBoundary name="your recent deliveries">
+              <DeliveryLog
+                deliveries={deliveries}
+                payloadAccess={payloadAccess}
+                mayReadPayload={mayReadPayload}
+                openPayload={openPayload}
+                onTogglePayload={togglePayload}
+                payload={payload}
+                payloadStatus={payloadFeedback.status}
+                canResend={write.allowed}
+                resend={resend}
+                resendStatus={resendFeedback.status}
+              />
+            </SectionBoundary>
+            {/* A page of its own, as the last row of the card. */}
+            <ul data-fold-row className="border-line bg-surface">
+              <LinkRow
+                href={href(`/c/${session.orgSlug}/integrations/developers`)}
+                icon={Code}
+                place="green"
+                title="For developers"
+                value="API keys and webhooks"
+              />
+            </ul>
+          </>
+        }
+      >
         <SectionBoundary name="what your agents use on calls">
           <SharedSetups session={session} canWrite={write.allowed} />
         </SectionBoundary>
-        <div id={SEND_RESULTS} className="scroll-mt-5">
         <SectionBoundary name="your destinations">
-        <Section
-          panel
-          title="Send results to"
-          description="Leads and call results, to a sheet or your CRM."
-          descriptionOnPhone
+        <FoldSection
+          id={SEND_RESULTS}
+          title="Results go to"
+          tone="details"
+          icon={Send}
+          hint="Leads and call results, to a sheet or your CRM."
           info={<p>Each destination gets them as they happen, signed so your system knows they came from us.</p>}
+          value={
+            <RowValue
+              chip={cutOff ? "Not connected" : paused > 0 ? `${formatCount(paused)} paused` : options.isError && !options.data ? NOT_LOADED : null}
+              tone={cutOff ? "stop" : "warn"}
+            >
+              {endpoints.data ? placesInWords(live) : endpoints.isLoading ? null : NOT_LOADED}
+            </RowValue>
+          }
+          done={live.length > 0 && !cutOff && paused === 0}
         >
           {/* §52: the forms are withheld until the options read answers, and a failed (or
               paused) read is a refusal here rather than four plausible checkboxes. */}
@@ -241,6 +237,7 @@ export function IntegrationsScreen() {
             />
           )}
           {deactivate.error && !stopping && <ProblemNotice error={deactivate.error} />}
+          <RowBody>
           <EndpointList
             endpoints={endpoints}
             fresh={fresh}
@@ -255,6 +252,7 @@ export function IntegrationsScreen() {
               if (options.error) void options.refetch();
             }}
           />
+          </RowBody>
           <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 text-meta text-ink-muted">
             <p>Another CRM? Use Zapier, Make or Pabbly.</p>
             <p>
@@ -264,27 +262,9 @@ export function IntegrationsScreen() {
               </Link>
             </p>
           </div>
-        </Section>
+        </FoldSection>
         </SectionBoundary>
-        </div>
       </ConnectedAccounts>
-
-      <div id={DELIVERIES} className="scroll-mt-5">
-      <SectionBoundary name="your recent deliveries">
-      <DeliveryLog
-        deliveries={deliveries}
-        payloadAccess={payloadAccess}
-        mayReadPayload={mayReadPayload}
-        openPayload={openPayload}
-        onTogglePayload={togglePayload}
-        payload={payload}
-        payloadStatus={payloadFeedback.status}
-        canResend={write.allowed}
-        resend={resend}
-        resendStatus={resendFeedback.status}
-      />
-      </SectionBoundary>
-      </div>
 
       {rotating && (
         <ConfirmDialog
@@ -392,4 +372,17 @@ export function IntegrationsScreen() {
       )}
     </PageStack>
   );
+}
+
+/** "2 sheets, 1 web address": the places by what they are. */
+function placesInWords(live: readonly Endpoint[]): string {
+  const of = (kind: string) => live.filter((endpoint) => endpoint.kind === kind).length;
+  const [sheets, crm] = [of(SHEET_KIND), of(LEADSQUARED_KIND)];
+  const addresses = live.length - sheets - crm;
+  const parts = [
+    sheets > 0 ? formatCountOf(sheets, "sheet") : null,
+    crm > 0 ? "LeadSquared" : null,
+    addresses > 0 ? `${formatCount(addresses)} web ${addresses === 1 ? "address" : "addresses"}` : null,
+  ].filter((part) => part !== null);
+  return parts.join(", ") || "Results stay in WHYB";
 }

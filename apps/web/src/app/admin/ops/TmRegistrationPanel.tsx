@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, type Ref } from "react";
+import { BadgeCheck } from "lucide-react";
 
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { IstDateTimeField } from "@/components/admin/istDateTimeField";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SavedTick } from "@/components/console/savedTick";
-import { StatusPill } from "@/components/console/statusPill";
 import {
   FIELD,
   FIELD_LABEL,
@@ -64,9 +64,12 @@ const TM_STATUSES: TmStatus[] = [
  */
 export function TmRegistrationPanel({
   registration,
+  known,
   access,
 }: {
   registration: TmRegistration;
+  /** False while a later read has failed: `registration` is then from before, and is not said. */
+  known: boolean;
   access: OpsAccess;
 }) {
   const form = useInlineForm();
@@ -78,17 +81,21 @@ export function TmRegistrationPanel({
     <ToolFold
       id="registration"
       title="Our telemarketer registration"
-      state={
-        <StatusPill tone={live ? "ok" : "neutral"}>
-          {live
+      tone="add"
+      icon={BadgeCheck}
+      value={
+        !known
+          ? "Not known"
+          : live
             ? "Live"
             : registration.status === "active"
               ? "Not live"
-              : tmStatusCopy(registration.status).label}
-        </StatusPill>
+              : tmStatusCopy(registration.status).label
       }
+      chip={known ? null : "Look"}
     >
-      <div className="space-y-4">
+      {/* Out of sight, not taken down, while its state cannot be read: a form may be half filled in. */}
+      <div className="space-y-4" hidden={!known}>
         <p className="text-body text-ink-muted">
           WHYB Voice is the registered{" "}
           <Term id="tm" term="telemarketer (TM)" audience="operator" />

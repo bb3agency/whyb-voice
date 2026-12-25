@@ -18,6 +18,9 @@ import {
 
 import { ACCOUNT, TEMPLATES, WHATSAPP_CONNECTED, WHATSAPP_DETAIL_ROUTES } from "./fixtures/whatsapp";
 import { problem, renderClientPage, type Routes } from "./harness";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 const NAME = { label: "Customer's name", example: "Ravi" };
 const TIME = { label: "Visit time", example: "Friday, 4 pm" };

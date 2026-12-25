@@ -297,9 +297,7 @@ async def test_publishing_an_agent_with_no_script_is_refused_not_placeholdered()
     # `org:manage`), so the sentence has to work for a business owner too. An agent has no
     # script of its own (D-997): what both readers do next is fill in what the business
     # offers, so the refusal names that screen.
-    assert "What your agents know" in body["remediation"], (
-        "the refusal names the thing that fixes it"
-    )
+    assert "Knowledge" in body["remediation"], "the refusal names the thing that fixes it"
 
     async with tenant_session(tenant_id) as session:
         row = (

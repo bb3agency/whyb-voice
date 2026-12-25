@@ -43,7 +43,7 @@ export default function HelpIndexPage({ params }: { params: Promise<{ slug: stri
       <PageTop
         summary={
           <>
-            Short answers. Pip answers anything else.
+            Pip answers anything else.
             {phone && contact?.hours ? <> We answer {contact.hours}.</> : null}
           </>
         }

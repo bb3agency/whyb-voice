@@ -460,7 +460,7 @@ async def _switch(incident: Incident) -> None:
         await _advance(incident, state="resolved", next_in_s=None, outcome="verified")
         return
     if held:
-        # Line protection has the agent; a voice publish would race its hold.
+        # If a line fails has the agent; a voice publish would race its hold.
         await _advance(incident, state="open", next_in_s=_probe_s(), outcome="voice_waiting")
         return
     failed = agent.voice_id

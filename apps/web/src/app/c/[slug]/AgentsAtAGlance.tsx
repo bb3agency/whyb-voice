@@ -1,19 +1,24 @@
 "use client";
 
-import { ActionRow, ActionRows } from "@/components/console/actionRow";
+import Link from "next/link";
+import { Plus } from "lucide-react";
+
 import { AgentMark } from "@/components/console/agentMark";
-import { Section } from "@/components/console/section";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { ProblemNotice, Skeleton, formatCount, formatIST } from "@/components/ui";
-import type { useAgentStats, useAgents, Agent } from "@/lib/api/agents";
-import { DIRECTION_COPY, isDeleted } from "@/lib/agentState";
-import { lookup } from "@/lib/lookup";
+import { ProblemNotice, Skeleton } from "@/components/ui";
+import type { useAgents, Agent } from "@/lib/api/agents";
+import { isDeleted } from "@/lib/agentState";
 
 import { HOME } from "./_ui/copy";
 import { liveState } from "./agents/AgentBadge";
+import { HOME_ROW, HOME_ROW_LINK, HomeRows } from "./homeRows";
+
+const TITLE = "Agents";
 
 /**
- * EACH AGENT, ONE LINE: is it on, what does it do, how much has it done.
+ * EACH AGENT, ONE LINE: is it on. What it does, how many calls it has had and the last of them are on
+ * the Agents page and the agent's own.
  *
  * The state is `liveState`, the words and tone the roster and the agent page show, so an
  * owner can match this row to the agent they open. It is called here rather than through
@@ -24,35 +29,34 @@ import { liveState } from "./agents/AgentBadge";
  * An agent on the line now says so in place of its state, counted from the live calls the top
  * bar reads (`live`).
  *
- * "Add an agent" is not offered here: the page's top offers it, to the roles that may.
- * The count is the agent's whole history (`/v1/agents/stats` is lifetime by design), so it
- * is labelled "calls so far" rather than passed off as this week's.
+ * `add` is given when adding an agent is on offer and the page's top has no room for it: on any
+ * width, or on a phone alone.
  */
 export function AgentsAtAGlance({
   agents,
-  stats,
   onTrial,
   live,
   href,
+  add,
 }: {
   agents: ReturnType<typeof useAgents>;
-  stats: ReturnType<typeof useAgentStats>;
   /** The account is on a free trial, from the dashboard read's `trial`. */
   onTrial: boolean;
   /** Calls in progress per agent id. Empty while they are unread, which claims nothing. */
   live: ReadonlyMap<string, number>;
   href: (path: string) => string;
+  add?: { href: string; phoneOnly: boolean };
 }) {
   if (agents.isLoading) {
     return (
-      <Section panel title={HOME.agentsTitle}>
+      <Section panel title={TITLE}>
         <Skeleton rows={2} label="Loading your agents" />
       </Section>
     );
   }
   if (!agents.data) {
     return (
-      <Section panel title={HOME.agentsTitle}>
+      <Section panel title={TITLE}>
         <ProblemNotice
           what="Your agents did not load."
           error={agents.error ?? new Error(HOME.offline)}
@@ -67,67 +71,56 @@ export function AgentsAtAGlance({
   if (current.length === 0) return null;
 
   return (
-    <Section panel title={HOME.agentsTitle}>
+    <Section
+      panel
+      title={TITLE}
+      action={
+        add ? (
+          <Link href={add.href} className={`${TEXT_ACTION} ${add.phoneOnly ? "sm:hidden" : ""}`}>
+            <Plus aria-hidden className="size-4" />
+            Add an agent
+          </Link>
+        ) : undefined
+      }
+    >
       {/* A re-read that failed keeps the agents it had, under the notice. */}
       {agents.error ? (
         <div className="mb-4">
           <ProblemNotice what="Your agents did not refresh." error={agents.error} onRetry={() => void agents.refetch()} />
         </div>
       ) : null}
-      <ActionRows>
+      <HomeRows>
         {current.map((agent) => (
           <AgentLine
             key={agent.id}
             agent={agent}
             onTrial={onTrial}
             onCalls={live.get(agent.id) ?? 0}
-            stat={stats.data?.find((row) => row.agent_id === agent.id)}
             href={href(`/agents/${agent.id}`)}
           />
         ))}
-      </ActionRows>
+      </HomeRows>
     </Section>
   );
 }
 
-function AgentLine({
-  agent,
-  onTrial,
-  onCalls,
-  stat,
-  href,
-}: {
-  agent: Agent;
-  onTrial: boolean;
-  onCalls: number;
-  stat: { calls_total: number; last_call_at: string | null } | undefined;
-  href: string;
-}) {
+function AgentLine({ agent, onTrial, onCalls, href }: { agent: Agent; onTrial: boolean; onCalls: number; href: string }) {
   const state = liveState(agent, onTrial);
-  const role = lookup(DIRECTION_COPY, agent.direction)?.label ?? agent.direction;
   return (
-    <ActionRow
-      to={href}
-      lead={<AgentMark id={agent.id} name={agent.name} size="lg" />}
-      title={agent.name}
-      // Beside the name rather than at the row's end: the longest state ("Ready, not taking
-      // calls") would leave the name a sliver in the side column.
-      status={
-        onCalls > 0 ? (
-          <StatusPill tone="ok">{HOME.onCalls(onCalls)}</StatusPill>
-        ) : (
-          <StatusPill wrap tone={state.tone}>{state.label}</StatusPill>
-        )
-      }
-      detail={
-        <>
-          <span className="block">
-            {role}
-            {stat ? ` · ${stat.calls_total === 0 ? "no calls yet" : `${formatCount(stat.calls_total)} ${HOME.callsToday(stat.calls_total)} so far`}` : ""}
-          </span>
-          {stat?.last_call_at ? <span className="block">Last call {formatIST(stat.last_call_at)}</span> : null}
-        </>
-      }
-    />
+    <li className={`flex flex-wrap justify-between gap-y-1 ${HOME_ROW}`}>
+      <span className="flex min-w-0 flex-1 basis-28 items-center gap-3">
+        <AgentMark id={agent.id} name={agent.name} />
+        <Link href={href} className={`min-w-0 text-body text-ink [overflow-wrap:anywhere] ${HOME_ROW_LINK}`}>
+          {agent.name}
+        </Link>
+      </span>
+      {onCalls > 0 ? (
+        <StatusPill tone="ok">{HOME.onCalls(onCalls)}</StatusPill>
+      ) : (
+        <StatusPill wrap tone={state.tone}>
+          {state.label}
+        </StatusPill>
+      )}
+    </li>
   );
 }

@@ -1,10 +1,8 @@
 "use client";
 
-import { Columns3 } from "lucide-react";
-
-import { Popover } from "@/components/arc/popover";
 import { TEXT_ACTION } from "@/components/console/section";
-import { SECONDARY_BUTTON } from "@/components/ui";
+import { ModalDialog } from "@/components/modalDialog";
+import { PRIMARY_BUTTON } from "@/components/ui";
 import type { LeadColumn } from "@/lib/api/leads";
 
 import { columnName } from "./leadsTable";
@@ -12,55 +10,34 @@ import { columnName } from "./leadsTable";
 /**
  * Which columns this client is looking at — and, because the export takes the same
  * selection, which columns leave the building (SURFACES §2, "column chooser mirrored in
- * CSV export").
+ * CSV export"). Opened from the page's ⋯ menu.
  *
- * **The shared `Popover`**, not `<details>`: an inline panel was painted inside whatever
- * stacking context the toolbar sat in, so the page's sticky bars and the assistant could
- * cover it. The popover is portalled, moves focus in, and closes on Escape or a press
- * outside, handing focus back to the button.
+ * Choosing any turns the one-line list into a table with those columns; "Back to one line each" takes the
+ * choice away. The table behind follows each tick, so there is nothing to save.
  *
  * **Every control carries a persistent visible label.** Each checkbox is wrapped in a
  * `<label>` whose text is the column's own name, and the group carries a `<legend>` —
  * axe cannot see a placeholder or a title attribute, and neither can a person who has
  * turned the tooltip off.
  *
- * **`chosen` is what the table is showing**, which is the usual five until the client
- * picks (`lib/leadLabels.DEFAULT_LEAD_COLUMNS`). Clearing the last checkbox, or "Back to
- * the usual columns", returns to `undefined` — no choice — rather than an empty list.
+ * Clearing the last checkbox, or "Back to one line each", returns to `undefined` — no choice — rather than
+ * an empty list.
  */
 export function ColumnChooser({
   available,
   chosen,
   onChange,
-  unavailableReason,
+  onClose,
+  exportNote,
 }: {
-  /** `undefined` while the list request is in flight or has failed — see below. */
-  available: LeadColumn[] | undefined;
-  /** The columns on screen right now: the client's choice, or the usual five. */
+  available: LeadColumn[];
+  /** The columns the list was read with: the client's choice, or the usual five. */
   chosen: string[] | undefined;
   onChange: (next: string[] | undefined) => void;
-  unavailableReason: string | null;
+  onClose: () => void;
+  /** What the CSV holds, in a sentence. */
+  exportNote: string;
 }) {
-  /**
-   * The control is DISABLED until the server has said what the columns are, and the
-   * reason is on the control (BUILD-LOG §52). Rendering an empty chooser over a failed
-   * request would say "this table has no columns", which is a claim about the client's
-   * capture list made from a request that never landed.
-   */
-  if (!available?.length) {
-    return (
-      <button
-        type="button"
-        disabled
-        title={unavailableReason ?? "Reading this table's columns…"}
-        className={SECONDARY_BUTTON}
-      >
-        <Columns3 className="h-4 w-4" />
-        Columns
-      </button>
-    );
-  }
-
   const selected = chosen ?? available.map((c) => c.key);
   const toggle = (key: string) => {
     const next = selected.includes(key)
@@ -72,26 +49,18 @@ export function ColumnChooser({
   };
 
   return (
-    <Popover
-      label="Columns shown here and in the CSV"
-      align="end"
-      className="w-64 max-w-[calc(100vw-1rem)]"
-      trigger={
-        <button
-          type="button"
-          className={SECONDARY_BUTTON}
-          aria-label={`Choose columns, ${selected.length} of ${available.length} shown`}
-        >
-          <Columns3 className="h-4 w-4" />
-          Columns
-          <span className="tabular-nums text-ink-muted">
-            {selected.length}/{available.length}
-          </span>
+    <ModalDialog
+      title="Columns"
+      description={`Shown here and in the CSV. The CSV holds ${exportNote}`}
+      onClose={onClose}
+      actions={
+        <button type="button" onClick={onClose} className={PRIMARY_BUTTON}>
+          Done
         </button>
       }
     >
-      <fieldset>
-        <legend className="mb-2 text-meta font-semibold text-ink">Columns shown here and in the CSV</legend>
+      <fieldset className="mt-3">
+        <legend className="sr-only">Columns shown here and in the CSV</legend>
         {/* The names fade out at the foot while more of them wait below it. */}
         <div className="max-h-72 space-y-1 overflow-y-auto pb-4 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)]">
           {available.map((column) => (
@@ -99,32 +68,20 @@ export function ColumnChooser({
               key={column.key}
               className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm text-ink hover:bg-ink/[0.04] touch:min-h-11"
             >
-              <input
-                type="checkbox"
-                checked={selected.includes(column.key)}
-                onChange={() => toggle(column.key)}
-              />
+              <input type="checkbox" checked={selected.includes(column.key)} onChange={() => toggle(column.key)} />
               <span>{columnName(column)}</span>
             </label>
           ))}
         </div>
-        <div className="mt-3 flex flex-col items-start gap-3">
-          <button
-            type="button"
-            onClick={() => onChange(available.map((c) => c.key))}
-            className={TEXT_ACTION}
-          >
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1">
+          <button type="button" onClick={() => onChange(available.map((c) => c.key))} className={TEXT_ACTION}>
             Show every column
           </button>
-          <button
-            type="button"
-            onClick={() => onChange(undefined)}
-            className={TEXT_ACTION}
-          >
-            Back to the usual columns
+          <button type="button" onClick={() => onChange(undefined)} className={TEXT_ACTION}>
+            Back to one line each
           </button>
         </div>
       </fieldset>
-    </Popover>
+    </ModalDialog>
   );
 }

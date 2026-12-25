@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { Tag } from "lucide-react";
 import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
@@ -15,7 +15,6 @@ import {
   ProblemNotice,
   Skeleton,
 } from "@/components/ui";
-import { TEXT_ACTION_SM } from "@/components/console/section";
 import {
   showsPrice,
   stepCopy,
@@ -29,11 +28,11 @@ import {
 } from "@/lib/api/businessProfile";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { formatPayableINR } from "@/lib/numberDisplay";
-import { useClientRealm, useClientSession } from "@/lib/api/session";
+import { useClientSession } from "@/lib/api/session";
 import { useHeldRows } from "@/lib/useHeldRows";
 import { useDirtyReport, useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
-import { Group, useRowFocus } from "./KnowledgeGroup";
+import { EditInDetails, Group, NONE_YET, Part, useRowFocus } from "./KnowledgeGroup";
 
 /**
  * WHAT THE BUSINESS OFFERS AND WHAT CALLERS OFTEN ASK, on the knowledge screen (D-968).
@@ -109,23 +108,27 @@ function named<T>(items: readonly T[]): { key: string; item: T }[] {
 
 const rowKey = (row: { key: string }) => row.key;
 
-/** The two groups: what the business offers, and its common questions. */
-export function ProfileKnowledge({ query }: { query: string }) {
-  const session = useClientSession();
-  const { href } = useClientRealm();
-  const profile = useBusinessProfile(session);
-  const write = useProfileWrite();
-  const filtered = query.trim() !== "";
+/** The profile's two lists as the page shows them, with an entry being typed held in place. Read by the
+ *  page itself, because the row of the common questions also holds the facts. */
+export function useProfileRows(profile: BusinessProfile | undefined, query: string) {
   const offers = useHeldRows(
-    profile.data &&
-      named(profile.data.services).filter(({ item }) => matches(query, item.name, item.notes, item.price_inr)),
+    profile &&
+      named(profile.services).filter(({ item }) => matches(query, item.name, item.notes, item.price_inr)),
     rowKey,
   );
   const questions = useHeldRows(
-    profile.data && named(profile.data.faqs).filter(({ item }) => matches(query, item.question, item.answer)),
+    profile && named(profile.faqs).filter(({ item }) => matches(query, item.question, item.answer)),
     rowKey,
   );
+  return { offers, questions };
+}
+type ProfileRows = ReturnType<typeof useProfileRows>;
 
+const SAVED_IN = <p>Saved in your business details. Change it here or there.</p>;
+
+/** The profile's read, where it is still out or did not answer. */
+export function ProfileRead() {
+  const profile = useBusinessProfile(useClientSession());
   if (profile.isLoading) {
     return (
       <Panel>
@@ -134,84 +137,76 @@ export function ProfileKnowledge({ query }: { query: string }) {
     );
   }
   // A later read that fails keeps the list, and with it an entry being typed.
-  if (!profile.data) {
+  if (!profile.data || profile.error) {
     return (
       <Panel>
         <ProblemNotice
-          what="Your business profile did not load."
+          what={profile.data ? "Your business profile did not load again." : "Your business profile did not load."}
+          note={profile.data ? "What is below is from a moment ago." : undefined}
           error={profile.error ?? new Error("No answer yet.")}
           onRetry={() => void profile.refetch()}
         />
       </Panel>
     );
   }
+  return null;
+}
 
-  const { services, faqs, wording } = profile.data;
-  const detailsLink = (
-    <Link
-      href={href(`/c/${session.orgSlug}/settings/business`)}
-      className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}
-      aria-label="Edit in Business profile"
-    >
-      Edit
-    </Link>
-  );
-  const info = <p>Saved in your business profile. Change it here or there.</p>;
-
+/** What the business offers. */
+export function ProfileOffers({ id, profile, rows, searching }: { id: string; profile: BusinessProfile; rows: ProfileRows["offers"]; searching: boolean }) {
+  const write = useProfileWrite();
+  const { services, wording } = profile;
   return (
-    <>
-      {profile.error ? (
-        <Panel>
-          <ProblemNotice
-            what="Your business profile did not load again."
-            note="What is below is from a moment ago."
-            error={profile.error}
-            onRetry={() => void profile.refetch()}
-          />
-        </Panel>
-      ) : null}
-      <Group
-        title={stepCopy("services").short}
-        count={services.length}
-        hidden={filtered && offers.rows.length === 0}
-        info={info}
-        status={detailsLink}
-      >
-        {offers.rows.length === 0 ? (
-          <p className="text-meta text-ink-muted">Nothing listed yet.</p>
-        ) : (
-          <ul className="divide-y divide-line border-y border-line" aria-label={stepCopy("services").short}>
-            {offers.rows.map(({ key, item }) => (
-              <ServiceRow
-                key={key}
-                item={item}
-                onTyped={(on) => offers.hold(key, on)}
-                wording={wording}
-                priced={showsPrice(wording, [{ price_inr: item.price_inr ?? "" }])}
-                canWrite={write.allowed}
-              />
-            ))}
-          </ul>
-        )}
-      </Group>
-      <Group
-        title={stepCopy("faqs").short}
-        count={faqs.length}
-        hidden={filtered && questions.rows.length === 0}
-        info={info}
-        status={detailsLink}
-      >
-        {questions.rows.length === 0 ? (
-          <p className="text-meta text-ink-muted">No questions yet.</p>
-        ) : (
-          <ul className="divide-y divide-line border-y border-line" aria-label={stepCopy("faqs").short}>
-            {questions.rows.map(({ key, item }) => (
-              <FaqRow key={key} item={item} canWrite={write.allowed} onTyped={(on) => questions.hold(key, on)} />
-            ))}
-          </ul>
-        )}
-      </Group>
-    </>
+    <Group
+      id={id}
+      // A business that quotes no prices has none to look for here.
+      title={wording.price_label ? "Prices and services" : stepCopy("services").short}
+      tone="compliance"
+      icon={Tag}
+      // Their names: what one is called is the business's own word, which has no plural of ours.
+      value={services.length > 0 ? services.map((service) => service.name).join(", ") : NONE_YET}
+      done={services.length > 0}
+      searching={searching}
+      hidden={searching && rows.rows.length === 0}
+      info={SAVED_IN}
+    >
+      {rows.rows.length === 0 ? (
+        <p className="text-meta text-ink-muted">Nothing listed yet.</p>
+      ) : (
+        <ul className="divide-y divide-line border-y border-line" aria-label={stepCopy("services").short}>
+          {rows.rows.map(({ key, item }) => (
+            <ServiceRow
+              key={key}
+              item={item}
+              onTyped={(on) => rows.hold(key, on)}
+              wording={wording}
+              priced={showsPrice(wording, [{ price_inr: item.price_inr ?? "" }])}
+              canWrite={write.allowed}
+            />
+          ))}
+        </ul>
+      )}
+      <EditInDetails />
+    </Group>
+  );
+}
+
+/** The questions callers often ask, as one of the two lists of their row. */
+export function ProfileQuestions({ profile, rows }: { profile: BusinessProfile; rows: ProfileRows["questions"] }) {
+  const write = useProfileWrite();
+  return (
+    <Part title={stepCopy("faqs").short} count={profile.faqs.length}>
+      {rows.rows.length === 0 ? (
+        <p className="text-meta text-ink-muted">No questions yet.</p>
+      ) : (
+        <ul className="divide-y divide-line border-y border-line" aria-label={stepCopy("faqs").short}>
+          {rows.rows.map(({ key, item }) => (
+            <FaqRow key={key} item={item} canWrite={write.allowed} onTyped={(on) => rows.hold(key, on)} />
+          ))}
+        </ul>
+      )}
+      <EditInDetails />
+    </Part>
   );
 }
 

@@ -1,7 +1,7 @@
 # Runbook — An agent is running something we did not publish
 
 Symptom: the alert `engine_agent_drift_detected` (`WORKER_STALL`) fires, or the ops
-console's **What the voice platform is running** panel shows a non-zero "Running
+console's **Agents that differ** row (Operations) shows a non-zero "Running
 something else". Either way the claim is specific: for N live agents, the voice platform
 was READ BACK and is holding a script, opening line, truthful-answer rule or voice other
 than the one our row says we published.

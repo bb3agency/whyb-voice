@@ -661,7 +661,7 @@ const LIST_CHANGE_TRIES = 3;
 /**
  * Change ONE list of the profile from where it stands NOW. A PATCH replaces the section
  * whole, so the change is applied to a fresh read rather than to whatever this screen
- * loaded earlier: an entry added meanwhile on Business profile, by Pip or in another tab
+ * loaded earlier: an entry added meanwhile on Business details, by Pip or in another tab
  * is kept instead of being written over. The save names the version it read, and one refused
  * for a save in between is made again on the newer list.
  */

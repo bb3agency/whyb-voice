@@ -7,6 +7,9 @@ import { familiesFor } from "@/lib/live/topics";
 
 import { renderClientPage, type ApiCall } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * A delivery that finally failed can be sent again, a retrying one says when it is tried
@@ -94,13 +97,15 @@ describe("a delivery that finally failed", () => {
 
   it("is not offered to a reader who cannot change integrations", async () => {
     await renderClientPage(page, routes(STAFF, [delivery()]));
-    expect(await screen.findByText("Did not arrive", { ignore: "option" })).toBeTruthy();
+    // In the list, and on the row's own line for when it is folded.
+    expect(await screen.findAllByText("Did not arrive", { ignore: "option" })).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /Send this .* again/ })).toBeNull();
   });
 
   it("is not offered once the server says it cannot be sent", async () => {
     await renderClientPage(page, routes(OWNER, [delivery({ resendable: false })]));
-    expect(await screen.findByText("Did not arrive", { ignore: "option" })).toBeTruthy();
+    // In the list, and on the row's own line for when it is folded.
+    expect(await screen.findAllByText("Did not arrive", { ignore: "option" })).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /Send this .* again/ })).toBeNull();
   });
 });
@@ -123,12 +128,13 @@ describe("a filtered log", () => {
       page,
       routes(OWNER, [delivery()], { "/v1/integrations/deliveries?status=delivered": [] }),
     );
-    await screen.findByText("Did not arrive", { ignore: "option" });
+    await screen.findAllByText("Did not arrive", { ignore: "option" });
     fireEvent.change(screen.getByLabelText("Result"), { target: { value: "delivered" } });
     expect(await screen.findByText("No delivery matches these filters.")).toBeTruthy();
     expect(screen.queryByText("Nothing sent yet.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(await screen.findByText("Did not arrive", { ignore: "option" })).toBeTruthy();
+    // In the list, and on the row's own line for when it is folded.
+    expect(await screen.findAllByText("Did not arrive", { ignore: "option" })).toHaveLength(2);
   });
 });
 

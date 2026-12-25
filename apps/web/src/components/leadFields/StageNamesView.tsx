@@ -12,16 +12,18 @@
  */
 
 import { useState } from "react";
-import { Pencil } from "lucide-react";
+import { Milestone, Pencil } from "lucide-react";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, FilterChip, ProblemNotice, SECONDARY_BUTTON, StageDot } from "@/components/ui";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import type { LeadStages, LeadStagesIn, StageKey, StageSuggestions } from "@/lib/api/leadStages";
 import { fieldsOntoLatest } from "@/lib/ontoLatest";
+
+import { LeadPart } from "./LeadPart";
 
 /** `crm.lead_definition.STAGE_LABEL_MAX_CHARS`. */
 export const STAGE_LABEL_MAX = 30;
@@ -84,8 +86,12 @@ export function StageNamesView({
     save.reset();
   };
   return (
-    <Section
-      panel
+    <LeadPart
+      row
+      id="stage-names"
+      tone="people"
+      icon={Milestone}
+      value={data.stages.map((stage) => stage.label).join(", ")}
       title="Stage names"
       description="What your team reads for each stage."
       info="Only the name changes. Counts, filters and alerts stay the same."
@@ -162,6 +168,6 @@ export function StageNamesView({
           ))}
         </ul>
       )}
-    </Section>
+    </LeadPart>
   );
 }

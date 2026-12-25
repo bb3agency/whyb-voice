@@ -34,7 +34,7 @@ export function TryChat({
   agentId: string;
   canWrite?: boolean;
   headingLevel?: 2 | 3;
-  /** Drawn as one half of the Training tab's Try it card, under a small title. */
+  /** Drawn as one half of the agent page's Try it card, under a small title. */
   bare?: boolean;
   /**
    * "Just the business": the agent with the company training and knowledge and no job's

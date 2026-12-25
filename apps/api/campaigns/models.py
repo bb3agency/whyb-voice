@@ -362,7 +362,7 @@ class CampaignMaterial(PKMixin, TimestampMixin, Base):
     a note. `source = 'call'` is a note learned from the campaign's own calls: an answer the
     owner gave to a question the agent could not answer. Removed by archiving, never deleted.
 
-    RETIRED: a campaign picks its sources from What your agents know (`CampaignSource`), and
+    RETIRED: a campaign picks its sources from Knowledge (`CampaignSource`), and
     nothing reads or writes this table. Kept until a later release drops it (hard rule 8)."""
 
     __tablename__ = "campaign_materials"
@@ -391,7 +391,7 @@ class CampaignMaterial(PKMixin, TimestampMixin, Base):
 
 
 class CampaignSource(PKMixin, TimestampMixin, Base):
-    """A source from What your agents know that a campaign is written from (founder, 16 Nov
+    """A source from Knowledge that a campaign is written from (founder, 16 Nov
     2026: campaigns pick from what the agents know). Replaces `campaign_materials`, whose
     live rows migration e3c7a1d9b4f2 carried over and which nothing reads any more."""
 

@@ -262,7 +262,7 @@ def _assert_not_after_call_work(
         raise ProblemError.business_rule(
             "action_sheet_moved",
             "Call results reach a Google Sheet from Integrations.",
-            remediation="Add the sheet on Integrations, under Send results to.",
+            remediation="Add the sheet on Integrations, under Results go to.",
         )
 
 

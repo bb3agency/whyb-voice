@@ -14,7 +14,6 @@ import { EmptySketch } from "@/components/console/emptySketch";
 import { TEXT_ACTION } from "@/components/console/section";
 import { InfoTip } from "@/components/console/infoTip";
 import { LiveDot } from "@/components/console/liveCalls";
-import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { AgentName } from "@/components/console/agentMark";
 import { ResultChip } from "@/components/console/resultChip";
@@ -180,7 +179,7 @@ function plural(n: number, one: string, many: string): string {
 /** Who a call-back is for, in one line: their name, or the number when no name is known. */
 const whoFor = (row: ScheduledCallback) => row.name?.trim() || formatPhone(row.phone_e164);
 
-/** The person, name first and number under it, as Leads and Call logs show them. */
+/** The person, name first and number under it, as Leads and Calls show them. */
 function Person({ row }: { row: ScheduledCallback }) {
   const named = Boolean(row.name?.trim());
   const number = (
@@ -473,34 +472,8 @@ export function CallbacksScreen() {
 
   return (
     <PageStack>
-      <PageTop
-        summary={
-          <>
-            Calls your agents promised to make.{" "}
-            <InfoTip label="call-backs">
-              <ul className="list-disc space-y-1 pl-4">
-                <li>It rings at the time the caller asked for.</li>
-                <li>Calls a Follow-up books show here too.</li>
-                <li>If a check stops it, the row says why.</li>
-                <li>Move it to any time, {windowWords()}.</li>
-                <li>Cancelling does not tell the caller.</li>
-                <li>If it matters, call them yourself.</li>
-              </ul>
-            </InfoTip>
-            {waiting.length > 0 ? (
-              <>
-                {" "}
-                <b className="whitespace-nowrap">
-                  {plural(waiting.length, "call-back", "call-backs").replace(" ", `${atLeast} `)}
-                </b>{" "}
-                waiting{overdue > 0 ? <>, {overdue === waiting.length && overdue > 1 ? "all" : formatCount(overdue)} overdue</> : null}.
-              </>
-            ) : null}
-          </>
-        }
-      />
       {/* The checks every call-back passes qualify a compliance control, so they stay on the page. */}
-        <ul aria-label="Checked before each call-back" className="-mt-2 flex min-h-10 flex-wrap items-center gap-1.5 text-meta text-ink-muted">
+        <ul aria-label="Checked before each call-back" className="flex min-h-7 flex-wrap items-center gap-1.5 text-meta text-ink-muted">
           <li className="inline-flex items-center gap-1">
             <ShieldCheck aria-hidden className="h-3.5 w-3.5 text-brand-strong" />
             Checked first:
@@ -531,6 +504,25 @@ export function CallbacksScreen() {
                 {atLeast}
               </span>{" "}
               {openOnly ? "waiting" : rows.length === 1 ? "call-back" : "call-backs"}
+              {!openOnly && waiting.length > 0 ? (
+                <>
+                  , <b className="font-semibold tabular-nums text-ink">{formatCount(waiting.length)}{atLeast}</b> waiting
+                </>
+              ) : null}
+              {overdue > 0 ? `, ${overdue === waiting.length && overdue > 1 ? "all" : formatCount(overdue)} overdue` : ""}
+              <span className="ml-1.5 inline-flex align-middle">
+                <InfoTip label="call-backs" align="end">
+                  <p>Calls your agents promised to make.</p>
+                  <ul className="list-disc space-y-1 pl-4">
+                    <li>It rings at the time the caller asked for.</li>
+                    <li>Calls a Follow-up books show here too.</li>
+                    <li>If a check stops it, the row says why.</li>
+                    <li>Move it to any time, {windowWords()}.</li>
+                    <li>Cancelling does not tell the caller.</li>
+                    <li>If it matters, call them yourself.</li>
+                  </ul>
+                </InfoTip>
+              </span>
             </p>
           )}
         </div>

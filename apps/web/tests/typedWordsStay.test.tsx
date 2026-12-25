@@ -12,6 +12,10 @@ import type { Me } from "@/lib/api/client";
 import { businessProfileFixture } from "./businessProfileFixture";
 import { agentCallHandling, organizationCallHandling } from "./fixtures/sharedReads";
 import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+
+everyRowOpen();
+teachingOpen();
 
 /**
  * What somebody is typing on the knowledge and agent screens is never taken away by something
@@ -52,6 +56,7 @@ async function knowledge(over: Routes = {}, shared = client()) {
       "/v1/agents": [],
       "/v1/kb/notes": { notes: [] },
       "/v1/kb/uploads": [],
+      ...SCRIPT_COUNTS,
       "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
       "/v1/kb/knows": { facts: FACTS, facts_state: "live", items: [], pinned_not_yet_on: [] },
       "/v1/teach/questions": { items: [], open_count: 0 },
@@ -80,7 +85,7 @@ async function edit(words: string) {
 const search = (words: string) =>
   fireEvent.change(screen.getByRole("searchbox", { name: "Search what your agents know" }), { target: { value: words } });
 
-describe("words typed on What your agents know", () => {
+describe("words typed on Knowledge", () => {
   it("stay when the search no longer matches the fact being rewritten", async () => {
     await knowledge();
     await edit("Parking is free.");
@@ -337,6 +342,6 @@ describe("About the business, written in two tabs", () => {
     expect(await screen.findByText("This changed elsewhere while you were writing")).toBeTruthy();
     expect(box().value).toBe("We build flats and villas.");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(await screen.findByText("We build flats in Miyapur.")).toBeTruthy();
+    expect(await screen.findByText("We build flats in Miyapur.", { selector: "[data-fold-row] > div + div *" })).toBeTruthy();
   });
 });

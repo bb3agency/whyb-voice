@@ -7,8 +7,8 @@
  *
  * Three sections, each with its own colour so the eye keeps them apart:
  *  1. Main task — a green rule: the owner's words, many lines.
- *  2. Sources — a blue ground: what the campaign picked from What your agents know, plus
- *     "Add a file or note", which adds to What your agents know and picks it (founder,
+ *  2. Sources — a blue ground: what the campaign picked from Knowledge, plus
+ *     "Add a file or note", which adds to Knowledge and picks it (founder,
  *     16 Nov 2026: one place holds them). An answer on the Questions tab is added the same way.
  *  3. Script — a dark green rule: Pip writes it from 1 and 2, the owner reviews it part by
  *     part with the same Review / Update / Edit the agent Script page uses, and edits it any

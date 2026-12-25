@@ -1,54 +1,50 @@
 "use client";
 
 import Link from "next/link";
+import { PhoneIncoming, PhoneOutgoing } from "lucide-react";
 
-import { AgentName } from "@/components/console/agentMark";
+import { HoverCard } from "@/components/arc/hover-card";
 import { ResultChip } from "@/components/console/resultChip";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { MonoValue, ProblemNotice, Skeleton, formatDuration, formatINR, formatIST, formatPhone } from "@/components/ui";
+import { StatusPill } from "@/components/console/statusPill";
+import { MonoValue, ProblemNotice, Skeleton, formatINR, formatIST, formatPhone, istDateStamp } from "@/components/ui";
 import { EmptyState } from "@/components/console/emptyState";
 import { EmptySketch } from "@/components/console/emptySketch";
-import { LiveDot } from "@/components/console/liveCalls";
 import { useEnterClass } from "@/components/live/arrivals";
 import type { CallSummary } from "@/lib/api/client";
 import { usePrefetchCall, type useCalls } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
-import { callRowLine, callTitle } from "@/lib/callReview";
+import { callTitle, callbackOverdue } from "@/lib/callReview";
 import { useReadAhead, type ReadAheadProps } from "@/lib/readAhead";
 import { callResult } from "@/lib/resultTone";
 
 import { HOME } from "./_ui/copy";
-import { FollowUpMark, NeedsYouMark, TestCallTag, callAt, isLive } from "./calls/callColumns";
+import { CallPreview, TestCallTag, callAt, isLive, wayWord } from "./calls/callColumns";
+import { HOME_ROW, HOME_ROW_LINK, HomeRows } from "./homeRows";
 
 /**
- * The six most recent calls — the fastest route from "somebody rang" to ringing them
- * back, which is why the number is printed in full (D-436).
- *
- * A list of two-line rows rather than the call log's table: the summary, the cost and the marks
- * would not fit one line of a panel this wide. Who called takes what the agent, the result and
- * the time leave, wrapping instead of being cut, and those three line up down the list (one grid,
- * shared by every row). Where the panel is narrow the same nodes stack into a phone's row.
+ * The six most recent calls, one line each: which way, who, how it ended, what it cost (for a role
+ * the server sends the cost to) and when. The number is printed in full (D-436), because this is the
+ * fastest route from "somebody rang" to ringing back. What was said, the agent and the length are on
+ * Calls, which "See all" opens, and on the call's own page; a resting pointer sees the summary here.
  */
 export function LatestCalls({
   recent,
   allHref,
   callHref,
-  headingLevel = 2,
 }: {
   recent: ReturnType<typeof useCalls>;
   allHref: string;
   callHref: (id: string) => string;
-  /** 3 where it sits under a tab whose own heading is the h2 (an agent's Overview). */
-  headingLevel?: 2 | 3;
 }) {
   const { session } = useClientRealm();
   const readAhead = useReadAhead(usePrefetchCall(session));
+  const priced = recent.data !== undefined && recent.data.some(hasCost);
   const enter = useEnterClass(recent.data ? recent.data.map((call) => call.id) : null);
   return (
     <Section
       panel
       title="Latest calls"
-      headingLevel={headingLevel}
       action={
         <Link href={allHref} className={TEXT_ACTION}>
           See all
@@ -79,139 +75,157 @@ export function LatestCalls({
           hint="Calls show here a few minutes after they end."
         />
       ) : (
-        <div className="@container">
-          <ol
-            aria-label="Latest calls"
-            className="divide-y divide-line @xl:grid @xl:grid-cols-[minmax(0,1fr)_fit-content(9rem)_fit-content(11rem)_auto] @xl:gap-x-5"
-          >
-            {recent.data.map((call) => (
-              <CallRow
-                key={call.id}
-                call={call}
-                href={callHref(call.id)}
-                readAhead={readAhead}
-                className={enter(call.id)}
-              />
-            ))}
-          </ol>
-        </div>
+        <HomeRows as="ol" label="Latest calls">
+          {recent.data.map((call) => (
+            <CallRow
+              key={call.id}
+              call={call}
+              href={callHref(call.id)}
+              readAhead={readAhead}
+              priced={priced}
+              className={enter(call.id)}
+            />
+          ))}
+        </HomeRows>
       )}
     </Section>
   );
 }
 
-/*
- * One grid, placed twice. Every fact is ONE node in reading order, so a screen reader and a test
- * meet each once; only its cell moves.
- *
- *   narrow  | who ................ when |     wide | who     | agent     | result    | when      |
- *           | summary, up to two lines  |          | summary | direction | needs you | len · ₹   |
- *           | result, marks ... len · ₹ |
- *           | agent, direction          |
- *
- * Wide, the summary is one line and its tooltip holds the rest; a phone has no hover, so there
- * it wraps to two. The whole sentence, and what the call captured, live on the call's page.
+function hasCost(call: CallSummary): boolean {
+  return call.credits_used_inr !== null && call.credits_used_inr !== undefined;
+}
+
+/**
+ * When the call was, short: the time today, then "Yesterday", then the day. The whole of it is the
+ * element's title and what a screen reader hears.
  */
-const ROW =
-  "relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.05] @xl:col-span-full @xl:grid-cols-subgrid @xl:gap-x-5 @xl:gap-y-0.5";
-// Below 14rem (large text on a phone) each part has a line of its own: beside the time a name stood one
-// letter to a line.
-const WHO = "col-start-1 row-start-1 min-w-0 @max-[14rem]:col-span-2";
-// No `block` anywhere here: a later `display: block` undoes the clamp's `-webkit-box` and the
-// summary runs on past its lines.
-const HEADLINE = "col-span-2 row-start-2 min-w-0 line-clamp-2 @xl:col-span-1 @xl:col-start-1 @xl:row-start-2 @xl:line-clamp-1";
-// Narrow, the pairs share a line; wide, each wrapper dissolves and its two parts take a cell each.
-const AGENT = "col-span-2 row-start-4 flex min-w-0 flex-wrap items-center gap-x-2 @xl:contents";
-const AGENT_NAME = "min-w-0 @xl:col-start-2 @xl:row-start-1";
-const DIRECTION = "@xl:col-start-2 @xl:row-start-2";
-const OUTCOME = "col-start-1 row-start-3 @max-[14rem]:col-span-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @xl:contents";
-const OUTCOME_WORDS = "@xl:col-start-3 @xl:row-start-1 @xl:justify-self-start";
-const MARKS = "@xl:col-start-3 @xl:row-start-2";
-const WHEN = "col-start-2 row-start-1 text-right @max-xl:self-start @max-[14rem]:col-start-1 @max-[14rem]:row-start-5 @max-[14rem]:text-left @xl:col-start-4";
-const MEASURES = "col-start-2 row-start-3 text-right @max-[14rem]:col-start-1 @max-[14rem]:row-start-6 @max-[14rem]:text-left @xl:col-start-4 @xl:row-start-2";
+function shortWhen(at: string): string {
+  const [day, time] = formatIST(at).split(", ");
+  const on = istDateStamp(new Date(at));
+  if (on === istDateStamp()) return time ?? day!;
+  // India has no daylight saving, so a day back is always 24 hours.
+  return on === istDateStamp(new Date(Date.now() - 86_400_000)) ? "Yesterday" : day!;
+}
+
+/**
+ * How it ended, in one chip. A call that waits on a person says so instead, in amber: that is what
+ * the reader has to act on, and the ending is on the call's page. A person's own mark outranks the
+ * server's "needs you", but not a call-back that is late, because the mark rings nobody.
+ */
+function CallChip({ call }: { call: CallSummary }) {
+  if (isLive(call)) {
+    return (
+      <StatusPill wrap tone="ok">
+        {callResult(call).words}
+      </StatusPill>
+    );
+  }
+  const waits = callbackOverdue(call.callback)
+    ? "Call-back overdue"
+    : call.follow_up_state === "needs_you" || (call.outcome_tag === "needs_you" && !call.follow_up_state)
+      ? "Needs you"
+      : null;
+  if (waits) {
+    return (
+      <ResultChip family="callback" className="whitespace-normal!">
+        {waits}
+      </ResultChip>
+    );
+  }
+  const { words, family } = callResult(call);
+  const done = call.follow_up_state === "resolved";
+  return (
+    <ResultChip family={family} mark={done ? "done" : undefined} className="whitespace-normal!">
+      {words}
+      {done ? <span className="sr-only">, marked done</span> : null}
+    </ResultChip>
+  );
+}
 
 function CallRow({
   call,
   href,
   readAhead,
+  priced,
   className,
 }: {
   call: CallSummary;
   href: string;
   readAhead: (id: string) => ReadAheadProps;
+  /** Some call on the list has a cost, so every line keeps its column. */
+  priced: boolean;
   className: string;
 }) {
-  const line = callRowLine(call);
-  const { words, family } = callResult(call);
   const live = isLive(call);
   const named = Boolean(call.lead_name?.trim());
-  const hasCost = call.credits_used_inr !== null && call.credits_used_inr !== undefined;
+  const outgoing = call.direction === "outbound";
+  const Way = outgoing ? PhoneOutgoing : PhoneIncoming;
+  const at = callAt(call);
+  const link = (
+    // The id in the address is the call's, never the number (hard rule 6).
+    <Link
+      href={href}
+      {...readAhead(call.id)}
+      className={`min-w-0 text-body font-emphasis text-ink [overflow-wrap:anywhere] ${HOME_ROW_LINK}`}
+    >
+      {callTitle(call)}
+    </Link>
+  );
   return (
-    <li className={`${ROW} ${className}`}>
-      <div className={`${WHO} flex flex-wrap items-center gap-x-2 gap-y-0.5`}>
-        <span className="min-w-0 break-words">
-          {/* In the line of text, so the dot stays with a name that wraps. */}
-          {live && (
-            <span className="mr-2 inline-flex align-middle">
-              <LiveDot />
-            </span>
+    // The chips, costs and times stand in columns of their own once the panel has the room. Narrower,
+    // the time goes, which the call's page has; the cost stays, because no other page has it.
+    <li
+      className={`grid ${
+        priced
+          ? "grid-cols-[minmax(0,1fr)_auto_minmax(1.75rem,auto)] @xl:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_4.5rem_5rem]"
+          : "grid-cols-[minmax(0,1fr)_auto] @xl:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_5.5rem]"
+      } ${HOME_ROW} ${className}`}
+    >
+      <div className="flex min-w-0 items-center gap-x-3">
+        <span data-place={outgoing ? "festival" : "sea"} className="shrink-0 text-(--place)">
+          <Way role="img" aria-label={wayWord(call)} className="size-4" />
+        </span>
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+          {live ? (
+            link
+          ) : (
+            <HoverCard trigger={link} label={`Preview of the call with ${callTitle(call)}`}>
+              <CallPreview call={call} />
+            </HoverCard>
           )}
-          {/* The row's one link, stretched over the whole row; its id is the call's, never
-              the number (hard rule 6). */}
-          <Link
-            href={href}
-            {...readAhead(call.id)}
-            className="rounded-sm text-body font-semibold text-ink underline-offset-2 hover:underline after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
-          >
-            {callTitle(call)}
-          </Link>
+          {named && call.caller_e164 ? (
+            <MonoValue className="whitespace-nowrap text-meta tabular-nums text-ink-faint @max-xl:sr-only">
+              {formatPhone(call.caller_e164)}
+            </MonoValue>
+          ) : null}
+          {call.test_call ? <TestCallTag /> : null}
         </span>
-        {named && call.caller_e164 && (
-          <MonoValue className="whitespace-nowrap text-meta tabular-nums text-ink-faint">
-            {formatPhone(call.caller_e164)}
-          </MonoValue>
+      </div>
+      <span className="max-w-44 justify-self-end @max-[20rem]:max-w-26 text-right @xl:max-w-none @xl:justify-self-start @xl:text-left">
+        <CallChip call={call} />
+      </span>
+      {priced ? (
+        <span className="whitespace-nowrap text-right text-meta tabular-nums text-ink-muted">
+          {hasCost(call) ? (
+            <>
+              <span className="sr-only">Cost </span>
+              <span>{formatINR(call.credits_used_inr!)}</span>
+            </>
+          ) : null}
+        </span>
+      ) : null}
+      <span className="whitespace-nowrap text-right text-meta tabular-nums text-ink-muted @max-xl:sr-only">
+        {live ? (
+          "Now"
+        ) : at ? (
+          <time dateTime={at} title={formatIST(at)}>
+            {shortWhen(at)}
+          </time>
+        ) : (
+          "—"
         )}
-        {call.test_call && <TestCallTag />}
-      </div>
-      {/* A call on the line has no summary; its result says "On the line". */}
-      {live ? null : (
-        <p
-          title={line.text}
-          className={`${HEADLINE} text-meta ${line.pending ? "italic text-ink-faint" : "text-ink-muted"}`}
-        >
-          {line.text}
-        </p>
-      )}
-      <div className={AGENT}>
-        {call.agent_name ? (
-          <span className={`${AGENT_NAME} text-body text-ink`}>
-            <AgentName id={call.agent_id} name={call.agent_name} />
-          </span>
-        ) : null}
-        <span className={`${DIRECTION} text-meta text-ink-muted`}>{call.direction === "outbound" ? "Outgoing" : "Incoming"}</span>
-      </div>
-      <div className={OUTCOME}>
-        <span className={OUTCOME_WORDS}>
-          {/* A call on the line has no result yet: its words stay plain beside the live dot. */}
-          {live ? <span className="text-meta font-semibold text-brand-strong">{words}</span> : <ResultChip family={family} className="whitespace-normal!">{words}</ResultChip>}
-        </span>
-        <span className={`${MARKS} inline-flex items-center gap-x-2 whitespace-nowrap empty:hidden`}>
-          <NeedsYouMark call={call} />
-          <FollowUpMark state={call.follow_up_state} />
-        </span>
-      </div>
-      <p className={`${WHEN} whitespace-nowrap text-meta tabular-nums text-ink-muted`}>{formatIST(callAt(call))}</p>
-      <p className={`${MEASURES} whitespace-nowrap text-meta tabular-nums text-ink-muted`}>
-        <span className="sr-only">Length </span>
-        {formatDuration(call.duration_s || null)}
-        {hasCost ? (
-          <>
-            <span aria-hidden> · </span>
-            <span className="sr-only">Cost </span>
-            <span>{call.credits_used_inr ? formatINR(call.credits_used_inr) : "—"}</span>
-          </>
-        ) : null}
-      </p>
+      </span>
     </li>
   );
 }

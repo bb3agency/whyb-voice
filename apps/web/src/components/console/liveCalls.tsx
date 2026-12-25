@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 
-import { useCalls, useWriteAccess } from "@/lib/api/hooks";
+import { useCalls, useCallsToday, useWriteAccess } from "@/lib/api/hooks";
 import { liveRatePhrase, useLiveRate } from "@/lib/api/liveRate";
 import { useClientRealm } from "@/lib/api/session";
 import { BAR_STATUS } from "@/components/console/statusPill";
+import { formatCountOf } from "@/components/ui";
 
 /** The wire value of a call that is happening now (`calls.status`). */
 export const LIVE_STATUS = "in_progress";
@@ -31,16 +32,25 @@ export function LiveDot({ className = "" }: { className?: string }) {
   );
 }
 
+export type LiveNow = {
+  /** What the bar says: "1 call now", "9 calls today", or that it could not check. Null: nothing yet. */
+  words: string | null;
+  /** The same for a screen reader, with what the calls cost a minute. */
+  label: string;
+  title?: string;
+  href: string;
+  live: boolean;
+};
+
 /**
- * "Live: 2 calls" in the client header — how many calls are in progress across the
- * account, opening the call when there is one and the filtered call log when there are more.
+ * What the top bar says of the calls in progress: how many, opening the call when there is one and the
+ * filtered list when there are more; and with none, how many there were today.
  *
- * Read from the existing `/v1/calls?status=in_progress` through `useCalls`, so it polls on
- * the same 20-second cadence as every other call list and adds no endpoint. Nothing while
- * the first read is out and nothing on zero; a failed read says it could not check,
- * because its silence would read as "no calls live".
+ * Read from the existing `/v1/calls?status=in_progress` through `useCalls`, so it polls on the same
+ * 20-second cadence as every other call list and adds no endpoint. Nothing while the first read is out;
+ * a failed read says it could not check, because its silence would read as "no calls live".
  */
-export function LiveCallsPill({ slug, compact = false }: { slug: string; compact?: boolean }) {
+export function useLiveNow(slug: string): LiveNow {
   const { session, href } = useClientRealm();
   const live = useCalls(session, { status: LIVE_STATUS, limit: LIVE_PAGE });
   // What they cost a minute (W9.3), from the server, for a reader with billing access and
@@ -48,55 +58,47 @@ export function LiveCallsPill({ slug, compact = false }: { slug: string; compact
   const billing = useWriteAccess(session, "billing:read", "see what calls cost").allowed;
   const rate = useLiveRate(session, billing && (live.data?.length ?? 0) > 0);
   const money = billing ? liveRatePhrase(rate.data) : null;
-  if (live.isPending) return null;
-  // A failed read is not "no calls live": it says in words that it could not check.
+  const none = live.data !== undefined && !(live.data.length > 0);
+  const today = useCallsToday(session, none);
+  const log = href(`/c/${slug}/calls`);
+  if (live.isPending) return { words: null, label: "", href: log, live: false };
   if (live.isError) {
-    return (
-      <Link
-        href={href(`/c/${slug}/calls`)}
-        aria-label="Live calls: could not check. Open Call logs to try again."
-        title="We could not check for calls in progress. Open Call logs to try again."
-        className={`${BAR_STATUS} text-ink-muted`}
-      >
-        <span aria-hidden className="h-2 w-2 rounded-full bg-ink-faint" />
-        {/* On a phone a grey dot and a dash stand where the count would be, as the live
-            pill does: the sentence took the whole bar from the page title. */}
-        <span className="max-sm:sr-only">
-          <span className="text-ink-muted">Live calls:</span> {"could not check"}
-        </span>
-        <span aria-hidden className="sm:hidden">
-          —
-        </span>
-      </Link>
-    );
+    return {
+      words: "Calls not checked",
+      label: "Live calls: could not check. Open Calls to try again.",
+      title: "We could not check for calls in progress. Open Calls to try again.",
+      href: log,
+      live: false,
+    };
   }
   // Nothing live, or an answer that is not a list: "undefined calls" is no news.
-  if (!(live.data.length > 0)) return null;
+  if (none) {
+    const words = today === undefined ? null : today === 0 ? "No calls today" : `${formatCountOf(today, "call")} today`;
+    return { words, label: words ?? "", href: log, live: false };
+  }
   const count = live.data.length;
   const label = count >= LIVE_PAGE ? `${LIVE_PAGE}+` : String(count);
   const noun = count === 1 ? "call" : "calls";
   // One call opens that call, where the live panel shows how long it has run; several open the
   // call log filtered to the ones in progress.
   const only = count === 1 ? live.data[0] : undefined;
-  const target = only
-    ? `/c/${slug}/calls/${only.id}`
-    : `/c/${slug}/calls?status=${LIVE_STATUS}`;
+  return {
+    words: `${label} ${noun} now`,
+    label: `${label} ${noun} in progress now${money ? `, ${money}` : ""}`,
+    title: money ?? undefined,
+    href: href(only ? `/c/${slug}/calls/${only.id}` : `/c/${slug}/calls?status=${LIVE_STATUS}`),
+    live: true,
+  };
+}
+
+/** The first part of the bar's status box. */
+export function LiveCallsPill({ slug }: { slug: string }) {
+  const now = useLiveNow(slug);
+  if (now.words === null) return null;
   return (
-    <Link
-      href={href(target)}
-      aria-label={`${label} ${noun} in progress now${money ? `, ${money}` : ""}`}
-      title={compact && money ? money : undefined}
-      className={`${BAR_STATUS} text-ink max-sm:min-w-11 max-sm:justify-center max-sm:px-1.5`}
-    >
-      <LiveDot />
-      {/* On a phone "Live:" goes to the reader only; the dot says it, and "1 call" what is counted.
-          Under 360px, or with larger words, there is room for the number alone. */}
-      <span>
-        <span className="text-ink-muted max-sm:sr-only">Live: </span>
-        <span className="tabular-nums">{label}</span>
-        <span className="max-[22.5rem]:sr-only"> {noun}</span>
-        {money ? <span className={`text-ink-muted ${compact ? "max-[1400px]:hidden" : "max-md:hidden"}`}> · {money}</span> : null}
-      </span>
+    <Link href={now.href} aria-label={now.label} title={now.title} className={`${BAR_STATUS} ${now.live ? "text-ink" : "text-ink-muted"}`}>
+      {now.live ? <LiveDot /> : null}
+      <span className="tabular-nums">{now.words}</span>
     </Link>
   );
 }

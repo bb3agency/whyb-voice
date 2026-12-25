@@ -8,6 +8,16 @@ and rises by itself with every release (`apps/web/next.config.ts`). Dates are IS
 
 Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 
+- **The console says it in fewer words.** The menu has 12 entries in place of 34, and the pages that
+  belong together stand as tabs over one page: Call-backs and Make a call beside Calls, Follow-ups
+  beside Leads, Improve and Practice calls beside Performance, Business details beside Knowledge.
+  Settings is one page of rows, and the Dashboard, Agents, Inbound, Knowledge, Performance,
+  Integrations and Billing are rows that say what is set and open when pressed, as a campaign is.
+  Nothing was taken away and every old address still opens the same screen (D-1205).
+- **The bar over every page does more.** One field finds a person, a call or a page. Calls now and
+  minutes left stand in one box, New starts a campaign, a call, an agent or something to teach
+  from anywhere, and your account, help and signing out are at the right. On a phone the bar names the business and says
+  the one thing worth knowing.
 - **Money, dates and busy moments were checked a third time.** Statements and the wallet agree to the
   paisa, "call me later today" is today, low credit is said again in the morning and not at midnight,
   and a slow outside service no longer holds up everybody else.

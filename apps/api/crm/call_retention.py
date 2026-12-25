@@ -1,4 +1,4 @@
-"""How long this account keeps call recordings and transcripts, for the Call logs line (W12.9).
+"""How long this account keeps call recordings and transcripts, for the Calls line (W12.9).
 
 Read from the account's own `retention_policies` rows, never from
 `compliance/retention_defaults`: an account's periods may differ from the defaults, and the

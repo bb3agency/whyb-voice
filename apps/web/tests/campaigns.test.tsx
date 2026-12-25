@@ -661,7 +661,7 @@ describe("one campaign's page", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "Answer it" }))[0]);
     fireEvent.change(screen.getByLabelText("What should the agent say?"), { target: { value: "Yes, behind the shop." } });
     fireEvent.click(screen.getByRole("button", { name: "Keep this answer" }));
-    expect(await screen.findByText("Answer added to What your agents know")).toBeTruthy();
+    expect(await screen.findByText("Answer added to Knowledge")).toBeTruthy();
     expect(screen.getByRole("button", { name: "See the script" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Answer it" })).toBeTruthy();
   });

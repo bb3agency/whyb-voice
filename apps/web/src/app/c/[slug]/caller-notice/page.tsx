@@ -88,7 +88,7 @@ export default function CallerNoticePage() {
         <PageTop summary={COPY.description} />
         <Panel>
           {notice.isError ? (
-            <ProblemNotice error={notice.error} what="Your privacy notice did not load." onRetry={() => void notice.refetch()} />
+            <ProblemNotice error={notice.error} what="Privacy notice did not load." onRetry={() => void notice.refetch()} />
           ) : (
             <Skeleton rows={8} label={COPY.loading} />
           )}

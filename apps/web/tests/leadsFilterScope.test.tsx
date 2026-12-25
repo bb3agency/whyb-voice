@@ -18,6 +18,7 @@ import { shiftDay } from "@/lib/callFilters";
 import { readInfoTip } from "./infoTip";
 import { csv, lensOf, problem, renderClientPage, stillLoading, stubDownloads, type ApiCall } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
+import { filterButton, isOff, pageMenuItem } from "./listTools";
 
 /**
  * WHAT THE SCREEN IS ALLOWED TO SAY ABOUT AN ACCOUNT WITH FILTERS ON.
@@ -151,7 +152,7 @@ function lastSearchLens(calls: ApiCall[]): Record<string, unknown> {
 
 /** Tick "Assigned to me" — a real server-side filter that the old chain never saw. */
 async function filterByOwner(): Promise<void> {
-  const chip = await screen.findByRole("button", { name: "Assigned to me" });
+  const chip = await filterButton("Assigned to me");
   await act(async () => {
     fireEvent.click(chip);
   });
@@ -169,7 +170,7 @@ async function askQuestion(text: string): Promise<void> {
 describe("the empty state belongs to the filters, not to the business", () => {
   it("does not say 'Nobody here yet' when the OWNER filter is what emptied the table", async () => {
     const { container } = await renderClientPage(<LeadsPage />, routes());
-    await screen.findByRole("button", { name: "Assigned to me" });
+    await filterButton("Assigned to me");
 
     await filterByOwner();
     // The page before stays, dimmed, until the filtered answer lands.
@@ -290,7 +291,7 @@ describe("the two counts say what they are counts OF", () => {
         }),
       }),
     );
-    await screen.findByRole("button", { name: "Assigned to me" });
+    await filterButton("Assigned to me");
 
     // Unfiltered, both sentences are about the account, and they may say so. The scope
     // of the stage counts is behind the ⓘ beside the count now.
@@ -332,7 +333,7 @@ describe("while the next answer is on its way", () => {
   it("keeps a captured answer that is filtering on screen when nobody holds it any more", async () => {
     window.sessionStorage.setItem("whyb:screen:acme:leads", JSON.stringify({ facetValues: { reason: ["root_canal"] } }));
     const { calls } = await renderClientPage(<LeadsPage />, routes());
-    const chip = await screen.findByRole("button", { name: /root canal/i });
+    const chip = await filterButton(/^root canal/i);
     expect(chip.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(chip);
     await waitFor(() => expect(lastSearchLens(calls).f ?? []).toEqual([]));
@@ -369,7 +370,7 @@ describe("while the next answer is on its way", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("radio", { name: /^Goal reached/ }));
     });
-    expect(container.textContent).toMatch(/1 person\./);
+    expect(container.textContent).toMatch(/Showing 1 of 1 person/);
     expect(container.textContent).not.toMatch(/1 person at/);
   });
 });
@@ -379,7 +380,7 @@ it("exports the search as typed, not the list from a moment before", async () =>
   const { calls } = await renderClientPage(<LeadsPage />, routes({ "POST /v1/leads/export.csv": csv("Name\n") }));
   await screen.findByText("Ramesh Kumar");
   fireEvent.change(screen.getByLabelText("Search leads"), { target: { value: "Ramesh" } });
-  fireEvent.click(screen.getByRole("button", { name: /Export CSV/ }));
+  fireEvent.click(await pageMenuItem(/Export CSV/));
   await waitFor(() => {
     const sent = calls.find((call) => call.path === "/v1/leads/export.csv");
     expect(sent && lensOf(sent).search).toBe("Ramesh");
@@ -393,10 +394,8 @@ describe("the CSV refusal is on the screen, not only in a tooltip", () => {
 
     await askQuestion("3BHK in Gachibowli");
 
-    const button = screen.getByRole("button", {
-      name: /Export CSV/,
-    }) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    const button = await pageMenuItem(/Export CSV/);
+    expect(isOff(button)).toBe(true);
     // The assertion that would have caught it: the sentence is in the DOCUMENT, not in
     // an attribute of a control that takes no focus and receives no hover on touch.
     expect(container.textContent).toContain(
@@ -413,10 +412,8 @@ describe("the CSV refusal is on the screen, not only in a tooltip", () => {
       routes({ "/v1/me": STAFF }),
     );
 
-    const button = (await screen.findByRole("button", {
-      name: /Export CSV/,
-    })) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
+    const button = await pageMenuItem(/Export CSV/);
+    expect(isOff(button)).toBe(true);
     expect(container.textContent).toContain(
       "Only an account owner can export leads.",
     );
@@ -431,7 +428,7 @@ describe("the CSV refusal is on the screen, not only in a tooltip", () => {
       routes({ "/v1/me": problem(503, { title: "Service unavailable" }) }),
     );
 
-    await screen.findByRole("button", { name: /Export CSV/ });
+    await pageMenuItem(/Export CSV/);
     expect(container.textContent).not.toContain(
       "Only an account owner can export leads.",
     );
@@ -442,10 +439,8 @@ describe("the CSV refusal is on the screen, not only in a tooltip", () => {
 
   it("says nothing when the export is available", async () => {
     const { container } = await renderClientPage(<LeadsPage />, routes());
-    const button = (await screen.findByRole("button", {
-      name: /Export CSV/,
-    })) as HTMLButtonElement;
-    expect(button.disabled).toBe(false);
+    const button = await pageMenuItem(/Export CSV/);
+    expect(isOff(button)).toBe(false);
     expect(container.textContent).not.toContain(
       "A question cannot be exported",
     );
@@ -485,7 +480,9 @@ describe("the call filters (D-893) are server filters on the one lens", () => {
     );
     // Narrowed by calls, emptied by the filter: never "you have no leads".
     expect(await screen.findByText("No people match these filters.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Filters/ }).textContent).toBe("Filters· 3");
+    expect(screen.getByRole("button", { name: "Filters, 3 on" })).toBeTruthy();
+    // Each can be taken off by itself without opening them.
+    expect(screen.getByRole("button", { name: "Remove the filter: Last call: Missed" })).toBeTruthy();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
@@ -512,7 +509,7 @@ describe("a campaign's results link narrows the table to the leads it reached (D
     try {
       const { calls } = await renderClientPage(<LeadsPage />, routes());
       await waitFor(() => expect(lastSearchLens(calls).campaign_id).toBe("camp-1"));
-      const chip = await screen.findByRole("button", { name: "One campaign's leads" });
+      const chip = await screen.findByRole("button", { name: "Remove the filter: One campaign's leads" });
       await act(async () => {
         fireEvent.click(chip);
       });

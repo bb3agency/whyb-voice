@@ -12,9 +12,9 @@
  * - PASTE A KEY (WhatsApp providers, Razorpay, the client's own API): sealed on save and
  *   never shown again — the list carries a fingerprint only.
  *
- * Every service stands in ONE place: a connected one is a box with its accounts, and one that is
- * not yet is a box under "Connect more". Never both, or the owner reads the same fact twice and
- * matches them up themselves (REDESIGN-2).
+ * Every service is ONE box that keeps its place whether or not it is connected (D-1205): its state
+ * and one button, and its accounts open under it. Under the boxes, everything else on the page is the
+ * rows of one card, which this draws too because WhatsApp, its keys and the boxes share their state.
  *
  * Only the owner connects or removes an account; an operator viewing the account is
  * refused by the server with the reason, which renders here as the error.
@@ -26,9 +26,8 @@ import { KeyRound, Plus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { Why } from "@/components/why";
 import { Panel } from "@/components/console/panel";
-import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
+import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { FieldMessage, useFormValidation } from "@/components/formValidation";
@@ -42,6 +41,7 @@ import {
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCount,
 } from "@/components/ui";
 import {
   PROVIDER_LABELS,
@@ -58,17 +58,18 @@ import {
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
-import { WHATSAPP_ANCHOR } from "@/lib/api/whatsapp";
 
 import type { KeyKind } from "../agents/actions/params";
-import { CALLER_MESSAGES, INTEGRATIONS_ON_CALLS, INTEGRATION_ACCOUNTS, INTEGRATION_KEYS } from "./anchors";
-import { AccountLine, ProviderBox, ProviderGrid } from "./ProviderBox";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowValue } from "@/components/console/rowValue";
+import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
+import { INTEGRATIONS_ON_CALLS, INTEGRATION_ACCOUNTS, INTEGRATION_KEYS } from "./anchors";
+import { CallerMessagesRow } from "./CallerMessagesRow";
+import { AccountLine, KeyBox, KeyGrid, ServiceBox, ServiceGrid } from "./ProviderBox";
 import { SectionBoundary } from "./SectionBoundary";
 import { UsedBy, WhatStops } from "./UsedBy";
 import { useAccountSignIn } from "./useAccountSignIn";
 import { WhatsAppEntry, useWhatsAppState } from "./whatsapp/WhatsAppEntry";
 import { WhatsAppSection } from "./whatsapp/WhatsAppSection";
-import { CallerMessagesPanel } from "@/components/whatsapp/CallerMessages";
 import { wordsFor } from "@/lib/plainWords";
 import { useScrollToHash } from "@/lib/scrollToHash";
 
@@ -124,6 +125,7 @@ export function ConnectedAccounts({
   canConnect = canWrite,
   onBroken,
   children,
+  after,
 }: {
   session: Session;
   canWrite: boolean;
@@ -132,13 +134,15 @@ export function ConnectedAccounts({
   canConnect?: boolean;
   /** Told when an account here needs reconnecting, whose filled button is then the page's one. */
   onBroken?: (broken: boolean) => void;
-  /** Stands between the accounts and WhatsApp, whose set-up is long: where results go. */
+  /** The rows before WhatsApp's, whose set-up is long: what is used on calls, and where results go. */
   children?: ReactNode;
+  /** The rows after the keys. */
+  after?: ReactNode;
 }) {
   const { href } = useClientRealm();
   const creds = useCredentials(session);
   const status = useConnectionsStatus(session);
-  // "Connect WhatsApp" on a campaign and in this list names the section below.
+  // "Connect WhatsApp" on a campaign and in this list names a row below.
   useScrollToHash(!creds.isLoading && !status.isLoading);
   const { signIn, connect, complete, error: signInError, statusFor } = useAccountSignIn(session);
   const usage = useCredentialUsage(session);
@@ -150,6 +154,8 @@ export function ConnectedAccounts({
   const [tested, setTested] = useState<{ id: string; result: CredentialTest } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<IntegrationCredential | null>(null);
   const [adding, setAdding] = useState(false);
+  // The service whose accounts are open under its box.
+  const [managing, setManaging] = useState<OAuthKind | null>(null);
   const [replacing, setReplacing] = useState<string | null>(null);
   // The key just replaced: its form is gone, so its row says so and its button takes the focus.
   const [replaced, setReplaced] = useState<string | null>(null);
@@ -272,39 +278,42 @@ export function ConnectedAccounts({
   const whatsAppKeys = keys.filter((c) => WHATSAPP_KINDS.includes(c.kind));
 
   const keysPanel = (
-    <div id={INTEGRATION_KEYS} ref={keysRef} className="scroll-mt-5">
-      <Section
-        title="Keys"
-        description="Paste a key once. We never show it again."
-        descriptionOnPhone
-        action={
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            disabled={!canConnect}
-            onClick={() => setAdding((v) => !v)}
-            aria-expanded={adding}
-          >
-            <Plus aria-hidden className="h-3.5 w-3.5" />
-            Add a key
-          </button>
-        }
-      >
+    <FoldSection
+      id={INTEGRATION_KEYS}
+      title="Keys"
+      tone="settings"
+      icon={KeyRound}
+      hint="Paste a key once. We never show it again."
+      value={
+        <RowValue>
+          {creds.data ? (keys.length === 0 ? "No keys yet" : `${formatCount(keys.length)} saved`) : creds.isError ? NOT_LOADED : null}
+        </RowValue>
+      }
+    >
+      <div ref={keysRef} className="scroll-mt-20 space-y-4">
+        <button
+          type="button"
+          className={SECONDARY_BUTTON_SM}
+          disabled={!canConnect}
+          onClick={() => setAdding((v) => !v)}
+          aria-expanded={adding}
+        >
+          <Plus aria-hidden className="h-3.5 w-3.5" />
+          Add a key
+        </button>
         {adding ? (
-          <Panel className={keys.length > 0 ? "mb-4" : ""}>
-            <div className="max-w-xl">
-              <AddKey
-                key={addKind}
-                session={session}
-                initialKind={addKind}
-                onDone={(id) => {
-                  setAdding(false);
-                  setAdded(id ?? null);
-                  focusDue.current = id !== undefined;
-                }}
-              />
-            </div>
-          </Panel>
+          <div className="max-w-xl">
+            <AddKey
+              key={addKind}
+              session={session}
+              initialKind={addKind}
+              onDone={(id) => {
+                setAdding(false);
+                setAdded(id ?? null);
+                focusDue.current = id !== undefined;
+              }}
+            />
+          </div>
         ) : null}
         {/* The same read as the accounts list, whose notice carries the retry: here the
             failure is named, never left as an empty card that reads like "no keys". */}
@@ -317,9 +326,9 @@ export function ConnectedAccounts({
           <p className="text-body text-ink-muted">No keys yet.</p>
         ) : null}
         {keys.length > 0 ? (
-          <ProviderGrid roomy>
+          <KeyGrid>
             {keys.map((c) => (
-              <ProviderBox
+              <KeyBox
                 key={c.id}
                 service={c.kind}
                 icon={KeyRound}
@@ -379,10 +388,10 @@ export function ConnectedAccounts({
                 }
               />
             ))}
-          </ProviderGrid>
+          </KeyGrid>
         ) : null}
-      </Section>
-    </div>
+      </div>
+    </FoldSection>
   );
 
   const whatsApp = useWhatsAppState(session, whatsAppKeys);
@@ -391,8 +400,6 @@ export function ConnectedAccounts({
     mine: creds.data?.filter((c) => c.kind === s.kind) ?? [],
     available: status.data?.[s.kind] === true,
   }));
-  const connected = services.filter((s) => s.mine.length > 0);
-  const others = services.filter((s) => s.mine.length === 0);
 
   /** The one press that starts a sign-in for a service, whichever way it looks. */
   const signInButton = (s: (typeof services)[number]) => ({
@@ -402,147 +409,137 @@ export function ConnectedAccounts({
     pendingLabel: complete.isPending ? "Finishing…" : "Opening sign-in…",
     successLabel: "Connected",
   });
-  // What we do in the account, behind "Why?" after the line it explains.
+  // What we do in the account, behind its (i).
   const whatWeDo = (s: (typeof services)[number]) => (
     <>
-      {s.what}{" "}
-      {s.why && (s.available || s.mine.length > 0) ? (
-        <Why inline about={s.label}>
-          {(Array.isArray(s.why) ? s.why : [s.why]).map((line) => (
-            <span key={line} className="block">
-              {line}
-            </span>
-          ))}
-        </Why>
-      ) : null}
+      <p>{s.what}</p>
+      {s.why && (s.available || s.mine.length > 0)
+        ? (Array.isArray(s.why) ? s.why : [s.why]).map((line) => <p key={line}>{line}</p>)
+        : null}
     </>
   );
 
-  const anyUnavailable = status.data !== undefined && creds.data !== undefined && others.some((s) => !s.available);
-
   return (
     <>
-      <div id={INTEGRATION_ACCOUNTS} className="scroll-mt-5">
-        <Section
-          title="Accounts your agents use"
-          description="Connect each one once. Then choose which agents may use it."
-          descriptionOnPhone
-        >
-          {/* Both reads decide each row: without the status, every service would read "Not
-              available yet" while it loads or after it failed, which is a false statement. */}
-          {creds.isPending || status.isPending || whatsApp.loading ? (
-            <Skeleton rows={4} />
-          ) : creds.isError ? (
+      <section id={INTEGRATION_ACCOUNTS} className="scroll-mt-5">
+        <h2 className="sr-only">Accounts your agents use</h2>
+        {/* Both reads decide each box: without the status, every service would read "Not
+            available yet" while it loads or after it failed, which is a false statement. */}
+        {creds.isPending || status.isPending || whatsApp.loading ? (
+          <Panel>
+            <Skeleton rows={3} />
+          </Panel>
+        ) : creds.isError ? (
+          <Panel>
             <ProblemNotice what="Your accounts did not load." error={creds.error} onRetry={() => void creds.refetch()} />
-          ) : status.isError ? (
+          </Panel>
+        ) : status.isError ? (
+          <Panel>
             <ProblemNotice what="The services you can connect did not load." error={status.error} onRetry={() => void status.refetch()} />
-          ) : (
-            <div className="space-y-5">
-              {connected.length > 0 || whatsApp.connected ? (
-                <ProviderGrid roomy>
-                  {connected.map((s) => {
-                    // A second account is the rare case: a quiet button, after the accounts' own.
-                    // With one account it stands on that account's line, not on a line of its own.
-                    const another = (
-                      <ActionButton variant="text" {...signInButton(s)}>
-                        <Plus aria-hidden className="h-3.5 w-3.5" />
-                        Connect another
+          </Panel>
+        ) : (
+          <ServiceGrid>
+            <WhatsAppEntry whatsApp={whatsApp} />
+            {services.map((s) => {
+              const connected = s.mine.length > 0;
+              const broken = s.mine.some(needsReconnect);
+              const open = connected && managing === s.kind;
+              return (
+                <ServiceBox
+                  key={s.kind}
+                  service={s.kind}
+                  name={s.label}
+                  about={whatWeDo(s)}
+                  state={
+                    broken ? (
+                      <StatusPill wrap tone="warn">Needs reconnecting</StatusPill>
+                    ) : connected ? (
+                      <StatusPill tone="ok">Connected</StatusPill>
+                    ) : s.available ? null : (
+                      <StatusPill wrap>Not available yet</StatusPill>
+                    )
+                  }
+                  result={signInResult(s.kind)}
+                  action={
+                    connected ? (
+                      <button
+                        type="button"
+                        className={SECONDARY_BUTTON_SM}
+                        aria-expanded={open}
+                        aria-label={`${open ? "Close" : "Manage"} ${s.label}`}
+                        onClick={() => setManaging(open ? null : s.kind)}
+                      >
+                        {open ? "Close" : "Manage"}
+                      </button>
+                    ) : // Nothing to press while it cannot be connected: no dead button.
+                    s.available ? (
+                      <ActionButton variant="secondary-sm" {...signInButton(s)} aria-label={`Connect ${s.label}`}>
+                        Connect
                       </ActionButton>
-                    );
-                    const alone = s.mine.length === 1;
-                    return (
-                    <ProviderBox
-                      key={s.kind}
-                      service={s.kind}
-                      name={s.label}
-                      state={
-                        s.mine.some(needsReconnect) ? (
-                          <StatusPill wrap tone="warn">Needs reconnecting</StatusPill>
-                        ) : (
-                          <StatusPill tone="ok">Connected</StatusPill>
-                        )
-                      }
-                      what={whatWeDo(s)}
-                      result={signInResult(s.kind)}
-                      action={alone ? undefined : another}
+                    ) : null
+                  }
+                  open={open}
+                >
+                  {s.mine.map((c, i) => (
+                    <AccountLine
+                      key={c.id}
+                      actions={accountActions(
+                        c,
+                        // A second account is the rare case: a quiet button, on the last account's line.
+                        i === s.mine.length - 1 ? (
+                          <ActionButton variant="text" {...signInButton(s)}>
+                            <Plus aria-hidden className="h-3.5 w-3.5" />
+                            Connect another
+                          </ActionButton>
+                        ) : undefined,
+                      )}
+                      result={checkResult(c)}
                     >
-                      {s.mine.map((c) => (
-                        <AccountLine key={c.id} actions={accountActions(c, alone ? another : undefined)} result={checkResult(c)}>
-                          <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
-                            <WrapAddress>{c.label}</WrapAddress>
-                          </p>
-                          <UsedBy usage={usage.data} ids={[c.id]} />
-                        </AccountLine>
-                      ))}
-                    </ProviderBox>
-                    );
-                  })}
-                  {whatsApp.connected ? <WhatsAppEntry whatsApp={whatsApp} usage={usage.data} /> : null}
-                </ProviderGrid>
-              ) : null}
-              {others.length > 0 || !whatsApp.connected ? (
-                <div className="space-y-3">
-                  {connected.length > 0 || whatsApp.connected ? (
-                    <h3 className="text-body font-semibold text-ink">Connect more</h3>
-                  ) : null}
-                  <ProviderGrid>
-                    {others.map((s) => (
-                      <ProviderBox
-                        key={s.kind}
-                        service={s.kind}
-                        name={s.label}
-                        state={s.available ? null : <StatusPill wrap>Not available yet</StatusPill>}
-                        what={whatWeDo(s)}
-                        result={signInResult(s.kind)}
-                        // Nothing to press while it cannot be connected: no dead button.
-                        action={
-                          s.available ? (
-                            <ActionButton variant="secondary-sm" {...signInButton(s)}>
-                              Connect {s.label}
-                            </ActionButton>
-                          ) : null
-                        }
-                      />
-                    ))}
-                    {whatsApp.connected ? null : <WhatsAppEntry whatsApp={whatsApp} usage={usage.data} />}
-                  </ProviderGrid>
-                </div>
-              ) : null}
-            </div>
-          )}
-          {anyUnavailable ? (
-            <p className="mt-3 text-meta text-ink-muted">
-              Need one that is not available yet?{" "}
-              <Link href={href(`/c/${session.orgSlug}/help`)} className="underline underline-offset-2">
-                Ask us
-              </Link>
-              .
-            </p>
-          ) : null}
-        </Section>
-      </div>
-      {keysPanel}
+                      <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
+                        <WrapAddress>{c.label}</WrapAddress>
+                      </p>
+                      <UsedBy usage={usage.data} ids={[c.id]} />
+                    </AccountLine>
+                  ))}
+                </ServiceBox>
+              );
+            })}
+            <ServiceBox
+              icon={Plus}
+              name="Need another?"
+              action={
+                <Link href={href(`/c/${session.orgSlug}/help`)} className={SECONDARY_BUTTON_SM}>
+                  Ask us
+                </Link>
+              }
+            />
+          </ServiceGrid>
+        )}
+      </section>
 
-      {children}
-
-      <div id={WHATSAPP_ANCHOR} className="scroll-mt-5">
+      <div className={OPEN_ALL_UNDER}>
+      <FoldGroup rows className={EVEN_ROWS}>
+        {children}
         <SectionBoundary name="WhatsApp">
-        <WhatsAppSection
-          session={session}
-          canWrite={canConnect}
-          providerKeys={whatsAppKeys}
-          onPasteKey={(kind) => {
-            setAddKind(kind);
-            setAdding(true);
-            requestAnimationFrame(() => keysRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-          }}
-        />
+          <WhatsAppSection
+            session={session}
+            canWrite={canConnect}
+            providerKeys={whatsAppKeys}
+            usedBy={<UsedBy usage={usage.data} ids={whatsApp.connections} />}
+            onPasteKey={(kind) => {
+              setAddKind(kind);
+              setAdding(true);
+              openFold(INTEGRATION_KEYS);
+              requestAnimationFrame(() => keysRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+            }}
+          />
         </SectionBoundary>
-      </div>
-      <div id={CALLER_MESSAGES} className="scroll-mt-5">
         <SectionBoundary name="messages to your callers">
-          <CallerMessagesPanel session={session} />
+          <CallerMessagesRow session={session} />
         </SectionBoundary>
+        {keysPanel}
+        {after}
+      </FoldGroup>
       </div>
 
       {pendingDelete && (

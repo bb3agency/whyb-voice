@@ -1,24 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Download } from "lucide-react";
+import { ArrowRight, Download, Target } from "lucide-react";
 
 import { formatDateRange } from "@/components/arc/ist-dates";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { Section } from "@/components/console/section";
 import { SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/components/ui";
 import { useQualityWeeks, type QualityWeek } from "@/lib/api/analytics";
 import { useClientRealm } from "@/lib/api/session";
 import { saveCsv, tableCsv } from "@/lib/csvDownload";
 
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+
 export const QUALITY_COPY = {
-  title: "Goals and mistakes by week",
+  title: "Goals and mistakes",
   info:
     "Every answered call is read once after it ends. Goal reached counts calls with a clear yes or no. Your own test calls are left out. India time, weeks start on Monday.",
   loading: "Reading the weeks",
   error: "Your goals and mistakes did not load.",
   empty: "No answered calls have been read yet.",
+  none: "No calls read yet",
   download: "Download",
   questions: "Questions to answer",
 } as const;
@@ -59,33 +62,50 @@ export function QualityWeeks() {
     { id: "mistakes", header: HEADERS[4], align: "right", card: "half", cell: (w) => formatCount(w.calls_with_mistakes), hideBelow: "sm" },
   ];
 
+  const read = weeks.some((w) => w.calls_read > 0);
+  const judged = weeks.find((w) => w.judged > 0);
+  const open = data?.gap_agents.reduce((sum, agent) => sum + agent.open_questions, 0) ?? 0;
+
   return (
-    <Section
-      panel
+    <FoldSection
+      id="performance-goals"
       title={QUALITY_COPY.title}
+      tone="task"
+      icon={Target}
       info={QUALITY_COPY.info}
-      action={
-        data && weeks.some((w) => w.calls_read > 0) ? (
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            aria-label={`${QUALITY_COPY.download}: ${QUALITY_COPY.title}`}
-            onClick={() => saveCsv(tableCsv(HEADERS, weeks.map(cells)), "call-quality-weeks")}
-          >
-            <Download aria-hidden className="h-3.5 w-3.5" />
-            {QUALITY_COPY.download}
-          </button>
-        ) : undefined
+      value={
+        <RowValue chip={open > 0 ? `${formatCount(open)} to answer` : null}>
+          {!data
+            ? quality.error
+              ? NOT_LOADED
+              : null
+            : !read
+              ? QUALITY_COPY.none
+              : judged
+                ? `${formatCount(judged.goal_reached)} of ${formatCount(judged.judged)} reached the goal`
+                : null}
+        </RowValue>
       }
     >
       {quality.error && !data ? (
         <EmptyState variant="error" message={QUALITY_COPY.error} error={quality.error} onRetry={() => void quality.refetch()} />
       ) : !data ? (
         <Skeleton rows={3} label={QUALITY_COPY.loading} />
-      ) : !weeks.some((w) => w.calls_read > 0) ? (
+      ) : !read ? (
         <p className="text-body text-ink-muted">{QUALITY_COPY.empty}</p>
       ) : (
         <div className="space-y-3">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              className={SECONDARY_BUTTON_SM}
+              aria-label={`${QUALITY_COPY.download}: ${QUALITY_COPY.title}`}
+              onClick={() => saveCsv(tableCsv(HEADERS, weeks.map(cells)), "call-quality-weeks")}
+            >
+              <Download aria-hidden className="h-3.5 w-3.5" />
+              {QUALITY_COPY.download}
+            </button>
+          </div>
           <DataTable
             rows={weeks}
             columns={columns}
@@ -109,6 +129,6 @@ export function QualityWeeks() {
           ) : null}
         </div>
       )}
-    </Section>
+    </FoldSection>
   );
 }

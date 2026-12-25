@@ -247,6 +247,19 @@ export function useDashboard(session: Session): UseQueryResult<Dashboard> {
   });
 }
 
+/**
+ * How many calls today, for the bar over every screen: the Dashboard's own read, from the same cache,
+ * asked for at most once a minute and never polled, so no screen costs more than it did.
+ */
+export function useCallsToday(session: Session, enabled: boolean): number | undefined {
+  return useQuery({
+    queryKey: queryKeys.dashboard(session.orgSlug),
+    queryFn: () => apiRequest<Dashboard>(session, "/v1/dashboard"),
+    staleTime: 60_000,
+    enabled,
+  }).data?.calls_today;
+}
+
 export function useCalls(
   session: Session,
   filters: { status?: string; agent_id?: string; limit?: number } = {},

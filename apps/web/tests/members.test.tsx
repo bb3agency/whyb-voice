@@ -563,7 +563,7 @@ describe("what the invite flow shows", () => {
     expect(
       screen.getByRole("button", { name: `Cancel the invite to ${INVITE.email}` }),
     ).toBeTruthy();
-    expect(container.textContent).toContain("1 unused invite");
+    expect(container.textContent).toContain("Invited");
   });
 
   it("sends an invitation again from its row and says so beside the button", async () => {

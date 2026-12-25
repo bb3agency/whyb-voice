@@ -65,7 +65,7 @@ export const page: IntegrationPageCopy = {
           kind: "steps",
           items: [
             { title: "You: have a Meta app", body: "Lead notices are sent through an app in your own Meta developer account. Your ad agency may have one already." },
-            { title: "You: add the source", body: "Go to Lead sources & hours, press Add source and choose Meta Lead Ads. Paste the App Secret, which Meta keeps under App settings, Basic." },
+            { title: "You: add the source", body: "Go to Sources and hours, press Add source and choose Meta Lead Ads. Paste the App Secret, which Meta keeps under App settings, Basic." },
             { title: "You: copy two values into Meta", body: "Open Meta setup and recovery from the source's menu. Put its Callback URL and Verify token into the webhook screen of your app, for the Page object, and subscribe to leadgen." },
             { title: "You: connect the page to the app", body: "Meta sends notices only for a page that has the app installed. The person doing this needs advertising rights on the page." },
             { title: "We: attach the page key", body: "Tell us the page. We add the key that lets us read the answers." },

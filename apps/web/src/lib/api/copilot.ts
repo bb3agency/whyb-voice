@@ -134,7 +134,7 @@ const INVALIDATES: Record<string, readonly (readonly string[])[]> = {
   team_alert_contact: [["team-alerts"]],
   knowledge_refresh: [["kb-uploads"], ["kb"], ["kb-knows"]],
   connection_disconnect: [["actions", "credentials"], ["agents"], ["agent"]],
-  // D-940: the Follow-ups screens' own refresh (`followUpKeys.all`), and Lead sources & hours,
+  // D-940: the Follow-ups screens' own refresh (`followUpKeys.all`), and Sources and hours,
   // which says whether "Call new leads" is on.
   follow_up_draft: FOLLOW_UP_KEYS,
   follow_up_publish: FOLLOW_UP_KEYS,

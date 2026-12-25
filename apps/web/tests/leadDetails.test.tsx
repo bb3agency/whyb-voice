@@ -18,6 +18,14 @@ import { useAssistantRequests, type AssistantRequest } from "@/lib/copilot/launc
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { BUSINESS_TYPES_FIXTURE } from "./businessTypesFixture";
 import { PLATFORM_LEAD_STAGES, problem, renderClientPage } from "./harness";
+import { openRows } from "./listTools";
+
+/** The page's parts are rows, closed at first; these tests are about what is in them. */
+async function renderOpen(...page: Parameters<typeof renderClientPage>): ReturnType<typeof renderClientPage> {
+  const rendered = await renderClientPage(...page);
+  await openRows();
+  return rendered;
+}
 
 /**
  * Lead details (founder decision 15; per campaign and line since D-1029): the fixed core shown
@@ -182,7 +190,7 @@ describe("the lead details screen", () => {
       return null;
     }
     render(<Listener />);
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields(),
@@ -198,7 +206,7 @@ describe("the lead details screen", () => {
 
   it("keeps the drafted details onto the ticked jobs, ticking only lists nobody chose", async () => {
     const own = line({ id: "l2", name: "After hours", digest: "d2", fields: [field("flavour", "Flavour")], untouched: false });
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields({ can_draft: false, draft: DRAFTED, jobs: [line(), own] }),
@@ -222,7 +230,7 @@ describe("the lead details screen", () => {
   });
 
   it("says a reviewed draft was made once and is the owner's to edit", async () => {
-    await renderClientPage(<LeadDetailsScreen />, {
+    await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields({
@@ -243,7 +251,7 @@ describe("the lead details screen", () => {
   });
 
   it("shows one card per job, named, with its state and a link to its page", async () => {
-    await renderClientPage(<LeadDetailsScreen />, {
+    await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line({ fields: [field("product", "Product", true)] })] }),
@@ -257,15 +265,31 @@ describe("the lead details screen", () => {
     expect(screen.getByRole("link", { name: "New campaign" }).getAttribute("href")).toContain("/campaigns/new");
   });
 
+  it("says on a closed row what the line notes, and how many changes wait inside", async () => {
+    await renderOpen(<LeadDetailsScreen />, {
+      "/v1/me": OWNER,
+      "/v1/call-outcomes": callOutcomes(),
+      "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line({ fields: [field("product", "Product", true), field("flavour", "Flavour")] })] }),
+      "/v1/inbound-lines/l1/notes": notes([field("product", "Product", true), field("flavour", "Flavour")]),
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Close all" }));
+    const row = screen.getByRole("button", { name: "Front desk" });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    expect(row.closest("section")?.textContent).toContain("Product, Flavour");
+    expect(screen.queryByRole("link", { name: "Open the line" })).toBeNull();
+    fireEvent.click(row);
+    expect(screen.getByRole("link", { name: "Open the line" })).toBeTruthy();
+  });
+
   it("saves an added detail through the job's own notes write, with the digest it read", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line({ fields: [field("product", "Product", true)] })] }),
       "/v1/inbound-lines/l1/notes": notes([field("product", "Product", true)]),
       "PUT /v1/inbound-lines/l1/notes": notes([field("product", "Product", true), field("pack_size", "Pack size")], "d2"),
     });
-    await within(await card()).findByText("Product");
+    expect((await within(await card()).findAllByText("Product")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Add a detail" }));
     fireEvent.change(screen.getAllByLabelText(/^Name/).at(-1) as HTMLElement, {
       target: { value: "Pack size" },
@@ -280,7 +304,7 @@ describe("the lead details screen", () => {
   });
 
   it("loads the standard set into a card as an unsaved change from Import", async () => {
-    await renderClientPage(<LeadDetailsScreen />, {
+    await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line({ untouched: false, fields: [field("flavour", "Flavour")] })] }),
@@ -294,7 +318,7 @@ describe("the lead details screen", () => {
   });
 
   it("puts the starting set onto the ticked jobs after a confirm", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields({ ...SHOP, jobs: [line()] }),
@@ -314,7 +338,7 @@ describe("the lead details screen", () => {
 
 describe("the core in the business's own words", () => {
   it("renames a core detail and sends the usual name back as blank", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields(),
@@ -342,7 +366,7 @@ describe("the core in the business's own words", () => {
       core_labels_digest: "n2",
     });
     let elsewhere = false;
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": () => (elsewhere ? theirs : leadFields()),
@@ -375,7 +399,7 @@ describe("the core in the business's own words", () => {
   });
 
   it("offers no rename to someone who may not change the details", async () => {
-    await renderClientPage(<LeadDetailsScreen />, {
+    await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": { ...OWNER, permissions: ["org:read", "agents:read"] },
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields(),
@@ -388,7 +412,7 @@ describe("the core in the business's own words", () => {
 describe("how calls end (D-836)", () => {
   it("offers no deleted agent to choose", async () => {
     const deleted = { ...STARTING_AGENT, id: "a2", name: "Old counter", status: "archived" };
-    await renderClientPage(<LeadDetailsScreen />, {
+    await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ agents: [STARTING_AGENT, { ...STARTING_AGENT, id: "a3", name: "Sales desk" }, deleted] }),
@@ -399,7 +423,7 @@ describe("how calls end (D-836)", () => {
   });
 
   it("says the general outcomes are in use while the agent's own are written", async () => {
-    await renderClientPage(<LeadDetailsScreen />, {
+    await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ agents: [STARTING_AGENT] }),
@@ -413,7 +437,7 @@ describe("how calls end (D-836)", () => {
   });
 
   it("saves the owner's list on its own, known keys kept and a new one without a key", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ agents: [{ ...STARTING_AGENT, starting: false, draft: "done" }] }),
@@ -442,7 +466,7 @@ describe("how calls end (D-836)", () => {
 
   it("asks before an outcome is deleted, and Cancel keeps it", async () => {
     const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ agents: [owned] }),
@@ -470,7 +494,7 @@ describe("how calls end (D-836)", () => {
 
   it("saves the other outcomes while a new one still has no name", async () => {
     const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ agents: [owned] }),
@@ -497,7 +521,7 @@ describe("how calls end (D-836)", () => {
       outcomes: [...owned.outcomes, { key: "asked_price", label: "Asked price only", meaning: "", counts_when: "", not_when: "", lead_status: "contacted" as const }],
     };
     let saves = 0;
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": () => callOutcomes({ agents: [saves > 0 ? stored : owned] }),
@@ -537,7 +561,7 @@ describe("how calls end (D-836)", () => {
     };
     let saves = 0;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    await renderClientPage(
+    await renderOpen(
       <LeadDetailsScreen />,
       {
         "/v1/me": OWNER,
@@ -572,7 +596,7 @@ describe("how calls end (D-836)", () => {
       outcomes: [{ ...buy, meaning: "Their meaning." }, { ...not, key: "asked_price", label: "Asked price" }],
     };
     let elsewhere = false;
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": () => callOutcomes({ agents: [elsewhere ? theirs : owned] }),
@@ -623,7 +647,7 @@ describe("how calls end (D-836)", () => {
   });
 
   it("refuses two outcomes with one name before asking the server", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ agents: [STARTING_AGENT] }),
@@ -655,7 +679,7 @@ describe("how calls end (D-836)", () => {
 describe("write them for me (D-841)", () => {
   it("offers the draft again after it failed, and asks the server for it", async () => {
     const failed = { ...STARTING_AGENT, draft: "failed" as const };
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({ agents: [failed] }),
@@ -672,7 +696,7 @@ describe("write them for me (D-841)", () => {
   });
 
   it("does not offer it while a draft is being written or once the outcomes are the owner's", async () => {
-    await renderClientPage(<LeadDetailsScreen />, {
+    await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({
@@ -728,7 +752,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
   const BASE = "/v1/inbound-lines/l1/lead-suggestions";
 
   it("says when it last checked as every other time on the screen", async () => {
-    await renderClientPage(<LeadDetailsScreen />, {
+    await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": withBhk(),
@@ -739,7 +763,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
   });
 
   it("shows each change with why, and accepting one asks the server and re-reads the list", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": withBhk(),
@@ -783,7 +807,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       source: "purpose" as const,
       callers: 0,
     };
-    await renderClientPage(<LeadDetailsScreen />, {
+    await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": withBhk(),
@@ -812,7 +836,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       source: "purpose" as const,
       callers: 0,
     });
-    await renderClientPage(<LeadDetailsScreen />, {
+    await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": withBhk(),
@@ -833,7 +857,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
 
   it("says when the suggestions could not be read, and reads them again on Retry", async () => {
     let failed = false;
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": withBhk(),
@@ -862,7 +886,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     const NOTES_PATH = "/v1/inbound-lines/l1/notes";
     const SAVED = { ...BHK_NOTES, fields: [{ ...BHK, enum_values: [...BHK.enum_values, "6BHK"] }], digest: "d2" };
     let list = BHK_NOTES;
-    const { calls } = await renderClientPage(
+    const { calls } = await renderOpen(
       <ToastProvider>
         <LeadDetailsScreen />
       </ToastProvider>,
@@ -892,7 +916,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
   });
 
   it("accepts all of them in one request", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": withBhk(),
@@ -911,7 +935,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     let accepted = false;
     const NOTES_PATH = "/v1/inbound-lines/l1/notes";
     const SAVED = { ...notes(), fields: [{ ...BHK, enum_values: [...BHK.enum_values, "6BHK"] }], digest: "d2" };
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": withBhk(),
@@ -954,7 +978,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
   });
 
   it("turns one down, and holds Accept while the owner has unsaved edits", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": withBhk(),
@@ -976,7 +1000,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
   });
 
   it("says when it is checking, when the allowance stopped it, and checks again on request", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": withBhk(),
@@ -999,7 +1023,7 @@ describe("the stages in the business's own words", () => {
   });
 
   it("names the goal stage from a suggestion and sends the others back as blank", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields(),
@@ -1029,7 +1053,7 @@ describe("the stages in the business's own words", () => {
     let elsewhere = false;
     let refused = false;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    const { calls } = await renderClientPage(
+    const { calls } = await renderOpen(
       <LeadDetailsScreen />,
       {
         "/v1/me": OWNER,
@@ -1073,7 +1097,7 @@ describe("the stages in the business's own words", () => {
   });
 
   it("offers no stage rename, and asks for no suggestions, to someone who may not change it", async () => {
-    const { calls } = await renderClientPage(<LeadDetailsScreen />, {
+    const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": { ...OWNER, permissions: ["org:read", "agents:read", "leads:read"] },
       "/v1/call-outcomes": callOutcomes(),
       "/v1/lead-fields": leadFields(),

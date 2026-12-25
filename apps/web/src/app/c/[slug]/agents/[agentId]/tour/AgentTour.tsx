@@ -3,9 +3,8 @@
 /**
  * "SHOW ME AROUND" — a short tour of the agent page that the owner starts (D-855).
  *
- * It never opens by itself. The trigger sits under the header line; once a person has
- * taken the tour on this browser it turns from the brand colour to muted ink and stays
- * where it was. `?tour=1` opens it once from a link the owner clicked (`TOUR_PARAM`).
+ * It never opens by itself: "Show me around" in the agent's ⋯ menu asks for it by the address
+ * (`?tour=1`, `TOUR_PARAM`), as a link from another screen may.
  *
  * WHY A MANUAL POPOVER AND NOT `<dialog showModal>`. The step card sits beside the thing
  * it points at, which is left clear while the page around it is dimmed but readable: the tour pattern
@@ -16,16 +15,15 @@
  * focus goes back to the trigger. A browser without the Popover API shows the same
  * fixed-position layer at `z-modal`.
  *
- * WHY THE TOUR NEVER SWITCHES TABS. Every target is visible from any tab: three tab
- * buttons, the header's Try it, and Pip's launcher in the console header. Opening a tab for
- * the owner would go through the unsaved-edits guard, which can stop on a confirm dialog
- * halfway through a step.
+ * WHY THE TOUR NEVER OPENS A ROW. Every target is on screen while the rows are shut: three of
+ * them, the header's Try it, and Pip's launcher in the console header. A row opened halfway through
+ * would push the next step's target down the page.
  *
  * The layer is not portalled: it renders inside the page so the accessibility sweep
  * scans it with the page (`tests/a11y.test.tsx`).
  */
 
-import { Compass, X } from "lucide-react";
+import { X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
@@ -39,42 +37,23 @@ import {
 
 import { PRIMARY_BUTTON, PRIMARY_BUTTON_SM, QUIET_ICON_BUTTON, SECONDARY_BUTTON, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { useFocusTrap } from "@/lib/focusTrap";
-import { useMe } from "@/lib/api/hooks";
-import { useClientSession } from "@/lib/api/session";
 
 import {
   BOTTOM_TABS_ATTR,
   placeCard,
-  readSeen,
   SHEET_BELOW_PX,
   TOUR_PARAM,
   TOUR_STEPS,
-  writeSeen,
   type AnyTourStep,
   type Box,
   type Placement,
 } from "./tourModel";
 
-const TRIGGER =
-  "press inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-body font-emphasis hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:min-h-11 dark:hover:bg-white/5";
-
 export function AgentTour() {
-  const session = useClientSession();
-  const me = useMe(session);
-  const userId = me.data?.user_id ?? null;
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
   const [step, setStep] = useState<number | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  // Unknown until read after mount (storage does not exist on the server): drawn quiet,
-  // so an owner who has seen it never sees the button flash to the brand colour.
-  const [seen, setSeen] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    if (userId) setSeen(readSeen(userId));
-  }, [userId]);
-
   const asked = params.get(TOUR_PARAM) === "1";
   const handledAsk = useRef(false);
   useEffect(() => {
@@ -91,32 +70,16 @@ export function AgentTour() {
 
   const close = useCallback(() => {
     setStep(null);
-    setSeen(true);
-    if (userId) writeSeen(userId);
-    // Opened from `?tour=1`, nothing had focus to give back to; the trigger is the place a
-    // keyboard user can start it again from.
+    // The menu entry that opened it is gone with its menu, so there is nothing to give the focus
+    // back to; the menu's button is the place a keyboard user can start it again from.
     requestAnimationFrame(() => {
-      if (document.activeElement === document.body || document.activeElement === null) trigger.current?.focus();
+      if (document.activeElement === document.body || document.activeElement === null) {
+        document.querySelector<HTMLElement>('[data-slot="page-top"] [aria-haspopup="menu"]')?.focus();
+      }
     });
-  }, [userId]);
+  }, []);
 
-  return (
-    <div className="flex">
-      {/* On a phone it is an entry of the header's menu instead (`agentHeader.tsx`). */}
-      <button
-        ref={trigger}
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={step !== null}
-        onClick={() => setStep(0)}
-        className={`max-sm:hidden ${TRIGGER} ${seen === false ? "text-brand-strong" : "text-ink-muted hover:text-ink"}`}
-      >
-        <Compass aria-hidden className="h-4 w-4" />
-        Show me around
-      </button>
-      {step !== null && <TourLayer steps={TOUR_STEPS} step={step} onStep={setStep} onClose={close} />}
-    </div>
-  );
+  return step === null ? null : <TourLayer steps={TOUR_STEPS} step={step} onStep={setStep} onClose={close} />;
 }
 
 /** The highlight's distance outside the target, so the ring never covers its edge. */
@@ -337,8 +300,8 @@ function scrolledFrom(target: HTMLElement): number {
 }
 
 /**
- * Scrolls only when the target is out of view or would sit under the phone sheet. A tab
- * off the end of the scrolling tab row is brought in sideways by `inline: "nearest"`.
+ * Scrolls only when the target is out of view or would sit under the phone sheet. One off the end
+ * of a row that scrolls sideways is brought in by `inline: "nearest"`.
  */
 function bringIntoView(target: HTMLElement, reduce: boolean): void {
   if (typeof target.scrollIntoView !== "function") return;
@@ -348,7 +311,7 @@ function bringIntoView(target: HTMLElement, reduce: boolean): void {
   const offRow = rect.left < 0 || rect.right > window.innerWidth;
   const offPage = rect.top < scrolledFrom(target) || rect.bottom > lowest;
   if (!offRow && !offPage) return;
-  // "start" only when it is under the sheet: a tab that is merely off the end of its row
+  // "start" only when it is under the sheet: a target that is merely off the end of its row
   // must not move the page up or down as well.
   target.scrollIntoView({
     block: sheet && offPage ? "start" : "nearest",

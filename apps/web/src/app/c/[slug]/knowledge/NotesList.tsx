@@ -74,8 +74,8 @@ export function NotesList({
   const removed = notes.filter((note) => note.state === "removed" && query(note.name));
 
   return (
-    // The list starts and ends on its panel's own padding, as the page's other lists do.
-    <div className="[&>ul:first-child]:-mt-2 [&>ul:last-child]:-mb-3">
+    // The list starts and ends on its row's own padding, as the page's other lists do.
+    <div className="[&>ul]:border-y-0 [&>ul:first-child]:-mt-3 [&>ul:last-child]:-mb-3">
       {live.length > 0 ? (
         <ul className="divide-y divide-line border-y border-line">
           {live.map((note) => (
@@ -241,7 +241,7 @@ function RemovedNotes({ notes, canWrite, under }: { notes: KbNote[]; canWrite: b
       variant="row"
       title="Removed notes"
       status={formatCount(notes.length)}
-      headingLevel={4}
+      headingLevel={3}
       className={`border-t border-line [&:not([open])]:-mb-3.5 [&>div]:px-0 [&>div]:pb-0 [&>summary]:px-0 ${under ? "" : "mt-3"}`}
     >
       <ul className="-my-3 divide-y divide-line">

@@ -6,6 +6,7 @@ import { PhoneCall, PhoneOff } from "lucide-react";
 import { useLanded } from "@/app/admin/useLanded";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { PageTop } from "@/components/console/pageTop";
 import { SavedTick } from "@/components/console/savedTick";
 import { FIELD, FIELD_HINT, FIELD_LABEL, NoticeBox } from "@/components/ui";
 import { TypedConfirmation } from "@/components/typedConfirmation";
@@ -39,8 +40,9 @@ import { useInlineForm } from "./useInlineForm";
  * current position — a resume is as platform-wide as a halt, which is why the rose
  * section stays put while the button inside it changes class.
  *
- * The heading level is unchanged by the swap: `Card`'s title is an `<h2>` and so is the
- * zone's, under the `<h1>` the admin shell prints (`admin/layout.tsx`).
+ * While calls run, the button stands alone at the top of the page, where an incident finds it at
+ * once, and the zone opens under it with what the halt does. Halted, the zone stands open: whoever
+ * finds the platform halted reads why before anything else.
  */
 export function OutboundHaltPanel({
   state,
@@ -56,6 +58,32 @@ export function OutboundHaltPanel({
   const halted = state.outbound_halted;
   // What was done, from the form that did it: the state above is read again only after the tick shows.
   const [did, setDid] = useState("Halted");
+
+  const lever = (
+    <>
+      <ActionButton
+        ref={form.opener}
+        variant={halted ? "primary" : "danger"}
+        title={access.reason ?? undefined}
+        disabled={!access.allowed}
+        onClick={form.show}
+      >
+        {halted ? <PhoneCall aria-hidden className="h-4 w-4" /> : <PhoneOff aria-hidden className="h-4 w-4" />}
+        {actionOf(halted)}
+      </ActionButton>
+      <SavedTick at={form.savedAt} label={did} />
+    </>
+  );
+
+  if (!halted && !form.open) {
+    return (
+      <>
+        {/* Not over a state nobody has read: a switch whose position is unknown is not offered. */}
+        {known && <PageTop actions={lever} />}
+        {!access.allowed && <LockedReason reason={access.reason} />}
+      </>
+    );
+  }
 
   return (
     <DangerZone title="Outgoing calls: every client at once">
@@ -91,19 +119,7 @@ export function OutboundHaltPanel({
             }}
           />
         ) : (
-          <div className="flex flex-wrap items-center gap-3">
-            <ActionButton
-              ref={form.opener}
-              variant={halted ? "primary" : "danger"}
-              title={access.reason ?? undefined}
-              disabled={!access.allowed}
-              onClick={form.show}
-            >
-              {halted ? <PhoneCall aria-hidden className="h-4 w-4" /> : <PhoneOff aria-hidden className="h-4 w-4" />}
-              {actionOf(halted)}
-            </ActionButton>
-            <SavedTick at={form.savedAt} label={did} />
-          </div>
+          <div className="flex flex-wrap items-center gap-3">{lever}</div>
         )}
         {!access.allowed && <LockedReason reason={access.reason} />}
       </div>

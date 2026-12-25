@@ -23,7 +23,7 @@ import { NO_BUSINESS_COPY, problem, renderAdminPage, renderClientPage, stillLoad
 
 /**
  * D-827: the account's own AI-written examples are laid over the per-trade table, which
- * stays the fallback until the first copy lands; the Business profile screen says when they
+ * stays the fallback until the first copy lands; the Business details screen says when they
  * were last written and asks Pip for a refresh.
  */
 
@@ -186,7 +186,7 @@ function Section({ canWrite = true }: { canWrite?: boolean }) {
   return <BusinessCopySection session={useClientSession()} canWrite={canWrite} />;
 }
 
-describe("the Business profile's examples row", () => {
+describe("the Business details's examples row", () => {
   it("says when they were written and asks Pip for a refresh", async () => {
     const asked = listenToPip();
     const { calls } = await renderClientPage(<Section />, { "/v1/business-copy": LANDED });

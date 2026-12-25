@@ -8,7 +8,7 @@ true before a route reaches a browser. D-524, closing D-523.
               page, which is about calling credit.
 
 D-522 gave the assistant the console's inventory (`screens.py`), so it can now answer
-*where* a screen is — "Credits & billing, under Account in the left sidebar". It
+*where* a screen is — "Billing, in the left sidebar". It
 still could not answer *take me there*, and D-523 recorded exactly what closes that: an
 event on the ask stream, a browser that acts on it, and a decision about which tier a
 screen change stands behind.
@@ -32,7 +32,7 @@ receipt saying what happened, where the result is, and how to take it back.
 
 ═══ WHAT THE MODEL MAY SAY, AND WHY A PATH IS NOT IN IT ═══
 
-The tool takes a screen's **NAME** — "Credits & billing" — and never a route. That is the whole
+The tool takes a screen's **NAME** — "Billing" — and never a route. That is the whole
 open-redirect argument, and it is structural rather than filtered: no path-shaped value
 crosses the model boundary in either direction, so there is nothing a crafted `SCREEN STATE`
 block (untrusted, fenced, and full of a tenant's own text) could make the model emit that
@@ -127,7 +127,7 @@ def open_screen_tool() -> dict[str, Any]:
 
     THE ARGUMENT IS A NAME AND THE DESCRIPTION SAYS SO TWICE, because the one failure mode
     worth spending words on is a model that invents a plausible screen ("Billing") instead of
-    using ours ("Credits & billing") — which is the exact defect D-522 was about, one layer on.
+    using ours ("Billing") — which is the exact defect D-522 was about, one layer on.
     It is deliberately not a schema `enum` of the screen names: an enum is the strongest
     anti-invention lever available and it is not what keeps this safe — `resolve_destination`
     refuses an unknown name whether or not the model was constrained, exactly as
@@ -138,7 +138,7 @@ def open_screen_tool() -> dict[str, Any]:
         name=OPEN_SCREEN_TOOL_NAME,
         description=(
             "Open a screen when they ask to be taken somewhere ('open my leads'). Pass its "
-            "NAME from THE SCREENS OF THIS CONSOLE ('Credits & billing', not 'Billing'), never "
+            "NAME from THE SCREENS OF THIS CONSOLE ('Billing', not 'the billing page'), never "
             "an address. It opens at once; say you are opening it, not that they arrived."
         ),
         parameters={
@@ -147,8 +147,7 @@ def open_screen_tool() -> dict[str, Any]:
                 "screen": {
                     "type": "string",
                     "description": (
-                        "The screen's name from the list, e.g. 'Credits & billing', 'Leads', "
-                        "'Do not call'."
+                        "The screen's name from the list, e.g. 'Billing', 'Leads', 'Do not call'."
                     ),
                 }
             },

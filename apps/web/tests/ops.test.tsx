@@ -74,16 +74,24 @@ const typed = () => screen.getByLabelText<HTMLInputElement>(/^Type .+ to confirm
 
 /** A form stands closed behind the button that opens it, and its own button has the same name. */
 async function openForm(name: RegExp, submit = name): Promise<HTMLButtonElement> {
-  const opener = await screen.findByRole<HTMLButtonElement>("button", { name });
-  await waitFor(() => expect(opener.disabled).toBe(false));
-  fireEvent.click(opener);
+  // Asked for again each time: its row is drawn anew when the first read answers.
+  const opener = () => screen.getByRole<HTMLButtonElement>("button", { name });
+  await waitFor(() => expect(opener().disabled).toBe(false));
+  fireEvent.click(opener());
   return screen.getByRole<HTMLButtonElement>("button", { name: submit });
 }
 
 const HALT = /Halt all outgoing calls/;
-const openModes = () => openForm(/^Change the mode$/, /^Switch the mode$/);
+async function openModes(): Promise<HTMLButtonElement> {
+  await openFold("Slowdown");
+  return openForm(/^Change the mode$/, /^Switch the mode$/);
+}
+async function openReplay(): Promise<HTMLButtonElement> {
+  await openFold("Stuck messages");
+  return openForm(/Resend stuck messages/);
+}
 
-/** A tool with nothing to do stands folded under the switches. */
+/** Every section of Operations is a row, folded unless it stops calls or did not load. */
 async function openFold(title: string): Promise<void> {
   const fold = await screen.findByRole("button", { name: title });
   if (fold.getAttribute("aria-expanded") === "false") fireEvent.click(fold);
@@ -616,10 +624,7 @@ describe("the ops screen leaves its title to the shell", () => {
     // A rendered SUCCESS is what this assertion is about anyway: a stray `<h1>` would
     // live in one of the panels that only exist once the platform read succeeds.
     const { container } = renderAdminPage(<OpsPage />, routes(platform()));
-    // The exact readout, not `/outbound calling/i`: a rendered success says that phrase in
-    // a heading, a button and two paragraphs, and `findByText` throws on more than one
-    // match — which reads as a broken selector rather than as the premise it is.
-    await screen.findByText("Outgoing calls are running");
+    await screen.findByText("Running");
     expect(container.querySelector("h1")).toBeNull();
   });
 });
@@ -642,8 +647,8 @@ describe("the ops screen when the platform state cannot be read", () => {
       "We do not know whether outgoing calls are halted",
     );
     // The two comfortable defaults, both absent.
-    expect(screen.queryByText("Outgoing calls are running")).toBeNull();
-    expect(screen.queryByText(/Outgoing calls are HALTED/)).toBeNull();
+    expect(screen.queryByText("Running")).toBeNull();
+    expect(screen.queryByText("Halted")).toBeNull();
     // And no switch to press over a state nobody has read.
     expect(
       screen.queryByRole("button", { name: /Halt all outgoing calls/ }),
@@ -732,7 +737,7 @@ describe("the ops screen when the platform state cannot be read", () => {
           : platform(),
       ),
     );
-    await screen.findByText("Outgoing calls are running");
+    await screen.findByText("Running");
 
     failing = true;
     focusManager.setFocused(false);
@@ -757,9 +762,8 @@ describe("the big red switch", () => {
     // unmarked panel.
     renderAdminPage(<OpsPage />, routes(platform()));
 
-    const halt = await screen.findByRole("button", {
-      name: /Halt all outgoing calls/,
-    });
+    // One press from the top of the page, and only the opener: what halts stands in the zone.
+    const halt = await openForm(HALT);
     const zone = halt.closest("section");
     expect(zone, "the halt lever is in no section of its own").not.toBeNull();
     const heading = within(zone as HTMLElement).getByRole("heading", {
@@ -896,7 +900,7 @@ describe("the big red switch", () => {
       ),
     );
 
-    await screen.findByText("Outgoing calls are running");
+    await screen.findByText("Running");
     expect(container.textContent).toContain(
       "database under heavy load — lift when replication catches up",
     );
@@ -908,7 +912,7 @@ describe("the big red switch", () => {
       routes(platform({ load_shed_mode: "reduced", load_shed_reason: null })),
     );
 
-    await screen.findByText("Outgoing calls are running");
+    await screen.findByText("Running");
     expect(container.textContent).toContain("none was recorded with this change");
   });
 
@@ -922,7 +926,7 @@ describe("the big red switch", () => {
       routes(platform({ load_shed_mode: "constructor" })),
     );
 
-    await screen.findByText("Outgoing calls are running");
+    await screen.findByText("Running");
     expect(container.textContent).toContain("constructor");
     expect(container.textContent).not.toContain("native code");
     expect(container.textContent).toContain(
@@ -1138,7 +1142,7 @@ describe("the step-up strings", () => {
  */
 async function armReplay(scope = "*"): Promise<HTMLButtonElement> {
   // Identity settled, permission held: the form opens, and its button is dead until a word is typed.
-  const button = await openForm(/Resend stuck messages/);
+  const button = await openReplay();
   expect(button.disabled).toBe(true);
   // The scope has NO default: the form opens on "— choose —" so that clicking the obvious
   // button can never be a cross-tenant redelivery of everything, chosen by nobody. `"*"`
@@ -1167,6 +1171,41 @@ async function armReplay(scope = "*"): Promise<HTMLButtonElement> {
   return button;
 }
 
+describe("the rows of Operations", () => {
+  const row = (name: string) => screen.findByRole("button", { name });
+
+  it("say what each holds, with the switch for outgoing calls over them", async () => {
+    renderAdminPage(<OpsPage />, routes(platform(), SUPERADMIN));
+    expect((await screen.findByRole<HTMLButtonElement>("button", { name: HALT })).disabled).toBe(false);
+    for (const name of [
+      "Stuck messages", "Agents that differ", "Voice platform", "Slowdown", "Deletions to ask for", "Carrier recordings",
+      "Webhooks", "Call loop on Pipecat Cloud", "Activity-log tamper check", "Our telemarketer registration",
+    ])
+      expect(await row(name), name).toBeTruthy();
+    expect((await row("Slowdown")).getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText("Off")).toBeTruthy();
+  });
+
+  it("open by themselves for a slowdown that is on, also over one somebody folded", async () => {
+    window.localStorage.setItem("whyb:fold:/admin/ops/config:slowdown", "closed");
+    renderAdminPage(<OpsPage />, routes(platform({ load_shed_mode: "reduced", load_shed_reason: "load" }), SUPERADMIN));
+    await waitFor(async () => expect((await row("Slowdown")).getAttribute("aria-expanded")).toBe("true"));
+    // And it stands among the figures at the top, as a link to its row.
+    expect(screen.getByRole("link", { name: "Reduced" }).getAttribute("href")).toBe("#slowdown");
+  });
+
+  it("are opened by the figure over them, and by Resend", async () => {
+    const stuck = deadLetters({ depth: 9, oldest_at: "2026-08-04T04:15:00Z", by_job: [] });
+    renderAdminPage(<OpsPage />, routes(platform({ outbox_dead_letters: stuck }), SUPERADMIN));
+    fireEvent.click(await screen.findByRole("link", { name: "None" }));
+    expect((await row("Agents that differ")).getAttribute("aria-expanded")).toBe("true");
+    expect((await row("Stuck messages")).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(await row("Resend"));
+    expect((await row("Stuck messages")).getAttribute("aria-expanded")).toBe("true");
+    expect(typed().value).toBe("");
+  });
+});
+
 describe("the outbox dead-letter replay", () => {
   it("is dead WITH the reason for a session that lacks ops:manage", async () => {
     const { container } = renderAdminPage(
@@ -1176,6 +1215,7 @@ describe("the outbox dead-letter replay", () => {
       }),
     );
 
+    await openFold("Stuck messages");
     const button = await screen.findByRole("button", {
       name: /Resend stuck messages/,
     });
@@ -1225,7 +1265,7 @@ describe("the outbox dead-letter replay", () => {
       routes(platform(), SUPERADMIN, { [REPLAY]: replayed(7) }),
     );
 
-    const button = await openForm(/Resend stuck messages/);
+    const button = await openReplay();
     expect(container.textContent).toContain(
       "This resends stuck messages for EVERY client, not one",
     );
@@ -1396,7 +1436,7 @@ describe("the dead-letter depth, before the click", () => {
     expect(container.textContent).toContain("Deliver outbound webhook");
     expect(container.textContent).toContain("Send hot lead email");
 
-    await openForm(/Resend stuck messages/);
+    await openReplay();
     // ORDER is the property, not mere presence: a count rendered under the button is a
     // measurement taken after the irreversible act.
     const body = container.textContent ?? "";
@@ -1440,7 +1480,7 @@ describe("the dead-letter depth, before the click", () => {
     // Nothing to enumerate, so nothing to choose from: the run is unscoped and says so.
     expect(screen.queryByLabelText(/What to resend/)).toBeNull();
 
-    const button = await openForm(/Resend stuck messages/);
+    const button = await openReplay();
     fireEvent.change(typed(), {
       target: { value: "REPLAY" },
     });
@@ -1507,6 +1547,9 @@ describe("the dead-letter depth, before the click", () => {
     // and would move none of these. An operator told "there is a backlog" beside a live
     // replay button will press it, and then believe they have done something.
     expect(container.textContent).toContain("Resending does nothing for these");
+    // On the row too, which is folded.
+    expect(screen.getByText("214 waiting")).toBeTruthy();
+    await openFold("Stuck messages");
     const button = (await screen.findByRole("button", {
       name: /Resend stuck messages/,
     })) as HTMLButtonElement;
@@ -1580,7 +1623,7 @@ describe("the dead-letter depth, before the click", () => {
       routes(platform(), SUPERADMIN, { [REPLAY]: replayed(9) }),
     );
 
-    const button = await openForm(/Resend stuck messages/);
+    const button = await openReplay();
     fireEvent.change(typed(), {
       target: { value: "REPLAY" },
     });
@@ -1638,7 +1681,7 @@ describe("the dead-letter depth, before the click", () => {
       routes(platform(), SUPERADMIN, { [REPLAY]: replayed(9) }),
     );
 
-    const button = await openForm(/Resend stuck messages/);
+    const button = await openReplay();
     fireEvent.change(await screen.findByLabelText(/What to resend/), {
       target: { value: "deliver_outbound_webhook" },
     });
@@ -1710,6 +1753,9 @@ describe("what the voice platform is running", () => {
     });
 
     await screen.findByText("2 of 10 engine agents are running something else");
+    // What stops calls is on the row, not only in the list inside it.
+    expect(await screen.findByText("calls out stopped for 1")).toBeTruthy();
+    await openFold("Agents that differ");
     expect(container.textContent).toContain("Oldest since");
     expect(container.textContent).not.toContain("4 of 10");
     // Which they are, and the page that says what differs (D-1187).
@@ -1794,9 +1840,7 @@ describe("what the voice platform is running", () => {
     );
 
     await screen.findByText("Every checked agent is running what we published");
-    expect(container.textContent).toContain(
-      "What the voice platform is running",
-    );
+    expect(screen.getByText("None of 4")).toBeTruthy();
     expect(container.textContent).not.toContain(
       "No agent has been checked yet",
     );

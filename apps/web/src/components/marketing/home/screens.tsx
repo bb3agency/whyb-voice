@@ -14,7 +14,7 @@ const SCREENS: readonly { name: string; short: string; words: string; file: stri
     short: "Calls",
     words: "Who called, what they wanted and how it ended.",
     file: "calls",
-    alt: "The Call logs screen: each caller with one line on what they wanted, the outcome, the length and the time.",
+    alt: "The Calls screen: each caller with one line on what they wanted, the outcome, the length and the time.",
   },
   {
     name: "Transcript and recording",

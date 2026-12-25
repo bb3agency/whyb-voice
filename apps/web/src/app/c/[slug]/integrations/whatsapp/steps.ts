@@ -128,3 +128,32 @@ export function headline(account: WhatsAppAccount, steps: ConnectionStep[]): { t
   const done = steps.filter((step) => step.state === "done").length;
   return { text: `Setting up, ${done} of ${steps.length} done`, tone: "neutral" };
 }
+
+/** A later message arrived since the last one that did not: the failure is no longer news. */
+export function lastSendFailed(account: WhatsAppAccount): boolean {
+  return (
+    account.last_send_error !== null &&
+    (account.last_delivered_at === null ||
+      (account.last_send_error_at !== null &&
+        Date.parse(account.last_send_error_at) > Date.parse(account.last_delivered_at)))
+  );
+}
+
+/**
+ * What the folded WhatsApp row says beside the number, or null when nothing waits on anybody. The
+ * header's own word first; then what the header leaves to a notice inside the row, which nobody
+ * sees while it is folded: a link that is about to expire, a message that did not arrive, details or
+ * ready-made messages Meta did not take.
+ */
+export function rowState(account: WhatsAppAccount): { text: string; tone: NoticeTone } | null {
+  const steps = connectionSteps(account);
+  const head = headline(account, steps);
+  if (head.tone === "stop" || head.tone === "warn") return head;
+  if (account.token_state !== "ok") return { text: "Reconnect soon", tone: "warn" };
+  if (lastSendFailed(account)) return { text: "Last message failed", tone: "warn" };
+  if (account.profile_error) return { text: "Details not saved", tone: "warn" };
+  if (steps.some((step) => step.id === "messages" && step.state === "problem")) return { text: "Messages need you", tone: "warn" };
+  if (head.tone === "ok") return null;
+  const done = steps.filter((step) => step.state === "done").length;
+  return { text: `${done} of ${steps.length} done`, tone: "warn" };
+}

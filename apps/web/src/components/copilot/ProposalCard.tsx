@@ -369,7 +369,7 @@ function Outcome({
   session: Session;
   realm: "client" | "admin";
 }) {
-  // A result that lands elsewhere (fixes on the Training tab) gets the way there. The card
+  // A result that lands elsewhere (fixes under What it knows) gets the way there. The card
   // offers no "Close": it is a record in the conversation, and a button that only removed
   // it told the person nothing about what to do next.
   const handoff =

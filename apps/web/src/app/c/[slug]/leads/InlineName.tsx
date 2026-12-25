@@ -52,6 +52,7 @@ export function InlineName({
   editReason,
   saving,
   onCommit,
+  oneLine = false,
 }: {
   lead: Lead;
   href: string;
@@ -62,6 +63,9 @@ export function InlineName({
   editReason: string | null;
   saving: boolean;
   onCommit: (name: string) => void;
+  /** In a one-line row: the pencil shows while the row is pointed at or holds the keyboard, and always on a
+   *  touch screen; how often they were called is on the lead's own page. */
+  oneLine?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(lead.name ?? "");
@@ -162,6 +166,8 @@ export function InlineName({
             aria-label={`Edit the name for the lead on ${lead.phone_e164}`}
             title={editReason ?? "Edit this name"}
             className={`rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 text-ink-faint touch:inline-flex touch:min-h-11 touch:min-w-11 touch:items-center touch:justify-center ${
+              oneLine && !saving ? "opacity-0 transition-opacity duration-(--duration-fast) group-hover/row:opacity-100 group-focus-within/row:opacity-100 touch:opacity-100" : ""
+            } ${
               saving ? "cursor-progress" : "hover:text-ink"
             }`}
           >
@@ -173,7 +179,7 @@ export function InlineName({
           </button>
         )}
       </span>
-      {lead.is_repeat_caller && calledTimes(lead.call_count) && (
+      {!oneLine && lead.is_repeat_caller && calledTimes(lead.call_count) && (
         <span className="block text-meta font-normal text-ink-faint">{calledTimes(lead.call_count)}</span>
       )}
       {saving && (

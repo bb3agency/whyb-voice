@@ -46,7 +46,7 @@ export const HELP_PAGES: readonly HelpPage[] = [
       "Add the people to call.",
       "Choose the agent and what it says.",
       "It calls them one after another, only in calling hours.",
-      "What each person said lands in Leads and Call logs.",
+      "What each person said lands in Leads and Calls.",
     ],
     next: { path: "/campaigns", label: "Open Campaigns" },
     updated: CHECKED,
@@ -82,10 +82,10 @@ export const HELP_PAGES: readonly HelpPage[] = [
     line: "Calls use minutes from your credit.",
     points: [
       "A minute's price depends on the voice: Clear or Studio.",
-      "Add credit under Credits & billing.",
+      "Add credit under Billing.",
       "When credit runs out, calls stop until you add more.",
     ],
-    next: { path: "/billing?tab=credits", label: "Open Credits & billing" },
+    next: { path: "/billing?tab=credits", label: "Open Billing" },
     updated: CHECKED,
   },
   {
@@ -118,10 +118,10 @@ export const HELP_PAGES: readonly HelpPage[] = [
     line: "What we keep, and how to erase it.",
     points: [
       "Your callers' details are yours.",
-      "Export or erase one person's data under Data rights.",
+      "Export or erase one person's data under Data requests.",
       "See which callers your agents may remember there too.",
     ],
-    next: { path: "/data-rights", label: "Open Data rights" },
+    next: { path: "/data-rights", label: "Open Data requests" },
     updated: CHECKED,
   },
 ];

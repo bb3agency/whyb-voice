@@ -9,6 +9,9 @@ import { LEAD_CALLING_ROUTES } from "./fixtures/leadCalling";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
 import { noReply, renderClientPage, stillLoading } from "./harness";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * A key or a signing secret is shown once, in the answer to the press that made it. Closing
@@ -76,7 +79,7 @@ describe("what is shown once is never lost", () => {
       "/v1/integrations/deliveries": [],
       "POST /v1/integrations/endpoints": make.route,
     });
-    const add = await screen.findByRole("button", { name: "Add destination" });
+    const add = await screen.findByRole("button", { name: "Send results somewhere" });
     await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(add);
     fireEvent.change(await screen.findByLabelText("Where should we send them?"), {

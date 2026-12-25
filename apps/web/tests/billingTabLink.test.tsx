@@ -66,7 +66,7 @@ describe("a link to ?tab=credits on the open billing screen", () => {
     });
     // `rerender` replaces the whole root, so `tree` repeats the providers this wraps in.
     const rendered = await renderClientPage(<BillingPage params={PARAMS} />, ROUTES, "acme", client);
-    fireEvent.click(await screen.findByRole("radio", { name: "Statements" }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Statements" }));
     expect(screen.queryByRole("dialog", { name: "Add credit" })).toBeNull();
 
     const follow = async (search: string) => {
@@ -77,7 +77,7 @@ describe("a link to ?tab=credits on the open billing screen", () => {
     await follow("?tab=credits");
     expect(await screen.findByRole("dialog", { name: "Add credit" })).toBeTruthy();
     // The view under the drawer is the one the reader had open, not the default.
-    expect(screen.getByRole("radio", { name: "Statements" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Statements" }).getAttribute("aria-selected")).toBe("true");
 
     const drawer = screen.getByRole("dialog", { name: "Add credit" });
     fireEvent.click(within(drawer).getAllByRole("button", { name: /close/i })[0]);

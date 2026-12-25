@@ -30,7 +30,7 @@ const DRIFT: EngineDrift = {
 describe("the ops status strip", () => {
   it("counts a queue that stopped moving as stuck", () => {
     expect(stuckFact({ ...QUEUE, stalled_pending: 23844 })).toEqual({ value: "23,844 not delivered", tone: "warn" });
-    expect(stuckFact({ ...QUEUE, depth: 2, stalled_pending: 3 })).toEqual({ value: "5 not delivered", tone: "warn" });
+    expect(stuckFact({ ...QUEUE, depth: 2, stalled_pending: 3 })).toEqual({ value: "5 not delivered", tone: "danger" });
     expect(stuckFact(QUEUE)).toEqual({ value: "None", tone: "ok" });
   });
 
@@ -43,7 +43,7 @@ describe("the ops status strip", () => {
   it("says not checked, never 0 differ, when nothing was checked", () => {
     expect(driftFact({ ...DRIFT, never_checked: 70, in_sync: 0 })).toEqual({ value: "Not checked", tone: "unknown" });
     expect(driftFact({ ...DRIFT, never_checked: 5, in_sync: 65 })).toEqual({ value: "5 not checked", tone: "unknown" });
-    expect(driftFact({ ...DRIFT, out_of_sync: 2, in_sync: 68 })).toEqual({ value: "2 differ", tone: "warn" });
-    expect(driftFact(DRIFT)).toEqual({ value: "0 differ", tone: "ok" });
+    expect(driftFact({ ...DRIFT, out_of_sync: 2, in_sync: 68 })).toEqual({ value: "2", tone: "warn" });
+    expect(driftFact(DRIFT)).toEqual({ value: "None", tone: "ok" });
   });
 });

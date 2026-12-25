@@ -10,20 +10,12 @@
 
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
-import { AGENT_TABS_LABEL } from "../sections/agentSections";
+import { AGENT_TABS, ROW_ID, type AgentRow } from "../sections/agentSections";
 
 /**
- * The agent page tabs the tour points at, by the ids PLAN 2026-11-28 §2 fixes for the agent
- * home (`script`, `knowledge`, `voice`). Spelled here rather than taken from `AGENT_TABS`
- * because the tour names each tab in its own step title, and `agentTour.test.tsx` checks
- * every one is found on the page.
- */
-type TourTab = "script" | "knowledge" | "voice";
-
-/**
- * `?tour=1` on the agent page opens the tour once, as if "Show me around" had been
- * pressed; the parameter is then removed so a reload does not reopen it. It is for a link
- * the owner clicks (the first-call result screen), never for opening it unasked.
+ * `?tour=1` on the agent page opens the tour once; the parameter is then removed so a reload
+ * does not reopen it. It is for what the owner presses ("Show me around" in the ⋯ menu, a link),
+ * never for opening it unasked.
  */
 export const TOUR_PARAM = "tour";
 
@@ -44,30 +36,22 @@ export type AnyTourStep = {
 };
 
 export type TourStep = AnyTourStep & {
-  id: "script" | "pip" | "knowledge" | "voice" | "try";
+  id: "opening" | "pip" | "knowledge" | "voice" | "try";
   title: string;
   body: string;
   /** The element the step points at, or null when it is not on screen. */
   target: (doc: Document) => HTMLElement | null;
 };
 
-/**
- * A tab of the agent page. The tab buttons are drawn by `SettingsLayout` from the
- * interior tabs kit, whose ids end in `-tab-<section id>`; scoping to the agent page's
- * own tab list keeps another tab list on the page from answering.
- */
-function agentTab(id: TourTab) {
-  return (doc: Document) =>
-    doc.querySelector<HTMLElement>(
-      `[role="tablist"][aria-label="${AGENT_TABS_LABEL}"] [role="tab"][id$="-tab-${id}"]`,
-    );
+/** The line of a row of the agent page, not the row: open, the row is taller than the screen. */
+function agentRow(row: AgentRow) {
+  return (doc: Document) => doc.getElementById(ROW_ID[row])?.querySelector<HTMLElement>(":scope > :first-child") ?? null;
 }
 
 /**
  * Pip's launcher is in the console header (`CopilotDock`), on every screen of the client
  * realm; its accessible name is its stable handle. The tour points at it rather than at
- * anything inside a tab because the tour never switches tabs: a switch could stop on the
- * unsaved-edits guard halfway through a step.
+ * anything inside a row because the tour never opens one.
  */
 function pipLauncher(doc: Document) {
   return doc.querySelector<HTMLElement>(`button[aria-label="Ask ${ASSISTANT_NAME}"]`);
@@ -79,10 +63,10 @@ function pipLauncher(doc: Document) {
  */
 export const TOUR_STEPS: readonly TourStep[] = [
   {
-    id: "script",
-    title: "What it says",
-    body: "Its words for each job. Change them here.",
-    target: agentTab("script"),
+    id: "opening",
+    title: AGENT_TABS.opening,
+    body: "Its first words on each job, and where to change them.",
+    target: agentRow("opening"),
   },
   {
     id: "pip",
@@ -92,15 +76,15 @@ export const TOUR_STEPS: readonly TourStep[] = [
   },
   {
     id: "knowledge",
-    title: "What it knows",
+    title: AGENT_TABS.knowledge,
     body: "Facts and answers callers need.",
-    target: agentTab("knowledge"),
+    target: agentRow("knowledge"),
   },
   {
     id: "voice",
-    title: "Voice",
+    title: AGENT_TABS.voice,
     body: "Play the voices. Each shows its price a minute.",
-    target: agentTab("voice"),
+    target: agentRow("voice"),
   },
   {
     id: "try",
@@ -151,25 +135,4 @@ export function placeCard(
   const top = fitsBelow || above < GUTTER ? Math.min(below, viewport.height - card.height - GUTTER) : above;
   const originX = Math.min(card.width, Math.max(0, centre - left));
   return { mode: "float", top: Math.max(GUTTER, top), left, origin: `${originX}px ${top >= target.top ? "0" : "100%"}` };
-}
-
-/** Per person, per browser: there is no server-side store of a person's UI preferences. */
-export function seenKey(userId: string): string {
-  return `whyb:agent-tour-seen:${userId}`;
-}
-
-export function readSeen(userId: string): boolean {
-  try {
-    return window.localStorage.getItem(seenKey(userId)) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function writeSeen(userId: string): void {
-  try {
-    window.localStorage.setItem(seenKey(userId), "1");
-  } catch {
-    // Storage blocked (private window, site data off): the button stays prominent.
-  }
 }

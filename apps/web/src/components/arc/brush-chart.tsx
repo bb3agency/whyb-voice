@@ -36,6 +36,8 @@ export type BrushChartProps = ChartStateProps & {
   /** Words for the selection: "24 Oct to 7 Nov". */
   rangeText?: (from: string, to: string) => string;
   height?: number;
+  /** The days as bars, over the same window (`LineChart`'s `bars`). */
+  bars?: boolean;
   className?: string;
 };
 
@@ -57,6 +59,7 @@ export function BrushChart({
   endLabel = "End of the shown period",
   rangeText = (from, to) => `${from} to ${to}`,
   height = 200,
+  bars = false,
   className,
   ...state
 }: BrushChartProps) {
@@ -133,6 +136,7 @@ export function BrushChart({
         labels={labels.slice(from, to + 1)}
         series={[{ label: seriesLabel, values: values.slice(from, to + 1), display: display?.slice(from, to + 1) }]}
         area
+        bars={bars}
         height={height}
         axisWidth={axisWidth}
         {...state}

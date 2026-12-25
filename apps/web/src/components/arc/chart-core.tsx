@@ -28,7 +28,7 @@ import { Table2 } from "lucide-react";
 
 import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION_SM } from "@/components/console/section";
-import { ScrollRegion, Skeleton, formatCount } from "@/components/ui";
+import { SECONDARY_BUTTON_SM, ScrollRegion, Skeleton, formatCount } from "@/components/ui";
 
 /** The categorical slots, in their fixed order (globals.css `--series-*`). */
 export const SERIES = [
@@ -160,6 +160,11 @@ export type ChartStateProps = {
   info?: ReactNode;
   /** With `heading`: a switch or a quiet link on the heading's row, before "Show as table". */
   action?: ReactNode;
+  /**
+   * With `heading`: the legend stands on the heading's row and the table button is its picture
+   * alone, for a chart among other panels. On a phone the legend takes the line below.
+   */
+  compact?: boolean;
 };
 
 export type ChartFrameProps = ChartStateProps & {
@@ -206,6 +211,7 @@ export function ChartFrame({
   heading,
   info,
   action,
+  compact = false,
   className,
   children,
 }: ChartFrameProps) {
@@ -213,17 +219,18 @@ export function ChartFrame({
   const titleId = useId();
   const plotState = loading ? "loading" : error ? "error" : isEmpty ? "empty" : "ready";
   const Heading = heading === 3 ? "h3" : "h2";
+  const oneRow = compact && heading !== undefined;
   const key = legend && legend.length > 1 && plotState === "ready" ? <Legend items={legend} /> : null;
   return (
     <figure aria-labelledby={titleId} className={clsx("min-w-0 space-y-3", className)}>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+      <div className={clsx("flex flex-wrap justify-between gap-x-4 gap-y-1", oneRow ? "items-center" : "items-start")}>
         {heading ? (
           <figcaption className="flex min-w-0 flex-1 basis-40 flex-wrap items-baseline gap-x-3">
             <span className="min-w-0 text-heading [overflow-wrap:anywhere]">
               <Heading id={titleId} className="inline text-heading text-ink">
                 {title}
               </Heading>
-                {info ? (
+              {info ? (
                 <InfoTip label={title} afterWords>
                   {info}
                 </InfoTip>
@@ -239,22 +246,28 @@ export function ChartFrame({
             {description ? <p className="text-meta text-ink-muted">{description}</p> : null}
           </div>
         )}
+        {oneRow && key ? <div className="order-last basis-full sm:order-none sm:basis-auto">{key}</div> : null}
         {(heading && action) || (tableButton && plotState === "ready") ? (
           <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1">
             {heading ? action : null}
             {tableButton && plotState === "ready" ? (
               <button
                 type="button"
-                data-chart-toggle
+                data-chart-toggle={oneRow ? undefined : ""}
                 aria-label={`${tableShown ? hideTableLabel : showTableLabel}: ${title}`}
+                title={oneRow ? (tableShown ? hideTableLabel : showTableLabel) : undefined}
                 aria-expanded={tableShown}
                 onClick={() => setTableShown((shown) => !shown)}
                 // The negative margins put its words, not its padding, on the chart's edges, and
                 // keep a 44px touch target without pushing it below the line it sits on.
-                className={clsx(TEXT_ACTION_SM, "-mx-2 shrink-0 touch:-my-2.5", heading ? "-my-1" : "-my-1.5")}
+                className={
+                  oneRow
+                    ? `${SECONDARY_BUTTON_SM} size-8.5 min-h-0! shrink-0 px-0! aria-expanded:bg-ink/[0.06] touch:size-11`
+                    : clsx(TEXT_ACTION_SM, "-mx-2 shrink-0 touch:-my-2.5", heading ? "-my-1" : "-my-1.5")
+                }
               >
-                <Table2 aria-hidden className="h-3.5 w-3.5" />
-                {tableShown ? hideTableLabel : showTableLabel}
+                <Table2 aria-hidden className={oneRow ? "h-4 w-4" : "h-3.5 w-3.5"} />
+                {oneRow ? null : tableShown ? hideTableLabel : showTableLabel}
               </button>
             ) : null}
           </div>
@@ -283,7 +296,7 @@ export function ChartFrame({
         </div>
       ) : (
         <>
-          {heading ? key : null}
+          {heading && !oneRow ? key : null}
           <div aria-hidden className="relative">
             {children}
           </div>

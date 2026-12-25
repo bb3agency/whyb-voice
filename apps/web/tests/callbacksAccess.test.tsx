@@ -54,12 +54,12 @@ describe("how many there are", () => {
 
   it("says at least so many when the list came back full", async () => {
     await renderClientPage(<CallbacksPage />, { "/v1/me": OWNER, [LIST]: rows(200) });
-    expect((await screen.findByText("200+")).parentElement?.textContent).toBe("200+ call-backs");
+    expect((await screen.findAllByText("200+"))[0].parentElement?.textContent).toMatch(/^200\+ call-backs, 200\+ waiting/);
   });
 
   it("says the exact number when they all fit", async () => {
     await renderClientPage(<CallbacksPage />, { "/v1/me": OWNER, [LIST]: rows(3) });
-    expect((await screen.findByText("3")).parentElement?.textContent).toBe("3 call-backs");
+    expect((await screen.findAllByText("3"))[0].parentElement?.textContent).toMatch(/^3 call-backs, 3 waiting/);
   });
 });
 

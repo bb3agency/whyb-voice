@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 import { DateRangePicker, type DateRange } from "@/components/arc/calendar";
@@ -46,6 +46,7 @@ export function MoreFilters({
   viewFilters,
   columns,
   calls,
+  order,
 }: {
   /** The signed-in person's id; no id, no "Assigned to me". */
   myUserId: string | undefined;
@@ -73,6 +74,8 @@ export function MoreFilters({
   columns: string[] | null;
   /** When the lead came in and what its calls say (D-893); the same lens Pip acts on. */
   calls: LeadCallFilters;
+  /** The order of the one-line rows; the table is ordered by its column names. */
+  order?: ReactNode;
 }) {
   const { session } = useClientRealm();
   const today = istDateStamp();
@@ -109,6 +112,14 @@ export function MoreFilters({
         onChange={onFacetValues}
         onRetry={() => facets.refetch()}
       />
+      {order ? (
+        <div className="flex flex-wrap items-center gap-2 text-meta text-ink-muted">
+          <span aria-hidden className="shrink-0">
+            Order
+          </span>
+          {order}
+        </div>
+      ) : null}
       <SavedViewBar<SavedView, SavedViewBody>
         views={views.data}
         error={views.error}

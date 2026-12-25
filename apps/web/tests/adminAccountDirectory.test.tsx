@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
+import { lastCallWords } from "@/app/admin/lastCall";
 import AdminClientsPage from "@/app/admin/page";
 import TenantActivityPage from "@/app/admin/tenants/[tenantId]/activity/page";
 import { actionWords } from "@/app/admin/tenants/[tenantId]/activity/ActivityScreen";
@@ -125,7 +126,6 @@ describe("the client directory scales", () => {
 
     await screen.findByText(/Sri Traders/);
     // The number an operator reads back on a call. 312, not 1.
-    expect(container.textContent).toContain("312 accounts");
     expect(container.textContent).toContain("Showing 1–1 of 312");
   });
 
@@ -161,16 +161,71 @@ describe("the client directory scales", () => {
     expect(held(screen.getByRole("button", { name: /Previous/ }))).toBe(true);
   });
 
-  it("says when each account was added, which is what newest-first orders by", async () => {
-    const { container } = renderAdminPage(<AdminClientsPage />, {
+  it("keeps what the one line does not say in the row's menu", async () => {
+    renderAdminPage(<AdminClientsPage />, {
       [ADMIN_ME_PATH]: ME,
       "/v1/admin/onboarding/unfinished": NO_UNFINISHED,
-      // 20:00 UTC on 2 Nov is already 3 Nov in India.
-      [DIRECTORY]: page([tenant({ created_at: "2026-11-02T20:00:00Z" })]),
+      [DIRECTORY]: page([
+        tenant({
+          // 20:00 UTC on 2 Nov is already 3 Nov in India. It is what newest-first orders by.
+          created_at: "2026-11-02T20:00:00Z",
+          last_call_at: "2026-11-05T05:00:00Z",
+          credit_inr: "3240.00",
+          minutes_left: [
+            { voice_tier: "clear", label: "Clear", minutes: 720 },
+            { voice_tier: "studio", label: "Studio", minutes: 540 },
+          ],
+        }),
+      ]),
     });
 
-    await screen.findByText(/Sri Traders/);
-    expect(container.textContent).toContain("Added 3 Nov 2026");
+    expect(await screen.findByText("₹3,240")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Sri Traders" }));
+    const menu = await screen.findByRole("menu");
+    expect(menu.textContent?.replace("\u00a0", " ")).toContain("Clinic or health. Added 3 Nov 2026. Last call 5 Nov, 10:30 am");
+    expect(menu.textContent).toContain("Credits. Clear 720 min or Studio 540 min");
+    expect(screen.getByRole("menuitem", { name: "Credit" }).getAttribute("href")).toBe(`/admin/tenants/${TENANT}/credits`);
+    expect(screen.getByRole("menuitem", { name: "View as client" })).toBeTruthy();
+  });
+
+  it("folds the pinned charts to a row that names them", async () => {
+    renderAdminPage(<AdminClientsPage />, {
+      [ADMIN_ME_PATH]: ME,
+      "/v1/admin/onboarding/unfinished": NO_UNFINISHED,
+      [DIRECTORY]: page([tenant()]),
+      "/v1/admin/copilot/pins": { pins: [{ id: "p1", title: "Calls this week" }, { id: "p2", title: "Calls by day" }] },
+      "/v1/admin/copilot/pins/p1/card": { refused: "Not for you." },
+      "/v1/admin/copilot/pins/p2/card": { refused: "Not for you." },
+    });
+    expect(await screen.findByText("Calls this week, Calls by day")).toBeTruthy();
+    const row = screen.getByRole("button", { name: "Your charts" });
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(row);
+    expect(screen.getByRole("button", { name: "Remove “Calls by day”" })).toBeTruthy();
+  });
+
+  it("asks once for charts that did not load, and says so in their row", async () => {
+    const calls = renderAdminPage(<AdminClientsPage />, {
+      [ADMIN_ME_PATH]: ME,
+      "/v1/admin/onboarding/unfinished": NO_UNFINISHED,
+      [DIRECTORY]: page([tenant()]),
+      "/v1/admin/copilot/pins": problem(503, { title: "Service unavailable", retryable: false }),
+    }).calls;
+    fireEvent.click(await screen.findByRole("button", { name: "Your charts" }));
+    expect(await screen.findByText("Your pinned charts did not load.")).toBeTruthy();
+    expect(calls.filter((call) => call.path === "/v1/admin/copilot/pins")).toHaveLength(1);
+  });
+
+  it.each([
+    [null, "No calls"],
+    ["2026-12-26T05:00:00Z", "10:30 am"],
+    ["2026-12-25T18:00:00Z", "Yesterday"],
+    // 18:45 UTC on the 25th is already today in India.
+    ["2026-12-25T18:45:00Z", "12:15 am"],
+    ["2026-12-13T05:00:00Z", "13 Dec"],
+    ["2025-12-13T05:00:00Z", "13 Dec 2025"],
+  ])("says when a client last called: %s", (at, words) => {
+    expect(lastCallWords(at, new Date("2026-12-26T06:00:00Z")).replace("\u00a0", " ")).toBe(words);
   });
 
   it("steps back to the last page when the set shrank under the one on screen", async () => {

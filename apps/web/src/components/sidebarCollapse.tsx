@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { ChevronDown, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
 import { BrandIcon } from "@/components/brand";
 
@@ -370,79 +370,6 @@ export function useCurrentRowInView(nav: RefObject<HTMLElement | null>, href: st
       touches.forEach((name) => list.removeEventListener(name, stop));
     };
   }, [nav, href]);
-}
-
-/** Why the group of the page on screen cannot be closed (`toggle.held`). */
-export const HELD_OPEN = "Open while you are on one of its pages";
-
-/**
- * A nav group's heading, and the rule that replaces it on the rail.
- *
- * Both shells swapped the `<h3>` for a hairline divider when collapsed, which changed the
- * group's height by 12px — 6 groups' worth of vertical jump, in the same frame the panel
- * started sliding. The two now cross-fade inside a slot of FIXED height, so nothing above
- * or below moves at all, and the heading stays in the accessibility tree in both states
- * rather than being deleted from it.
- */
-export function SidebarGroupHeading({
-  isCollapsed,
-  children,
-  toggle,
-}: {
-  isCollapsed: boolean;
-  children: ReactNode;
-  /**
-   * Makes the heading the button that opens and closes its group. Not offered on the
-   * collapsed rail, where the heading is a hairline and every group's icons stay shown.
-   *
-   * `held`: the group cannot be closed just now, and why. The arrow stays, switched off, so one
-   * heading does not differ from the others for no reason a person can see.
-   */
-  toggle?: { open: boolean; onToggle: () => void; controls: string; held?: string };
-}) {
-  const label = `absolute inset-0 truncate px-4 text-[0.75rem] text-ink-faint leading-7 [:root:has([data-look=whyb])_&]:text-meta ${sidebarFadeClass(
-    isCollapsed,
-  )}`;
-  return (
-    // One height for every group, folding or not and on the closed rail too, or the entries under it
-    // would move as the page changes.
-    <div className={`relative mb-1 h-7 ${toggle && !isCollapsed ? "touch:h-11" : ""}`}>
-      {/* Sentence case, quiet weight: a group label orients, it does not shout. A label,
-          not a heading: the sidebar comes before the page's h1, and the group it names
-          carries it as its accessible name (`role="group"` at the call site). */}
-      {toggle && !isCollapsed ? (
-        <button
-          type="button"
-          onClick={toggle.held ? undefined : toggle.onToggle}
-          aria-disabled={toggle.held ? true : undefined}
-          title={toggle.held}
-          aria-expanded={toggle.open}
-          aria-controls={toggle.controls}
-          className={`${label} flex items-center justify-between gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${toggle.held ? "cursor-default" : "hover:text-ink-muted"}`}
-        >
-          <span className="truncate">{children}</span>
-          <ChevronDown
-            aria-hidden
-            className={`h-3.5 w-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-200 ${
-              toggle.open ? "" : "-rotate-90"
-            } ${toggle.held ? "opacity-40" : ""}`}
-          />
-        </button>
-      ) : (
-        <p className={label}>{children}</p>
-      )}
-      {/* Decorative: it says the same thing the heading above it says, for a reader who
-          can see the rail but not read 11px of text on it. */}
-      {/* `pointer-events-none`: it sits over the heading, which is a button when the group
-          folds, and a transparent layer would otherwise take that button's clicks. */}
-      <div
-        aria-hidden
-        className={`pointer-events-none absolute inset-x-2 top-1/2 h-px bg-line opacity-0 ${sidebarFadeClass(
-          !isCollapsed,
-        )}`}
-      />
-    </div>
-  );
 }
 
 /**

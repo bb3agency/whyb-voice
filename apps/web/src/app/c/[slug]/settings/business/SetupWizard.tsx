@@ -79,7 +79,7 @@ export function SetupWizard() {
 
   useCopilotSurface({
     route: "/c/{slug}/settings/business",
-    title: "Business profile, one question at a time",
+    title: "Business details, one question at a time",
     realm: "client",
     fields: [],
     facts: [
@@ -295,7 +295,7 @@ function Wizard({
             >
               <div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  {/* The name the list, the dashboard and Business profile give this step. */}
+                  {/* The name the list, the dashboard and Business details give this step. */}
                   <StepHeading moved={moved}>{step.short}</StepHeading>
                   {needed.has(step.id) ? <StatusPill tone="warn">{SETUP.needed}</StatusPill> : null}
                 </div>

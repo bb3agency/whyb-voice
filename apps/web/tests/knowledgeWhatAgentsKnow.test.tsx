@@ -8,6 +8,9 @@ import type { KbChunk, KbUpload } from "@/lib/api/kb";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { problem, renderClientPage, type Routes } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * THE PAGE SHOWS WHAT THE AGENTS KNOW, NOT ONLY WHAT WAS SENT (founder, 6 Nov 2026). A guide
@@ -81,6 +84,7 @@ async function renderKnowledge(over: Routes = {}) {
     "/v1/kb/uploads/u1": GUIDE,
     "/v1/kb/sources/s1/preview": CHUNKS,
     "/v1/teach/questions": { items: [], open_count: 0 },
+    ...SCRIPT_COUNTS,
     "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
     "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
     "/v1/kb/teach/open": { teaching: null },
@@ -131,7 +135,7 @@ describe("the count at the top", () => {
     // Hours (one line), one address, one team member, and two things from the file.
     expect(await screen.findByText("5 things your agents know")).toBeTruthy();
     const where = screen.getByRole("list", { name: "Where it came from" });
-    expect(within(where).getByRole("link", { name: "3 from your business profile" }).getAttribute("href")).toBe(
+    expect(within(where).getByRole("link", { name: "3 from your business details" }).getAttribute("href")).toBe(
       "#knows-business",
     );
     expect(within(where).getByRole("link", { name: "2 from 1 file" })).toBeTruthy();
@@ -148,7 +152,7 @@ describe("the count at the top", () => {
 describe("what the business details tell every agent", () => {
   it("lists hours, addresses and the team, not only offers and questions", async () => {
     await renderKnowledge();
-    expect(await screen.findByText("About your business")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Your business" })).toBeTruthy();
     expect(screen.getByText("Monday 9am to 6pm")).toBeTruthy();
     expect(screen.getByText("1 Test Road, Hyderabad")).toBeTruthy();
     expect(screen.getByText("Ravi")).toBeTruthy();

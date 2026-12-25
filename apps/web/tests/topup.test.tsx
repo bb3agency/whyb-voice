@@ -780,10 +780,12 @@ describe("the top-up panel", () => {
     outsideLots
       .querySelectorAll("section")
       .forEach((section) => {
-        if (section.querySelector("h2")?.textContent === "Your credit, by purchase") {
+        if (section.querySelector("h3")?.textContent === "Your credit, by purchase" && section.id === "") {
           section.remove();
         }
       });
+    // The folded row says the oldest purchase's own pair, off the same read.
+    outsideLots.querySelector("#rates > [data-place]")?.remove();
     expect(outsideLots.textContent).not.toMatch(/\/min|₹[\d.]+ a minute/);
     for (const vendor of ["sarvam", "cartesia", "Sarvam", "Cartesia"]) {
       expect(container.textContent).not.toContain(vendor);

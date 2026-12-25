@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /**
- * One half of the Training tab's "Try it" card (chat, or a call): a small h4 title, its
+ * One half of the agent page's "Try it" card (chat, or a call): a small h4 title, its
  * action beside it, one line under it. Takes `Section`'s props so a part can render in
  * either frame; `info` and `headingLevel` belong to the full section and are not drawn here.
  */

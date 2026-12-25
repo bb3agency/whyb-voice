@@ -4,24 +4,28 @@ import Link from "next/link";
 import { use } from "react";
 import { Plus } from "lucide-react";
 
-import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount, formatCountOf } from "@/components/ui";
+import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { RowMenu } from "@/components/arc/menu";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
-import { useAgents, type Agent } from "@/lib/api/agents";
-import { useAgentsToday, type AgentToday } from "@/lib/api/analytics";
+import { useAgents } from "@/lib/api/agents";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
-import { useTrialPanel } from "@/lib/api/trialCalls";
 import { agentGroup } from "@/lib/agentState";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+import { openAssistant } from "@/lib/copilot/launcher";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 
+import { CampaignTop } from "../campaigns/CampaignTop";
+import { FoldGroup } from "../campaigns/FoldSection";
 import { HowChangesTakeEffect } from "./LaneGuide";
 import { useOpenOnlyAgentSettings } from "./openSettings";
 import { Archive, Roster } from "./Roster";
 import { TrialLockNotice } from "../TrialLockNotice";
-import { StatusPill } from "@/components/console/statusPill";
+
+const IMPROVE = "Look over my agents and tell me what to improve first.";
 
 /**
  * Your agents — which ones are answering calls right now, one row each, and the way to make
@@ -99,39 +103,27 @@ export default function AgentsPage({
     apply: noFill,
   });
 
-  const working = roster.filter((agent) => agentGroup(agent) === "active").length;
-  // The same read as the rows' lines. On a trial a ready agent is as on as it can be (D-853), so
-  // the count says what its row says rather than "0 live".
-  const today = useAgentsToday(session);
-  const ready = roster.filter((agent) => agent.published && agent.status === "paused").length;
-  const trial = useTrialPanel(session, working === 0 && ready > 0);
-  const onTest = working === 0 && trial.data?.on_trial === true ? ready : 0;
-
   // With none yet the list itself offers "Meet your agent", and that is the filled button.
   const noneYet = agents.data?.length === 0;
+  const phone = useMediaQuery("(max-width: 639px)");
 
   return (
     <>
+      {/* Every figure of the list stands on its own row, so nothing is said over it. */}
+      <CampaignTop list />
       <PageTop
-        status={
-          agents.data && roster.length > 0 ? (
-            onTest > 0 ? (
-              <StatusPill tone="ok">
-                {onTest} of {roster.length} on for test calls
-              </StatusPill>
-            ) : (
-              <StatusPill tone={working === 0 ? "warn" : "ok"}>
-                {working} of {roster.length} live
-              </StatusPill>
-            )
-          ) : undefined
-        }
-        summaryPending={agents.isLoading || (roster.length > 0 && today.isLoading)}
-        summary={today.data && roster.length > 0 ? <Today roster={roster} rows={today.data.agents} /> : undefined}
         actions={
           <>
-            {noneYet ? null : (
-              <AskAssistant size="md" label={`Improve with ${ASSISTANT_NAME}`} prompt="Look over my agents and tell me what to improve first." />
+            {/* A phone has room for one button beside the name, so there it is in a menu. */}
+            {noneYet ? null : phone ? (
+              <span className="order-last">
+                <RowMenu
+                  label="your agents"
+                  items={[{ id: "improve", label: `Improve with ${ASSISTANT_NAME}`, onSelect: () => openAssistant({ prompt: IMPROVE }) }]}
+                />
+              </span>
+            ) : (
+              <AskAssistant size="md" label={`Improve with ${ASSISTANT_NAME}`} prompt={IMPROVE} />
             )}
             <Link href={href(`/c/${slug}/agents/new`)} className={noneYet ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
               <Plus aria-hidden className="h-4 w-4" />
@@ -164,27 +156,17 @@ export default function AgentsPage({
           </>
         ) : null}
 
-        <div className="flex flex-col gap-(--panel-gap,1.25rem) empty:hidden">
-          <Archive slug={slug} listFailed={Boolean(agents.error)} />
+        {/* Two rows need no button to open both. */}
+        <div className="[&>div>button]:hidden">
+          <FoldGroup rows>
+            <Archive slug={slug} listFailed={Boolean(agents.error)} />
 
-          {/* The precedence rule §2b asks to be STATED, once for the section: it is a property
-              of the platform, not of an agent, so it renders only beside a non-empty list. */}
-          {agents.data?.length ? <HowChangesTakeEffect session={session} /> : null}
+            {/* The precedence rule §2b asks to be STATED, once for the section: it is a property
+                of the platform, not of an agent, so it renders only beside a non-empty list. */}
+            {agents.data?.length ? <HowChangesTakeEffect session={session} /> : null}
+          </FoldGroup>
         </div>
       </PageStack>
-    </>
-  );
-}
-
-/** What the agents on this list did today. Deleted agents are not on it, so not in the sum. */
-function Today({ roster, rows }: { roster: Agent[]; rows: AgentToday[] }) {
-  const mine = rows.filter((row) => roster.some((agent) => agent.id === row.agent_id));
-  const calls = mine.reduce((sum, row) => sum + row.calls, 0);
-  const interested = mine.reduce((sum, row) => sum + row.interested, 0);
-  if (calls === 0) return "No calls yet today.";
-  return (
-    <>
-      <b>{formatCountOf(calls, "call")}</b> today, <b>{formatCount(interested)}</b> interested.
     </>
   );
 }

@@ -4,19 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentTour } from "@/app/c/[slug]/agents/[agentId]/tour/AgentTour";
 import {
   placeCard,
-  seenKey,
   TOUR_PARAM,
   TOUR_STEPS,
   TRY_IT_ANCHOR,
 } from "@/app/c/[slug]/agents/[agentId]/tour/tourModel";
-import { AGENT_TABS_LABEL } from "@/app/c/[slug]/agents/[agentId]/sections/agentSections";
+import { ROW_ID } from "@/app/c/[slug]/agents/[agentId]/sections/agentSections";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
 import { renderClientPage } from "./harness";
 
 /*
- * THE AGENT PAGE TOUR (D-855): five steps, started by the owner, closed by Escape, the
- * close button or Done, and remembered per person so the trigger turns quiet.
+ * THE AGENT PAGE TOUR (D-855): five steps, asked for by the address ("Show me around" in the
+ * agent's ⋯ menu), closed by Escape, the close button or Done.
  */
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -57,19 +56,25 @@ function Page() {
       <button type="button" data-tour={TRY_IT_ANCHOR}>
         Try it
       </button>
-      <div role="tablist" aria-label={AGENT_TABS_LABEL}>
-        {["script", "knowledge", "actions", "notes", "voice", "settings"].map((id) => (
-          <button key={id} type="button" role="tab" id={`r1-tab-${id}`} aria-selected={id === "script"}>
-            {id}
-          </button>
-        ))}
-      </div>
+      <header data-slot="page-top">
+        <button type="button" aria-haspopup="menu">
+          More actions for Asha
+        </button>
+      </header>
+      {(["opening", "knowledge", "voice"] as const).map((row) => (
+        <section key={row} id={ROW_ID[row]}>
+          <div>{row}</div>
+          <div>what is in it</div>
+        </section>
+      ))}
       <AgentTour />
     </>
   );
 }
 
-async function renderTour() {
+/** `asked`: the address the menu's "Show me around" leads to. */
+async function renderTour(asked = true) {
+  if (asked && !nav.params.has(TOUR_PARAM)) nav.params = new URLSearchParams(`${TOUR_PARAM}=1`);
   return renderClientPage(<Page />, { "/v1/me": ME });
 }
 
@@ -79,7 +84,7 @@ async function settle() {
   });
 }
 
-const trigger = () => screen.getByRole("button", { name: "Show me around" });
+const menu = () => screen.getByRole("button", { name: /More actions/ });
 const tour = () => screen.getByRole("dialog");
 
 async function press(element: HTMLElement) {
@@ -90,15 +95,13 @@ async function press(element: HTMLElement) {
 
 describe("starting and moving through the tour", () => {
   it("is closed until the owner asks for it", async () => {
-    await renderTour();
+    await renderTour(false);
     await settle();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(trigger().getAttribute("aria-expanded")).toBe("false");
   });
 
   it("opens on step 1 of 5 with Next focused and no Back", async () => {
     await renderTour();
-    await press(trigger());
     const dialog = tour();
     expect(within(dialog).getByText("Step 1 of 5")).toBeTruthy();
     expect(dialog.getAttribute("aria-labelledby")).toBeTruthy();
@@ -109,7 +112,6 @@ describe("starting and moving through the tour", () => {
 
   it("walks forward and back, and announces each later step", async () => {
     await renderTour();
-    await press(trigger());
     await press(within(tour()).getByRole("button", { name: "Next" }));
     expect(within(tour()).getByText("Step 2 of 5")).toBeTruthy();
     expect(within(tour()).getByRole("heading", { name: TOUR_STEPS[1].title })).toBeTruthy();
@@ -121,7 +123,6 @@ describe("starting and moving through the tour", () => {
 
   it("ends with Done on the fifth step", async () => {
     await renderTour();
-    await press(trigger());
     for (let i = 0; i < 4; i += 1) await press(within(tour()).getByRole("button", { name: "Next" }));
     expect(within(tour()).getByText("Step 5 of 5")).toBeTruthy();
     await press(within(tour()).getByRole("button", { name: "Done" }));
@@ -130,27 +131,22 @@ describe("starting and moving through the tour", () => {
 });
 
 describe("leaving the tour", () => {
-  it("closes on Escape and gives focus back to the trigger", async () => {
+  it("closes on Escape", async () => {
     await renderTour();
-    trigger().focus();
-    await press(trigger());
     await act(async () => {
       fireEvent.keyDown(document, { key: "Escape" });
     });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(trigger());
   });
 
   it("closes from the close button", async () => {
     await renderTour();
-    await press(trigger());
     await press(within(tour()).getByRole("button", { name: "Close the tour" }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("keeps Tab inside the card", async () => {
     await renderTour();
-    await press(trigger());
     const next = within(tour()).getByRole("button", { name: "Next" });
     const close = within(tour()).getByRole("button", { name: "Close the tour" });
     next.focus();
@@ -161,47 +157,7 @@ describe("leaving the tour", () => {
   });
 });
 
-describe("remembering that the tour was seen", () => {
-  it("draws the trigger in the brand colour until the person has taken it", async () => {
-    await renderTour();
-    await settle();
-    expect(trigger().className).toContain("text-brand-strong");
-    await press(trigger());
-    await press(within(tour()).getByRole("button", { name: "Close the tour" }));
-    expect(window.localStorage.getItem(seenKey("user-7"))).toBe("1");
-    expect(trigger().className).not.toContain("text-brand-strong");
-  });
-
-  it("stays quiet, and still opens, for a person who has seen it", async () => {
-    window.localStorage.setItem(seenKey("user-7"), "1");
-    await renderTour();
-    await settle();
-    expect(trigger().className).not.toContain("text-brand-strong");
-    await press(trigger());
-    expect(tour()).toBeTruthy();
-  });
-
-  it("still works when storage is blocked", async () => {
-    const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-    try {
-      await renderTour();
-      await settle();
-      await press(trigger());
-      await press(within(tour()).getByRole("button", { name: "Close the tour" }));
-      expect(screen.queryByRole("dialog")).toBeNull();
-    } finally {
-      getItem.mockRestore();
-      setItem.mockRestore();
-    }
-  });
-});
-
-describe("?tour=1, the link the first-call screen can use", () => {
+describe("?tour=1, the address that asks for it", () => {
   it("opens the tour once and takes the parameter out of the address", async () => {
     nav.params = new URLSearchParams(`section=settings&${TOUR_PARAM}=1`);
     await renderTour();
@@ -209,7 +165,7 @@ describe("?tour=1, the link the first-call screen can use", () => {
     expect(nav.replace).toHaveBeenCalledWith("/c/acme/agents/agent-1?section=settings", { scroll: false });
   });
 
-  it("puts focus on the trigger when it closes, since nothing had focus before", async () => {
+  it("puts focus on the ⋯ menu when it closes, since the entry that opened it is gone", async () => {
     nav.params = new URLSearchParams(`${TOUR_PARAM}=1`);
     await renderTour();
     (document.activeElement as HTMLElement | null)?.blur();
@@ -217,16 +173,16 @@ describe("?tour=1, the link the first-call screen can use", () => {
     await act(async () => {
       await new Promise((resolve) => requestAnimationFrame(resolve));
     });
-    expect(document.activeElement).toBe(trigger());
+    expect(document.activeElement).toBe(menu());
   });
 });
 
 describe("every step points at something on the page", () => {
-  it("finds What it says, the assistant's launcher, What it knows, Voice and Try it, in that order", async () => {
+  it("finds Opening, the assistant's launcher, What it knows, Voice and Try it, in that order", async () => {
     await renderTour();
     expect(TOUR_STEPS).toHaveLength(5);
     expect(TOUR_STEPS.map((step) => step.target(document)?.textContent)).toEqual([
-      "script",
+      "opening",
       ASSISTANT_NAME,
       "knowledge",
       "voice",

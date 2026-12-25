@@ -8,24 +8,37 @@
  */
 
 import Link from "next/link";
+import { PhoneOutgoing } from "lucide-react";
 
 import { Sparkline } from "@/components/arc/sparkline";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { formatCount, formatPhone } from "@/components/ui";
+import { formatCount, formatCountOf, formatPhone } from "@/components/ui";
 import type { NumberHealth } from "@/lib/api/accountImprove";
 import { useClientRealm } from "@/lib/api/session";
 
-import { ImproveCard, percent } from "../ImproveCard";
-import { Quiet, WithAccountImprove, type AccountCardProps } from "./shared";
+import { percent } from "../ImproveCard";
+import { AccountRow, Quiet, WithAccountImprove, useRowSays, type AccountCardProps } from "./shared";
 
 export const NUMBER_HEALTH_TITLE = "Number health";
 
 export function NumberHealthCard({ slug }: AccountCardProps) {
   const { href } = useClientRealm();
+  const says = useRowSays(({ numbers: { numbers } }) => {
+    if (numbers.length === 0) return { value: "No calls placed yet" };
+    const dropped = numbers.filter((number) => number.dropped).length;
+    const value = formatCountOf(numbers.length, "number");
+    if (dropped > 0) return { value, chip: { tone: "warn", words: `${formatCount(dropped)} answered less` } };
+    return numbers.some((number) => number.recent_rate !== null && number.baseline_rate !== null)
+      ? { value: "No number has dropped", done: true }
+      : { value: "Too few calls to judge" };
+  });
   return (
-    <ImproveCard
-      headingLevel={2}
+    <AccountRow
+      id="improve-numbers"
+      tone="people"
+      icon={PhoneOutgoing}
+      says={says}
       title={NUMBER_HEALTH_TITLE}
       hint="How often people pick up each of your numbers."
       info="A sudden drop often means phones are flagging the number as spam."
@@ -69,7 +82,7 @@ export function NumberHealthCard({ slug }: AccountCardProps) {
           );
         }}
       </WithAccountImprove>
-    </ImproveCard>
+    </AccountRow>
   );
 }
 

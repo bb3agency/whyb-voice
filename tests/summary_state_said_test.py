@@ -1,6 +1,6 @@
 """A call whose words reached us is never stored as one where nothing was said.
 
-`summary_state = 'empty'` is what the Call logs row reads as "Nothing was said on this
+`summary_state = 'empty'` is what the Calls row reads as "Nothing was said on this
 call". A reading that came back with no summary over a call that has turns used to be
 stored `empty`, so the row said nothing was said above a call with a conversation.
 """

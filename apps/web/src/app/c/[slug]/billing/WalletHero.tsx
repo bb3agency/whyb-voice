@@ -18,12 +18,12 @@ import {
 import { lightGround } from "@/lib/light/palettes";
 import { formatPayableINR } from "@/lib/numberDisplay";
 
-import { TierRunwayLines } from "./LotsPanel";
 import { Why } from "@/components/why";
-import { firstLapse, formatISTDate, type WalletLots } from "./lots";
+import { firstLapse, formatISTDate, formatWhole, pricedTiers, type WalletLots } from "./lots";
 
 /**
- * The calling credit panel: the balance, how long it lasts and when any of it lapses.
+ * The calling credit panel, across the page: the balance, how long it lasts, the minutes it is on
+ * each voice, what this month has cost and when any of it lapses.
  * `WalletNotice`, over the page, says when calls have stopped or the credit is low.
  *
  * **The runway line is printed only when the server made a projection.** "We need 7 days of
@@ -49,6 +49,7 @@ import { firstLapse, formatISTDate, type WalletLots } from "./lots";
 export function WalletHero({
   wallet,
   lots,
+  spentThisMonth,
 }: {
   wallet: WalletData;
   /**
@@ -57,6 +58,8 @@ export function WalletHero({
    * divides one balance by one list rate, which lots exist to stop being true (D-547).
    */
   lots: WalletLots | undefined;
+  /** This month's total, the server's own; absent for a session that may not see spending. */
+  spentThisMonth?: string;
 }) {
   const trial = activeTrial(wallet);
   const negative = wallet.balance_inr.trimStart().startsWith("-");
@@ -70,69 +73,91 @@ export function WalletHero({
         : null;
   // Nothing is left to last, so "about 0 days" would only repeat the balance.
   const spent = owed !== null || !hasNonZeroDigit(wallet.balance_inr);
-  const runway = spent ? null : runwayLine(wallet.runway);
+  const runway = spent ? null : runwayFigure(wallet.runway);
   const lapse = firstLapse(lots);
   const lapseDay = lapse ? formatISTDate(lapse.expires_at) : null;
 
   return (
     // The one thing this page is about stands on our light.
-    <section aria-label="Your calling credit" className="rounded-[20px] px-2 pb-2 pt-9 print:p-0" style={lightGround("green")}>
+    <section aria-label="Your calling credit" className="rounded-[20px] p-3 sm:p-3.5 print:p-0" style={lightGround("green")}>
       <Panel>
-        <div className="min-w-0 space-y-1.5">
-          <h2 className="text-heading text-ink">Calling credit</h2>
-          {/* `formatINR` formats the server's digits and never parses them (hard rule 7). */}
-          <p
-            className={`pt-1 text-[clamp(1.75rem,8vw,2.25rem)] font-semibold leading-none tracking-tight tabular-nums [overflow-wrap:anywhere] ${
-              negative ? "text-danger" : "text-ink"
-            }`}
-          >
-            <FlashValue value={wallet.balance_inr}>{formatINR(wallet.balance_inr)}</FlashValue>
-          </p>
-          {owed !== null && (
-            <div className="pt-1 text-body">
-              <p className="font-semibold text-danger">You owe {formatPayableINR(owed)}</p>
-              {/* Read off the SIGN of the server's string, never a parsed number. */}
-              <p className="text-ink-muted">Your next top-up clears this first.</p>
-              <Why>
-                <p>
-                  A call in progress is finished rather than cut off, so the balance can dip a
-                  little below zero. What is left of your next top-up opens as new credit at
-                  that purchase&rsquo;s rates.
-                </p>
-              </Why>
-            </div>
-          )}
-          {runway && (
-            <p className="pt-1 text-body text-ink [text-wrap:pretty]">
-              {runway}
-              {/* The working, so an owner who doubts the days can see what they came from. */}
-              {wallet.runway.daily_burn_inr !== null && runway !== BEYOND && (
-                <span className="text-ink-muted">
-                  {" "}· about {formatINR(wallet.runway.daily_burn_inr)} a day
-                </span>
-              )}
+        <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
+          <div className="min-w-0 sm:mr-auto">
+            <h2 className="text-body text-ink-muted">Calling credit</h2>
+            {/* `formatINR` formats the server's digits and never parses them (hard rule 7). */}
+            <p
+              className={`pt-1.5 text-[clamp(1.75rem,8vw,2.25rem)] font-semibold leading-none tracking-tight tabular-nums [overflow-wrap:anywhere] ${
+                negative ? "text-danger" : "text-ink"
+              }`}
+            >
+              <FlashValue value={wallet.balance_inr}>{formatINR(wallet.balance_inr)}</FlashValue>
             </p>
-          )}
-          {/* One figure per voice quality, from the lot queue (D-547). */}
-          {lots && <TierRunwayLines lots={lots} />}
-          {lapse && lapseDay && (
-            /* D-900: the date is on screen; the term behind it is under "Credit, by
-               purchase" and in "What calls cost". */
-            <p className="text-meta text-ink-muted">
-              {formatINR(lapse.credits_remaining)} expires on {lapseDay} if unused
-            </p>
-          )}
-          {trial !== null && (
-            /* D-536: while a trial runs nothing is debited and an empty balance stops no
-               calls, so the trial is a quiet fact here rather than a paragraph. */
-            <p className="flex items-center gap-1.5 pt-1 text-meta text-brand-strong dark:text-brand-bright">
-              <CircleDashed aria-hidden className="h-3.5 w-3.5 shrink-0" />
-              <span>Free trial · calls free until {trialEndsAt(trial)}</span>
-            </p>
-          )}
+          </div>
+          <dl className="grid min-w-0 grid-cols-2 gap-x-6 gap-y-3 max-sm:w-full sm:flex sm:flex-wrap sm:gap-x-12 lg:gap-x-16">
+            {runway && (
+              <Figure
+                label={runway.label}
+                value={runway.value}
+                // The working, so an owner who doubts the days can see what they came from.
+                hint={
+                  wallet.runway.daily_burn_inr !== null && !wallet.runway.beyond_horizon
+                    ? `about ${formatINR(wallet.runway.daily_burn_inr)} a day`
+                    : undefined
+                }
+              />
+            )}
+            {/* One figure per voice quality, from the lot queue (D-547). */}
+            {pricedTiers(lots).map((tier) => (
+              <Figure key={tier.voice_tier} label={`On ${tier.label}`} value={`About ${formatWhole(tier.minutes_left ?? "")} min`} />
+            ))}
+            {spentThisMonth !== undefined && <Figure label="Spent this month" value={formatINR(spentThisMonth)} />}
+          </dl>
         </div>
+        {(owed !== null || (lapse && lapseDay) || trial !== null) && (
+          <div className="mt-3 space-y-1.5 border-t border-line pt-3">
+            {owed !== null && (
+              <div className="text-body">
+                <p className="font-semibold text-danger">You owe {formatPayableINR(owed)}</p>
+                {/* Read off the SIGN of the server's string, never a parsed number. */}
+                <p className="text-ink-muted">Your next top-up clears this first.</p>
+                <Why>
+                  <p>
+                    A call in progress is finished rather than cut off, so the balance can dip a
+                    little below zero. What is left of your next top-up opens as new credit at
+                    that purchase&rsquo;s rates.
+                  </p>
+                </Why>
+              </div>
+            )}
+            {lapse && lapseDay && (
+              /* D-900: the date is on screen; the term behind it is under "Your credit, by
+                 purchase" and in "What calls cost". */
+              <p className="text-meta text-ink-muted">
+                {formatINR(lapse.credits_remaining)} expires on {lapseDay} if unused
+              </p>
+            )}
+            {trial !== null && (
+              /* D-536: while a trial runs nothing is debited and an empty balance stops no
+                 calls, so the trial is a quiet fact here rather than a paragraph. */
+              <p className="flex items-center gap-1.5 text-meta text-brand-strong dark:text-brand-bright">
+                <CircleDashed aria-hidden className="h-3.5 w-3.5 shrink-0" />
+                <span>Free trial · calls free until {trialEndsAt(trial)}</span>
+              </p>
+            )}
+          </div>
+        )}
       </Panel>
     </section>
+  );
+}
+
+function Figure({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-meta text-ink-muted">{label}</dt>
+      <dd className="text-body font-semibold tabular-nums text-ink">{value}</dd>
+      {hint ? <dd className="text-meta text-ink-muted">{hint}</dd> : null}
+    </div>
   );
 }
 
@@ -195,17 +220,17 @@ export const HERO_COPY = {
   lowTitle: "Credit is running low",
 } as const;
 
-const BEYOND = "Lasts over a year at this pace";
-
 /**
  * How long the credit lasts, or `null` when the server made no projection. Only the
  * `projected` basis and the beyond-a-year cap are printed: every other basis is a reason
  * there is no number, and a reason is not worth a line on the balance.
  */
-export function runwayLine(runway: Runway): string | null {
-  if (runway.beyond_horizon) return BEYOND;
+function runwayFigure(runway: Runway): { label: string; value: string } | null {
+  if (runway.beyond_horizon) return { label: "Lasts at this pace", value: "Over a year" };
   if (runway.basis !== "projected" || runway.days === null) return null;
-  return runway.days < 1 ? "Less than a day left" : `About ${formatCountOf(runway.days, "day")} left`;
+  return runway.days < 1
+    ? { label: "Lasts", value: "Less than a day" }
+    : { label: "Lasts about", value: formatCountOf(runway.days, "day") };
 }
 
 /** The state of the credit: its word as a chip, a bold line, one short line, "Why?". */

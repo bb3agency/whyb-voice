@@ -95,7 +95,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "If nobody answers a new enquiry, you can have the agent try again up to three times after that first call. Lead sources & hours then shows the usual wait before the first call.",
+          text: "If nobody answers a new enquiry, you can have the agent try again up to three times after that first call. Sources and hours then shows the usual wait before the first call.",
         },
       ],
     },

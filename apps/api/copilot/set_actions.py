@@ -785,7 +785,7 @@ CALLS_PLACE_BULK: Final = plans.set_action_tool(
     permission="leads:dispatch",
     object_type="campaign",
     audit_action="campaign.pip_plan_approved",
-    where="in Campaigns and Call logs",
+    where="in Campaigns and Calls",
     description=(
         "Have an agent call many leads, chosen by `lens` or `lead_ids`, as a campaign that "
         "keeps calling hours, pacing and retries; for one lead now use `call_place`. Ask "

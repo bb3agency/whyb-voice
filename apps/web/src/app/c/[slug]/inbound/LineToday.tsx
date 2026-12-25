@@ -13,19 +13,24 @@
  */
 
 import Link from "next/link";
-import { PhoneForwarded } from "lucide-react";
+import { PhoneOutgoing } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { Metric } from "@/components/console/metric";
 import { TEXT_ACTION_SM } from "@/components/console/section";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, ToggleSwitch, formatCount } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, ToggleSwitch, formatCount, formatDuration } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
+import { useLineCalls, type LineCall } from "@/lib/api/inboundLines";
 import {
+  todayOf,
+  useInboundToday,
   useLineCallBack,
   useSetLineCallBack,
   type LineCallBack,
   type LineToday,
 } from "@/lib/api/inboundToday";
 import { useClientRealm } from "@/lib/api/session";
+import type { Place } from "@/lib/places";
 
 import { NEEDS_1600_COPY, useAnswersOnly } from "../CallingOutNotice";
 
@@ -43,7 +48,7 @@ function logPath(slug: string, lineId: string, day: string, status: "completed" 
 const COUNT_LINK =
   "relative z-raised rounded-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand";
 
-/** In spans, because it is also the sentence at the top of the line's page. "Today: 4 answered, 2 want a call back, 1 missed", each part a link. */
+/** On the list, in few words: "7 answered, 1 missed". Every count is a link; one of nothing is left out. */
 export function TodayCounts({
   slug,
   lineId,
@@ -55,7 +60,7 @@ export function TodayCounts({
   slug: string;
   lineId: string;
   /** As in `CallBackButton`. */
-  line?: string;
+  line: string;
   day: string | undefined;
   today: LineToday | undefined;
   failed?: boolean;
@@ -64,31 +69,88 @@ export function TodayCounts({
   if (failed) return <span className="block text-meta text-ink-muted">Today&apos;s calls did not load.</span>;
   if (!today || !day) return <span className="block h-5 w-48 animate-pulse rounded bg-ink/[0.05]" aria-hidden />;
   if (today.answered + today.missed === 0) {
-    return <span className="block text-meta text-ink-muted">No calls yet today.</span>;
+    return <span className="block text-meta text-ink-muted">No calls yet today</span>;
   }
-  const parts = [
-    { key: "answered", n: today.answered, words: "answered", ink: "text-ink", to: logPath(slug, lineId, day, "completed") },
-    { key: "call_back", n: today.call_back, words: today.call_back === 1 ? "wants a call-back" : "want a call-back", ink: "text-warn", to: callersPath(slug, lineId, "asked") },
-    { key: "missed", n: today.missed, words: "missed", ink: "text-danger", to: logPath(slug, lineId, day, "missed") },
-  ];
+  const parts = countsOf(slug, lineId, day, today).filter((part) => part.n > 0);
   return (
-    <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-meta text-ink-muted">
-      <span>Today:</span>
+    <span className="flex flex-wrap items-baseline gap-x-1.5 text-meta text-ink-muted">
       {parts.map((part, i) => (
         <span key={part.key} className="inline-flex items-baseline">
-          {part.n > 0 ? (
-            <Link href={href(part.to)} aria-label={line ? `${formatCount(part.n)} ${part.words}: ${line}` : undefined} className={`${COUNT_LINK} ${part.ink} tabular-nums`}>
-              {formatCount(part.n)} {part.words}
-            </Link>
-          ) : (
-            <span className="tabular-nums">
-              {formatCount(part.n)} {part.words}
-            </span>
-          )}
+          <Link
+            href={href(part.to)}
+            aria-label={`${formatCount(part.n)} ${part.words} today: ${line}`}
+            className={`${COUNT_LINK} ${part.key === "answered" ? "" : part.ink} tabular-nums`}
+          >
+            {formatCount(part.n)} {part.words}
+          </Link>
           {i < parts.length - 1 ? "," : null}
         </span>
       ))}
     </span>
+  );
+}
+
+/** Today's three counts of a line, each with the calls or people behind it. */
+function countsOf(slug: string, lineId: string, day: string, today: LineToday) {
+  return [
+    { key: "answered", n: today.answered, words: "answered", ink: "text-ink", to: logPath(slug, lineId, day, "completed") },
+    { key: "call_back", n: today.call_back, words: today.call_back === 1 ? "wants a call-back" : "want a call-back", ink: "text-warn", to: callersPath(slug, lineId, "asked") },
+    { key: "missed", n: today.missed, words: "missed", ink: "text-danger", to: logPath(slug, lineId, day, "missed") },
+  ] as const;
+}
+
+const TILE: Record<ReturnType<typeof countsOf>[number]["key"], { label: string; place: Place }> = {
+  answered: { label: "Answered today", place: "sea" },
+  call_back: { label: "Want a call-back", place: "festival" },
+  missed: { label: "Missed", place: "sunrise" },
+};
+
+const IST_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
+
+/**
+ * How long today's answered calls ran, from the line's own list, or null when it does not hold them
+ * all: the list stops at the latest calls, and an average of some of them is not today's.
+ */
+export function averageToday(calls: readonly LineCall[], day: string, answered: number): number | null {
+  const ran = calls.flatMap((call) =>
+    call.started_at && call.status === "completed" && call.duration_s && IST_DAY.format(new Date(call.started_at)) === day
+      ? [call.duration_s]
+      : [],
+  );
+  if (ran.length === 0 || ran.length !== answered) return null;
+  return Math.round(ran.reduce((sum, seconds) => sum + seconds, 0) / ran.length);
+}
+
+/** The line's day at the top of its page: four figures, each count opening the calls behind it. */
+export function LineTiles({ slug, lineId }: { slug: string; lineId: string }) {
+  const { session, href } = useClientRealm();
+  const read = useInboundToday(session);
+  const calls = useLineCalls(session, lineId);
+  const today = todayOf(read.data, lineId);
+  if (read.isError && !read.data) {
+    return <ProblemNotice what="Today's calls did not load." error={read.error} onRetry={() => void read.refetch()} />;
+  }
+  if (!today || !read.data) return read.isPending ? <Skeleton rows={2} label="Loading today's calls" /> : null;
+  const average = calls.data ? averageToday(calls.data, read.data.day, today.answered) : null;
+  return (
+    <section aria-label="Today" className="grid grid-cols-2 gap-2.5 page-lg:grid-cols-4">
+      {countsOf(slug, lineId, read.data.day, today).map((count) => {
+        const { label, place } = TILE[count.key];
+        const tile = <Metric label={label} place={place} value={formatCount(count.n)} className="h-full" />;
+        return count.n > 0 ? (
+          <Link
+            key={count.key}
+            href={href(count.to)}
+            className="rounded-xl transition-opacity duration-(--duration-fast) hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            {tile}
+          </Link>
+        ) : (
+          <div key={count.key}>{tile}</div>
+        );
+      })}
+      <Metric label="Average" place="evening" value={average === null ? "—" : formatDuration(average)} />
+    </section>
   );
 }
 
@@ -98,7 +160,7 @@ export function CallBackButton({ slug, lineId, line, waiting }: { slug: string; 
   if (waiting === 0) return null;
   return (
     <Link href={href(callersPath(slug, lineId))} aria-label={line ? `Call back ${formatCount(waiting)}: ${line}` : undefined} className={`${SECONDARY_BUTTON_SM} relative z-raised`}>
-      <PhoneForwarded aria-hidden className="h-3.5 w-3.5 text-warn" />
+      <PhoneOutgoing aria-hidden className="h-3.5 w-3.5 text-warn" />
       Call back <span className="tabular-nums text-warn">{formatCount(waiting)}</span>
     </Link>
   );

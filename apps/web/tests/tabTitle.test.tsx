@@ -14,8 +14,8 @@ describe("the browser tab's name", () => {
   it("follows the screen, and is the product's again once the console is left", () => {
     const { rerender, unmount } = renderHook(({ name }) => useTabTitle(name), { initialProps: { name: "Leads" as string | null } });
     expect(document.title).toBe("Leads · WHYB Voice");
-    rerender({ name: "Call logs" });
-    expect(document.title).toBe("Call logs · WHYB Voice");
+    rerender({ name: "Calls" });
+    expect(document.title).toBe("Calls · WHYB Voice");
     unmount();
     expect(document.title).toBe("WHYB Voice");
   });

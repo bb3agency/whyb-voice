@@ -3,7 +3,6 @@
 import Link from "next/link";
 
 import { InfoTip } from "@/components/console/infoTip";
-import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ProgressBar } from "@/components/interior/progress-bar";
@@ -174,18 +173,6 @@ export function AiAssistScreen() {
 
   return (
     <>
-      <PageTop
-        summary={
-          data ? (
-            <>
-              {formatBillingMonth(data.month)}: <b>{formatINR(data.remaining_inr)}</b> left
-              {data.requests_remaining > 0 ? ` · ${aboutMore(formatCount(data.requests_remaining))}` : null}
-            </>
-          ) : (
-            COPY.description
-          )
-        }
-      />
       <PageStack>
         {quota.error && (
           <Panel>
@@ -242,6 +229,11 @@ export function AiAssistScreen() {
                   ) : (
                     <p className="text-body text-ink-muted">{COPY.notIncluded}</p>
                   )}
+                  {/* With the figure it is worked out from: what the bill beside it calls "Left this month". */}
+                  <p className="text-body text-ink-muted">
+                    {formatBillingMonth(data.month)}: <span className="font-semibold text-ink">{formatINR(data.remaining_inr)}</span> left
+                    {data.requests_remaining > 0 ? `, ${aboutMore(formatCount(data.requests_remaining))}` : null}
+                  </p>
                 </div>
               </Panel>
             </PageColumns>

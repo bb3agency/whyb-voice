@@ -1,4 +1,4 @@
-"""Client-realm endpoints for "What your agents remember" on Data rights (W7.3).
+"""Client-realm endpoints for "What your agents remember" on Data requests (W7.3).
 
 The list is read from OUR calls (`caller_memory.remembered_callers`). "Forget this caller"
 files the ordinary DPDP erasure for that person (`deletion.request_erasure`). That is the
@@ -105,7 +105,7 @@ async def list_remembered_callers(session: Session, principal: Reader) -> Rememb
     openapi_extra=permission_meta("org:manage"),
     summary="Forget one caller: file a DPDP erasure for the person on this call",
     description=(
-        "Files the same erasure as Data rights for the other party of this call, by the "
+        "Files the same erasure as Data requests for the other party of this call, by the "
         "call's id so no number is sent. It erases this account's records of the person, "
         "which is everything an agent is told of them."
     ),

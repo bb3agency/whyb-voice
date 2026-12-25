@@ -1,10 +1,33 @@
 "use client";
 
+import { UserPlus } from "lucide-react";
+
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ProblemNotice, RestrictionNote, Skeleton, ToggleSwitch } from "@/components/ui";
 import { useMe, type WriteAccess } from "@/lib/api/hooks";
 import { useSetStaffCuration, useStaffCuration } from "@/lib/api/kb";
 import { useClientSession } from "@/lib/api/session";
+
+import { NOT_LOADED } from "../campaigns/FoldSection";
+import { Group } from "./KnowledgeGroup";
+
+/** The switch in the page's last row, which says how it stands. */
+export function WhoCanAdd({ write }: { write: WriteAccess }) {
+  const curation = useStaffCuration(useClientSession());
+  return (
+    <Group
+      id="knows-staff"
+      title="Who can add"
+      tone="add"
+      icon={UserPlus}
+      value={curation.data ? (curation.data.staff_may_curate_knowledge ? "Staff can add too" : "Staff cannot add") : curation.isError ? NOT_LOADED : null}
+      searching={false}
+      hidden={false}
+    >
+      <StaffCurationSwitch write={write} />
+    </Group>
+  );
+}
 
 /**
  * WHO ON THIS TEAM MAY ADD KNOWLEDGE — the owner's switch.

@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 
-import { formatDateRange, formatMonth } from "@/components/arc/ist-dates";
+import { formatDateRange, formatMonth, todayIST } from "@/components/arc/ist-dates";
 import { AgentName } from "@/components/console/agentMark";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { ArrowRight, Download } from "lucide-react";
+import { ArrowRight, CalendarDays, Download, Users } from "lucide-react";
 
 import { SECONDARY_BUTTON_SM, Skeleton, ToggleSwitch, formatCount, formatINR, formatIST } from "@/components/ui";
 import {
@@ -27,6 +26,8 @@ import { useKeptState } from "@/lib/keptState";
 import { OUTCOME_ORDER, callOutcome, endingLabel } from "@/lib/callReview";
 
 import { metricLabel } from "../analyticsFigures";
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 
 import { PERFORMANCE_COPY as COPY } from "./copy";
 
@@ -53,6 +54,23 @@ function rowLabel(row: SummaryRow, bucket: SummaryBucket): string {
     if (next.getUTCDate() === 1) return formatMonth(row.from_date);
   }
   return formatDateRange(row.from_date, row.to_date);
+}
+
+/** Whether a row of the table is a whole day, week or month so far, and so may be called "this" one. */
+function isCurrent(row: SummaryRow, bucket: SummaryBucket): boolean {
+  if (row.to_date < todayIST()) return false;
+  if (bucket === "month") return row.from_date.endsWith("-01");
+  return bucket === "day" || new Date(`${row.from_date}T00:00:00Z`).getUTCDay() === 1;
+}
+
+const THIS: Record<SummaryBucket, string> = { day: "today", week: "this week", month: "this month" };
+
+/** The newest row, for the folded table: "128 calls this week". */
+function newestWords(rows: readonly SummaryRow[], bucket: SummaryBucket): string {
+  const last = rows[rows.length - 1];
+  if (!last) return COPY.periodEmpty;
+  const calls = `${formatCount(last.calls)} ${last.calls === 1 ? "call" : "calls"}`;
+  return isCurrent(last, bucket) ? `${calls} ${THIS[bucket]}` : `${calls}, ${rowLabel(last, bucket)}`;
 }
 
 /**
@@ -91,19 +109,22 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
   ];
 
   return (
-    <Section
-      panel
+    <FoldSection
+      id="performance-totals"
       title={COPY.periodTitle}
-      description={COPY.periodNote}
-      action={
+      tone="settings"
+      icon={CalendarDays}
+      info={COPY.periodNote}
+      value={<RowValue>{data ? newestWords(data.rows, bucket) : summary.error ? NOT_LOADED : null}</RowValue>}
+    >
+      <div className="mb-4">
         <SegmentedControl
           label={COPY.periodGroup}
           value={bucket}
           onValueChange={(next) => setBucket(next === "day" ? "day" : next === "month" ? "month" : "week")}
           options={BUCKETS}
         />
-      }
-    >
+      </div>
       {summary.error && !data ? (
         <EmptyState
           variant="error"
@@ -153,7 +174,7 @@ export function PeriodTable({ range }: { range: AnalyticsRange }) {
           ) : null}
         </div>
       )}
-    </Section>
+    </FoldSection>
   );
 }
 
@@ -272,26 +293,31 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
       </button>
     ) : null;
 
+  const folded = !data
+    ? groups.error
+      ? NOT_LOADED
+      : null
+    : data.calls === 0
+      ? COPY.groupsNone
+      : by === "caller"
+        ? data.repeat_groups === 0
+          ? "Nobody more than once"
+          : `${formatCount(data.repeat_groups)} ${data.repeat_groups === 1 ? "person" : "people"} more than once`
+        : `${formatCount(data.groups_total)} ${by === "outcome" ? "outcomes" : "agents"}`;
+
   return (
-    <Section
-      panel
-      title={COPY.groupsTitle}
-      description={range.testCalls === false ? COPY.groupsNote : undefined}
-      action={
-        <>
-          {/* On the title row from 640px: under the headline it stood alone on a line wherever the headline
-              wrapped. On a phone the switch fills the title row, so there it keeps the headline's line. */}
-          {download ? <span className="max-sm:hidden">{download}</span> : null}
+    <FoldSection id="performance-who" title={COPY.groupsTitle} tone="test" icon={Users} value={<RowValue>{folded}</RowValue>}>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <SegmentedControl
             label={COPY.groupsCountBy}
             value={by}
             onValueChange={(next) => setBy(next === "outcome" ? "outcome" : next === "agent" ? "agent" : "caller")}
             options={GROUPS}
           />
-        </>
-      }
-    >
-      <div className="space-y-3">
+          {download}
+        </div>
+        {range.testCalls === false ? <p className="text-meta text-ink-muted">{COPY.groupsNote}</p> : null}
         {by === "caller" ? (
           <ToggleSwitch label={COPY.repeatOnly} checked={repeatOnly} onChange={setRepeatOnly} />
         ) : null}
@@ -310,12 +336,9 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
           </p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <p className="text-meta text-ink-muted" aria-live="polite">
-                {headline}
-              </p>
-              {download ? <span className="sm:hidden">{download}</span> : null}
-            </div>
+            <p className="text-meta text-ink-muted" aria-live="polite">
+              {headline}
+            </p>
             {/* With nobody to list, the line above has said so. */}
             {data.groups.length === 0 ? null : (
               <DataTable
@@ -333,6 +356,6 @@ export function CallGroupsTable({ range }: { range: AnalyticsRange }) {
           </>
         )}
       </div>
-    </Section>
+    </FoldSection>
   );
 }

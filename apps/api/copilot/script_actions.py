@@ -150,15 +150,15 @@ async def _plan_tests_fix(session: AsyncSession, actor: ToolActor, args: Mapping
     failures = [r for r in failures if r in test_conversations.needs_improving(run)]
     if not failures:
         raise WriteRefusedError(
-            "none of these failed tests is the script's or the facts' to fix: each result in "
-            "the What it knows tab says who can (a setting to change, or our side, which we are "
-            "fixing), so tell the person that instead",
-            plain="None of these is the script's to fix. The What it knows tab says who can.",
+            "none of these failed tests is the script's or the facts' to fix: each result under "
+            "What it knows on the agent's page says who can (a setting to change, or our side, "
+            "which we are fixing), so tell the person that instead",
+            plain="None of these is the script's to fix. What it knows says who can.",
         )
     if run.improving:
         raise WriteRefusedError(
             "fixes for this run are already being worked out, so tell the person they will "
-            "appear in the agent's What it knows tab",
+            "appear under What it knows on the agent's page",
             plain="Fixes for this run are already being written.",
         )
     holder = await _holder(session, parsed.agent_id, parsed.holder_id, actor.on_screen)
@@ -176,7 +176,7 @@ async def _plan_tests_fix(session: AsyncSession, actor: ToolActor, args: Mapping
                 else "This agent has no Inbound line or campaign with a script, so only "
                 "facts can be suggested. "
             )
-            + "Facts wait in the agent's What it knows tab."
+            + "Facts wait under What it knows on the agent's page."
         ),
         current=None,
         proposed="; ".join(t for t in titles if t) or count,
@@ -223,8 +223,8 @@ async def _execute_tests_fix(
         queued=True,
         detail=(
             "Working out the fixes now. In about two minutes script fixes are a draft on the "
-            f"Inbound line or campaign, and facts are on {name}'s What it knows tab. Nothing "
-            "changes until you keep them."
+            f"Inbound line or campaign, and facts are under What it knows on {name}'s page. "
+            "Nothing changes until you keep them."
         ),
         audit_summary={
             "agent_id": str(parsed.agent_id),
@@ -242,12 +242,12 @@ AGENT_TESTS_FIX: Final = ActionTool(
     permission="org:manage",
     object_type="agent",
     audit_action="agent.tests_improvement",
-    where="in the agent's What it knows tab, under Agents",
+    where="under What it knows on the agent's page, under Agents",
     schema=action_schema(
         "agent_tests_fix",
         "Suggest fixes for the tests an agent failed in its latest run. Script fixes become "
-        "a draft on one of its Inbound lines or campaigns; facts wait on its What it knows tab."
-        + PROPOSES_ONLY,
+        "a draft on one of its Inbound lines or campaigns; facts wait under What it knows on "
+        "its page." + PROPOSES_ONLY,
         {
             "agent_id": {"type": "string", "description": "From SCREEN STATE or `agents_list`."},
             "test_keys": {

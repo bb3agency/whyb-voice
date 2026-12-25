@@ -2,7 +2,6 @@
 
 import { useCallback, useState } from "react";
 
-import { PageTop } from "@/components/console/pageTop";
 import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
 import { RestrictionNote } from "@/components/ui";
 import { parsePastedNumbers, type DncSource } from "@/lib/api/dnc";
@@ -14,7 +13,6 @@ import { ConsentPosture } from "./ConsentPosture";
 import { useDncCopilot } from "./copilot";
 import { NumberField } from "./NumberField";
 import { SuppressedList } from "./SuppressedList";
-import { DNC_COPY as COPY } from "./copy";
 
 /**
  * Do not call (SEC-COMP §3, hard rule 5): the suppression list the dispatch gate reads on
@@ -39,8 +37,6 @@ export default function DoNotCallPage() {
 
   return (
     <PageStack>
-      <PageTop summary={COPY.description} />
-
       <RestrictionNote reason={write.reason} />
 
       <PageColumns

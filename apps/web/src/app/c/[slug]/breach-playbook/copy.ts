@@ -9,11 +9,10 @@
  * market and technology edge/india_regulation.md` §3.
  */
 export const BREACH_COPY = {
-  description: "Six steps, in order.",
   notAdvice: "General steps, not legal advice. Call your advocate early.",
   copyRecord: "Copy the record sheet",
   copyMessage: "Copy the message to customers",
-  openRights: "Open Data rights",
+  openRights: "Open Data requests",
   tellUs: "Tell WHYB Voice",
   openTeam: "Open Team",
 } as const;
@@ -66,7 +65,7 @@ export const BREACH_STEPS: BreachStep[] = [
     title: "Answer the questions that follow",
     line: "People may ask what you hold about them.",
     action: "rights",
-    why: "Requests to see or erase data must be answered within 90 days. Log them on Data rights.",
+    why: "Requests to see or erase data must be answered within 90 days. Log them on Data requests.",
   },
 ];
 

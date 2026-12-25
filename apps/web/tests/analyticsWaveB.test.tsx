@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { sinceWords, todayWords } from "@/app/c/[slug]/agents/Roster";
+import { sinceWords, todayWords } from "@/app/c/[slug]/agents/rosterWords";
 import { SPEED_COPY, SpeedToLead, compareLines, speedItems } from "@/app/c/[slug]/lead-sources/SpeedToLead";
 import { groupsCsv, periodCsv } from "@/app/c/[slug]/performance/Breakdowns";
 import { FILTER_COPY } from "@/app/c/[slug]/performance/Filters";

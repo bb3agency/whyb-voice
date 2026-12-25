@@ -400,7 +400,7 @@ WAITING: Final[Mapping[str, str]] = {
     "pip_off": "The owner has Pip switched off.",
     "hand_written": "The script is hand-written, and Pip never writes over one.",
     "script_turn": "Waiting for a turn to change the script.",
-    "line_held": "Line protection is holding this agent's line.",
+    "line_held": "If a line fails is holding this agent's line.",
     "switched_off": "This repair is switched off in configuration.",
 }
 

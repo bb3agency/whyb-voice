@@ -25,7 +25,7 @@ import { ReadAnswers } from "./ReadAnswers";
 
 /**
  * The editor for ONE topic of the business profile. The setup wizard shows one per step
- * and the Business profile screen shows each in its own section, so both screens edit the
+ * and the Business details screen shows each in its own section, so both screens edit the
  * same draft the same way.
  *
  * `errorAt(path)` is the server's message for a wire path of this section

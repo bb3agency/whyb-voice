@@ -8,16 +8,18 @@
  * said. Save and Cancel are there only while something differs from what is saved.
  */
 
-import { Plus, Trash2 } from "lucide-react";
+import { AudioLines, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
-import { FoldPanel } from "@/components/console/foldPanel";
-import { FIELD, FIELD_LABEL, ProblemNotice, formatCount } from "@/components/ui";
+import { FIELD, FIELD_LABEL, ProblemNotice } from "@/components/ui";
 import { useSaveSaidNames, type CompanyTraining, type SaidName } from "@/lib/api/companyTraining";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection } from "../campaigns/FoldSection";
 
 export const NAMES_HINT = "Names agents get wrong, and how to say them.";
 export const NAMES_HALF = "Fill in both, or remove this name.";
@@ -125,12 +127,19 @@ export function SaidNames({
   };
 
   return (
-    <FoldPanel
+    <FoldSection
       id="said-names"
       title="How to say names"
+      tone="script"
+      icon={AudioLines}
       hint={NAMES_HINT}
       info="Write it the way it sounds, in any letters. A name taught in an agent's own script wins for that agent."
-      aside={data.said_names.length > 0 ? formatCount(data.said_names.length) : undefined}
+      done={data.said_names.length > 0 && !dirty}
+      value={
+        <RowValue chip={dirty ? "Not saved" : null}>
+          {data.said_names.map((row) => row.word).join(", ") || "None yet"}
+        </RowValue>
+      }
     >
       <form
         noValidate
@@ -231,6 +240,6 @@ export function SaidNames({
           </div>
         ) : null}
       </form>
-    </FoldPanel>
+    </FoldSection>
   );
 }

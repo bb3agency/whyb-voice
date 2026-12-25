@@ -1,4 +1,4 @@
-"""Each agent's own call outcomes, as the Lead details screen reads and changes them (D-836).
+"""Each agent's own call outcomes, as the What is noted screen reads and changes them (D-836).
 
     GET  /v1/call-outcomes                    every agent's outcomes and the AI draft's state
     PUT  /v1/agents/{agent_id}/call-outcomes  replace one agent's outcomes (owner)

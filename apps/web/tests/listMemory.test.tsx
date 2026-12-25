@@ -8,6 +8,7 @@ import type { Lead, LeadList } from "@/lib/api/leads";
 
 import { lensOf, renderClientPage, type ApiCall } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
+import { openFilters } from "./listTools";
 
 /**
  * OPENING A ROW AND PRESSING BACK. The call log and the leads table unmount when a call
@@ -67,19 +68,19 @@ const lastCallsPath = (calls: ApiCall[]) => calls.filter((c) => c.path.startsWit
 describe("the call log comes back as it was left", () => {
   it("keeps the chosen filter after a call is opened and Back is pressed", async () => {
     const first = await renderClientPage(callsPage(), callRoutes());
-    fireEvent.click(await screen.findByRole("button", { name: "Needs you" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Needs you/ }));
     await waitFor(() => expect(lastCallsPath(first.calls)).toBe("/v1/calls?outcome=needs_you&limit=100"));
     first.unmount();
 
     const back = await renderClientPage(callsPage(), callRoutes());
     await waitFor(() => expect(lastCallsPath(back.calls)).toBe("/v1/calls?outcome=needs_you&limit=100"));
     expect(back.calls.some((c) => c.path === "/v1/calls?limit=100")).toBe(false);
-    expect(screen.getByRole("button", { name: "Needs you" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("radio", { name: /^Needs you/ }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("opens a link's own filter alone, not the one left behind", async () => {
     const first = await renderClientPage(callsPage(), callRoutes());
-    fireEvent.click(await screen.findByRole("button", { name: "Needs you" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /^Needs you/ }));
     await waitFor(() => expect(lastCallsPath(first.calls)).toBe("/v1/calls?outcome=needs_you&limit=100"));
     first.unmount();
 
@@ -97,7 +98,10 @@ describe("the call log opened from the home screen's missed calls", () => {
       "/v1/calls?status=failed&since=2026-08-13T00%3A00%3A00%2B05%3A30&until=2026-08-14T00%3A00%3A00%2B05%3A30&test_calls=false&limit=100";
     const { calls } = await renderClientPage(callsPage(), { ...callRoutes(), [path]: [call({ status: "failed" })] });
     await waitFor(() => expect(lastCallsPath(calls)).toBe(path));
-    // The controls themselves show the day and the test calls, so only the status needs a chip.
+    // Each is a chip that takes it off, whether or not the filters are open.
+    expect(await screen.findByRole("button", { name: /Remove the filter: 13 Aug/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove the filter: Test calls left out" })).toBeTruthy();
+    await openFilters();
     expect(await screen.findByRole("button", { name: /Remove the filter: Only failed calls/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Dates/ }).textContent).toContain("13 Aug");
     expect((screen.getByRole("checkbox", { name: "Include test calls" }) as HTMLInputElement).checked).toBe(false);

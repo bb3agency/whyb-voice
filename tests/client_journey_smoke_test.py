@@ -10,7 +10,7 @@ rows behind it:
 2. its script is saved, which puts it live on its own engine agent;
 3. a caller rings that engine agent: the engine's webhook reaches voice-runtime, the worker
    jobs run, and the call is stamped with the line;
-4. the line's Calls taken, the Call logs, the call page and Leads each show that one call
+4. the line's Calls taken, the Calls, the call page and Leads each show that one call
    and its lead, with the transcript redacted by default (hard rule 5).
 
 Everything runs in one process, because the fake engine keeps its calls in memory: a call

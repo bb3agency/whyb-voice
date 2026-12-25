@@ -312,7 +312,7 @@ export function detailRoutes(id: string = FIXTURE_CAMPAIGN_ID): Routes {
     "/v1/campaigns/numbers": [],
     // Other call settings' ceiling on calls at once: the account's call lines.
     "/v1/call-lines": { call_lines: 3, in_progress: 0, max_lines: 10, on_trial: false, being_applied: false },
-    // The Sources fold's pick list: What your agents know, empty.
+    // The Sources fold's pick list: Knowledge, empty.
     "/v1/kb/notes": { notes: [] },
     "/v1/kb/uploads": [],
     // The Set up tab's agent picker, for every status.

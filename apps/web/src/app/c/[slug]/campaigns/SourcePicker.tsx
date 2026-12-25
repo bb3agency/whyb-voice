@@ -50,7 +50,7 @@ function useSourceChoices() {
     const fromNotes = (notes.data?.notes ?? [])
       .filter((note) => note.state !== "removed")
       .map((note) => ({ id: note.id, name: note.name, kind: "Note" }));
-    // A replaced file's old copy is archived; What your agents know hides it, and so does this.
+    // A replaced file's old copy is archived; Knowledge hides it, and so does this.
     const fromUploads = (uploads.data ?? [])
       .filter((upload) => upload.review_state !== "archived")
       .map((upload) => ({
@@ -87,7 +87,7 @@ export function SourcePicker<TData, TError, TContext>({
   canWrite: boolean;
   refusal?: string;
   save: UseMutationResult<TData, TError, string[], TContext>;
-  /** With nothing to pick, offer a way to What your agents know. */
+  /** With nothing to pick, offer a way to Knowledge. */
   emptyAction?: boolean;
 }) {
   const { session, href } = useClientRealm();
@@ -160,7 +160,7 @@ export function SourcePicker<TData, TError, TContext>({
     return (
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-body text-ink-muted">Nothing added to What your agents know yet.</p>
+          <p className="text-body text-ink-muted">Nothing added to Knowledge yet.</p>
           {emptyAction && (
             <Link href={href(`/c/${session.orgSlug}/knowledge`)} className={SECONDARY_BUTTON_SM}>
               Add knowledge

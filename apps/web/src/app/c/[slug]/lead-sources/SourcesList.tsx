@@ -46,6 +46,11 @@ export function RowFold({ title, children }: { title: string; children: ReactNod
   );
 }
 
+/** Leads of this source are taken in and rung by nobody: what `CalledBy` says of it, as a yes or no. */
+export function arrivesUncalled(source: LeadSource): boolean {
+  return source.active && (!source.caller.called || !source.caller.agent_name || savesWithoutCalling(source));
+}
+
 /**
  * WHO CALLS ONE SOURCE'S NEW LEADS, read from the server (`LeadSourceOut.caller`). The
  * "Call new leads" Follow-up is the one place that chooses the agent, so the row only says

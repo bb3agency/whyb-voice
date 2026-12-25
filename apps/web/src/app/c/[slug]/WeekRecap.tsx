@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { Bot, Logs, Megaphone, Plus, type LucideIcon } from "lucide-react";
 
-import { StatsBand } from "@/components/arc/stats-band";
-import { Section } from "@/components/console/section";
+import { StatsBand, type StatItem } from "@/components/arc/stats-band";
+import { InfoTip } from "@/components/console/infoTip";
+import { Panel } from "@/components/console/panel";
 import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import type { Stats } from "@/lib/api/analytics";
@@ -35,8 +37,10 @@ export interface RecapAction {
 
 /**
  * THE DASHBOARD'S ONE BLOCK OF FIGURES: four for the last 7 days, each against the 7 days before
- * (`/v1/analytics/stats`). Hot leads are not here: "Needs you" says them with their action.
- * Whether each agent is on is said once, by "Agents now".
+ * (`/v1/analytics/stats`), as coloured tiles under the page's name. Hot leads are not here: "Needs
+ * you" says them with their action. Whether each agent is on is said once, by "Agents".
+ *
+ * The tiles say "this week" themselves, so the heading is for a screen reader's list of headings.
  */
 export function WeekRecap({
   data,
@@ -49,54 +53,94 @@ export function WeekRecap({
 }) {
   const busy = weekHadCalls(data, stats.data);
   return (
-    // What each change is measured against is said once, here, not under every figure.
-    <Section
-      panel
-      title="This week"
-      action={busy ? <p className="text-meta text-ink-muted">Against the 7 days before</p> : undefined}
-    >
+    <section>
+      <h2 className="sr-only">This week</h2>
       {busy ? (
-        <WeekFigures data={data} stats={stats} />
+        <WeekFigures stats={stats} />
       ) : (
-        <QuietWeek data={data} noAgent={agents?.filter((agent) => !isDeleted(agent)).length === 0} />
+        <Panel className="py-3!">
+          <QuietWeek data={data} noAgent={agents?.filter((agent) => !isDeleted(agent)).length === 0} />
+        </Panel>
       )}
-    </Section>
+    </section>
   );
 }
 
+/** What stands beside the page's name. */
+export interface PlacedActions {
+  /** At most two; the filled one stands last, at the page's edge. */
+  top: RecapAction[];
+  /** The one of them a phone has room for beside the name. */
+  phone: RecapAction | undefined;
+}
+
 /**
- * What to do next, at the page's top, at most three and at most one filled (`recapActions`). The
- * filled one stands last, at the page's edge. `quiet` draws them all bordered: while the account is
- * being set up the one filled button is the first step's.
+ * Two buttons at the top: the one that leads (`recapActions`), and credit beside it where there is
+ * one. A phone shows what is called for, else credit. What has no place here, on either, has one
+ * further down: the calls at "See all", an agent on "Agents", campaigns in their own row, credit on
+ * its card.
+ */
+export function placeActions(actions: RecapAction[]): PlacedActions {
+  const [first, ...others] = actions;
+  if (!first) return { top: [], phone: undefined };
+  const second = others.find((action) => action.key === "credit") ?? others[0];
+  const top = second ? (first.primary ? [second, first] : [first, second]) : [first];
+  const phone =
+    first.primary && first.key !== "calls" ? first : (top.find((action) => action.key === "credit") ?? first);
+  return { top, phone };
+}
+
+const ACTION_ICON: Record<RecapAction["key"], LucideIcon> = {
+  credit: Plus,
+  "create-agent": Bot,
+  "open-agents": Bot,
+  campaign: Megaphone,
+  calls: Logs,
+};
+
+/** On the narrowest phones the sign alone, or the page's name beside it breaks in two. */
+const NARROWEST = "max-[22rem]:sr-only";
+
+/** Whether the phone's button is short enough to stand beside the page's name. */
+export function besideTheName({ phone }: PlacedActions): boolean {
+  return phone?.key === "credit" || phone?.key === "calls";
+}
+
+/**
+ * The buttons at the page's top. `quiet` draws them all bordered: while the account is being set up
+ * the one filled button is the first step's.
  */
 export function WeekActions({
-  data,
-  agents,
-  wallet,
-  campaigns,
-  access,
+  actions,
   quiet,
   href,
 }: {
-  data: Dashboard;
-  agents: Agent[] | undefined;
-  wallet: Wallet | undefined;
-  campaigns: CampaignSummary[] | undefined;
-  access: RecapAccess;
+  actions: PlacedActions;
   quiet: boolean;
   href: (path: string) => string;
 }) {
-  const current = agents?.filter((agent) => !isDeleted(agent));
-  const actions = recapActions({ data, agents: current, wallet, campaigns, access });
-  return [...actions.filter((action) => !action.primary), ...actions.filter((action) => action.primary)].map((action) => (
-    <Link
-      key={action.key}
-      href={href(action.href)}
-      className={action.primary && !quiet ? PRIMARY_BUTTON : SECONDARY_BUTTON}
-    >
-      {action.label}
-    </Link>
-  ));
+  return actions.top.map((action) => {
+    const Icon = ACTION_ICON[action.key];
+    return (
+      <Link
+        key={action.key}
+        href={href(action.href)}
+        className={`${action.primary && !quiet ? PRIMARY_BUTTON : SECONDARY_BUTTON} ${action === actions.phone ? "" : "max-sm:hidden"}`}
+      >
+        <Icon aria-hidden className="size-4 shrink-0" />
+        {action.key === "credit" ? (
+          // "+ Credit" on a phone, where the whole of it would not fit beside the page's name. A
+          // screen reader hears "Add credit" on both.
+          <span>
+            <span className="max-sm:sr-only">Add </span>
+            <span className={`inline-block max-sm:first-letter:uppercase ${NARROWEST}`}>credit</span>
+          </span>
+        ) : (
+          <span className={action.key === "calls" ? NARROWEST : undefined}>{action.label}</span>
+        )}
+      </Link>
+    );
+  });
 }
 
 const WEEK_KEYS = ["calls", "answer_rate_pct", "leads", "avg_duration_s"] as const;
@@ -113,29 +157,54 @@ export function weekHadCalls(data: Pick<Dashboard, "calls_7d">, stats: Stats | u
   return data.calls_7d > 0;
 }
 
-function WeekFigures({ data, stats }: { data: Dashboard; stats: UseQueryResult<Stats> }) {
+function WeekFigures({ stats }: { stats: UseQueryResult<Stats> }) {
   const notice = stats.error ? <ProblemNotice what={stats.data ? "This week's figures did not refresh." : "This week's figures did not load."} error={stats.error} onRetry={() => void stats.refetch()} /> : null;
-  if (!stats.data) return notice ?? <Skeleton rows={2} label="Loading this week's figures" />;
+  if (!stats.data) return <Panel>{notice ?? <Skeleton rows={2} label="Loading this week's figures" />}</Panel>;
   // A failed refresh keeps the figures it had, under the notice (as the dashboard does).
   return (
     <>
-      {notice}
-      <WeekBand data={data} stats={stats.data} />
+      {notice ? <Panel className="mb-(--panel-gap)">{notice}</Panel> : null}
+      <WeekBand stats={stats.data} />
     </>
   );
 }
 
-function WeekBand({ data, stats }: { data: Dashboard; stats: Stats }) {
+/** Shorter names than the Performance page's, whose tiles carry a line of explanation each. The
+ *  third keeps the business's own word for the people it counts. */
+const SHORT_LABEL: Partial<Record<(typeof WEEK_KEYS)[number], string>> = {
+  calls: "Calls this week",
+  answer_rate_pct: "Picked up",
+  avg_duration_s: "Average call",
+};
+
+function WeekBand({ stats }: { stats: Stats }) {
   const caps = useAccountCapabilities();
+  const items: StatItem[] = WEEK_KEYS.flatMap((key) =>
+    statItems(stats, [key], { before: "the 7 days before", caps }).map((item) => ({
+      ...item,
+      label: SHORT_LABEL[key] ?? item.label,
+      // What a figure counts is behind the ⓘ; with no change to show, its line says why.
+      hint: item.delta ? undefined : item.hint,
+    })),
+  );
+  const [leads] = statItems(stats, ["leads"], { before: "", caps });
   return (
-    <StatsBand
-      label="The last 7 days, not counting your test calls"
-      items={statItems(stats, [...WEEK_KEYS], {
-        before: "the 7 days before",
-        trends: { calls: data.daily_7d.map((day) => day.total) },
-        caps,
-      })}
-    />
+    <div className="@container relative">
+      <StatsBand
+        coloured
+        label="The last 7 days, not counting your test calls"
+        items={items}
+        className="gap-x-3! border-b-0! pb-0! md:grid-cols-2! @2xl:grid-cols-4!"
+      />
+      <span className="absolute right-1.5 top-1.5 flex touch:right-0">
+        <InfoTip label="this week" align="end">
+          <p>The last 7 days, against the 7 days before. Your test calls are not counted.</p>
+          <p>Picked up: calls someone answered.</p>
+          {leads ? <p>{leads.label}: people who showed interest.</p> : null}
+          <p>Average call: completed calls only.</p>
+        </InfoTip>
+      </span>
+    </div>
   );
 }
 

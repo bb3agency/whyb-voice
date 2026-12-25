@@ -3,7 +3,7 @@
 /**
  * WHICH CHANGES WAIT AND WHICH DO NOT — reference material, disclosed.
  *
- * Split out of the roster route (UX-DOCTRINE §6) and moved behind a `Disclosure` (§3): it
+ * Split out of the roster route (UX-DOCTRINE §6) and folded into a row (§3): it
  * is a property of the PLATFORM rather than of any agent, it is read once and understood,
  * and it was the largest block on a screen whose one question is "which of my agents is
  * working". Frequency low, consequence low-if-missed (the two-speed guarantee is restated
@@ -17,7 +17,8 @@
  * sentence to show a clinic owner.
  */
 
-import { FoldPanel } from "@/components/console/foldPanel";
+import { Clock } from "lucide-react";
+
 import {
   ProblemNotice,
   Skeleton,
@@ -28,6 +29,8 @@ import { useLanes, type Lane } from "@/lib/api/publishing";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
 
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+
 /** The server's lane for the agent-level script (`agents/publishing.LANES`). */
 const AGENT_SCRIPT_FIELD = "script";
 
@@ -35,9 +38,16 @@ export function HowChangesTakeEffect({ session }: { session: Session }) {
   const lanes = useLanes(session);
 
   return (
-    <FoldPanel id="when-changes-reach-callers" title="When changes reach callers" defaultOpen={false}>
+    <FoldSection
+      id="when-changes-reach-callers"
+      title="When changes reach callers"
+      tone="materials"
+      icon={Clock}
+      // On a phone the name takes the line.
+      value={lanes.error ? NOT_LOADED : <span className="max-sm:hidden">From the next call</span>}
+    >
       <LaneBody lanes={lanes} />
-    </FoldPanel>
+    </FoldSection>
   );
 }
 

@@ -149,7 +149,7 @@ describe("the trial strip above the top bar", () => {
 });
 
 describe("the trial chip in the top bar", () => {
-  it("reads Trial, days and minutes, and its panel gives the end, minutes, test calls and the way on", () => {
+  it("reads Trial and the days, and its panel gives the end, minutes, test calls and the way on", () => {
     const wallet = onTrial({ test_calls_only: true, free_minutes: 1000, minutes_left: 997, days_remaining: 4 });
     const view = trialView(wallet);
     if (view === null) throw new Error("expected a trial");
@@ -157,9 +157,9 @@ describe("the trial chip in the top bar", () => {
       <TrialChipView view={view} creditsHref={CREDITS} open callsToday={{ used: 2, cap: 10 }} now={hoursBefore(90)} />,
     );
     const chip = screen.getByRole("button", { name: /Free trial/ });
-    expect(chip.textContent).toContain("Trial · 4 days · 997 min");
-    // A phone draws the meter and "4 days" only; "Trial · " is for the screen reader.
-    expect(screen.getByText("Trial ·", { exact: false, selector: ".sr-only" })).toBeTruthy();
+    // The box in the bar says the days; the minutes are in the name and in the panel.
+    expect(chip.textContent).toContain("Trial, 4 days left");
+    expect(chip.getAttribute("aria-label")).toContain("997 min");
     expect(chip.getAttribute("aria-expanded")).toBe("true");
     const panel = screen.getByRole("dialog", { name: "Your free trial" });
     const text = panel.textContent ?? "";

@@ -668,7 +668,7 @@ async def report_overdue_erasures(ctx: dict[str, Any]) -> str:
                 f"{RIGHTS_RESPONSE_DAYS}-day deadline and {rights_due_soon} due within "
                 f"{RIGHTS_REMINDER_DAYS} days, across {rights_tenants} client(s). The "
                 "clients answer these, not us: each sees them in its attention queue and on "
-                "Data rights. Contact any client with an overdue one. runbooks/alarm-index.md"
+                "Data requests. Contact any client with an overdue one. runbooks/alarm-index.md"
             ),
         )
     if budget.exhausted:

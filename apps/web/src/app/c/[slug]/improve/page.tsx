@@ -11,25 +11,25 @@ import { MistakePatternsCard } from "@/components/improve/account/MistakePattern
 import { NumberHealthCard } from "@/components/improve/account/NumberHealthCard";
 import { PipFixesCard } from "@/components/improve/account/PipFixesCard";
 import { WeeklySummaryCard } from "@/components/improve/account/WeeklySummaryCard";
-import { percent } from "@/components/improve/ImproveCard";
-import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { ProblemNotice, RestrictionNote, formatINR } from "@/components/ui";
+import { OPEN_ROW_QUIET } from "@/components/console/openRowQuiet";
+import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { ProblemNotice, RestrictionNote } from "@/components/ui";
 import { useAccountImprove } from "@/lib/api/accountImprove";
 import { useMe } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
 import { HOME } from "../_ui/copy";
+import { EVEN_ROWS } from "@/components/console/rowValue";
+import { FoldGroup } from "../campaigns/FoldSection";
 
 /**
  * `/c/{slug}/improve` (founder, 24 Nov 2026): what would make results better across every
  * campaign and line, or belongs to the account. Needs attention is the other half: what is
- * broken or blocked. Each card shows a pattern and links down to the campaign or line whose
- * own Improve holds the control; nothing here copies one.
+ * broken or blocked. Each row says its answer, shows the pattern once opened and links down to the
+ * campaign or line whose own Improve holds the control; nothing here copies one.
  *
- * The week and the comparison that names what works lead; beside them what is waiting on the
- * owner: people to ring back, a number fewer people answer, questions to teach. The patterns, the
- * cost and the feed of changes follow. On a phone the people waiting come straight after the week.
+ * The people waiting on the owner and the week lead. Then what to fix comes before what is only worth
+ * knowing: a number fewer people answer, questions to teach, mistakes many scripts share.
  */
 export default function ImprovePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
@@ -49,102 +49,44 @@ export default function ImprovePage({ params }: { params: Promise<{ slug: string
 function ImproveCards({ slug }: { slug: string }) {
   const { session } = useClientRealm();
   const figures = useAccountImprove(session);
-  // Seven of the cards draw one read, so when it fails it is said once, in their place.
+  // Seven of the parts draw one read, so when it fails it is said once, in their place.
   const shared = figures.data !== undefined || figures.isLoading;
   return (
-    <>
-      <ImproveTop />
-      <PageStack>
-        {shared ? null : (
-          <Panel>
-            <ProblemNotice
-              what="Your campaign figures did not load."
-              error={figures.error ?? new Error(HOME.offline)}
-              onRetry={() => void figures.refetch()}
-            />
-          </Panel>
-        )}
-        <PageColumns
-          mixed
-          side={
-            <>
-              {shared && (
-                <InOrder place={2}>
-                  <FollowUpsCard slug={slug} />
-                </InOrder>
-              )}
-              {shared && (
-                <InOrder place={4}>
-                  <NumberHealthCard slug={slug} />
-                </InOrder>
-              )}
-              <InOrder place={5}>
-                <KnowledgeGapsCard slug={slug} />
-              </InOrder>
-              {shared && (
-                <InOrder place={8}>
-                  <ContactHealthCard slug={slug} />
-                </InOrder>
-              )}
-            </>
-          }
-        >
-          <InOrder place={1}>
-            <WeeklySummaryCard />
-          </InOrder>
-          {shared && (
-            <InOrder place={3}>
-              <CompareCard slug={slug} />
-            </InOrder>
-          )}
-          {shared && (
-            <InOrder place={6}>
-              <MistakePatternsCard slug={slug} />
-            </InOrder>
-          )}
-          {shared && (
-            <InOrder place={7}>
-              <CostPerResultCard />
-            </InOrder>
-          )}
-          {shared && (
-            <InOrder place={9}>
-              <PipFixesCard slug={slug} />
-            </InOrder>
-          )}
+    <PageStack>
+      {shared ? null : (
+        <Panel>
+          <ProblemNotice
+            what="Your campaign figures did not load."
+            error={figures.error ?? new Error(HOME.offline)}
+            onRetry={() => void figures.refetch()}
+          />
+        </Panel>
+      )}
+      {/* What waits on the owner stays in sight, beside the week it is about. */}
+      {shared ? (
+        <PageColumns side={<FollowUpsCard slug={slug} />} sideFirst>
+          <WeeklySummaryCard />
         </PageColumns>
-      </PageStack>
-    </>
-  );
-}
-
-/** What a result costs and which campaign does best, from the read the cards share. */
-function ImproveTop() {
-  const { session } = useClientRealm();
-  const read = useAccountImprove(session);
-  const compare = read.data?.compare;
-  const best = compare?.holders.find((holder) => holder.id === compare.best_id);
-  const perGoal = compare?.total_cost_per_goal_inr ?? null;
-  return (
-    <PageTop
-      summaryPending={read.isLoading && "₹120 per goal in the last 30 days. Best: one of your campaigns, 50% reach the goal. Ideas to get better results."}
-      summary={
-        read.isLoading ? undefined : (
-          <>
-            {perGoal !== null ? (
-              <>
-                <b>{formatINR(perGoal)} per goal</b> in the last {read.data?.window_days} days.{" "}
-              </>
-            ) : null}
-            {best && best.goal_rate !== null ? (
-              <>
-                Best: {best.name}, <b>{percent(best.goal_rate)}</b> reach the goal.{" "}
-              </>
-            ) : null}
-            Ideas to get better results.
-          </>
-        )
-      }
-    />
+      ) : (
+        <WeeklySummaryCard />
+      )}
+      <div className="sm:pt-1">
+        {/* The line Open all stands on. */}
+        <p className="mb-3 px-0.5 text-body font-semibold text-ink-muted sm:flex sm:h-9 sm:items-center">What to fix, and what works</p>
+        <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
+          {shared ? <NumberHealthCard slug={slug} /> : null}
+          <KnowledgeGapsCard slug={slug} />
+          {shared ? (
+            <>
+              <MistakePatternsCard slug={slug} />
+              <CompareCard slug={slug} />
+              <CostPerResultCard />
+              <ContactHealthCard slug={slug} />
+              <PipFixesCard slug={slug} />
+            </>
+          ) : null}
+        </FoldGroup>
+      </div>
+    </PageStack>
   );
 }

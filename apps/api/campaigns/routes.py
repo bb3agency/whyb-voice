@@ -80,7 +80,7 @@ CallingDaysIn = Annotated[list[Weekday], Field(min_length=1, max_length=7)]
 
 
 class BusinessHoursOut(Strict):
-    """The business's calling hours (IST) and days from Lead sources & hours: what a campaign that
+    """The business's calling hours (IST) and days from Sources and hours: what a campaign that
     set none of its own calls inside."""
 
     start: str
@@ -176,7 +176,7 @@ class CreateCampaignIn(Strict):
     dlt_template_id: UUID | None = None
     #: Held to the console's `campaign_max_concurrency` (`service.validated_concurrency`).
     concurrency: int = Field(default=3, ge=1, le=CAMPAIGN_CONCURRENCY_CEILING)
-    # None = the business's calling hours (Lead sources & hours), inside the platform window.
+    # None = the business's calling hours (Sources and hours), inside the platform window.
     calling_hours: CallingHoursIn | None = None
     #: None = the business's calling days.
     calling_days: CallingDaysIn | None = None
@@ -727,7 +727,7 @@ class ProgressOut(Strict):
     left_out: int = 0
     #: Today (IST) is a business holiday, so the campaign calls nobody today (W6.3).
     holiday_today: bool = False
-    #: The business's coming holidays from Lead sources & hours, soonest first, at most ten.
+    #: The business's coming holidays from Sources and hours, soonest first, at most ten.
     holidays_ahead: list[date] = Field(default_factory=list)
 
 

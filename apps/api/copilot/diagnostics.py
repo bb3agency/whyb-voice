@@ -162,11 +162,11 @@ _RULE_SCREENS: Final[tuple[tuple[str, str, str], ...]] = (
     ("kyc", "Verify your business", "Verify your business"),
     ("outbound_pledge", "Take the pledge", "Verify your business"),
     ("agreements", "Accept the agreements", "Agreements"),
-    ("spend_cap", "Raise the limit", "Credits & billing"),
-    ("no_credits", "Add credit", "Credits & billing"),
-    ("payment_dispute", "Open billing", "Credits & billing"),
-    ("platform_fee", "Pay the fee", "Credits & billing"),
-    ("trial", "See plans", "Credits & billing"),
+    ("spend_cap", "Raise the limit", "Billing"),
+    ("no_credits", "Add credit", "Billing"),
+    ("payment_dispute", "Open billing", "Billing"),
+    ("platform_fee", "Pay the fee", "Billing"),
+    ("trial", "See plans", "Billing"),
 )
 
 
@@ -359,7 +359,7 @@ async def healer_open(session: AsyncSession, agent_id: UUID) -> Check:
         label,
         f"We are fixing a problem with this agent's calls, open since {ist_stamp(row[1])}.",
         f"incident {row[0]}",
-        fix=screen_fix("See what happened", "Line protection"),
+        fix=screen_fix("See what happened", "If a line fails"),
     )
 
 
@@ -390,7 +390,7 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
                 label,
                 "Your credit has run out, so agents stop answering.",
                 "wallet",
-                fix=screen_fix("Add credit", "Credits & billing"),
+                fix=screen_fix("Add credit", "Billing"),
             )
         return ok("credit", label, "There is credit.", "wallet")
 
@@ -412,7 +412,7 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
                 label,
                 f"We took {name} off its line because its calls kept failing.",
                 evidence,
-                fix=screen_fix("See what happened", "Line protection"),
+                fix=screen_fix("See what happened", "If a line fails"),
             )
         if reason == INBOUND_SILENCE_CREDITS:
             return problem(
@@ -420,7 +420,7 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
                 label,
                 f"{name} is playing the out-of-credit message.",
                 evidence,
-                fix=screen_fix("Add credit", "Credits & billing"),
+                fix=screen_fix("Add credit", "Billing"),
             )
         return ok("silence", label, "Nothing is holding its line.", evidence)
 
@@ -490,7 +490,7 @@ async def diagnose_agent(session: AsyncSession, tenant_id: UUID, agent_id: UUID)
                 label,
                 f"The last {len(rows)} calls to {name} failed.",
                 *evidence,
-                fix=screen_fix("Open call logs", "Call logs"),
+                fix=screen_fix("Open call logs", "Calls"),
             )
         return ok("recent", label, f"Last call {ist_stamp(rows[0][2])}.", *evidence)
 
@@ -1053,7 +1053,7 @@ async def diagnose_knowledge(
                 label,
                 "Nothing has been added to what your agents know.",
                 "kb_sources",
-                fix=screen_fix("Add knowledge", "What your agents know"),
+                fix=screen_fix("Add knowledge", "Knowledge"),
             )
         return ok("added", label, f"{len(sources)} item(s) on file.", "kb_sources")
 
@@ -1086,7 +1086,7 @@ async def diagnose_knowledge(
                 label,
                 f"{total} item(s) need attention.",
                 *[item.ref for item in stuck],
-                fix=screen_fix("Fix them", "What your agents know"),
+                fix=screen_fix("Fix them", "Knowledge"),
             )
         reading, busy = await find_items(
             session,
@@ -1116,7 +1116,7 @@ async def diagnose_knowledge(
                 label,
                 f"{len(opaque)} saved file(s) or link(s) are not used by agents yet.",
                 *[f"source_id {s['id']}" for s in opaque],
-                fix=screen_fix("See them", "What your agents know"),
+                fix=screen_fix("See them", "Knowledge"),
             )
         return ok("delivered", label, "Yes.", "kb_sources")
 

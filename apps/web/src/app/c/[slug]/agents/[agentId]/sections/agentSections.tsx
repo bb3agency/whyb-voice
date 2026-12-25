@@ -1,56 +1,54 @@
 "use client";
 
 /**
- * THE AGENT PAGE'S SIX TABS (redesign 28 Nov 2026, `docs/design/redesign-2026-11-28/PLAN.md`
- * §2, reconciling the founder's six with D-997):
- * What it says · What it knows · Actions · What it notes · Voice · Settings.
+ * THE AGENT PAGE'S ROWS (founder, 26 Dec 2026; six tabs before that). Its jobs come first, each a
+ * row that opens the job. Under them, one row for each part of the agent, in the order an owner
+ * sets one up: Opening · Voice · What it knows · Actions · What it notes · Hand over to · Settings.
  *
- * The agent is still the staff member with no script of its own (D-997): what a call says is
- * written on its job, a campaign or an Inbound line. "What it says" lists those jobs, each
- * with the first thing it says and a link to where its words are changed, so the owner finds
- * an agent's words on the agent without the script being stored twice.
+ * The agent is the staff member with no script of its own (D-997): what a call says is written on
+ * its job, a campaign or an Inbound line. Opening lists the first words of each job with the way to
+ * where they are changed, so an agent's words are found on the agent without being stored twice.
  *
- * "What it says" opens first because it holds the truthful-answer guarantee and the opening
- * notices (doctrine §8 rule 7: never behind a tab switch). The order after it is the order an
- * owner sets an agent up in: what it knows, what it does, what it writes down, how it sounds,
- * then the settings changed once.
- *
- * `LEGACY_SECTIONS` keeps every older address working: a bookmark, a link Pip, an email or the
- * server builds (`agents/readiness.py` `?section=training`, `crm/attention.py`
- * `?section=settings#call-handling`), or a test result's "Open call handling", opens the tab
- * that holds it now. The URL keeps the old value; the layout resolves it on read, so a `#`
- * anchor after it still lands.
- *
- * What it knows carries the count of its Questions to answer (D-893), read with the same query
- * as the list at the top of that tab, so the badge and the list are one cached read.
+ * `rowFor` keeps every older address working: a bookmark, a link Pip, an email or the server builds
+ * (`agents/readiness.py` `?section=training`, `crm/attention.py` `?section=settings#call-handling`)
+ * opens the row that holds it now.
  */
 
-import type { SettingsSection } from "@/components/console/settingsLayout";
-import { formatCount } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
-import { useTeachQuestions } from "@/lib/api/teachQuestions";
-import { useClientSession } from "@/lib/api/session";
 
+/** The rows' names. `apps/api/copilot/screens.py` tells Pip the same list, and its test reads it here. */
 export const AGENT_TABS = {
-  script: "What it says",
+  opening: "Opening",
+  voice: "Voice",
   knowledge: "What it knows",
   actions: "Actions",
   notes: "What it notes",
-  voice: "Voice",
+  handover: "Hand over to",
   settings: "Settings",
 } as const;
 
-export type AgentTab = keyof typeof AGENT_TABS;
+export type AgentRow = keyof typeof AGENT_TABS;
 
-/** The tab list's accessible name; the page tour finds the tabs by it. */
-export const AGENT_TABS_LABEL = "About this agent";
+/** Who takes a call: the row's own anchor, so a link that names it opens it. */
+export const TRANSFER_ANCHOR = "transfer";
 
-/** Sections the page no longer has, and the tab that holds what they held. */
-export const LEGACY_SECTIONS: Readonly<Record<string, AgentTab>> = {
-  // The first tab before 28 Nov 2026; its notices and checklist are on What it says.
-  overview: "script",
-  // The Calls section was call handling (D-751), which is on Settings; the latest calls
-  // are the header's "Calls (n)".
+/** Each row's element id. The page tour points at them. */
+export const ROW_ID: Readonly<Record<AgentRow, string>> = {
+  opening: "agent-opening",
+  voice: "agent-voice",
+  knowledge: "agent-knowledge",
+  actions: "agent-actions",
+  notes: "agent-notes",
+  handover: TRANSFER_ANCHOR,
+  settings: "agent-settings",
+};
+
+/** `?section=` values the page no longer has, and the row that holds what they held. */
+const LEGACY_SECTIONS: Readonly<Record<string, AgentRow>> = {
+  // The tabs called What it says, and Overview before it.
+  script: "opening",
+  overview: "opening",
+  // The Calls section was call handling (D-751); the latest calls stand beside the rows.
   calls: "settings",
   training: "knowledge",
   test: "knowledge",
@@ -59,38 +57,34 @@ export const LEGACY_SECTIONS: Readonly<Record<string, AgentTab>> = {
   advanced: "settings",
 };
 
-/** The anchor on Settings that holds What it is (name, direction, languages). */
+/** In Settings: What it is (name, direction, languages), and how it handles calls. */
 export const WHAT_IT_IS_ANCHOR = "what-it-is";
+export const CALL_HANDLING_ANCHOR = "call-handling";
 
-/** Who takes a call, on Settings: a link that names it opens it. */
-export const TRANSFER_ANCHOR = "transfer";
-
-/** The anchor on What it knows that holds Try it, which on a phone is below two longer panels. */
+/** In What it knows: Try it, which stands below two longer parts. */
 export const TRY_PANEL_ANCHOR = "try-it";
 
-/** Brings the Try it panel up, unless its top is already in the upper part of the window
- *  (the side column of a wide screen), where moving the page would only lose the header. */
-export function showTryPanel(): void {
-  const panel = document.getElementById(TRY_PANEL_ANCHOR);
-  if (panel && panel.getBoundingClientRect().top > window.innerHeight * 0.6) {
-    panel.scrollIntoView?.({ block: "start" });
-  }
+/** The row that holds a place inside it. Written out, not imported from the rows' own code, which
+ *  is not in the page's first load; `agentDetail.test.tsx` holds the two together. */
+const ANCHOR_ROW: Readonly<Record<string, AgentRow>> = {
+  [TRANSFER_ANCHOR]: "handover",
+  [CALL_HANDLING_ANCHOR]: "settings",
+  [WHAT_IT_IS_ANCHOR]: "settings",
+  "team-alerts": "settings",
+  "how-it-thinks": "settings",
+  [TRY_PANEL_ANCHOR]: "knowledge",
+  "practice-callers": "knowledge",
+};
+
+/** The row an address names. The anchor decides where it names one: it is the more exact of the two. */
+export function rowFor(section: string | null, anchor: string): AgentRow | null {
+  if (Object.hasOwn(ANCHOR_ROW, anchor)) return ANCHOR_ROW[anchor];
+  if (section === null) return null;
+  if (Object.hasOwn(LEGACY_SECTIONS, section)) return LEGACY_SECTIONS[section];
+  return Object.hasOwn(AGENT_TABS, section) ? (section as AgentRow) : null;
 }
 
 /** Where an agent's words are written: its inbound line, or the campaigns that call. */
 export function scriptsHome(slug: string, direction: Agent["direction"]): string {
   return direction === "outbound" ? `/c/${slug}/campaigns` : `/c/${slug}/inbound`;
-}
-
-export function useAgentSections(agent: Pick<Agent, "id">): SettingsSection[] {
-  const session = useClientSession();
-  const questions = useTeachQuestions(session, agent.id);
-  // No badge while the count is unread or failed: the tab's own list says which, and a
-  // missing badge claims nothing.
-  const open = questions.isSuccess && questions.data.open_count > 0 ? questions.data.open_count : null;
-  return (Object.keys(AGENT_TABS) as AgentTab[]).map((id) => ({
-    id,
-    label: AGENT_TABS[id],
-    ...(id === "knowledge" && open !== null ? { badge: formatCount(open) } : {}),
-  }));
 }

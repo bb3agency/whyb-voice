@@ -474,7 +474,7 @@ def _compose(
         return (line, button, "warning") if button else None
     if kind == "balance_runway":
         days = int(payload.get("days", 0))
-        button = _open("Credits & billing", "Top up", role)
+        button = _open("Billing", "Top up", role)
         when = "today" if days == 0 else f"in {_plural(days, 'day', 'days')}"
         line = f"At your current spending, your credit runs out {when}."
         return (line, button, "warning") if button else None
@@ -482,7 +482,7 @@ def _compose(
         label = gap_labels.get(str(payload.get("gap_id")))
         if label is None:
             return None
-        button = _open("What your agents know", "Teach the answer", role)
+        button = _open("Knowledge", "Teach the answer", role)
         calls = int(payload.get("calls", 0))
         line = f"Callers asked about {label} on {calls} calls this week. Your agents had no answer."
         return (line, button, "info") if button else None
@@ -525,7 +525,7 @@ _LINKED_ATTENTION: Final[dict[str, tuple[Callable[[int], str], str, str]]] = {
         "Needs attention",
         "Fix it",
     ),
-    "credit_low": (lambda n: "Your credit is running low.", "Credits & billing", "Top up"),
+    "credit_low": (lambda n: "Your credit is running low.", "Billing", "Top up"),
 }
 
 
@@ -569,9 +569,9 @@ async def _linked(session: AsyncSession, *, role: str | None, now: datetime) -> 
             )
         )
     ).first()
-    line_button = _open("Line protection", "See what we did", role)
+    line_button = _open("If a line fails", "See what we did", role)
     if incident is not None and line_button is not None:
-        # The Line protection screen's own heading for it: an open row is not always a broken
+        # The If a line fails screen's own heading for it: an open row is not always a broken
         # line (a script fix waits for the owner; an agent is on a backup voice).
         notice = line_notice(
             kind=str(incident[1]),

@@ -490,6 +490,10 @@ export function stubApi(routes: Routes): ApiCall[] {
         // THE PLATFORM SWITCHES, answered "calls are not halted" by default: the admin shell's strip
         // reads them. A test about them names the route itself.
         if (scoped === "GET /v1/ops/platform") return jsonResponse({ outbound_halted: false });
+        // WHAT THE ADMIN MENU AND ITS TABS COUNT, answered "nothing waits" by default. A test about
+        // the alerts or the health board names the route itself.
+        if (scoped === "GET /v1/ops/alerts?days=7") return jsonResponse({ open_by_severity: {}, episodes: [] });
+        if (scoped === "GET /v1/admin/client-health") return jsonResponse({ accounts: [], computed_at: "2026-12-26T04:00:00Z" });
         // The operations screen's engine-health panel, answered "answering" by default; a
         // test about an outage names the route itself.
         if (scoped === "GET /v1/ops/engine-health") return jsonResponse(ENGINE_ANSWERING);

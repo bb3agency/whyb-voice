@@ -3,7 +3,7 @@
 /**
  * How they speak (D-996), the company training: the one training every agent of the account is
  * given ahead of its own script, the owner's overview it is written from, and Pip's background
- * write of it (D-1034). A tab of What your agents know. `/v1/company-training`.
+ * write of it (D-1034). A tab of Knowledge. `/v1/company-training`.
  */
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";

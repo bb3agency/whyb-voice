@@ -2,7 +2,6 @@
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
-import { StatusPill } from "@/components/console/statusPill";
 import { FileSearch } from "lucide-react";
 
 import {
@@ -16,7 +15,7 @@ import { useVerifyAuditChain } from "@/lib/api/admin";
 import { Answer } from "./Answer";
 import type { OpsAccess } from "./opsAccess";
 import { LockedReason } from "./opsLanguage";
-import { ToolFold } from "./ToolFold";
+import { ToolFold, Wrong } from "./ToolFold";
 
 /**
  * The audit hash chain, verified on demand — `GET /v1/ops/audit/verify`.
@@ -81,11 +80,11 @@ export function AuditChainPanel({ access }: { access: OpsAccess }) {
     <ToolFold
       id="tamper-check"
       title="Activity-log tamper check"
-      state={
-        verify.data ? (
-          <StatusPill tone={verify.data.ok ? "ok" : "stop"}>{verify.data.ok ? "Passed" : "Failed"}</StatusPill>
-        ) : null
-      }
+      tone="compliance"
+      icon={FileSearch}
+      value={!verify.data ? "Run it when you need it" : verify.data.ok ? `Passed, ${asOf}` : <Wrong>Failed, {asOf}</Wrong>}
+      chip={verify.data && !verify.data.ok ? "Look" : null}
+      done={verify.data?.ok === true}
       description="Re-checks every seal in the activity log and reports every break."
       info={
         <p>

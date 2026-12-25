@@ -1790,7 +1790,7 @@ async def first_run_live(case: FirstRunCase, spend: Spend) -> FirstRunRecorded:
     request = (
         f"The owner's description:\n{case.brief}\n\n"
         f"What the agent does: {fr._JOB_CONTEXT[case.job]}"
-        f"\nBusiness profile sections already known: {known}"
+        f"\nBusiness details sections already known: {known}"
         + (f"\nAlready given, so never asked: {given.said()}" if given.said() else "")
     )
     leg = google_assist_leg()

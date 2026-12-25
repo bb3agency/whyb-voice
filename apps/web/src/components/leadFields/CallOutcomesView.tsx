@@ -11,14 +11,13 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, PenLine, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, PenLine, Plus, Trash2, PhoneOff } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
 import { ActionButton } from "@/components/arc/feedback";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { AgentMark } from "@/components/console/agentMark";
-import { Section } from "@/components/console/section";
 import { SavedTick } from "@/components/console/savedTick";
 import { useFormValidation } from "@/components/formValidation";
 import { useStageLabel } from "@/lib/api/leadStages";
@@ -40,6 +39,7 @@ import {
   type LeadMove,
   type SaveCallOutcomes,
 } from "@/lib/api/callOutcomes";
+import { LeadPart } from "./LeadPart";
 import { OutcomeDot } from "@/app/c/[slug]/calls/callColumns";
 import { businessOutcomeKind } from "@/lib/callReview";
 import { AUTOSAVE_DELAY_MS } from "@/lib/autosave";
@@ -249,8 +249,18 @@ export function CallOutcomesView({
   const agents = data.agents.filter((each) => each.status !== "archived");
   const agent = agents.find((each) => each.id === selected) ?? agents[0];
   return (
-    <Section
-      panel
+    <LeadPart
+      row
+      id="how-calls-end"
+      tone="results"
+      icon={PhoneOff}
+      value={
+        agents.length === 0
+          ? "No agents yet"
+          : agents.length === 1
+            ? agents[0].outcomes.map((outcome) => outcome.label).join(", ")
+            : `${agents.length} agents, each with its own`
+      }
       title="How calls end"
       description="How each agent sorts your calls."
       info="Missed, Hung up early, Call-back booked, Transferred and Needs you come from what happened on the call. Your own outcomes move the lead to the stage you pick, never to won or lost."
@@ -284,7 +294,7 @@ export function CallOutcomesView({
           />
         </div>
       )}
-    </Section>
+    </LeadPart>
   );
 }
 

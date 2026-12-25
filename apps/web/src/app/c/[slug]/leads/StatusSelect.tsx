@@ -2,7 +2,7 @@
 
 import { Check, ChevronDown, LoaderCircle } from "lucide-react";
 
-import { RESULT_CHIP } from "@/components/console/resultChip";
+import { RESULT_CHIP, ResultChip } from "@/components/console/resultChip";
 import type { LeadStatus } from "@/lib/api/leads";
 import { stageLabel, type StageLabels } from "@/lib/goalStage";
 import { stageResult } from "@/lib/resultTone";
@@ -64,14 +64,41 @@ export function StatusSelect({
 export function StageChipSelect({
   saving = false,
   inColumn = false,
+  fit = false,
   ...props
 }: Omit<Parameters<typeof StatusSelect>[0], "className"> & {
   /** The stage shown is on its way to the server. */
   saving?: boolean;
   /** One least width, so a column of them ends on one line whatever the stage. */
   inColumn?: boolean;
+  /** As wide as the stage's own words, for a one-line row: a select is as wide as its longest choice, and on
+   *  a phone as large as the 16px it must keep. The native select lies unseen over the chip. */
+  fit?: boolean;
 }) {
   const { family, mark } = stageResult(props.value);
+  if (fit) {
+    return (
+      <span className="relative inline-flex min-w-0 max-w-full items-center rounded-[7px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand touch:min-h-11">
+        <ResultChip family={family} mark={mark} className="min-w-0 max-w-full">
+          <span aria-hidden className="min-w-0 truncate">
+            {stageLabel(props.value, props.labels)}
+          </span>
+          {saving ? (
+            <span role="status" className="flex shrink-0">
+              <LoaderCircle aria-hidden className="size-3.5 motion-safe:animate-spin" />
+              <span className="sr-only">Saving</span>
+            </span>
+          ) : props.disabled ? null : (
+            <ChevronDown aria-hidden className="size-3.5 shrink-0" />
+          )}
+        </ResultChip>
+        <StatusSelect
+          {...props}
+          className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0 disabled:cursor-not-allowed"
+        />
+      </span>
+    );
+  }
   return (
     <span className="relative inline-flex max-w-full items-center">
       {mark === "done" ? (

@@ -712,7 +712,7 @@ async def _admin_client_standing(
         f"No-cold-calls pledge: {account.pledge.replace('_', ' ')}.",
         f"Trial: {account.trial}; first payment made: {'yes' if account.paid else 'no'}.",
         f"Owner has joined: {'yes' if account.owner_joined else 'no'}.",
-        "Business profile: "
+        "Business details: "
         + (
             "ready for an agent to go live."
             if not account.profile_missing

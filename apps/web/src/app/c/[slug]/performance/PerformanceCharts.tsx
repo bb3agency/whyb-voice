@@ -4,27 +4,27 @@ import type { ReactNode } from "react";
 
 import { BarChart } from "@/components/arc/bar-chart";
 import type { RidgeSeries } from "@/components/arc/ridgeline";
-import { formatCount } from "@/components/ui";
-import type { Durations } from "@/lib/api/analytics";
+import { formatCount, formatDuration } from "@/components/ui";
+import { hourWords } from "@/lib/clock";
+import type { Durations, Heatmap } from "@/lib/api/analytics";
 import type { Performance } from "@/lib/api/performance";
 import { endingLabel } from "@/lib/callReview";
 
 import { outcomeFill } from "../OutcomeSplit";
-import { callersWord, useBusinessCapabilities } from "@/lib/businessCapabilities";
 
-import { PERFORMANCE_COPY as COPY, funnelTitle } from "./copy";
+import { PERFORMANCE_COPY as COPY } from "./copy";
 
 /**
  * How the report's server figures become chart props. One subject: how the numbers are
  * DRAWN, kept out of the screen that decides which period to ask for.
  */
 
-/** What each panel's figures mean, behind the panel's ⓘ. */
-const funnelNote = (leadsLabel: string) =>
+/** What each row's figures mean, behind its ⓘ. */
+export const funnelNote = (leadsLabel: string) =>
   "Answered means someone picked up, even if they hung up early — not voicemail or a missed call. " +
   "Showed interest counts people reached in these dates who are now leads, once each. " +
   `${leadsLabel} above counts people who became a lead in these dates, so the two can differ.`;
-const OUTCOMES_NOTE =
+export const OUTCOMES_NOTE =
   "The tag your agent recorded, or how the call ended when it recorded none.";
 export const HEATMAP_NOTE =
   "Each square counts what started in that hour on that day of the week, Indian Standard Time.";
@@ -54,13 +54,7 @@ type PanelRead = {
 };
 
 /** Calls → answered → interested, each a bar against the top of the funnel. */
-export function Funnel({
-  funnel,
-  period,
-  error,
-  leadsLabel,
-}: PanelRead & { funnel: Performance["funnel"] | undefined; leadsLabel: string }) {
-  const callers = callersWord(useBusinessCapabilities(), "customers");
+export function Funnel({ title, funnel, period, error }: PanelRead & { title: string; funnel: Performance["funnel"] | undefined }) {
   const stages = funnel
     ? [
         { label: "Calls", count: funnel.calls },
@@ -70,9 +64,8 @@ export function Funnel({
     : [];
   return (
     <BarChart
-      heading={2}
-      title={funnelTitle(callers)}
-      info={funnelNote(leadsLabel)}
+      title={title}
+      hideTitle
       description={period}
       loading={!funnel && !error}
       error={error}
@@ -93,15 +86,54 @@ export function Funnel({
 }
 
 /** Outcome → count, busiest first. */
-export function Outcomes({ outcomes, period, error }: PanelRead & { outcomes: Record<string, number> | undefined }) {
-  const rows = Object.entries(outcomes ?? {})
+function outcomeRows(outcomes: Record<string, number> | undefined): [string, number][] {
+  return Object.entries(outcomes ?? {})
     .filter(([, count]) => count > 0)
     .sort(([, a], [, b]) => b - a);
+}
+
+/** The most frequent endings, for the folded row: "Answered 250, Missed 107". */
+export function outcomeWords(outcomes: Record<string, number>): string {
+  const rows = outcomeRows(outcomes);
+  if (rows.length === 0) return COPY.outcomesEmpty;
+  return rows.slice(0, 3).map(([outcome, count]) => `${endingLabel(outcome)} ${formatCount(count)}`).join(", ");
+}
+
+const DAYS = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
+
+/**
+ * The busiest day of the week and the busiest hour, each over the whole period: "Mondays, 11am". One
+ * that is level with another is left out, so the row never picks between two by their order.
+ */
+export function busiestWords(cells: Heatmap["cells"]): string | null {
+  const top = (key: "weekday" | "hour"): number | null => {
+    const sums = new Map<number, number>();
+    for (const cell of cells) sums.set(cell[key], (sums.get(cell[key]) ?? 0) + cell.count);
+    const [first, second] = [...sums].sort(([, a], [, b]) => b - a);
+    return first && first[1] > 0 && first[1] !== second?.[1] ? first[0] : null;
+  };
+  const [day, hour] = [top("weekday"), top("hour")];
+  // The server numbers weekdays 1 (Monday) to 7.
+  if (day !== null && hour !== null) return `${DAYS[day - 1]}, ${hourWords(hour)}`;
+  if (day !== null) return `Busiest on ${DAYS[day - 1]}`;
+  return hour === null ? null : `Busiest at ${hourWords(hour)}`;
+}
+
+/** Whose calls run longest, by the typical call: "Asha longest, usually 2:45". */
+export function longestWords(rows: readonly RidgeSeries[]): string | null {
+  const timed = rows.flatMap((row) => (row.median != null && (row.count ?? 0) > 0 ? [{ label: row.label, median: row.median }] : []));
+  const [first, second] = timed.sort((a, b) => b.median - a.median);
+  if (!first) return null;
+  const usual = formatDuration(Math.round(first.median));
+  return !second || second.median === first.median ? `Usually ${usual}` : `${first.label} longest, usually ${usual}`;
+}
+
+export function Outcomes({ outcomes, period, error }: PanelRead & { outcomes: Record<string, number> | undefined }) {
+  const rows = outcomeRows(outcomes);
   return (
     <BarChart
-      heading={2}
       title={COPY.outcomesTitle}
-      info={OUTCOMES_NOTE}
+      hideTitle
       description={period}
       loading={!outcomes && !error}
       error={error}

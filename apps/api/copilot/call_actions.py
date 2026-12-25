@@ -129,7 +129,7 @@ async def _execute_call_back(
         )
     return Executed(
         applied=True,
-        detail="The call-back is being placed. It appears in Call logs as it happens.",
+        detail="The call-back is being placed. It appears in Calls as it happens.",
         audit_summary={"status": "queued", "follow_up_number": result.follow_up_number},
     )
 
@@ -143,7 +143,7 @@ CALL_BACK: Final = ActionTool(
     # `place_call_back` writes `call.callback_dispatched` itself; this row records that the
     # person confirmed the assistant's proposal.
     audit_action="call.callback_requested",
-    where="in Call logs",
+    where="in Calls",
     schema=action_schema(
         "call_back",
         "Have the call's agent ring the same person now, carrying a summary of that call; "
@@ -254,7 +254,7 @@ CALL_FOLLOW_UP_SET: Final = ActionTool(
     permission="leads:write",
     object_type="call",
     audit_action="call.follow_up_marked",
-    where="on the call and in Call logs",
+    where="on the call and in Calls",
     schema=action_schema(
         "call_follow_up_set",
         "Mark one call handled (`resolved`), `needs_you`, or clear the mark (null)." + DOES_IT,

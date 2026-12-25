@@ -3,15 +3,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ClientRealmLayout from "@/app/c/[slug]/layout";
-import { clientNavigation, showsTrialNav, trialNavigation, TRIAL_AGENTS_LABEL } from "@/lib/clientNav";
+import { SETTINGS_ROWS } from "@/app/c/[slug]/settings/SettingsScreen";
+import { clientNavigation, showsTrialNav, sidebarEntries, trialNavigation, TRIAL_AGENTS_LABEL } from "@/lib/clientNav";
+import { placeOnScreen } from "@/lib/placeTabs";
 
 import { NOT_ON_TRIAL, problem, stillLoading, stubApi, type Routes } from "./harness";
 import { CLIENT_SHELL_ROUTES, LEGAL_READY } from "./fixtures/sharedReads";
 
 /*
- * THE CLIENT SIDEBAR (redesign 28 Nov 2026, PLAN §4): six entries and "Show everything" on a
- * trial with no test minute used, the grouped list for everyone else, and never a hidden
- * screen on a guess.
+ * THE CLIENT SIDEBAR: six entries and "Show everything" on a trial with no test minute used, the
+ * twelve entries for everyone else (D-1205), and never a hidden screen on a guess.
  */
 
 const nav = vi.hoisted(() => ({ pathname: "/c/acme" }));
@@ -80,7 +81,7 @@ describe("which sidebar an account gets", () => {
 
   it("takes the six trial entries from the one navigation list, in order", () => {
     const items = trialNavigation(clientNavigation("acme"), "acme").map((item) => item.label);
-    expect(items).toEqual(["Dashboard", TRIAL_AGENTS_LABEL, "Make a call", "Call logs", "Pip", "Credits & billing"]);
+    expect(items).toEqual(["Dashboard", TRIAL_AGENTS_LABEL, "Make a call", "Calls", "Pip", "Billing"]);
   });
 });
 
@@ -88,9 +89,9 @@ describe("the trial sidebar", () => {
   it("shows six entries and Show everything, and no agreements count", async () => {
     await renderShell({ "/v1/trial": FRESH_TRIAL, "/v1/first-run": problem(404, { title: "Not found" }) });
     await screen.findByRole("button", { name: "Show everything" });
-    expect(linkNames().slice(0, 6)).toEqual(["Dashboard", "Your agent", "Make a call", "Call logs", "Pip", "Credits & billing"]);
+    expect(linkNames().slice(0, 6)).toEqual(["Dashboard", "Your agent", "Make a call", "Calls", "Pip", "Billing"]);
     expect(screen.queryByLabelText("4 outstanding")).toBeNull();
-    expect(linkNames()).not.toContain("Agreements");
+    expect(linkNames()).not.toContain("Settings");
   });
 
   it("opens every other screen in place, and remembers it", async () => {
@@ -101,7 +102,7 @@ describe("the trial sidebar", () => {
       fireEvent.click(more);
     });
     expect(screen.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded")).toBe("true");
-    expect(linkNames()).toContain("Agreements");
+    expect(linkNames()).toContain("Settings");
     expect(linkNames().filter((name) => name === "Dashboard")).toHaveLength(1);
     expect(window.localStorage.getItem("whyb:sidebar-show-everything")).toBe("1");
   });
@@ -115,50 +116,66 @@ describe("the trial sidebar", () => {
   it("opens the rest by itself on a screen outside the six", async () => {
     nav.pathname = "/c/acme/settings/team";
     await renderShell({ "/v1/trial": FRESH_TRIAL, "/v1/first-run": problem(404, { title: "Not found" }) });
-    const team = await screen.findByRole("link", { name: "Team" });
-    expect(team.getAttribute("aria-current")).toBe("page");
-    expect(team.closest("[inert]")).toBeNull();
+    const settings = await within(sidebar()).findByRole("link", { name: "Settings" });
+    expect(settings.getAttribute("aria-current")).toBe("true");
+    expect(settings.closest("[inert]")).toBeNull();
     expect(screen.queryByRole("button", { name: "Show everything" })).toBeNull();
   });
 });
 
 describe("the full sidebar", () => {
+  const TWELVE = [
+    "Dashboard", "Needs attention", "Agents", "Knowledge", "Campaigns", "Inbound",
+    "Calls", "Leads", "Performance", "Integrations", "Billing", "Settings",
+  ];
+
   it("shows while the trial read is in flight, so no screen hides on a guess", async () => {
-    await renderShell({ "/v1/trial": stillLoading() });
-    expect(within(sidebar()).getByRole("group", { name: "Rules & records" })).toBeTruthy();
+    await renderShell({ "/v1/trial": stillLoading(), "/v1/legal/readiness": LEGAL_READY });
+    expect(linkNames()).toEqual(TWELVE);
     expect(screen.queryByRole("button", { name: "Show everything" })).toBeNull();
   });
 
-  it("groups the screens and keeps the agreements count", async () => {
+  it("is twelve entries, with the agreements count on Settings", async () => {
     await renderShell({ "/v1/trial": { ...FRESH_TRIAL, minutes_used: 3 } });
-    for (const group of ["Calling", "Results", "Knowledge", "Rules & records", "Account"]) {
-      expect(within(sidebar()).getByRole("group", { name: group })).toBeTruthy();
-    }
-    expect(await screen.findByLabelText("4 outstanding")).toBeTruthy();
+    const count = await screen.findByLabelText("4 outstanding");
+    expect(count.closest("a")?.getAttribute("href")).toBe("/c/acme/settings");
+    expect(within(sidebar()).getAllByRole("link").map((link) => link.getAttribute("href")?.split("/").pop())).toEqual([
+      "acme", "attention", "agents", "knowledge", "campaigns", "inbound", "calls", "leads", "performance", "integrations", "billing", "settings",
+    ]);
   });
 
-  it("folds a group from its heading, but never the one holding the page", async () => {
-    nav.pathname = "/c/acme/calls";
-    await renderShell({});
-    const results = within(sidebar()).getByRole("group", { name: "Results" });
-    // Its arrow is there, switched off: a press folds nothing.
-    const held = within(results).getByRole("button", { name: "Results" });
-    expect(held.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(held);
-    expect(within(results).getByRole("link", { name: "Call logs" }).closest("[inert]")).toBeNull();
-    const account = within(sidebar()).getByRole("group", { name: "Account" });
-    const fold = within(account).getByRole("button", { name: "Account" });
-    expect(fold.getAttribute("aria-expanded")).toBe("true");
-    await act(async () => {
-      fireEvent.click(fold);
-    });
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
-    expect(within(account).getByRole("link", { name: "Team", hidden: true }).closest("[inert]")).not.toBeNull();
+  it("lights the entry a screen sits under, and calls it this page only on its own screen", async () => {
+    nav.pathname = "/c/acme/callbacks";
+    await renderShell({ "/v1/callbacks?limit=200&open_only=true": [] });
+    const entry = within(sidebar()).getByRole("link", { name: "Calls" });
+    expect(entry.getAttribute("aria-current")).toBe("true");
+    expect(sidebar().querySelectorAll("[aria-current]")).toHaveLength(1);
+    // The row of tabs says which page of Calls this is.
+    const tabs = within(screen.getByRole("navigation", { name: "Calls: pages" }));
+    expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual(["All calls", "Call-backs"]);
+    expect(tabs.getByRole("link", { name: "Call-backs" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Calls");
   });
+});
 
-  it("puts Pip at the foot of the list", async () => {
-    await renderShell({});
-    const names = linkNames();
-    expect(names.indexOf("Pip")).toBeGreaterThan(names.indexOf("AI usage"));
+/*
+ * NOTHING BEHIND A DEAD END (founder, 26 Dec 2026: "none of the current features and functionalities
+ * should go hidden"): every screen the console has is an entry, a tab, a row of Settings or a button
+ * of its place.
+ */
+describe("every screen can be reached", () => {
+  const groups = clientNavigation("acme");
+  const entries = sidebarEntries(groups);
+  const screens = groups.flatMap((group) => group.items);
+
+  it.each(screens.map((item) => [item.label, item.href] as const))("%s", (_label, href) => {
+    if (entries.some((entry) => entry.href === href)) return;
+    const path = href.replace("/c/acme", "");
+    // Ask Pip in the bar opens Pip, whose panel leads to its page; Calls has a button for one call.
+    if (path === "/assistant" || path === "/make-a-call") return;
+    const home = entries.find((entry) => entry.screens.some((each) => each.href === href));
+    expect(home, href).toBeTruthy();
+    if (home!.href === "/c/acme/settings") expect(SETTINGS_ROWS).toContain(path.split("/").pop());
+    else expect(placeOnScreen(groups, home!.href)?.tabs?.map((tab) => tab.href)).toContain(href);
   });
 });

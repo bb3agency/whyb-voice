@@ -102,7 +102,7 @@ async def _plan_teach(session: AsyncSession, actor: ToolActor, args: Mapping[str
         title="Teach your agents",
         summary=(
             f"{ASSISTANT_NAME} splits these words into facts every agent gets. They wait in "
-            "the Add area on the What your agents know screen for you to check before "
+            "the Add area on Knowledge for you to check before "
             "anything is saved."
         ),
         current=None,
@@ -133,7 +133,7 @@ async def _execute_teach(
         applied=True,
         detail=(
             f"{ASSISTANT_NAME} is sorting it; it takes a few seconds. Check the facts and "
-            "rules in the Add area on the What your agents know screen: nothing is saved until "
+            "rules in the Add area on Knowledge: nothing is saved until "
             "you keep them."
         ),
         audit_summary={"teaching_id": str(started.id), "gap": parsed.gap_id is not None},
@@ -149,11 +149,11 @@ KNOWLEDGE_TEACH: Final = ActionTool(
     permission=CURATE_PERMISSION,
     object_type="kb_teaching",
     audit_action="kb_teaching.start",
-    where="in the Add area on the What your agents know screen",
+    where="in the Add area on Knowledge",
     schema=action_schema(
         "knowledge_teach",
         "Teach the agents what the person typed, or an attached photo's or file's words, as "
-        "written; split into facts they keep on What your agents know. One fact: "
+        "written; split into facts they keep on Knowledge. One fact: "
         "`propose_knowledge`." + PROPOSES_ONLY,
         {
             "words": {"type": "string"},
@@ -182,19 +182,19 @@ async def _plan_lead_fields(
     if draft is not None and draft.status in ("queued", "running"):
         raise WriteRefusedError(
             "the lead details are already being drafted, so tell the person they will "
-            "appear on the Lead details screen"
+            "appear on What is noted, under Leads"
         )
     if draft is not None and draft.status == "done":
         raise WriteRefusedError(
             "the lead details were already drafted once and are never drafted again"
-            + ("" if draft.reviewed else "; the draft waits for review on the Lead details screen")
+            + ("" if draft.reviewed else "; the draft waits on What is noted, under Leads")
         )
     return Plan(
         object_id=str(actor.tenant_id),
         title="Draft your lead details",
         summary=(
             f"{ASSISTANT_NAME} drafts the details your agents write down about each caller, "
-            "from your business details. They wait on the Lead details screen for you to "
+            "from your business details. They wait on What is noted, under Leads, for you to "
             "keep the ones you want; no agent gets them before that."
         ),
         current=None,
@@ -211,7 +211,7 @@ async def _plan_lead_fields(
 async def _execute_lead_fields(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`lead_fields.request_draft` — what the Lead details screen's button called."""
+    """`lead_fields.request_draft` — what the What is noted screen's button called."""
     parse_args(_NoArgs, args)
     draft = await lead_fields.request_draft(
         session, tenant_id=actor.tenant_id, requested_by=actor.user_id
@@ -220,7 +220,7 @@ async def _execute_lead_fields(
         applied=True,
         detail=(
             f"{ASSISTANT_NAME} is drafting them; it usually takes under a minute. Keep the "
-            "ones you want on the Lead details screen."
+            "ones you want on What is noted, under Leads."
         ),
         audit_summary={"status": draft.status},
     )
@@ -233,12 +233,12 @@ LEAD_FIELDS_DRAFT: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="lead_fields.draft_requested",
-    where="on the Lead details screen, under Account",
+    where="on What is noted, under Leads",
     schema=action_schema(
         "lead_fields_draft",
         "Draft, once, the details a custom business's agents write down about each caller, "
-        "from its business details; the owner keeps them field by field on the Lead "
-        "details screen. Refused for a business type with standard details." + PROPOSES_ONLY,
+        "from its business details; the owner keeps them field by field on What is "
+        "noted. Refused for a business type with standard details." + PROPOSES_ONLY,
         {},
     ),
     plan=_plan_lead_fields,
@@ -374,7 +374,7 @@ async def _plan_call_test(session: AsyncSession, actor: ToolActor, args: Mapping
     if await test_cases.saved_count(session, draft.agent_id) >= test_cases.MAX_CASES_PER_AGENT:
         raise WriteRefusedError(
             f"this call's agent already keeps {test_cases.MAX_CASES_PER_AGENT} saved tests, "
-            "so one must be deleted on its What it knows tab first"
+            "so one must be deleted under What it knows on its page first"
         )
     pending = _pending_of(parsed)
     return Plan(
@@ -552,7 +552,7 @@ BUSINESS_COPY_REFRESH: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="organization.business_copy_refresh_requested",
-    where="on the Business profile screen, under Account",
+    where="on the Business details screen, under Knowledge",
     schema=action_schema(
         "business_copy_refresh",
         "Write this account's own examples and suggestions again from its current business "

@@ -8,11 +8,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
+import { useAdminAccess } from "@/app/admin/access";
 import { ActionRow, ActionRows } from "@/components/console/actionRow";
+import { LinkRow, LinkRows } from "@/components/console/linkRows";
 import { Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
+import { Wallet } from "lucide-react";
+
 import { NOTICE_DOT, SITE_STRIP, formatIST, type NoticeTone } from "@/components/ui";
 import {
   callsAtRisk,
@@ -78,21 +81,31 @@ function stoppedLine(balances: Balances): string {
     .join(" ");
 }
 
-/** On the admin home: one quiet line while nothing runs out, the worst services when one does. */
+/** Nothing to say over the list of clients: no service is out or low, and none that calls need is unknown. */
+function allQuiet({ services, calls_stopped: stopped }: Balances): boolean {
+  return !stopped && !services.some(inTrouble) && cannotSayForCalls(services) === null;
+}
+
+/** On the admin home, over the clients: the worst services when one runs out, and a read that failed.
+ *  While all is well it draws nothing and `BalancesHomeRow` says so under the list. */
 export function BalancesHomeCard() {
   const access = useAdminAccess(BALANCES_READ, "see what is left at each service");
-  const asking = identityAnswerPending(useAdminMe());
   const balances = useBalances(access.allowed);
-  // Its place is kept while who is asking is still being read: the list under it is typed into.
-  if (!access.allowed && !asking) return null;
+  const waiting = access.reason === null && balances.isPending;
+  // Its place is kept while a warning that stood here last time is read again: the list under it is
+  // typed into. Only that it stood is kept, no figure.
+  const stood = useLastAnswer<"stood">(
+    "admin.balances.home",
+    waiting ? undefined : access.allowed && !(balances.data && allQuiet(balances.data)) ? "stood" : null,
+  );
+  if (stood === null) return null;
   const open = (
     // Pulled back by the height its touch target adds, so the panel's foot is not deeper than its head.
     <Link href={BALANCES_HREF} className={`${TEXT_ACTION} touch:-my-2.5`}>
       Open balances
     </Link>
   );
-  if (balances.isPending) {
-    // The line's own place, so the list under it does not jump when the answer comes.
+  if (waiting) {
     return (
       <Panel className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <p className="text-body text-ink-muted">Checking what is left at each service…</p>
@@ -111,15 +124,12 @@ export function BalancesHomeCard() {
       </Panel>
     );
   }
-  const { services, counts, calls_stopped: stopped } = balances.data;
+  const { services, calls_stopped: stopped } = balances.data;
   const trouble = services.filter(inTrouble);
   if (trouble.length === 0 && !stopped) {
-    const unknown = counts.not_known;
     return (
       <Panel className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <p className="text-body text-ink-muted">
-          {cannotSayForCalls(services) ?? `No service is running out.${unknown > 0 ? ` ${unknown} not known.` : ""}`}
-        </p>
+        <p className="text-body text-ink">{cannotSayForCalls(services)}</p>
         {open}
       </Panel>
     );
@@ -152,6 +162,25 @@ export function BalancesHomeCard() {
       ) : null}
       {rest > 0 ? <p className="mt-3 text-meta text-ink-muted">{`And ${rest} more.`}</p> : null}
     </Section>
+  );
+}
+
+/** On the admin home, under the clients: one line while no service is running out. */
+export function BalancesHomeRow() {
+  const access = useAdminAccess(BALANCES_READ, "see what is left at each service");
+  const balances = useBalances(access.allowed);
+  if (!balances.data || !allQuiet(balances.data)) return null;
+  const unknown = balances.data.counts.not_known;
+  return (
+    <LinkRows>
+      <LinkRow
+        href={BALANCES_HREF}
+        icon={Wallet}
+        place="festival"
+        title="Balances"
+        value={`No service is running out.${unknown > 0 ? ` ${unknown} not known.` : ""}`}
+      />
+    </LinkRows>
   );
 }
 

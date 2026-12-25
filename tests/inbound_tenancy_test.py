@@ -22,7 +22,7 @@ pytestmark = pytest.mark.rls
 
 
 async def _account() -> tuple[UUID, UUID, UUID, UUID]:
-    """A tenant, its agent, one of its campaigns and one source in What your agents know."""
+    """A tenant, its agent, one of its campaigns and one source in Knowledge."""
     tenant_id, campaign_id = await _campaign()
     source_id = await _note(tenant_id, campaign_id, "Hours", "Open nine to six.")
     async with tenant_session(tenant_id) as session:

@@ -37,6 +37,18 @@ const PARTS: { key: keyof CreditUsagePeriod; label: string }[] = [
   { key: "adjustments_inr", label: "Corrections" },
 ];
 
+/** The parts of this month in a few words, for the folded row. */
+export function whereItWentSoFar(month: CreditUsagePeriod): string {
+  const parts = PARTS.filter((part) => hasNonZeroDigit(String(month[part.key])));
+  if (parts.length === 0) return "Nothing spent this month";
+  return parts
+    .map((part, at) => {
+      const name = at === 0 ? part.label : part.label.charAt(0).toLowerCase() + part.label.slice(1);
+      return `${name} ${formatINR(String(month[part.key]))}`;
+    })
+    .join(", ");
+}
+
 export function WhereItWent({ session }: { session: Session }) {
   const usage = useCreditUsage(session);
   const [period, setPeriod] = useState<Period>("month");
@@ -46,7 +58,7 @@ export function WhereItWent({ session }: { session: Session }) {
 
   return (
     <Section
-      panel
+      headingLevel={3}
       title="Where your credit went"
       action={<PeriodToggle value={period} onChange={setPeriod} />}
     >
@@ -72,7 +84,7 @@ export function WhereItWent({ session }: { session: Session }) {
             description={`Spent ${scope}`}
             labelColumn="Part"
             // In a narrow column the list goes under the ring, or its words break letter by letter.
-            className="[&_ul]:basis-56"
+            className="sm:max-w-xl [&_ul]:basis-56"
             segments={PARTS.filter((part) => hasNonZeroDigit(String(figures[part.key]))).map((part) => {
               const value = String(figures[part.key]);
               return { label: part.label, value: Math.max(0, Number(value)), display: formatINR(value) };

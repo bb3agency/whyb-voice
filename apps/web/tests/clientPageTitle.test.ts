@@ -17,8 +17,8 @@ describe("the client shell's page title", () => {
   });
 
   it("keeps the sidebar's label for a listed screen and Dashboard for home", () => {
-    expect(clientPageTitle("acme", "/c/acme/billing")).toBe("Credits & billing");
-    expect(clientPageTitle("acme", "/c/acme/lead-sources")).toBe("Lead sources & hours");
+    expect(clientPageTitle("acme", "/c/acme/billing")).toBe("Billing");
+    expect(clientPageTitle("acme", "/c/acme/lead-sources")).toBe("Sources and hours");
     expect(clientPageTitle("acme", "/c/acme/ai-assist")).toBe("AI usage");
     expect(clientPageTitle("acme", "/c/acme")).toBe("Dashboard");
     expect(clientPageTitle("acme", "/c/acme/no-such-screen")).toBe("Page not found");
@@ -43,11 +43,11 @@ describe("an account whose agents all help customers", () => {
     const callers = leadNouns(true);
     expect(clientPageTitle("acme", "/c/acme/leads", callers)).toBe("Callers");
     expect(clientPageTitle("acme", "/c/acme/leads/lead-1", callers)).toBe("Callers");
-    expect(clientPageTitle("acme", "/c/acme/settings/lead-details", callers)).toBe("Caller details");
+    expect(clientPageTitle("acme", "/c/acme/settings/lead-details", callers)).toBe("What is noted");
     expect(clientPageTitle("acme", "/c/acme/leads", leadNouns(false))).toBe("Leads");
     const items = inAccountWords(clientNavigation("acme"), "acme", callers).flatMap((group) => group.items);
     expect(items.find((item) => item.href === "/c/acme/leads")?.label).toBe("Callers");
-    expect(items.find((item) => item.href === "/c/acme/lead-sources")?.label).toBe("Lead sources & hours");
+    expect(items.find((item) => item.href === "/c/acme/lead-sources")?.label).toBe("Sources and hours");
   });
 
   it("drops the sales words even for a business judged to sell", () => {

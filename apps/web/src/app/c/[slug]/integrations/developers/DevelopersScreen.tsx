@@ -91,31 +91,12 @@ export function DevelopersScreen() {
   const names = new Map(list?.map((k) => [k.id, k.name]));
   const held = useHold(unanswered(keys));
 
-  const working = list?.filter((k) => k.state === "active" || k.state === "expiring").length ?? 0;
-  const refused = list?.reduce((sum, k) => sum + k.health.failed_24h, 0) ?? 0;
-
   const header = (
     <PageTop
       // The menu's word for this address is its parent's, "Integrations".
       title="API keys"
-      summary={
-        <>
-          Place calls, read results and keep your do-not-call list.
-          {list && list.length > 0 ? (
-            <>
-              {" "}
-              <b>{formatCountOf(working, "key")}</b> working
-              {refused > 0 ? (
-                <>
-                  , <b>{formatCountOf(refused, "request")}</b> refused in 24 hours
-                </>
-              ) : null}
-              .
-            </>
-          ) : null}
-        </>
-      }
-      summaryPending={keys.isLoading && "3 keys working."}
+      // How many work, and what was refused, is on each key below.
+      summary="Place calls, read results and keep your do-not-call list."
       back={{ href: href(`/c/${session.orgSlug}/integrations`), label: "Integrations" }}
       actions={
         write.allowed ? (

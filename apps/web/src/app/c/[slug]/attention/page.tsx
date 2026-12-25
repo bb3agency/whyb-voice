@@ -7,10 +7,9 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { ActionRows } from "@/components/console/actionRow";
-import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
-import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount, formatCountOf } from "@/components/ui";
+import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
 import { useAttention, type AttentionItem, type AttentionKind } from "@/lib/api/attention";
 import { useStageLabel } from "@/lib/api/leadStages";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
@@ -114,27 +113,8 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   // the server sends newest first, and newest-first is kept within one kind.
   const shown = data ? byUrgency(filter === ALL ? data.items : data.items.filter((item) => item.kind === filter)) : [];
 
-  const unanswered = countOf("inbound_stopped");
-
   return (
     <>
-      <PageTop
-        summaryPending={queue.isLoading}
-        summary={
-          data && data.total > 0 ? (
-            <>
-              <b>{formatCountOf(data.total, "thing")}</b> {ATTENTION.waiting(data.total)}
-              {unanswered > 0 ? (
-                <>
-                  , {unanswered < data.total ? <b>{formatCount(unanswered)} </b> : null}
-                  {ATTENTION.unanswered}
-                </>
-              ) : null}
-              . {ATTENTION.description}
-            </>
-          ) : undefined
-        }
-      />
       <PageStack>
         {queue.error && (
           <Panel>
@@ -167,7 +147,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
                 the list is capped, so counting rows would under-report exactly when it is busiest.
                 A filter only when there is more than one kind to choose between (D-655). */}
             {kinds.length > 1 && (
-              <div role="group" aria-label="Queue summary" className="mb-4">
+              <div role="group" aria-label="Queue summary" className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                 <SegmentedControl
                   label="Show"
                   value={filter}
@@ -177,6 +157,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
                     ...kinds.map((kind) => ({ value: kind, label: kindLabel(kind, stageLabel), count: formatCount(countOf(kind)) })),
                   ]}
                 />
+                <p className="text-meta text-ink-muted">{ATTENTION.description}</p>
               </div>
             )}
             {kinds.length === 1 && (

@@ -58,7 +58,7 @@ export function CampaignStateNotice({
       progress.pause_reason === "out_of_credit"
         ? { href: at("/billing?tab=credits"), label: "Add credit" }
         : progress.pause_reason === "spend_cap"
-          ? { href: at("/billing?tab=usage"), label: "Raise spending limit" }
+          ? { href: at("/billing?tab=usage#spending-limit"), label: "Raise spending limit" }
           : undefined;
     // The opt-outs are read and confirmed: what is left is the press that starts it again.
     const reviewed = progress.pause_reason === "complaint_spike" && !progress.complaint_review_required;

@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * THE ROSTER — every working-roster agent in one list, working ones first, one row you can
- * open; and the deleted ones behind a closed disclosure.
+ * THE ROSTER — every working-roster agent in one list, working ones first, one line each that
+ * opens it: its mark and name, its state, today's calls and how set up it is. What it does, its
+ * language, numbers, voice and last call are on its own page. Under the list, a folded row for the
+ * deleted ones.
  *
  * The "is it live" test exists ONCE, in `@/lib/agentState.ts`, which the campaign picker and
- * the detail screen also read. The count of working agents is the page header's status
- * (see `page.tsx`), so the list carries no group headings of its own.
+ * the detail screen also read.
  *
- * Each row is ONE link (doctrine §4: one target per row), a "Try it" text action that opens
+ * Each row is ONE link (doctrine §4: one target per row), a "Try it" button that opens
  * the agent's practice chat, and a ⋯ menu. Delete in that menu opens a confirm dialog that states the four
  * consequences before it does anything; on a working agent it explains the one thing to do
  * first and offers that instead, because the server refuses to delete a live agent
@@ -16,22 +17,21 @@
  */
 
 import Link from "next/link";
-import { languageLabel } from "@/lib/languageNames";
 import { useDeferredValue, useState } from "react";
-import { Plus } from "lucide-react";
+import { Headphones, Plus, Trash2 } from "lucide-react";
 
 import {
   PRIMARY_BUTTON,
   ProblemNotice,
   SECONDARY_BUTTON_SM,
   formatCount,
+  formatCountOf,
   formatIST,
 } from "@/components/ui";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { AgentMark } from "@/components/console/agentMark";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { FoldPanel } from "@/components/console/foldPanel";
 import { Panel } from "@/components/console/panel";
 import { ChipGroup } from "@/components/arc/chip-group";
 import { RowMenu } from "@/components/arc/menu";
@@ -45,17 +45,14 @@ import {
 } from "@/lib/api/agents";
 import { useAgentsToday, type AgentToday } from "@/lib/api/analytics";
 import { useAccountReadiness, type AccountReadiness } from "@/lib/api/readiness";
-import { agentOwnTier } from "@/lib/api/llmModels";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
-import { lookup } from "@/lib/lookup";
-import { DIRECTION_COPY, agentGroup } from "@/lib/agentState";
-import { plainWords } from "@/lib/plainWords";
+import { agentGroup } from "@/lib/agentState";
 
-import { LiveBadge, VoiceTierBadge } from "./AgentBadge";
+import { FoldSection } from "../campaigns/FoldSection";
+import { LiveBadge } from "./AgentBadge";
 import { TRY_PANEL_ANCHOR } from "./[agentId]/sections/agentSections";
 import { DeleteAgentDialog } from "./AgentDialogs";
 import { broughtBack } from "./AgentLifecycle";
-import { Facts } from "./facts";
 import { ReadinessScore } from "./AgentReadiness";
 
 /** The roster limit (`agents/roster.AGENT_ROSTER_LIMIT`): every listed agent gets its score. */
@@ -78,24 +75,6 @@ const STATE_LABELS: Record<RosterState, string> = {
   off: "Ready",
   not_live: "Being set up",
 };
-
-/** "just now", "4 min ago", "2 h ago" today; the IST time and day further back. */
-export function sinceWords(at: string, now: number = Date.now()): string {
-  const minutes = Math.floor((now - new Date(at).getTime()) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h ago`;
-  return formatIST(at);
-}
-
-/** "Today: 12 calls · 3 interested", IST; "No calls today" for an agent absent from the read. A
- *  day without a call can still hold a new lead, and then both figures are said. */
-export function todayWords(row: AgentToday | undefined): string {
-  const calls = row?.calls ?? 0;
-  const interested = row?.interested ?? 0;
-  if (calls === 0 && interested === 0) return "No calls today";
-  return `Today: ${formatCount(calls)} ${calls === 1 ? "call" : "calls"} · ${formatCount(interested)} interested`;
-}
 
 export function Roster({
   agents,
@@ -261,11 +240,13 @@ export function Archive({
   }
   if (!archived.data?.length) return null;
   return (
-    <FoldPanel
+    <FoldSection
       id="deleted-agents"
-      title={`Deleted (${archived.data.length})`}
-      hint="No calls. Open one to bring it back."
-      defaultOpen={false}
+      title="Deleted"
+      tone="settings"
+      icon={Trash2}
+      hint="They take no calls. Open one to bring it back."
+      value={`${formatCountOf(archived.data.length, "agent")}, bring one back`}
     >
       <AgentList
         rows={archived.data}
@@ -274,7 +255,7 @@ export function Archive({
         label="Deleted agents"
         archived
       />
-    </FoldPanel>
+    </FoldSection>
   );
 }
 
@@ -303,7 +284,7 @@ function AgentList({
   onDelete?: (agent: Agent) => void;
 }) {
   return (
-    <ul aria-label={label} className={`@container divide-y divide-line -mb-3.5 ${archived ? "-mt-1" : "-mt-3.5"}`}>
+    <ul aria-label={label} className="@container -my-(--panel-y) divide-y divide-line">
       {rows.map((agent, index) => (
         <AgentRow
           key={agent.id}
@@ -348,9 +329,6 @@ function AgentRow({
   onDelete?: (agent: Agent) => void;
 }) {
   const { href } = useClientRealm();
-  const direction = lookup(DIRECTION_COPY, agent.direction);
-  const language = languageLabel(agent.language_primary);
-  const ownTier = agentOwnTier(agent);
   const open = href(`/c/${slug}/agents/${agent.id}${toSettings ? "?section=settings" : ""}`);
   // The anchor goes on last: `href` adds its own marker at the end of what it is given.
   const tryIt = `${href(`/c/${slug}/agents/${agent.id}?section=training`)}#${TRY_PANEL_ANCHOR}`;
@@ -359,83 +337,41 @@ function AgentRow({
     <li
       // First paint only: `settings-enter` animates from `@starting-style`, which applies on
       // insertion, so a refetch that keeps the row does not replay it.
-      className="settings-enter flex items-start gap-x-2 py-1.5 @xl:items-center"
+      className="settings-enter flex items-center gap-x-2.5 py-1"
       style={{ transitionDelay: `${Math.min(index, 8) * 40}ms` }}
     >
       {/* The hover ground reaches past the words, as a table row's does, so names stand on the
           panel's edge. */}
       <Link
         href={open}
-        className="-mx-3 grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-md px-3 py-2.5 transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand @3xl:grid-cols-[auto_minmax(0,5fr)_minmax(0,4fr)_8.5rem] @3xl:gap-x-5"
+        className="-mx-3 grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 rounded-md px-3 py-2 transition-colors duration-(--duration-fast) ease-out hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand @2xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,9rem)_9.5rem] @2xl:gap-x-4"
       >
-        <AgentMark
-          id={agent.id}
-          name={agent.name}
-          size="lg"
-          className="self-start @3xl:self-center"
-        />
-        <span className="min-w-0">
-          <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span
-              title={agent.name}
-              className="line-clamp-2 min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]"
-            >
-              {agent.name}
-            </span>
-            <LiveBadge agent={agent} />
+        <AgentMark id={agent.id} name={agent.name} size="lg" className="row-span-2 @2xl:row-span-1" />
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <span
+            title={agent.name}
+            className="line-clamp-2 min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]"
+          >
+            {agent.name}
           </span>
-          {/* Short facts joined by dots, one line each: what it does, the language, how
-              many numbers it answers, and its own model when it has one. */}
-          <span className="mt-0.5 block text-meta text-ink-muted">
-            <Facts
-              parts={[
-                direction?.label ?? plainWords(agent.direction),
-                language,
-                // Inbound is a per-number binding, so this is the honest per-agent count of
-                // calls it can answer at once; outbound concurrency is account-wide.
-                agent.direction !== "outbound" &&
-                  (agent.inbound_number_count === 1
-                    ? "1 number"
-                    : `${formatCount(agent.inbound_number_count)} numbers`),
-                // The server's identifier, as the invoice line prints it.
-                ownTier !== null && `AI model: ${ownTier}`,
-              ]}
-            />
-          </span>
+          <LiveBadge agent={agent} />
         </span>
-        <span className="col-start-2 min-w-0 @3xl:col-start-3">
-          {today ? (
-            <span className="block text-meta text-ink-muted">
-              <Facts
-                parts={[
-                  <span key="today" className={today.row?.calls ? "text-ink" : undefined}>
-                    {todayWords(today.row)}
-                  </span>,
-                  stats?.last_call_at ? `last ${sinceWords(stats.last_call_at)}` : null,
-                ]}
-              />
-            </span>
+        <span className="col-start-2 min-w-0 text-meta text-ink-muted @2xl:col-start-3 @2xl:text-body">
+          {agent.archived_at !== null
+            ? `Deleted ${formatIST(agent.archived_at)}`
+            : today
+              ? callsToday(today.row)
+              : stats
+                ? // Before today's read has arrived, or after it failed, never a "today" nobody read.
+                  formatCountOf(stats.calls_total, "call")
+                : null}
+        </span>
+        <span className="col-start-2 max-w-48 empty:hidden @2xl:col-start-4 @2xl:max-w-none">
+          {agent.archived_at !== null && stats ? (
+            <span className="text-meta text-ink-muted @2xl:text-body">{formatCountOf(stats.calls_total, "call")}</span>
           ) : (
-            stats && (
-              <span className="block text-meta text-ink-muted">
-                <Facts
-                  parts={[
-                    `${formatCount(stats.calls_total)} ${stats.calls_total === 1 ? "call" : "calls"}`,
-                    stats.last_call_at !== null && `last ${formatIST(stats.last_call_at)}`,
-                  ]}
-                />
-              </span>
-            )
+            <ReadinessScore score={score} />
           )}
-          {agent.archived_at !== null && (
-            <span className="block text-meta text-ink-muted">
-              Deleted {formatIST(agent.archived_at)}
-            </span>
-          )}
-        </span>
-        <span className="col-start-2 flex flex-wrap items-center gap-x-3 empty:hidden @3xl:col-start-4 @3xl:flex-col @3xl:items-start">
-          <ReadinessScore score={score} />
-          <VoiceTierBadge agent={agent} />
         </span>
       </Link>
       {onDelete && (
@@ -445,11 +381,12 @@ function AgentRow({
           // In a narrow list the ⋯ menu holds it, so an agent takes no second row.
           className={`${SECONDARY_BUTTON_SM} ml-3 shrink-0 @max-xl:hidden`}
         >
+          <Headphones aria-hidden className="h-3.5 w-3.5" />
           Try it
         </Link>
       )}
       {onDelete && (
-        <span className="shrink-0 @max-xl:mt-1.5">
+        <span className="shrink-0">
           <RowMenu
             label={agent.name}
             items={[
@@ -465,15 +402,11 @@ function AgentRow({
           />
         </span>
       )}
-      {/* The room those two take in the list above, so both lists have one set of columns. */}
-      {!onDelete && (
-        <>
-          <span aria-hidden className={`${SECONDARY_BUTTON_SM} invisible ml-3 shrink-0 @max-xl:hidden`}>
-            Try it
-          </span>
-          <span aria-hidden className="-mr-2 size-8 shrink-0 @max-xl:hidden" />
-        </>
-      )}
     </li>
   );
+}
+
+function callsToday(row: AgentToday | undefined): string {
+  const calls = row?.calls ?? 0;
+  return calls === 0 ? "No calls today" : `${formatCountOf(calls, "call")} today`;
 }

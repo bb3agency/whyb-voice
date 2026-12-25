@@ -4,7 +4,7 @@ A real calling company gives every person it hires the same overview of the busi
 assigning them to work. WHYB Voice does the same: Pip writes the training from the business
 profile, the client's knowledge and the owner's own words (`workers/company_training_draft.
 py`), and every agent of the client is given it, ahead of its own script. It is shown as the
-"How they speak" tab of What your agents know: the knowledge holds the facts agents look up,
+"How they speak" tab of Knowledge: the knowledge holds the facts agents look up,
 the training holds how they behave.
 
 WRITTEN IN THE BACKGROUND, LIVE AT ONCE (D-1034, founder 23 Nov 2026). Nobody presses a

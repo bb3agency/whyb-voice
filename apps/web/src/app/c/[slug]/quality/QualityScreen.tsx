@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { EmptyState } from "@/components/console/emptyState";
-import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -137,14 +136,6 @@ export function QualityScreen() {
     <>
       <PageTop
         status={shown ? <VerdictPill report={shown} /> : undefined}
-        summary={
-          <>
-            {COPY.description}{" "}
-            <InfoTip label="this report" className="-my-1">
-              <p>{COPY.descriptionTip}</p>
-            </InfoTip>
-          </>
-        }
         actions={
           shown && all.length > 1 ? (
             /* D-655: each month is a complete report and the reader picks one. */

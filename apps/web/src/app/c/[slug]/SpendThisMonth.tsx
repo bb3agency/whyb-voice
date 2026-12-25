@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { ProblemNotice, Skeleton, formatCount, formatDecimal, formatINR } from "@/components/ui";
-import { Metric } from "@/components/console/metric";
+import { FlashValue } from "@/components/console/valueFlash";
 import type { UsagePanel, useUsage } from "@/lib/api/hooks";
 
 import { MoneyRowPending } from "./moneyRow";
@@ -42,17 +42,19 @@ export function SpendThisMonth({
     );
   }
   const metric = (
-    <Metric
-      className="py-4"
-      label="Spend this month"
-      value={formatINR(usage.data.month_charges_inr)}
-      flashValue={usage.data.month_charges_inr}
-      hint={
+    <div>
+      <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-body">
+        <span className="text-ink-muted">Spend this month</span>
+        <span className="font-semibold tabular-nums text-ink">
+          <FlashValue value={usage.data.month_charges_inr}>{formatINR(usage.data.month_charges_inr)}</FlashValue>
+        </span>
+      </p>
+      <p className="text-meta text-ink-muted">
         <Link href={href} className="underline decoration-ink/30 underline-offset-2 hover:text-ink touch:-my-3 touch:inline-flex touch:min-h-11 touch:items-center">
           {minutesHint(usage.data)}
         </Link>
-      }
-    />
+      </p>
+    </div>
   );
   // A re-read that failed after the figure arrived keeps it, under the notice.
   return usage.error ? (

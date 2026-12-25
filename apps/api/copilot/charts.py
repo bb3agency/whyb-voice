@@ -161,7 +161,7 @@ async def _calls_by_day(session: AsyncSession, ctx: ToolContext, args: ChartArgs
         "Missed = rang but no conversation.",
         window_from=window.start,
         window_to=window.end,
-        open=ChartOpen(screen="Call logs", path="/calls"),
+        open=ChartOpen(screen="Calls", path="/calls"),
     )
 
 
@@ -188,7 +188,7 @@ async def _answered_vs_missed(
         counted=f"Every call {_span(window)}. Test calls left out.",
         window_from=window.start,
         window_to=window.end,
-        open=ChartOpen(screen="Call logs", path="/calls"),
+        open=ChartOpen(screen="Calls", path="/calls"),
     )
 
 
@@ -509,7 +509,7 @@ async def _spend_by_day(session: AsyncSession, ctx: ToolContext, args: ChartArgs
         "number rental and adjustments.",
         window_from=window.start,
         window_to=window.end,
-        open=ChartOpen(screen="Credits & billing", path="/billing", query={"tab": "usage"}),
+        open=ChartOpen(screen="Billing", path="/billing", query={"tab": "usage"}),
     )
 
 
@@ -518,7 +518,7 @@ def _or_dash(value: Decimal | None) -> str:
 
 
 async def _cost_per_result(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -> ChartSpec:
-    """The Billing screen's "What each result cost" card (`analytics/proof.cost_window`)."""
+    """Billing's "Cost per result" row (`analytics/proof.cost_window`)."""
     assert ctx.tenant_id is not None
     window = _window(args)
     cost = await proof.cost_window(
@@ -539,13 +539,13 @@ async def _cost_per_result(session: AsyncSession, ctx: ToolContext, args: ChartA
         )
     else:
         goal_note = (
-            " No call result counts as the goal yet: choose one under Lead details, How calls end."
+            " No call result counts as the goal yet: choose one on What is noted, How calls end."
         )
     return ChartSpec(
         chart="cost_per_result",
         args=args,
         kind="table",
-        title="What each result cost",
+        title="Cost per result",
         unit="inr",
         columns=[
             ChartColumn(key="result", label="Result"),
@@ -559,7 +559,7 @@ async def _cost_per_result(session: AsyncSession, ctx: ToolContext, args: ChartA
         "none to divide by.",
         window_from=window.start,
         window_to=window.end,
-        open=ChartOpen(screen="Credits & billing", path="/billing", query={"tab": "usage"}),
+        open=ChartOpen(screen="Billing", path="/billing", query={"tab": "usage"}),
     )
 
 
@@ -629,7 +629,7 @@ async def _knowledge_gaps(session: AsyncSession, ctx: ToolContext, args: ChartAr
         rows=rows,
         total=_n(found.open_count),
         counted="Open questions, most asked first.",
-        open=ChartOpen(screen="What your agents know", path="/knowledge"),
+        open=ChartOpen(screen="Knowledge", path="/knowledge"),
         shown=_shown(len(rows), found.open_count),
         of=_of(len(rows), found.open_count),
     )

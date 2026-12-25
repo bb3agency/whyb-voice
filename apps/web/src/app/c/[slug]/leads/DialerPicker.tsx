@@ -5,11 +5,20 @@ import { ShieldCheck } from "lucide-react";
 
 import { FIELD_INLINE } from "@/components/ui";
 
+/** What every call from the list is subject to: a compliance qualifier, never folded. */
+export function CheckedFirst() {
+  return (
+    <span className="inline-flex items-center gap-1 text-meta text-ink-muted">
+      <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-brand-strong" />
+      Checked first: do-not-call, hours, consent.
+    </span>
+  );
+}
+
 /**
  * WHICH AGENT RINGS A LEAD FROM THIS TABLE. The agent decides the script, the voice and
- * the disclosure line, so the choice is on screen whenever there is one. The checks
- * sentence stays visible beside it: it is what every call from this table is subject to.
- * When the reads behind it failed, the sentence that says so stands in its place.
+ * the disclosure line, so the choice is on screen whenever there is one. When the reads behind it
+ * failed, the sentence that says so stands in its place.
  */
 export function DialerPicker({
   unavailable,
@@ -25,7 +34,7 @@ export function DialerPicker({
   dialers: { id: string; name: string }[] | undefined;
   selectedAgentId: string;
   onSelect: (agentId: string) => void;
-  /** The phone list's own controls, on the line of the agent: a row of their own put the first person lower. */
+  /** The list's own controls, on the line of the agent: a row of their own put the first person lower. */
   beside?: ReactNode;
   /** People are being ticked, not rung, so the line belongs to `beside`. */
   choosing?: boolean;
@@ -40,7 +49,7 @@ export function DialerPicker({
     );
   }
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted max-sm:w-full">
       {choosing ? null : <span>Calls go from</span>}
       {choosing ? null : dialers !== undefined && dialers.length > 1 ? (
         <select
@@ -58,12 +67,7 @@ export function DialerPicker({
       ) : (
         <span className="font-semibold text-ink">{dialers?.[0]?.name}</span>
       )}
-      {beside ? <span className="ml-auto flex items-center gap-4">{beside}</span> : null}
-      {/* What every call from here is subject to: a compliance qualifier, never folded. */}
-      <span className={`inline-flex items-center gap-1 ${beside ? "basis-full" : ""}`}>
-        <ShieldCheck aria-hidden className="h-3.5 w-3.5 shrink-0 text-brand-strong" />
-        Checked first: do-not-call, hours, consent.
-      </span>
+      {beside ? <span className="flex items-center gap-4 max-sm:ml-auto sm:order-first sm:mr-3">{beside}</span> : null}
     </div>
   );
 }

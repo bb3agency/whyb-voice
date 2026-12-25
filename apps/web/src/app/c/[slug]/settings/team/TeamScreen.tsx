@@ -431,26 +431,6 @@ export function TeamScreen() {
           flight, or "0 unused invites" over a failed one, is a claim about who has access to
           this business made on no evidence. */}
       <PageTop
-        summary={
-          <>
-            Everyone who can sign in to this account.
-            {people && people.length > 0 ? (
-              <>
-                {" "}
-                <b className="whitespace-nowrap">
-                  {formatCount(people.length)} {people.length === 1 ? "person" : "people"}
-                </b>
-                {pending && pending.length > 0 ? (
-                  <>
-                    {" · "}
-                    <b className="whitespace-nowrap">{`${formatCount(pending.length)} unused ${pending.length === 1 ? "invite" : "invites"}`}</b>
-                  </>
-                ) : null}
-              </>
-            ) : null}
-          </>
-        }
-        summaryPending={members.isLoading && "3 people · 2 unused invites"}
         actions={
           write.allowed ? (
             <a href={`#${INVITE_ANCHOR}`} className={`${SECONDARY_BUTTON} justify-center page-lg:hidden`}>

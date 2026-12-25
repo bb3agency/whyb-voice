@@ -82,9 +82,8 @@ export function StatusPill({
 }
 
 /**
- * A status control in the top bar (live calls, credit, trial): text with a quiet hover
- * ground, with no border and no capsule, so it sits beside the bell as text rather than as a
- * row of buttons.
+ * One part of the status box in the top bar (live calls beside credit): the parts share one outline and
+ * a line between them, so the bar has one box of facts rather than a row of loose words.
  */
 export const BAR_STATUS =
-  "press inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-2.5 text-meta hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11";
+  "press inline-flex h-full shrink-0 items-center gap-2 whitespace-nowrap px-3 text-meta hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand";

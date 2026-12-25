@@ -103,11 +103,9 @@ async function fillNumberForm(phone = "9876543210", reason = "Confirm Saturday's
 }
 
 describe("the sidebar", () => {
-  it("names the screen Make a call, in Calling with Campaigns", () => {
-    const calling = clientNavigation("acme").find((group) => group.heading === "Calling");
-    const items = calling?.items.map((item) => item.label) ?? [];
-    expect(items).toContain("Make a call");
-    expect(items).toContain("Campaigns");
+  it("names the screen Make a call, under Calls, whose page has the button to it", () => {
+    const calls = clientNavigation("acme").find((group) => group.heading === "Calls");
+    expect(calls?.items.map((item) => item.label)).toContain("Make a call");
   });
 });
 

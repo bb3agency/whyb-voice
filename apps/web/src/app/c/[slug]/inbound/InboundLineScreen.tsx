@@ -2,11 +2,10 @@
 
 /**
  * `/c/{slug}/inbound/{id}`: ONE INBOUND LINE (D-997). The business and its work are the
- * centre; the agent is only the voice. The page follows the campaign page: a header with the
- * name (renamed in place) and the line's state, today's calls with the one button for whoever is
- * still waiting (`LineToday`), then coloured fold sections in the order an
- * owner sets a line up: Voice, Main task, Sources, Script, Actions, Outside hours, Numbers,
- * Test call, Calls taken, Improve, Archive.
+ * centre; the agent is only the voice. The page follows the campaign page: the name (renamed in
+ * place), the line's state, its agent and its numbers; the one button for whoever is still waiting;
+ * today's figures; then one card of rows in the order an owner sets a line up, each saying what it
+ * holds now. Archive is in the ⋯ menu.
  *
  * Saving the script puts it live, as does any edit to what a live line's callers hear. When
  * the platform step fails the edit is still saved (the refusal is titled "Saved, but not live
@@ -16,13 +15,15 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Archive, Clock, Phone } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Archive, Clock, ListOrdered, Phone, TextCursorInput } from "lucide-react";
 
 import { ActionButton, problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
 import { InlineEdit } from "@/components/arc/inline-edit";
+import { RowMenu } from "@/components/arc/menu";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { AgentName } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { ResultChip } from "@/components/console/resultChip";
@@ -70,7 +71,8 @@ import {
   useUpdateInboundLine,
   type InboundLine,
 } from "@/lib/api/inboundLines";
-import { todayOf, useInboundToday } from "@/lib/api/inboundToday";
+import { todayOf, useInboundToday, useLineCallBack } from "@/lib/api/inboundToday";
+import { useLeadSuggestions } from "@/lib/api/leadSuggestions";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVersions";
 import { useClientRealm } from "@/lib/api/session";
@@ -78,12 +80,14 @@ import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { endingLabel } from "@/lib/callReview";
 import { clockRange } from "@/lib/clock";
+import { languageLabel } from "@/lib/languageNames";
 import { callResult } from "@/lib/resultTone";
 
 import { RecordLoading } from "../ClientPageTop";
 import { LeftOutNotice, lineWarningsOf } from "../agents/[agentId]/script/PipProposal";
 import type { ShowPart } from "../agents/[agentId]/script/ScriptPartsEditor";
 import type { PartKey } from "../agents/[agentId]/script/scriptDiff";
+import { sectionsOf } from "../agents/[agentId]/script/scriptModel";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ChecksUnread, ScriptNeedsFix } from "@/components/scriptChecks/ScriptNeedsFix";
 import { ScriptChangedElsewhere } from "@/components/scriptChecks/ScriptChangedElsewhere";
@@ -94,11 +98,13 @@ import {
   useScriptChecks,
 } from "@/lib/api/scriptChecks";
 import { TestCallForm } from "../campaigns/CampaignBoosters";
-import { ScriptSummary } from "../campaigns/CampaignWorkspace";
+import { CampaignTop } from "../campaigns/CampaignTop";
+import { MATERIALS_TITLE, PURPOSE_TITLE, ScriptSummary } from "../campaigns/CampaignWorkspace";
+import { placed } from "../campaigns/scenarioModel";
 import { useTaskBox } from "../campaigns/taskBox";
 import { JobNotes, lineNotesTakeEffect } from "../campaigns/CampaignNotes";
 import { AnswersBeforeStart } from "../campaigns/AnswersBeforeStart";
-import { FoldGroup, FoldSection } from "../campaigns/FoldSection";
+import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
 import { JobAlerts } from "../campaigns/JobAlerts";
 import { JobIntegrations } from "../campaigns/JobIntegrations";
 import { TestCallRows } from "../campaigns/TestCallList";
@@ -106,10 +112,10 @@ import { GENERATE_LABEL, PipGenerateBand } from "../campaigns/PipGenerateBand";
 import { jobBack } from "../campaigns/jobBack";
 import { PipFailed, PipWriting } from "../campaigns/PipScriptStatus";
 import { ScriptVersions, restoredToast } from "../campaigns/ScriptVersions";
-import { SourcePicker, useChosenCount } from "../campaigns/SourcePicker";
+import { SourcePicker, useChosenNames } from "../campaigns/SourcePicker";
 
 import { NeedsYouMark } from "../calls/callColumns";
-import { CallBackButton, MissedCallBackSwitch, TodayCounts } from "./LineToday";
+import { CallBackButton, LineTiles, MissedCallBackSwitch } from "./LineToday";
 import { lineFacts } from "./lineFacts";
 import { LineStatusPill, lineState } from "./lineStatus";
 import { MAIN_TASK_MAX_CHARS } from "@/lib/textLimits";
@@ -144,11 +150,10 @@ const NAME_MAX = 80;
 
 export const VOICE_INFO = "The agent gives the line its voice. Changing it updates a live line at once.";
 export const MAIN_TASK_INFO = "Write it in your own words, as much as you like. Pip writes the script from it.";
-export const SOURCES_INFO = "Pick from What your agents know. Pip reads them when it writes the script.";
+export const SOURCES_INFO = "Pick from Knowledge. Pip reads them when it writes the script.";
 export const SCRIPT_INFO = "Pip writes it from what this line is for and its files and notes. Saving puts it live on this line.";
 const SCRIPT_LOCKED = "You cannot change this line's script.";
 export const NUMBERS_INFO = "A number answers with one line. Adding it here moves it from its old line.";
-export const ARCHIVE_INFO = "A line that still answers a number cannot be archived. Move its numbers first.";
 const ARCHIVE_BLOCKED = "Move its numbers to another line first.";
 export const TEST_CALL_INFO = "It uses this line's saved script, so you hear what callers will. It works before the line has a number.";
 
@@ -167,6 +172,9 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
   const publishFeedback = useActionFeedback(publish, { errorTitle: "Not live yet", successToast: "The line is live" });
   const refusedHere = useLineAwaitsPutLive(session, lineId);
   const awaitsPutLive = refusedHere || line.data?.awaits_put_live === true;
+  const [renaming, setRenaming] = useState(0);
+  // The same read as What it notes makes, for the chip on its folded row.
+  const suggested = useLeadSuggestions(session, "line", lineId).query.data?.suggestions.length ?? 0;
   const from = useSearchParams().get("from");
   const list = { href: href(`/c/${slug}/inbound`), label: "All Inbound lines" };
   // The go-live guide sends the owner here to put the line live or give it a number.
@@ -218,6 +226,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
 
   return (
     <PageStack>
+      <CampaignTop />
       <PageTop
         back={back}
         title={data.name}
@@ -225,9 +234,11 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
           <InlineEdit
             value={data.name}
             label="Line name"
-            textClassName="text-title sm:text-page"
+            textClassName="text-title sm:text-[1.75rem] sm:leading-9 font-medium"
             maxLength={NAME_MAX}
             wrap
+            quiet
+            begin={renaming}
             disabled={!write.allowed}
             status={renameFeedback.status}
             errorMessage={problemToast(rename.error, "Could not save that name").description}
@@ -241,7 +252,14 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
             <LineStatusPill line={data} />
           </span>
         }
-        summary={<LineTodaySentence slug={slug} lineId={data.id} />}
+        summary={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+            <Link href={href(`/c/${slug}/agents/${data.agent_id}`)} className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+              <AgentName id={data.agent_id} name={data.agent_name} />
+            </Link>
+            <span className="tabular-nums">{numbersWords(data)}</span>
+          </span>
+        }
         actions={
           <>
             <LineCallBack slug={slug} lineId={data.id} />
@@ -261,6 +279,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
                 {wayBack.onward}
               </Link>
             ) : null}
+            <LineMenu {...props} slug={slug} onRename={() => setRenaming((n) => n + 1)} />
           </>
         }
       />
@@ -272,13 +291,19 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
         )}
       </Panel>
 
-      {/* The same folds as a campaign's page, with its colours, order and memory. */}
-      <div className="[--scroll-ground:var(--surface)]">
-        <FoldGroup className="space-y-3 pt-2">
-          <VoiceSection {...props} />
+      <LineTiles slug={slug} lineId={data.id} />
+
+      {/* The same rows as a campaign's page, with its colours and memory. The one button that opens or
+          folds them all stands under them: over them are the figures, with no row of tabs to be level with. */}
+      <div
+        onClickCapture={openNamedRow}
+        className="[--scroll-ground:var(--surface)] sm:[&>div>button]:static! sm:[&>div>button]:order-last sm:[&>div>button]:mt-3 sm:[&>div>button]:self-end"
+      >
+        <FoldGroup rows>
           <MainTaskSection {...props} />
           <SourcesSection {...props} />
           <ScriptSection {...props} />
+          <VoiceSection {...props} />
           <AnswersBeforeStart slug={slug} />
           <JobNotes
             kind="line"
@@ -286,6 +311,7 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
             canWrite={write.allowed}
             refusal={refusal}
             takeEffect={lineNotesTakeEffect}
+            aside={suggested > 0 ? (suggested === 1 ? "1 suggestion" : `${suggested} suggestions`) : undefined}
           />
           <JobIntegrations kind="line" jobId={data.id} jobName={data.name} />
           <JobAlerts kind="line" jobId={data.id} />
@@ -297,18 +323,35 @@ export function InboundLineScreen({ slug, lineId }: { slug: string; lineId: stri
           />
           <TestCallSection line={data} slug={slug} canWrite={canTest.allowed} refusal={canTest.reason ?? undefined} />
           <CallsSection line={data} slug={slug} />
-          <FoldSection id="line-improve" title="Improve" tone="results" hint="Where its calls lose people, and the fixes.">
+          <FoldSection
+            id="line-improve"
+            title="Improve"
+            tone="results"
+            hint="Where its calls lose people, and the fixes."
+            value="Where its calls lose people"
+          >
             {/* The fold is a card itself, so a hairline stands over each of these instead of a frame. */}
             <div className="grid grid-cols-1 gap-x-8 gap-y-5 page-lg:grid-cols-2 [&>*]:border-t [&>*]:border-line [&>*]:pt-4 touch:[&>*:last-child]:-mb-2.5 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0 page-lg:[&>*:nth-child(2)]:border-t-0 page-lg:[&>*:nth-child(2)]:pt-0 [&>section>*]:rounded-none! [&>section>*]:border-0! [&>section>*]:p-0! [&>section>*]:shadow-none!">
               <DiagnoseCards slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
               <GiveCallersTimeCard slug={slug} holder={{ kind: "inbound_line", id: data.id }} canWrite={write.allowed} refusal={refusal} />
             </div>
           </FoldSection>
-          <ArchiveSection {...props} slug={slug} />
         </FoldGroup>
       </div>
     </PageStack>
   );
+}
+
+/** The numbers it answers, for the line under its name. */
+function numbersWords(line: InboundLine): string {
+  return line.numbers.map((n) => formatPhone(n.e164)).join(", ") || "No number yet";
+}
+
+/** A link on this page to one of its rows ("Write the script") opens the row it jumps to. */
+function openNamedRow(event: MouseEvent<HTMLElement>): void {
+  const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+  if (!(link instanceof HTMLAnchorElement) || !link.hash) return;
+  if (link.pathname === window.location.pathname) openFold(link.hash.slice(1));
 }
 
 function VoiceSection({ line, canWrite, refusal }: Props) {
@@ -319,7 +362,15 @@ function VoiceSection({ line, canWrite, refusal }: Props) {
   const awaitsPutLive = useLineAwaitsPutLive(session, line.id);
   const offered = (agents.data ?? []).filter((agent) => agent.status !== "archived" || agent.id === line.agent_id);
   return (
-    <FoldSection id="line-voice" title="Voice" tone="agent" hint="Which agent answers on this line." info={VOICE_INFO}>
+    <FoldSection
+      id="line-voice"
+      title="Agent"
+      tone="agent"
+      hint="Which agent answers on this line."
+      info={VOICE_INFO}
+      value={<AgentName id={line.agent_id} name={line.agent_name} />}
+      done
+    >
       {agents.isLoading ? (
         <Skeleton rows={1} label="Loading your agents" />
       ) : !agents.data ? (
@@ -370,11 +421,21 @@ function MainTaskSection({ line, canWrite, refusal }: Props) {
     save.reset();
   };
   return (
-    <FoldSection id="line-main-task" title="What this line is for" tone="task" hint="What should this line do for callers?" info={MAIN_TASK_INFO}>
+    <FoldSection
+      id="line-main-task"
+      title={PURPOSE_TITLE}
+      tone="task"
+      hint="What should this line do for callers?"
+      info={MAIN_TASK_INFO}
+      value={line.main_task.trim() || "Not said yet"}
+      done={line.main_task.trim() !== ""}
+      // The first thing a new line needs.
+      defaultOpen={line.main_task.trim() === ""}
+    >
       {editing ? (
         <>
           <label htmlFor={`${line.id}-main-task`} className={FIELD_LABEL}>
-            What this line is for
+            {PURPOSE_TITLE}
           </label>
           <textarea
             id={`${line.id}-main-task`}
@@ -455,16 +516,17 @@ function SourcesSection({ line, canWrite, refusal }: Props) {
   const { session } = useClientRealm();
   const save = useSetLineSources(session, line.id);
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Files and notes saved" });
-  const count = useChosenCount(line.source_ids);
+  const names = useChosenNames(line.source_ids);
 
   return (
     <FoldSection
       id="line-sources"
-      title="Files and notes it can use"
+      title={MATERIALS_TITLE}
       tone="materials"
       hint="What Pip reads to write this line's script."
       info={SOURCES_INFO}
-      aside={count > 0 ? `${count} chosen` : undefined}
+      value={names === null ? undefined : names.length > 0 ? names.join(", ") : "None picked"}
+      done={names !== null && names.length > 0}
     >
       <SourcePicker
         saved={line.source_ids}
@@ -518,10 +580,18 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
     setShowing({ stageId: null, part });
   };
   const [versionsOpen, setVersionsOpen] = useState(false);
+  // "Show me", and a draft Pip starts from its own panel, open the row they are in.
+  const [reveal, setReveal] = useState(0);
+  const lastProposal = useRef(proposal?.id);
+  useEffect(() => {
+    if (proposal?.id && proposal.id !== lastProposal.current) setReveal((n) => n + 1);
+    lastProposal.current = proposal?.id;
+  }, [proposal?.id]);
   // Unsaved words in Edit script: it is not taken away while it holds some.
   const [editorDirty, setEditorDirty] = useState(false);
   useEffect(() => {
     const show = (event: Event) => {
+      setReveal((n) => n + 1);
       if (!script) return;
       setOpenedVersion(line.version);
       setEditing(true);
@@ -572,7 +642,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
       <ProblemNotice error={save.error} />
     );
 
-  const reason = hasTask ? undefined : "Save what this line is for first.";
+  const reason = hasTask ? undefined : "Save the goal first.";
 
   // Pip's written draft, part by part: what the live view falls back to, and what "Review
   // part by part" opens in its place.
@@ -606,8 +676,30 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   const liveDraft =
     proposal != null && (proposal.status === "drafting" || readyReview !== null) && reviewing !== proposal.id;
 
+  const steps = script ? Math.max(0, ...placed(sectionsOf(script)).map((reply) => reply.step)) : 0;
+  const language = line.call_languages?.[0];
+  const writing = proposal?.status === "drafting";
+  const draftWaits = undecided && !writing ? "Draft to check" : undefined;
   return (
-    <FoldSection id="line-script" title="Script" tone="script" hint="What the agent says on this line." info={SCRIPT_INFO}>
+    <FoldSection
+      id="line-script"
+      title="Script"
+      tone="script"
+      hint="What the agent says on this line."
+      info={SCRIPT_INFO}
+      reveal={reveal}
+      value={
+        writing
+          ? "Pip is writing…"
+          : script
+            ? [language ? languageLabel(language) : null, `${steps} ${steps === 1 ? "step" : "steps"}`].filter(Boolean).join(", ")
+            : "Not written yet"
+      }
+      aside={draftWaits}
+      done={script != null && proposal == null}
+      // What comes after the goal; and a draft of Pip's is never left behind a fold.
+      defaultOpen={(hasTask && script == null) || proposal != null}
+    >
       <div className="mb-4 space-y-2 empty:hidden">
         {/* While Pip writes, its progress stands here instead, then its script to review. After a
             failed try the notice below says why and holds the one Try again. */}
@@ -748,24 +840,9 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   );
 }
 
-/** Today's calls, as the sentence under the line's name. */
-function LineTodaySentence({ slug, lineId }: { slug: string; lineId: string }) {
-  const { session } = useClientRealm();
-  const today = useInboundToday(session);
-  return (
-    <TodayCounts
-      slug={slug}
-      lineId={lineId}
-      day={today.data?.day}
-      today={todayOf(today.data, lineId)}
-      failed={today.isError}
-    />
-  );
-}
-
 /**
  * The one button for whoever is still waiting. Nothing while today's read is in flight or after it
- * failed: the sentence beside it (`LineTodaySentence`) says the read did not load.
+ * failed: the figures under it (`LineTiles`) say the read did not load.
  */
 function LineCallBack({ slug, lineId }: { slug: string; lineId: string }) {
   const { session } = useClientRealm();
@@ -780,8 +857,18 @@ function OutsideHoursSection({ slug, lineId }: { slug: string; lineId: string })
   const profile = useBusinessProfile(session);
   const hours = profile.data?.hours ?? [];
   const byDay = new Map(hours.map((day) => [day.day, day]));
+  const callBack = useLineCallBack(session, lineId).data;
+  const rings = callBack && (callBack.state === "on" || callBack.state === "covered");
   return (
-    <FoldSection id="line-hours" title="Outside hours" tone="settings" icon={Clock} hint="Your opening hours, and calling back missed callers.">
+    <FoldSection
+      id="line-hours"
+      title="Outside hours"
+      tone="settings"
+      icon={Clock}
+      hint="Your opening hours, and calling back missed callers."
+      value={callBack ? (rings ? "Missed callers are called back" : "Missed callers are not called back") : undefined}
+      done={rings === true}
+    >
       {profile.isLoading ? (
         <Skeleton rows={1} label="Loading your opening hours" />
       ) : !profile.data ? (
@@ -859,6 +946,7 @@ function NumbersSection({
     answering && !numbers.isFetching ? (numbers.data ?? []).filter((n) => !n.answerable).map((n) => n.id) : [],
   );
   const someUnreached = line.numbers.some((n) => unreached.has(n.id));
+  const wrong = line.numbers.length === 0 ? "No number yet" : !answering || someUnreached ? "Not answering" : undefined;
   // Which line each number answers with now, so the picker can say what a move takes from.
   const lineOf = new Map<string, string>();
   if (lines.data) {
@@ -891,7 +979,9 @@ function NumbersSection({
       icon={Phone}
       hint="The numbers that answer with this line."
       info={NUMBERS_INFO}
-      aside={line.numbers.length > 0 ? String(line.numbers.length) : undefined}
+      value={line.numbers.length > 0 ? numbersWords(line) : "None"}
+      aside={wrong}
+      done={wrong === undefined}
     >
       <div className="space-y-4">
         {line.numbers.length === 0 ? (
@@ -1060,7 +1150,14 @@ function TestCallSection({
   const saved = useLineTestNumbers(session, line.id);
   const calls = useLineTestCalls(session, line.id);
   return (
-    <FoldSection id={LINE_TEST_ANCHOR} title="Test call" tone="test" hint="This line rings your phone." info={TEST_CALL_INFO}>
+    <FoldSection
+      id={LINE_TEST_ANCHOR}
+      title="Test call"
+      tone="test"
+      hint="This line rings your phone."
+      info={TEST_CALL_INFO}
+      value={line.script ? "Hear it on your phone" : "Write the script first"}
+    >
       {line.script ? (
         <TestCallForm
           slug={slug}
@@ -1081,8 +1178,15 @@ function TestCallSection({
 function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
   const { session, href } = useClientRealm();
   const calls = useLineCalls(session, line.id);
+  const last = calls.data?.[0]?.started_at;
   return (
-    <FoldSection id="line-calls" title="Calls taken" tone="progress" hint="The latest calls to this line.">
+    <FoldSection
+      id="line-calls"
+      title="Calls taken"
+      tone="progress"
+      hint="The latest calls to this line."
+      value={calls.data ? (last ? `Last ${formatIST(last)}` : calls.data.length === 0 ? "None yet" : undefined) : calls.isError ? NOT_LOADED : undefined}
+    >
       {calls.isLoading ? (
         <Skeleton rows={2} label="Loading this line's calls" />
       ) : !calls.data ? (
@@ -1127,7 +1231,8 @@ function CallsSection({ line, slug }: { line: InboundLine; slug: string }) {
   );
 }
 
-function ArchiveSection({ line, canWrite, refusal, slug }: Props & { slug: string }) {
+/** What is done to the whole line, rarely: beside the button for what it needs now. */
+function LineMenu({ line, canWrite, refusal, slug, onRename }: Props & { slug: string; onRename: () => void }) {
   const { session, href } = useClientRealm();
   const router = useRouter();
   const archive = useArchiveInboundLine(session, line.id);
@@ -1140,25 +1245,28 @@ function ArchiveSection({ line, canWrite, refusal, slug }: Props & { slug: strin
   // The api refuses to archive a line that still answers a number (`line_answers_numbers`).
   const answersNumbers = line.numbers.length > 0;
   return (
-    <FoldSection
-      id="line-archive"
-      title="Archive"
-      tone="details"
-      icon={Archive}
-      hint="Stop using this line."
-      info={ARCHIVE_INFO}
-      defaultOpen={false}
-    >
-      {answersNumbers && <p className="mb-2 text-meta text-ink-muted">{ARCHIVE_BLOCKED}</p>}
-      <button
-        type="button"
-        className={SECONDARY_BUTTON_SM}
-        disabled={!canWrite || answersNumbers}
-        title={canWrite && answersNumbers ? ARCHIVE_BLOCKED : refusal}
-        onClick={() => setConfirming(true)}
-      >
-        Archive this line
-      </button>
+    <>
+      <RowMenu
+        label={line.name}
+        items={[
+          { id: "rename", label: "Rename", icon: <TextCursorInput className="h-3.5 w-3.5" />, disabled: !canWrite, hint: refusal, onSelect: onRename },
+          {
+            id: "calls",
+            label: "All its calls",
+            icon: <ListOrdered className="h-3.5 w-3.5" />,
+            href: href(`/c/${slug}/calls?inbound_line_id=${encodeURIComponent(line.id)}`),
+          },
+          {
+            id: "archive",
+            label: "Archive this line…",
+            icon: <Archive className="h-3.5 w-3.5" />,
+            separated: true,
+            disabled: !canWrite || answersNumbers,
+            hint: canWrite ? (answersNumbers ? ARCHIVE_BLOCKED : undefined) : refusal,
+            onSelect: () => setConfirming(true),
+          },
+        ]}
+      />
       {confirming && (
         <ConfirmDialog
           title="Archive this line?"
@@ -1184,6 +1292,6 @@ function ArchiveSection({ line, canWrite, refusal, slug }: Props & { slug: strin
           <span className="block">Its calls stay in your call logs.</span>
         </ConfirmDialog>
       )}
-    </FoldSection>
+    </>
   );
 }

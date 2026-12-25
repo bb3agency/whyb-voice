@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Target } from "lucide-react";
 
 import { Metric, MetricRow } from "@/components/console/metric";
-import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ProblemNotice, Skeleton, formatCount, formatINR, hasNonZeroDigit } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useCostPerResult, type CostWindow } from "@/lib/api/proof";
 import { useStageLabel } from "@/lib/api/leadStages";
+
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+import { RowValue } from "@/components/console/rowValue";
 
 /**
  * WHAT EACH RESULT COST (D-944): rupees per answered call, per lead and per goal reached,
@@ -37,10 +40,13 @@ export function CostPerResult({
   const window = cost.data?.windows.find((w) => w.days === days);
   const labels = cost.data?.goal_labels ?? [];
   return (
-    <Section
-      panel
-      title="What each result cost"
-      description={cost.data ? `Calls billed in ${cost.data.billing_step_seconds}-second steps.` : undefined}
+    <FoldSection
+      id="cost-per-result"
+      title="Cost per result"
+      tone="test"
+      icon={Target}
+      value={<RowValue>{window ? inOneLine(window, labels) : cost.error ? NOT_LOADED : null}</RowValue>}
+      hint={cost.data ? `Calls billed in ${cost.data.billing_step_seconds}-second steps.` : undefined}
       info={
         <>
           <p>All credit used in these days (calls, number rental, AI help), divided by results.</p>
@@ -51,7 +57,8 @@ export function CostPerResult({
           {labels.length > 0 && <p>{goalSentence(labels)}</p>}
         </>
       }
-      action={
+    >
+      <div className="mb-4 flex">
         <SegmentedControl
           label="Period"
           value={String(days)}
@@ -61,8 +68,7 @@ export function CostPerResult({
             { value: "30", label: "30 days" },
           ]}
         />
-      }
-    >
+      </div>
       {cost.error ? (
         <ProblemNotice what="What each result cost did not load." error={cost.error} onRetry={() => void cost.refetch()} />
       ) : !window ? (
@@ -70,8 +76,21 @@ export function CostPerResult({
       ) : (
         <CostFigures window={window} labels={labels} goalsHref={goalsHref} />
       )}
-    </Section>
+    </FoldSection>
   );
+}
+
+/** The figures below in the folded row's few words: only those with something to divide by. */
+function inOneLine(window: CostWindow, labels: readonly string[]): string {
+  if (!hasNonZeroDigit(window.spent_inr)) return NOTHING_CHARGED.hint;
+  const figures = [
+    window.per_answered_call_inr != null ? `${formatINR(window.per_answered_call_inr)} an answered call` : null,
+    window.per_lead_inr != null ? `${formatINR(window.per_lead_inr)} a lead` : null,
+    labels.length > 0 && window.per_goal_inr != null
+      ? `${formatINR(window.per_goal_inr)} a ${labels.length === 1 ? midSentence(labels[0]!) : "goal reached"}`
+      : null,
+  ].filter((figure) => figure !== null);
+  return figures.length > 0 ? figures.join(", ") : `${formatINR(window.spent_inr)} spent, no results yet`;
 }
 
 function goalSentence(labels: readonly string[]): string {

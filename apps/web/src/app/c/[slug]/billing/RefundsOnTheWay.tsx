@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Undo2 } from "lucide-react";
 
 import { formatPayableINR } from "@/lib/numberDisplay";
 
@@ -12,33 +13,71 @@ import { Why } from "@/components/why";
 import { useRefundsInFlight } from "@/lib/api/wallet";
 import type { Session } from "@/lib/api/client";
 
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+import { RowValue } from "@/components/console/rowValue";
+
 /**
  * Refunds that have not reached the client yet. Their amount is set aside off the balance
  * the moment the refund is asked for (`set_aside`), so it cannot be spent on calls while
  * the refund processes. A processed refund is a "Refunded to you" row on the ledger, so it
  * leaves this list; with nothing in flight the panel is not drawn at all, like
  * `UnfinishedPayments`.
+ *
+ * A row on the Overview, whose chip says it while folded; a panel over the other views, which
+ * have no rows for it to be one of.
  */
-export function RefundsOnTheWay({ session, held = false }: { session: Session; held?: boolean }) {
+export function RefundsOnTheWay({
+  session,
+  held = false,
+  row = false,
+}: {
+  session: Session;
+  held?: boolean;
+  row?: boolean;
+}) {
   const refunds = useRefundsInFlight(session);
   const [all, setAll] = useState(false);
 
   if (held || refunds.isLoading) return null;
-  if (!refunds.data) {
-    return (
+  const newest = refunds.data?.[0];
+  if (refunds.data && !newest) return null;
+  const box = (inside: ReactNode) =>
+    row ? (
+      <FoldSection
+        id="refunds"
+        title={refunds.data && refunds.data.length > 1 ? "Refunds" : "Refund"}
+        tone="materials"
+        icon={Undo2}
+        value={
+          newest ? (
+            <RowValue tone="info" chip="On its way">
+              {formatPayableINR(newest.amount_inr)}
+              {refunds.data!.length > 1 ? ` and ${refunds.data!.length - 1} more` : null}
+            </RowValue>
+          ) : (
+            NOT_LOADED
+          )
+        }
+      >
+        {inside}
+      </FoldSection>
+    ) : (
       <Section panel title="Refunds on the way">
-        <ProblemNotice
-          what="Your refunds did not load."
-          error={refunds.error ?? new Error("Your refunds did not load.")}
-          onRetry={() => void refunds.refetch()}
-        />
+        {inside}
       </Section>
     );
+  if (!refunds.data) {
+    return box(
+      <ProblemNotice
+        what="Your refunds did not load."
+        error={refunds.error ?? new Error("Your refunds did not load.")}
+        onRetry={() => void refunds.refetch()}
+      />,
+    );
   }
-  if (refunds.data.length === 0) return null;
 
-  return (
-    <Section panel title="Refunds on the way">
+  return box(
+    <>
       <ReadAgainFailed className="mb-4" what="Your refunds did not load again." read={refunds} />
       <ul className="divide-y divide-line">
         {(all ? refunds.data : refunds.data.slice(0, 1)).map((refund, index) => (
@@ -84,6 +123,6 @@ export function RefundsOnTheWay({ session, held = false }: { session: Session; h
         )}
       </Why>
       </div>
-    </Section>
+    </>,
   );
 }

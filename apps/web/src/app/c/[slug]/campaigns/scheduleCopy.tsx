@@ -64,6 +64,9 @@ export function describeRepeat(recurrence: Pick<CampaignRecurrence, "days" | "at
  */
 export const SKIP_COPY: Record<string, string> = {
   missed: "It could not start near your time, so we waited rather than call late.",
+  still_running: "The run before had not ended.",
+  nobody_to_call: "Nobody new was on the list.",
+  refused: "Something on Checks was not fixed in time.",
 };
 
 /**

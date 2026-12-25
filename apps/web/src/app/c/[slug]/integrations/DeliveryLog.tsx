@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { History } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
   FIELD,
   FIELD_LABEL,
@@ -43,6 +44,9 @@ import { StatusPill } from "@/components/console/statusPill";
 import type { NoticeTone } from "@/components/ui";
 import { plainWords, wordsFor } from "@/lib/plainWords";
 
+import { RowBody, RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
+import { DELIVERIES } from "./anchors";
 import { destinationName } from "./destinationName";
 import { PayloadDrawer } from "./PayloadDrawer";
 
@@ -172,6 +176,7 @@ export function DeliveryLog({
   const controls = useLogControls(canResend);
   const shown = controls.filtered ? controls.narrowed : deliveries;
   const [all, setAll] = useState(false);
+  const newest = deliveries.data?.[0];
   const { reset: forgetResume, submittedAt: resumedAt, isSuccess: resumed } = controls.resume;
   useEffect(() => {
     if (!resumed) return undefined;
@@ -279,7 +284,22 @@ export function DeliveryLog({
       : []),
   ];
   return (
-    <Section panel title="Recent deliveries" description="What we sent to your destinations, and whether it arrived.">
+    <FoldSection
+      id={DELIVERIES}
+      title="Deliveries"
+      tone="settings"
+      icon={History}
+      hint="What we sent to your destinations, and whether it arrived."
+      value={
+        <RowValue
+          chip={controls.paused.length > 0 ? "Paused" : newest && TROUBLE.has(newest.status ?? "") ? wordsFor(STATUS_WORDS, newest.status ?? "") : null}
+          tone={controls.paused.length === 0 && newest?.status === "failed" ? "stop" : "warn"}
+        >
+          {deliveries.data ? inOneLine(deliveries.data) : deliveries.isLoading ? null : NOT_LOADED}
+        </RowValue>
+      }
+      done={controls.paused.length === 0 && newest?.status === "delivered"}
+    >
       {controls.paused.map((endpoint) => (
         <div
           key={endpoint.id}
@@ -445,12 +465,14 @@ export function DeliveryLog({
         />
       ) : shown.data.length ? (
         <>
-          <DataTable
-            label="Delivery log"
-            rows={all ? shown.data : shown.data.slice(0, FIRST)}
-            columns={columns}
-            getRowId={(delivery) => delivery.id}
-          />
+          <RowBody>
+            <DataTable
+              label="Delivery log"
+              rows={all ? shown.data : shown.data.slice(0, FIRST)}
+              columns={columns}
+              getRowId={(delivery) => delivery.id}
+            />
+          </RowBody>
           {!all && shown.data.length > FIRST ? (
             <button type="button" className={`mt-3 ${SECONDARY_BUTTON_SM}`} onClick={() => setAll(true)}>
               Show all {formatCount(shown.data.length)}
@@ -481,6 +503,19 @@ export function DeliveryLog({
         />
       )}
       {openPayload ? <PayloadDrawer payload={payload} onClose={() => onTogglePayload(openPayload)} /> : null}
-    </Section>
+    </FoldSection>
   );
+}
+
+/** Not arrived, or not yet. */
+const TROUBLE = new Set(["failed", "retrying"]);
+
+/** How the last ones went, from the same read as the list: "All arrived, last 14 Dec, 11:00 am". */
+function inOneLine(deliveries: readonly Delivery[]): string {
+  const [last] = deliveries;
+  if (!last) return "Nothing sent yet";
+  const failed = deliveries.filter((delivery) => delivery.status === "failed").length;
+  if (failed > 0) return `${formatCount(failed)} of the last ${formatCount(deliveries.length)} did not arrive`;
+  const when = formatIST(last.last_at);
+  return deliveries.every((delivery) => delivery.status === "delivered") ? `All arrived, last ${when}` : `Last one ${when}`;
 }

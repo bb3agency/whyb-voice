@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Bell } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { InfoTip } from "@/components/console/infoTip";
 import { SaveBar } from "@/components/console/saveBar";
-import { Section } from "@/components/console/section";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { FIELD, FIELD_LABEL, ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
 import {
@@ -22,6 +22,9 @@ import { hourWords } from "@/lib/clock";
 import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { withSaved } from "@/lib/withSaved";
+
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
 
 /**
  * ALERTS YOU CAN SHAPE (D-1048): one table, rows = what happened, columns = where it arrives.
@@ -48,10 +51,15 @@ export function AlertTable() {
   const save = useSaveAlertPreferences(session);
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   return (
-    <Section
-      panel
+    <FoldSection
+      id="what-you-hear"
       title="What you hear about"
-      description="Choose where each alert reaches you."
+      tone="details"
+      icon={Bell}
+      // The page's own job: the rest of its rows are about who else hears, and where.
+      defaultOpen
+      value={<RowValue>{prefs.data ? inOneLine(prefs.data) : prefs.isError ? NOT_LOADED : null}</RowValue>}
+      hint="Choose where each alert reaches you."
       info={
         <p>
           Some alerts are always on, because missing them stops your calls. Bell, Computer and
@@ -69,8 +77,14 @@ export function AlertTable() {
       ) : (
         <AlertForm prefs={prefs.data} save={save} feedback={feedback} />
       )}
-    </Section>
+    </FoldSection>
   );
+}
+
+/** "6 alerts, quiet from 9 pm": how many there are to choose, and when they wait. */
+function inOneLine(prefs: AlertPreferences): string {
+  const kinds = `${prefs.kinds.length} ${prefs.kinds.length === 1 ? "alert" : "alerts"}`;
+  return prefs.quiet_enabled ? `${kinds}, quiet from ${hourWords(prefs.quiet_start_hour)}` : kinds;
 }
 
 type SaveAlerts = ReturnType<typeof useSaveAlertPreferences>;

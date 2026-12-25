@@ -44,7 +44,7 @@ export const page: IntegrationPageCopy = {
           kind: "steps",
           items: [
             { title: "Connect Google Sheets", body: "The owner presses this on Integrations and signs in to Google." },
-            { title: "Add a destination", body: "Go to Send results to, press Add destination and choose A Google Sheet." },
+            { title: "Add a destination", body: "Press Send results somewhere and choose A Google Sheet." },
             { title: "Choose the file", body: "Make a new one puts a file called Call results in your Drive, unless you type another name. Use one I have opens Google's file picker, where you choose the file, and then the tab." },
             { title: "Choose what to send", body: "New leads are ticked to begin with. You can tick finished calls and missed calls too." },
             { title: "Every call, or some", body: "Leave it at Every call and lead, or choose Only what I choose and switch it on for certain campaigns and lines." },

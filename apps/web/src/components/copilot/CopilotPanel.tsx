@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Info, Undo2, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Info, Undo2, X } from "lucide-react";
+import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 
 import { AcceptChargeDialog, extraUnavailableSentence } from "@/components/aiExtraDialog";
@@ -580,6 +581,17 @@ export function CopilotPanel({
           )}
         </div>
       </div>
+
+      {/* The rest of Pip has a page of its own, which the menu no longer lists: this is its door. */}
+      {inPage ? null : (
+        <Link
+          href={realm === "admin" ? "/admin/assistant" : `/c/${session.orgSlug}/assistant`}
+          className="flex min-h-9 shrink-0 items-center justify-between gap-2 border-b border-line px-4 text-meta font-emphasis text-ink-muted transition-colors hover:bg-ink/[0.03] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand touch:min-h-11"
+        >
+          {realm === "admin" ? `${ASSISTANT_NAME}'s page: what it did` : "Approvals, tasks, routines and activity"}
+          <ChevronRight aria-hidden className="size-4 shrink-0" />
+        </Link>
+      )}
 
       {/* `overscroll-contain` — SCROLL CHAINING IS THE DEFECT, and this panel is the worst
           place in the console for it. The transcript is a short scroller floating over a
@@ -1203,7 +1215,7 @@ export function CopilotPanel({
           error={null}
           onCancel={() => {
             setLeaving(null);
-            // The receipt goes with it: "Opening Credits & billing" stops being true the
+            // The receipt goes with it: "Opening Billing" stops being true the
             // moment they say no, and a card left standing would be the assistant claiming
             // something it did not do.
             clearNavigation();

@@ -39,7 +39,7 @@ import { Why } from "@/components/why";
  *
  * Lifted WHOLE from `/c/[slug]/spend/page.tsx`, which no longer exists as a screen: the
  * four billing screens are one hub with tabs now (D-525), and this is the second half of
- * its Usage tab. Nothing about the argument changed, so nothing about the code did —
+ * its Overview. Nothing about the argument changed, so nothing about the code did —
  * every claim the old file's header made is still true of this one and is kept below.
  *
  * ## WHAT THIS CANNOT SHOW, AND WHY IT IS NOT A SETTING
@@ -121,7 +121,7 @@ function SpendBreakdown({ data, slug }: { data: Spend; slug: string }) {
           hint={data.retainer_inr === null ? "You pay for what you use" : "Not split across calls"}
         />
         {/* THE MONTH IS IN THE LABEL, and that is not decoration. This panel sits under
-            the month's own totals on the Usage tab (D-525), which report the OPEN month
+            the month's own totals on Overview (D-525), which report the OPEN month
             and cannot look back; this one has a picker. Two tiles both reading "Minutes
             used" with two different figures is the kind of screen a client screenshots
             and asks us to explain, so each says which month it means. */}

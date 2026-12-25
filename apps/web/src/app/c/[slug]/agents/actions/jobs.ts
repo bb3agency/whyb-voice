@@ -732,7 +732,7 @@ export const REPEATABLE_JOBS: readonly JobId[] = ["custom_api"];
 
 /**
  * Jobs no longer offered for a new action. Writing calls into a sheet is an Integrations
- * destination ("Send results to"); the server refuses a new one here
+ * destination ("Results go to"); the server refuses a new one here
  * (`action_sheet_moved`). Kept in `JOBS` so a sheet action set up before still has its
  * name, icon and form.
  */

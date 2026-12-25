@@ -186,16 +186,14 @@ export interface LeadNouns {
   readonly Lead: string;
   readonly leads: string;
   readonly lead: string;
-  readonly LeadDetails: string;
 }
 
-const LEAD_NOUNS: LeadNouns = { Leads: "Leads", Lead: "Lead", leads: "leads", lead: "lead", LeadDetails: "Lead details" };
+const LEAD_NOUNS: LeadNouns = { Leads: "Leads", Lead: "Lead", leads: "leads", lead: "lead" };
 const CALLER_NOUNS: LeadNouns = {
   Leads: "Callers",
   Lead: "Caller",
   leads: "callers",
   lead: "caller",
-  LeadDetails: "Caller details",
 };
 
 export function leadNouns(allSupport: boolean): LeadNouns {

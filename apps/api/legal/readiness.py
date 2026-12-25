@@ -240,10 +240,7 @@ ROW_COPY: dict[str, _Copy] = {
     "spend_cap": _Copy(
         title="Monthly spending cap reached",
         actor="client",
-        next_step=(
-            "Raise the cap on the Usage tab of Credits & billing, or wait for the month "
-            "to roll over."
-        ),
+        next_step=("Raise the cap on Billing, Spending limit, or wait for the month to roll over."),
     ),
     "payment_dispute": _Copy(
         title="A payment is disputed",
@@ -260,7 +257,7 @@ ROW_COPY: dict[str, _Copy] = {
         actor="client",
         # NAMES THE SCREEN THAT HAS THE BUTTON, and it used to name the wrong one: the
         # top-up form was on "Calling credit" while Usage was the month's charges and
-        # could not take a payment. Both are tabs of Credits & billing now (D-525), which
+        # could not take a payment. Both are on Billing now (D-525), which
         # is why this says the SCREEN and not the tab — the Credits tab is where the
         # button is, and the screen opens on Overview, which carries it too.
         #
@@ -272,7 +269,7 @@ ROW_COPY: dict[str, _Copy] = {
         # `crm/attention.BLOCK_REMEDIES["no_credits"]` fact for fact — a client must not get
         # two accounts of one event on two screens.
         next_step=(
-            "Add credit on the Credits & billing screen. Outgoing calls resume and your "
+            "Add credit on the Billing screen. Outgoing calls resume and your "
             "agents start answering incoming ones again as soon as the payment clears; "
             "until then callers hear a short apology."
         ),

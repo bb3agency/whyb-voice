@@ -1,12 +1,11 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { GitMerge, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/ui";
 import { useMe, useWriteAccess } from "@/lib/api/hooks";
 import { latestFailure } from "@/lib/api/latestOutcome";
@@ -31,6 +30,7 @@ import {
 } from "@/lib/api/leadCalling";
 import { useClientRealm } from "@/lib/api/session";
 
+import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
 import { AfterNotices, answered } from "../_ui/afterNotices";
 
 import { AddSourceDrawer } from "./AddSourceDrawer";
@@ -41,15 +41,23 @@ import { DELIVERIES_ID, DeliveryLog } from "./DeliveryLog";
 import { HeldLeads } from "./HeldLeads";
 import { MetaDrawer } from "./MetaDrawer";
 import { RotateDrawer } from "./RotateDrawer";
-import { SpeedSentence, SpeedToLead } from "./SpeedToLead";
-import { SourcesList } from "./SourcesList";
+import { SpeedToLead } from "./SpeedToLead";
+import { SourcesList, arrivesUncalled } from "./SourcesList";
 import { TestLeadDrawer } from "./TestLeadDrawer";
 import { useLeadSourcesCopilot } from "./copilot";
 import { addedWords } from "./sourceKinds";
 import { sampleText } from "./testSample";
 
+const SOURCES_ID = "where-leads-come-from";
+
+function sourcesWords(items: LeadSource[]): string {
+  if (items.length === 0) return "None yet";
+  const on = items.filter((item) => item.active).length;
+  return `${items.length} ${items.length === 1 ? "source" : "sources"}, ${on === items.length ? "all on" : `${on} on`}`;
+}
+
 /**
- * Lead sources & hours: how new leads are called (one plan for the business, D-716), the leads held
+ * Sources and hours: how new leads are called (one plan for the business, D-716), the leads held
  * for release, where leads come from, and proof that they are arriving.
  *
  * PRIMARY JOB: connect a website form or Meta ads, and see that leads land. The sources
@@ -57,7 +65,7 @@ import { sampleText } from "./testSample";
  * the list stays the screen. Every test, setup and provisioning route is `org:manage`, and
  * the screen says so once at the top rather than on each control.
  *
- * No `<h1>`: the shell prints "Lead sources & hours".
+ * No `<h1>`: the shell prints "Sources and hours".
  */
 export function LeadSourcesScreen() {
   const { session, href } = useClientRealm();
@@ -132,6 +140,8 @@ export function LeadSourcesScreen() {
 
   const items = sources.data?.items ?? [];
   const added = addedWords(items);
+  /** Taken in, and rung by nobody: the list says why beside each. */
+  const uncalled = items.filter(arrivesUncalled).length;
   const testSource = items.find((item) => item.id === testSourceId) ?? null;
   const metaSource = items.find((item) => item.id === metaSourceId) ?? null;
 
@@ -196,15 +206,9 @@ export function LeadSourcesScreen() {
   return (
     <PageStack>
       <PageTop
-        summary={
-          <>
-            How leads from your forms and ads get called.
-            {readsCalls ? <SpeedSentence session={session} /> : null}
-          </>
-        }
         actions={
           <>
-            {/* Half of the page's name, folded three panels down. */}
+            {/* Half of the page's name, folded two rows down. */}
             {plan.data ? (
               <button type="button" onClick={openCallingHours} className={SECONDARY_BUTTON}>
                 Calling hours
@@ -223,72 +227,83 @@ export function LeadSourcesScreen() {
           </>
         }
       />
-      {write.reason ? <p className="text-meta text-ink-muted">{write.reason}</p> : null}
-
-      {/* What needs a decision, then the proof that leads are called at once, then the
-          sources, then the settings folded into rows: the five-part plan used to fill a
-          phone screen before any source showed. */}
+      {/* What needs a decision stands open; everything else is a row that says what it holds. */}
       <AfterNotices ready={panelsShown} label="Loading your lead sources">
-        <HeldLeads
-          held={held}
-          holding={plan.data?.after_hours === "hold"}
-          canWrite={write.allowed}
-          statusOf={(id, action) => {
-            const [mutation, feedback] = action === "release" ? [release, releaseFeedback] : [drop, dropFeedback];
-            return mutation.variables === id ? feedback.status : "idle";
-          }}
-          failure={
-            heldError == null
-              ? null
-              : { id: (heldError === release.error ? release.variables : drop.variables) ?? "", error: heldError }
-          }
-          leadHref={(leadId) => href(`/c/${session.orgSlug}/leads/${leadId}`)}
-          onRelease={releaseFeedback.run}
-          onDrop={dropFeedback.run}
-        />
-
-        {readsCalls ? <SpeedToLead session={session} added={added} /> : null}
-
-        <Section panel title="Where leads come from">
-            <SourcesList
-              sources={sources}
-              fresh={fresh}
-              activity={activity.data}
+        {/* A list with nobody in it draws nothing, and leaves no gap over the first row. */}
+        <FoldGroup rows className="[&>:empty+*]:mt-0!">
+          {write.reason ? <p className="text-meta text-ink-muted">{write.reason}</p> : null}
+          <div>
+            <HeldLeads
+              held={held}
+              holding={plan.data?.after_hours === "hold"}
               canWrite={write.allowed}
-              switching={setActiveFeedback.status === "pending" ? (setActive.variables?.webhookId ?? null) : null}
-              onToggle={(item) => setActiveFeedback.run({ webhookId: item.id, active: !item.active })}
-              onTest={openTest}
-              onRotate={setRotating}
-              onFields={setEditingFields}
-              onMeta={(item) => openMeta(item.id)}
-              onAdd={write.allowed ? () => setAdding(true) : undefined}
+              statusOf={(id, action) => {
+                const [mutation, feedback] = action === "release" ? [release, releaseFeedback] : [drop, dropFeedback];
+                return mutation.variables === id ? feedback.status : "idle";
+              }}
+              failure={
+                heldError == null
+                  ? null
+                  : { id: (heldError === release.error ? release.variables : drop.variables) ?? "", error: heldError }
+              }
+              leadHref={(leadId) => href(`/c/${session.orgSlug}/leads/${leadId}`)}
+              onRelease={releaseFeedback.run}
+              onDrop={dropFeedback.run}
             />
-        </Section>
+          </div>
 
-        <CallingPlan
-          plan={plan}
-          shown={panelsShown}
-          canWrite={write.allowed}
-          refusal={write.reason}
-          saveStatus={savePlanFeedback.status}
-          saveError={savePlan.error}
-          savedAgents={savePlan.data?.agents_updated ?? null}
-          onSave={(next, onSaved) => savePlan.mutate(next, { onSuccess: onSaved })}
-          onReload={async () => {
-            const read = await plan.refetch({ throwOnError: true });
-            if (!read.data) throw new Error("No answer yet.");
-            savePlan.reset();
-            return read.data;
-          }}
-        />
+          {readsCalls ? <SpeedToLead session={session} added={added} /> : null}
 
-        <DeliveryLog activity={activity} added={added} />
+          <FoldSection
+            id={SOURCES_ID}
+            title="Where leads come from"
+            tone="materials"
+            icon={GitMerge}
+            value={sources.data ? sourcesWords(items) : sources.error ? NOT_LOADED : undefined}
+            aside={uncalled > 0 ? `${uncalled} not called` : undefined}
+          >
+              <SourcesList
+                sources={sources}
+                fresh={fresh}
+                activity={activity.data}
+                canWrite={write.allowed}
+                switching={setActiveFeedback.status === "pending" ? (setActive.variables?.webhookId ?? null) : null}
+                onToggle={(item) => setActiveFeedback.run({ webhookId: item.id, active: !item.active })}
+                onTest={openTest}
+                onRotate={setRotating}
+                onFields={setEditingFields}
+                onMeta={(item) => openMeta(item.id)}
+                onAdd={write.allowed ? () => setAdding(true) : undefined}
+              />
+          </FoldSection>
+
+          <CallingPlan
+            plan={plan}
+            shown={panelsShown}
+            canWrite={write.allowed}
+            refusal={write.reason}
+            saveStatus={savePlanFeedback.status}
+            saveError={savePlan.error}
+            savedAgents={savePlan.data?.agents_updated ?? null}
+            onSave={(next, onSaved) => savePlan.mutate(next, { onSuccess: onSaved })}
+            onReload={async () => {
+              const read = await plan.refetch({ throwOnError: true });
+              if (!read.data) throw new Error("No answer yet.");
+              savePlan.reset();
+              return read.data;
+            }}
+          />
+
+          <DeliveryLog activity={activity} added={added} />
+        </FoldGroup>
       </AfterNotices>
 
       <AddSourceDrawer
         open={adding}
         onClose={(addedId) => {
           setAdding(false);
+          // Its row takes the cursor, which a folded one cannot.
+          if (addedId) openFold(SOURCES_ID);
           setFresh(addedId ?? null);
         }}
         create={create}
@@ -333,6 +348,7 @@ export function LeadSourcesScreen() {
         refusal={write.reason}
         onDeliveries={() => {
           openMeta("");
+          openFold(DELIVERIES_ID);
           // After the drawer has gone and given the page its scroll back.
           window.setTimeout(() => document.getElementById(DELIVERIES_ID)?.scrollIntoView?.({ block: "start" }), 0);
         }}

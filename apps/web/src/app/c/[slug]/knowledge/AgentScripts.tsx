@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { ScrollText } from "lucide-react";
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
+import { formatCountOf } from "@/components/ui";
+import { useCampaigns } from "@/lib/api/campaigns";
+import { useInboundLines } from "@/lib/api/inboundLines";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 
 import { Group } from "./KnowledgeGroup";
@@ -18,16 +22,28 @@ const PLACES = [
   { id: "campaigns", name: "Campaigns", line: "What each campaign says on the calls it makes.", path: "campaigns", open: "Open Campaigns" },
 ] as const;
 
-export function AgentScripts({ query }: { query: string }) {
+export function AgentScripts({ id, query }: { id: string; query: string }) {
   const session = useClientSession();
   const { href } = useClientRealm();
+  // The lists Inbound and Campaigns keep, for the two counts. One that did not load says no count:
+  // the ways to both places below need neither.
+  const lines = useInboundLines(session).data;
+  const campaigns = useCampaigns(session).data?.filter((campaign) => !campaign.archived_at);
+  const counts = [
+    lines && formatCountOf(lines.length, "line"),
+    campaigns && formatCountOf(campaigns.length, "campaign"),
+  ].filter(Boolean);
   const q = query.trim().toLocaleLowerCase();
   const shown = PLACES.filter((place) => !q || place.name.toLocaleLowerCase().includes(q) || "script".includes(q));
 
   return (
     <Group
+      id={id}
       title="Scripts"
-      count={PLACES.length}
+      tone="script"
+      icon={ScrollText}
+      value={counts.join(", ")}
+      searching={q !== ""}
       hidden={q !== "" && shown.length === 0}
       info={<p>Each Inbound line and campaign has its own script. Everything above is shared.</p>}
     >

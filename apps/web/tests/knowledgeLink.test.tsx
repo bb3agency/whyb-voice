@@ -4,11 +4,15 @@ import { cloneElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
+import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
 import type { Me } from "@/lib/api/client";
 import { ClientRealmProvider } from "@/lib/api/session";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { renderClientPage } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 const ME: Me = {
   impersonating: false,
@@ -25,6 +29,7 @@ const ROUTES = {
   "/v1/agents": [],
   "/v1/kb/notes": { notes: [] },
   "/v1/kb/uploads": [],
+  ...SCRIPT_COUNTS,
   "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
   "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
   "/v1/teach/questions": { items: [], open_count: 0 },
@@ -49,13 +54,15 @@ describe("a link to the questions followed while the knowledge page is open", ()
         rerender(
           <QueryClientProvider client={client}>
             {/* A new element, so React renders the route again rather than reusing the old tree. */}
-            <ClientRealmProvider slug="acme">{cloneElement(page)}</ClientRealmProvider>
+            <ClientRealmProvider slug="acme">
+              <PaperworkProvider>{cloneElement(page)}</PaperworkProvider>
+            </ClientRealmProvider>
           </QueryClientProvider>,
         );
       });
       await waitFor(() =>
         expect(
-          screen.getByRole("tab", { name: /Questions to answer/ }).getAttribute("aria-selected"),
+          screen.getByRole("tab", { name: /^Questions/ }).getAttribute("aria-selected"),
         ).toBe("true"),
       );
     } finally {

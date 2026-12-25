@@ -9,6 +9,10 @@ import type { KbUpload } from "@/lib/api/kb";
 
 import { businessProfileFixture } from "./businessProfileFixture";
 import { problem, renderClientPage, type Routes } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+
+everyRowOpen();
+teachingOpen();
 
 /**
  * WHAT A STATUS MAY CLAIM (D-874, D-868). A PDF reaches the agents once its words are read,
@@ -124,6 +128,7 @@ async function renderKnowledge(over: Routes = {}) {
     "/v1/kb/notes": { notes: [] },
     "/v1/kb/uploads": [],
     "/v1/teach/questions": { items: [], open_count: 0 },
+    ...SCRIPT_COUNTS,
     "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
     "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
     "/v1/kb/teach/open": { teaching: null },
@@ -232,7 +237,7 @@ describe("the one teach card (D-874)", () => {
     });
     fireEvent.click(await screen.findByRole("button", { name: "Answer the first questions" }));
     expect(
-      (await screen.findByRole("tab", { name: "Questions to answer · 1" })).getAttribute("aria-selected"),
+      (await screen.findByRole("tab", { name: /^Questions ?1$/ })).getAttribute("aria-selected"),
     ).toBe("true");
     expect(
       await screen.findByLabelText("Your answer to: What do your products or services cost?"),
@@ -259,12 +264,12 @@ describe("what the agents know, grouped", () => {
         upload({ id: "d", name: "Old menu.docx", source_kind: "docx", review_state: "archived", is_live: false }),
       ],
     });
-    const files = (await screen.findByRole("heading", { name: /^Files/ })).closest("section") as HTMLElement;
-    const links = screen.getByRole("heading", { name: /^Links/ }).closest("section") as HTMLElement;
+    const files = (await screen.findByRole("heading", { name: "Files" })).closest("section") as HTMLElement;
+    const links = screen.getByRole("heading", { name: "Web pages" }).closest("section") as HTMLElement;
 
-    const menu = within(files).getByText("Menu.docx").closest("li") as HTMLElement;
+    const menu = within(files).getByText("Menu.docx", { selector: "li *" }).closest("li") as HTMLElement;
     expect(menu.textContent).toContain("In use");
-    const brochure = within(files).getByText("Brochure.pdf").closest("li") as HTMLElement;
+    const brochure = within(files).getByText("Brochure.pdf", { selector: "li *" }).closest("li") as HTMLElement;
     expect(brochure.textContent).toContain("Could not be read");
     expect(brochure.textContent).not.toContain("In use");
     const page = within(links).getByText("Prices page").closest("li") as HTMLElement;
@@ -288,7 +293,7 @@ describe("what the agents know, grouped", () => {
     });
     const search = await screen.findByRole("searchbox", { name: "Search what your agents know" });
     fireEvent.change(search, { target: { value: "menu" } });
-    expect(screen.getByText("Menu.docx")).toBeTruthy();
+    expect(screen.getByText("Menu.docx", { selector: "li *" })).toBeTruthy();
     expect(screen.queryByText("We deliver in Kukatpally.")).toBeNull();
     // The row shows the question it answers, so the search finds it by that too.
     fireEvent.change(search, { target: { value: "workshop" } });
@@ -300,7 +305,7 @@ describe("what the agents know, grouped", () => {
   it("invites the first fact when there is nothing at all", async () => {
     await renderKnowledge();
     expect(await screen.findByText("Nothing added yet")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: /^Links/ })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Web pages" })).toBeNull();
   });
 });
 
@@ -311,6 +316,7 @@ describe("a re-read that fails after the knowledge page arrived", () => {
       "/v1/kb/notes": { notes: [] },
       "/v1/kb/uploads": [upload()],
       "/v1/teach/questions": { items: [], open_count: 0 },
+      ...SCRIPT_COUNTS,
       "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
       // Still reaching the agents, so the page looks again on a timer.
       "/v1/kb/knows": {

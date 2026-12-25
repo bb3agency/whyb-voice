@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { ListChecks } from "lucide-react";
 
-import { Section } from "@/components/console/section";
 import { Disclosure, ProblemNotice, Skeleton } from "@/components/ui";
 import { useCampaigns } from "@/lib/api/campaigns";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useClientSession } from "@/lib/api/session";
 import type { AlertJobKind } from "@/lib/api/teamAlerts";
 
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
 import { JobAlertsBody } from "../../campaigns/JobAlerts";
 
 /**
@@ -30,10 +32,23 @@ export function JobAlertsList() {
   ];
 
   return (
-    <Section
-      panel
+    <FoldSection
+      id="alerts-on-answers"
       title="Alerts on answers"
-      description="Hear about calls where a detail has the answer you pick."
+      tone="test"
+      icon={ListChecks}
+      value={
+        <RowValue>
+          {failed != null && !(campaigns.data && lines.data)
+            ? NOT_LOADED
+            : !campaigns.data || !lines.data
+              ? null
+              : jobs.length === 0
+                ? "No campaigns or lines yet"
+                : `${jobs.length} ${jobs.length === 1 ? "campaign or line" : "campaigns and lines"}`}
+        </RowValue>
+      }
+      hint="Hear about calls where a detail has the answer you pick."
       info={<p>Set per campaign or line, from the details it notes. The same choice is on its own page.</p>}
     >
       {failed != null ? (
@@ -50,15 +65,15 @@ export function JobAlertsList() {
       ) : jobs.length === 0 ? (
         <p className="text-body text-ink-muted">No campaigns or lines yet.</p>
       ) : (
-        // A row's own sides are the panel's, so the list reaches the panel's edges and its names
-        // still begin under the heading.
-        <div className="-mx-(--panel-x) -mb-(--panel-y) divide-y divide-line border-t border-line">
+        // A row's own sides are the section's, so the list reaches the edges and its names still
+        // begin under the name of the section.
+        <div className="-mx-(--panel-x) -my-(--panel-y) divide-y divide-line">
           {jobs.map((job) => (
             <JobRow key={`${job.kind}:${job.id}`} kind={job.kind} id={job.id} name={job.name} />
           ))}
         </div>
       )}
-    </Section>
+    </FoldSection>
   );
 }
 

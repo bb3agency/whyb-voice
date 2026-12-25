@@ -28,6 +28,7 @@ import { ENGINE_CATALOGUE_PATH } from "@/lib/api/engineCatalogue";
 import { businessProfileFixture } from "./businessProfileFixture";
 import { OPERATOR_MODEL_NAMES, operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { noneReady } from "./fixtures/actions";
+import { agentPageReads } from "./fixtures/agentRows";
 
 // An agent's own model is the workspace's Model section; the settings page reads no
 // section, so the one mock serves both screens in this file.
@@ -184,7 +185,7 @@ describe("the account's default model tier", () => {
     await renderClientPage(settingsPage, settingsRoutes());
 
     for (const [name, rest] of [
-      ["Usage tab of Credits & billing", "What you paid this month"],
+      ["Usage tab of Billing", "What you paid this month"],
       ["Agents", "Want one agent on a different model?"],
     ] as const) {
       const link = await screen.findByRole("link", { name });
@@ -486,6 +487,7 @@ const agentPage = (
 
 function agentRoutes(over: Record<string, unknown> = {}) {
   return {
+    ...agentPageReads(),
     "/v1/me": OWNER,
     "/v1/agents/agent-1": agent(),
     "/v1/agents/agent-1/pending": pending,

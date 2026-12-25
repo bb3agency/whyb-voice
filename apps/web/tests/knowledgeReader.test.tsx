@@ -9,6 +9,9 @@ import type { KbUpload, KbUploadText } from "@/lib/api/kb";
 import { expectNoA11yViolations } from "./a11y";
 import { businessProfileFixture } from "./businessProfileFixture";
 import { renderClientPage, type Routes } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * THE READER (D-893 L8): a file's or link's row opens the words we hold for it, a page at a
@@ -70,6 +73,7 @@ async function openReader(me: Me = OWNER, over: Routes = {}) {
     "/v1/kb/notes": { notes: [] },
     "/v1/kb/uploads": [MENU],
     "/v1/teach/questions": { items: [], open_count: 0 },
+    ...SCRIPT_COUNTS,
     "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
     "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
     "/v1/kb/teach/open": { teaching: null },

@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * THE HEADER'S HELP MENU (W12.3, W12.4): Ask Pip, the "How WHYB Voice works" pages, the
- * account tour, and a person to talk to.
+ * THE HEADER'S HELP MENU (W12.3, W12.4): the "How WHYB Voice works" pages, the account tour, and a
+ * person to talk to. Pip has a button of its own beside it. On a phone the account menu holds these.
  *
  * "Talk to us" is offered only once the console holds a support number AND the hours it is
  * answered (`GET /v1/help/contact`): until the founder names who answers, the menu offers
@@ -16,26 +16,18 @@
 import { CircleHelp, Compass, MessageCircle, Phone } from "lucide-react";
 
 import { Menu, type MenuItem } from "@/components/arc/menu";
-import { PipIcon } from "@/components/illustration/pip";
 import { useSupportContact, whatsAppHref } from "@/lib/api/helpContact";
 import { useClientRealm } from "@/lib/api/session";
 import { accountTourHref } from "@/lib/accountTour";
-import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
-import { openAssistant } from "@/lib/copilot/launcher";
 
 export const HELP_LABEL = "Help";
 
-export function HelpMenu({ slug }: { slug: string }) {
+/** What Help offers, for this menu and for the account menu of a phone. */
+export function useHelpItems(slug: string): MenuItem[] {
   const { session, href } = useClientRealm();
   const contact = useSupportContact(session).data;
 
   const items: MenuItem[] = [
-    {
-      id: "pip",
-      label: `Ask ${ASSISTANT_NAME}`,
-      icon: <PipIcon className="h-4 w-4" />,
-      onSelect: () => openAssistant(),
-    },
     { id: "pages", label: "How WHYB Voice works", icon: <CircleHelp className="h-4 w-4" />, href: href(`/c/${slug}/help`) },
     { id: "tour", label: "Show me around", icon: <Compass className="h-4 w-4" />, href: href(accountTourHref(slug)) },
   ];
@@ -62,6 +54,11 @@ export function HelpMenu({ slug }: { slug: string }) {
     );
   }
 
+  return items;
+}
+
+export function HelpMenu({ slug }: { slug: string }) {
+  const items = useHelpItems(slug);
   return (
     <Menu
       label={HELP_LABEL}
@@ -71,9 +68,9 @@ export function HelpMenu({ slug }: { slug: string }) {
           type="button"
           aria-label={HELP_LABEL}
           title={HELP_LABEL}
-          className="press relative flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 data-[state=open]:bg-ink/[0.04] data-[state=open]:text-ink touch:h-11 touch:w-11"
+          className="press relative flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 data-[state=open]:bg-ink/[0.04] data-[state=open]:text-ink touch:h-11 touch:w-11"
         >
-          <CircleHelp aria-hidden className="h-4 w-4" />
+          <CircleHelp aria-hidden className="size-4.75" />
         </button>
       }
     />

@@ -1,4 +1,4 @@
-import { render as renderPlain, screen, within } from "@testing-library/react";
+import { fireEvent, render as renderPlain, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
@@ -6,6 +6,9 @@ import { AuthHeading } from "@/components/authPage";
 
 import { problem, renderClientPage, type Routes } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
+import { everyRowOpen } from "./rows";
+
+everyRowOpen();
 
 /**
  * What the Integrations screen shows around its lists: one question per service row, a
@@ -57,20 +60,19 @@ function render(over: Partial<Routes> = {}) {
 const FAILED = problem(503, { title: "Unavailable", detail: "Try again." });
 
 describe("the accounts list", () => {
-  it("asks why only on a service that is on, and offers one way to ask for the others", async () => {
+  it("offers to connect only a service that is on, and one way to ask for the others", async () => {
     await render();
     const list = (await screen.findByText("Google Calendar")).closest("ul");
     expect(list).not.toBeNull();
     const rows = within(list as HTMLElement).getAllByRole("listitem");
-    const questions = rows.map((row) =>
-      within(row)
-        .queryAllByRole("button")
-        // After the colon, for a screen reader, is the service it is about.
-        .map((b) => b.textContent?.split(": ")[0]?.trim())
-        .filter((t) => t === "Why?" || t === "Why not yet?"),
-    );
-    // WhatsApp, last, asks none: its button opens its own section.
-    expect(questions).toEqual([[], ["Why?"], ["Why?"], [], []]);
+    const offered = rows.map((row) => within(row).queryAllByRole("button", { name: /^Connect / }).map((b) => b.getAttribute("aria-label")));
+    // WhatsApp, first, is a link: its button opens its own row. The last box asks us for another.
+    expect(offered).toEqual([[], [], ["Connect Google Sheets"], ["Connect Zoho CRM"], [], []]);
+    expect(within(rows[0]!).getByRole("link", { name: "Connect WhatsApp" }).getAttribute("href")).toBe("#whatsapp");
+    expect(within(rows[1]!).getByText("Not available yet")).toBeTruthy();
+    // What we do in the account is behind its (i).
+    fireEvent.click(within(rows[2]!).getByRole("button", { name: "About Google Sheets" }));
+    expect(await screen.findByText(/We open only the sheets you pick/)).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Ask us" })).toHaveLength(1);
   });
 });
@@ -86,7 +88,7 @@ describe("the keys panel", () => {
 describe("send results to", () => {
   it("says a failure once when the destinations and the event list both fail", async () => {
     await render({ "/v1/integrations/endpoints": FAILED, "/v1/integrations/events": FAILED });
-    const card = (await screen.findByRole("heading", { name: "Send results to" })).closest("section");
+    const card = (await screen.findByRole("heading", { name: "Results go to" })).closest("section");
     expect(card).not.toBeNull();
     await within(card as HTMLElement).findByText("Try again.");
     expect(within(card as HTMLElement).getAllByText("Try again.")).toHaveLength(1);

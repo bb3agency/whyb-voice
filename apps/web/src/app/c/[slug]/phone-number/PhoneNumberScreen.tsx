@@ -10,11 +10,11 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { Section } from "@/components/console/section";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatCountOf, formatPhone } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatPhone } from "@/components/ui";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { useAgents, type Agent } from "@/lib/api/agents";
 import { useCampaignNumbers, type CampaignNumber } from "@/lib/api/campaigns";
-import { callsAtOnce, useMyCallLines } from "@/lib/api/callLines";
+import { useMyCallLines } from "@/lib/api/callLines";
 import { useCallerMessages } from "@/lib/api/callerMessages";
 import { useInboundLines } from "@/lib/api/inboundLines";
 import { useNewNumber } from "@/lib/api/newNumbers";
@@ -60,15 +60,8 @@ export function PhoneNumberScreen() {
 
   return (
     <PageStack>
-      <PageTop
-        back={wayBack}
-        summary={
-          <>
-            The numbers your agents answer and call from.
-            <NumbersSentence />
-          </>
-        }
-      />
+      {/* Each number says how it stands, and Calls at once has its own panel: nothing is said over them. */}
+      <PageTop back={wayBack} />
       <SegmentedControl
         label="Which numbers"
         options={SECTIONS}
@@ -82,30 +75,6 @@ export function PhoneNumberScreen() {
         <WhybNumbers />
       )}
     </PageStack>
-  );
-}
-
-/** How many numbers, how many are ready or stopped, and how many calls at once: the same on both
- *  halves of the screen, so changing between them does not move the page. */
-function NumbersSentence() {
-  const { session } = useClientRealm();
-  const rows = useCampaignNumbers(session).data;
-  const agents = useAgents(session).data;
-  const lines = useMyCallLines(session).data;
-  const waiting = useWaitingLines(rows);
-  if (!rows || rows.length === 0 || !agents) return null;
-  const stateOf = (number: CampaignNumber) =>
-    numberState(number, agents.find((agent) => agent.id === number.agent_id), false, waiting);
-  const ready = rows.filter((number) => stateOf(number).tone === "ok").length;
-  const stopped = rows.filter((number) => number.held).length;
-  const idle = rows.filter((number) => stateOf(number) === NO_AGENT_YET).length;
-  return (
-    <>
-      {" "}
-      <b>{formatCountOf(rows.length, "number")}</b>, {formatCount(ready)} ready
-      {stopped > 0 ? <>, {formatCount(stopped)} stopped</> : null}
-      {idle > 0 ? <>, {formatCount(idle)} without an agent</> : null}.{lines ? <> {callsAtOnce(lines.call_lines)}.</> : null}
-    </>
   );
 }
 
@@ -354,12 +323,28 @@ function NumberCard({
             ? `${agent.name} can no longer call out from this number.`
             : `${agent.name} calls out from this number.`
           : `${agent.name} answers calls to this number and calls out from it.`;
+  const assignment = (
+    <NumberAssignment
+      numberId={number.id}
+      currentAgentId={number.agent_id ?? null}
+      line={
+        number.inbound_line_id
+          ? { id: number.inbound_line_id, name: number.inbound_line_name ?? "", waiting: waiting.has(number.inbound_line_id) }
+          : null
+      }
+    />
+  );
+  // On a line there is nothing to choose here, so the number, the line and the way to it share one line.
+  const onLine = number.inbound_line_id !== null && number.inbound_line_id !== undefined;
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {/* The client's OWN number, not a called party's (hard rule 6 is about those). */}
-        <p className="text-base font-semibold tabular-nums text-ink">{formatPhone(number.e164)}</p>
-        <StatusPill tone={status.tone}>{status.text}</StatusPill>
+      <div className={onLine ? "flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-nowrap" : undefined}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:shrink-0">
+          {/* The client's OWN number, not a called party's (hard rule 6 is about those). */}
+          <p className="text-base font-semibold tabular-nums text-ink">{formatPhone(number.e164)}</p>
+          <StatusPill tone={status.tone}>{status.text}</StatusPill>
+        </div>
+        {onLine ? <div className="min-w-0 max-sm:w-full sm:flex-1 sm:[&>div]:flex-nowrap sm:[&_a]:shrink-0">{assignment}</div> : null}
       </div>
       {(doing !== null || (agent !== undefined && agent.status !== "live")) && (
         <div className="flex items-start gap-2 text-body text-ink-muted">
@@ -383,15 +368,7 @@ function NumberCard({
       <HeldNumberLine number={number} topUpHref={from(href(`/c/${session.orgSlug}/billing?tab=credits`))} />
       {/* One notice at a time, the worst first: a held number loses its calls whatever is confirmed. */}
       {!number.held && <ConfirmCallingNumber e164={number.e164} />}
-      <NumberAssignment
-        numberId={number.id}
-        currentAgentId={number.agent_id ?? null}
-        line={
-          number.inbound_line_id
-            ? { id: number.inbound_line_id, name: number.inbound_line_name ?? "", waiting: waiting.has(number.inbound_line_id) }
-            : null
-        }
-      />
+      {onLine ? null : assignment}
       {releasable && <ReleaseOwnNumber numberId={number.id} e164={number.e164} />}
     </div>
   );

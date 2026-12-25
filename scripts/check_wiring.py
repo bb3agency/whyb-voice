@@ -140,7 +140,7 @@ _D973_REASON = (
 )
 
 _MATERIALS_REASON = (
-    "D-996/D-999: the company training's materials were retired for What your agents know "
+    "D-996/D-999: the company training's materials were retired for Knowledge "
     "(D-996), and a campaign's became picks of it (`campaign_sources`; migration "
     "e3c7a1d9b4f2 read this column once to carry them over), so nothing reads or writes "
     "either column now. Kept "

@@ -10,17 +10,21 @@ import type { PlaceBadge } from "@/components/console/placeMark";
 import { PageColumns, Panel } from "@/components/console/panel";
 import { RouteLoading } from "@/components/console/routeLoading";
 import { useAgents } from "@/lib/api/agents";
+import { useCallbacks } from "@/lib/api/callbacks";
 import { useClientRealm } from "@/lib/api/session";
+import { useTeachQuestions } from "@/lib/api/teachQuestions";
 import { leadNouns, useLeadNouns, type LeadNouns } from "@/lib/businessCapabilities";
-import { clientNavigation, type NavItem } from "@/lib/clientNav";
-import { clientPageTitle } from "@/lib/clientPageTitle";
+import { clientNavigation, inAccountWords, type NavItem } from "@/lib/clientNav";
+import { clientPageHeading, clientPageTitle } from "@/lib/clientPageTitle";
 import { isFirstAgentGuide } from "@/lib/firstAgentGuide";
 import { lookup } from "@/lib/lookup";
 import { useLook } from "@/lib/look";
 import { placeOf } from "@/lib/places";
+import { placeOnScreen, type PlaceOnScreen } from "@/lib/placeTabs";
 import { useTabTitle } from "@/lib/tabTitle";
 
 import { currentItem } from "./ClientSidebar";
+import { PlaceTabs } from "./PlaceTabs";
 
 /** The page top over every screen of the console, and the account's agents for their marks. */
 export function ClientPageTop({ slug, children }: { slug: string; children: ReactNode }) {
@@ -29,9 +33,19 @@ export function ClientPageTop({ slug, children }: { slug: string; children: Reac
   const title = clientPageTitle(slug, pathname, nouns);
   useTabTitle(recordTabTitle(addressWords(pathname).slice(3), nouns) ?? title);
   const look = useLook() !== undefined;
+  const { href } = useClientRealm();
+  const place = placeOnScreen(inAccountWords(clientNavigation(slug), slug, nouns), pathname);
+  // A page under a screen (one call) leads back to its own list, which it says itself.
+  const atScreen = place?.current === pathname.replace(/\/$/, "");
   return (
     // The first agent's guide says its own name (`OnboardingStage`).
-    <PageTopFrame on={look && !isFirstAgentGuide(pathname)} title={title} badge={clientPlace(slug, pathname)}>
+    <PageTopFrame
+      on={look && !isFirstAgentGuide(pathname)}
+      title={clientPageHeading(slug, pathname, nouns)}
+      badge={clientPlace(slug, pathname)}
+      back={place && !place.tabs && place.current !== place.home && atScreen ? { href: href(place.home), label: place.heading } : undefined}
+      tabs={place?.tabs && !place.ownRow ? <PlaceRow place={place} slug={slug} /> : null}
+    >
       {children}
     </PageTopFrame>
   );
@@ -40,11 +54,34 @@ export function ClientPageTop({ slug, children }: { slug: string; children: Reac
 /** Screens the menu does not list (`UNLISTED` in `clientPageTitle`), by the word after the slug. */
 const UNLISTED_ICONS: Readonly<Record<string, NavItem["icon"]>> = { "go-live": Rocket, help: CircleHelp, account: UserRound };
 
-/** The part of the console an address is, with the menu's icon for it. Undefined where no screen is. */
+/**
+ * The part of the console an address is, with the menu's icon for it: the entry's own over each of its
+ * tabs, so the tile does not change under the one heading. Undefined where no screen is.
+ */
 export function clientPlace(slug: string, pathname: string): PlaceBadge | undefined {
-  const icon =
-    lookup(UNLISTED_ICONS, addressWords(pathname)[3] ?? "") ?? currentItem(clientNavigation(slug), pathname)?.icon;
-  return icon && { place: placeOf(pathname), icon };
+  const groups = clientNavigation(slug);
+  const place = placeOnScreen(groups, pathname);
+  const at = place?.tabs ? place.home : pathname;
+  const icon = lookup(UNLISTED_ICONS, addressWords(at)[3] ?? "") ?? currentItem(groups, at)?.icon;
+  return icon && { place: placeOf(at), icon };
+}
+
+/** The pages of one entry. Two entries say how many wait under a tab, a read that tab's own page makes too. */
+function PlaceRow({ place, slug }: { place: PlaceOnScreen; slug: string }) {
+  if (place.home === `/c/${slug}/calls`) return <CallsRow place={place} slug={slug} />;
+  if (place.home === `/c/${slug}/performance`) return <PerformanceRow place={place} slug={slug} />;
+  return <PlaceTabs place={place} />;
+}
+
+function PerformanceRow({ place, slug }: { place: PlaceOnScreen; slug: string }) {
+  const questions = useTeachQuestions(useClientRealm().session).data?.items;
+  const open = questions?.filter((question) => question.why === "callers").length;
+  return <PlaceTabs place={place} count={(tab) => (tab === `/c/${slug}/improve` ? open : undefined)} />;
+}
+
+function CallsRow({ place, slug }: { place: PlaceOnScreen; slug: string }) {
+  const waiting = useCallbacks(useClientRealm().session, true).data?.length;
+  return <PlaceTabs place={place} count={(tab) => (tab === `/c/${slug}/callbacks` ? waiting : undefined)} />;
 }
 
 /**

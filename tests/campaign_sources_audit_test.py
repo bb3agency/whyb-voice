@@ -1,4 +1,4 @@
-"""A campaign's sources from What your agents know (D-999): how a pick resolves, how many a
+"""A campaign's sources from Knowledge (D-999): how a pick resolves, how many a
 campaign may hold, and what Pip reads of a source picked before it is live.
 
 SHARED DATABASE DISCIPLINE: every organisation is minted here and every assertion is scoped

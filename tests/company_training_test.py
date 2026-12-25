@@ -163,7 +163,7 @@ def test_the_owners_words_are_redacted_before_any_model_reads_them() -> None:
 
 
 async def _knowledge(tenant: UUID, name: str, words: str, *, active: bool = True) -> None:
-    """A typed note in What your agents know, as the knowledge pipeline stores one."""
+    """A typed note in Knowledge, as the knowledge pipeline stores one."""
     source_id = uuid7()
     async with tenant_session(tenant) as session:
         await session.execute(

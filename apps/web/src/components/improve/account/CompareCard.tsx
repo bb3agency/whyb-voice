@@ -11,6 +11,7 @@
  */
 
 import Link from "next/link";
+import { ChartNoAxesColumn } from "lucide-react";
 import { useId, useState } from "react";
 
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
@@ -31,10 +32,10 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { wordsFor } from "@/lib/plainWords";
 
 import { AskPipFix } from "../AskPipFix";
-import { ImproveCard, percent } from "../ImproveCard";
-import { Quiet, WithAccountImprove, hoursWords, type AccountCardProps } from "./shared";
+import { percent } from "../ImproveCard";
+import { AccountRow, Quiet, WithAccountImprove, useRowSays, hoursWords, type AccountCardProps } from "./shared";
 
-export const COMPARE_TITLE = "Compare your campaigns";
+export const COMPARE_TITLE = "Compare campaigns";
 
 const DIFFERENCE_WORDS: Record<Difference["kind"], string> = {
   opening_length: "Opening line",
@@ -46,9 +47,18 @@ const DIFFERENCE_WORDS: Record<Difference["kind"], string> = {
 const differenceWords = (kind: Difference["kind"]): string => wordsFor(DIFFERENCE_WORDS, kind);
 
 export function CompareCard({ slug }: AccountCardProps) {
+  const says = useRowSays(({ compare, window_days }) => {
+    const best = compare.holders.find((holder) => holder.id === compare.best_id);
+    if (compare.holders.length === 0) return { value: `No calls in the last ${window_days} days` };
+    if (best) return { value: `Best: ${best.name}, ${rate(best.goal_rate)} reach the goal` };
+    return { value: compare.best_state === "too_close" ? "No clear best yet" : "Too few calls to say" };
+  });
   return (
-    <ImproveCard
-      headingLevel={2}
+    <AccountRow
+      id="improve-compare"
+      tone="script"
+      icon={ChartNoAxesColumn}
+      says={says}
       title={COMPARE_TITLE}
       hint="Your campaigns and lines side by side, and what the best one does differently."
       info="Stopped early: the call ended before the last step of the script. A dash: too few calls to say."
@@ -56,7 +66,7 @@ export function CompareCard({ slug }: AccountCardProps) {
       <WithAccountImprove label="Comparing your campaigns">
         {(data) => <CompareBody slug={slug} data={data} />}
       </WithAccountImprove>
-    </ImproveCard>
+    </AccountRow>
   );
 }
 

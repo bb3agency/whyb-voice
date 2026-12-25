@@ -73,6 +73,7 @@ export function useLeadRowKit({
   onClearFilters,
   stageCount,
   readAhead,
+  oneLine,
 }: {
   session: { orgSlug: string };
   href: (path: string) => string;
@@ -93,6 +94,8 @@ export function useLeadRowKit({
   /** The SERVER's count for a stage, or `undefined` when it did not say. */
   stageCount: (stage: LeadStatus) => number | undefined;
   readAhead?: (leadId: string) => ReadAheadProps;
+  /** A row is one line (no columns chosen), rather than a row of the table. */
+  oneLine: boolean;
 }): LeadRowKit {
   const stageLabels = useStageLabels();
   const targetOf = (lead: Lead): FollowUpTarget => ({
@@ -104,8 +107,49 @@ export function useLeadRowKit({
   });
 
   // Opens Make a call with this lead and the agent chosen under the table.
-  const callCell = (lead: Lead) =>
-    canCall ? <CallControl href={followUp.callHref(targetOf(lead))} name={lead.name ?? formatPhone(lead.phone_e164)} /> : null;
+  const callCell = (lead: Lead, icon = false) =>
+    canCall ? <CallControl icon={icon} href={followUp.callHref(targetOf(lead))} name={lead.name ?? formatPhone(lead.phone_e164)} /> : null;
+
+  const stageChip = (lead: Lead, inColumn = false) => (
+    <StageChipSelect
+      inColumn={inColumn}
+      fit={!inColumn}
+      value={rows.savingFor(lead.id)?.status ?? lead.status}
+      label={`Stage for ${lead.name ?? lead.phone_e164}`}
+      labels={stageLabels}
+      disabled={rows.pendingFor(lead.id) || readOnly}
+      saving={rows.savingFor(lead.id)?.status !== undefined}
+      onChange={(next) => rows.edit(lead.id, { status: next })}
+    />
+  );
+
+  /** The one line about a lead: the last call's headline and the way to that call, else what is next. A call
+   *  that asked for a person says so first, because that is work waiting. */
+  const lastLine = (lead: Lead) => {
+    const words = lead.last_call_headline ?? leadNextStep(lead) ?? lastCallWords(lead);
+    const asked = lead.last_call_outcome === "needs_you";
+    if (!words && !asked) return null;
+    // Said once where the outcome is all there is to say.
+    const line = asked && words === lastCallWords(lead) ? null : words;
+    return (
+      <span className="flex min-w-0 items-center gap-2.5">
+        {asked ? <LastCallChip lead={lead} /> : null}
+        {line && lead.last_call_id && line === lead.last_call_headline ? (
+          <Link
+            href={href(`/c/${session.orgSlug}/calls/${lead.last_call_id}`)}
+            title={line}
+            className="relative z-raised -mx-1 line-clamp-1 rounded-sm px-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
+          >
+            {line}
+          </Link>
+        ) : line ? (
+          <span title={line} className="line-clamp-1">
+            {line}
+          </span>
+        ) : null}
+      </span>
+    );
+  };
 
   const ownerCell = (lead: Lead, className: string) => (
     <AssigneeSelect
@@ -197,6 +241,7 @@ export function useLeadRowKit({
             editReason={mayEditLead.reason}
             saving={rows.savingFor(lead.id)?.name !== undefined}
             onCommit={(name) => rows.edit(lead.id, { name })}
+            oneLine={oneLine}
           />
         );
       case "phone":
@@ -208,15 +253,7 @@ export function useLeadRowKit({
       case "status":
         return (
           <span title={stageSetBy(lead.status_set_by, lead.status) ?? undefined} className="block">
-            <StageChipSelect
-              inColumn
-              value={rows.savingFor(lead.id)?.status ?? lead.status}
-              label={`Stage for ${lead.name ?? lead.phone_e164}`}
-              labels={stageLabels}
-              disabled={rows.pendingFor(lead.id) || readOnly}
-              saving={rows.savingFor(lead.id)?.status !== undefined}
-              onChange={(next) => rows.edit(lead.id, { status: next })}
-            />
+            {stageChip(lead, true)}
             {stageRefused(lead) ? failure(lead) : null}
           </span>
         );
@@ -285,7 +322,15 @@ export function useLeadRowKit({
       setSelection(() => (next.size === 0 ? EMPTY_SELECTION : { ids: pageIds.filter((id) => next.has(id)), wholeQuery: false })),
     renderCell,
     rowFailure,
-    callCell,
+    failure,
+    callCell: (lead) => callCell(lead),
+    callIcon: (lead) => callCell(lead, true),
+    stageChip: (lead) => (
+      <span title={stageSetBy(lead.status_set_by, lead.status) ?? undefined} className="flex min-w-0">
+        {stageChip(lead)}
+      </span>
+    ),
+    lastLine,
     ownerCell,
     statusCell: (lead, className) => (
       <StatusSelect

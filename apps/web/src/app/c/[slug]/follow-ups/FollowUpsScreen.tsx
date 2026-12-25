@@ -140,17 +140,8 @@ export function FollowUpsScreen() {
   return (
     <PageStack>
       <PageTop
-        summary={
-          <>
-            Automatic calls and messages for each lead.
-            {rows?.length ? (
-              <>
-                {" "}
-                <b className="whitespace-nowrap">{formatCount(on)} on</b>, {formatCount(running)} going now, {formatCount(reached)} reached the goal (30 days).
-              </>
-            ) : null}
-          </>
-        }
+        // Over a list the page shows what they do; with none yet, it has to be said.
+        summary={rows?.length === 0 ? "Automatic calls and messages for each lead." : undefined}
         // An empty list holds the button itself.
         actions={write.allowed && rows?.length !== 0 ? <NewFollowUpButton /> : undefined}
       />
@@ -169,7 +160,11 @@ export function FollowUpsScreen() {
           <Skeleton rows={4} label="Loading your Follow-ups" />
         </Panel>
       ) : !rows ? null : rows.length ? (
-        <Section panel title="Your Follow-ups">
+        <Section
+          panel
+          title="Your Follow-ups"
+          description={`${formatCount(on)} on, ${formatCount(running)} going now, ${formatCount(reached)} reached the goal (30 days).`}
+        >
           <DataTable label="Your Follow-ups" rows={rows} columns={columns} getRowId={(row) => row.id} />
         </Section>
       ) : (

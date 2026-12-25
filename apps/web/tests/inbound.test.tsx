@@ -144,12 +144,26 @@ const lineRoutes = (current: InboundLine, extra: Routes = {}): Routes => ({
 const linePage = () => <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />;
 const listPage = () => <InboundPage params={Promise.resolve({ slug: "acme" })} />;
 
+/** A line's page with every row open, as Open all leaves it. */
+async function renderLine(ui: Parameters<typeof renderClientPage>[0], table: Routes) {
+  // Rows remember how they were left, per browser.
+  window.localStorage.clear();
+  const rendered = await renderClientPage(ui, table);
+  fireEvent.click(await screen.findByRole("button", { name: "Open all" }));
+  return rendered;
+}
+
 async function saveMainTask(words: string): Promise<void> {
-  const fold = (await screen.findByRole("heading", { name: "What this line is for" })).closest("section") as HTMLElement;
+  const fold = (await screen.findByRole("heading", { name: "Goal" })).closest("section") as HTMLElement;
   fireEvent.click(within(fold).getByRole("button", { name: "Edit" }));
-  const task = await screen.findByRole("textbox", { name: "What this line is for" });
+  const task = await screen.findByRole("textbox", { name: "Goal" });
   fireEvent.change(task, { target: { value: words } });
   fireEvent.click(within(task.closest("section") ?? document.body).getByRole("button", { name: "Save" }));
+}
+/** The numbers marked so in the list. The row's own chip says it too, on a phone and on a computer. */
+function notAnswering(fold: HTMLElement): HTMLElement[] {
+  expect(within(fold).getAllByText("Not answering").length).toBeGreaterThan(0);
+  return within(fold).getAllByRole("listitem").filter((item) => item.textContent?.includes("Not answering"));
 }
 const writes = (calls: ApiCall[]) => calls.filter((c) => c.method !== "GET");
 const bodyOf = (calls: ApiCall[], method: string, path: string) => {
@@ -183,7 +197,7 @@ describe("the inbound list", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(within(rows[0]).getByText("Live")).toBeTruthy();
-    expect(within(rows[0]).getByText("Voice: Reception")).toBeTruthy();
+    expect(within(rows[0]).getAllByText("Reception").length).toBeGreaterThan(0);
     expect(within(rows[0]).getByText("+91 80412 34567", { exact: false })).toBeTruthy();
     expect(within(rows[1]).getByText("Draft")).toBeTruthy();
     expect(within(rows[1]).getByText("No number yet")).toBeTruthy();
@@ -251,7 +265,7 @@ describe("what Pip is told on a line's page", () => {
       </>,
       lineRoutes(line()),
     );
-    await screen.findByRole("textbox", { name: "What this line is for" });
+    await screen.findByRole("textbox", { name: "Goal" });
     const surface = (holder as SurfaceHolder | null)?.read();
     const facts = Object.fromEntries((surface?.facts ?? []).map((fact) => [fact.key, fact.value]));
     expect(surface?.route).toBe(`/c/acme/inbound/${LINE_ID}`);
@@ -285,11 +299,11 @@ describe("what Pip is told on a line's page", () => {
 
 describe("one inbound line", () => {
   it("saves the main task", async () => {
-    const rendered = await renderClientPage(
+    const rendered = await renderLine(
       <ToastProvider>{linePage()}</ToastProvider>,
       lineRoutes(line(), { [`PATCH /v1/inbound-lines/${LINE_ID}`]: line({ main_task: "Book visits." }) }),
     );
-    const task = await screen.findByRole("textbox", { name: "What this line is for" });
+    const task = await screen.findByRole("textbox", { name: "Goal" });
     fireEvent.change(task, { target: { value: "Book visits." } });
     fireEvent.click(within(task.closest("section") ?? document.body).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
@@ -303,7 +317,7 @@ describe("one inbound line", () => {
   });
 
   it("says the server's own reason when a new line name is refused", async () => {
-    await renderClientPage(
+    await renderLine(
       linePage(),
       lineRoutes(line(), {
         [`PATCH /v1/inbound-lines/${LINE_ID}`]: problem(422, { title: "Name this line", detail: "Give the line a short name." }),
@@ -320,7 +334,7 @@ describe("one inbound line", () => {
     ["shows what the line says first on calls it makes, once that is written", "Hello, ringing you back.", true],
     ["offers no such part where none is written", "", false],
   ])("%s", async (_name, placed, shown) => {
-    await renderClientPage(
+    await renderLine(
       <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />,
       lineRoutes(line({ main_task: "Book visits.", script: { ...SCRIPT, outbound_opening_line: placed } })),
     );
@@ -330,7 +344,7 @@ describe("one inbound line", () => {
   });
 
   it("opens the counted parts of the script from its summary, and asks Pip again quietly", async () => {
-    await renderClientPage(
+    await renderLine(
       <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />,
       lineRoutes(line({ main_task: "Book visits.", script: SCRIPT })),
     );
@@ -356,7 +370,7 @@ describe("one inbound line", () => {
       requested_at: "2026-11-16T04:05:00Z",
     };
     let gone = false;
-    await renderClientPage(
+    await renderLine(
       <InboundLinePage params={Promise.resolve({ slug: "acme", lineId: LINE_ID })} />,
       lineRoutes(line({ main_task: "Book visits." }), {
         [`/v1/inbound-lines/${LINE_ID}`]: () =>
@@ -385,7 +399,7 @@ describe("one inbound line", () => {
       fixes: null,
       requested_at: "2026-11-16T04:05:00Z",
     };
-    const rendered = await renderClientPage(
+    const rendered = await renderLine(
       linePage(),
       lineRoutes(line({ main_task: "Book visits.", proposal, version: 7 }), {
         [`PUT /v1/inbound-lines/${LINE_ID}/script`]: line({ main_task: "Book visits.", script: proposal.script, live: true }),
@@ -415,7 +429,7 @@ describe("one inbound line", () => {
       fixes: null,
       requested_at: "2026-11-16T04:05:00Z",
     };
-    await renderClientPage(linePage(), lineRoutes(line({ main_task: "Book visits.", script: SCRIPT, proposal })));
+    await renderLine(linePage(), lineRoutes(line({ main_task: "Book visits.", script: SCRIPT, proposal })));
     expect(await screen.findByText("It took too long to write.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit script" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit script" }));
@@ -436,7 +450,7 @@ describe("one inbound line", () => {
       fixes: null,
       requested_at: "2026-11-16T04:05:00Z",
     };
-    const rendered = await renderClientPage(
+    const rendered = await renderLine(
       linePage(),
       lineRoutes(line({ main_task: "Book visits.", proposal, version: 3 }), {
         [`PUT /v1/inbound-lines/${LINE_ID}/script`]: problem(409, {
@@ -459,7 +473,7 @@ describe("one inbound line", () => {
   });
 
   it("gives the way to verify when a number waits for the business check", async () => {
-    await renderClientPage(
+    await renderLine(
       linePage(),
       lineRoutes(line(), {
         [`POST /v1/inbound-lines/${LINE_ID}/numbers`]: problem(422, {
@@ -476,7 +490,7 @@ describe("one inbound line", () => {
   });
 
   it("adds a number and says which line it moves from", async () => {
-    const rendered = await renderClientPage(
+    const rendered = await renderLine(
       <ToastProvider>{linePage()}</ToastProvider>,
       lineRoutes(line(), {
         [`POST /v1/inbound-lines/${LINE_ID}/numbers`]: line({ numbers: [{ id: "num-1", e164: NUMBER.e164 }] }),
@@ -492,7 +506,7 @@ describe("one inbound line", () => {
 
   it("rings the owner's phone with a draft line, a saved number one tap away, and lists the call", async () => {
     const CALL_ID = "0192f0aa-5555-7000-8000-000000000001";
-    const rendered = await renderClientPage(
+    const rendered = await renderLine(
       linePage(),
       lineRoutes(line({ main_task: "Book visits.", script: SCRIPT }), {
         [`/v1/inbound-lines/${LINE_ID}/test-numbers`]: { numbers: ["+919876543210"] },
@@ -533,44 +547,44 @@ describe("one inbound line", () => {
   });
 
   it("asks for the script before a line can be heard", async () => {
-    await renderClientPage(linePage(), lineRoutes(line()));
+    await renderLine(linePage(), lineRoutes(line()));
     const fold = (await screen.findByRole("heading", { name: "Test call" })).closest("section") as HTMLElement;
     expect(within(fold).getByText("Write the script first, then hear it here.")).toBeTruthy();
     expect(within(fold).queryByRole("button", { name: "Call me" })).toBeNull();
   });
 
   it("offers Put it live for a saved script that is not live yet", async () => {
-    await renderClientPage(linePage(), lineRoutes(line({ main_task: "Book visits.", script: SCRIPT })));
+    await renderLine(linePage(), lineRoutes(line({ main_task: "Book visits.", script: SCRIPT })));
     expect(await screen.findByRole("button", { name: "Put it live" })).toBeTruthy();
     expect(screen.getByText("Not live yet")).toBeTruthy();
   });
 
   it("says a number on a line that is not live answers nobody, with the button that puts it live (D3)", async () => {
     const withNumber = line({ main_task: "Book visits.", script: SCRIPT, numbers: [{ id: "num-1", e164: NUMBER.e164 }] });
-    const rendered = await renderClientPage(
+    const rendered = await renderLine(
       linePage(),
       lineRoutes(withNumber, {
         [`POST /v1/inbound-lines/${LINE_ID}/publish`]: { ...withNumber, live: true },
       }),
     );
     const fold = (await screen.findByRole("heading", { name: "Numbers" })).closest("section") as HTMLElement;
-    expect(within(fold).getByText("Not answering")).toBeTruthy();
+    expect(notAnswering(fold)).toHaveLength(1);
     fireEvent.click(within(fold).getByRole("button", { name: "Put this line live" }));
     await waitFor(() => expect(writes(rendered.calls)).toHaveLength(1));
     expect(writes(rendered.calls)[0]?.path).toBe(`/v1/inbound-lines/${LINE_ID}/publish`);
   });
 
   it("asks for the script first when a draft line has a number", async () => {
-    await renderClientPage(linePage(), lineRoutes(line({ numbers: [{ id: "num-1", e164: NUMBER.e164 }] })));
+    await renderLine(linePage(), lineRoutes(line({ numbers: [{ id: "num-1", e164: NUMBER.e164 }] })));
     const fold = (await screen.findByRole("heading", { name: "Numbers" })).closest("section") as HTMLElement;
-    expect(within(fold).getByText("Not answering")).toBeTruthy();
+    expect(notAnswering(fold)).toHaveLength(1);
     expect(within(fold).queryByRole("button", { name: "Put this line live" })).toBeNull();
     expect(within(fold).getByRole("link", { name: "Write the script" }).getAttribute("href")).toBe("#line-script");
   });
 
   it("offers Put it live on a live line whose edit was kept but not put live", async () => {
     const live = line({ main_task: "Book visits.", script: SCRIPT, live: true, published_at: "2026-11-16T05:00:00Z" });
-    const rendered = await renderClientPage(
+    const rendered = await renderLine(
       linePage(),
       lineRoutes(live, {
         [`PATCH /v1/inbound-lines/${LINE_ID}`]: problem(502, {
@@ -592,7 +606,7 @@ describe("one inbound line", () => {
   it("says a live line's last change is not on calls yet, with the button that puts it there", async () => {
     // As read after a reload: nothing on this page was refused, the line itself says so.
     const behind = line({ main_task: "Book visits.", script: SCRIPT, live: true, awaits_put_live: true });
-    const rendered = await renderClientPage(
+    const rendered = await renderLine(
       linePage(),
       lineRoutes(behind, { [`POST /v1/inbound-lines/${LINE_ID}/publish`]: { ...behind, awaits_put_live: false } }),
     );
@@ -605,7 +619,7 @@ describe("one inbound line", () => {
   it("keeps the header's Put it live away from a live line whose edit went live", async () => {
     const live = line({ main_task: "Book visits.", script: SCRIPT, live: true, published_at: "2026-11-16T05:00:00Z" });
     let saves = 0;
-    const rendered = await renderClientPage(
+    const rendered = await renderLine(
       linePage(),
       lineRoutes(live, {
         [`PATCH /v1/inbound-lines/${LINE_ID}`]: () =>
@@ -623,7 +637,7 @@ describe("one inbound line", () => {
   });
 
   it("shows no warning on the numbers of a live line", async () => {
-    await renderClientPage(
+    await renderLine(
       linePage(),
       lineRoutes(line({ script: SCRIPT, live: true, numbers: [{ id: "num-1", e164: NUMBER.e164 }] })),
     );
@@ -641,7 +655,7 @@ describe("one inbound line", () => {
         { id: "num-2", e164: "+918041234568" },
       ],
     });
-    await renderClientPage(
+    await renderLine(
       linePage(),
       lineRoutes(current, {
         "/v1/campaigns/numbers": [NUMBER, { ...NUMBER, id: "num-2", e164: "+918041234568", answerable: false }],
@@ -649,14 +663,14 @@ describe("one inbound line", () => {
     );
     const fold = (await screen.findByRole("heading", { name: "Numbers" })).closest("section") as HTMLElement;
     expect(await within(fold).findByText("Some calls do not reach this line yet.")).toBeTruthy();
-    expect(within(fold).getAllByText("Not answering")).toHaveLength(1);
-    expect(within(fold).getByText("Not answering").closest("li")?.textContent).toContain("+91 80412 34568");
+    expect(notAnswering(fold)).toHaveLength(1);
+    expect(notAnswering(fold)[0]?.textContent).toContain("+91 80412 34568");
     expect(within(fold).getByRole("link", { name: "Check your numbers" }).getAttribute("href")).toBe("/c/acme/phone-number");
   });
 
   it("reads the account's numbers again once a line goes live, so they stop reading as set up", async () => {
     const withNumber = line({ main_task: "Book visits.", script: SCRIPT, numbers: [{ id: "num-1", e164: NUMBER.e164 }] });
-    const rendered = await renderClientPage(
+    const rendered = await renderLine(
       linePage(),
       lineRoutes(withNumber, { [`POST /v1/inbound-lines/${LINE_ID}/publish`]: { ...withNumber, live: true } }),
     );
@@ -668,7 +682,7 @@ describe("one inbound line", () => {
   });
 
   it("says a live line's numbers answer nobody while its voice is not taking calls", async () => {
-    await renderClientPage(
+    await renderLine(
       linePage(),
       lineRoutes(line({ script: SCRIPT, live: true, numbers: [{ id: "num-1", e164: NUMBER.e164 }] }), {
         "/v1/agents": [{ ...agent(AGENT_ID, "Reception"), status: "paused" }, agent(OTHER_AGENT_ID, "Evening desk")],
@@ -676,7 +690,7 @@ describe("one inbound line", () => {
     );
     const fold = (await screen.findByRole("heading", { name: "Numbers" })).closest("section") as HTMLElement;
     expect(await within(fold).findByText("Reception is not taking calls, so callers hear nothing.")).toBeTruthy();
-    expect(within(fold).getByText("Not answering")).toBeTruthy();
+    expect(notAnswering(fold)).toHaveLength(1);
     expect(within(fold).getByRole("link", { name: "Open Reception" }).getAttribute("href")).toBe(`/c/acme/agents/${AGENT_ID}`);
     // Putting the line live again would not help; the voice is the fix.
     expect(within(fold).queryByRole("button", { name: "Put this line live" })).toBeNull();
@@ -685,7 +699,7 @@ describe("one inbound line", () => {
   it("counts only the sources still in the pick list as chosen", async () => {
     const KEPT = "0192f0aa-5555-7000-8000-0000000000a1";
     const GONE = "0192f0aa-5555-7000-8000-0000000000a2";
-    await renderClientPage(
+    await renderLine(
       linePage(),
       lineRoutes(line({ source_ids: [KEPT, GONE] }), {
         "/v1/kb/notes": {
@@ -694,31 +708,72 @@ describe("one inbound line", () => {
       }),
     );
     await screen.findByRole("checkbox", { name: /Opening hours/ });
-    expect(screen.getByText("1 chosen")).toBeTruthy();
-    expect(screen.queryByText("2 chosen")).toBeNull();
+    const files = screen.getByRole("heading", { name: "Files" }).closest("section") as HTMLElement;
+    // The row names what is chosen, and a source no longer in Knowledge has no name to give.
+    expect((files.firstElementChild as HTMLElement).textContent).toBe("FilesOpening hours");
   });
 
   it("keeps Archive off while the line answers a number, which the server refuses", async () => {
-    await renderClientPage(linePage(), lineRoutes(line({ numbers: [{ id: "num-1", e164: NUMBER.e164 }] })));
-    const fold = (await screen.findByRole("heading", { name: "Archive" })).closest("section") as HTMLElement;
-    const toggle = within(fold).queryByRole("button", { name: "Archive", expanded: false });
-    if (toggle) fireEvent.click(toggle);
-    const archive = await within(fold).findByRole("button", { name: "Archive this line" });
-    expect((archive as HTMLButtonElement).disabled).toBe(true);
-    expect(within(fold).getByText("Move its numbers to another line first.")).toBeTruthy();
+    await renderLine(linePage(), lineRoutes(line({ numbers: [{ id: "num-1", e164: NUMBER.e164 }] })));
+    fireEvent.click(screen.getByRole("button", { name: /^More actions/ }));
+    const archive = await screen.findByRole("menuitem", { name: "Archive this line…" });
+    expect(archive.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Move its numbers to another line first.")).toBeTruthy();
   });
 
-  it("lets a line with no number be archived", async () => {
-    await renderClientPage(linePage(), lineRoutes(line()));
-    const fold = (await screen.findByRole("heading", { name: "Archive" })).closest("section") as HTMLElement;
-    const toggle = within(fold).queryByRole("button", { name: "Archive", expanded: false });
-    if (toggle) fireEvent.click(toggle);
-    const archive = await within(fold).findByRole("button", { name: "Archive this line" });
-    expect((archive as HTMLButtonElement).disabled).toBe(false);
+  it("archives a line with no number from its menu, once asked", async () => {
+    const rendered = await renderLine(
+      linePage(),
+      lineRoutes(line(), { [`POST /v1/inbound-lines/${LINE_ID}/archive`]: line() }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^More actions/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Archive this line…" }));
+    const question = await screen.findByRole("dialog", { name: "Archive this line?" });
+    expect(writes(rendered.calls)).toHaveLength(0);
+    fireEvent.click(within(question).getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(writes(rendered.calls).map((c) => c.path)).toEqual([`/v1/inbound-lines/${LINE_ID}/archive`]));
+  });
+
+  it("renames from the same menu, and leads to all its calls", async () => {
+    await renderLine(linePage(), lineRoutes(line()));
+    fireEvent.click(screen.getByRole("button", { name: /^More actions/ }));
+    expect((await screen.findByRole("menuitem", { name: "All its calls" })).getAttribute("href")).toBe(
+      `/c/acme/calls?inbound_line_id=${LINE_ID}`,
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    expect(await screen.findByRole("textbox", { name: "Line name" })).toBeTruthy();
+  });
+
+  it("folds each part to a row that says what it holds now", async () => {
+    window.localStorage.clear();
+    await renderClientPage(
+      linePage(),
+      lineRoutes(line({ main_task: "Book visits.", script: SCRIPT, numbers: [{ id: "num-1", e164: NUMBER.e164 }] })),
+    );
+    const said = async (title: string) =>
+      ((await screen.findByRole("heading", { level: 2, name: title })).closest("section")?.firstElementChild as HTMLElement).textContent;
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(await said("Goal")).toContain("Book visits.");
+    expect(await said("Agent")).toContain("Reception");
+    expect(await said("Numbers")).toContain("+91 80412 34567");
+    // Not live, so its number rings nobody: said on the shut row.
+    expect(await said("Numbers")).toContain("Not answering");
+    expect(await said("Script")).toMatch(/steps?/);
+  });
+
+  it("opens the row a link on the page jumps to", async () => {
+    window.localStorage.clear();
+    await renderClientPage(linePage(), lineRoutes(line({ main_task: "Book visits.", numbers: [{ id: "num-1", e164: NUMBER.e164 }] })));
+    const script = await screen.findByRole("button", { name: "Script" });
+    fireEvent.click(script);
+    expect(script.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Numbers" }));
+    fireEvent.click(screen.getByRole("link", { name: "Write the script" }));
+    await waitFor(() => expect(script.getAttribute("aria-expanded")).toBe("true"));
   });
 
   it("links from the calls it took to all its calls in the call log (D-1006)", async () => {
-    await renderClientPage(
+    await renderLine(
       linePage(),
       lineRoutes(line(), {
         [`/v1/inbound-lines/${LINE_ID}/calls`]: {
@@ -759,7 +814,7 @@ describe("the saved versions of a line's script", () => {
 
   it("says why there is nothing to put back, inside the list", async () => {
     const [first] = scriptVersionsFixture().versions;
-    await renderClientPage(
+    await renderLine(
       linePage(),
       lineRoutes(SCRIPTED, {
         [VERSIONS]: scriptVersionsFixture({ versions: [first, { ...first, id: "0192f0aa-9999-7000-8000-000000000002" }] }),
@@ -770,7 +825,7 @@ describe("the saved versions of a line's script", () => {
   });
 
   it("says so when they did not load, instead of leaving Versions out in silence", async () => {
-    await renderClientPage(
+    await renderLine(
       linePage(),
       lineRoutes(SCRIPTED, {
         [VERSIONS]: problem(503, {

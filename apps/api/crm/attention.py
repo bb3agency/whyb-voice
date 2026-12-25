@@ -1316,7 +1316,7 @@ async def caller_memory_paused(session: AsyncSession) -> AttentionSource:
 
 
 #: What the owner is told about a customer data request nearing its deadline (D-943).
-RIGHTS_REQUEST_DUE_DETAIL = "A customer asked about their data. Answer it on Data rights."
+RIGHTS_REQUEST_DUE_DETAIL = "A customer asked about their data. Answer it on Data requests."
 
 #: A data request's kind (`compliance.models.RIGHTS_REQUEST_KINDS`) as the owner says it.
 RIGHTS_REQUEST_WORDS: dict[str, str] = {

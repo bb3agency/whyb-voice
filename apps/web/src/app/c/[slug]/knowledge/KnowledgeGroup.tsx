@@ -1,52 +1,104 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
 
 import { EmptyState } from "@/components/console/emptyState";
 import { Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
-import { formatCount } from "@/components/ui";
+import { TEXT_ACTION_SM } from "@/components/console/section";
+import { formatCount, type NoticeTone } from "@/components/ui";
+import { useClientRealm } from "@/lib/api/session";
 
-/** A list's first and last row bring room of their own; the heading and the panel already have it. */
-export const ROWS_IN_PANEL = "[&>:is(ul,dl)]:-mt-2 [&>:is(ul,dl)]:-mb-2.5";
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection, type FoldTone } from "../campaigns/FoldSection";
 
-/** One kind of thing the agents were given: a heading with its count, then its rows. */
+/** What a row says while it holds nothing. */
+export const NONE_YET = "None yet";
+
+/** A list's first and last row bring room of their own and a line round them; the row's head and end
+ *  already have both. */
+export const ROWS_IN_PANEL = "[&>:is(ul,dl)]:-mt-3 [&>:is(ul,dl)]:-mb-2.5 [&>:is(ul,dl)]:border-y-0";
+
+/**
+ * One kind of thing the agents were given, as a row that says how much of it there is and opens on its
+ * list. A search opens every row it finds something in, for as long as it lasts.
+ */
 export function Group({
+  id,
   title,
-  count,
+  tone,
+  icon,
+  value,
+  chip,
+  done,
   hidden,
+  searching,
   info,
-  status,
   children,
 }: {
+  id: string;
   title: string;
-  count: number;
+  tone: FoldTone;
+  icon: LucideIcon;
+  /** How many, or their names. */
+  value: ReactNode;
+  /** What of it is not reaching the agents. */
+  chip?: { tone: NoticeTone; words: string } | null;
+  /** It holds something and all of it is in use. */
+  done?: boolean;
   /** A search left nothing in this group; the page says so once, not per group. */
   hidden: boolean;
+  searching: boolean;
   info?: ReactNode;
-  status?: ReactNode;
   children: ReactNode;
 }) {
   if (hidden) return null;
   return (
-    <Section
-      panel
-      title={
-        <>
-          {title}
-          {count > 0 ? (
-            <span className="ml-2 text-meta font-normal tabular-nums text-ink-muted">
-              {formatCount(count)}
-            </span>
-          ) : null}
-        </>
-      }
-      headingLevel={3}
+    <FoldSection
+      id={id}
+      found={searching}
+      title={title}
+      tone={tone}
+      icon={icon}
       info={info}
-      action={status}
+      done={done && !chip}
+      value={
+        <RowValue chip={chip?.words} tone={chip?.tone}>
+          {value}
+        </RowValue>
+      }
     >
       <div className={ROWS_IN_PANEL}>{children}</div>
-    </Section>
+    </FoldSection>
+  );
+}
+
+/** One of two lists that share a row. */
+export function Part({ title, count, status, children }: { title: string; count: number; status?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="[&+section]:mt-6">
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="text-body font-semibold text-ink">
+          {title}
+          {count > 0 ? <span className="ml-2 text-meta font-normal tabular-nums text-ink-muted">{formatCount(count)}</span> : null}
+        </h3>
+        {status}
+      </div>
+      <div className={ROWS_IN_PANEL}>{children}</div>
+    </section>
+  );
+}
+
+/** The way to where a list from the business details is written. */
+export function EditInDetails() {
+  const { session, href } = useClientRealm();
+  return (
+    <p className="mt-4">
+      <Link href={href(`/c/${session.orgSlug}/settings/business`)} className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}>
+        Edit in Business details
+      </Link>
+    </p>
   );
 }
 

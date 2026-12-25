@@ -8,6 +8,7 @@ import { calledTimes, leadNextStep, sourceLabel, stageSetBy } from "@/lib/leadLa
 
 import { renderClientPage } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
+import { openFilters, showTheTable } from "./listTools";
 
 /**
  * THE LEADS PAGE AS A WORK QUEUE (first-call review F-7): one toolbar, the stage chips and
@@ -147,12 +148,16 @@ describe("the leads table", () => {
     await screen.findAllByRole("columnheader");
     const search = calls.find((c) => c.path === "/v1/leads/search");
     expect(JSON.parse(search?.body ?? "{}").columns).toBe("name,need,next_step,last_call,status");
-    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    // A line each, whose column names are for a screen reader.
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Stage", "Last call", "When", "More"]);
+    await showTheTable();
+    const headers = (await screen.findAllByRole("columnheader")).map((h) => h.textContent);
     expect(headers).toEqual(["", "Name", "What they want", "Next step", "Last call", "Stage", "More"]);
   });
 
   it("reads a row: the number for a nameless lead, called N times, the last call linked, who set the stage", async () => {
     await renderClientPage(<LeadsPage />, routes([lead()]));
+    await showTheTable();
     const row = (await screen.findByRole("link", { name: "+91 98765 43210" })).closest("tr")!;
     const cells = within(row);
     expect(cells.getByText("Called 3 times")).toBeTruthy();
@@ -165,22 +170,46 @@ describe("the leads table", () => {
     expect(row.textContent).not.toContain("No name");
   });
 
+  it("reads a line: who, the stage and who set it, the last call linked, and when", async () => {
+    await renderClientPage(<LeadsPage />, routes([lead()]));
+    const row = (await screen.findByRole("link", { name: "+91 98765 43210" })).closest("tr")!;
+    const cells = within(row);
+    const last = cells.getByRole("link", { name: "Asked for green chilli; wants a call back" });
+    expect(last.getAttribute("href")).toContain("/calls/call-1");
+    expect(cells.getByTitle("Set after a call")).toBeTruthy();
+    expect(cells.getByRole("combobox")).toBeTruthy();
+    expect(row.querySelector("time")).not.toBeNull();
+  });
+
+  it("puts the lines in the order chosen among the filters, and says so until it is taken off", async () => {
+    await renderClientPage(<LeadsPage />, routes([lead({ id: "lead-r", name: "Ravi" }), lead({ id: "lead-l", name: "Lakshmi" })]));
+    const names = () => screen.getAllByRole("rowheader").map((cell) => cell.textContent);
+    await screen.findByText("Ravi");
+    expect(names()[0]).toContain("Ravi");
+    await openFilters();
+    fireEvent.change(screen.getByRole("combobox", { name: "Order" }), { target: { value: "name asc" } });
+    expect(names()[0]).toContain("Lakshmi");
+    fireEvent.click(screen.getByRole("button", { name: /^Back to the usual order/ }));
+    expect(names()[0]).toContain("Ravi");
+  });
+
   it("keeps everything used now and then behind one closed 'Filters' button", async () => {
     const { container } = await renderClientPage(<LeadsPage />, routes([lead()]));
     const button = await screen.findByRole("button", { name: "Filters" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
-    const group = screen.getByRole("group", { name: "More filters" });
-    expect(within(group).getByRole("button", { name: "Assigned to me" })).toBeTruthy();
-    const region = container.querySelector(`#${CSS.escape(button.getAttribute("aria-controls")!.split(" ")[1])}`)!;
-    expect(region.className).toBe("hidden");
+    expect(screen.queryByRole("group", { name: "More filters" })).toBeNull();
+    const region = container.querySelector(`#${CSS.escape(button.getAttribute("aria-controls")!)}`)!;
+    expect(region.hasAttribute("hidden")).toBe(true);
     fireEvent.click(button);
     expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(region.className).not.toContain("hidden");
+    expect(region.hasAttribute("hidden")).toBe(false);
+    const group = screen.getByRole("group", { name: "More filters" });
+    expect(within(group).getByRole("button", { name: "Assigned to me" })).toBeTruthy();
   });
 
   it("offers a way to bring leads in, and nothing to filter, while nobody is here yet", async () => {
     await renderClientPage(<LeadsPage />, routes([]));
-    const add = await screen.findByRole("link", { name: "Set up Lead sources & hours" });
+    const add = await screen.findByRole("link", { name: "Set up Sources and hours" });
     expect(add.getAttribute("href")).toContain("/lead-sources");
     expect(screen.queryByRole("button", { name: "Filters" })).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Filter by stage" })).toBeNull();
@@ -191,6 +220,7 @@ describe("the leads list by width", () => {
   it("is a table on a laptop, with the Name column pinned while the rest scrolls sideways", async () => {
     restore = atWidth(1280);
     const { container } = await renderClientPage(<LeadsPage />, routes([lead({ name: "Lakshmi" })]));
+    await showTheTable();
     const name = await screen.findByRole("link", { name: "Lakshmi" });
     expect(container.querySelector("table")).not.toBeNull();
     expect(name.closest("th")?.className).toContain("sticky");

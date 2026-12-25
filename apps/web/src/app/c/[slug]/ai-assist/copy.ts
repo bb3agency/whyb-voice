@@ -4,7 +4,6 @@
  */
 export const AI_ASSIST_COPY = {
   refused: "Only an account owner can see AI usage. Ask them about it.",
-  description: "AI help used this month.",
   loading: "Loading this month's AI help",
   used: "AI help used",
   usedTip:

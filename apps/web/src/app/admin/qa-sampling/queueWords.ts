@@ -18,7 +18,7 @@ export function calls(count: number): string {
   return formatCountOf(count, "call");
 }
 
-/** "Incoming" / "Outgoing", for a row's direction, as Call logs says it. */
+/** "Incoming" / "Outgoing", for a row's direction, as Calls says it. */
 export function directionLabel(direction: string): string {
   return direction === "outbound" ? "Outgoing" : "Incoming";
 }

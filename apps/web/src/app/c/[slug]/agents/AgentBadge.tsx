@@ -109,38 +109,23 @@ export function liveState(
 }
 
 /**
- * WHICH VOICE QUALITY THIS AGENT SPEAKS IN — "Clear", "Studio" — or null.
+ * WHICH VOICE QUALITY THIS AGENT SPEAKS IN — "Clear", "Studio" — or null. A tier is a PRICE
+ * (D-547: two tiers, two per-minute rates on every credit lot).
  *
- * "Which of my agents is on Studio?" was unanswerable from this console: the roster row
- * carried no voice at all, and the only surface that names a tier is the detail screen, one
- * agent at a time. A tier is a PRICE (D-547: two tiers, two per-minute rates on every credit
- * lot), so it belongs where an owner scans.
- *
- * **THE NAME IS THE SERVER'S OR THERE IS NO BADGE.** It is read from the agent row and never
+ * **THE NAME IS THE SERVER'S OR IT IS NOT SAID.** It is read from the agent row and never
  * derived here — mapping a `provider` to "Studio" in TypeScript would be the second copy of
  * `billing/rates.VOICE_TIER_LABELS` that the marketing-provenance rule exists to prevent, and
  * the fallback available to such a copy is the vendor's own name, which is the one name a
  * client-facing surface may not print (founder, 7 Sep 2026).
  *
  * It is read DEFENSIVELY because `AgentOut` does not carry the field on every build: an API
- * that does not send it renders no badge, which is the honest answer, rather than a guess.
+ * that does not send it names no quality, which is the honest answer, rather than a guess.
  * The same shape `AgentStats` is handled with two files over — a fact this screen does not
  * have is a fact it does not state.
  */
 export function voiceTierLabel(agent: Agent): string | null {
   const label = (agent as { voice_tier_label?: unknown }).voice_tier_label;
   return typeof label === "string" && label.trim() !== "" ? label : null;
-}
-
-/** The voice quality, beside the live state. Renders nothing when the API sent none. */
-export function VoiceTierBadge({ agent }: { agent: Agent }) {
-  const label = voiceTierLabel(agent);
-  if (label === null) return null;
-  return (
-    // A tag, not a state, so plain text; "voice" is written out because "Studio" alone
-    // beside "Live" would read as another state.
-    <span className="shrink-0 whitespace-nowrap text-meta text-ink-muted">{label} voice</span>
-  );
 }
 
 /** The badge, wherever an agent is named. */

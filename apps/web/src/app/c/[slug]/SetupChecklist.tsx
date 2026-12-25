@@ -5,7 +5,7 @@ import { STEPS, setupHref, stepStates, useBusinessProfile } from "@/lib/api/busi
 import { useClientRealm } from "@/lib/api/session";
 
 /**
- * What is left of the business profile (D-695), on Business profile: each row opens its question
+ * What is left of the business profile (D-695), on Business details: each row opens its question
  * one at a time. Shown there whatever the dashboard shows, and gone once nothing is left: each
  * answer under it carries its own "Done".
  *

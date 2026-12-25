@@ -371,7 +371,7 @@ async def all_items(session: AsyncSession, *, tenant_id: UUID) -> list[StoreItem
             StoreItem(
                 ref="profile",
                 kind="profile",
-                name="Business profile",
+                name="Business details",
                 state="in_use",
                 agents_use=True,
                 changed_at=None,
@@ -524,14 +524,14 @@ async def read_item(session: AsyncSession, *, tenant_id: UUID, ref: str, page: i
     if kind == "profile":
         lines = await _profile_lines(session, tenant_id)
         if not lines:
-            raise ProblemError.not_found("Business profile")
+            raise ProblemError.not_found("Business details")
         pages = max(1, -(-len(lines) // PROFILE_LINES_PER_PART))
         page = min(max(1, page), pages)
         part = lines[(page - 1) * PROFILE_LINES_PER_PART : page * PROFILE_LINES_PER_PART]
         return ItemText(
             ref="profile",
             kind="profile",
-            name="Business profile",
+            name="Business details",
             state="in_use",
             agents_use=True,
             origin="setup",
@@ -715,7 +715,7 @@ async def search_store(
                     StoreHit(
                         ref="profile",
                         kind="profile",
-                        name="Business profile",
+                        name="Business details",
                         agents_use=True,
                         text=line,
                     )

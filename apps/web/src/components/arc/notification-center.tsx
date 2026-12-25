@@ -116,9 +116,9 @@ export function NotificationCenter({
           type="button"
           aria-label={label}
           title={title}
-          className="press relative flex h-9 w-9 items-center justify-center rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 data-[state=open]:bg-ink/[0.04] data-[state=open]:text-ink touch:h-11 touch:w-11"
+          className="press relative flex h-9 w-9 items-center justify-center rounded-[10px] text-ink-muted hover:bg-ink/[0.05] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 data-[state=open]:bg-ink/[0.04] data-[state=open]:text-ink touch:h-11 touch:w-11"
         >
-          <Bell aria-hidden className="h-4 w-4" />
+          <Bell aria-hidden className="size-4.75" />
           {state === "error" || partial ? (
             // A plain warn dot, not a "?": the label and title carry the meaning in words,
             // and a lone glyph reads as a riddle.
@@ -133,7 +133,7 @@ export function NotificationCenter({
             count > 0 && (
               <span
                 aria-hidden
-                className="absolute -right-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-surface bg-danger px-0.5 text-[length:calc(var(--spacing)*2.75)] font-bold leading-none text-white dark:text-app"
+                className="absolute -right-0.5 -top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full border-2 border-surface bg-danger px-0.5 text-[length:calc(var(--spacing)*2.75)] font-bold leading-none text-white dark:text-app"
               >
                 {count > 99 ? "99+" : count}
               </span>

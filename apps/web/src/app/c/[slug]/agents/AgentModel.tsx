@@ -18,10 +18,10 @@ import {
   type LlmModelSource,
 } from "@/lib/api/llmModels";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
-import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { laterOnLines } from "@/lib/laterOnLines";
 import { lookup } from "@/lib/lookup";
+import { useRowSurface } from "./rowSurface";
 
 /**
  * ONE AGENT'S MODEL TIER, the agent page's Model section: inherited from the organisation,
@@ -45,7 +45,7 @@ export function AgentModel({ agent, slug }: { agent: AgentWithLlm; slug: string 
   });
   const write = useWriteAccess(session, "org:manage", "change how this agent thinks");
 
-  useCopilotSurface(
+  useRowSurface(
     {
           route: "/c/{slug}/agents/{id}",
           title: "Agent: model",

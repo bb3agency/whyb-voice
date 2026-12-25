@@ -5,7 +5,6 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from "lucide-react";
 import { problemToast, useActionFeedback } from "@/components/arc/feedback";
 import { InlineEdit } from "@/components/arc/inline-edit";
 import { Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
 import { ProblemNotice, QUIET_ICON_BUTTON, Skeleton } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import {
@@ -17,7 +16,6 @@ import {
   useRestorePin,
   type Pin,
 } from "@/lib/api/pins";
-import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import type { ChartRealm } from "@/lib/copilot/charts";
 import { useLook } from "@/lib/look";
 
@@ -27,7 +25,8 @@ import { ChartView } from "./ChartView";
  * The charts people pinned from Pip (D-934), on the client home or the admin home. Each
  * card re-runs its chart for whoever is looking, so a card the viewer may not see says so
  * instead of showing a figure. Rename in place, move earlier or later, remove with Undo — each at
- * once. Nothing renders until something is pinned: an empty section is homework.
+ * once. Nothing renders until something is pinned: an empty section is homework. The row they stand in
+ * (`PinnedRow`) is their heading.
  */
 export function PinnedCards({
   session,
@@ -46,11 +45,7 @@ export function PinnedCards({
   if (pins.isPending) return null;
   if (!pins.data) {
     return (
-      <Section title="Pinned charts">
-        <Panel className={look ? "" : "rounded-card border border-line bg-surface p-4"}>
-          <ProblemNotice what="Your pinned charts did not load." error={pins.error} onRetry={() => void pins.refetch()} />
-        </Panel>
-      </Section>
+      <ProblemNotice what="Your pinned charts did not load." error={pins.error} onRetry={() => void pins.refetch()} />
     );
   }
   // The order asked for shows while it is saved; a refusal shows the saved one again.
@@ -68,7 +63,6 @@ export function PinnedCards({
   };
 
   return (
-    <Section title="Pinned charts" description={`Kept here from ${ASSISTANT_NAME}. Always up to date.`}>
       <ul className={`grid grid-cols-1 page-lg:grid-cols-2 ${look ? "gap-(--panel-gap)" : "gap-4"}`}>
         {list.map((pin, index) => (
           <PinnedCard
@@ -82,7 +76,6 @@ export function PinnedCards({
           />
         ))}
       </ul>
-    </Section>
   );
 }
 

@@ -59,7 +59,7 @@ const HOW: readonly { title: string; body: string }[] = [
   {
     title: "Make your link",
     body:
-      "The account owner makes it in Credits & billing. It carries a code for your business " +
+      "The account owner makes it in Billing. It carries a code for your business " +
       "that never changes.",
   },
   {
@@ -160,7 +160,7 @@ export default async function PartnersPage() {
 
       <ClosingCta
         line="Get your link"
-        body="It is in your business account, under Credits & billing."
+        body="It is in your business account, under Billing."
       />
     </MarketingPage>
   );

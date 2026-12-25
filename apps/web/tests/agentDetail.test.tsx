@@ -12,11 +12,20 @@ import { switchedOn } from "@/app/c/[slug]/agents/AgentLifecycle";
 import AgentDetailPage from "@/app/c/[slug]/agents/[agentId]/page";
 import KnowledgePage from "@/app/c/[slug]/knowledge/page";
 import { ToastProvider } from "@/components/arc/toast";
+import {
+  AGENT_TABS,
+  CALL_HANDLING_ANCHOR,
+  TRANSFER_ANCHOR,
+  TRY_PANEL_ANCHOR,
+  WHAT_IT_IS_ANCHOR,
+} from "@/app/c/[slug]/agents/[agentId]/sections/agentSections";
+import { TEAM_ALERTS_ANCHOR } from "@/app/c/[slug]/agents/panels/teamAlerts";
 import { TOUR_STEPS } from "@/app/c/[slug]/agents/[agentId]/tour/tourModel";
 import type { Agent } from "@/lib/api/agents";
 import { ENGINE_CATALOGUE_PATH } from "@/lib/api/engineCatalogue";
 import type { PendingState } from "@/lib/api/publishing";
 import { EMPTY_SCRIPT } from "@/lib/api/script";
+import { PRACTICE_CALLERS_ANCHOR } from "@/lib/copilot/handoff";
 import { useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
 
 import { problem, renderClientPage, stillLoading } from "./harness";
@@ -40,10 +49,10 @@ import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { noneReady } from "./fixtures/actions";
 
 /*
- * THE AGENT PAGE IS SEVEN TABS (D-825): one tab is mounted at a time, chosen by
- * `?section=`. Each describe below opens the tab that owns its subject; the default is
- * Overview, which is also what a real visit opens first. Old section ids still open the tab
- * that holds their content now (`LEGACY_SECTIONS`).
+ * THE AGENT PAGE IS ONE CARD OF ROWS: a row's part is drawn when it is first opened, by a press or
+ * by an address (`?section=`). Each describe below opens the row that owns its subject; a real visit
+ * without one opens none. Old section ids still open the row that holds their content now
+ * (`rowFor`).
  */
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -64,7 +73,18 @@ function openSection(id: string) {
 beforeEach(() => {
   nav.params = new URLSearchParams();
   nav.push.mockClear();
+  // Rows remember whether they were open, per browser.
+  window.localStorage.clear();
+  window.history.replaceState(null, "", "/c/acme/agents/agent-1");
 });
+
+/** The one row of the page's card with this name, and whether it is open. */
+function row(title: string): HTMLElement {
+  return screen.getByRole("heading", { level: 2, name: title }).closest("section") as HTMLElement;
+}
+function isOpen(title: string): boolean {
+  return within(row(title)).getAllByRole("button", { name: title })[0].getAttribute("aria-expanded") === "true";
+}
 
 /**
  * ONE agent's screen — where a client checks what their phone line is saying, changes what
@@ -285,6 +305,12 @@ function routes(over: Record<string, unknown> = {}) {
     // The header reads the trial to lock an answer-only agent's switch on a trial (D-853).
     "/v1/trial": { on_trial: false },
     "/v1/kb/notes": { notes: [] },
+    // What the folded rows say of what they hold: how much it knows, and its tests' fixes.
+    ...KNOWS_READS,
+    // And what each of its jobs notes, where a test gives it any.
+    "/v1/inbound-lines/line-1/notes": JOB_NOTES,
+    "/v1/campaigns/camp-1/notes": JOB_NOTES,
+    "/v1/campaigns/camp-2/notes": JOB_NOTES,
     "/v1/organization/llm-defaults": LLM_DEFAULTS,
     // The Actions tab's reads, so the panel renders rather than raising its own alert —
     // these tests are about the pending/voice surface, not actions.
@@ -306,7 +332,7 @@ function routes(over: Record<string, unknown> = {}) {
     // not because this file asserts anything about it — `agentHandover.test.tsx` is that
     // subject. Unstubbed, the panel raises its own `role="alert"` and every
     // `findByRole("alert")` here becomes a race it loses whenever that one paints first.
-    // Overview's last calls for this agent (REDESIGN-2).
+    // The latest calls beside the rows.
     "/v1/calls?agent_id=agent-1&limit=5": [],
     "/v1/agents/agent-1/readiness": agentReadiness(),
     "/v1/agents/agent-1/jobs": agentJobs(),
@@ -378,12 +404,34 @@ const GUIDE_UPLOAD = {
   ],
 };
 
-/** What the Training tab reads besides the screen's own: the knowledge, tests and wallet. */
 /** What it notes' reads for an agent with no job and only the shared outcomes. */
 const NOTES_READS = {
   "/v1/call-outcomes": { max_outcomes: 8, agents: [] },
 };
 
+const JOB_NOTES = {
+  agent_id: "agent-1",
+  agent_name: "Reception",
+  applied_now: false,
+  digest: "d0",
+  core_fields: [{ key: "name", label: "Name", type: "text", required: false, reason: "" }],
+  fields: [],
+};
+
+/** What the folded rows read: the count of what it knows, and whether its tests left fixes. */
+const KNOWS_READS = {
+  "/v1/kb/uploads": [],
+  "/v1/kb/knows": { facts: [], facts_state: "live", items: [], pinned_not_yet_on: [] },
+  "/v1/agents/agent-1/script/tests": {
+    available: true,
+    unavailable_reason: null,
+    cost_note: null,
+    latest: null,
+    history: [],
+  },
+};
+
+/** What What it knows reads once it is open: the knowledge, tests and wallet. */
 const TRAINING_READS = {
   "/v1/kb/uploads": [GUIDE_UPLOAD],
   "/v1/kb/knows": {
@@ -426,12 +474,10 @@ function factValue(label: string): string {
   return value?.textContent ?? "";
 }
 
-/** The Voice section of the Settings tab. */
-/** The Voice tab's panel: the tab's label is its only heading. */
+/** The open Voice row. */
 function voiceSection(): HTMLElement {
-  const tab = screen.getByRole("tab", { name: "Voice" });
-  expect(tab.getAttribute("aria-selected"), "the Voice tab is not open").toBe("true");
-  return screen.getByRole("tabpanel");
+  expect(isOpen("Voice"), "the Voice row is not open").toBe(true);
+  return row("Voice");
 }
 
 describe("which script callers are actually hearing", () => {
@@ -872,6 +918,8 @@ describe("the numbers come from the server", () => {
 });
 
 describe("the two opening notices, as the account sets them (D-163, D-1021)", () => {
+  beforeEach(() => openSection("opening"));
+
   //: The fixture agent's `first_words`, shown as the server sent it.
   const OPENING =
     "Namaskaram, this is an AI assistant calling for Sri Clinic. This call is being recorded.";
@@ -1010,7 +1058,7 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
     const BOTH = { state: "done", screen_guide: asked, give_time: asked, checked_at: null };
     const TITLE = "Do Reception's callers follow along on their phone?";
 
-    it("asks on the Overview with the agent's reason, and one press turns both on", async () => {
+    it("asks beside the rows with the agent's reason, and one press turns both on", async () => {
       const { calls } = await renderClientPage(
         page,
         routes({
@@ -1057,7 +1105,7 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
 
     it("does not ask about an agent judged to need neither", async () => {
       const { container } = await renderClientPage(page, routes());
-      await screen.findByRole("heading", { name: "How ready it is" });
+      await screen.findByRole("heading", { name: "Set up" });
       expect(container.textContent).not.toContain("follow along on their phone?");
     });
 
@@ -1128,23 +1176,113 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
   });
 });
 
-describe("the order of What it says (redesign 28 Nov 2026)", () => {
-  it("puts the notices first, then its jobs, the readiness score and the checklist under it", async () => {
+describe("the order of the page (founder, 26 Dec 2026)", () => {
+  it("puts its jobs first, then the rows, then how set up it is and its latest calls", async () => {
     await renderClientPage(page, routes());
 
-    // The truthful-answer guarantee and the notices open the first tab (hard rule 5).
-    const notices = await screen.findByRole("heading", {
-      name: "What it says at the start of every call",
-    });
     const jobs = await screen.findByRole("heading", { name: "Its jobs" });
+    const rows = ["Opening", "Voice", "What it knows", "Actions", "What it notes", "Hand over to", "Settings"].map((name) =>
+      screen.getByRole("heading", { level: 2, name }),
+    );
+    const setUp = screen.getByRole("heading", { name: "Set up" });
     const checklist = await screen.findByText(/Before its first call|Still to set up|Ready for calls/);
-    const readiness = await screen.findByRole("heading", { name: "How ready it is" });
-    const order = [notices, jobs, readiness, checklist];
+    const calls = screen.getByRole("heading", { name: "Latest calls" });
+    const order = [jobs, ...rows, setUp, checklist, calls];
     for (let i = 1; i < order.length; i += 1) {
       expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     await screen.findByText("Give it a job: an Inbound line or a campaign.");
     expect(screen.getByText("How the score is made").closest("details")?.open).toBe(false);
+  });
+
+  it.each([
+    [true, true, "Says it is an AI, and recorded"],
+    [true, false, "Says it is an AI"],
+    [false, true, "Says the call is recorded"],
+    [false, false, "Says neither notice at the start"],
+  ])("says on the shut Opening row where the two notices stand (AI %s, recording %s)", async (ai, recorded, words) => {
+    // Hard rule 5's two notices are never behind a press.
+    await renderClientPage(
+      page,
+      routes({ "/v1/agents/agent-1": agent({ ai_disclosure_enabled: ai, recording_notice_enabled: recorded }) }),
+    );
+    await screen.findByRole("heading", { level: 2, name: "Opening" });
+    expect(isOpen("Opening")).toBe(false);
+    expect(row("Opening").textContent).toContain(words);
+  });
+
+  it("says on the shut rows what the list leaves to this page", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/agents/agent-1": agent({
+          reply_languages: ["te-IN", "hi-IN"],
+          inbound_number_count: 3,
+          llm_tier: "plus",
+          llm_tier_effective: "plus",
+          llm_tier_label: "Plus",
+          llm_tier_source: "agent",
+        }),
+        "/v1/agents/agent-1/pending": settled({
+          voice_tier_rates: [{ voice_tier: "studio", label: "Studio", inr_per_min: "6.00", further_open_lots: 0 }],
+        }),
+      }),
+    );
+    await screen.findByRole("heading", { level: 2, name: "Voice" });
+    await waitFor(() => expect(row("Voice").textContent).toMatch(/Studio voice, ₹6.*a minute, Telugu and Hindi/));
+    expect(row("Settings").textContent).toContain("Answers calls, 3 numbers, AI model Plus");
+  });
+
+  it("marks a shut row that waits on the owner", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/agents/agent-1": agent({ caller_memory_enabled: true, caller_memory_paused: true, caller_memory_statement: "S" }),
+        "/v1/teach/questions?agent_id=agent-1": { items: [], open_count: 3 },
+        "/v1/agents/agent-1/handoff": {
+          agent_id: "agent-1", digest: "d", enabled: true, trigger: null, effective_trigger: "", spoken_line: "",
+          members: [], recent: [], on_duty_member_id: null, unavailable_reason: null, remediation: null, published: true,
+        },
+      }),
+    );
+    await screen.findByRole("heading", { level: 2, name: "Settings" });
+    expect(row("Settings").textContent).toContain("Memory paused");
+    await waitFor(() => expect(row("What it knows").textContent).toContain("3 questions"));
+    await waitFor(() => expect(row("Hand over to").textContent).toContain("Nobody chosen"));
+  });
+
+  it("opens a row in place, and keeps what was typed in it when it is folded", async () => {
+    await renderClientPage(page, routes());
+    const name = await screen.findByRole("button", { name: "Settings" });
+    expect(within(row("Settings")).queryByText("Delete this agent")).toBeNull();
+    fireEvent.click(name);
+    expect(await within(row("Settings")).findByText("Delete this agent")).toBeTruthy();
+    const panel = unfold("What it is");
+    fireEvent.change(within(panel).getByLabelText(/^Name/), { target: { value: "Front desk" } });
+    fireEvent.click(name);
+    fireEvent.click(name);
+    expect((within(card("What it is")).getByLabelText(/^Name/) as HTMLInputElement).value).toBe("Front desk");
+  });
+});
+
+describe("its latest calls, beside the rows", () => {
+  it("names who called and what came of it, with its day under them", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/calls?agent_id=agent-1&limit=5": [
+          {
+            id: "call-1", agent_id: "agent-1", agent_name: "Reception", lead_name: "Priya Nair", caller_e164: "+919800000000",
+            status: "missed", direction: "inbound", outcome_tag: null, started_at: "2026-12-20T05:00:00Z",
+            created_at: "2026-12-20T05:00:00Z", duration_s: 0, callback: null, follow_up_state: null, test_call: false,
+          },
+        ],
+      }),
+    );
+    const list = await screen.findByRole("list", { name: "Its latest calls" });
+    const call = within(list).getByRole("link", { name: /Priya Nair/ });
+    expect(call.getAttribute("href")).toBe("/c/acme/calls/call-1");
+    expect(call.textContent).toContain("Missed");
   });
 });
 
@@ -2127,6 +2265,8 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
     await renderClientPage(<KnowledgePage />, {
       ...routes(TRAINING_READS),
       "/v1/agents": [agent()],
+      "/v1/inbound-lines": { lines: [] },
+      "/v1/campaigns": [],
       "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
       "/v1/teach/questions": { items: [], open_count: 0 },
     });
@@ -2178,8 +2318,7 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
   it("is where an old Knowledge or Test link lands", async () => {
     openSection("knowledge");
     await renderClientPage(page, routes(TRAINING_READS));
-    const tab = await screen.findByRole("tab", { name: "What it knows" });
-    expect(tab.getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(isOpen("What it knows")).toBe(true));
     expect(await screen.findByRole("heading", { level: 3, name: "Facts and answers" })).toBeTruthy();
   });
 });
@@ -2268,13 +2407,13 @@ describe("the header holds the one primary", () => {
   });
 
   it.each(["script", "overview"])(
-    "opens an old ?section=%s address on What it says, with a way to give it a job",
+    "opens an old ?section=%s address on Opening, with a way to give it a job",
     async (old) => {
       openSection(old);
       await renderClientPage(page, routes());
 
-      expect(await screen.findByRole("heading", { name: "Its jobs" })).toBeTruthy();
-      expect(screen.getByRole("tab", { name: "What it says" }).getAttribute("aria-selected")).toBe("true");
+      expect(await screen.findByRole("heading", { name: "First words on each job" })).toBeTruthy();
+      expect(isOpen("Opening")).toBe(true);
       // An answer-only agent is offered an Inbound line, never a campaign.
       expect(await screen.findByRole("button", { name: /Answer calls/ })).toBeTruthy();
       expect(screen.queryByRole("link", { name: /Call people/ })).toBeNull();
@@ -2416,40 +2555,19 @@ describe("progressive disclosure defaults", () => {
     expect(container.querySelector("main details, [role='main'] details")).toBeNull();
   });
 
-  it("shows six plain tabs in one tab list, What it says open first", async () => {
+  it("shows its parts as shut rows of one card, and draws none of them", async () => {
     await renderClientPage(page, routes());
     await screen.findByText("Reception");
-    const list = screen.getByRole("tablist", { name: "About this agent" });
-    expect(within(list).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-      "What it says",
-      "What it knows",
-      "Actions",
-      "What it notes",
-      "Voice",
-      "Settings",
-    ]);
-    const first = within(list).getByRole("tab", { name: "What it says" });
-    expect(first.getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(first.id);
-  });
-
-  it("moves along the tabs with the arrow keys and opens one with Enter, by its address", async () => {
-    await renderClientPage(page, routes());
-    await screen.findByText("Reception");
-    const first = screen.getByRole("tab", { name: "What it says" });
-    first.focus();
-    fireEvent.keyDown(first, { key: "ArrowRight" });
-    const knowledge = screen.getByRole("tab", { name: "What it knows" });
-    expect(document.activeElement).toBe(knowledge);
-    // Manual activation: moving the focus opens nothing until Enter.
-    expect(nav.push).not.toHaveBeenCalled();
-    fireEvent.keyDown(knowledge, { key: "Enter" });
-    expect(nav.push).toHaveBeenCalledWith("/c/acme/agents/agent-1?section=knowledge", { scroll: false });
+    expect(screen.queryByRole("tablist")).toBeNull();
+    for (const name of Object.values(AGENT_TABS)) {
+      expect(isOpen(name), name).toBe(false);
+      expect(within(row(name)).queryAllByRole("heading", { level: 3 })).toHaveLength(0);
+    }
   });
 
   it.each([
-    ["overview", "What it says"],
-    ["script", "What it says"],
+    ["overview", "Opening"],
+    ["script", "Opening"],
     ["training", "What it knows"],
     ["test", "What it knows"],
     ["knowledge", "What it knows"],
@@ -2458,10 +2576,38 @@ describe("progressive disclosure defaults", () => {
     ["calls", "Settings"],
     ["model", "Settings"],
     ["advanced", "Settings"],
-  ])("opens the tab that holds an old ?section=%s", async (old, tab) => {
+  ])("opens the row that holds an old ?section=%s, and no other", async (old, title) => {
     openSection(old);
     await renderClientPage(page, routes({ ...TRAINING_READS, ...NOTES_READS }));
-    expect((await screen.findByRole("tab", { name: tab })).getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(isOpen(title)).toBe(true));
+    expect(Object.values(AGENT_TABS).filter(isOpen)).toEqual([title]);
+  });
+
+  it.each([
+    [CALL_HANDLING_ANCHOR, "Settings"],
+    [WHAT_IT_IS_ANCHOR, "Settings"],
+    [TEAM_ALERTS_ANCHOR, "Settings"],
+    ["how-it-thinks", "Settings"],
+    // Written before who takes a call had a row of its own.
+    [TRANSFER_ANCHOR, "Hand over to"],
+    [TRY_PANEL_ANCHOR, "What it knows"],
+    [PRACTICE_CALLERS_ANCHOR, "What it knows"],
+  ])("opens the row that holds #%s and lands on it", async (anchor, title) => {
+    openSection(title === "What it knows" ? "training" : "settings");
+    window.history.replaceState(null, "", `/c/acme/agents/agent-1?section=settings#${anchor}`);
+    const landed: string[] = [];
+    const scroll = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      landed.push(this.id);
+    };
+    try {
+      await renderClientPage(page, routes({ ...TRAINING_READS, ...NOTES_READS }));
+      await waitFor(() => expect(isOpen(title)).toBe(true));
+      await waitFor(() => expect(landed).toContain(anchor));
+      expect(document.getElementById(anchor)?.closest("section[data-fold-row]")).toBe(row(title));
+    } finally {
+      Element.prototype.scrollIntoView = scroll;
+    }
   });
 
   it("shows what each job notes and how its calls end, and sends edits to Lead details", async () => {
@@ -2501,7 +2647,7 @@ describe("progressive disclosure defaults", () => {
     expect(await screen.findByText("Visit day")).toBeTruthy();
     expect(screen.getByText("Name")).toBeTruthy();
     expect(await screen.findByText("Booked a visit")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Change in Lead details" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Change on What is noted" }).getAttribute("href")).toBe(
       "/c/acme/settings/lead-details",
     );
     expect(screen.getByRole("link", { name: "Open the line" }).getAttribute("href")).toBe("/c/acme/inbound/line-1");
@@ -2510,6 +2656,7 @@ describe("progressive disclosure defaults", () => {
   });
 
   it("lists each job with the first thing it says and a link to change it", async () => {
+    openSection("opening");
     await renderClientPage(
       page,
       routes({
@@ -2518,7 +2665,7 @@ describe("progressive disclosure defaults", () => {
           { kind: "campaign", id: "camp-1", name: "Your first calls", status: "draft" },
         ]),
         "/v1/inbound-lines": {
-          lines: [{ id: "line-1", live: true, script: { ...EMPTY_SCRIPT, opening_line: "Namaskaram, Sri Clinic." } }],
+          lines: [{ id: "line-1", live: true, numbers: [{ id: "n1", e164: "+918000000010" }], script: { ...EMPTY_SCRIPT, opening_line: "Namaskaram, Sri Clinic." } }],
         },
         "/v1/campaigns/camp-1/workspace": {
           campaign_id: "camp-1",
@@ -2527,7 +2674,13 @@ describe("progressive disclosure defaults", () => {
         },
       }),
     );
-    const list = await screen.findByRole("list", { name: "Its jobs" });
+    // The rows at the top open the jobs; what each says first is in Opening.
+    const top = await screen.findByRole("list", { name: "Its jobs" });
+    expect(within(top).getByRole("link", { name: /Your first calls/ }).getAttribute("href")).toBe("/c/acme/campaigns/camp-1");
+    expect((await within(top).findByRole("link", { name: /Main number.*Answers \+91 80000 00010/ })).getAttribute("href")).toBe(
+      "/c/acme/inbound/line-1",
+    );
+    const list = await screen.findByRole("list", { name: "First words on each job" });
     expect(await within(list).findByText(/Namaskaram, Sri Clinic\./)).toBeTruthy();
     expect(await within(list).findByText(/Hello, this is Reception\./)).toBeTruthy();
     const links = within(list).getAllByRole("link", { name: /Change what it says/ });
@@ -2539,7 +2692,7 @@ describe("progressive disclosure defaults", () => {
     expect(within(list).getByText("Calls people")).toBeTruthy();
   });
 
-  it("puts the calls link in the header with this agent's count", async () => {
+  it("leads to all its calls, with this agent's count", async () => {
     await renderClientPage(
       page,
       routes({
@@ -2557,43 +2710,33 @@ describe("progressive disclosure defaults", () => {
         ],
       }),
     );
-    const link = await screen.findByRole("link", { name: "Calls (12)" });
+    const link = await screen.findByRole("link", { name: "All 12 of its calls" });
     expect(link.getAttribute("href")).toBe("/c/acme/calls?agent_id=agent-1");
   });
 
-  it("holds the calls link and the tour in the header's menu on a phone", async () => {
-    const wide = window.matchMedia;
-    window.matchMedia = ((query: string) => ({
-      matches: query.includes("max-width"),
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    })) as unknown as typeof window.matchMedia;
-    try {
-      await renderClientPage(page, routes());
-      fireEvent.click(await screen.findByRole("button", { name: /^More actions/ }));
-      const calls = await screen.findByRole("menuitem", { name: /^Calls/ });
-      expect(calls.getAttribute("href")).toBe("/c/acme/calls?agent_id=agent-1");
-      expect(screen.getByRole("menuitem", { name: "Show me around" }).getAttribute("href")).toContain("tour=1");
-    } finally {
-      window.matchMedia = wide;
-    }
+  it("holds the calls link and the tour in the header's menu", async () => {
+    await renderClientPage(page, routes());
+    fireEvent.click(await screen.findByRole("button", { name: /^More actions/ }));
+    const calls = await screen.findByRole("menuitem", { name: /^Calls/ });
+    expect(calls.getAttribute("href")).toBe("/c/acme/calls?agent_id=agent-1");
+    expect(screen.getByRole("menuitem", { name: "Show me around" }).getAttribute("href")).toContain("tour=1");
   });
 
   it("opens call handling and the model in Settings from their old addresses", async () => {
     openSection("calls");
     await renderClientPage(page, routes());
-    expect((await screen.findByRole("tab", { name: "Settings" })).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("heading", { level: 3, name: "How it handles calls" })).toBeTruthy();
+    await waitFor(() => expect(isOpen("Settings")).toBe(true));
+    expect(await screen.findByRole("heading", { level: 3, name: "How it handles calls" })).toBeTruthy();
     // Folded, it still says which level the agent is on.
     expect(screen.getByRole("button", { name: "How well it thinks" }).getAttribute("aria-expanded")).toBe("false");
     expect(card("How well it thinks").textContent).toContain(agent().llm_tier_label);
   });
 
   it("never hides a compliance control behind one", async () => {
+    openSection("opening");
     await renderClientPage(page, routes());
 
-    await screen.findByText("Reception");
+    await screen.findByRole("heading", { name: "What it says at the start of every call" });
     expect(disclosed("What it says at the start of every call")).toBe(false);
   });
 
@@ -2604,7 +2747,8 @@ describe("progressive disclosure defaults", () => {
     await renderClientPage(page, routes(TRAINING_READS));
     await screen.findByRole("heading", { level: 3, name: "Facts and answers" });
     expect(disclosed("Facts and answers")).toBe(true);
-    expect(await screen.findByText("8 things")).toBeTruthy();
+    // The same count on the row and on the line inside it.
+    await waitFor(() => expect(screen.getAllByText("8 things")).toHaveLength(2));
   });
 
   it("states the tier in force on the Model section before any option", async () => {
@@ -2668,7 +2812,7 @@ function SurfaceProbe() {
   return null;
 }
 
-describe("the assistant sees every panel on a tab (D-826)", () => {
+describe("the assistant sees every part of the open rows (D-826)", () => {
   beforeEach(() => {
     seen.holder = null;
   });
@@ -2692,6 +2836,24 @@ describe("the assistant sees every panel on a tab (D-826)", () => {
       );
     });
     expect(seen.holder?.read().title).toBe("Agent: settings (Reception)");
+  });
+
+  it("is told only the page's own facts while every row is shut, and again once one is folded", async () => {
+    await renderClientPage(
+      <>
+        {page}
+        <SurfaceProbe />
+      </>,
+      routes(),
+    );
+    const settings = await screen.findByRole("button", { name: "Settings" });
+    await waitFor(() => expect(seen.holder?.read().title).toBe("Agent: Reception"));
+    expect(seen.holder?.read().fields).toEqual([]);
+    fireEvent.click(settings);
+    await waitFor(() => expect(seen.holder?.read().fields.map((field) => field.id)).toContain("agent-name"));
+    fireEvent.click(settings);
+    await waitFor(() => expect(seen.holder?.read().fields).toEqual([]));
+    expect(seen.holder?.read().title).toBe("Agent: Reception");
   });
 
   it("offers the teach box on the Knowledge page only, never a second one here", async () => {
@@ -2749,8 +2911,8 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
     // One section runs every test (D-970): no separate saved tests or practice callers.
     expect(headings).not.toContain("Saved tests");
     expect(headings).not.toContain("Practice callers");
-    // The tab's badge counts the same list.
-    expect((await screen.findByRole("tab", { name: /What it knows/ })).textContent).toContain("1");
+    // The row's chip counts the same list.
+    expect(row("What it knows").textContent).toContain("1 question");
   });
 
   it("runs every test from one section with one run button, the owner's own tests listed inside (D-970)", async () => {
@@ -2804,10 +2966,10 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
   });
 });
 
-describe("the header's Try it asks before leaving unsaved edits (D-826)", () => {
-  it("opens the leave-without-saving dialog instead of switching to What it knows", async () => {
+describe("the header's Try it loses no unsaved edits (D-826)", () => {
+  it("opens What it knows beside a half-filled form, which stays as it was", async () => {
     openSection("settings");
-    await renderClientPage(page, routes());
+    await renderClientPage(page, routes(TRAINING_READS));
     await screen.findByRole("heading", { name: "What it is" });
     const panel = unfold("What it is");
     await act(async () => {
@@ -2818,18 +2980,27 @@ describe("the header's Try it asks before leaving unsaved edits (D-826)", () => 
     await act(async () => {
       fireEvent.click(tryIt);
     });
-    expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeTruthy();
-    expect(nav.push).not.toHaveBeenCalled();
+    await waitFor(() => expect(isOpen("What it knows")).toBe(true));
+    expect(`${window.location.search}${window.location.hash}`).toBe("?section=knowledge#try-it");
+    expect(await screen.findByRole("heading", { level: 3, name: "Try it" })).toBeTruthy();
+    expect((within(card("What it is")).getByLabelText(/^Name/) as HTMLInputElement).value).toBe("Front desk");
+    // Pressed again once the row is folded, it opens it again.
+    fireEvent.click(screen.getByRole("button", { name: "What it knows" }));
+    expect(isOpen("What it knows")).toBe(false);
+    await act(async () => {
+      fireEvent.click(tryIt);
+    });
+    expect(isOpen("What it knows")).toBe(true);
   });
 });
 
 describe("Show me around points at what the agent page draws (D-855)", () => {
-  it("finds the tabs and Try it the tour steps name", async () => {
+  it("finds the rows and Try it the tour steps name", async () => {
     await renderClientPage(page, routes());
-    await screen.findByRole("button", { name: "Show me around" });
+    await screen.findByRole("heading", { level: 2, name: "Opening" });
     const found = Object.fromEntries(TOUR_STEPS.map((step) => [step.id, step.target(document) !== null]));
     // The assistant's launcher is the console header's, which a page render does not mount.
-    expect(found).toEqual({ script: true, pip: false, knowledge: true, voice: true, try: true });
+    expect(found).toEqual({ opening: true, pip: false, knowledge: true, voice: true, try: true });
   });
 
   it("is not offered on a deleted agent", async () => {
@@ -2939,11 +3110,12 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
 
   it("says when no Inbound line or campaign uses it yet", async () => {
     await renderClientPage(page, routes(TRAINING_READS));
-    expect(await screen.findByText("No Inbound line or campaign uses it yet.")).toBeTruthy();
+    const tryIt = (await screen.findByRole("heading", { level: 3, name: "Try it" })).closest("section") as HTMLElement;
+    expect(await within(tryIt).findByText("No Inbound line or campaign uses it yet.")).toBeTruthy();
   });
 });
 
-describe("Overview asks for a job, not a script (founder, 16 Nov 2026)", () => {
+describe("Set up asks for a job, not a script (founder, 16 Nov 2026)", () => {
   it("offers Inbound and Campaigns while nothing uses the agent", async () => {
     await renderClientPage(page, routes());
     const step = await screen.findByText("Give it a job: an Inbound line or a campaign");

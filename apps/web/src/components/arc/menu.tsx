@@ -37,6 +37,8 @@ export type MenuItem = {
    * rather than naming it, so a screen reader hears "Release" and then why.
    */
   hint?: string;
+  /** A quiet second line under the label: what choosing it does. Read out as its description. */
+  detail?: string;
   /** The item's accessible name, when the visible label leans on what is around it. */
   ariaLabel?: string;
   icon?: ReactNode;
@@ -56,7 +58,10 @@ export function Menu({
   label,
   align = "end",
   side = "bottom",
+  heading,
 }: {
+  /** Over the items: whose menu it is. Never a control. */
+  heading?: ReactNode;
   /** A single focusable element; it becomes the menu button. */
   trigger: ReactElement;
   items: MenuItem[];
@@ -100,6 +105,7 @@ export function Menu({
             "max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-(--radix-dropdown-menu-trigger-width) *:min-w-46 max-w-[calc(100vw-1rem)] overflow-y-auto p-1",
           )}
         >
+          {heading ? <div className="border-b border-line px-2.5 pb-2.5 pt-1.5 mb-1">{heading}</div> : null}
           {items.map((item) => (
             <MenuRow key={item.id} item={item} keepIconRoom={items.some((each) => each.icon)} />
           ))}
@@ -112,6 +118,7 @@ export function Menu({
 function MenuRow({ item, keepIconRoom }: { item: MenuItem; keepIconRoom: boolean }) {
   const uid = useId();
   const hintId = item.hint ? `${uid}-hint` : undefined;
+  const detailId = item.detail ? `${uid}-detail` : undefined;
   const body = (
     <>
       {keepIconRoom && (
@@ -119,7 +126,16 @@ function MenuRow({ item, keepIconRoom }: { item: MenuItem; keepIconRoom: boolean
           {item.icon}
         </span>
       )}
-      <span className="min-w-0 flex-1 break-words">{item.label}</span>
+      {item.detail ? (
+        <span className="min-w-0 flex-1">
+          <span className="block break-words font-emphasis">{item.label}</span>
+          <span id={detailId} className="block text-meta text-ink-muted">
+            {item.detail}
+          </span>
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 break-words">{item.label}</span>
+      )}
       {item.hint && (
         <span id={hintId} className="shrink-0 text-meta text-ink-faint">
           {item.hint}
@@ -129,9 +145,9 @@ function MenuRow({ item, keepIconRoom }: { item: MenuItem; keepIconRoom: boolean
   );
   const common = {
     disabled: item.disabled,
-    "aria-label": item.ariaLabel ?? (item.hint ? item.label : undefined),
-    "aria-describedby": hintId,
-    className: clsx(ITEM, !item.disabled && item.tone === "danger" ? "text-danger" : "text-ink"),
+    "aria-label": item.ariaLabel ?? (item.hint || item.detail ? item.label : undefined),
+    "aria-describedby": hintId ?? detailId,
+    className: clsx(ITEM, item.detail && "py-1.5", !item.disabled && item.tone === "danger" ? "text-danger" : "text-ink"),
   };
   return (
     <>

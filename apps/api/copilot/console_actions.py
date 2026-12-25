@@ -103,7 +103,7 @@ from apps.api.db.ownership import assert_visible
 #: What every voice minute costs, said the same way as `agent_actions._BILLED_PER_MINUTE`
 #: and for its reason: the rate is the plan's, never a figure typed into a prompt module.
 _BILLED_PER_MINUTE: Final = (
-    "Calls are billed per minute at your plan's rate — see Credits & billing for the amount."
+    "Calls are billed per minute at your plan's rate — see Billing for the amount."
 )
 
 #: The most leads one bulk or campaign action may name. `POST /v1/leads/bulk` takes 500;
@@ -592,7 +592,7 @@ async def _execute_call_place(
         )
     return Executed(
         applied=True,
-        detail="The call is being placed. It appears in Call logs as it happens.",
+        detail="The call is being placed. It appears in Calls as it happens.",
         audit_summary={"status": "queued", "agent_id": str(parsed.agent_id)},
     )
 
@@ -607,7 +607,7 @@ CALL_PLACE: Final = ActionTool(
     # `place_lead_call` writes `lead.call_dispatched` itself; this row records that the
     # person confirmed the assistant's proposal.
     audit_action="lead.call_requested",
-    where="in Call logs",
+    where="in Calls",
     schema=action_schema(
         "call_place",
         "Propose having one of the account's agents call one person now: a lead by id, or a "
@@ -2663,7 +2663,7 @@ async def _plan_business_hours(
         current=hours_line(profile.hours) or "not set",
         proposed=hours_line(proposed) or "",
         cost=None,
-        reversal="Change them again on the Business profile screen.",
+        reversal="Change them again on the Business details screen.",
         args={"hours": [day.model_dump() for day in patch.hours]},
     )
 
@@ -2716,7 +2716,7 @@ async def _invert_hours(session: AsyncSession, actor: ToolActor, record: UndoRec
     if set(prior) != set(_WEEK):
         raise UndoRefusedError(
             "the hours were not set for every day before, so there is nothing exact to put "
-            "back; change them on the Business profile screen"
+            "back; change them on the Business details screen"
         )
     patch = ProfilePatch.model_validate(
         {
@@ -2742,7 +2742,7 @@ BUSINESS_HOURS_SET: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="business_profile.updated",
-    where="on the Business profile screen",
+    where="on the Business details screen",
     schema=action_schema(
         "business_hours_set",
         "Propose new opening hours for the business, all seven days. Every agent uses them, "
@@ -2781,7 +2781,7 @@ BUSINESS_HOURS_SET: Final = ActionTool(
 
 #: The profile sections `business_profile_set` may replace. Contacts are NOT among them:
 #: each carries a phone number, and the model is never told one — they are edited on the
-#: Business profile screen.
+#: Business details screen.
 _PROFILE_SECTIONS: Final = (
     "branches",
     "services",
@@ -2893,7 +2893,7 @@ async def _plan_business_profile(
     if unknown:
         raise WriteRefusedError(
             "only branches, services, faqs, staff, booking_rules, facts and languages can be "
-            "set here; contacts are edited on the Business profile screen"
+            "set here; contacts are edited on the Business details screen"
         )
     sent = {key: value for key, value in args.items() if value is not None}
     if not sent:
@@ -2935,7 +2935,7 @@ async def _plan_business_profile(
         current=current,
         proposed=proposed,
         cost=None,
-        reversal="Change them again on the Business profile screen; the old entries are not kept.",
+        reversal="Change them again on the Business details screen; the old entries are not kept.",
         args={
             **patch.model_dump(mode="json", exclude_unset=True),
             "was": _profile_digest(profile, names),
@@ -2998,11 +2998,11 @@ BUSINESS_PROFILE_SET: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="business_profile.updated",
-    where="on the Business profile screen",
+    where="on the Business details screen",
     schema=action_schema(
         "business_profile_set",
         "Propose replacing sections of the business profile every agent answers from. Send "
-        "the WHOLE section, including what should stay; read it from the Business profile "
+        "the WHOLE section, including what should stay; read it from the Business details "
         "screen state first. Hours have their own tool; contacts are edited on the screen."
         + PROPOSES_ONLY,
         {
@@ -3107,7 +3107,7 @@ async def _plan_knowledge_link(
         current=None,
         proposed=f"{name}: {url}" if name else url,
         cost=None,
-        reversal="You can remove it from the What your agents know screen.",
+        reversal="You can remove it from the Knowledge screen.",
         args={"name": name, "url": url},
     )
 
@@ -3134,7 +3134,7 @@ async def _execute_knowledge_link(
     return Executed(
         applied=True,
         detail=(
-            "The link is saved and appears on the What your agents know screen. We read "
+            "The link is saved and appears on the Knowledge screen. We read "
             "the page so you and Pip can open and search it."
         ),
         audit_summary={"upload_id": str(created["id"]), "source_id": str(created["source_id"])},
@@ -3150,7 +3150,7 @@ KNOWLEDGE_LINK_ADD: Final = ActionTool(
     permission="kb:write",
     object_type="kb_source",
     audit_action="kb.link_added",
-    where="on the What your agents know screen",
+    where="on the Knowledge screen",
     schema=action_schema(
         "knowledge_link_add",
         "Add a web page the person gave you, never one you chose, to what the agents know."
@@ -3346,7 +3346,7 @@ async def _execute_test_call(
         )
     return Executed(
         applied=True,
-        detail="The test call is being placed. It appears in Call logs as it happens.",
+        detail="The test call is being placed. It appears in Calls as it happens.",
         audit_summary={"status": "queued"},
     )
 
@@ -3360,7 +3360,7 @@ AGENT_TEST_CALL: Final = ActionTool(
     permission="leads:dispatch",
     object_type="agent",
     audit_action="trial.test_call_requested",
-    where="in Call logs",
+    where="in Calls",
     schema=action_schema(
         "agent_test_call",
         "Propose a free-trial TEST CALL: one agent calls one lead (for example the owner "

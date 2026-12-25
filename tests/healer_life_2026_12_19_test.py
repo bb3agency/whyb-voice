@@ -690,7 +690,7 @@ async def test_a_problem_open_too_long_is_emailed_once_with_what_it_waits_for(
     for _tick in range(2):
         await healer._tell_overdue([late.id, fresh.id], Counter())
     assert [f["code"] for f in fired] == ["healer_overdue"]
-    assert "1 x Line protection: waiting for the agent to go live" in fired[0]["detail"]
+    assert "1 x If a line fails: waiting for the agent to go live" in fired[0]["detail"]
     assert (await _rows(late.id))[-1][0] == "notify"
 
 

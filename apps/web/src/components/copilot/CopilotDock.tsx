@@ -275,6 +275,7 @@ export function CopilotDock({
         ref={launcher}
         type="button"
         aria-expanded={isOpen}
+        data-place="evening"
         // One name in both states; `aria-expanded` says whether the panel is open.
         aria-label={`Ask ${ASSISTANT_NAME}`}
         onPointerEnter={preloadPanel}
@@ -293,7 +294,7 @@ export function CopilotDock({
         // two consoles never look alike on the one control that floats over both.
         className={
           realm === "client" && placement === "header"
-            ? "press relative inline-flex h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-body font-emphasis text-ink hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 aria-expanded:bg-ink/[0.06] touch:h-11 touch:min-w-11 touch:justify-center"
+            ? "press relative inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-(--place-tint) px-2.5 text-body font-semibold text-ink hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:min-w-11 touch:justify-center max-sm:[@media(min-height:501px)]:hidden"
             : `${
                 placement === "header"
                   ? "relative flex h-9 w-9 items-center justify-center rounded-md touch:h-11 touch:w-11"
@@ -308,7 +309,7 @@ export function CopilotDock({
         {realm === "client" && placement === "header" ? (
           <>
             <PipMark size={20} />
-            <span className="hidden sm:inline">Ask {ASSISTANT_NAME}</span>
+            <span className="hidden lg:inline">Ask {ASSISTANT_NAME}</span>
           </>
         ) : (
           <PipMark size={24} />

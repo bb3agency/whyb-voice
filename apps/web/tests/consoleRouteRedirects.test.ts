@@ -28,7 +28,7 @@ async function landing(page: RetiredPage, search: Record<string, string | string
   return redirect.mock.calls[0][0];
 }
 
-describe("Business setup, now a mode of Business profile", () => {
+describe("Business setup, now a mode of Business details", () => {
   it("opens the business profile one question at a time", async () => {
     expect(await landing(SetupRedirect, {})).toBe("/c/acme/settings/business?mode=steps");
   });

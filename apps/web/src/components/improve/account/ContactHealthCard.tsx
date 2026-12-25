@@ -9,20 +9,33 @@
  */
 
 import Link from "next/link";
+import { ContactRound } from "lucide-react";
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { formatCount } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
 
-import { ImproveCard } from "../ImproveCard";
-import { Quiet, WithAccountImprove, type AccountCardProps } from "./shared";
+import { AccountRow, Quiet, WithAccountImprove, useRowSays, type AccountCardProps } from "./shared";
 
-export const CONTACTS_TITLE = "Contact list health";
+export const CONTACTS_TITLE = "Contact lists";
 
 export function ContactHealthCard({ slug }: AccountCardProps) {
   const { href } = useClientRealm();
+  const says = useRowSays(({ contacts: c }) => {
+    const found = [
+      c.called_too_often > 0 && `${formatCount(c.called_too_often)} called too often`,
+      c.unreachable > 0 && `${formatCount(c.unreachable)} not reached`,
+      c.on_dnc > 0 && `${formatCount(c.on_dnc)} do not call`,
+    ].filter(Boolean);
+    return found.length > 0 ? { value: found.join(", ") } : { value: "Nothing to clean", done: true };
+  });
   return (
-    <ImproveCard headingLevel={2} title={CONTACTS_TITLE} hint="Who on your lists should not be called, or not so often.">
+    <AccountRow
+      id="improve-contacts"
+      tone="materials"
+      icon={ContactRound}
+      says={says}
+      title={CONTACTS_TITLE} hint="Who on your lists should not be called, or not so often.">
       <WithAccountImprove label="Checking your contact lists">
         {({ contacts: c }) =>
           c.on_dnc === 0 && c.unreachable === 0 && c.called_too_often === 0 ? (
@@ -47,7 +60,7 @@ export function ContactHealthCard({ slug }: AccountCardProps) {
           )
         }
       </WithAccountImprove>
-    </ImproveCard>
+    </AccountRow>
   );
 }
 

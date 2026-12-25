@@ -6,7 +6,7 @@
  * your agents know: the other tabs hold the facts agents look up, this one how they behave.
  * Each campaign and inbound line keeps its own script on top of it.
  *
- * Three panels that fold, remembered under the keys the coloured folds here used before:
+ * Three rows, each saying what it holds:
  *  1. About the business: the owner's own words, many lines.
  *  2. The training: Pip writes it by itself in the background (D-1034) from 1, the business
  *     profile and every source on this page, saves it live, and rewrites it when they change.
@@ -18,11 +18,12 @@
  */
 
 import { useState } from "react";
+import { GraduationCap, Store } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { ExpandableText } from "@/components/arc/expandable-text";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
-import { FoldPanel, FoldPanels } from "@/components/console/foldPanel";
+import { OPEN_ROW_QUIET } from "@/components/console/openRowQuiet";
 import { Panel } from "@/components/console/panel";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import {
@@ -32,6 +33,7 @@ import {
   RestrictionNote,
   SECONDARY_BUTTON_SM,
   Skeleton,
+  formatCountOf,
   formatIST,
 } from "@/components/ui";
 import {
@@ -50,6 +52,8 @@ import { lookup } from "@/lib/lookup";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { EVEN_ROWS, RowValue } from "@/components/console/rowValue";
+import { FoldGroup, FoldSection, openFold } from "../campaigns/FoldSection";
 import { PipAskRefused, PipFailed } from "../campaigns/PipScriptStatus";
 import { SaidNames } from "./SaidNames";
 
@@ -88,11 +92,15 @@ export function HowTheySpeak() {
           </Panel>
         </>
       ) : (
-        <FoldPanels header={<p className="text-body text-ink-muted">{TAB_LEAD}</p>}>
+        <div>
+        {/* The line Open all stands on. */}
+        <p className="mb-3 px-0.5 text-body text-ink-muted sm:flex sm:h-9 sm:items-center sm:pr-28">{TAB_LEAD}</p>
+        <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
           <Overview data={training.data} canWrite={canWrite} refusal={refusal} reload={reload} />
           <Training data={training.data} canWrite={canWrite} refusal={refusal} />
           <SaidNames data={training.data} canWrite={canWrite} refusal={refusal} reload={reload} />
-        </FoldPanels>
+        </FoldGroup>
+        </div>
       )}
     </div>
   );
@@ -127,8 +135,21 @@ function Overview({ data, canWrite, refusal, reload }: Props & { reload: () => P
   };
 
   return (
-    <FoldPanel id="training-overview" title="About the business" hint={OVERVIEW_HINT}
+    <FoldSection
+      id="training-overview"
+      title="About the business"
+      tone="settings"
+      icon={Store}
+      hint={OVERVIEW_HINT}
       info="What you sell, who buys, how you talk. Pip updates the training from it."
+      // Nothing is written yet: the box to write it in is what this row is for.
+      defaultOpen={data.overview.trim() === ""}
+      done={data.overview.trim() !== "" && !(editing && dirty)}
+      value={
+        <RowValue chip={editing && dirty ? "Not saved" : save.error != null ? "Could not save" : null}>
+          {data.overview.trim() || "Not written yet"}
+        </RowValue>
+      }
     >
       {editing ? (
         <>
@@ -218,7 +239,7 @@ function Overview({ data, canWrite, refusal, reload }: Props & { reload: () => P
           </button>
         </>
       )}
-    </FoldPanel>
+    </FoldSection>
   );
 }
 
@@ -246,7 +267,9 @@ function Training({ data, canWrite, refusal }: Props) {
   const dismissFeedback = useActionFeedback(clear, { errorTitle: "Could not dismiss it" });
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Saved. Every agent gets it now." });
   const [draft, setDraft] = useState<string | null>(null);
-  useUnsavedGuard(draft !== null && draft !== data.training);
+  const unsaved = draft !== null && draft !== data.training;
+  useUnsavedGuard(unsaved);
+  const missing = (data.last_write?.missing ?? []).filter((part) => lookup(MISSING_WORDS, part)).length;
   const [editedVersion, setEditedVersion] = useState(data.version);
   const proposal = data.proposal;
   // Rewrite now's own operation is the request AND the rewrite it queues: it spins while the
@@ -260,12 +283,26 @@ function Training({ data, canWrite, refusal }: Props) {
   const rewriteStatus: FeedbackStatus = rewriting ? "pending" : rewriteFeedback.status;
 
   return (
-    <FoldPanel
+    <FoldSection
       id="training-text"
       title="Training"
+      tone="agent"
+      icon={GraduationCap}
       hint={TRAINING_HINT}
       info="Each line and campaign script adds to this. A script wins on its own calls. Pip writes this and keeps your edits."
-      aside={data.version > 0 ? `Version ${data.version}` : undefined}
+      done={data.training.trim() !== "" && draft === null && proposal == null && missing === 0}
+      value={
+        <RowValue
+          chip={unsaved ? "Not saved" : proposal?.status === "failed" ? "Rewrite failed" : missing > 0 ? `${formatCountOf(missing, "part")} missing` : null}
+          tone={proposal?.status === "failed" && !unsaved ? "stop" : "warn"}
+        >
+          {proposal && proposal.status !== "failed"
+            ? "Pip is writing it"
+            : data.version > 0
+              ? `Version ${data.version}`
+              : "Not written yet"}
+        </RowValue>
+      }
     >
       {save.error != null && (
         <div className="mb-3 space-y-2">
@@ -352,7 +389,7 @@ function Training({ data, canWrite, refusal }: Props) {
           </div>
         </div>
       )}
-    </FoldPanel>
+    </FoldSection>
   );
 }
 
@@ -432,7 +469,8 @@ function MissingParts({ missing }: { missing: readonly MissingPart[] }) {
     <NoticeBox tone="warn" title="Pip needs more about your business" className="mt-2">
       <p>Your knowledge does not say {list}.</p>
       <p>Write it under About the business, or add a file.</p>
-      <a href="#training-overview" className={`${SECONDARY_BUTTON_SM} mt-2 inline-flex`}>
+      {/* The row it leads to may be folded. */}
+      <a href="#training-overview" onClick={() => openFold("training-overview")} className={`${SECONDARY_BUTTON_SM} mt-2 inline-flex`}>
         Write about the business
       </a>
     </NoticeBox>

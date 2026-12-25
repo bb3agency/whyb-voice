@@ -11,8 +11,7 @@ import { PhoneAlerts } from "./PhoneAlerts";
 import { TeamList } from "./TeamList";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
+import { PageStack } from "@/components/console/panel";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { StatusPill } from "@/components/console/statusPill";
@@ -40,6 +39,8 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { AfterNotices, answered } from "../../_ui/afterNotices";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowValue } from "@/components/console/rowValue";
+import { FoldGroup, FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
 import { GrantControl, WithdrawControl } from "./consentControls";
 
 /** The read's refusal while the signed-in person's login holds no mobile number
@@ -101,6 +102,10 @@ export function AlertsScreen() {
   const contacts = useTeamContacts(session);
   const health = useEmailHealth(session);
   const team = contacts.data?.contacts.filter((contact) => contact.verified).length;
+  // On the list and getting nothing: their code was never entered, or their WhatsApp is gone.
+  const unproven = contacts.data?.contacts.filter((contact) => !contact.verified).length ?? 0;
+  const gone =
+    contacts.data?.contacts.filter((contact) => contact.verified && contact.channel === "whatsapp" && !contact.whatsapp_account_id).length ?? 0;
 
   /*
    * NOTHING IS WRITABLE BY THE ASSISTANT HERE: the owner's WhatsApp is a consent recorded
@@ -153,44 +158,39 @@ export function AlertsScreen() {
 
   return (
     <PageStack>
-      <PageTop
-        summaryPending={contacts.isLoading && "You and 2 from your team hear now."}
-        summary={
-          <>
-            What we tell you, and where.
-            {team !== undefined ? (
-              <b className="max-sm:block">{team === 0
-                  ? forOwner
-                    ? " Only you hear now."
-                    : " Only the owner hears now."
-                  : ` ${forOwner ? "You" : "The owner"} and ${formatCount(team)} from your team hear now.`}</b>
-            ) : null}
-          </>
-        }
-      />
-
       <EmailBouncing canWrite={write.allowed} reason={write.reason} />
 
       {/* The business's own word for a hot lead is in the heading, the table and the devices, so
           none of them is drawn with a general one that changes a moment later. */}
       <AfterNotices ready={answered(health) && answered(copy) && answered(roster)} label="Loading your alerts">
         <RestrictionNote reason={write.reason} />
-        <PageColumns
-          mixed
-          side={
-            <>
-              <InOrder place={1}>
-                <Section
-                  panel
-                  title={heading}
-                  description={`Each person once per ${words.hotLead}, within two minutes.`}
-                  info={
-                    <p>
-                      {forOwner ? "You get" : "The owner gets"} the caller&apos;s name and a link. Your team
-                      gets their full number too, so they can call back.
-                    </p>
-                  }
-                >
+        <div className={OPEN_ALL_UNDER}>
+          <FoldGroup rows className={EVEN_ROWS}>
+            <AlertTable />
+            <FoldSection
+              id="who-hears"
+              title="Who hears"
+              tone="people"
+              value={
+                <RowValue chip={gone > 0 ? "WhatsApp disconnected" : unproven > 0 ? "Code to enter" : null} tone={gone > 0 ? "stop" : "warn"}>
+                  {team !== undefined
+                    ? team === 0
+                      ? `Only ${forOwner ? "you" : "the owner"}`
+                      : `${forOwner ? "You" : "The owner"} and ${formatCount(team)} from your team`
+                    : contacts.isError
+                      ? NOT_LOADED
+                      : null}
+                </RowValue>
+              }
+              info={
+                <p>
+                  {forOwner ? "You get" : "The owner gets"} the caller&apos;s name and a link. Your team
+                  gets their full number too, so they can call back.
+                </p>
+              }
+            >
+              <div className="sm:max-w-xl">
+                <Section headingLevel={3} title={heading} description={`Each person once per ${words.hotLead}, within two minutes.`} descriptionOnPhone>
                   <ul className="divide-y divide-line">
                     <li className="space-y-3 pb-4">
                       <div>
@@ -276,27 +276,14 @@ export function AlertsScreen() {
                     </Link>
                   </p>
                 </Section>
-              </InOrder>
-              <InOrder place={4}>
-                <DailySummary />
-              </InOrder>
-              {/* One column is a phone's width, where the phone's own panel comes first. */}
-              <InOrder place={6}>
-                <DesktopAlerts />
-              </InOrder>
-              <InOrder place={5}>
-                <PhoneAlerts />
-              </InOrder>
-            </>
-          }
-        >
-          <InOrder place={2}>
-            <AlertTable />
-          </InOrder>
-          <InOrder place={3}>
+              </div>
+            </FoldSection>
             <JobAlertsList />
-          </InOrder>
-        </PageColumns>
+            <DailySummary />
+            <PhoneAlerts />
+            <DesktopAlerts />
+          </FoldGroup>
+        </div>
       </AfterNotices>
     </PageStack>
   );

@@ -375,7 +375,7 @@ RULES: tuple[Rule, ...] = (
     # with its read-back (Start is weighted below). Schedule makes none (D-1010).
     Rule("/v1/campaigns/*/settings", "costly", _m("PUT")),
     Rule("/v1/campaigns/*/notes", "costly", _m("PUT")),
-    # A campaign's sources go into What your agents know: a link is resolved and fetched as
+    # A campaign's sources go into Knowledge: a link is resolved and fetched as
     # `/v1/kb/links` is, and a file is stored as `/v1/kb/uploads` is.
     Rule("/v1/campaigns/*/sources/link", "costly", _m("POST")),
     Rule("/v1/campaigns/*/sources/upload", "upload", _m("POST")),

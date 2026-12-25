@@ -2,9 +2,9 @@
 
 The admin twin of `screens.py`, smaller because an admin screen has no pages under it here:
 `apps/web/src/app/admin/adminNav.ts` is the source of truth for route, name and
-permission, and `admin_screens_test.py` fails if the two disagree. Only the sidebar's
-entries are here — a client's own sub-pages (`/admin/tenants/{id}/...`) need an id the
-model must never compose, so the assistant names them in words instead.
+permission, and `admin_actions_test.py` fails if the two disagree. Only the screens the
+sidebar's entries hold are here — a client's own sub-pages (`/admin/tenants/{id}/...`) need an
+id the model must never compose, so the assistant names them in words instead.
 
 `open_screen` in the admin realm takes a NAME and answers with a route CONSTANT read from
 this tuple, exactly as `navigation.resolve_destination` does for the client console; the
@@ -33,58 +33,180 @@ class AdminScreen:
     permission: Permission
 
 
-#: Sidebar order, top to bottom — `adminNav.ts`'s.
+#: Sidebar order, top to bottom, and `group` the entry each screen is a tab of — `adminNav.ts`'s.
 ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
-    AdminScreen("/admin", "Clients", None, "The client directory.", "admin:tenants"),
-    AdminScreen("/admin/new", "New client", None, "Create a client account.", "admin:tenants"),
+    AdminScreen("/admin", "Clients", "Clients", "The client directory.", "admin:tenants"),
+    AdminScreen("/admin/new", "New client", "Clients", "Create a client account.", "admin:tenants"),
     AdminScreen(
-        "/admin/health", "Client health", None, "Accounts with something wrong.", "org:read"
+        "/admin/health", "Client health", "Clients", "Accounts with something wrong.", "org:read"
     ),
-    AdminScreen("/admin/holds", "Held accounts", None, "Accounts held on a gate.", "org:read"),
     AdminScreen(
         "/admin/kyc-reviews",
         "Identity reviews",
-        None,
+        "To review",
         "Business verification waiting for review.",
         "admin:tenants",
     ),
     AdminScreen(
+        "/admin/holds", "Held accounts", "To review", "Accounts held on a gate.", "org:read"
+    ),
+    AdminScreen(
         "/admin/call-complaints",
         "Call complaints",
-        None,
+        "To review",
         "Complaints the phone company forwarded about a client's calls.",
         "admin:tenants",
     ),
     AdminScreen(
         "/admin/new-numbers",
         "New numbers",
-        None,
+        "To review",
         "Clients moving to a new number.",
         "admin:tenants",
     ),
     AdminScreen(
         "/admin/calling-numbers",
         "Calling numbers",
-        None,
+        "To review",
         "Client calling numbers to file.",
         "org:read",
     ),
     AdminScreen(
         "/admin/payments",
         "Payments",
-        None,
+        "Money",
         "Payment set-up, disputes, reconciliation and recent payments.",
         "org:read",
     ),
     AdminScreen(
-        "/admin/spend", "Money board", None, "Which client is costing what.", "billing:read"
+        "/admin/spend", "Money board", "Money", "Which client is costing what.", "billing:read"
     ),
     AdminScreen(
         "/admin/balances",
         "Balances",
-        None,
+        "Money",
         "What is left at each outside service we pay for, and who is warned when one runs low.",
         "org:read",
+    ),
+    AdminScreen(
+        "/admin/ops",
+        "Operations",
+        "Operations",
+        "Platform switches: the outbound halt, vendor webhooks, Pipecat Cloud.",
+        "ops:manage",
+    ),
+    AdminScreen("/admin/ops/alerts", "Alerts", "Operations", "Raised alarms.", "ops:manage"),
+    AdminScreen(
+        "/admin/ops/healer",
+        "Auto-healer",
+        "Operations",
+        "What the auto-healer repaired, is holding, or needs a person for.",
+        "ops:manage",
+    ),
+    AdminScreen(
+        "/admin/ops/reply-times",
+        "Voice response time",
+        "Operations",
+        "Answer waits by client, agent, voice and day.",
+        "ops:manage",
+    ),
+    AdminScreen(
+        "/admin/qa-sampling",
+        "Call quality checks",
+        "Call quality",
+        "Sampled calls to review.",
+        "org:read",
+    ),
+    AdminScreen(
+        "/admin/ops/call-mistakes",
+        "Call mistakes",
+        "Call quality",
+        "Mistakes agents made on real calls.",
+        "ops:manage",
+    ),
+    AdminScreen(
+        "/admin/ops/reply-speed",
+        "Reply speed",
+        "Call quality",
+        "The fleet's weekly reply speed, by language.",
+        "ops:manage",
+    ),
+    AdminScreen(
+        "/admin/ops/pip-quality",
+        "Pip quality",
+        "Call quality",
+        "Pip's answer scores.",
+        "ops:manage",
+    ),
+    AdminScreen(
+        "/admin/ops/voices",
+        "Voices",
+        "Voices",
+        "The voices the platform offers.",
+        "ops:manage",
+    ),
+    AdminScreen(
+        "/admin/ops/voice-comparison",
+        "Voice comparison",
+        "Voices",
+        "Blind voice listening test.",
+        "ops:manage",
+    ),
+    AdminScreen(
+        "/admin/ops/how-agents-speak",
+        "How agents speak",
+        "Voices",
+        "Words agents use, lines callers hear, the language review, the call checks' word lists.",
+        "ops:manage",
+    ),
+    AdminScreen(
+        "/admin/ops/dnc",
+        "Do-not-call list",
+        "Messages",
+        "The platform-wide list.",
+        "ops:manage",
+    ),
+    AdminScreen(
+        "/admin/ops/whatsapp",
+        "Clients' WhatsApp",
+        "Messages",
+        "Meta limits, set-up, webhooks and client numbers.",
+        "admin:tenants",
+    ),
+    AdminScreen(
+        "/admin/announcements",
+        "Announcements",
+        "Messages",
+        "The banner atop client consoles.",
+        "admin:tenants",
+    ),
+    AdminScreen(
+        "/admin/ops/config",
+        "Platform configuration",
+        "Settings",
+        "Settings, the first agent and vendor credentials.",
+        "platform:config",
+    ),
+    AdminScreen(
+        "/admin/ops/engine",
+        "Switch engine",
+        "Settings",
+        "Change the calling system.",
+        "platform:config",
+    ),
+    AdminScreen(
+        "/admin/ops/maintenance",
+        "Planned maintenance",
+        "Settings",
+        "Schedule or end maintenance.",
+        "ops:manage",
+    ),
+    AdminScreen(
+        "/admin/operators",
+        "Admin accounts",
+        "Settings",
+        "Who may use this console.",
+        "admin:operators",
     ),
     AdminScreen(
         "/admin/assistant",
@@ -93,133 +215,18 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
         f"{ASSISTANT_NAME}'s conversation (the assistant) and everything it did, with Undo.",
         "copilot:admin",
     ),
-    AdminScreen(
-        "/admin/ops",
-        "Operations",
-        "Running the platform",
-        "Platform switches: the outbound halt, vendor webhooks, Pipecat Cloud.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/alerts", "Alerts", "Running the platform", "Raised alarms.", "ops:manage"
-    ),
-    AdminScreen(
-        "/admin/ops/healer",
-        "Auto-healer",
-        "Running the platform",
-        "What the auto-healer repaired, is holding, or needs a person for.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/reply-times",
-        "Voice response time",
-        "Running the platform",
-        "Answer waits by client, agent, voice and day.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/qa-sampling",
-        "Call quality checks",
-        "Calls and quality",
-        "Sampled calls to review.",
-        "org:read",
-    ),
-    AdminScreen(
-        "/admin/ops/call-mistakes",
-        "Call mistakes",
-        "Calls and quality",
-        "Mistakes agents made on real calls.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/reply-speed",
-        "Reply speed",
-        "Calls and quality",
-        "The fleet's weekly reply speed, by language.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/pip-quality",
-        "Pip quality",
-        "Calls and quality",
-        "Pip's answer scores.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/voices",
-        "Voices",
-        "Voices and words",
-        "The voices the platform offers.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/voice-comparison",
-        "Voice comparison",
-        "Voices and words",
-        "Blind voice listening test.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/how-agents-speak",
-        "How agents speak",
-        "Voices and words",
-        "Words agents use, lines callers hear, the language review, the call checks' word lists.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/dnc",
-        "Do-not-call list",
-        "Numbers and messages",
-        "The platform-wide list.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/ops/whatsapp",
-        "Clients' WhatsApp",
-        "Numbers and messages",
-        "Meta limits, set-up, webhooks and client numbers.",
-        "admin:tenants",
-    ),
-    AdminScreen(
-        "/admin/announcements",
-        "Announcements",
-        "Numbers and messages",
-        "The banner atop client consoles.",
-        "admin:tenants",
-    ),
-    AdminScreen(
-        "/admin/ops/engine",
-        "Switch engine",
-        "Set-up and team",
-        "Change the calling system.",
-        "platform:config",
-    ),
-    AdminScreen(
-        "/admin/ops/config",
-        "Platform configuration",
-        "Set-up and team",
-        "Settings, the first agent and vendor credentials.",
-        "platform:config",
-    ),
-    AdminScreen(
-        "/admin/ops/maintenance",
-        "Planned maintenance",
-        "Set-up and team",
-        "Schedule or end maintenance.",
-        "ops:manage",
-    ),
-    AdminScreen(
-        "/admin/operators",
-        "Admin accounts",
-        "Set-up and team",
-        "Who may use this console.",
-        "admin:operators",
-    ),
 )
 
 
+#: Pip's own page is opened from Pip's button in the bar, and is no entry of the sidebar.
+PIP_ROUTE: Final = "/admin/assistant"
+
+
 def admin_where_is(screen: AdminScreen) -> str:
-    if screen.group is None:
+    if screen.route == PIP_ROUTE:
+        return f"{screen.name}'s page, from {screen.name} at the top of every screen"
+    # The first screen of an entry can have the entry's own name.
+    if screen.group is None or screen.group == screen.name:
         return f"{screen.name}, in the left sidebar"
     return f"{screen.name}, under {screen.group} in the left sidebar"
 

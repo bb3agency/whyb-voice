@@ -1,4 +1,4 @@
-"""The sources from What your agents know that a piece of work is written from: an inbound
+"""The sources from Knowledge that a piece of work is written from: an inbound
 line's (`inbound_line_sources`, D-997) and a campaign's (`campaign_sources`). One reader and
 one writer for both, so a line and a campaign resolve a pick the same way.
 

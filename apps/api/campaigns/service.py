@@ -2581,7 +2581,7 @@ async def campaign_progress(session: AsyncSession, campaign_id: UUID) -> dict[st
 
 
 async def business_hours_view(session: AsyncSession) -> dict[str, Any]:
-    """The business's calling hours and days (Lead sources & hours), the window a campaign that set
+    """The business's calling hours and days (Sources and hours), the window a campaign that set
     none of its own calls in."""
     plan = await load_plan(session)
     return {

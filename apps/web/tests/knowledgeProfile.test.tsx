@@ -7,9 +7,13 @@ import type { Me } from "@/lib/api/client";
 
 import { NEUTRAL_WORDING, businessProfileFixture, profileDigests } from "./businessProfileFixture";
 import { problem, renderClientPage, stillLoading, type Routes } from "./harness";
+import { SCRIPT_COUNTS, everyRowOpen, teachingOpen } from "./rows";
+
+everyRowOpen();
+teachingOpen();
 
 /**
- * What the business offers and its common questions on "What your agents know" (D-968).
+ * What the business offers and its common questions on "Knowledge" (D-968).
  * They have one home, the business profile: each test names the failure it guards, a second
  * copy written beside the profile, a row written from a stale copy of the list, or a label
  * that is not the business's own.
@@ -41,6 +45,7 @@ async function renderKnowledge(profile: BusinessProfile, over: Routes = {}, who:
     "/v1/agents": [],
     "/v1/kb/notes": { notes: [] },
     "/v1/kb/uploads": [],
+    ...SCRIPT_COUNTS,
     "/v1/kb/staff-curation": { staff_may_curate_knowledge: false },
     "/v1/kb/knows": { facts: [], facts_state: "none", items: [], pinned_not_yet_on: [] },
     "/v1/teach/questions": { items: [], open_count: 0 },
@@ -61,15 +66,15 @@ async function fromMenu(list: HTMLElement, item: string) {
   await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name: item })));
 }
 
-describe("the card that teaches, on a phone", () => {
+describe("the card that teaches", () => {
   it("closes again with what was typed kept, and gives the focus back to its button", async () => {
     await renderKnowledge(PLANS);
-    const open = await screen.findByRole("button", { name: "Add something they should know" });
-    fireEvent.click(open);
+    // Open already, by the address; the button stands in its place while it is closed.
+    expect(screen.queryByRole("button", { name: "Teach your agents" })).toBeNull();
     const box = screen.getByRole("textbox", { name: "What should your agents know?" });
     fireEvent.change(box, { target: { value: "We close at 8." } });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    const again = screen.getByRole("button", { name: "Add something they should know" });
+    const again = screen.getByRole("button", { name: "Teach your agents" });
     expect(document.activeElement).toBe(again);
     fireEvent.click(again);
     expect(screen.getByRole("textbox", { name: "What should your agents know?" })).toHaveProperty("value", "We close at 8.");
@@ -89,7 +94,7 @@ describe("the name of the offer choice", () => {
   });
 });
 
-describe("the business profile on What your agents know", () => {
+describe("the business profile on Knowledge", () => {
   it("shows what it offers and its questions in the business's own words", async () => {
     await renderKnowledge(PLANS);
     const offers = await screen.findByRole("list", { name: "What you offer" });

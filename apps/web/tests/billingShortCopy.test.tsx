@@ -305,11 +305,11 @@ describe("billing copy: one short line per item", () => {
     expect(longLines(container)).toEqual([]);
   });
 
-  it("the Transactions and Statements views", async () => {
-    const { container } = await renderBillingHub(routes(), "Transactions");
+  it("the Payments and Statements views", async () => {
+    const { container } = await renderBillingHub(routes(), "Payments");
     await screen.findByText("Credit history");
     expect(longLines(container)).toEqual([]);
-    fireEvent.click(screen.getByRole("radio", { name: "Statements" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Statements" }));
     await screen.findByText("WHV-202610-0001");
     expect(longLines(container)).toEqual([]);
   });

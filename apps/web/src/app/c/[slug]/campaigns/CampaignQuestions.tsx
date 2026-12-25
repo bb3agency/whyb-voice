@@ -3,7 +3,7 @@
 /**
  * What the agent could not answer on this campaign's calls (D-992), from the same findings
  * the Knowledge screen's "where they struggled" list reads (`teach/struggles.py`). The owner
- * answers here; the answer goes into What your agents know as a note and the campaign picks
+ * answers here; the answer goes into Knowledge as a note and the campaign picks
  * it, so the next script Pip writes works it in. Updating the script puts it on these calls.
  */
 
@@ -57,7 +57,7 @@ export function CampaignQuestions({
   return (
     <div className="space-y-4">
       <p className="flex items-center gap-1 text-meta text-ink-muted">
-        <span className="block">Answer once; it goes into What your agents know.</span>
+        <span className="block">Answer once; it goes into Knowledge.</span>
         <InfoTip label="answering a question" align="start">
           Then rewrite or edit the script so the agent says it on calls.
         </InfoTip>
@@ -131,7 +131,7 @@ function Question({
       <div className="mt-3 flex flex-wrap gap-2">
         {done ? (
           <p role="status" className="flex flex-wrap items-center gap-x-3 text-meta font-emphasis text-brand-strong">
-            Answer added to What your agents know
+            Answer added to Knowledge
             {onSeeScript && (
               <button type="button" className={TEXT_ACTION} onClick={onSeeScript}>
                 See the script

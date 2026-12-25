@@ -289,7 +289,7 @@ async def test_the_drafted_lead_details_are_kept_once(monkeypatch: pytest.Monkey
     assert "Produce" in proposal.summary and "Front desk" in proposal.summary
     await _confirm(tenant_id, _user_of(token), proposal.token)
     assert await _job_keys(tenant_id) == [["produce"]]
-    # Put on its calls once committed, as the Lead details screen's keep does.
+    # Put on its calls once committed, as the What is noted screen's keep does.
     assert [[job["kind"] for job in jobs] for jobs in await _queued_live(tenant_id)] == [["line"]]
     with pytest.raises(write_tools.WriteRefusedError) as again:
         await _propose(tenant_id, token, "lead_fields_keep_draft", {"keep": []})

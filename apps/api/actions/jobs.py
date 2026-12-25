@@ -257,7 +257,7 @@ async def switch(session: AsyncSession, *, job: Job, tool_id: UUID, enabled: boo
         raise ProblemError.business_rule(
             "action_not_allowed_for_agent",
             "This agent is not allowed to use that yet.",
-            remediation="Switch it on in the agent's Actions tab, then choose it here.",
+            remediation="Switch it on under Actions on the agent's page, then choose it here.",
         )
     own = () if row is None else row.own
     laid = settings_of(_laid_over(tool, row))

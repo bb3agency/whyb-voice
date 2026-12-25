@@ -1,5 +1,5 @@
 /**
- * "What your agents remember" on Data rights (W7.3): the callers agents with memory on may
+ * "What your agents remember" on Data requests (W7.3): the callers agents with memory on may
  * remember, read from this account's own calls, and Forget, which files the ordinary DPDP
  * erasure for that person by a call id (never a number).
  */

@@ -14,13 +14,10 @@ export const HOME = {
   /** While the account is being set up the steps are in order; afterwards they are what waits. */
   nextTitle: "Next steps",
   needsTitle: "Needs you",
-  agentsTitle: "Agents now",
   onCalls: (n: number) => `On ${n} ${plural(n, "call", "calls")}`,
   // The sentence under the page's name.
   callsToday: (n: number) => plural(n, "call", "calls"),
   noCallsToday: "No calls yet today.",
-  waitingFollowUp: "waiting for your follow-up",
-  onNow: (n: number) => `${plural(n, "call is", "calls are")} on now.`,
   // The word on each row of the list, beside the sentence that says the rest.
   chipStopped: "Stopped",
   chipCredit: "Low credit",
@@ -119,7 +116,6 @@ export const HOME = {
   setupHide: "Hide from dashboard",
   creditStatusStopped: "Calls in and out stopped",
   creditStatusLow: "Running low",
-  creditStatusHealthy: "Healthy",
   trialLastDay: (left: string) => `Trial: ${left}. Add credit`,
   trialFree: (ends: string) => `Free trial until ${ends}`,
   afterHoursOwn: "Using your opening hours",
@@ -158,8 +154,6 @@ export const TRIAL = {
 
 export const ATTENTION = {
   description: "Most urgent first.",
-  waiting: (count: number) => (count === 1 ? "needs you" : "need you"),
-  unanswered: "about calls not being answered",
   empty: "Nothing needs you right now.",
   emptyHint: "New things to do show up here.",
   nextSteps: "See your next steps",

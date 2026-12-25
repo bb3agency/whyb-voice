@@ -128,9 +128,10 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
           id: `page-${item.href}`,
           group: PAGES,
           label: item.label,
-          hint: group.heading ?? undefined,
+          // The menu entry it sits under, where that is not the screen's own name.
+          hint: group.heading === item.label ? undefined : (group.heading ?? undefined),
           // One entry for adding a client, found by the other words for it too.
-          keywords: item.href === "/admin/new" ? "create add onboard" : (group.heading ?? undefined),
+          keywords: item.href === "/admin/new" ? "create add onboard" : [group.heading, item.tab].filter(Boolean).join(" "),
           href: item.href,
         });
       }

@@ -1,12 +1,16 @@
 "use client";
 
+import { Lightbulb } from "lucide-react";
+
 import { AskAssistant } from "@/components/copilot/AskAssistant";
-import { Section } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { formatIST } from "@/components/ui";
 import { useBusinessCopy, type BusinessCopy } from "@/lib/api/businessCopy";
 import type { Session } from "@/lib/api/client";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
+
+import { RowValue } from "@/components/console/rowValue";
+import { FoldSection } from "../../campaigns/FoldSection";
 
 /** What the owner asks Pip, in their own words, on "Refresh now". */
 export const REFRESH_REQUEST = "Refresh my examples from my current business details.";
@@ -27,14 +31,26 @@ export const NEEDS_DETAILS = "Add what your business offers above to get example
  */
 export function BusinessCopySection({ session, canWrite }: { session: Session; canWrite: boolean }) {
   const copy = useBusinessCopy(session);
+  const refreshed = lastRefreshed(copy.data, copy.isPending, copy.isError);
+  const unjudged = copy.data !== undefined && notJudged(copy.data);
   return (
-    <Section panel title="Your examples">
+    <FoldSection
+      id="answers-examples"
+      title="Your examples"
+      tone="generate"
+      icon={Lightbulb}
+      value={
+        <RowValue chip={unjudged ? (copy.data?.generated_at ? "Needs your details" : "Still learning") : null} tone={copy.data?.generated_at ? "warn" : "neutral"}>
+          {copy.data?.generated_at && !copy.data.refreshing ? `Refreshed ${refreshed}` : refreshed}
+        </RowValue>
+      }
+    >
       <SettingRows>
         <SettingRow
           label="Last refreshed"
           hint="Sample text for empty boxes. Yours never changes."
           className="py-0!"
-          value={<span aria-live="polite">{lastRefreshed(copy.data, copy.isPending, copy.isError)}</span>}
+          value={<span aria-live="polite">{refreshed}</span>}
           control={
             <AskAssistant
               label="Refresh now"
@@ -44,7 +60,7 @@ export function BusinessCopySection({ session, canWrite }: { session: Session; c
           }
         />
       </SettingRows>
-      {copy.data && notJudged(copy.data) ? (
+      {copy.data && unjudged ? (
         copy.data.generated_at ? (
           <p className="mt-2 text-body text-ink">{NEEDS_DETAILS}</p>
         ) : (
@@ -57,7 +73,7 @@ export function BusinessCopySection({ session, canWrite }: { session: Session; c
       {copy.data?.stop_message ? (
         <p className="mt-2 text-meta text-ink-muted">{copy.data.stop_message}</p>
       ) : null}
-    </Section>
+    </FoldSection>
   );
 }
 

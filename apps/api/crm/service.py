@@ -3019,7 +3019,7 @@ def _new_lead_call_words(payload: dict[str, Any]) -> tuple[str, str | None, UUID
     if kind == "held":
         return (
             "Waiting for you",
-            "This enquiry came outside your calling hours. Release it on Lead sources & hours "
+            "This enquiry came outside your calling hours. Release it on Sources and hours "
             "and the agent calls them.",
             None,
         )

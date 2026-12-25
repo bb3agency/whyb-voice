@@ -131,12 +131,12 @@ export function WhatCallsCost({
       : [];
   return (
     <section aria-labelledby={titleId}>
-      {/* A plain part of "Voices and rates", never a second fold inside that one. The per-minute
+      {/* A plain part of "Your rates", never a second fold inside that one. The per-minute
           rates themselves are on "Clear or Studio" above, from the server's comparison; this
           explains how they are charged. */}
-      <h2 id={titleId} className="text-heading text-ink">
+      <h3 id={titleId} className="text-heading text-ink">
         What calls cost
-      </h2>
+      </h3>
       <p className="mt-1 text-body text-ink-muted">
         {step ? `1 credit = ₹1 · ${step}-second steps · missed calls free` : "1 credit = ₹1 · missed calls free"}
       </p>
@@ -251,8 +251,8 @@ export function WhatCallsCost({
 /**
  * One fact: the claim on a line, the argument behind a click.
  *
- * `headingLevel={3}` because this sits under the section's `h2` — a
- * heading list that reads h2 "What calls cost" then h3 per claim is the containment that
+ * `headingLevel={4}` because this sits under the section's `h3` — a
+ * heading list that reads h3 "What calls cost" then h4 per claim is the containment that
  * is actually on the screen. The claim is the `title` and never a `subtitle`: §3 wants the
  * closed state to carry the fact, and on a strip built to remove text a second line under
  * every heading would put it straight back.
@@ -267,7 +267,7 @@ function Fact({
   children: ReactNode;
 }) {
   return (
-    <Disclosure variant="inline" headingLevel={3} icon={icon} title={claim}>
+    <Disclosure variant="inline" headingLevel={4} icon={icon} title={claim}>
       {children}
     </Disclosure>
   );

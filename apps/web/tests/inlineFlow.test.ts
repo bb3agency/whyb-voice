@@ -19,7 +19,7 @@ import { blankComments } from "./sourceScan";
  * <li className="flex gap-2">
  *   <Icon />
  *   What you are billed is on the{" "}
- *   <Link href={...}>Usage tab of Credits &amp; billing</Link>
+ *   <Link href={...}>Usage tab of Billing</Link>
  *   .
  * </li>
  * ```
@@ -27,7 +27,7 @@ import { blankComments } from "./sourceScan";
  * is FOUR flex items: the icon, the run of text, the link, and the full stop. The link
  * gets `gap-2` on both sides of it and is laid out as a ragged column of its own rather
  * than flowing in the line. The founder screenshotted exactly that on the AI-model screen:
- * "Usage tab of Credits & billing" in a column, "Agents" adrift mid-line with a gap either
+ * "Usage tab of Billing" in a column, "Agents" adrift mid-line with a gap either
  * side. Nothing errors, no test fails, and the text simply reads as broken.
  *
  * The fix is structural, not stylistic: give the flex row exactly two children — the icon,

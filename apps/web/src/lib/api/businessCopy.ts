@@ -6,7 +6,7 @@
  * details to ask callers and example questions.
  *
  * Read by every client screen that shows an example (`useVerticalExamples`) and by the
- * Business profile screen, which says when they were last refreshed. Asking for a refresh
+ * Business details screen, which says when they were last refreshed. Asking for a refresh
  * is Pip's (`business_copy_refresh`). Operators read the same copy with its cost and
  * refresh it at our cost.
  */

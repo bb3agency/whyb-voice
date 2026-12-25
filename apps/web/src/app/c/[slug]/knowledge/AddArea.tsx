@@ -36,8 +36,8 @@ const WAY_CHOSEN = "border-brand-strong bg-brand-soft text-brand-strong forced-c
 const WAY_OTHER = "border-line bg-surface text-ink hover:bg-ink/[0.04]";
 
 /**
- * TEACH YOUR AGENTS: the one card for telling the agents something, on the knowledge page
- * and in an agent's Training tab alike, so an owner learns one way to teach (D-874).
+ * TEACH YOUR AGENTS: the one card for telling the agents something, over the knowledge page once its
+ * button is pressed (D-874).
  *
  * One row of five choices rather than the two stacked switches it replaced ("Write it /
  * File / Link", then "Service / Question / Something else" under the first): the nested pair
@@ -60,8 +60,8 @@ export function AddArea({
   reason: string | null;
   /** Shows the list a file sent here lands in. */
   onShowList: () => void;
-  /** Folds the card back into its button on a phone, with what was typed kept; absent while it holds
-   *  something to check. */
+  /** Puts the card back behind its button, with what was typed kept; absent while it holds something to
+   *  check. */
   onClose?: () => void;
 }) {
   const session = useClientSession();
@@ -131,13 +131,7 @@ export function AddArea({
             </p>
           </div>
           {onClose ? (
-            // The page says where it shows (`--fold`): this card is a container of its own, so its own
-            // width cannot tell one column from two.
-            <button
-              type="button"
-              className={`${TEXT_ACTION} -my-1.5 -mr-2 shrink-0 touch:-my-3 [display:var(--fold,none)]!`}
-              onClick={onClose}
-            >
+            <button type="button" className={`${TEXT_ACTION} -my-1.5 -mr-2 shrink-0 touch:-my-3`} onClick={onClose}>
               Close
             </button>
           ) : null}
@@ -147,8 +141,7 @@ export function AddArea({
           role="radiogroup"
           aria-label="What do you want to add?"
           // Two columns of equal tiles (icon above the label, so a label that wraps stays aligned)
-          // with the always-works way across the top; one row of five where the card is wide. It
-          // goes by the card's own width: the page's side column is as narrow as a phone.
+          // with the always-works way across the top; one row of five where the card is wide.
           className="mt-4 grid grid-cols-2 gap-2 @3xl:grid-cols-5"
         >
           {ways.map(({ value, label }) => {

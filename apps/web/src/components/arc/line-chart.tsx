@@ -40,6 +40,8 @@ export type LineChartProps = ChartStateProps & {
   series: LineSeries[];
   /** A wash under a single series. Ignored for two or more, where washes would overlap. */
   area?: boolean;
+  /** A single series as one bar a step and not a line: a count per day, where nothing lies between two days. */
+  bars?: boolean;
   height?: number;
   /** Room for the scale, when something under the chart must stand on the same plot edge. */
   axisWidth?: number;
@@ -59,6 +61,7 @@ export function LineChart({
   labels,
   series,
   area = false,
+  bars = false,
   height = 200,
   axisWidth,
   formatTick = formatCompact,
@@ -75,7 +78,10 @@ export function LineChart({
   const left = axisWidth ?? scaleRoom(top, formatTick);
   const plotW = Math.max(40, width - left - MARGIN.right);
   const plotH = height - MARGIN.top - MARGIN.bottom;
-  const x = (i: number) => left + (labels.length <= 1 ? plotW / 2 : (i / (labels.length - 1)) * plotW);
+  const asBars = bars && series.length === 1;
+  const band = plotW / Math.max(1, labels.length);
+  const x = (i: number) =>
+    asBars ? left + (i + 0.5) * band : left + (labels.length <= 1 ? plotW / 2 : (i / (labels.length - 1)) * plotW);
   const y = (v: number) => MARGIN.top + (1 - v / top) * plotH;
   // Label every k-th x so labels never collide: a slot sized to the longest label (12px text
   // runs about 6.5px a character) plus a gap. The last is always kept, so a regular label
@@ -91,7 +97,8 @@ export function LineChart({
   const onMove = (event: PointerEvent<SVGRectElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const share = (event.clientX - box.left) / box.width;
-    setHover(Math.max(0, Math.min(labels.length - 1, Math.round(share * (labels.length - 1)))));
+    const at = asBars ? Math.floor(share * labels.length) : Math.round(share * (labels.length - 1));
+    setHover(Math.max(0, Math.min(labels.length - 1, at)));
   };
 
   return (
@@ -125,14 +132,29 @@ export function LineChart({
                 key={`${label}-${i}`}
                 x={x(i)}
                 y={height - 6}
-                textAnchor={i === 0 ? "start" : i === labels.length - 1 ? "end" : "middle"}
+                textAnchor={asBars && labels.length < 8 ? "middle" : i === 0 ? "start" : i === labels.length - 1 ? "end" : "middle"}
                 className="fill-ink-faint text-[0.75rem]"
               >
                 {label}
               </text>
             ) : null,
           )}
-          {series.map((s, si) => {
+          {asBars
+            ? series[0]?.values.map((v, i) => {
+                if (!v) return null;
+                const w = Math.min(48, band * 0.86);
+                const r = Math.min(4, w / 2, y(0) - y(v));
+                return (
+                  <path
+                    key={i}
+                    d={`M${x(i) - w / 2},${y(0)} V${y(v) + r} q0,${-r} ${r},${-r} H${x(i) + w / 2 - r} q${r},0 ${r},${r} V${y(0)} Z`}
+                    fill={seriesColor(0)}
+                    fillOpacity={hover === null || hover === i ? 1 : 0.55}
+                  />
+                );
+              })
+            : null}
+          {(asBars ? [] : series).map((s, si) => {
             // A null breaks the line: a gap says "no reading", a dip to zero would lie.
             const runs: [number, number][][] = [];
             let run: [number, number][] = [];
@@ -168,7 +190,7 @@ export function LineChart({
               </g>
             );
           })}
-          {hover !== null ? (
+          {hover !== null && !asBars ? (
             <g>
               <line x1={x(hover)} x2={x(hover)} y1={MARGIN.top} y2={MARGIN.top + plotH} stroke="var(--text-faint)" strokeWidth={1} />
               {series.map((s, si) =>

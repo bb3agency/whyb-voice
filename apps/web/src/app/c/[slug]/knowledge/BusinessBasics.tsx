@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
+import { Store } from "lucide-react";
 
-import { TEXT_ACTION_SM } from "@/components/console/section";
+import { formatCountOf } from "@/components/ui";
 import { DAYS, DAY_LABELS, type BusinessProfile } from "@/lib/api/businessProfile";
-import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { clockRange } from "@/lib/clock";
 
-import { Group } from "./KnowledgeGroup";
+import { EditInDetails, Group, NONE_YET } from "./KnowledgeGroup";
 
 interface Basic {
   label: string;
@@ -52,9 +51,21 @@ export function basicsCount(profile: BusinessProfile | undefined): number {
   return profile ? profileBasics(profile).length : 0;
 }
 
-export function BusinessBasics({ profile, query }: { profile: BusinessProfile; query: string }) {
-  const session = useClientSession();
-  const { href } = useClientRealm();
+/** Which of them there are, for the folded row: "Hours, 2 branches, staff names". */
+export function basicsWords(profile: BusinessProfile): string {
+  const words = [
+    profile.hours.length > 0 ? "hours" : null,
+    profile.branches.length > 0 ? formatCountOf(profile.branches.length, "branch", "branches") : null,
+    profile.staff.length > 0 ? "staff names" : null,
+    profile.booking_rules?.trim() ? "rules for callers" : null,
+    profile.facts.length > 0 ? formatCountOf(profile.facts.length, "other fact") : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : NONE_YET;
+}
+
+export function BusinessBasics({ id, profile, query }: { id: string; profile: BusinessProfile; query: string }) {
   const all = profileBasics(profile);
   const q = query.trim().toLocaleLowerCase();
   const shown = q
@@ -62,19 +73,15 @@ export function BusinessBasics({ profile, query }: { profile: BusinessProfile; q
     : all;
   return (
     <Group
-      title="About your business"
-      count={basicsCount(profile)}
+      id={id}
+      title="Your business"
+      tone="settings"
+      icon={Store}
+      value={basicsWords(profile)}
+      done={all.length > 0}
+      searching={q !== ""}
       hidden={q !== "" && shown.length === 0}
-      info={<p>From your business profile. Every agent is told these.</p>}
-      status={
-        <Link
-          href={href(`/c/${session.orgSlug}/settings/business`)}
-          className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}
-          aria-label="Edit in Business profile"
-        >
-          Edit
-        </Link>
-      }
+      info={<p>From your business details. Every agent is told these.</p>}
     >
       {all.length === 0 ? (
         <p className="text-meta text-ink-muted">Nothing here yet.</p>
@@ -90,6 +97,7 @@ export function BusinessBasics({ profile, query }: { profile: BusinessProfile; q
           ))}
         </dl>
       )}
+      <EditInDetails />
     </Group>
   );
 }

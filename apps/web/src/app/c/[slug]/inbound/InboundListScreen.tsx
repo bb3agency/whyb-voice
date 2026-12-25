@@ -4,10 +4,10 @@
  * `/c/{slug}/inbound`: EVERY INBOUND LINE (D-997). A line says what one or more of the
  * business's numbers say when called, in one agent's voice; a draft may have no number yet.
  *
- * One row per line: its agent's mark, the name (a link stretched over the row) with the state
- * beside it, the numbers with today's calls under them (`LineToday`), and the actions at the
- * end: "Call back N" only while someone is waiting. New line asks only
- * for the agent; the server names the line and the owner renames it on its page.
+ * One line per line, in fixed columns: its name (a link stretched over the row), its state, whose
+ * voice it has, its numbers, today's counts (`LineToday`) and "Call back N" only while someone is
+ * waiting. New line asks only for the agent; the server names the line and the owner renames it on
+ * its page.
  */
 
 import Link from "next/link";
@@ -17,9 +17,10 @@ import { ChevronRight, Plus } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
-import { AgentMark } from "@/components/console/agentMark";
+import { AgentName } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { StatusPill } from "@/components/console/statusPill";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
@@ -29,8 +30,6 @@ import {
   ProblemNotice,
   RestrictionNote,
   Skeleton,
-  formatCount,
-  formatCountOf,
   formatPhone,
 } from "@/components/ui";
 import { useAgents } from "@/lib/api/agents";
@@ -39,6 +38,7 @@ import { useCreateInboundLine, useInboundLines, type InboundLine } from "@/lib/a
 import { todayOf, useInboundToday, type InboundToday } from "@/lib/api/inboundToday";
 import { useClientRealm } from "@/lib/api/session";
 
+import { CampaignTop } from "../campaigns/CampaignTop";
 import { FROM_LIST } from "../campaigns/jobBack";
 import { CallBackButton, TodayCounts } from "./LineToday";
 import { LineStatusPill } from "./lineStatus";
@@ -67,13 +67,9 @@ export function InboundListScreen({ slug }: { slug: string }) {
 
   return (
     <PageStack>
+      <CampaignTop list />
       <PageTop
-        summary={
-          <>
-            What your numbers say when someone calls.
-            {today.data ? <DaySentence today={today.data} /> : null}
-          </>
-        }
+        summary={empty ? "What your numbers say when someone calls." : undefined}
         actions={empty || adding ? undefined : newButton}
       />
       <Panel className="empty:hidden">
@@ -121,23 +117,6 @@ export function InboundListScreen({ slug }: { slug: string }) {
   );
 }
 
-/** Every line's day added up, from the same counts the rows print. Nothing on a day without a call. */
-function DaySentence({ today }: { today: InboundToday }) {
-  const sum = (key: "answered" | "call_back" | "missed") => today.lines.reduce((total, line) => total + line[key], 0);
-  const answered = sum("answered");
-  const asked = sum("call_back");
-  const missed = sum("missed");
-  if (answered + missed === 0) return null;
-  return (
-    <>
-      {" "}
-      Today: <b>{formatCountOf(answered, "call")}</b> answered
-      {asked > 0 ? <>, {formatCount(asked)} {asked === 1 ? "wants" : "want"} a call-back</> : null}
-      {missed > 0 ? <>, {formatCount(missed)} missed</> : null}.
-    </>
-  );
-}
-
 function LineRow({
   slug,
   line,
@@ -152,42 +131,42 @@ function LineRow({
   href: string;
 }) {
   const counts = todayOf(today, line.id);
-  // Three columns where the day's counts fit on one line; under that they stand below the name.
+  // Under `xl` the numbers and the day's counts take a second line, under the name.
   return (
-    <li className="relative isolate grid grid-cols-1 gap-x-6 gap-y-2 py-4 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] page-lg:max-xl:grid-cols-[minmax(0,1fr)_auto] page-lg:items-center xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_13rem]">
-      <div className="flex min-w-0 items-center gap-3">
-        <AgentMark id={line.agent_id} name={line.agent_name} size="lg" className="self-start page-lg:self-center" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <Link
-              href={href}
-              className="min-w-0 rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-            >
-              {line.name}
-            </Link>
-            <LineStatusPill line={line} />
-          </div>
-          <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">Voice: {line.agent_name}</p>
-        </div>
-        <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-ink-muted page-lg:hidden" />
+    <li className="relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] xl:min-h-15.5 xl:grid-cols-[minmax(0,10.5rem)_minmax(0,1fr)_minmax(0,7rem)_9.25rem_minmax(0,17rem)_auto_auto]">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 xl:contents">
+        <Link
+          href={href}
+          className="min-w-0 rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          {line.name}
+        </Link>
+        <span className="flex flex-wrap items-center gap-2">
+          <LineStatusPill line={line} />
+          {line.numbers.length === 0 ? <StatusPill tone="warn">No number yet</StatusPill> : null}
+        </span>
       </div>
-      <div className="min-w-0 space-y-0.5 pl-12 xl:pl-0">
-        <p className={`text-body tabular-nums [overflow-wrap:anywhere] ${line.numbers.length ? "text-ink" : "text-ink-muted"}`}>
-          {line.numbers.length === 0
-            ? "No number yet"
-            : line.numbers.map((number, i) => (
-                <Fragment key={number.id}>
-                  {i > 0 ? ", " : null}
-                  <span className="whitespace-nowrap">{formatPhone(number.e164)}</span>
-                </Fragment>
-              ))}
-        </p>
+      <span className="min-w-0 truncate text-body text-ink-muted max-xl:hidden" title={line.agent_name}>
+        <AgentName id={line.agent_id} name={line.agent_name} />
+      </span>
+      <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 xl:contents">
+        <span className="text-body text-ink-muted xl:hidden">
+          <AgentName id={line.agent_id} name={line.agent_name} />
+        </span>
+        <span className="min-w-0 text-body tabular-nums text-ink-muted">
+          {line.numbers.map((number, i) => (
+            <Fragment key={number.id}>
+              {i > 0 ? ", " : null}
+              <span className="whitespace-nowrap">{formatPhone(number.e164)}</span>
+            </Fragment>
+          ))}
+        </span>
         <TodayCounts slug={slug} lineId={line.id} line={line.name} day={today?.day} today={counts} failed={todayFailed} />
       </div>
-      <div className="flex flex-wrap items-center gap-3 pl-12 empty:hidden page-lg:max-xl:col-start-2 page-lg:max-xl:row-span-2 page-lg:max-xl:row-start-1 page-lg:flex-nowrap page-lg:justify-end page-lg:pl-0">
+      <span className="flex justify-end max-xl:col-start-1 max-xl:justify-start max-xl:empty:hidden xl:w-32">
         <CallBackButton slug={slug} lineId={line.id} line={line.name} waiting={counts?.waiting ?? 0} />
-        <ChevronRight aria-hidden className="hidden h-5 w-5 shrink-0 text-ink-muted page-lg:block" />
-      </div>
+      </span>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint max-xl:col-start-2 max-xl:row-span-2 max-xl:row-start-1" />
     </li>
   );
 }

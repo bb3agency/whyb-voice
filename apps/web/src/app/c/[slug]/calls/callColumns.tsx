@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, PhoneIncoming, PhoneOutgoing } from "lucide-react";
 
 import { HoverCard } from "@/components/arc/hover-card";
 
@@ -16,8 +16,9 @@ import type { CallSummary } from "@/lib/api/client";
 import type { ReadAheadProps } from "@/lib/readAhead";
 import { type OutcomeKind, callOutcome, callRowLine, callTitle, callbackOverdue } from "@/lib/callReview";
 import { callResult } from "@/lib/resultTone";
+import { shortWhen } from "@/lib/shortWhen";
 
-import { type CallSource, CallSourceLabel, callSource } from "./callSource";
+import { CallSourceLabel, callSource } from "./callSource";
 import { type LiveView, type LogCall, LiveLength, LiveMark, LiveSheen, liveLine, liveWords } from "./liveRows";
 
 export function isLive(call: Pick<CallSummary, "status">): boolean {
@@ -30,7 +31,7 @@ export function liveOf(call: CallSummary): LiveView | null {
 }
 
 /** Whether the row opens the call's own page; false while that page has nothing to show. */
-function opensOf(call: CallSummary): boolean {
+export function opensOf(call: CallSummary): boolean {
   return isLogCall(call) ? (call.opens ?? true) : true;
 }
 
@@ -45,6 +46,46 @@ export function callAt(call: Pick<CallSummary, "started_at" | "created_at">): st
 
 export function wayWord(call: Pick<CallSummary, "direction">): string {
   return call.direction === "outbound" ? "Outgoing" : "Incoming";
+}
+
+/** Which way the call went: an arrow in its own colour, and the word for a screen reader. */
+export function WayMark({ call }: { call: Pick<CallSummary, "direction"> }) {
+  const out = call.direction === "outbound";
+  const Icon = out ? PhoneOutgoing : PhoneIncoming;
+  return (
+    <span data-place={out ? "festival" : "sea"} title={wayWord(call)} className="flex h-lh shrink-0 items-center text-(--place)">
+      <Icon aria-hidden className="size-4" />
+      <span className="sr-only">{wayWord(call)}:</span>
+    </span>
+  );
+}
+
+/**
+ * When the call was, short. A call nobody answered has no start, which is the time its own page says, so
+ * its row says the whole of when it was placed.
+ */
+export function CallWhen({ call }: { call: Pick<CallSummary, "started_at" | "created_at"> }) {
+  const at = callAt(call);
+  if (!at) return <>—</>;
+  return (
+    <time dateTime={at} title={formatIST(at)}>
+      {call.started_at ? shortWhen(at) : formatIST(at)}
+    </time>
+  );
+}
+
+/** The number and the source on a row whose call has no page yet: nowhere else says them. */
+export function UnopenedFacts({ call }: { call: CallSummary }) {
+  if (opensOf(call)) return null;
+  const source = callSource(call);
+  return (
+    <>
+      {call.lead_name?.trim() && call.caller_e164 ? (
+        <MonoValue className="whitespace-nowrap text-meta tabular-nums text-ink-muted">{formatPhone(call.caller_e164)}</MonoValue>
+      ) : null}
+      {source ? <CallSourceLabel source={source} oneLine /> : null}
+    </>
+  );
 }
 
 /** A live row's outcome: what is happening on the line, in words. It is no result yet, so no chip. */
@@ -150,16 +191,25 @@ export function FollowUpMark({ state }: { state: string | null | undefined }) {
 }
 
 /**
- * What a resting pointer sees of a call before opening it. Read-only, and every fact here
- * is also on the call's own screen: a preview is never the only place something is said.
+ * What a resting pointer sees of a call before opening it: what the one-line row has no room for. Read-only,
+ * and every fact here is also on the call's own screen, where a finger goes instead.
  */
 export function CallPreview({ call }: { call: CallSummary }) {
-  const line = callRowLine(call);
+  const live = liveOf(call);
+  const line = live ? { text: liveLine(live), pending: live.state === "unreported" } : callRowLine(call);
   const chips = call.captured_preview ?? [];
+  const source = callSource(call);
   return (
     <div className="space-y-2">
       <p className="font-semibold text-ink">{callTitle(call)}</p>
-      <p className={line.pending ? "italic text-ink-faint" : "text-ink"}>{line.text}</p>
+      <p className="flex flex-wrap items-center gap-x-3 text-meta text-ink-muted">
+        {call.lead_name?.trim() && call.caller_e164 ? (
+          <MonoValue className="whitespace-nowrap tabular-nums">{formatPhone(call.caller_e164)}</MonoValue>
+        ) : null}
+        <span className="whitespace-nowrap">{formatIST(callAt(call))}</span>
+        {source ? <CallSourceLabel source={source} oneLine /> : null}
+      </p>
+      {line.text ? <p className={line.pending ? "italic text-ink-faint" : "text-ink"}>{line.text}</p> : null}
       {chips.length > 0 ? (
         <dl className="space-y-0.5">
           {chips.map((chip) => (
@@ -183,163 +233,70 @@ export function TestCallTag() {
   );
 }
 
+const WORDS = "text-body tabular-nums text-ink-muted whitespace-nowrap";
+
 /**
- * The columns of the call log.
+ * The columns of the call log: ONE LINE PER CALL (founder, 26 Dec 2026). Which way, WHO (the lead's name, or
+ * the number when there is none), how it ENDED with what still waits on a person beside it, which AGENT, how
+ * LONG and WHEN.
  *
- * The row says WHO (the lead's name, or the number when there is none), WHAT the call was
- * about (the one-line headline written after the call, never the last thing said), which AGENT
- * and which WAY, how it ENDED, how LONG and WHEN. The number is printed in full (D-436) and is
- * never in an `href`; the row's one link carries the call id. With less room the agent and the
- * way move under the headline, and below `md` the result, length and time do too, so a row never
- * scrolls sideways.
+ * The number, the sentence about the call and the campaign or line it belongs to are on the call's own page
+ * and in the row's preview. The number is never in an `href`; the row's one link carries the call id. With
+ * less room the agent goes first and then the length, so a row never scrolls sideways.
  */
 export function callColumns({
   callHref,
   readAhead,
   menu,
-  sourceHref,
 }: {
   callHref: (id: string) => string;
   /** Reads a call's page ahead from its row (`useReadAhead`). */
   readAhead?: (id: string) => ReadAheadProps;
   /** The row's ⋯ menu (the call log's follow-up actions), as a last column. */
   menu?: (call: CallSummary) => ReactNode;
-  /** Where the campaign or Inbound line a call came from lives; with it, each row links there. */
-  sourceHref?: (source: CallSource) => string;
 }): DataColumn<CallSummary>[] {
+  // `renderHeader` on every column: the names are for a screen reader, the rows say the rest.
+  const unseen = { renderHeader: () => null };
   const caller: DataColumn<CallSummary> = {
     id: "caller",
     header: "Caller",
-    className: "max-w-0 w-full",
+    ...unseen,
+    className: "sm:min-w-52",
     cell: (call) => {
       const live = liveOf(call);
       const running = live?.state === "live";
-      const line = live ? { text: liveLine(live), pending: live.state === "unreported" } : callRowLine(call);
-      const named = Boolean(call.lead_name?.trim());
-      const source = sourceHref ? callSource(call) : null;
       const rowLink = !opensOf(call) ? (
         <span className="min-w-16 max-w-full font-semibold text-ink [overflow-wrap:anywhere]">{callTitle(call)}</span>
       ) : (
         <Link
           href={callHref(call.id)}
           {...readAhead?.(call.id)}
-          className="min-w-16 max-w-full rounded-sm font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
+          className="min-w-16 max-w-full rounded-sm font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
         >
           {callTitle(call)}
         </Link>
       );
       return (
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-3 text-body">
           {running && <LiveSheen />}
-          {/* The name keeps at least 4rem and wraps rather than cutting: with a zero minimum
-              the table sized this column around the number and tags alone, and the name was
-              crushed to one clipped letter; an ellipsis hid a number the owner rings back. */}
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            {(live ? running : isLive(call)) && <LiveDot />}
-            {/* Only where it adds something: over the rows it covers, a repeat of the row is noise. */}
-            {!opensOf(call) || !call.captured_preview?.length ? (
-              rowLink
-            ) : (
-              <HoverCard trigger={rowLink} label={`Preview of the call with ${callTitle(call)}`}>
-                <CallPreview call={call} />
-              </HoverCard>
-            )}
-            {named && call.caller_e164 && (
-              <MonoValue className={`whitespace-nowrap text-meta tabular-nums max-xl:hidden ${running ? "text-ink-muted" : "text-ink-faint"}`}>
-                {formatPhone(call.caller_e164)}
-              </MonoValue>
-            )}
+          <WayMark call={call} />
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <HoverCard trigger={rowLink} label={`Preview of the call with ${callTitle(call)}`}>
+              <CallPreview call={call} />
+            </HoverCard>
             {running && <LiveMark />}
             {call.test_call && <TestCallTag />}
-          </div>
-          {line.text ? (
-            <p
-              title={line.pending ? undefined : line.text}
-              className={`mt-0.5 line-clamp-2 text-meta [overflow-wrap:anywhere] ${line.pending ? "italic text-ink-faint" : "text-ink-muted"}`}
-            >
-              {line.text}
-            </p>
-          ) : null}
-          {/* The number, the way, the agent and the line, until each has room of its own. A line or
-              campaign whose name does not fit beside the agent goes under them rather than being cut. */}
-          <p className={`mt-1 whitespace-nowrap text-meta xl:hidden ${running ? "text-ink-muted" : "text-ink-faint"}`}>
-            {named && call.caller_e164 ? (
-              <>
-                <MonoValue className="tabular-nums">{formatPhone(call.caller_e164)}</MonoValue> ·{" "}
-              </>
-            ) : null}
-            {wayWord(call)}
-          </p>
-          <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-ink-muted xl:hidden">
-            {call.agent_name ? (
-              <span title={call.agent_name} className="max-w-[55%] shrink-0 truncate">
-                <AgentName id={call.agent_id} name={call.agent_name} />
-              </span>
-            ) : null}
-            {source && sourceHref && <CallSourceLabel oneLine source={source} href={sourceHref(source)} />}
-          </p>
-          <p className={`mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-meta md:hidden ${running ? "text-ink-muted" : "text-ink-faint"}`}>
-            {live ? (
-              <LiveResult live={live} />
-            ) : (
-              <>
-                <CallResult call={call} />
-                <NeedsYouMark call={call} />
-                {call.follow_up_state ? (
-                  <>
-                    <span aria-hidden>·</span>
-                    <FollowUpMark state={call.follow_up_state} />
-                  </>
-                ) : null}
-              </>
-            )}
-            <span aria-hidden>·</span>
-            <span className="tabular-nums">
-              {live?.state === "live" ? <LiveLength startedAt={live.startedAt} /> : formatDuration(call.duration_s || null)}
-            </span>
-            <span aria-hidden>·</span>
-            <span className="tabular-nums">{formatIST(callAt(call))}</span>
-          </p>
+            <UnopenedFacts call={call} />
+          </span>
         </div>
-      );
-    },
-  };
-  const agent: DataColumn<CallSummary> = {
-    id: "agent",
-    header: "Agent",
-    hideBelow: "xl", card: "none",
-    cell: (call) =>
-      // Two lines at most beside the mark, the whole name on hover: a long one made every row as
-      // tall as itself.
-      call.agent_name ? (
-        <span title={call.agent_name} className="block min-w-22 max-w-40 [&>span>span:last-child]:line-clamp-2">
-          <AgentName id={call.agent_id} name={call.agent_name} />
-        </span>
-      ) : (
-        <span className="text-ink-faint">—</span>
-      ),
-  };
-  const way: DataColumn<CallSummary> = {
-    id: "way",
-    header: "Which way",
-    hideBelow: "xl", card: "none",
-    cell: (call) => {
-      const source = sourceHref ? callSource(call) : null;
-      return (
-        <span className="flex min-w-32 max-w-52 min-[85.375rem]:min-w-40 flex-col items-start gap-0.5 text-meta text-ink-muted">
-          {wayWord(call)}
-          {source && sourceHref && <CallSourceLabel source={source} href={sourceHref(source)} />}
-        </span>
       );
     },
   };
   const result: DataColumn<CallSummary> = {
     id: "status",
     header: "Outcome",
-    // Room for its longest mark on one line; a longer outcome of the business's own wraps. No more:
-    // what it holds over, the caller's sentence beside it is cut for.
-    className: "min-w-44",
-    hideBelow: "md", card: "none",
+    ...unseen,
+    className: "w-full",
     flash: (call) => {
       const live = liveOf(call);
       return `${live ? `${live.state}:${live.status}` : call.status}|${call.outcome_tag ?? ""}|${call.business_outcome_label ?? ""}|${call.business_outcome_lead_status ?? ""}|${call.callback?.status ?? ""}|${call.follow_up_state ?? ""}`;
@@ -352,9 +309,15 @@ export function callColumns({
     },
     cell: (call) => {
       const live = liveOf(call);
-      if (live) return <LiveResult live={live} />;
+      if (live || isLive(call))
+        return (
+          <span className="inline-flex items-center gap-2">
+            {(live ? live.state === "live" : true) && <LiveDot />}
+            {live ? <LiveResult live={live} /> : <CallResult call={call} />}
+          </span>
+        );
       return (
-        <span className="flex flex-col items-start gap-0.5">
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <CallResult call={call} />
           <NeedsYouMark call={call} />
           <FollowUpMark state={call.follow_up_state} />
@@ -362,18 +325,31 @@ export function callColumns({
       );
     },
   };
+  const agent: DataColumn<CallSummary> = {
+    id: "agent",
+    header: "Agent",
+    ...unseen,
+    hideBelow: "lg",
+    cell: (call) =>
+      call.agent_name ? (
+        <span title={call.agent_name} className="block min-w-24 max-w-44 text-body text-ink-muted [&>span>span:last-child]:line-clamp-1">
+          <AgentName id={call.agent_id} name={call.agent_name} />
+        </span>
+      ) : null,
+  };
   const duration: DataColumn<CallSummary> = {
     id: "duration",
     header: "Length",
+    ...unseen,
     align: "right",
-    hideBelow: "md", card: "none",
+    hideBelow: "md",
     flash: (call) => (call.duration_s === null ? null : String(call.duration_s)),
     sort: { value: (call) => call.duration_s, kind: "number", first: "desc" },
     cell: (call) => {
       const live = liveOf(call);
       return (
-        <span className="whitespace-nowrap text-meta tabular-nums text-ink-muted">
-          {live?.state === "live" ? <LiveLength startedAt={live.startedAt} /> : formatDuration(call.duration_s || null)}
+        <span className={WORDS}>
+          {live?.state === "live" ? <LiveLength startedAt={live.startedAt} /> : call.duration_s ? formatDuration(call.duration_s) : null}
         </span>
       );
     },
@@ -381,28 +357,22 @@ export function callColumns({
   const started: DataColumn<CallSummary> = {
     id: "started",
     header: "When",
+    ...unseen,
     align: "right",
-    hideBelow: "md", card: "none",
     sort: { value: (call) => callAt(call), kind: "time", first: "desc" },
-    cell: (call) => (
-        <span
-        className="whitespace-nowrap text-meta tabular-nums text-ink-muted"
-      >
-        {formatIST(callAt(call))}
-      </span>
-    ),
+    cell: (call) => <span className={WORDS}>{liveOf(call)?.state === "live" ? "Now" : <CallWhen call={call} />}</span>,
   };
   const more: DataColumn<CallSummary>[] = menu
     ? [
         {
           id: "more",
           header: "More actions",
-          renderHeader: () => null,
-          className: "relative z-raised w-10 text-right",
+          ...unseen,
+          className: "relative z-raised w-10 sm:pl-0 text-right",
           // Nothing to follow up while the call is still on the line.
           cell: (call) => (liveOf(call)?.state === "live" ? null : menu(call)),
         },
       ]
     : [];
-  return [caller, agent, way, result, duration, started, ...more];
+  return [caller, result, agent, duration, started, ...more];
 }

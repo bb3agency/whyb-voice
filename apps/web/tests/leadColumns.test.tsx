@@ -16,6 +16,7 @@ import {
   type ApiCall,
 } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
+import { filterButton, openFilters, pageMenuItem, showTheTable } from "./listTools";
 
 /** What the table asks for before anyone chooses (`lib/leadLabels.DEFAULT_LEAD_COLUMNS`). */
 const USUAL = "name,need,next_step,last_call,status";
@@ -240,6 +241,7 @@ async function lensSentTo(
 describe("the column chooser reaches the table AND the file", () => {
   it("renders exactly the columns the server resolved, in its order", async () => {
     await renderClientPage(<LeadsPage />, routes());
+    await showTheTable();
     const headers = (await screen.findAllByRole("columnheader")).map(
       (h) => h.textContent,
     );
@@ -270,42 +272,49 @@ describe("the column chooser reaches the table AND the file", () => {
     // The chooser starts from what the table SHOWS (the server's resolved list) and
     // unticks from there. The checkboxes carry the column's own visible label — axe
     // cannot see a placeholder, and neither can a person.
-    await screen.findAllByRole("columnheader");
-    fireEvent.click(screen.getByRole("button", { name: /Choose columns/ }));
+    fireEvent.click(await pageMenuItem("Choose columns"));
     fireEvent.click(await screen.findByLabelText("Budget band"));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
     expect(await lensSentTo(calls, "/v1/leads/search")).toEqual({
       limit: 100,
       columns: "name,phone,updated_at",
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Export CSV/ }),
-    );
+    fireEvent.click(await pageMenuItem(/Export CSV/));
     // THE MIRRORING, at the seam: the file's columns are the table's columns.
     expect(await lensSentTo(calls, "/v1/leads/export.csv")).toEqual({
       columns: "name,phone,updated_at",
     });
   });
 
-  it("disables the chooser with a reason rather than showing an empty one when the list fails", async () => {
+  it("goes back to one line each, asking for the usual columns again", async () => {
+    const { calls } = await renderClientPage(<LeadsPage />, routes());
+    await showTheTable();
+    expect(await screen.findByRole("columnheader", { name: "Budget band" })).toBeTruthy();
+    fireEvent.click(await pageMenuItem("Choose columns"));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to one line each" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await vi.waitFor(() => expect(screen.queryByRole("columnheader", { name: "Budget band" })).toBeNull());
+    expect((await lensSentTo(calls, "/v1/leads/search")).columns).toBe(USUAL);
+  });
+
+  it("offers no chooser over a list that did not load, and says it did not", async () => {
     await renderClientPage(
       <LeadsPage />,
       routes({
         "POST /v1/leads/search": problem(503, { title: "Service unavailable" }),
       }),
     );
-    const button = (await screen.findByRole("button", {
-      name: /Columns/,
-    })) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(button.title).toContain("The columns did not load");
+    expect(await screen.findByText(/Your leads did not load/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^More for your/ })).toBeNull();
   });
 });
 
 describe("the facet rail is the extraction schema, and its filters reach the file", () => {
   it("offers the schema's enum values with the server's counts", async () => {
     await renderClientPage(<LeadsPage />, routes());
+    await openFilters();
     // The group's label is a visible <legend>, not an aria-label.
     // TWO of them, and that is correct: the facet group's <legend> and the table's
     // column header both name the same extraction field. Asserted as "at least one"
@@ -314,7 +323,7 @@ describe("the facet rail is the extraction schema, and its filters reach the fil
     expect((await screen.findAllByText("Budget band")).length).toBeGreaterThan(
       0,
     );
-    const chip = await screen.findByRole("button", { name: /^Over 50l/ });
+    const chip = await filterButton(/^Over 50l/);
     expect(chip).toBeTruthy();
     // A value the data holds and the capture list no longer declares is offered and
     // said to be retired, rather than being silently unfilterable.
@@ -330,7 +339,7 @@ describe("the facet rail is the extraction schema, and its filters reach the fil
       }),
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: /^Over 50l/ }));
+    fireEvent.click(await filterButton(/^Over 50l/));
 
     expect(await lensSentTo(calls, "/v1/leads/search")).toEqual({
       limit: 100,
@@ -341,9 +350,7 @@ describe("the facet rail is the extraction schema, and its filters reach the fil
       f: ["budget_band:over_50l"],
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Export CSV/ }),
-    );
+    fireEvent.click(await pageMenuItem(/Export CSV/));
     expect(await lensSentTo(calls, "/v1/leads/export.csv")).toEqual({
       f: ["budget_band:over_50l"],
       columns: USUAL,
@@ -359,6 +366,8 @@ describe("the facet rail is the extraction schema, and its filters reach the fil
         "/v1/leads/facets": problem(503, { title: "Service unavailable" }),
       }),
     );
+    // Said while they are closed, and in full once they are open.
+    fireEvent.click(await screen.findByRole("button", { name: "Open filters" }));
     const alerts = await screen.findAllByRole("alert");
     expect(
       alerts.some((a) => a.textContent?.includes("Service unavailable")),
@@ -395,9 +404,7 @@ describe("saved views", () => {
       "POST /v1/leads/views": VIEW,
     });
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: /Save this view/ }),
-    );
+    fireEvent.click(await filterButton(/Save this view/));
     fireEvent.change(await screen.findByLabelText("Name this view"), {
       target: { value: "My leads" },
     });
@@ -448,6 +455,7 @@ describe("saved views", () => {
         "/v1/leads/views": problem(503, { title: "Service unavailable" }),
       }),
     );
+    await openFilters();
     const line = await screen.findByText("Your saved views did not load.");
     expect(within(line).getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(screen.queryByLabelText("Saved view")).toBeNull();

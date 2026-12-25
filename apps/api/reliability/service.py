@@ -326,7 +326,7 @@ async def claim_idempotency(
                 "We started this earlier and could not confirm it finished, so we will not "
                 "do it again by ourselves."
             ),
-            remediation="Check whether it happened (calls show in Call logs) before you try again.",
+            remediation="Check whether it happened (calls show in Calls) before you try again.",
         )
     if status in ("processing", "failed"):
         # CAS the record back to processing; whoever wins retries.

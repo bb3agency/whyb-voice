@@ -148,7 +148,7 @@ describe("the call log's live rows", () => {
       routes(
         () =>
           ended
-            ? [dialling({ status: "completed", live_state: null, started_at: ago(50), duration_s: 41, outcome_tag: "call_back_booked", headline: "Wants a call back on Monday", summary_state: "ready" })]
+            ? [dialling({ status: "completed", live_state: null, started_at: ago(50), duration_s: 41, outcome_tag: "call_back_booked", summary_state: "ready" })]
             : [dialling()],
         {
           "/v1/calls/live?ids=live1": () => {
@@ -158,7 +158,7 @@ describe("the call log's live rows", () => {
         },
       ),
     );
-    expect(await screen.findByText("Wants a call back on Monday")).toBeTruthy();
+    await waitFor(() => expect(document.querySelector("[data-result]")?.textContent).toBe("Call-back booked"));
     expect(screen.queryByText("Live")).toBeNull();
     expect(screen.queryByText("Call in progress")).toBeNull();
     // The ended row is a link to its call again and carries the outcome's mark.
@@ -183,7 +183,6 @@ describe("the call log's live rows", () => {
       routes([dialling({ id: "old", created_at: ago(5 * 3600), live_state: "unreported" }), call()]),
     );
     expect((await screen.findAllByText("Ended — details coming")).length).toBeGreaterThan(0);
-    expect(screen.getByText("Details are on their way")).toBeTruthy();
     expect(screen.queryByText("Live")).toBeNull();
     expect(calls.some((c) => c.path.startsWith("/v1/calls/live"))).toBe(false);
   });

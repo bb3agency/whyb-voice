@@ -3,6 +3,7 @@
 // Adapted from interior.dev (github.com/ddoemonn/interior @3148000), MIT License,
 // Copyright (c) 2026 ozzy. Full notice: ./LICENSE.
 
+import Link from "next/link";
 import { useCallback, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 
@@ -17,7 +18,15 @@ export type TabItem = {
   disabled?: boolean;
   /** `variant="pills"` only: the classes of this tab when selected (its fill and text). */
   accent?: string;
+  /** `variant="pills"` only: what stands after the words, such as how many wait there. */
+  after?: ReactNode;
 };
+
+/** One box of a row of places: a tab here, a link over the pages of one menu entry (`PlaceTabs`). */
+export const PLACE_TAB =
+  "flex h-9 shrink-0 items-center rounded-lg border border-line bg-surface px-4 text-body text-ink-muted outline-none max-sm:px-3 transition-colors duration-(--duration-fast) hover:border-ink-faint hover:text-ink focus-visible:ring-2 focus-visible:ring-brand touch:h-11";
+/** The open one, in its place's own colour (`data-place` on what is round it). */
+export const PLACE_TAB_ON = "border-transparent! bg-(--place-tint)! font-semibold text-ink!";
 
 export type TabsActivation = "automatic" | "manual";
 export type UseTabsOptions = {
@@ -196,6 +205,8 @@ export type TabsProps = {
    * (founder, 16 Nov 2026, the campaign page: "easier to identify which tab I am on").
    */
   variant?: "underline" | "pills";
+  /** `pills` only: pages of the same menu entry, as links among the tabs. `at` is how many tabs stand before them. */
+  links?: { at: number; items: { href: string; label: string }[] };
 };
 
 /**
@@ -220,6 +231,7 @@ export function Tabs({
   className = "",
   listClassName = "",
   variant = "underline",
+  links,
 }: TabsProps) {
   const { registry, hold, question } = useDraftHold();
   const tabs = useTabs({ items, value, defaultValue, onValueChange, activation, hold });
@@ -236,11 +248,19 @@ export function Tabs({
         // Pills are drawn boxes: a line under them is one more edge than the row needs.
         className={`${variant === "pills" ? "" : "border-b border-line"} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${listClassName}`}
       >
+        {/* The links are no tabs, so they stand outside the list that says "tab 2 of 3" and take their
+            place in the row by `order`. */}
+        <div className={links ? "flex w-max gap-2" : "contents"}>
+        {links?.items.map((link) => (
+          <Link key={link.href} href={link.href} className={PLACE_TAB} style={{ order: links.at }}>
+            {link.label}
+          </Link>
+        ))}
         <div
           ref={listRef}
           {...tabs.tabListProps}
           aria-label={label}
-          className={variant === "pills" ? "flex w-max gap-2" : "flex w-max gap-6"}
+          className={links ? "contents" : variant === "pills" ? "flex w-max gap-2" : "flex w-max gap-6"}
         >
           {items.map((item, index) => {
             const selected = item.value === tabs.value;
@@ -250,6 +270,7 @@ export function Tabs({
                 <button
                   key={item.value}
                   {...tabProps}
+                  style={links ? { order: index < links.at ? index : index + 1 } : undefined}
                   className={`flex h-9 shrink-0 items-center rounded-lg border px-4 text-body outline-none max-sm:px-3 transition-colors duration-(--duration-fast) focus-visible:ring-2 focus-visible:ring-brand touch:h-11 ${
                     item.disabled
                       ? "cursor-default border-line text-ink-faint"
@@ -259,6 +280,7 @@ export function Tabs({
                   }`}
                 >
                   {item.label}
+                  {item.after}
                 </button>
               );
             }
@@ -278,6 +300,7 @@ export function Tabs({
               </button>
             );
           })}
+        </div>
         </div>
       </ScrollRegion>
 

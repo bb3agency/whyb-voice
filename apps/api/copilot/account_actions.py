@@ -1009,7 +1009,7 @@ async def _plan_fallback(session: AsyncSession, actor: ToolActor, args: Mapping[
             current=current_words,
             proposed="none",
             cost=None,
-            reversal="Set a phone again on the Line protection screen.",
+            reversal="Set a phone again on Inbound, If a line fails.",
             args={"phone": None},
         )
     raw = strip_invisible(parsed.phone).replace(" ", "")
@@ -1030,7 +1030,7 @@ async def _plan_fallback(session: AsyncSession, actor: ToolActor, args: Mapping[
         current=current_words,
         proposed=_masked(valid),
         cost=None,
-        reversal="Change or remove it on the Line protection screen.",
+        reversal="Change or remove it on Inbound, If a line fails.",
         args={"phone": valid},
     )
 
@@ -1038,8 +1038,9 @@ async def _plan_fallback(session: AsyncSession, actor: ToolActor, args: Mapping[
 async def _execute_fallback(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`healer.protection.set_fallback_phone` / `clear_fallback_phone` — the Line
-    protection screen's Save and Remove."""
+    """`healer.protection.set_fallback_phone` / `clear_fallback_phone`: Save and Remove on
+    If a line fails.
+    """
     from apps.api.healer import protection
 
     phone = args.get("phone")
@@ -1065,7 +1066,7 @@ LINE_PROTECTION_PHONE: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="healer.fallback_phone_set",
-    where="on the Line protection screen",
+    where="on Inbound, If a line fails",
     schema=action_schema(
         "line_protection_phone",
         "Propose the backup phone callers are passed to when the agent cannot take calls."
@@ -1128,7 +1129,7 @@ async def _plan_source_create(
         current=None,
         proposed=parsed.source,
         cost=None,
-        reversal="Pause it on the Lead sources & hours screen.",
+        reversal="Pause it on the Sources and hours screen.",
         args={"source": parsed.source},
     )
 
@@ -1173,11 +1174,11 @@ LEAD_SOURCE_CREATE: Final = ActionTool(
     permission="org:manage",
     object_type="inbound_webhook",
     audit_action="lead_source.created",
-    where="on the Lead sources & hours screen",
+    where="on the Sources and hours screen",
     schema=action_schema(
         "lead_source_create",
         "Propose a new lead source address (portals and LeadSquared get one with the secret "
-        "in it). Meta Lead Ads is set up on the Lead sources & hours screen. Who calls its leads "
+        "in it). Meta Lead Ads is set up on the Sources and hours screen. Who calls its leads "
         "is the agent in the 'Call new leads' Follow-up." + PROPOSES_ONLY,
         {"source": {"type": "string", "enum": _SOURCE_KINDS}},
     ),
@@ -1333,7 +1334,7 @@ LEAD_SOURCE_MAPPING: Final = ActionTool(
     permission="org:manage",
     object_type="inbound_webhook",
     audit_action="lead_source.mapping_changed",
-    where="on the Lead sources & hours screen",
+    where="on the Sources and hours screen",
     schema=action_schema(
         "lead_source_mapping",
         "Propose the WHOLE field list of one lead source: each `field` (phone, name, "
@@ -1398,7 +1399,7 @@ async def _plan_source_switch(
 async def _execute_source_switch(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`ingest.service.set_active` — the Lead sources & hours screen's switch
+    """`ingest.service.set_active` — the Sources and hours screen's switch
     (`DELETE /v1/lead-sources/{id}` and `POST .../enable`)."""
     from apps.api.ingest.service import set_active
 
@@ -1423,7 +1424,7 @@ LEAD_SOURCE_SWITCH: Final = ActionTool(
     permission="org:manage",
     object_type="inbound_webhook",
     audit_action="lead_source.switched",
-    where="on the Lead sources & hours screen",
+    where="on the Sources and hours screen",
     schema=action_schema(
         "lead_source_switch",
         "Pause (on=false) or resume (on=true) one lead source." + PROPOSES_ONLY,
@@ -1451,8 +1452,7 @@ async def _plan_source_rotate(
     source, _active = await _source_row(session, parsed.lead_source_id)
     if source in CLIENT_SUPPLIED_SECRET_SOURCES:
         raise WriteRefusedError(
-            "this source uses the person's own app secret; it is replaced on the Lead sources & "
-            "hours screen"
+            "this source uses the person's own app secret; it is replaced on Sources and hours"
         )
     return Plan(
         object_id=str(parsed.lead_source_id),
@@ -1512,7 +1512,7 @@ LEAD_SOURCE_ROTATE: Final = ActionTool(
     permission="org:manage",
     object_type="inbound_webhook",
     audit_action="lead_source.secret_rotated",
-    where="on the Lead sources & hours screen",
+    where="on the Sources and hours screen",
     schema=action_schema(
         "lead_source_rotate",
         "Propose a new secret for one lead source; retire_old_now when it leaked." + PROPOSES_ONLY,
@@ -1572,7 +1572,7 @@ async def _plan_calling_rules(
         current=_rules_line(current),
         proposed=_rules_line(proposed),
         cost=None,
-        reversal="Change it again on the Lead sources & hours screen.",
+        reversal="Change it again on the Sources and hours screen.",
         args={
             "hours_start": proposed.hours_start.strftime("%H:%M"),
             "hours_end": proposed.hours_end.strftime("%H:%M"),
@@ -1625,7 +1625,7 @@ LEAD_CALLING_RULES: Final = ActionTool(
     permission="org:manage",
     object_type="lead_call_policy",
     audit_action="lead_calling.saved",
-    where="on the Lead sources & hours screen",
+    where="on the Sources and hours screen",
     schema=action_schema(
         "lead_calling_rules",
         "Propose the account's calling hours, days, after-hours handling and answering-"
@@ -1755,7 +1755,7 @@ HELD_LEAD_DECIDE: Final = ActionTool(
     permission="org:manage",
     object_type="lead_call_hold",
     audit_action="lead_calling.held_decided",
-    where="on the Lead sources & hours screen",
+    where="on the Sources and hours screen",
     schema=action_schema(
         "held_lead_decide",
         "Propose calling or dropping one lead held after hours (hold id from "
@@ -2264,7 +2264,7 @@ async def _plan_caps(session: AsyncSession, actor: ToolActor, args: Mapping[str,
         current=current,
         proposed=proposed,
         cost=None,
-        reversal="Change it again on Credits & billing.",
+        reversal="Change it again on Billing.",
         args={
             "cap_spend_inr": None if spend is None else str(spend),
             "cap_minutes": parsed.cap_minutes,
@@ -2304,7 +2304,7 @@ SPEND_CAPS_SET: Final = ActionTool(
     permission="org:manage",
     object_type="plans",
     audit_action="billing.caps.set",
-    where="on Credits & billing",
+    where="on Billing",
     schema=action_schema(
         "spend_caps_set",
         "Propose the account's own monthly spending and minute limits; null clears one."
@@ -2347,8 +2347,8 @@ async def _plan_auto_recharge(
     if enabled and state.mandate_status != "confirmed":
         raise WriteRefusedError(
             "auto-recharge needs an automatic payment method approved first, which the person "
-            "does themselves on Credits & billing; the assistant never sets up payments",
-            plain="Approve automatic payments on Credits & billing first.",
+            "does themselves on Billing; the assistant never sets up payments",
+            plain="Approve automatic payments on Billing first.",
         )
     try:
         # `save_auto_recharge`'s own bounds, asked before the card rather than after it.
@@ -2380,7 +2380,7 @@ async def _plan_auto_recharge(
             if enabled
             else None
         ),
-        reversal="Turn it off on Credits & billing; a recharge already started still lands.",
+        reversal="Turn it off on Billing; a recharge already started still lands.",
         args={
             "enabled": enabled,
             "threshold_inr": str(threshold),
@@ -2420,7 +2420,7 @@ AUTO_RECHARGE_SET: Final = ActionTool(
     permission="org:manage",
     object_type="auto_recharge",
     audit_action="billing.auto_recharge.saved",
-    where="on Credits & billing",
+    where="on Billing",
     schema=action_schema(
         "auto_recharge_set",
         "Propose switching auto-recharge on or off or changing its amounts (rupees as "
@@ -2525,7 +2525,7 @@ LOW_BALANCE_ALERT_SET: Final = ActionTool(
     permission="org:manage",
     object_type="organization",
     audit_action="billing.low_balance_alert.set",
-    where="on Credits & billing",
+    where="on Billing",
     schema=action_schema(
         "low_balance_alert_set",
         "Set the balance below which the person is warned credit is low (rupees as digits; "
@@ -2593,7 +2593,7 @@ AI_ALLOWANCE_EXTRA: Final = ActionTool(
     permission="org:manage",
     object_type="credit_ledger",
     audit_action="billing.ai_quota.extra_accepted",
-    where="on Credits & billing",
+    where="on Billing",
     schema=action_schema(
         "ai_allowance_extra",
         "Propose adding this month's extra AI help, paid from credit." + PROPOSES_ONLY,

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { RefundInFlight } from "@/lib/api/wallet";
@@ -41,9 +41,8 @@ describe("refunds on the way", () => {
           reaches_you_within_working_days: 7,
           set_aside: true,
         },
-      ]),
-    );
-    expect(await screen.findByText("Refunds on the way")).toBeTruthy();
+      ]), "Overview");
+    expect(await screen.findByRole("heading", { name: "Refund" })).toBeTruthy();
     expect(container.textContent).toContain("₹1,178.50");
     expect(container.textContent).toContain("Set aside from your balance.");
     expect(container.textContent).toContain("Reaches you within 7 working days.");
@@ -58,9 +57,8 @@ describe("refunds on the way", () => {
           reaches_you_within_working_days: 7,
           set_aside: false,
         },
-      ]),
-    );
-    expect(await screen.findByText("Refunds on the way")).toBeTruthy();
+      ]), "Overview");
+    expect(await screen.findByRole("heading", { name: "Refund" })).toBeTruthy();
     expect(container.textContent).not.toContain("Set aside from your balance.");
   });
 
@@ -71,24 +69,41 @@ describe("refunds on the way", () => {
       reaches_you_within_working_days: 7,
       set_aside: true,
     });
-    const { container } = await renderBillingHub(routes([refund("300.00"), refund("211.00")]));
+    const { container } = await renderBillingHub(routes([refund("300.00"), refund("211.00")]), "Overview");
     const more = await screen.findByRole("button", { name: "Show all 2 refunds" });
     expect(container.textContent).not.toContain("₹211");
     fireEvent.click(more);
     expect(container.textContent).toContain("₹211");
   });
 
+  it("says on the folded row that a refund is on its way", async () => {
+    const refund = (amount_inr: string) => ({ amount_inr, requested_at: "2026-12-10T06:30:00Z", reaches_you_within_working_days: 7, set_aside: true });
+    await renderBillingHub(routes([refund("300.00"), refund("211.00")]));
+    const row = (await screen.findByRole("heading", { name: "Refunds" })).closest("section") as HTMLElement;
+    expect(within(row).getByRole("button", { name: "Refunds" }).getAttribute("aria-expanded")).toBe("false");
+    expect(row.textContent).toContain("₹300 and 1 more");
+    expect(within(row).getAllByText("On its way")[0]!.closest("[hidden]")).toBeNull();
+  });
+
+  it("keeps it in sight over the other views, which have no rows", async () => {
+    await renderBillingHub(
+      routes([{ amount_inr: "300.00", requested_at: "2026-12-10T06:30:00Z", reaches_you_within_working_days: 7, set_aside: true }]),
+      "Statements",
+    );
+    expect(await screen.findByRole("heading", { name: "Refunds on the way" })).toBeTruthy();
+  });
+
   it("holds the views until it is known, so a late refund never pushes them down", async () => {
     await renderBillingHub({ ...routes([]), "/v1/billing/wallet/refunds": stillLoading() });
     await screen.findByText("Calling credit");
-    expect(screen.queryByRole("radio", { name: "Statements" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Statements" })).toBeNull();
     // An answer that never comes does not hide them for good.
-    expect(await screen.findByRole("radio", { name: "Statements" }, { timeout: 6_000 })).toBeTruthy();
+    expect(await screen.findByRole("tab", { name: "Statements" }, { timeout: 6_000 })).toBeTruthy();
   }, 10_000);
 
   it("draws nothing when no refund is in flight", async () => {
-    const { container } = await renderBillingHub(routes([]));
+    await renderBillingHub(routes([]));
     await screen.findByText("Calling credit");
-    expect(container.textContent).not.toContain("Refunds on the way");
+    expect(screen.queryByRole("heading", { name: /Refund/ })).toBeNull();
   });
 });

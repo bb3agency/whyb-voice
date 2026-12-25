@@ -358,7 +358,7 @@ async def _call_detail(session: AsyncSession, context: ToolContext, args: Mappin
     try:
         await crm_service.recording_ref_for(session, call_id)
         recording = (
-            "A recording exists; it plays on this call's screen under Call logs, for "
+            "A recording exists; it plays on this call's screen under Calls, for "
             "people allowed to hear recordings."
         )
     except ProblemError:
@@ -392,7 +392,7 @@ async def _call_detail(session: AsyncSession, context: ToolContext, args: Mappin
 
 
 async def _calls_live(session: AsyncSession, context: ToolContext, args: Mapping[str, Any]) -> str:
-    """`crm_service.list_calls`, once per in-flight status — the reader the Call logs
+    """`crm_service.list_calls`, once per in-flight status — the reader the Calls
     screen filters with."""
     del context, args
     rows = []
@@ -710,7 +710,7 @@ async def _billing_overview(
             return "none to divide by" if value is None else display_inr(value)
 
         goal = (
-            "no call result counts as the goal yet (set one under Lead details, How calls end)"
+            "no call result counts as the goal yet (set one on What is noted, How calls end)"
             if not goals
             else "per call that ended "
             + " or ".join(f"'{label}'" for label in goals)
@@ -722,7 +722,7 @@ async def _billing_overview(
             f"hot or won) {each(cost.per_lead_inr)}; {goal}."
         )
     lines.append(
-        "To add credit: the Add credit button at the top of the Credits & billing screen. "
+        "To add credit: the Add credit button at the top of the Billing screen. "
         "The assistant cannot take a payment."
     )
     return _clean(" ".join(lines))
@@ -794,13 +794,13 @@ async def _verification_status(
         needs_address=await account_needs_address(session, tenant_id=context.tenant_id),
     )
     lines.append(
-        "Business profile: ready for an agent to go live."
+        "Business details: ready for an agent to go live."
         if not blockers
-        else "Business profile still needs: " + ", ".join(blockers) + "."
+        else "Business details still needs: " + ", ".join(blockers) + "."
     )
     lines.append(
         "Documents are uploaded and the pledge is accepted by the person on the Verify "
-        "your business screen; the business profile is on the Business profile screen. "
+        "your business screen; the business profile is on the Business details screen. "
         "The assistant cannot upload documents or accept anything for them."
     )
     lines.extend(await _rights_desk_lines(session))
@@ -904,7 +904,7 @@ async def _integrations_status(
     )
     lines.append(
         "A new source's address and secret, and a new endpoint's secret, are shown once to "
-        "the person who confirms; Meta Lead Ads is set up on the Lead sources & hours screen. "
+        "the person who confirms; Meta Lead Ads is set up on the Sources and hours screen. "
         "IndiaMART, 99acres, MagicBricks, Housing.com and LeadSquared get one address with "
         "the secret in it: pasted into IndiaMART's Lead Manager or a LeadSquared webhook, "
         "or sent to the portal's account manager. LeadSquared as a destination for leads "
@@ -1223,7 +1223,7 @@ async def _voices_offered(
 async def _billing_settings(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
-    """Credits & billing's settings reads: the spending limits (`caps.read_caps` and
+    """Billing's settings reads: the spending limits (`caps.read_caps` and
     `read_spend_counters`), auto-recharge (`read_auto_recharge`), the low-credit line
     (`chosen_low_balance_line`) and this month's AI help (`read_ai_quota`)."""
     del args
@@ -1317,7 +1317,7 @@ async def _script_promo_check(
 
 
 async def _rights_desk_lines(session: AsyncSession) -> list[str]:
-    """The Data rights screen's desk, for `verification_status`: counts and the open
+    """The Data requests screen's desk, for `verification_status`: counts and the open
     requests by deadline. Never a number; a request is answered on that screen.
 
     A line of an existing read rather than a tool of its own: Pip's tool array is held to
@@ -1325,7 +1325,7 @@ async def _rights_desk_lines(session: AsyncSession) -> list[str]:
     counts = await rights_desk.counts(session)
     if not counts.open:
         return [
-            "Customer data requests: none open. Log one on Data rights when a customer asks "
+            "Customer data requests: none open. Log one on Data requests when a customer asks "
             "to see, correct or erase their data; it must be answered within 90 days."
         ]
     now = datetime.now(UTC)
@@ -1343,7 +1343,7 @@ async def _rights_desk_lines(session: AsyncSession) -> list[str]:
             f"{ist_stamp(request.received_at)}: {when} [ref {request.subject_ref[:8]}]"
         )
     lines.append(
-        "Answer them on Data rights: Export answers an access request, Erase an erasure "
+        "Answer them on Data requests: Export answers an access request, Erase an erasure "
         "request; the person's number is typed there. The assistant cannot answer one."
     )
     return lines
@@ -1424,7 +1424,7 @@ async def _agent_known_facts(
     ]
     if found.computed_at is not None and found.calls_read:
         lines.append(f"Last chosen {ist_stamp(found.computed_at)} from {found.calls_read} call(s).")
-    lines.append("The owner sees the same on the agent's What it knows tab.")
+    lines.append("The owner sees the same under What it knows on the agent's page.")
     return "\n".join(lines)
 
 

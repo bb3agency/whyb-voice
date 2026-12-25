@@ -222,7 +222,7 @@ function routes(over: Record<string, unknown> = {}) {
 
 describe("the usage panel", () => {
   it("prints rupees from the string the API sent, without going through a float", async () => {
-    const { container } = await renderBillingHub(routes(), "Usage");
+    const { container } = await renderBillingHub(routes(), "Overview");
 
     await screen.findByText("Extra charges");
     // Grouped the Indian way, paise intact, and identical on the tile and in the table —
@@ -246,7 +246,7 @@ describe("the usage panel", () => {
     // exactly what this whole slice exists to remove.
     const { container } = await renderBillingHub(
       routes({ "/v1/usage": surchargedUsage() }),
-      "Usage",
+      "Overview",
     );
 
     await screen.findByText("Extra charges");
@@ -275,7 +275,7 @@ describe("the usage panel", () => {
   it("sends an owner from the upgrade charge to the setting that causes it", async () => {
     const { container } = await renderBillingHub(
       routes({ "/v1/usage": surchargedUsage() }),
-      "Usage",
+      "Overview",
     );
 
     await screen.findByText("Extra charges");
@@ -285,7 +285,7 @@ describe("the usage panel", () => {
   });
 
   it("does not offer the model picker from a month nothing was surcharged", async () => {
-    await renderBillingHub(routes(), "Usage");
+    await renderBillingHub(routes(), "Overview");
 
     await screen.findByText("Extra charges");
     expect(screen.queryByRole("link", { name: "Change AI model" })).toBeNull();
@@ -318,7 +318,7 @@ describe("the usage panel", () => {
           month_charges_inr: "15218.00",
         }),
       }),
-      "Usage",
+      "Overview",
     );
 
     await screen.findByText("Extra charges");
@@ -340,7 +340,7 @@ describe("the usage panel", () => {
   it("prints no upgrade line on a month nothing was surcharged", async () => {
     // Every plan today quotes no surcharge, so this is the shipped shape: a ₹0.00 row
     // invites a question about nothing, and the total is what it always was.
-    const { container } = await renderBillingHub(routes(), "Usage");
+    const { container } = await renderBillingHub(routes(), "Overview");
 
     await screen.findByText("Extra charges");
     expect(container.textContent).not.toContain("AI model upgrade");
@@ -352,7 +352,7 @@ describe("the usage panel", () => {
     // 2026) and the statement keeps the exact rate.
     const { container } = await renderBillingHub(
       routes({ "/v1/usage": usage({ overage_rate_inr: "7.1250" }) }),
-      "Usage",
+      "Overview",
     );
 
     // Wait on the panel, then judge the rate — so a rounded rate fails on the assertion
@@ -365,7 +365,7 @@ describe("the usage panel", () => {
   it("prints the metered minutes under the display rule, never the raw string", async () => {
     // A client screen shows at most one decimal (founder, 27 Oct 2026); the invoice keeps
     // the exact figure. The minutes go through the shared formatter like every number.
-    const { container } = await renderBillingHub(routes(), "Usage");
+    const { container } = await renderBillingHub(routes(), "Overview");
 
     const label = await screen.findByText("Minutes used");
     const tile = label.parentElement?.textContent ?? "";
@@ -389,7 +389,6 @@ describe("the usage panel", () => {
         "/v1/usage": problem(403, { title: "Forbidden" }),
         "/v1/billing/caps": problem(403, { title: "Forbidden" }),
       },
-      "Usage",
     );
 
     await screen.findByText("Only an account owner can see spending.");
@@ -411,7 +410,7 @@ describe("the usage panel", () => {
           detail: "We could not read this month's usage.",
         }),
       }),
-      "Usage",
+      "Overview",
     );
 
     expect(await screen.findByRole("alert")).toBeTruthy();
@@ -427,11 +426,15 @@ describe("the usage panel", () => {
   it("says a cap has stopped outgoing calls, and that incoming ones still get through", async () => {
     const { container } = await renderBillingHub(
       routes({ "/v1/usage": usage({ capped: true, minutes_left: 0 }) }),
-      "Usage",
     );
 
     await screen.findByText("Outgoing calls paused. Spending limit reached.");
-    expect(screen.getByRole("link", { name: "Raise my limit" }).getAttribute("href")).toBe("#spending-limit");
+    const raise = screen.getByRole("link", { name: "Raise my limit" });
+    expect(raise.getAttribute("href")).toBe("#spending-limit");
+    // It opens the row it leads to, which is folded until then.
+    expect(screen.getByRole("button", { name: "Spending limit" }).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(raise);
+    expect(screen.getByRole("button", { name: "Spending limit" }).getAttribute("aria-expanded")).toBe("true");
     // The sentence that prevents the support call: a stopped account looks like an
     // outage until someone says which half of it stopped.
     expect(container.textContent).toContain(
@@ -445,7 +448,7 @@ describe("the usage panel", () => {
     // limit". The field reads the grouping and sends the number.
     const { calls } = await renderBillingHub(
       routes({ "PUT /v1/billing/caps": { ...CAPS, client_cap_minutes: 1000 } }),
-      "Usage",
+      "Overview",
     );
 
     const minutes = await screen.findByLabelText(/^Minutes a month/);
@@ -461,7 +464,7 @@ describe("the usage panel", () => {
   it("offers no runway figure when the server did not compute one", async () => {
     // `minutes_left` is null for a managed plan with no cap. "About 0 minutes left" would
     // read as an account about to stop dialling.
-    const { container } = await renderBillingHub(routes(), "Usage");
+    const { container } = await renderBillingHub(routes(), "Overview");
 
     await screen.findByText("Minutes used");
     expect(container.textContent).not.toContain("of calling left this month");

@@ -8,7 +8,6 @@
  * `sources.ts` are the same kind and stay there.
  */
 export const DNC_COPY = {
-  description: "Numbers your agents never dial.",
   fieldHeading: "Check or add a number",
   fieldLabel: "Phone numbers",
   fieldExample: "98765 43210",

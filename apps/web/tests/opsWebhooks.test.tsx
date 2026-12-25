@@ -8,6 +8,8 @@ import {
   type VendorWebhook,
 } from "@/lib/api/vendorWebhooks";
 
+import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
+
 import { renderAdminPage } from "./harness";
 
 /** The addresses vendors call us on: state at a glance, the set-up behind one press. */
@@ -54,7 +56,7 @@ function openFold() {
 
 describe("WebhooksPanel", () => {
   it("shows each state closed, and the address, events and test once opened", async () => {
-    const { calls } = renderAdminPage(<WebhooksPanel access={ALLOWED} />, {
+    const { calls } = renderAdminPage(<FoldGroup rows><WebhooksPanel access={ALLOWED} /></FoldGroup>, {
       [WEBHOOKS_PATH]: { webhooks: [RAZORPAY, RESEND] },
       [`POST ${WEBHOOKS_PATH}/razorpay/test`]: {
         outcome: "blocked",
@@ -75,7 +77,7 @@ describe("WebhooksPanel", () => {
   });
 
   it("opens by itself when a vendor is being refused, and says why", async () => {
-    renderAdminPage(<WebhooksPanel access={ALLOWED} />, {
+    renderAdminPage(<FoldGroup rows><WebhooksPanel access={ALLOWED} /></FoldGroup>, {
       [WEBHOOKS_PATH]: {
         webhooks: [
           {
@@ -89,12 +91,13 @@ describe("WebhooksPanel", () => {
       },
     });
     expect(await screen.findByText("1 to fix")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Webhooks" }).getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Open Razorpay payments" }));
     expect(screen.getByText("The secret there and here are not the same.")).toBeTruthy();
   });
 
   it("connects Resend with a key that is sent once and cleared", async () => {
-    const { calls } = renderAdminPage(<WebhooksPanel access={ALLOWED} />, {
+    const { calls } = renderAdminPage(<FoldGroup rows><WebhooksPanel access={ALLOWED} /></FoldGroup>, {
       [WEBHOOKS_PATH]: { webhooks: [RESEND] },
       [`POST ${WEBHOOKS_PATH}/resend/connect`]: {
         result: "created",
@@ -120,7 +123,7 @@ describe("WebhooksPanel", () => {
   });
 
   it("says when the record could not be read, not that nothing was heard", async () => {
-    renderAdminPage(<WebhooksPanel access={ALLOWED} />, {
+    renderAdminPage(<FoldGroup rows><WebhooksPanel access={ALLOWED} /></FoldGroup>, {
       [WEBHOOKS_PATH]: { webhooks: [{ ...RAZORPAY, heard_known: false, last_received_at: null }] },
     });
     expect(await screen.findByText("The record could not be read.")).toBeTruthy();

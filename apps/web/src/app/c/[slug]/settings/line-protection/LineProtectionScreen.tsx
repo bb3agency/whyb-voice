@@ -9,7 +9,6 @@ import { Field } from "@/components/arc/field";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { AgentName } from "@/components/console/agentMark";
-import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import {
@@ -22,7 +21,6 @@ import {
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
-  formatCountOf,
   formatIST,
   formatPhone,
 } from "@/components/ui";
@@ -48,40 +46,17 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
  *
  * Problems with their lines first (each in the server's own three sentences: what happened,
  * what we did, what they need to do), then suggested fixes for a struggling agent, which
- * change nothing until approved. The backup phone stands beside them: it is set once.
+ * change nothing until approved. The backup phone stands beside them: it is set once. Each says how it
+ * stands, so nothing is said over them.
  */
 export function LineProtectionScreen() {
   const { session, href } = useClientRealm();
   const slug = session.orgSlug;
   const write = useWriteAccess(session, "org:manage", "change line protection");
-  // The same reads the panels below make, from the cache, for the sentence at the top.
-  const incidents = useLineIncidents(session);
-  const phone = useFallbackPhone(session);
-  // Only from a read that arrived; while it is in flight or failed the sentence says nothing about
-  // the lines, and the problems panel below shows the loading or the refusal.
-  const items = incidents.isSuccess ? incidents.data.items : null;
-  // Lines, not incidents: one agent can have two open problems.
-  const open = items ? new Set(items.filter((item) => item.state === "open").map((item) => item.agent_id ?? item.id)).size : 0;
-  const restorable = items ? items.some((item) => item.can_restore) : false;
+  // The same read the panel below makes, from the cache.
+  const restorable = useLineIncidents(session).data?.items.some((item) => item.can_restore) ?? false;
   return (
     <PageStack>
-      <PageTop
-        summary={
-          <>
-            {items ? (
-              <>
-                <b>
-                  {open === 0
-                    ? "No line has a problem now."
-                    : `${formatCountOf(open, "line")} ${open === 1 ? "has" : "have"} a problem now.`}
-                </b>{" "}
-              </>
-            ) : null}
-            {phone.data && !phone.data.phone_e164 ? "No backup phone yet. " : null}
-            Keep callers covered if your agent fails.
-          </>
-        }
-      />
       <Panel className="empty:hidden">
         <RestrictionNote reason={write.reason} />
       </Panel>
@@ -129,7 +104,11 @@ function BackupPhone({
   useUnsavedGuard(changed);
 
   return (
-    <Section panel title="Backup phone">
+    <Section
+      panel
+      title="Backup phone"
+      action={phone.data && !saved ? <StatusPill tone="warn">Not set yet</StatusPill> : undefined}
+    >
       {phone.error != null && <ProblemNotice what="Your backup phone did not load." error={phone.error} onRetry={() => phone.refetch()} />}
       {phone.isLoading ? (
         <Skeleton rows={2} label="Loading your backup phone" />

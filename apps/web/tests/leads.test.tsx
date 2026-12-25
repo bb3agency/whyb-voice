@@ -16,6 +16,7 @@ import {
   type ApiCall,
 } from "./harness";
 import { LEAD_FIELDS_CORE_ONLY } from "./fixtures/sharedReads";
+import { filterButton, isOff, pageMenuItem, showTheTable } from "./listTools";
 
 /**
  * The leads table — the client's own customer list, and the screen where a wrong number
@@ -251,19 +252,15 @@ describe("the CSV export offers itself only to a session that may use it", () =>
     };
     await renderClientPage(<LeadsPage />, routes({ ...SOMEBODY, "/v1/me": staff }));
 
-    const button = (await screen.findByRole("button", {
-      name: /Export CSV/,
-    })) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(button.title).toContain("account owner");
+    const button = await pageMenuItem(/Export CSV/);
+    expect(isOff(button)).toBe(true);
+    expect(screen.getByText(/Only an account owner can export leads/)).toBeTruthy();
   });
 
   it("enables it for a session the server would accept", async () => {
     await renderClientPage(<LeadsPage />, routes(SOMEBODY));
-    const button = (await screen.findByRole("button", {
-      name: /Export CSV/,
-    })) as HTMLButtonElement;
-    expect(button.disabled).toBe(false);
+    const button = await pageMenuItem(/Export CSV/);
+    expect(isOff(button)).toBe(false);
   });
 
   it("says we could not CHECK — not that they are not allowed — when /v1/me fails", async () => {
@@ -277,12 +274,10 @@ describe("the CSV export offers itself only to a session that may use it", () =>
       routes({ ...SOMEBODY, "/v1/me": problem(503, { title: "Service unavailable" }) }),
     );
 
-    const button = (await screen.findByRole("button", {
-      name: /Export CSV/,
-    })) as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(button.title).toContain("could not check");
-    expect(button.title).not.toContain("account owner");
+    const button = await pageMenuItem(/Export CSV/);
+    expect(isOff(button)).toBe(true);
+    expect(screen.getByText(/could not check whether you can export/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("Only an account owner can export");
   });
 });
 
@@ -329,6 +324,11 @@ describe("the number on the row", () => {
       }),
     );
 
+    // The line says who; the number is in the row's own menu, and a column of the table.
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Ramesh Kumar" }));
+    expect((await screen.findByRole("menuitem", { name: "Copy phone number" })).textContent).toContain(SHOWN_A);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await showTheTable();
     expect(await screen.findByText(SHOWN_A)).toBeTruthy();
     // Rendered as TEXT, never as a `tel:` href — an `href` is a URL wherever it points,
     // and URLs reach logs, referrers and browser history.
@@ -384,11 +384,37 @@ describe("a lead's Call button (D-21, founder 5 Nov 2026)", () => {
 });
 
 describe("the phone's Stage picker", () => {
-  it("sits level with its label: no stacked-field top margin in the row", async () => {
-    await renderClientPage(<LeadsPage />, routes({ "POST /v1/leads/search": leadList([lead()]) }));
-    const picker = await screen.findByLabelText("Stage");
-    expect(picker.tagName).toBe("SELECT");
-    expect(picker.className.split(/\s+/)).not.toContain("mt-1");
+  it("shows All and New with their counts, and every other stage under More", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { calls } = await renderClientPage(
+        <LeadsPage />,
+        routes({
+          "POST /v1/leads/search": leadList([lead()], {
+            status_counts_matching_search: { new: 5, contacted: 3, interested: 0, hot: 2, won: 0, lost: 0 },
+          }),
+          "/v1/leads/facets?status=hot": { facets: [], omitted_field_count: 0 },
+        }),
+      );
+      await vi.waitFor(() =>
+        expect(screen.getAllByRole("radio").map((each) => each.textContent)).toEqual(["All10", "New5"]),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "More stages" }));
+      const reached = await screen.findByRole("menuitem", { name: "Goal reached" });
+      expect(reached.textContent).toContain("2");
+      fireEvent.click(reached);
+      await vi.waitFor(() => expect(calls.some((c) => c.path === "/v1/leads/search" && lensOf(c).status === "hot")).toBe(true));
+      // Chosen, it stands in sight, so the narrowed list never looks like the whole.
+      expect(screen.getByRole("radio", { name: /^Goal reached/ }).getAttribute("aria-checked")).toBe("true");
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });
 
@@ -478,18 +504,17 @@ describe("the counts come from the server or are not shown", () => {
   it("names the number of leads the CSV will actually hold", async () => {
     const { container } = await filterToHot();
 
-    // The sentence about the file is behind the ⓘ beside the Export button now, so it is
-    // read by opening that tip. Awaited for the number: the tip re-renders when the
-    // filtered page lands.
+    // How many is on the menu's own entry; what of them, in the dialog that chooses the columns.
     await vi.waitFor(async () => {
-      expect(await readInfoTip("the CSV export")).toContain(
-        "2 people: name, full phone",
-      );
+      expect((await pageMenuItem(/Export CSV/)).textContent).toContain("2 people");
     });
+    fireEvent.click(await pageMenuItem("Choose columns"));
+    expect((await screen.findByRole("dialog")).textContent).toContain("The CSV holds 2 people: name, full phone");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(container.textContent).not.toContain(
       "the export ignores this filter",
     );
-    expect(await readInfoTip("the CSV export")).not.toContain("Stage counts cover every lead.");
+    expect(await readInfoTip("these counts")).toContain("Stage counts cover every lead.");
   });
 
   it("sends the SAME filters to the export that it sent to the list", async () => {
@@ -499,9 +524,7 @@ describe("the counts come from the server or are not shown", () => {
     const { calls } = await filterToHot();
     await screen.findByText(/Showing/);
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Export CSV/ }),
-    );
+    fireEvent.click(await pageMenuItem(/Export CSV/));
     const exportCall = await vi.waitFor(() => {
       const found = calls.find((c) => c.path === "/v1/leads/export.csv");
       if (!found) throw new Error("the export was never requested");
@@ -551,9 +574,7 @@ describe("the counts come from the server or are not shown", () => {
       ).toBe(true);
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Export CSV/ }),
-    );
+    fireEvent.click(await pageMenuItem(/Export CSV/));
     await vi.waitFor(() => {
       expect(calls.some((c) => c.path === "/v1/leads/export.csv")).toBe(true);
     });
@@ -626,7 +647,7 @@ describe("the counts come from the server or are not shown", () => {
     // Awaited rather than read off `container` synchronously: the searched page is a
     // second request, and the sentence is about ITS total.
     await vi.waitFor(async () => {
-      expect(await readInfoTip("the CSV export")).toMatch(/^1 person: name, full phone/);
+      expect((await pageMenuItem(/Export CSV/)).textContent).toContain("1 person");
     });
     expect(container.textContent).not.toContain("Stage counts cover every lead.");
     // The searched population is still stated — as the search's own count, where it is
@@ -656,7 +677,7 @@ describe("the counts come from the server or are not shown", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Assigned to me" }),
+      await filterButton("Assigned to me"),
     );
     // `keepPreviousData` leaves the OLD page on screen while the filtered one is in
     // flight — which is the point of it — so the assertion has to wait for the new
@@ -744,6 +765,13 @@ describe("the way past row 100 (ux-audit L1)", () => {
 });
 
 describe("who owns a lead", () => {
+  /** The owner is a column of the table, which choosing columns brings. */
+  async function owner(): Promise<HTMLElement> {
+    await screen.findByText("Ramesh Kumar");
+    if (!screen.queryByLabelText("Owner of Ramesh Kumar")) await showTheTable();
+    return screen.findByLabelText("Owner of Ramesh Kumar");
+  }
+
   const ASSIGNED = leadList(
     [lead({ assigned_to: "u2", assigned_to_name: "Kiran Babu" })],
     {
@@ -765,7 +793,7 @@ describe("who owns a lead", () => {
       routes({ "POST /v1/leads/search": ASSIGNED }),
     );
 
-    const select = await screen.findByLabelText("Owner of Ramesh Kumar");
+    const select = await owner();
     expect((select as HTMLSelectElement).value).toBe("u2");
     const options = Array.from((select as HTMLSelectElement).options).map(
       (o) => o.textContent,
@@ -795,7 +823,7 @@ describe("who owns a lead", () => {
       }),
     );
 
-    fireEvent.change(await screen.findByLabelText("Owner of Ramesh Kumar"), {
+    fireEvent.change(await owner(), {
       target: { value: "u2" },
     });
 
@@ -820,7 +848,7 @@ describe("who owns a lead", () => {
       routes({ "POST /v1/leads/search": ASSIGNED, "/v1/leads/lead-a": lead() }),
     );
 
-    fireEvent.change(await screen.findByLabelText("Owner of Ramesh Kumar"), {
+    fireEvent.change(await owner(), {
       target: { value: "" },
     });
 
@@ -861,9 +889,7 @@ describe("who owns a lead", () => {
       }),
     );
 
-    const select = (await screen.findByLabelText(
-      "Owner of Ramesh Kumar",
-    )) as HTMLSelectElement;
+    const select = (await owner()) as HTMLSelectElement;
     expect(select.value).toBe("u9");
     expect(select.selectedOptions[0].textContent).toContain(
       "No longer on this account",
@@ -881,9 +907,7 @@ describe("who owns a lead", () => {
       routes({ "/v1/me": staff, "POST /v1/leads/search": ASSIGNED }),
     );
 
-    const select = (await screen.findByLabelText(
-      "Owner of Ramesh Kumar",
-    )) as HTMLSelectElement;
+    const select = (await owner()) as HTMLSelectElement;
     expect(select.disabled).toBe(true);
     // The reason is ON the control, and also said once above the table — a refusal a
     // screenful away from the dead control is the defect §52 records.
@@ -920,6 +944,7 @@ describe("who owns a lead", () => {
     );
 
     await screen.findByRole("alert");
+    await showTheTable();
     expect(screen.queryByLabelText("Owner of Ramesh Kumar")).toBeNull();
     expect(container.textContent).toContain("Kiran Babu");
     expect(container.textContent).toContain("We could not read your team");
@@ -940,7 +965,7 @@ describe("who owns a lead", () => {
     answer = MEMBERS;
     fireEvent.click(retry);
 
-    expect(await screen.findByLabelText("Owner of Ramesh Kumar")).toBeTruthy();
+    expect(await owner()).toBeTruthy();
   });
 
   it("sends the owner filter to the SERVER and never slices the loaded page", async () => {
@@ -971,7 +996,7 @@ describe("who owns a lead", () => {
     );
 
     fireEvent.click(
-      await screen.findByRole("button", { name: "Assigned to me" }),
+      await filterButton("Assigned to me"),
     );
 
     await vi.waitFor(() => {
@@ -1005,7 +1030,7 @@ describe("who owns a lead", () => {
       routes({ "/v1/me": { ...ME, impersonating: true }, "POST /v1/leads/search": leadList([lead()]) }),
     );
 
-    await screen.findByRole("button", { name: "Assigned to me" });
+    await filterButton("Assigned to me");
     expect(container.textContent).toContain("Operator view: no leads are yours.");
   });
 

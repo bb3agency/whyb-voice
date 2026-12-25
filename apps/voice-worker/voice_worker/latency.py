@@ -162,7 +162,7 @@ NOT_MEASURED: Final[tuple[str, ...]] = (
 FROM_REAL_CALLS: Final = (
     "Every real call on our own loop stores this same per-turn timing in its report "
     "(CallReport.timings, kept as calls.engine_timeline and calls.engine_quality). The admin "
-    "console shows it across calls under Running the platform > Voice response time "
+    "console shows it across calls under Operations > Response time "
     "(/admin/ops/reply-times), "
     "split step by step, and turn by turn on one call's page in 'How the call went' when an "
     "operator views the call as the client. Those figures are timed inside the loop too, so they "

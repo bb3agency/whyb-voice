@@ -14,7 +14,6 @@ export const otherNumber = (code: string) =>
  * budget. Only the itemised list of what survives is behind "What is kept?".
  */
 export const DATA_RIGHTS_COPY = {
-  description: "Export or erase a person's data.",
   roleWhy: "A person can ask what you hold about them, or ask you to erase it.",
   exportButton: "Export someone's data",
   eraseButton: "Erase someone's data",
