@@ -68,6 +68,7 @@ from apps.api.healer.playbooks import (
     VOICE_FALLBACK,
     in_shadow,
 )
+from apps.api.kb.service import lock_tenant_knowledge
 
 log = get_logger(__name__)
 
@@ -359,11 +360,22 @@ async def _client_notice(session: AsyncSession, incident: Incident, *, open_: bo
     )
 
 
-async def _move(tenant_id: UUID, agent_id: UUID, *, to_voice: str) -> str | None:
-    """Put the agent on `to_voice` through its normal voice change. None when it went live
-    and read back applied; else why not, after the voice before it was published again."""
+#: `_move` found the agent on another voice than the one its step was decided on.
+CHOSEN_MEANWHILE: Final = "voice_chosen_meanwhile"
+
+
+async def _move(tenant_id: UUID, agent_id: UUID, *, from_voice: str, to_voice: str) -> str | None:
+    """Put the agent from `from_voice` on `to_voice` through its normal voice change. None when
+    it went live and read back applied; else why not, after the voice before it was published
+    again. `CHOSEN_MEANWHILE`, with nothing changed, when somebody picked another voice while
+    this step was probing: a person's choice is never overwritten."""
     try:
         async with tenant_session(tenant_id) as session:
+            # `update_agent`'s own first lock, so no voice change lands between this read and it.
+            await lock_tenant_knowledge(session, tenant_id=tenant_id)
+            agent = await voices.agent_voice(session, agent_id)
+            if agent is None or agent.voice_id != from_voice:
+                return CHOSEN_MEANWHILE
             await lifecycle.update_agent(
                 session,
                 tenant_id=tenant_id,
@@ -522,7 +534,16 @@ async def _switch(incident: Incident) -> None:
         return
     refusals: list[str] = []
     for to_voice in candidates:
-        refused = await _move(tenant_id, agent_id, to_voice=to_voice)
+        refused = await _move(tenant_id, agent_id, from_voice=failed, to_voice=to_voice)
+        if refused == CHOSEN_MEANWHILE:
+            await _record(
+                incident,
+                step="decide",
+                outcome="ok",
+                detail="the agent's voice was chosen by someone else; nothing was switched",
+            )
+            await _advance(incident, state="resolved", next_in_s=None, outcome="stood_down")
+            return
         if refused is not None:
             refusals.append(refused)
             await _record(
@@ -737,7 +758,12 @@ async def _watch(incident: Incident, switch: Switch) -> None:
     if not back:
         await _advance(incident, state="mitigated", next_in_s=_probe_s(), outcome="voice_switched")
         return
-    refused = await _move(tenant_id, agent_id, to_voice=switch.from_voice)
+    refused = await _move(
+        tenant_id, agent_id, from_voice=switch.to_voice, to_voice=switch.from_voice
+    )
+    if refused == CHOSEN_MEANWHILE:
+        await _stand_down(incident, switch)
+        return
     if refused is not None:
         await _record(incident, step="restore", outcome="failed", detail=refused)
         await _advance(incident, state="mitigated", next_in_s=_probe_s(), outcome="voice_switched")
@@ -780,7 +806,12 @@ async def _probation(incident: Incident, switch: Switch) -> None:
         await _advance(incident, state="resolved", next_in_s=None, outcome="stood_down")
         return
     if await _heard_since(tenant_id, agent_id, switch.restored_at):
-        refused = await _move(tenant_id, agent_id, to_voice=switch.to_voice)
+        refused = await _move(
+            tenant_id, agent_id, from_voice=switch.from_voice, to_voice=switch.to_voice
+        )
+        if refused == CHOSEN_MEANWHILE:
+            await _advance(incident, state="resolved", next_in_s=None, outcome="stood_down")
+            return
         async with tenant_session(tenant_id) as session:
             if refused is None:
                 await _insert_switch(
