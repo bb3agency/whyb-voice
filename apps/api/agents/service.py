@@ -211,7 +211,11 @@ from apps.api.agents.where_it_works import (
     engine_of_agent,
     engine_of_holder,
 )
-from apps.api.agents.write_guard import archived_refusal, assert_agent_writable
+from apps.api.agents.write_guard import (
+    archived_refusal,
+    assert_agent_writable,
+    lock_agent_row,
+)
 from apps.api.billing.engine_minutes import (
     ATTESTED_MINUTE_ENGINES,
     EngineRateKey,
@@ -708,6 +712,8 @@ async def _load_agent(
     # Deferred: `kb.service` publishes agents through this module.
     from apps.api.kb.service import has_searchable_knowledge
 
+    if for_update:
+        await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(

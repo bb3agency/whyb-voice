@@ -60,7 +60,7 @@ from apps.api.agents.models import is_published
 from apps.api.agents.prompts import insert_prompt_version, write_prompt_version
 from apps.api.agents.t0_block import block_of, splice_t0_block
 from apps.api.agents.where_it_works import acting_where_it_works
-from apps.api.agents.write_guard import archived_refusal
+from apps.api.agents.write_guard import archived_refusal, lock_agent_row
 from apps.api.compliance.call_backs import call_backs_off
 from apps.api.compliance.call_notices import AI_NOTICE_SQL, RECORDING_NOTICE_SQL
 from apps.api.core.errors import ProblemError
@@ -444,6 +444,7 @@ async def save_agent_script(
     from the current draft into the new body, because a save that dropped it would take
     the business's facts out of the agent until the next recompile.
     """
+    await lock_agent_row(session, agent_id)
     current = (
         await session.execute(
             text(
@@ -692,6 +693,7 @@ async def clear_example_lines(
     of `lines` and is left alone; the rest of the script is kept. The script goes through
     `rewrite_script`, so a live agent is republished and a staged edit carries the change; the
     draft is a compare-and-set autosave, so an owner typing in it at that moment keeps theirs."""
+    await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(
@@ -777,6 +779,7 @@ async def _rewrite(
     # Local import: `agents/service` imports this module.
     from apps.api.agents.service import publish_agent
 
+    await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(
@@ -1019,6 +1022,7 @@ async def replace_opening_line(
             remediation="Every call starts with it, so it cannot be left empty.",
         )
     record = notices if notices is not None else OpeningNotices()
+    await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(
@@ -1103,12 +1107,15 @@ async def put_back_opening_line(
     """Put back the opening line the notice writer replaced (D-971's Undo, founder 5 Nov
     2026) and put it live. The line is marked as the owner's choice (`kept_own`), so it is
     not rewritten on the next publish; the stored notice sentences are said beside it."""
+    # Locked before it is compared: a line saved by somebody else in between is theirs, and
+    # this would write over it.
+    await lock_agent_row(session, agent_id)
     stored = (
         await session.execute(
             text(
                 "SELECT pv.structured_script FROM agents a "
                 "JOIN prompt_versions pv ON pv.id = a.system_prompt_id "
-                "WHERE a.id = :aid AND a.deleted_at IS NULL"
+                "WHERE a.id = :aid AND a.deleted_at IS NULL FOR UPDATE OF a"
             ),
             {"aid": agent_id},
         )

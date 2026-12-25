@@ -296,7 +296,9 @@ async def recompile_agent(session: AsyncSession, *, tenant_id: UUID, agent_id: U
     from apps.api.agents.models import is_published
     from apps.api.agents.prompts import insert_prompt_version
     from apps.api.agents.service import publish_agent
+    from apps.api.agents.write_guard import lock_agent_row
 
+    await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(

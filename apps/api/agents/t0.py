@@ -47,6 +47,7 @@ from apps.api.agents.t0_block import (
     intake_lines,
     splice_t0_block,
 )
+from apps.api.agents.write_guard import lock_agent_row
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.tenancy.business_profile import profile_fact_lines
@@ -86,6 +87,7 @@ async def _agent_state(session: AsyncSession, agent_id: UUID) -> _AgentState:
     Under a tenant-scoped session RLS is the isolation, so another tenant's agent is a
     clean 404 rather than a write that lands nowhere.
     """
+    await lock_agent_row(session, agent_id)
     row = (
         await session.execute(
             text(

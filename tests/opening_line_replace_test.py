@@ -4,6 +4,7 @@ alone."""
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import pytest
@@ -13,6 +14,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
 from tests.conftest import _owner_of, create_org_with_receptionist
 from whyb_shared.call_script import SCRIPT_SCHEMA_VERSION, CallScript
+from whyb_shared.opening_notices import OpeningNotices
 
 OLD_OPENING = "Namaskaram, Raghava Organics nunchi matladutunnamu. Meeku ela sahayam cheyagalamu?"
 
@@ -123,3 +125,40 @@ async def test_a_blank_opening_line_is_refused_and_the_old_one_kept() -> None:
         loaded = await script_builder.load_agent_script(session, agent_id)
     assert refused.value.code == "opening_line_empty"
     assert loaded.script.opening_line == OLD_OPENING
+
+
+@pytest.mark.anyio
+async def test_putting_the_old_line_back_never_writes_over_a_line_saved_meanwhile() -> None:
+    tenant_id, agent_id, owner = await _agent()
+    async with tenant_session(tenant_id) as session:
+        await script_builder.replace_opening_line(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            opening_line="Namaskaram, call record avutundi.",
+            created_by=None,
+            notices=OpeningNotices(line="Namaskaram, call record avutundi.", before=OLD_OPENING),
+        )
+
+    async def put_back() -> None:
+        async with tenant_session(tenant_id) as session:
+            await script_builder.put_back_opening_line(
+                session, tenant_id=tenant_id, agent_id=agent_id, created_by=owner
+            )
+
+    async with tenant_session(tenant_id) as session:
+        await script_builder.replace_opening_line(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            opening_line="Namaskaram, Ravi ni.",
+            created_by=owner,
+        )
+        waiting = asyncio.create_task(put_back())
+        await asyncio.sleep(0.5)
+    with pytest.raises(ProblemError) as refused:
+        await waiting
+    assert refused.value.code == "nothing_to_put_back"
+    async with tenant_session(tenant_id) as session:
+        loaded = await script_builder.load_agent_script(session, agent_id)
+    assert loaded.script.opening_line == "Namaskaram, Ravi ni."
