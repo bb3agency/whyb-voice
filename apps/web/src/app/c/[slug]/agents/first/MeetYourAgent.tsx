@@ -24,6 +24,7 @@ import { useCopilotSurface, useCopilotSurfaceHolder, type SurfaceHolder } from "
 import { noFill } from "@/lib/copilot/types";
 import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
 import { useInboundLine } from "@/lib/api/inboundLines";
+import type { LightName } from "@/lib/light/palettes";
 import {
   documentLine,
   firstAgentOf,
@@ -54,6 +55,17 @@ import { WorkStep, WritingStep } from "./WorkStep";
 
 /** The route this screen declares to Pip; the server's first-agent guide is keyed on it. */
 export const FIRST_AGENT_ROUTE = "/c/{slug}/agents/first";
+
+/** Each step's light, from the owner's own words to our green where the agent can go live. */
+const LIGHT_OF: Readonly<Record<Stage, LightName>> = {
+  brief: "festival",
+  questions: "festival",
+  agent: "garden",
+  work: "garden",
+  hear: "sea",
+  result: "evening",
+  team: "green",
+};
 
 /** Where a finished step on the rail goes back to, by its index in `STEPS`. */
 const RAIL_STAGES: readonly Stage[] = ["brief", "agent", "hear"];
@@ -341,6 +353,7 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   return (
     <OnboardingStage
       title="Meet your agent"
+      light={stage === null ? "festival" : LIGHT_OF[stage]}
       sideLabel={early ? "Your agent as it takes shape" : "Your agent"}
       side={early ? card(false) : null}
       narrow={early ? card(true) : null}

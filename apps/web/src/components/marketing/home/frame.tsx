@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { LIGHT_GRAIN, lightStill, type LightName } from "@/lib/light/palettes";
+
 /**
  * THE PUBLIC SITE'S FRAME: one column between two hairlines, and a hairline across the window
  * between sections. The lines are the layout, so nothing on the page needs a card to say
@@ -34,13 +36,13 @@ export const THUMB_ROW = "max-sm:-mx-[13px] max-sm:px-[19px] max-sm:scroll-px-[1
 /** The width of one card in a row moved with a thumb: the next one always shows. */
 export const THUMB_WIDTH = "max-lg:w-[min(20rem,84vw)]";
 
-/**
- * The light of the hero, behind a card's picture, a different part of it on each card. Each width
- * uses the file its hero has already fetched.
- */
-export const LIGHT = "bg-[url(/brand/home/voice-small.webp)] bg-[length:190%_auto] sm:bg-[url(/brand/home/voice.webp)]";
+/** Our light behind a card's picture, still, a different part of it on each card. */
 const PARTS = ["0% 30%", "55% 100%", "100% 45%", "30% 0%", "100% 100%", "10% 80%", "70% 20%"] as const;
-export const lightPart = (i: number) => ({ backgroundPosition: PARTS[i % PARTS.length] });
+export const lightTray = (light: LightName, part = 0) => ({
+  backgroundImage: `url(${LIGHT_GRAIN}), url(${lightStill(light)})`,
+  backgroundSize: "8rem, 160% auto",
+  backgroundPosition: `0 0, ${PARTS[part % PARTS.length]}`,
+});
 
 /** A section: its lines and its name. `id` is on the `<section>` so a link lands on the title. */
 export function Section({

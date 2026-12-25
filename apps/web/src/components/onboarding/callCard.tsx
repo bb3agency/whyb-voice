@@ -1,8 +1,12 @@
-/* eslint-disable @next/next/no-img-element -- argued in `components/brand.tsx`: no `sharp` in this lockfile. */
-import type { ReactNode } from "react";
+"use client";
+
+import { useContext, type ReactNode } from "react";
 import { Check } from "lucide-react";
 
+import { LightMark } from "@/components/light/lightField";
 import { initialsOf } from "@/components/ui";
+
+import { StageLight } from "./stageLight";
 
 /**
  * The white call card of the home page's hero, with the owner's own business and agent on it. Its
@@ -11,11 +15,12 @@ import { initialsOf } from "@/components/ui";
 
 /** The bubble of our logo: the light in it for an agent, the letters of a business. */
 export function CardMark({ of, className = "size-11" }: { of?: string; className?: string }) {
+  const light = useContext(StageLight);
   const shape = `${className} shrink-0 overflow-hidden rounded-[34%] rounded-br-none`;
   if (of === undefined)
     return (
       <span aria-hidden className={`block ${shape}`}>
-        <img src="/brand/home/voice-small.webp" alt="" width={400} height={400} className="size-full max-w-none scale-150 object-cover" />
+        <LightMark light={light} />
       </span>
     );
   return (
