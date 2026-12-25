@@ -117,6 +117,9 @@ OUTPUT_KEYS: Final[frozenset[str]] = frozenset(
         "goal_reached",
         "refusal_reason",
         "unlisted",
+        "next_step_why",
+        "evidence",
+        "moments",
     }
 )
 

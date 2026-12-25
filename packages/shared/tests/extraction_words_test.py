@@ -7,15 +7,20 @@ a time is refused as a phone number.
 
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
+from whyb_shared.document_ingest import serialise_row
 from whyb_shared.extraction import (
     ExtractionField,
+    ExtractionSchemaSpec,
+    build_extraction_prompt,
     coerce_value,
     spell_business_name,
     without_feelings,
 )
+from whyb_shared.lead_fields import OUTPUT_KEYS
 from whyb_shared.said_choice import matching_choice
 
 
@@ -86,3 +91,17 @@ def test_a_choice_with_a_figure_is_only_that_figure() -> None:
     assert matching_choice("4 BHK", sizes) is None
     assert matching_choice("2 BHK", ["3BHK", "Villa"]) is None
     assert matching_choice("10 years", ["5 years", "New"]) is None
+
+
+def test_no_detail_may_take_a_key_the_reading_answers_itself() -> None:
+    """A detail saved under one of these is left out of the request, so it would never be filled."""
+    prompt = build_extraction_prompt(ExtractionSchemaSpec(fields=[]), "caller: hello")
+    asked = set(re.findall(r'^- "([a-z_]+)":', prompt, re.MULTILINE))
+    assert "next_step_why" in asked
+    assert asked | {"evidence", "moments"} <= OUTPUT_KEYS
+
+
+def test_a_row_of_a_price_list_is_one_line() -> None:
+    assert serialise_row(["Item", "Open\nhours"], ["Idli", "Mon to Fri\n\n10 to 6"]) == (
+        "Item: Idli; Open hours: Mon to Fri 10 to 6"
+    )
