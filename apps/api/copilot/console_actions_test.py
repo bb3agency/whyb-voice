@@ -507,7 +507,7 @@ async def test_a_callback_is_booked_moved_and_cancelled() -> None:
 # --- campaigns -----------------------------------------------------------------------------
 
 
-async def test_campaign_create_makes_a_draft_and_undo_cancels_it_while_empty() -> None:
+async def test_campaign_create_makes_a_draft_and_undo_puts_it_away_while_empty() -> None:
     tenant_id, slug, token = await _make_tenant()
     agent_id = await _agent_of(tenant_id)
     receipt = await _run(
@@ -537,9 +537,12 @@ async def test_campaign_create_makes_a_draft_and_undo_cancels_it_while_empty() -
             f"/v1/copilot/actions/{receipt.action_id}/undo", headers=_headers(token, slug)
         )
     assert undone.status_code == 200, undone.text
-    assert (await _one(tenant_id, "SELECT status FROM campaigns WHERE id = :i", i=campaign_id))[
-        0
-    ] == "cancelled"
+    put_away = await _one(
+        tenant_id,
+        "SELECT status, archived_at IS NOT NULL FROM campaigns WHERE id = :i",
+        i=campaign_id,
+    )
+    assert tuple(put_away) == ("draft", True)
 
 
 async def test_campaign_create_undo_refuses_once_contacts_were_added() -> None:

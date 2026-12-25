@@ -816,21 +816,13 @@ async def _plan_campaign_launch(
             # campaign screen shows); the rule names stay with the model.
             plain=" ".join(blocker.reason for blocker in blockers[:3]),
         )
-    dialable = (
-        await session.execute(
-            text(
-                "SELECT count(*) FROM campaign_contacts WHERE campaign_id = :cid "
-                "AND status = 'pending'"
-            ),
-            {"cid": parsed.campaign_id},
-        )
-    ).scalar()
+    dialable = await campaigns_service.people_to_call(session, campaign_id=parsed.campaign_id)
     return Plan(
         object_id=str(parsed.campaign_id),
         title="Start calling on this campaign",
         summary=(
             f"Launch “{name}” and start dialling. It is {status} right now, and "
-            f"{int(dialable or 0)} contacts are waiting to be called. Numbers on your "
+            f"{dialable} contacts are waiting to be called. Numbers on your "
             "do-not-call list are removed before the first dial, and calls only go out "
             "inside the campaign's calling hours."
         ),

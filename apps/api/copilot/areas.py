@@ -377,7 +377,7 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry(
         "campaign_stop",
         "campaigns",
-        "end for good; for now: campaign_pause; draft: campaign_delete",
+        "end it and its repeat; for now: campaign_pause; draft: campaign_delete",
     ),
     AreaEntry(
         "campaign_delete",
