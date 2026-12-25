@@ -232,6 +232,15 @@ describe("Phone numbers > Your existing number", () => {
     expect(post?.headers["x-confirm-action"] ?? post?.headers["X-Confirm-Action"]).toBe("forwarding_test:acme");
   });
 
+  it("asks for the agent to be switched on before a test nobody would answer", async () => {
+    const silent = WITH_LINE.whyb_numbers.map((number) => ({ ...number, answering: false }));
+    await renderClientPage(
+      <PhoneNumbersSettingsPage />,
+      settingsRoutes({ "/v1/forwarding": { ...WITH_LINE, whyb_numbers: silent } }),
+    );
+    expect(await screen.findByText("Switch your agent on first.")).toBeTruthy();
+  });
+
   it("offers one more number until the account has its most", async () => {
     await renderClientPage(<PhoneNumbersSettingsPage />, settingsRoutes());
     const add = await screen.findByRole("link", { name: "Add another number" });

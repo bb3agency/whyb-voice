@@ -58,6 +58,7 @@ export const KIND_COPY: Record<AttentionKind, { label: string; tone: NoticeTone;
 const RULE_ACTION: Record<string, string> = {
   number_not_on_carrier: "Get a number",
   number_missing: "Get a number",
+  start_refused: "Open the campaign",
   a2p_declaration_missing: "Confirm the number",
   a2p_number_undeclared: "Confirm the number",
   provider_setup: "Set it up",

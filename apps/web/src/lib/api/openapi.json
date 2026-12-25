@@ -26920,8 +26920,16 @@
             "title": "Credential Id",
             "type": "string"
           },
+          "follow_ups": {
+            "title": "Follow Ups",
+            "type": "integer"
+          },
           "sheets": {
             "title": "Sheets",
+            "type": "integer"
+          },
+          "team_numbers": {
+            "title": "Team Numbers",
             "type": "integer"
           }
         },
@@ -26930,7 +26938,9 @@
           "agents",
           "actions",
           "sheets",
-          "caller_messages"
+          "caller_messages",
+          "team_numbers",
+          "follow_ups"
         ],
         "title": "CredentialUsageOut",
         "type": "object"
@@ -98758,7 +98768,7 @@
         "x-whyb-permission": "org:read"
       },
       "post": {
-        "description": "Stops the account immediately \u2014 nobody at the client can sign in, no outbound call or campaign runs, no agent can be published, no invitation can be issued or redeemed \u2014 and sets the date their call records, transcripts and leads are permanently erased. The client is emailed, and messaged on WhatsApp where they have opted in. NOTHING IS DELETED BY THIS CALL: until the date passes the closure can be undone with DELETE on this same path. Needs the header `X-Confirm-Action: close_and_schedule_erasure:<tenant_id>`. Closing an already-closed account returns its FIRST closure unchanged rather than restarting the clock. The client's telephone numbers are detached from their agents at the carrier where the carrier supports it, and WHYB Voice's own call program holds no conversation for a closed account; the numbers are NOT released, which is arranged with the telephony provider on the client's instruction. Undoing the closure re-attaches the numbers of its live answering agents. Unused prepaid credit is forfeited, not refunded (D-699); the GET returns the amount as `forfeited_credit_inr` so it is shown before this is confirmed.",
+        "description": "Stops the account immediately \u2014 nobody at the client can sign in, no outbound call or campaign runs, no agent can be published, no invitation can be issued or redeemed \u2014 and sets the date their call records, transcripts and leads are permanently erased. The client is emailed, and messaged on WhatsApp where they have opted in. NOTHING IS DELETED BY THIS CALL: until the date passes the closure can be undone with DELETE on this same path. Needs the header `X-Confirm-Action: close_and_schedule_erasure:<tenant_id>`. Closing an already-closed account returns its FIRST closure unchanged rather than restarting the clock. The client's telephone numbers are detached from their agents at the carrier where the carrier supports it, and WHYB Voice's own call program holds no conversation for a closed account. A number rented through us is held, then given up for good before its next monthly rent. Undoing the closure re-attaches the numbers of its live answering agents. Unused prepaid credit is forfeited, not refunded (D-699); the GET returns the amount as `forfeited_credit_inr` so it is shown before this is confirmed.",
         "operationId": "close_v1_admin_tenants__tenant_id__closure_post",
         "parameters": [
           {

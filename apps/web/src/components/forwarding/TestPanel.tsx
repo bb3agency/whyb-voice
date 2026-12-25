@@ -5,7 +5,7 @@ import { StatusPill } from "@/components/console/statusPill";
 import { Disclosure, NoticeBox, ProblemNotice, formatIST } from "@/components/ui";
 import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
-import { testRunning, useLineTests, useRunTest, type ForwardedLine } from "@/lib/api/forwarding";
+import { testRunning, useForwarding, useLineTests, useRunTest, type ForwardedLine } from "@/lib/api/forwarding";
 
 import { CALLER_ID_COPY, CONCURRENCY_COPY, FINDING_WHY, OUTCOME_COPY, selfChecks } from "./copy";
 
@@ -36,6 +36,9 @@ export function TestPanel({
   factsAbove?: boolean;
 }) {
   const tests = useLineTests(session, line.id);
+  // The server refuses a test nobody would answer. Unread, nothing is claimed.
+  const numbers = useForwarding(session).data?.whyb_numbers;
+  const nobodyAnswers = numbers?.some((number) => number.id === line.whyb_number_id && !number.answering) ?? false;
   const run = useRunTest(session, line.id);
   // A refusal is said above the button; the result is the panel's own status line.
   const runFeedback = useActionFeedback(run, { errorDisplay: "inline" });
@@ -107,6 +110,7 @@ export function TestPanel({
           pendingLabel="Testing…"
           successLabel="Started"
           disabled={!allowed}
+          waitingFor={allowed && !running && nobodyAnswers ? "Switch your agent on first." : null}
           onClick={() => runFeedback.run()}
         >
           {latest ? "Test again" : "Test it now"}

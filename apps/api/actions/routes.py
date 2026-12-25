@@ -184,6 +184,10 @@ class CredentialUsageOut(Strict):
     sheets: int
     #: The switched-on messages to callers that go out through it.
     caller_messages: list[Literal["missed_call", "save_number"]]
+    #: Team WhatsApp numbers told of calls through it.
+    team_numbers: int
+    #: Live Follow-ups that send one of its messages.
+    follow_ups: int
 
 
 @router.get(
@@ -202,6 +206,8 @@ async def credentials_usage(
             actions=list(u.actions),
             sheets=u.sheets,
             caller_messages=list(u.caller_messages),
+            team_numbers=u.team_numbers,
+            follow_ups=u.follow_ups,
         )
         for u in await setups.credential_usage(session)
     ]
