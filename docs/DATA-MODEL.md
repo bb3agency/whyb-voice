@@ -552,7 +552,8 @@ phone_number_holds(id, tenant_id, number_id FK phone_numbers, agent_id NULL,
   start_notice_at, reminder_notice_at, release_notice_at, ended_at NULL,
   end_reason NULL IN (resumed, released), created_at, updated_at)
   -- D-860, migration e8c4b1d7a352. A stopped client's rented number (account closed, or
-  -- the wallet below zero for the console's `number_hold_after_negative_days`) is held:
+  -- the wallet below zero for the console's `number_hold_after_negative_days`, the days of
+  -- an undecided payment dispute that alone keeps it there not counted, D-1220) is held:
   -- nobody answers it, no rent is charged, and it is released before the voice platform's
   -- next monthly renewal unless the client tops up or the account reopens.
   -- `uq_phone_number_holds_open` keeps one open hold per number and is the insert's conflict

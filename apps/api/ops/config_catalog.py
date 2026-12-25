@@ -2323,7 +2323,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Days below zero before a client's numbers are held.",
         details=(
             "No rent is charged while they are held. Calls to them stop, and each is given up "
-            "before it renews unless the client tops up."
+            "before it renews unless the client tops up. Not counted: the days a payment dispute "
+            "the bank has not decided is all that keeps the credit below zero."
         ),
     ),
     "razorpay_reconciliation_days": _m(

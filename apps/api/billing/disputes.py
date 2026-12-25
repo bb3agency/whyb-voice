@@ -52,7 +52,7 @@ from apps.api.billing.auto_recharge import (
 )
 from apps.api.billing.credit_hold import hold_credit, release_credit_hold
 from apps.api.billing.dispute_hold import DISPUTE_HOLD_REASON, OPEN_STATES, dispute_hold_active
-from apps.api.billing.first_payment import alert_payment_reversed
+from apps.api.billing.first_payment import alert_payment_reversed, count_payments_again
 from apps.api.billing.payments import PROVIDER, paise_to_inr
 from apps.api.billing.service import (
     DISPUTE_HOLD_KIND,
@@ -239,11 +239,15 @@ async def apply_dispute_event(
             },
         )
     else:
+        # `updated_at` moves only when the dispute does, never on a report told twice: a lost
+        # one's is when it was decided (`dispute_hold.read_disputed_credit`).
         await session.execute(
             text(
                 "UPDATE payment_disputes SET status = :st, phase = COALESCE(:phase, phase), "
                 "respond_by = COALESCE(:respond, respond_by), action_required = :action, "
-                "last_event = :event, updated_at = now() WHERE dispute_id = :did"
+                "last_event = :event, updated_at = CASE WHEN (status, phase) IS DISTINCT FROM "
+                "(CAST(:st AS varchar), COALESCE(:phase, phase)) THEN now() ELSE updated_at END "
+                "WHERE dispute_id = :did"
             ),
             {
                 "st": dispute.status,
@@ -279,6 +283,7 @@ async def apply_dispute_event(
         session, tenant_id=tenant_id, dispute=dispute
     ):
         outcome = "released"
+        await count_payments_again(session, tenant_id=tenant_id)
     elif dispute.status == "lost" and await _hold(session, tenant_id=tenant_id, dispute=dispute):
         # Lost with no hold yet: the opening event never reached us, or is still being
         # retried. Razorpay has taken the money, so the debit is written now; the pause is
