@@ -41,6 +41,27 @@ def cut_short_sql(alias: str) -> str:
     )
 
 
+def party_sql(alias: str) -> str:
+    """The other party's number on the `calls` row `alias`. A forwarded call that showed the
+    business's own number is the call-back number its caller gave (D-746), or nobody's."""
+    return (
+        f"(CASE WHEN {alias}.direction = 'outbound' THEN {alias}.to_e164 "
+        f"WHEN {alias}.caller_id_hidden THEN "
+        f"(SELECT l.phone_e164 FROM leads l WHERE l.id = {alias}.lead_id) "
+        f"ELSE {alias}.from_e164 END)"
+    )
+
+
+def spoke_sql(alias: str) -> str:
+    """The `calls` row `alias` was a conversation: somebody stayed on it, and we did not break it
+    too."""
+    return (
+        f"{alias}.status = 'completed' AND ({alias}.outcome_tag IS DISTINCT FROM 'hung_up_early' "
+        f"OR {said_no_sql(alias)}) "
+        f"AND NOT {alias}.trial_call AND NOT {alias}.paid_test_call AND NOT {cut_short_sql(alias)}"
+    )
+
+
 async def was_cut_short(session: AsyncSession, call_id: UUID) -> bool:
     found = await session.scalar(
         text(f"SELECT {cut_short_sql('c')} FROM calls c WHERE c.id = :id"), {"id": call_id}
@@ -48,4 +69,4 @@ async def was_cut_short(session: AsyncSession, call_id: UUID) -> bool:
     return bool(found)
 
 
-__all__ = ["REACHED_OUTCOMES", "cut_short_sql", "was_cut_short"]
+__all__ = ["REACHED_OUTCOMES", "cut_short_sql", "party_sql", "spoke_sql", "was_cut_short"]

@@ -469,8 +469,8 @@ Redis until then (`apps/api/reliability/held_callers.py`). When a stream has clo
 
 Whenever a held caller's stream closes with them on the line, `voice-runtime` notes it
 (`CallFacts.line_lost`), and connecting them again clears the note. A call that ends with it standing was
-cut short by us, though the loop could only report a hang-up; a campaign's is then offered to its owner to
-call again (D-1149).
+cut short by us, though the loop could only report a hang-up; its person is then offered to the owner to
+call again (D-1149, D-1216).
 
 A caller who hung up is never asked about: the carrier ends that call. The new stream is the same call:
 the next part of it, one row, one lead, one length, one recording, as after a transfer. The agent is told

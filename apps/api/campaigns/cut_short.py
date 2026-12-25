@@ -1,4 +1,5 @@
 """The people whose campaign call we cut short (D-1149): who they are, and how each leaves.
+Everybody else we cut short is `crm/cut_short_people`'s (D-1216).
 
 `campaign_contacts.status = 'cut_short'` is a person a fault of ours stopped the conversation with
 (`crm/cut_short`). They are not counted as reached, nothing rings them by itself, and the try is
@@ -26,8 +27,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.crm.cut_short import cut_short_sql, was_cut_short
-from apps.api.crm.outcomes import said_no_sql
+from apps.api.crm.cut_short import party_sql, spoke_sql, was_cut_short
 from apps.api.db.result import rowcount_of
 
 #: The most people one read names; the total says how many there are.
@@ -35,19 +35,9 @@ SHOWN: Final = 50
 #: The longest piece of the last line said, cut on a word.
 LAST_WORDS_MAX: Final = 90
 
-#: The other party of the call `k`. A forwarded call that showed the business's own number is
-#: the call-back number its caller gave (D-746).
-_PARTY: Final = (
-    "CASE WHEN k.direction = 'outbound' THEN k.to_e164 "
-    "WHEN k.caller_id_hidden THEN (SELECT l.phone_e164 FROM leads l WHERE l.id = k.lead_id) "
-    "ELSE k.from_e164 END"
-)
-#: `k` was a conversation: somebody stayed on it, and we did not break it too.
-_SPOKE: Final = (
-    f"k.status = 'completed' AND (k.outcome_tag IS DISTINCT FROM 'hung_up_early' "
-    f"OR {said_no_sql('k')}) "
-    f"AND NOT k.trial_call AND NOT k.paid_test_call AND NOT {cut_short_sql('k')}"
-)
+#: The other party of the call `k`, and whether it was a conversation.
+_PARTY: Final = party_sql("k")
+_SPOKE: Final = spoke_sql("k")
 
 #: The call `:call` was a try of the campaign's, and not a call back.
 _A_TRY: Final = (
@@ -134,6 +124,8 @@ _LIST_SQL: Final = text(
 #: For the lists that would otherwise name the same person a second time. Takes `:days`
 #: (`listed_days`).
 WAITING_CALLS_SQL: Final = f"SELECT c.id {_FROM}{_WAITING}"
+#: Their numbers, for a list that has the person by number.
+WAITING_NUMBERS_SQL: Final = f"SELECT cc.phone_e164 {_FROM}{_WAITING}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -234,6 +226,7 @@ __all__ = [
     "LAST_WORDS_MAX",
     "SHOWN",
     "WAITING_CALLS_SQL",
+    "WAITING_NUMBERS_SQL",
     "CutShortPerson",
     "claim_for_call",
     "listed_days",

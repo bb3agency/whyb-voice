@@ -107,3 +107,12 @@ person does not count as reached. They are listed on the campaign's page and in 
 buttons: **Call again** and **No need**. Nothing rings them by itself, because being rung twice annoys people.
 A call back the campaign had promised counts the same when we cut it short. Somebody marked No need is also
 left out when you call everyone not reached again.
+
+**Everybody else we cut short.** Somebody who rang you, a new lead or a person rung with one call is
+listed in Needs attention the same way (D-1216). They leave the list when somebody has spoken with
+them, when you mark the call done, or when you call them again. Somebody a call is already booked
+to is not listed, and calling again keeps every rule of an ordinary call.
+
+**A new lead who picked up to silence because of us** counts as not answered (D-1215): the journey's
+next try is made after its usual wait, and when none is left it gets one more. Only one, so a fault
+that lasts does not ring the same person again and again.

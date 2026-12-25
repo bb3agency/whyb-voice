@@ -1762,7 +1762,7 @@ AttentionKind = Literal[
     "lead_hot",
     # L3-03: a call that ended asking the business to act, not yet marked handled.
     "call_needs_you",
-    # D-1149: a campaign call a fault of ours ended, its person not called again yet.
+    # D-1149, D-1216: a call a fault of ours ended, its person not called again yet.
     "call_cut_short",
     "call_failed",
     "credit_low",
