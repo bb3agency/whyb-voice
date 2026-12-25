@@ -77,13 +77,17 @@ class FollowUpChanged(ProblemExtension):
 class FollowUpChangedError(ProblemError):
     """409 `follow_up_changed`: somebody saved it since the screen loaded it."""
 
-    def __init__(self, updated_at: datetime) -> None:
+    def __init__(self, updated_at: datetime, *, done: str = "published") -> None:
         super().__init__(
             kind="conflict",
             code="follow_up_changed",
             title="This follow-up changed",
-            detail="Someone changed this follow-up since you opened it, so it was not published.",
-            remediation="Look at the latest version, then publish again.",
+            detail=f"Someone changed this follow-up since you opened it, so it was not {done}.",
+            remediation=(
+                "Look at the latest version, then publish again."
+                if done == "published"
+                else "Load the latest, then save your change again."
+            ),
             extensions=FollowUpChanged(expected_updated_at=updated_at),
         )
         self.updated_at = updated_at
@@ -501,6 +505,11 @@ async def _write_draft(
     return await get(session, row.id)
 
 
+def _assert_unmoved(row: Row, expected_updated_at: datetime | None) -> None:
+    if expected_updated_at is not None and row.updated_at != expected_updated_at:
+        raise FollowUpChangedError(row.updated_at, done="saved")
+
+
 async def save_draft(
     session: AsyncSession,
     follow_up_id: UUID,
@@ -509,10 +518,12 @@ async def save_draft(
     steps: list[d.AnyStep],
     settings: d.Settings,
     name: str | None = None,
+    expected_updated_at: datetime | None = None,
 ) -> Row:
     """Pip's full rewrite: the trigger, steps and settings (and the name, when given), as a
-    draft."""
+    draft. With `expected_updated_at`, refused when somebody changed it since."""
     row = await get(session, follow_up_id, lock=True)
+    _assert_unmoved(row, expected_updated_at)
     return await _write_draft(
         session, row, name=name, trigger=trigger, steps=steps, settings=settings
     )
@@ -616,9 +627,11 @@ async def edit(
     name: str | None,
     step_edits: list[StepEdit],
     settings: d.Settings | None,
+    expected_updated_at: datetime | None = None,
 ) -> Row:
     """The small edits a client makes without Pip; they change the draft."""
     row = await get(session, follow_up_id, lock=True)
+    _assert_unmoved(row, expected_updated_at)
     steps = row.steps
     for change in step_edits:
         steps = _apply_edit(steps, change)

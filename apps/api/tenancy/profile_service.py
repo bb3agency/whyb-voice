@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.company_training import schedule_write
 from apps.api.agents.languages import OfferedLanguage
+from apps.api.core.edit_digest import assert_not_changed, digest_of
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
@@ -105,6 +106,19 @@ def _distinct_facts(rows: list[BusinessFact]) -> list[BusinessFact]:
     return rows
 
 
+ProfileSection = Literal[
+    "hours",
+    "branches",
+    "services",
+    "faqs",
+    "staff",
+    "booking_rules",
+    "facts",
+    "contacts",
+    "languages",
+]
+
+
 class ProfilePatch(BaseModel):
     """The sections to replace. A section left out is untouched; a section sent is
     replaced whole (a deep merge would bring back a service the client deleted)."""
@@ -124,6 +138,9 @@ class ProfilePatch(BaseModel):
     )
     contacts: list[BusinessContactIn] | None = Field(default=None, max_length=MAX_CONTACTS)
     languages: list[OfferedLanguage] | None = Field(default=None, max_length=MAX_LANGUAGES)
+    #: The `digests` the edit began from, for the sections sent. A section changed since is
+    #: refused (409 `business_profile_changed_elsewhere`) and nothing is saved.
+    expected_digests: dict[ProfileSection, Annotated[str, Field(max_length=64)]] | None = None
 
     def sections(self) -> set[str]:
         """The sections this patch answers: setup steps, and `facts`, which is not a step
@@ -141,6 +158,59 @@ class ProfilePatch(BaseModel):
             "languages": "languages",
         }
         return {step for key, step in names.items() if key in sent}
+
+
+def _contact_line(label: str, phone_e164: str, note: str | None) -> list[str]:
+    # Without the id: a contact sent again without one is the same contact (`save_contacts`).
+    return [label.strip(), phone_e164, (note or "").strip()]
+
+
+def _sections_held(profile: Profile) -> dict[ProfileSection, Any]:
+    """Each section a patch replaces, as it is stored now."""
+    return {
+        "hours": profile.hours,
+        "branches": [b.model_dump(mode="json") for b in profile.branches],
+        "services": [s.model_dump(mode="json") for s in profile.services],
+        "faqs": [f.model_dump(mode="json") for f in profile.faqs],
+        "staff": [s.model_dump(mode="json") for s in profile.staff],
+        "booking_rules": profile.booking_rules,
+        "facts": [f.model_dump(mode="json") for f in profile.facts],
+        "contacts": [_contact_line(c.label, c.phone_e164, c.note) for c in profile.contacts],
+        "languages": list(profile.languages),
+    }
+
+
+def _sections_wanted(patch: ProfilePatch) -> dict[ProfileSection, Any]:
+    """The same, as this patch would store them."""
+    return {
+        "hours": hours_map(patch.hours or []),
+        "branches": [b.model_dump(mode="json") for b in patch.branches or []],
+        "services": [s.model_dump(mode="json") for s in patch.services or []],
+        "faqs": [f.model_dump(mode="json") for f in patch.faqs or []],
+        "staff": [s.model_dump(mode="json") for s in patch.staff or []],
+        "booking_rules": (patch.booking_rules or "").strip() or None,
+        "facts": [f.model_dump(mode="json") for f in _tidied_facts(patch.facts or [])],
+        "contacts": [_contact_line(c.label, c.phone_e164, c.note) for c in patch.contacts or []],
+        "languages": list(dict.fromkeys(patch.languages or [])),
+    }
+
+
+def section_digests(profile: Profile) -> dict[ProfileSection, str]:
+    """What an editor reads with the profile and sends back with a save."""
+    return {name: digest_of(value) for name, value in _sections_held(profile).items()}
+
+
+def _assert_sections_unmoved(profile: Profile, patch: ProfilePatch) -> None:
+    held, wanted = _sections_held(profile), _sections_wanted(patch)
+    for name, expected in (patch.expected_digests or {}).items():
+        if name in patch.model_fields_set:
+            assert_not_changed(
+                held[name],
+                wanted[name],
+                expected,
+                code="business_profile_changed_elsewhere",
+                detail="Someone else changed these business details while you were editing.",
+            )
 
 
 _ENSURE_ROW: Final = (
@@ -307,7 +377,9 @@ async def save_profile(
 
     await lock_tenant_knowledge(session, tenant_id=tenant_id)
     await ensure_profile_row(session, tenant_id=tenant_id)
-    before = _fingerprint(await load_profile(session, tenant_id=tenant_id))
+    stored = await load_profile(session, tenant_id=tenant_id)
+    _assert_sections_unmoved(stored, patch)
+    before = _fingerprint(stored)
     sent = patch.model_fields_set
     if "hours" in sent:
         await _set(session, tenant_id, "hours", json.dumps(hours_map(patch.hours or [])))

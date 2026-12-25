@@ -242,7 +242,12 @@ async def edit_follow_up(
 ) -> FollowUpOut:
     edits = [_step_edit(e) for e in payload.step_edits or []]
     row = await service.edit(
-        session, follow_up_id, name=payload.name, step_edits=edits, settings=payload.settings
+        session,
+        follow_up_id,
+        name=payload.name,
+        step_edits=edits,
+        settings=payload.settings,
+        expected_updated_at=payload.expected_updated_at,
     )
     await _audit(
         session,
@@ -279,6 +284,7 @@ async def save_follow_up_draft(
         trigger=payload.trigger,
         steps=list(payload.steps),
         settings=payload.settings,
+        expected_updated_at=payload.expected_updated_at,
     )
     await _audit(
         session,

@@ -190,6 +190,8 @@ class JobTeamAlertOut(BaseModel):
     on_fields: list[FieldTriggerIO]
     #: Whether the owner saved this rule; until then it is every positive outcome.
     saved: bool
+    #: Of the rule as it is now; sent back with a save.
+    digest: str
     #: Confirmed team addresses that hear now; the owner hears besides.
     team_addresses: int
     #: The agent's outcomes, which this job's calls end on.
@@ -205,6 +207,9 @@ class JobTeamAlertIn(BaseModel):
         default_factory=list, max_length=_OUTCOMES_MAX
     )
     on_fields: list[FieldTriggerIO] = Field(default_factory=list, max_length=MAX_FIELD_TRIGGERS)
+    #: The `digest` the edit began from. Sent, a save over a rule changed since is refused
+    #: (409 `team_alert_changed_elsewhere`).
+    expected_digest: str | None = Field(default=None, max_length=64)
 
 
 def _contact_out(contact: service.Contact) -> TeamContactOut:
@@ -245,6 +250,7 @@ def _job_out(view: service.JobRuleView) -> JobTeamAlertOut:
         on_outcomes=list(view.rule.on_outcomes),
         on_fields=[FieldTriggerIO(key=t.key, values=list(t.values)) for t in view.rule.on_fields],
         saved=view.saved,
+        digest=service.rule_digest(view.rule),
         team_addresses=view.team_addresses,
         outcomes=[_choice_out(o) for o in view.outcomes],
         fields=[_choice_out(f) for f in view.fields],
@@ -422,7 +428,7 @@ async def _save_job(
         on_outcomes=tuple(payload.on_outcomes),
         on_fields=tuple(FieldTrigger(f.key, tuple(f.values)) for f in payload.on_fields),
     )
-    view = await service.save_job_rule(session, job, rule)
+    view = await service.save_job_rule(session, job, rule, expected_digest=payload.expected_digest)
     await write_audit(
         session,
         action=f"{'campaign' if job.kind == 'campaign' else 'inbound_line'}.team_alert_set",

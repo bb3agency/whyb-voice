@@ -364,6 +364,20 @@ def validated(plan: LeadCallPlan) -> LeadCallPlan:
     return replace(plan, days=days, holidays=tuple(sorted(set(plan.holidays))))
 
 
+def calling_values(plan: LeadCallPlan, callbacks: CallbackPolicy) -> dict[str, Any]:
+    """What the calling-hours page shows and replaces whole, for its digest."""
+    return {
+        "hours_start": plan.hours_start.isoformat(),
+        "hours_end": plan.hours_end.isoformat(),
+        "days": list(plan.days),
+        "holidays": [day.isoformat() for day in plan.holidays],
+        "after_hours": plan.after_hours,
+        "detect_machines": plan.detect_machines,
+        "callback_grace_minutes": callbacks.grace_minutes,
+        "callback_default_days": callbacks.default_days,
+    }
+
+
 async def save_plan(
     session: AsyncSession, *, tenant_id: UUID, plan: LeadCallPlan, user_id: UUID | None
 ) -> tuple[LeadCallPlan, bool]:

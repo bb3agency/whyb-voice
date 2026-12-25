@@ -175,12 +175,17 @@ class FollowUpEditIn(_Strict):
     name: FollowUpName | None = None
     step_edits: list[StepEditIn] | None = Field(default=None, max_length=d.MAX_STEPS)
     settings: d.Settings | None = None
+    #: The `updated_at` the edit began from. Sent, a save over a follow-up changed since is
+    #: refused (409 `follow_up_changed`).
+    expected_updated_at: datetime | None = None
 
 
 class FollowUpDraftIn(_Strict):
     trigger: d.Trigger
     steps: list[d.Step] = Field(min_length=1, max_length=d.MAX_STEPS)
     settings: d.Settings
+    #: As on `FollowUpEditIn`.
+    expected_updated_at: datetime | None = None
 
 
 class FollowUpPublishIn(_Strict):
