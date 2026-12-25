@@ -422,6 +422,47 @@ async def test_the_owner_can_clear_everyone_the_account_is_waiting_for() -> None
     assert [b["address"] for b in seen.json()["bouncing"]] == [staff], seen.text
 
 
+async def _staff(tenant_id: uuid.UUID) -> uuid.UUID:
+    user = uuid.uuid4()
+    async with untenanted_session() as session:
+        await session.execute(
+            text("INSERT INTO users (id, email) VALUES (:id, :e)"), {"id": user, "e": _address()}
+        )
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO memberships (id, tenant_id, user_id, role) "
+                "VALUES (gen_random_uuid(), :t, :u, 'staff')"
+            ),
+            {"t": tenant_id, "u": user},
+        )
+    return user
+
+
+async def test_staff_are_not_shown_a_team_address_that_was_removed() -> None:
+    tenant_id, _slug, _token = await _make_tenant()
+    kept, removed = _address(), _address()
+    async with tenant_session(tenant_id) as session:
+        for address, gone in ((kept, False), (removed, True)):
+            await session.execute(
+                text(
+                    "INSERT INTO team_alert_contacts (id, tenant_id, channel, address, "
+                    "verified_at, removed_at) VALUES (gen_random_uuid(), :t, 'email', :a, now(), "
+                    "CASE WHEN :gone THEN now() END)"
+                ),
+                {"t": tenant_id, "a": address, "gone": gone},
+            )
+    user = await _staff(tenant_id)
+    for address in (kept, removed):
+        await _block(address)
+    async with _client() as http:
+        seen = await http.get(
+            "/v1/notifications/email-health",
+            headers={"Authorization": f"Bearer dev:client:{user}"},
+        )
+    assert [b["address"] for b in seen.json()["bouncing"]] == [kept], seen.text
+
+
 async def test_an_address_goes_when_its_block_is_lifted_or_nobody_has_it_any_more() -> None:
     tenant_id, _slug, _token = await _make_tenant()
     other_id, _other, _other_token = await _make_tenant()

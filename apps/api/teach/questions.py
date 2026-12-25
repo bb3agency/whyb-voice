@@ -998,15 +998,22 @@ async def draft_sources(
 ) -> list[Source]:
     """Everything the business gave us that could answer `question`, bounded: its profile,
     its facts, its earlier answers to callers' questions, and the files whose words best
-    match the question. The owner's own content (tenant-authored); no caller's words."""
-    sources: list[Source] = [
+    match the question. The owner's own content (tenant-authored); no caller's words.
+
+    The profile lines and the facts that share most words with the question come first, cut so
+    the answers and files after them always keep their place: an account with a long list of
+    facts was never offered a draft from its own files."""
+    lead: list[Source] = [
         Source("profile", "Your business profile", line)
         for line in await profile_fact_lines(session, tenant_id=tenant_id)
     ]
-    sources.extend(
-        Source("fact", "What you taught", fact.text)
+    lead.extend(
+        Source("fact", "What you taught", f"{fact.question or ''} {fact.text}".strip())
         for fact in await fact_store.list_facts(session)
     )
+    asked = _content_words(f"{question.topic} {question.question}")
+    lead.sort(key=lambda source: -len(asked & _content_words(source.text)))
+    behind: list[Source] = []
     answers = await session.execute(
         text(
             "SELECT topic_label, resolution FROM knowledge_gaps WHERE status = 'taught' "
@@ -1014,7 +1021,7 @@ async def draft_sources(
         ),
         {"limit": MAX_ANSWERS},
     )
-    sources.extend(
+    behind.extend(
         Source("answer", f"Your answer about {r.topic_label}", str(r.resolution)) for r in answers
     )
     files = await session.execute(
@@ -1033,8 +1040,13 @@ async def draft_sources(
             "limit": MAX_FILES,
         },
     )
-    sources.extend(Source("file", str(r.name), str(r.excerpt)) for r in files)
-    return sources[:MAX_SOURCES]
+    behind.extend(Source("file", str(r.name), str(r.excerpt)) for r in files)
+    return [*lead[: MAX_SOURCES - len(behind)], *behind]
+
+
+def _content_words(value: str) -> frozenset[str]:
+    """The first letters of each content word, so "refunds" meets "refund" in any script."""
+    return frozenset(w[:5] for w in query_words(expanded(value)) if w not in _STOPWORDS)
 
 
 __all__ = [

@@ -843,7 +843,6 @@ async def test_the_account_erasure_deletes_brief_clips_with_no_knowledge_uploads
 
 
 async def test_a_fourth_recording_is_refused(s3: FakeS3) -> None:
-    del s3
     tenant_id = await _tenant()
     headers = await _owner(tenant_id)
     async with _client() as http:
@@ -855,6 +854,7 @@ async def test_a_fourth_recording_is_refused(s3: FakeS3) -> None:
                 data={"language": "te-IN"},
             )
             assert ok.status_code == 201
+        kept = set(s3.objects)
         fourth = await http.post(
             "/v1/first-run/recordings",
             headers=headers,
@@ -862,6 +862,7 @@ async def test_a_fourth_recording_is_refused(s3: FakeS3) -> None:
             data={"language": "te-IN"},
         )
     assert fourth.json()["type"].endswith("/first_run_recordings_used")
+    assert set(s3.objects) == kept, "the refused piece's audio is not kept"
 
 
 # ------------------------------------------------------------------ "this number is mine"

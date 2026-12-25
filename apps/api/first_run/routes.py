@@ -290,6 +290,7 @@ async def post_recording(
             remediation="Record it again here, or type it.",
         )
     data = await read_bounded_upload(file, MAX_VOICE_BYTES)
+    await service.assert_recording_room(session, tenant_id=principal.tenant_id)
     # Local import: `apps.workers.storage` holds the object-store client.
     from apps.workers.storage import kb_object_key, store_kb_object
 

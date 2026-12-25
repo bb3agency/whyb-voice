@@ -723,6 +723,18 @@ async def test_pinned_facts_have_a_ceiling_and_reorder_names_every_fact() -> Non
         )
         searched = await fact_store.list_facts(session, pinned=False)
         assert [f.text for f in searched] == ["Closed Sunday."]
+        # One that has a question keeps it: "9 to 9" alone answers nothing.
+        hours = await fact_store.update_fact(
+            session,
+            tenant_id=tenant_id,
+            fact_id=first,
+            text_value=None,
+            question=None,
+            pinned=False,
+            edited_by=None,
+            auto_approve=True,
+        )
+        assert (hours.text, hours.question) == ("Hours? 9 to 9", None)
         # The ceiling is the whole section (`MAX_PINNED_CHARS`, 3,000): one long answer fits,
         # a second that crosses it is refused.
         await pinned_store.add_pinned(
