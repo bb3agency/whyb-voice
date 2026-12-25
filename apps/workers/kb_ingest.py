@@ -95,7 +95,7 @@ from apps.api.kb.models import (
     text_is_read,
 )
 from apps.api.kb.structured_text import PARSER_VERSION, looks_like_markdown, read_markdown
-from apps.api.kb.uploads import INGEST_KB_SOURCE_JOB, enqueue_ingest
+from apps.api.kb.uploads import enqueue_ingest
 from apps.workers.document_ocr import OcrImage, PaidOcrUnusableError, ocr_images
 from apps.workers.document_pictures import read_pictures, reading_paused
 from apps.workers.document_text import assemble, read_document
@@ -555,9 +555,9 @@ async def _wait_for_the_reader(payload: dict[str, Any]) -> str:
         return "refused"
     wait_s = READER_WAITS_S[waited] if waited < len(READER_WAITS_S) else READER_WAIT_S
     await enqueue(
-        INGEST_KB_SOURCE_JOB,
+        "ingest_kb_source",
         {**payload, "waited": waited + 1},
-        job_id=job_id_for(INGEST_KB_SOURCE_JOB, "reader", str(source_id), str(waited + 1)),
+        job_id=job_id_for("ingest_kb_source", "reader", str(source_id), str(waited + 1)),
         _defer_by=wait_s,
     )
     log.warning("kb_ingest_reader_not_answering", extra={"upload_id": str(row[0]), "n": waited + 1})
