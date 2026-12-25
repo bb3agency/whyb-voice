@@ -24,16 +24,18 @@ Presigned URLs only, 5-minute TTL, never public (TRD §2).
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import hashlib
 import json
 import math
 import os
 import threading
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 from uuid import UUID
 
 import boto3
@@ -132,6 +134,12 @@ class StoreDeadlineError(BotoCoreError):  # type: ignore[misc]  # botocore ships
     fmt = "Object storage did not answer within {deadline_s:.0f}s"
 
 
+#: The threads store calls run on, and nothing else. A store that hangs keeps its threads long
+#: past the deadline, and the loop's own pool is `cpu + 4` threads shared with the password check
+#: of every sign-in, every email sent and every name looked up, so a stalled store stopped those.
+_STORE_THREADS: Final = ThreadPoolExecutor(max_workers=16, thread_name_prefix="whyb-store")
+
+
 async def _in_thread[T](work: Callable[[], T], *, deadline_s: float) -> T:
     """`work` (a blocking boto3 call) off the event loop, bounded as a whole.
 
@@ -140,7 +148,10 @@ async def _in_thread[T](work: Callable[[], T], *, deadline_s: float) -> T:
     read, a delete of named keys), so the retry that follows is safe."""
     try:
         async with asyncio.timeout(deadline_s):
-            return await asyncio.to_thread(work)
+            # In the caller's context, as `asyncio.to_thread` runs it: a job's settings pin.
+            return await asyncio.get_running_loop().run_in_executor(
+                _STORE_THREADS, contextvars.copy_context().run, work
+            )
     except TimeoutError as exc:
         raise StoreDeadlineError(deadline_s=deadline_s) from exc
 
