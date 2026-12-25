@@ -45,6 +45,8 @@ company's support desk.
 |---|---|---|---|---|
 | N1 | Account closed | an account is closed (owner or operator) | billing address + active owners | `workers/account_closure.py` |
 | N2 | Account reopened | a closed account is restored before erasure | billing address + active owners | `workers/account_closure.py` |
+| N1b | Account suspended | an operator suspends an account (Account state) | billing address + active owners | `workers/account_closure.py` |
+| N1c | Suspension lifted | an operator makes a suspended account active | billing address + active owners | `workers/account_closure.py` |
 | N3 | Trial started | a free trial begins | billing address | `workers/trial_notices.py` |
 | N4 | Trial ending | about a day before the trial ends | billing address | `workers/trial_notices.py` |
 | N5 | Free test minutes used | trial minutes run out before the end date | billing address | `workers/trial_notices.py` |
@@ -177,7 +179,9 @@ Footer reason lines:
 |---|---|---|---|---|
 | A7 | {inviter} invited you to {business} on {Product} | Join {business} on {Product} | Set a password to get started. Works once, expires in 72 hours. An invitation from our own team names the business alone. Both names are cut to 60 characters. | Accept the invitation |
 | N1 | Your {Product} account is closed | Your account is closed | What has stopped; the erasure date and how to reopen or get a copy before it, or that no erasure is scheduled; the operator's reason; what happens to rented numbers. | (none: nobody can sign in, so a reply is the way back) |
-| N2 | Your {Product} account is open again | Your account is open again | The team can sign in, agents can be published and answer again, the erasure is cancelled, nothing was deleted. | Open your dashboard |
+| N2 | Your {Product} account is open again | Your account is open again | The team can sign in, agents can be published and answer again, the erasure is cancelled; what came back paused and where to start it again; what the closing ended for good. | Open your dashboard |
+| N1b | Outgoing calls are stopped on your {Product} account | We have stopped your outgoing calls | What stopped, that incoming calls are still answered, the operator's reason, reply to put it right. | Open your dashboard |
+| N1c | Your {Product} account can call out again | Your outgoing calls are back on | The suspension is lifted; running campaigns carry on by themselves. | Open your dashboard |
 | N3 | Your free trial has started | Your trial has started | How long it runs and until when; what is free; what happens after. An account that has not paid is told its trial is test calls only, and how to go live. | Add credit, or Open your dashboard for an invoiced account |
 | N4 | Your free trial ends in about a day | Your trial ends soon | The end time; what happens to calls then. | as N3 |
 | N5 | Your free test minutes are used | Your test minutes are used | The minutes used, that the trial has ended, how calls carry on. | as N3 |

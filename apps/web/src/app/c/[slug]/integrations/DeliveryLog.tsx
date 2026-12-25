@@ -307,8 +307,19 @@ export function DeliveryLog({
           className={`mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 space-y-0! ${NOTICE_BASE} ${NOTICE_BAR.warn}`}
         >
           <span className="min-w-0 flex-1 basis-60 text-ink">
-            Paused: {destinationName(endpoint)} failed for three days.
-            <span className="block text-meta text-ink-muted">Nothing is lost. Fix it, then resume.</span>
+            {endpoint.pause_reason === "key_maker_left" ? (
+              <>
+                Paused: the person whose program set up {destinationName(endpoint)} left your team.
+                <span className="block text-meta text-ink-muted">
+                  Resume only if you still use it. What waits is then sent.
+                </span>
+              </>
+            ) : (
+              <>
+                Paused: {destinationName(endpoint)} failed for three days.
+                <span className="block text-meta text-ink-muted">Nothing is lost. Fix it, then resume.</span>
+              </>
+            )}
           </span>
           <ActionButton
             variant="secondary-sm"

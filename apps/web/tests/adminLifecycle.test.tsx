@@ -82,6 +82,7 @@ const CLOSURE = {
   erased_at: null,
   restorable: true,
   days_remaining: 13,
+  signups_blocked: false,
   forfeited_credit_inr: "0.00",
 } satisfies Closure;
 
@@ -198,7 +199,7 @@ describe("the account state screen", () => {
     fireEvent.click(screen.getByRole("button", { name: /Suspend/ }));
 
     const back = await screen.findByRole("button", { name: /Reactivate/ });
-    expect(screen.getByText("Suspended. Outgoing calls stop from the next call.")).toBeTruthy();
+    expect(screen.getByText("Suspended. Outgoing calls stop from the next call, and the client is emailed.")).toBeTruthy();
     // The tick belongs to the move just made, not to the button for the opposite one.
     expect(back.getAttribute("data-status")).toBe("idle");
     fireEvent.click(back);

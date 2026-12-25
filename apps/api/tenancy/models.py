@@ -16,6 +16,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     SmallInteger,
@@ -700,6 +701,40 @@ class BusinessContact(PKMixin, TimestampMixin, Base):
     phone_e164: Mapped[str] = mapped_column(Text, nullable=False)
     #: When they can be reached, in the client's words. Never parsed into a schedule.
     note: Mapped[str | None] = mapped_column(Text)
+
+
+class SignupBlock(PKMixin, TimestampMixin, Base):
+    """One owner of an account closed for abuse, who may not open a new one
+    (`tenancy/signup_blocks.py`). A keyed one-way reference of their login or their email
+    address, never the address, so it is kept when the account is erased."""
+
+    __tablename__ = "signup_blocks"
+    __table_args__ = (
+        CheckConstraint("kind IN ('login', 'email')", name="kind_enum"),
+        Index(
+            "ix_signup_blocks_live_ref", "subject_ref", postgresql_where=text("lifted_at IS NULL")
+        ),
+        Index(
+            "uq_signup_blocks_live",
+            "tenant_id",
+            "subject_ref",
+            unique=True,
+            postgresql_where=text("lifted_at IS NULL"),
+        ),
+    )
+
+    #: The account that was closed for abuse.
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    subject_ref: Mapped[str] = mapped_column(Text, nullable=False)
+    #: The KEK generation the reference was made under: a reference whose generation is no
+    #: longer in the ring matches nobody.
+    kek_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    lifted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: The operator who lifted it; NULL when reopening the account did.
+    lifted_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
 
 
 class AdminUser(PKMixin, TimestampMixin, Base):

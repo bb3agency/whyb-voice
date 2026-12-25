@@ -633,7 +633,13 @@ class NationalDndScrubOut(Strict):
 
 
 PauseReason = Literal[
-    "person", "maintenance", "healer", "complaint_spike", "out_of_credit", "spend_cap"
+    "person",
+    "maintenance",
+    "healer",
+    "complaint_spike",
+    "out_of_credit",
+    "spend_cap",
+    "account_reopened",
 ]
 
 

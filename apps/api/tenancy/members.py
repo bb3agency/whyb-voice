@@ -55,6 +55,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.ratelimit import LimitProfile, consume, too_many_requests
 from apps.api.core.rbac import ROLE_PERMISSIONS
 from apps.api.db.result import rowcount_of
+from apps.api.integrations.breaker import pause_made_by
 from apps.api.team_alerts.departed import stop_alerts_to_address, stop_alerts_to_person
 
 # The roles a client account can hold. Mirrors `tenancy.models.MEMBER_ROLES` and the
@@ -411,6 +412,17 @@ class MemberRemoval(NamedTuple):
     leads_still_assigned: int
     #: Their emails and numbers taken off "Tell my team".
     alerts_stopped: int
+    #: Destinations their programs had set up, which are sent nothing until an owner resumes them.
+    webhooks_stopped: int
+    #: The name their phone is under on the list of people callers are handed to, if it is there.
+    takes_calls_as: str | None
+
+
+#: The name a person's own phone is under on the business's list of people who take calls. An
+#: agent hands callers to that list, so a phone on it goes on ringing for the business.
+TAKES_CALLS_AS_SQL: Final = (
+    "(SELECT c.label FROM business_contacts c WHERE c.phone_e164 = u.phone LIMIT 1)"
+)
 
 
 async def remove_member(
@@ -446,6 +458,10 @@ async def remove_member(
       the people they are most likely to be asking about; `users` is the join that
       keeps working.
 
+    **Their phone stays on the list callers are handed to**, and the answer names it. Taking
+    it off could leave callers with nobody to talk to, so an owner does that, on the business
+    profile.
+
     A soft `revoked_at` column was considered and rejected: the auth guard, the assignee
     check, the lead-owner join and the WhatsApp notifier would each have to learn to
     exclude it, and any one of them forgetting is a removed person who still has access.
@@ -458,6 +474,13 @@ async def remove_member(
     if role == "owner":
         _assert_an_owner_remains(owner_ids, target_user_id)
     _assert_actor_still_owns(owner_ids, actor_user_id)
+
+    takes_calls_as = (
+        await session.execute(
+            text(f"SELECT {TAKES_CALLS_AS_SQL} FROM users u WHERE u.id = :u"),
+            {"u": target_user_id},
+        )
+    ).scalar()
 
     # Counted BEFORE the delete, and counted through `leads` directly: the number is
     # what the screen has to say out loud, so that removing someone can never quietly
@@ -489,8 +512,12 @@ async def remove_member(
     # Their API keys are revoked, not merely suspended by the missing membership: that check
     # lifts if they are invited back, and the keys they hold would work again.
     await revoke_keys_made_by(session, creator=target_user_id, revoked_by=actor_user_id)
+    # And what those programs had us send them stops too, until an owner says otherwise.
+    webhooks_stopped = await pause_made_by(session, creator=target_user_id)
     await _withdraw_invitations_from(session, target_user_id)
-    return MemberRemoval(role, int(still_assigned), alerts_stopped)
+    return MemberRemoval(
+        role, int(still_assigned), alerts_stopped, webhooks_stopped, takes_calls_as
+    )
 
 
 async def create_team_invitation(

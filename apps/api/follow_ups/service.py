@@ -124,6 +124,8 @@ class Row:
     live_trigger: dict[str, Any] | None
     live_settings: dict[str, Any] | None
     updated_at: datetime
+    #: Why it is paused, when no person paused it (`models.PAUSE_REASONS`).
+    pause_reason: str | None
 
     @property
     def has_unpublished_changes(self) -> bool:
@@ -137,7 +139,8 @@ class Row:
 
 _ROW_SQL: Final = (
     "SELECT f.id, f.name, f.status, f.starter, f.trigger, f.settings, f.draft, "
-    "f.live_version_id, v.number, v.published_at, v.trigger, v.settings, v.steps, f.updated_at "
+    "f.live_version_id, v.number, v.published_at, v.trigger, v.settings, v.steps, f.updated_at, "
+    "CASE WHEN f.status = 'paused' THEN f.pause_reason END "
     "FROM follow_ups f LEFT JOIN follow_up_versions v ON v.id = f.live_version_id "
 )
 
@@ -160,6 +163,7 @@ def _row(r: Any) -> Row:
         live_trigger=r[10],
         live_settings=r[11],
         updated_at=r[13],
+        pause_reason=r[14],
     )
 
 
@@ -801,15 +805,18 @@ async def make_new_lead_caller(
     return row.id
 
 
-async def pause(session: AsyncSession, follow_up_id: UUID) -> Row:
+async def pause(session: AsyncSession, follow_up_id: UUID, *, reason: str | None = None) -> Row:
     """Runs wait where they are; a call already booked is called off and booked again on
-    resume."""
+    resume. `reason` (one of `models.PAUSE_REASONS`) is for a pause no person made."""
     row = await get(session, follow_up_id, lock=True)
     if row.status != "live":
         raise _not_live("Only a follow-up that is on can be paused.")
     await session.execute(
-        text("UPDATE follow_ups SET status = 'paused', updated_at = now() WHERE id = :fid"),
-        {"fid": row.id},
+        text(
+            "UPDATE follow_ups SET status = 'paused', pause_reason = :reason, "
+            "updated_at = now() WHERE id = :fid"
+        ),
+        {"fid": row.id, "reason": reason},
     )
     run_ids = (
         (
@@ -843,7 +850,10 @@ async def resume(session: AsyncSession, follow_up_id: UUID, *, tenant_id: UUID) 
     if await overlaps(session, row, live.trigger):
         raise _overlap_problem()
     await session.execute(
-        text("UPDATE follow_ups SET status = 'live', updated_at = now() WHERE id = :fid"),
+        text(
+            "UPDATE follow_ups SET status = 'live', pause_reason = NULL, updated_at = now() "
+            "WHERE id = :fid"
+        ),
         {"fid": row.id},
     )
     await session.execute(
@@ -871,7 +881,10 @@ async def turn_off(session: AsyncSession, follow_up_id: UUID) -> Row:
     if row.status not in ("live", "paused"):
         raise _not_live("This follow-up is not on.")
     await session.execute(
-        text("UPDATE follow_ups SET status = 'off', updated_at = now() WHERE id = :fid"),
+        text(
+            "UPDATE follow_ups SET status = 'off', pause_reason = NULL, updated_at = now() "
+            "WHERE id = :fid"
+        ),
         {"fid": row.id},
     )
     await runner.stop_runs(

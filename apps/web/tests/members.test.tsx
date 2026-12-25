@@ -125,6 +125,8 @@ async function renderTeam(
       previous_role: "staff",
       leads_still_assigned: 0,
       alerts_stopped: 0,
+      webhooks_stopped: 0,
+      takes_calls_as: null,
     } satisfies MemberRemoved,
   });
 }
@@ -325,13 +327,17 @@ describe("what a click actually sends", () => {
     const { container } = await renderClientPage(<TeamPage />, {
       "/v1/me": ME,
       "/v1/members": [OWNER, STAFF],
-      "/v1/team/members": ROSTER,
+      "/v1/team/members": ROSTER.map((one) =>
+        one.id === STAFF.id ? { ...one, takes_calls_as: "Front desk" } : one,
+      ),
       "/v1/invitations": [],
       [`/v1/members/${STAFF.id}`]: {
         user_id: STAFF.id,
         previous_role: "staff",
         leads_still_assigned: 4,
         alerts_stopped: 1,
+        webhooks_stopped: 1,
+        takes_calls_as: "Front desk",
       },
     });
 
@@ -339,6 +345,8 @@ describe("what a click actually sends", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
     // Removal is confirmed now (TEAM-1). The dialog is the second press; the assertion
     // that the FIRST press sent nothing lives in its own test below.
+    // Their phone is on the list callers are handed to: said before the press as well.
+    expect(await screen.findByText(/stays on your list of people who take calls, as Front desk/)).toBeTruthy();
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
         name: "Remove their access",
@@ -352,6 +360,9 @@ describe("what a click actually sends", () => {
     );
     // Their address was on "Tell my team": the owner is told it hears of no more callers.
     expect(container.textContent).toContain("Alerts about callers no longer go to them.");
+    expect(container.textContent).toContain("Sending to a destination their programs set up is paused.");
+    expect(container.textContent).toContain("people who take calls, as Front desk.");
+    expect(screen.getByRole("link", { name: "Take it off" }).getAttribute("href")).toContain("/settings/business");
     // Their row is gone and the answer is above it, off a phone's screen: it takes the focus.
     await waitFor(() => expect(document.activeElement?.textContent).toContain("can no longer sign in"));
   });

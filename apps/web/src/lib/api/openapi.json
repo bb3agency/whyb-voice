@@ -62,6 +62,48 @@
         "title": "AcceptIn",
         "type": "object"
       },
+      "AccountClosurePreviewOut": {
+        "additionalProperties": false,
+        "description": "What closing this account now would do, for the page that asks.",
+        "properties": {
+          "business_name": {
+            "title": "Business Name",
+            "type": "string"
+          },
+          "erase_on": {
+            "format": "date",
+            "title": "Erase On",
+            "type": "string"
+          },
+          "forfeited_credit_inr": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Forfeited Credit Inr",
+            "type": "string"
+          },
+          "grace_days": {
+            "title": "Grace Days",
+            "type": "integer"
+          },
+          "live_agents": {
+            "title": "Live Agents",
+            "type": "integer"
+          },
+          "rented_numbers": {
+            "title": "Rented Numbers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "business_name",
+          "live_agents",
+          "rented_numbers",
+          "forfeited_credit_inr",
+          "grace_days",
+          "erase_on"
+        ],
+        "title": "AccountClosurePreviewOut",
+        "type": "object"
+      },
       "AccountImproveOut": {
         "additionalProperties": false,
         "properties": {
@@ -17440,7 +17482,8 @@
                   "healer",
                   "complaint_spike",
                   "out_of_credit",
-                  "spend_cap"
+                  "spend_cap",
+                  "account_reopened"
                 ],
                 "type": "string"
               },
@@ -20899,6 +20942,11 @@
       "CloseIn": {
         "additionalProperties": false,
         "properties": {
+          "for_abuse": {
+            "default": false,
+            "title": "For Abuse",
+            "type": "boolean"
+          },
           "grace_days": {
             "default": 30,
             "maximum": 35.0,
@@ -20917,6 +20965,22 @@
           "reason"
         ],
         "title": "CloseIn",
+        "type": "object"
+      },
+      "CloseOwnAccountIn": {
+        "additionalProperties": false,
+        "properties": {
+          "typed_name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Typed Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "typed_name"
+        ],
+        "title": "CloseOwnAccountIn",
         "type": "object"
       },
       "ClosureOut": {
@@ -21002,6 +21066,10 @@
             "title": "Restorable",
             "type": "boolean"
           },
+          "signups_blocked": {
+            "title": "Signups Blocked",
+            "type": "boolean"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -21022,6 +21090,7 @@
           "erased_at",
           "restorable",
           "days_remaining",
+          "signups_blocked",
           "forfeited_credit_inr"
         ],
         "title": "ClosureOut",
@@ -30565,6 +30634,18 @@
             ],
             "title": "Name"
           },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "const": "key_maker_left",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason"
+          },
           "paused_at": {
             "anyOf": [
               {
@@ -35566,6 +35647,18 @@
             "title": "Name",
             "type": "string"
           },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "const": "account_reopened",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason"
+          },
           "problems": {
             "items": {
               "$ref": "#/components/schemas/ProblemOut"
@@ -36179,6 +36272,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "pause_reason": {
+            "anyOf": [
+              {
+                "const": "account_reopened",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pause Reason"
           },
           "starter": {
             "anyOf": [
@@ -49483,13 +49588,25 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "takes_calls_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Calls As"
           }
         },
         "required": [
           "id",
           "email",
           "role",
-          "joined_at"
+          "joined_at",
+          "takes_calls_as"
         ],
         "title": "MemberContactOut",
         "type": "object"
@@ -49541,17 +49658,34 @@
             "title": "Previous Role",
             "type": "string"
           },
+          "takes_calls_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Calls As"
+          },
           "user_id": {
             "format": "uuid",
             "title": "User Id",
             "type": "string"
+          },
+          "webhooks_stopped": {
+            "title": "Webhooks Stopped",
+            "type": "integer"
           }
         },
         "required": [
           "user_id",
           "previous_role",
           "leads_still_assigned",
-          "alerts_stopped"
+          "alerts_stopped",
+          "webhooks_stopped",
+          "takes_calls_as"
         ],
         "title": "MemberRemovedOut",
         "type": "object"
@@ -53521,6 +53655,27 @@
           "calling"
         ],
         "title": "OwedCallerOut",
+        "type": "object"
+      },
+      "OwnAccountClosedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "closed_at": {
+            "format": "date-time",
+            "title": "Closed At",
+            "type": "string"
+          },
+          "erase_on": {
+            "format": "date",
+            "title": "Erase On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "closed_at",
+          "erase_on"
+        ],
+        "title": "OwnAccountClosedOut",
         "type": "object"
       },
       "OwnNumberIn": {
@@ -58803,7 +58958,8 @@
                   "healer",
                   "complaint_spike",
                   "out_of_credit",
-                  "spend_cap"
+                  "spend_cap",
+                  "account_reopened"
                 ],
                 "type": "string"
               },
@@ -75984,17 +76140,34 @@
             "title": "Previous Role",
             "type": "string"
           },
+          "takes_calls_as": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Calls As"
+          },
           "user_id": {
             "format": "uuid",
             "title": "User Id",
             "type": "string"
+          },
+          "webhooks_stopped": {
+            "title": "Webhooks Stopped",
+            "type": "integer"
           }
         },
         "required": [
           "user_id",
           "previous_role",
           "leads_still_assigned",
-          "alerts_stopped"
+          "alerts_stopped",
+          "webhooks_stopped",
+          "takes_calls_as"
         ],
         "title": "TeamMemberRemovedOut",
         "type": "object"
@@ -91495,6 +91668,89 @@
         ]
       }
     },
+    "/v1/account-closure": {
+      "get": {
+        "operationId": "preview_v1_account_closure_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountClosurePreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What closing this account would do (owner only)",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
+      },
+      "post": {
+        "description": "Stops the account at once: its agents answer no more calls, nothing calls out and nobody can sign in to it. Unused credit is lost, rented numbers are given up before their next rent, and everything is erased after 30 days; every owner is emailed the date. Until then support can open it again. Needs the business's name as `typed_name` and a code emailed to the owner, entered for `X-Confirm-Action: close_own_account:<org slug>`; each code closes one account once. Refused for staff, for a view-as session and for an API key.",
+        "operationId": "close_own_account_v1_account_closure_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseOwnAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAccountClosedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Close this account now (owner only, after an emailed code)",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
     "/v1/action-setups": {
       "get": {
         "operationId": "list_action_setups_v1_action_setups_get",
@@ -98690,7 +98946,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/closure": {
       "delete": {
-        "description": "Reverses a close while nothing has been deleted: the account goes back to `active`, or to `suspended` if it was suspended when it was closed (reactivate it separately), the scheduled erasure is cancelled, and the client is emailed to say so. Refused with 409 `tenant_already_erased` once the erasure has RUN \u2014 that is the only refusal, and it is a fact about the data rather than a clock, so a deadline that has passed while the sweep was behind is still reversible. Reopening an account that is not closed returns its current state unchanged.",
+        "description": "Reverses a close while nothing has been deleted: the account goes back to `active`, or to `suspended` if it was suspended when it was closed (reactivate it separately), the scheduled erasure is cancelled, its campaigns and Follow-ups come back paused until the client resumes them, and the client is emailed to say so. Refused with 409 `tenant_already_erased` once the erasure has RUN \u2014 that is the only refusal, and it is a fact about the data rather than a clock, so a deadline that has passed while the sweep was behind is still reversible. Reopening an account that is not closed returns its current state unchanged.",
         "operationId": "restore_v1_admin_tenants__tenant_id__closure_delete",
         "parameters": [
           {
@@ -98827,6 +99083,85 @@
           }
         },
         "summary": "Close this client now and schedule the erasure of their records",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/tenants/{tenant_id}/closure/signup-block": {
+      "delete": {
+        "operationId": "lift_signup_block_v1_admin_tenants__tenant_id__closure_signup_block_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Let the owners of an account closed for abuse open a new one again",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      },
+      "post": {
+        "description": "For an account already closed, by us or by its owner: the same as `for_abuse` on the closing. The owners' logins and email addresses are refused a new account, however they come; joining somebody else's business as staff is not refused. Works after the erasure too. 409 `tenant_not_closed` for an open account. Reopening the account lifts it.",
+        "operationId": "block_signups_v1_admin_tenants__tenant_id__closure_signup_block_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Keep the owners of this closed account from opening a new one",
         "tags": [
           "admin"
         ],
@@ -102168,7 +102503,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/status": {
       "post": {
-        "description": "Moves `organizations.status` between `active` and `suspended`. Suspending an account stops its OUTBOUND calling at the next dial: `compliance.check_dispatch` refuses `account_suspended`, so the campaign tick, the 'call this lead' button and the lead-callback webhook all stop, and the campaign launch gate names the same rule. Inbound answering is deliberately unaffected \u2014 the caller initiated it, and dropping it punishes them rather than the account. Idempotent: setting the state an account is already in returns 200 and writes no audit row. **This route can no longer CLOSE an account**: `POST /v1/admin/tenants/{tenant_id}/closure` is the one way, because closing owes the client a notice, an erasure date and an undo window that a bare status flip gave none of. 409 names the state found when the move is not allowed from it \u2014 a closed account is reopened by `DELETE .../closure` and by nothing here. 404 means no such client.",
+        "description": "Moves `organizations.status` between `active` and `suspended`. Suspending an account stops its OUTBOUND calling at the next dial: `compliance.check_dispatch` refuses `account_suspended`, so the campaign tick, the 'call this lead' button and the lead-callback webhook all stop, and the campaign launch gate names the same rule. Inbound answering is deliberately unaffected \u2014 the caller initiated it, and dropping it punishes them rather than the account. The client's owners and billing address are emailed: a suspension with the `reason` as typed and how to reply, and its lifting. Idempotent: setting the state an account is already in returns 200 and writes no audit row. **This route can no longer CLOSE an account**: `POST /v1/admin/tenants/{tenant_id}/closure` is the one way, because closing owes the client a notice, an erasure date and an undo window that a bare status flip gave none of. 409 names the state found when the move is not allowed from it \u2014 a closed account is reopened by `DELETE .../closure` and by nothing here. 404 means no such client.",
         "operationId": "set_tenant_status_v1_admin_tenants__tenant_id__status_post",
         "parameters": [
           {
@@ -124730,7 +125065,7 @@
     },
     "/v1/integrations/endpoints/{endpoint_id}/resume": {
       "post": {
-        "description": "An endpoint whose every delivery failed for three days is paused, not deactivated: what it would have been sent is kept (`status: held`). Resume sends every held delivery and every delivery that failed since the failures began, oldest first, each under its own envelope `id`. Idempotent: an endpoint that is not paused answers `resumed: false`. 422 `endpoint_inactive` for a deactivated endpoint.",
+        "description": "An endpoint whose every delivery failed for three days, or whose API key's maker left the team, is paused, not deactivated: what it would have been sent is kept (`status: held`). Resume sends every held delivery and every delivery that failed since the failures began, oldest first, each under its own envelope `id`. Idempotent: an endpoint that is not paused answers `resumed: false`. 422 `endpoint_inactive` for a deactivated endpoint.",
         "operationId": "resume_endpoint_v1_integrations_endpoints__endpoint_id__resume_post",
         "parameters": [
           {

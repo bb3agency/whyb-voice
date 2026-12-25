@@ -48,6 +48,10 @@ MIN_SPAN: Final = timedelta(hours=12)
 #: The delivery status of a delivery not sent because its endpoint is paused.
 HELD: Final = "held"
 
+#: `outbound_webhooks.pause_reason` when it was not the breaker that paused it: the person
+#: whose API key made it was taken off the team.
+KEY_MAKER_LEFT: Final = "key_maker_left"
+
 #: The outbox job that tells the owner, once per pause (`workers/webhooks_breaker`).
 PAUSED_NOTICE_JOB: Final = "notify_endpoint_paused"
 
@@ -110,7 +114,8 @@ async def pause_tripped(session: AsyncSession, *, tenant_id: UUID) -> list[Pause
             await session.execute(
                 text(
                     "UPDATE outbound_webhooks SET paused_at = now(), failing_since = :since, "
-                    "updated_at = now() WHERE id = :id AND active AND paused_at IS NULL "
+                    "pause_reason = NULL, updated_at = now() "
+                    "WHERE id = :id AND active AND paused_at IS NULL "
                     "RETURNING paused_at"
                 ),
                 {"id": endpoint_id, "since": first_failed},
@@ -143,6 +148,45 @@ async def pause_tripped(session: AsyncSession, *, tenant_id: UUID) -> list[Pause
         )
         paused.append(item)
     return paused
+
+
+async def pause_made_by(session: AsyncSession, *, creator: UUID) -> int:
+    """Stop every destination a program of `creator` made with one of their API keys. Returns
+    how many stopped, for the person removing them.
+
+    Their keys are revoked with the membership (`api_keys/service.revoke_keys_made_by`), which
+    stops what those programs ask us for; this stops what we send them, callers' names and
+    numbers among it. Asked by who made the key, not by which key was revoked just now, so an
+    owner who revoked the key first and removed the person after is covered too.
+
+    Paused rather than switched off: what waits is held, not sent, and an owner who wants the
+    program to go on presses Resume. One the breaker had already paused keeps its dates, so
+    Resume still sends what failed, and takes this reason over that one.
+    """
+    rows = (
+        await session.execute(
+            text(
+                "UPDATE outbound_webhooks w SET paused_at = COALESCE(w.paused_at, now()), "
+                "pause_reason = :reason, updated_at = now() FROM api_keys k "
+                "WHERE k.id = w.managed_by_key_id AND k.created_by = :creator AND w.active "
+                "AND w.pause_reason IS DISTINCT FROM :reason "
+                "RETURNING w.id, w.tenant_id"
+            ),
+            {"reason": KEY_MAKER_LEFT, "creator": creator},
+        )
+    ).all()
+    for endpoint_id, tenant_id in rows:
+        await write_audit(
+            session,
+            action=ENDPOINT_PAUSED,
+            actor=None,
+            actor_type="system",
+            tenant_id=tenant_id,
+            object_type="outbound_webhook",
+            object_id=str(endpoint_id),
+            summary={"reason": KEY_MAKER_LEFT},
+        )
+    return len(rows)
 
 
 #: The deliveries Resume puts back on the sweep: every held one, and every one that failed
@@ -188,7 +232,7 @@ async def resume_endpoint(session: AsyncSession, *, endpoint_id: UUID) -> Resume
                 "WITH old AS (SELECT id, failing_since, paused_at FROM outbound_webhooks "
                 "  WHERE id = :id AND active AND paused_at IS NOT NULL FOR UPDATE) "
                 "UPDATE outbound_webhooks w SET paused_at = NULL, failing_since = NULL, "
-                "updated_at = now() FROM old WHERE w.id = old.id "
+                "pause_reason = NULL, updated_at = now() FROM old WHERE w.id = old.id "
                 "RETURNING old.failing_since, old.paused_at"
             ),
             {"id": endpoint_id},
@@ -220,6 +264,7 @@ __all__ = [
     "ENDPOINT_PAUSED",
     "ENDPOINT_RESUMED",
     "HELD",
+    "KEY_MAKER_LEFT",
     "MIN_SPAN",
     "PAUSED_NOTICE_JOB",
     "REPLAYED",
@@ -227,6 +272,7 @@ __all__ = [
     "STREAK",
     "Paused",
     "Resumed",
+    "pause_made_by",
     "pause_tripped",
     "resume_endpoint",
 ]

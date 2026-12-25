@@ -448,7 +448,7 @@ async def test_a_deadline_that_has_passed_is_still_reversible_while_nothing_is_e
             text("UPDATE organizations SET erase_after = now() - interval '2 days' WHERE id = :t"),
             {"t": tenant_id},
         )
-        record = await closure.restore_account(session, tenant_id=tenant_id)
+        record = (await closure.restore_account(session, tenant_id=tenant_id)).record
 
     assert record.is_closed is False
     assert record.erase_after is None

@@ -185,8 +185,10 @@ from apps.api.compliance.tenant_erasure import REQUIRED_STATUS as CLOSED_STATUS
 from apps.api.compliance.tenant_erasure import withdraw_open_erasure
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.tenancy import signup_blocks
 from apps.api.tenancy.business_profile import account_go_live_blockers
 from apps.api.tenancy.onboarding import onboarding_finished, owner_status
+from apps.api.tenancy.reopened import Quieted, keep_quiet
 
 log = get_logger(__name__)
 
@@ -453,14 +455,22 @@ async def reopen_status(session: AsyncSession, *, tenant_id: UUID) -> str:
     return "active" if finished else "onboarding"
 
 
+@dataclass(frozen=True, slots=True)
+class Restored:
+    record: ClosureRecord
+    #: What came back paused; all zero when nothing was reopened.
+    quieted: Quieted
+
+
 async def restore_account(
     session: AsyncSession, *, tenant_id: UUID, to_status: str | None = None
-) -> ClosureRecord:
+) -> Restored:
     """Undo a close while the window is open. Does not commit.
 
     Clears `closed_at`, `erase_after`, the reason and the operator, and puts the account
     back into `to_status`, by default the status it was closed from (`reopen_status`).
-    Returns the resulting state.
+    Its campaigns and Follow-ups come back paused (`reopened.keep_quiet`). Returns the
+    resulting state and what was paused.
 
     **THE ONE REFUSAL, AND IT IS NOT A CLOCK.** `deleted_at IS NOT NULL` — the erasure ran
     — is refused by name, and nothing else is. A deadline that has PASSED without the
@@ -489,7 +499,7 @@ async def restore_account(
             ),
         )
     if not current.is_closed:
-        return current
+        return Restored(record=current, quieted=Quieted())
     if to_status is None:
         to_status = await reopen_status(session, tenant_id=tenant_id)
 
@@ -506,33 +516,30 @@ async def restore_account(
         )
     ).first()
     if row is None:
-        return await read_closure(session, tenant_id=tenant_id)
+        return Restored(record=await read_closure(session, tenant_id=tenant_id), quieted=Quieted())
 
     await withdraw_open_erasure(session, tenant_id=tenant_id)
+    # The closing is taken back, and with it what it kept its owners from.
+    await signup_blocks.lift(session, lifted_by=None)
+    quieted = await keep_quiet(session, tenant_id=tenant_id)
     log.warning("account_restored", extra={"tenant_id": str(tenant_id), "status": to_status})
     # Its held numbers answer again on the agents they were on (D-860), unless its wallet
     # still holds them.
     from apps.api.campaigns.number_holds import queue_hold_settlement
 
     await queue_hold_settlement(session, tenant_id=tenant_id)
-    return _record(tenant_id, row)
+    return Restored(record=_record(tenant_id, row), quieted=quieted)
 
 
 @dataclass(frozen=True, slots=True)
 class SinceClosed:
-    """What an owner who comes back finds changed, or starting by itself, for the email that says
-    the account is open again."""
+    """What the closing ended for good, for the email that says the account is open again."""
 
     #: Rented numbers given up before their next renewal (D-860): nobody can get them back.
     numbers: int
     #: The owner's approval for automatic top-ups was withdrawn (`auto_recharge.
     #: withdraw_orphaned_mandate`); only the person it debits can give it again.
     auto_recharge: bool
-    #: Campaigns still marked running: closing refused their calls one by one and paused none, so
-    #: they ring people again within a minute of the reopening.
-    running_campaigns: int
-    #: People in the middle of a live Follow-up: their next message or call goes at once.
-    waiting_follow_ups: int
 
 
 async def since_closed(session: AsyncSession, *, closed_at: datetime) -> SinceClosed:
@@ -543,22 +550,12 @@ async def since_closed(session: AsyncSession, *, closed_at: datetime) -> SinceCl
                 "SELECT (SELECT count(*) FROM phone_numbers "
                 "WHERE engine_owned AND released_at >= :since), "
                 "EXISTS (SELECT 1 FROM auto_recharge_settings WHERE NOT enabled "
-                "AND mandate_status = 'cancelled' AND updated_at >= :since), "
-                "(SELECT count(*) FROM campaigns WHERE status = 'running' "
-                "AND archived_at IS NULL), "
-                "(SELECT count(*) FROM follow_up_runs r JOIN follow_ups f "
-                "ON f.id = r.follow_up_id WHERE f.status = 'live' "
-                "AND r.status IN ('running', 'waiting'))"
+                "AND mandate_status = 'cancelled' AND updated_at >= :since)"
             ),
             {"since": closed_at},
         )
     ).one()
-    return SinceClosed(
-        numbers=int(row[0]),
-        auto_recharge=bool(row[1]),
-        running_campaigns=int(row[2]),
-        waiting_follow_ups=int(row[3]),
-    )
+    return SinceClosed(numbers=int(row[0]), auto_recharge=bool(row[1]))
 
 
 async def bring_erasure_forward(
@@ -669,6 +666,7 @@ __all__ = [
     "ERASURE_STUCK_AFTER",
     "GRACE_DAYS",
     "ClosureRecord",
+    "Restored",
     "SinceClosed",
     "bring_erasure_forward",
     "close_account",

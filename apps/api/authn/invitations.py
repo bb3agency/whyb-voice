@@ -123,6 +123,7 @@ from apps.api.db.session import (
     untenanted_session,
 )
 from apps.api.tenancy.lifecycle import assert_account_open
+from apps.api.tenancy.signup_blocks import assert_may_open_account
 
 log = get_logger(__name__)
 
@@ -185,7 +186,7 @@ async def accept_with_password(
         row = (
             await lookup.execute(
                 text(
-                    "SELECT tenant_id, email, invitee_name, invitee_phone FROM invitations "
+                    "SELECT tenant_id, email, invitee_name, invitee_phone, role FROM invitations "
                     "WHERE token_hash = :hash "
                     "AND used_at IS NULL AND expires_at > now()"
                 ),
@@ -197,6 +198,9 @@ async def accept_with_password(
         raise admin_service.invitation_unusable()
     tenant_id = UUID(str(row[0]))
     invited_email = str(row[1]).strip()
+    if row[4] == "owner":
+        # Before any credential is written. Staff in somebody's business is not a new account.
+        await assert_may_open_account(email=invited_email)
 
     async with tenant_session(tenant_id) as scoped:
         await _hold_redemption(scoped, token_hash)
@@ -472,7 +476,7 @@ async def accept_for_verified_address(
         row = (
             await lookup.execute(
                 text(
-                    "SELECT tenant_id, email FROM invitations WHERE token_hash = :hash "
+                    "SELECT tenant_id, email, role FROM invitations WHERE token_hash = :hash "
                     "AND used_at IS NULL AND expires_at > now()"
                 ),
                 {"hash": token_hash},
@@ -483,6 +487,8 @@ async def accept_for_verified_address(
     if str(row[1]).strip().lower() != verified_email.strip().lower():
         log.info("auth_invitation_address_mismatch", extra={"user_id": str(user_id)})
         return None
+    if row[2] == "owner":
+        await assert_may_open_account(email=verified_email, user_id=user_id)
     tenant_id = UUID(str(row[0]))
     async with tenant_session(tenant_id) as scoped:
         # Waits out a password redemption of the same link that is mid-way through its

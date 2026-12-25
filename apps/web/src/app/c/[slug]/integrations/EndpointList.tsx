@@ -137,6 +137,12 @@ export function EndpointList({
               {endpoint.active && endpoint.paused_at ? <StatusPill tone="warn">Paused</StatusPill> : null}
             </div>
             <Connection endpoint={endpoint} />
+            {endpoint.active && endpoint.pause_reason === "key_maker_left" ? (
+              <p className="text-meta font-normal text-ink-muted">
+                <span className="block">Set up by somebody who left your team. Nothing is sent.</span>
+                <span className="block">To send again, press Resume in Recent deliveries.</span>
+              </p>
+            ) : null}
             {saved?.id === endpoint.id ? <SavedTick at={saved.at} /> : null}
           </div>
         </div>

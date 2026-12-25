@@ -59,7 +59,7 @@ these webhooks share them.
 | `campaign.completed` | An outbound campaign has nothing left to dial and reaches its terminal `completed` status — in the same transaction as that status write. A campaign that REPEATS does not fire this at the end of each run: it is not finished, it is waiting for its next occurrence. | Live |
 | `call.not_connected` | We could not reach the person. Either an outbound call ended unanswered, busy, at voicemail or failed (`reason` is that status), once per call; or the dial rules would not ring a campaign contact: `reason: "refused"` when the contact is finished with for good (do-not-call, no consent, erased), `reason: "deferred"` with `opens_at` when the contact waits until a stated time (the per-person daily cap, the campaign's recent-call skip). A refusal that clears within minutes (outside calling hours, a spend cap, a pause) is not sent, and neither is a dial that was never placed (every line in use, our account refused). Never for a test call. | Live |
 | `call.inbound_missed` | A call to one of your numbers never connected (no answer, busy, voicemail, failed). Once per call. `call_back` names the Follow-up that will ring the caller back when one is switched on for that line, else `null`. Never for a test call. | Live |
-| `campaign.status_changed` | A campaign started, paused, resumed, was stopped, completed, or finished one run of a repeating schedule — in the same transaction as the status write. A paused campaign says why: `owner`, `spend_cap`, `out_of_credit`, `complaint_spike`, `maintenance` or `protection` (our safeguard after a run of broken calls). | Live |
+| `campaign.status_changed` | A campaign started, paused, resumed, was stopped, completed, or finished one run of a repeating schedule — in the same transaction as the status write. A paused campaign says why: `owner`, `spend_cap`, `out_of_credit`, `complaint_spike`, `maintenance`, `protection` (our safeguard after a run of broken calls) or `account_reopened` (it was running when the account closed, and waits for the owner). | Live |
 | `lead.consent_changed` | A consent record was written for a number: a call-back, marketing or messaging permission granted, declined or withdrawn (a form opt-in, a portal enquiry, a caller saying "stop calling"). Consent to RECORD a call is not sent: it is written on most calls and says nothing about contacting the person again. | Live |
 | `dnc.added` | A number went onto your account's do-not-call list (your upload, a caller's spoken opt-out, a staff entry). Once per number. | Live |
 
@@ -310,6 +310,10 @@ Four rules that matter:
   sends every held delivery, and every delivery that failed since `failing_since`, oldest
   first, each under its own envelope `id`; it answers `{"resumed", "replayed"}` and is
   idempotent. Test deliveries never count toward a pause.
+- **Paused when the person whose API key made it leaves the team.** Removing somebody from the
+  account revokes their keys, and pauses every endpoint a program of theirs added through
+  `/api/v1/webhooks` with any of them (`pause_reason: "key_maker_left"`). Nothing is sent to it,
+  what waits is kept as `held`, and an owner's Resume, above, starts it again.
 - **Test delivery.** `POST /v1/integrations/endpoints/{id}/test` with an optional
   `{"event": "lead.created"}` (default: the endpoint's first subscription) answers `202`
   with a `delivery_id` and sends one signed delivery in that event's `data` shape with

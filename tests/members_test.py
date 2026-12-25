@@ -499,6 +499,8 @@ async def test_removing_a_member_keeps_their_leads_and_says_how_many() -> None:
         "previous_role": "staff",
         "leads_still_assigned": 1,
         "alerts_stopped": 0,
+        "webhooks_stopped": 0,
+        "takes_calls_as": None,
     }
     assert await _role_of(tenant_id, colleague) is None
 

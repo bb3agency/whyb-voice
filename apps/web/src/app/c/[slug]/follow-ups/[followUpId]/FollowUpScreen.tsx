@@ -11,6 +11,7 @@ import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
 import { Tabs } from "@/components/interior/tabs";
 import {
+  NoticeBox,
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
@@ -163,6 +164,12 @@ export function FollowUpScreen({ followUpId }: { followUpId: string }) {
       <div className="empty:hidden">
         <RestrictionNote reason={write.reason} />
       </div>
+
+      {data.pause_reason === "account_reopened" && (
+        <NoticeBox tone="warn" title="Paused: your account was opened again">
+          <p>It calls and messages nobody until you press Resume.</p>
+        </NoticeBox>
+      )}
 
       {toPublish && <PublishPanel followUp={data} onOpenStep={openStep} />}
 

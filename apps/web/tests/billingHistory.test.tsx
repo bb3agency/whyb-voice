@@ -145,6 +145,7 @@ describe("useTeamMembers", () => {
         email: "asha@example.test",
         role: "owner",
         joined_at: "2026-09-01T04:30:00Z",
+        takes_calls_as: null,
       },
     ];
     const calls = stubApi({ "/v1/team/members": roster });

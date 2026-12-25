@@ -477,6 +477,8 @@ async def test_a_confirmed_removal_takes_the_access_and_states_the_work_left_beh
         "previous_role": "staff",
         "leads_still_assigned": 1,
         "alerts_stopped": 0,
+        "webhooks_stopped": 0,
+        "takes_calls_as": None,
     }
     assert await _role_of(tenant_id, staff_id) is None, "the grant is gone"
 

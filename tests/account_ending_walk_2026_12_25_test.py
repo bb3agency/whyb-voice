@@ -230,14 +230,14 @@ async def test_a_reopened_account_whose_wallet_is_still_empty_is_told_to_add_cre
     told = await _read_mail(tenant_id, mailbox)
     about_the_number = [mail for mail in told if "number" in mail["subject"]]
     assert about_the_number and all("add credit" in mail["body"] for mail in about_the_number)
-    # The campaign that was running rings people again by itself, so the email says so.
+    # The campaign that was running waits for its owner, and the email says where to start it.
     [again, *_] = [mail for mail in told if "open again" in mail["subject"]]
-    assert "One campaign was running" in again["body"]
+    assert "One campaign is paused and will not call anyone" in again["body"]
     # Nothing was given up in the meantime, so nothing says so.
     assert not any("cannot be brought back" in mail["body"] for mail in told)
 
 
-async def test_reopening_says_that_people_in_a_follow_up_hear_from_it_now(
+async def test_reopening_says_that_a_follow_up_is_paused(
     mailbox: Mailbox,
 ) -> None:
     from apps.api.follow_ups import runner
@@ -262,7 +262,8 @@ async def test_reopening_says_that_people_in_a_follow_up_hear_from_it_now(
     await _read_mail(tenant_id, mailbox)
     await _reopen(token, tenant_id)
     told = await _read_mail(tenant_id, mailbox)
-    assert told and all("1 person was in the middle of a Follow-up" in m["body"] for m in told)
+    # This one, and "Call new leads", which every account is born with.
+    assert told and all("2 Follow-ups are paused" in m["body"] for m in told)
 
 
 async def test_a_suspended_account_reopened_is_told_it_still_cannot_call_out(

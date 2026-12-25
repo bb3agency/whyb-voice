@@ -117,7 +117,14 @@ export function TeamScreen() {
   const handoverFeedback = useActionFeedback(handover, { errorDisplay: "inline" });
   // Who was removed last, until the notice is closed. How many leads are still theirs is read
   // again after a refusal: "9 leads match now, not 8" can only be answered with the new number.
-  const [removed, setRemoved] = useState<{ id: string; name: string; leads: number; alerts: number } | null>(null);
+  const [removed, setRemoved] = useState<{
+    id: string;
+    name: string;
+    leads: number;
+    alerts: number;
+    webhooks: number;
+    takesCallsAs: string | null;
+  } | null>(null);
   // The row and its Remove button are gone, and on a phone the answer is above the screen.
   const answer = useRef<HTMLDivElement>(null);
   const removedId = removed?.id;
@@ -182,6 +189,10 @@ export function TeamScreen() {
   const roster = useTeamMembers(session, { enabled: mayReadRoster });
   const emailById = new Map<string, string>();
   if (roster.data) for (const person of roster.data) emailById.set(person.id, person.email);
+
+  // The name the person being removed is under on the list callers are handed to.
+  const stillTakesCalls =
+    (removing && roster.data?.find((person) => person.id === removing.id)?.takes_calls_as) || null;
 
   /* `.data`, never `.data ?? []` — the difference between "the server said none" and
      "the server did not answer" is this screen's whole honesty (§52). */
@@ -371,6 +382,23 @@ export function TeamScreen() {
               ? `${formatCount(leadsLeft)} ${leadsLeft === 1 ? "lead is" : "leads are"} still assigned to them.`
               : null}
           {removed.alerts > 0 && <span className="block">Alerts about callers no longer go to them.</span>}
+          {removed.webhooks > 0 && (
+            <span className="block">
+              Sending to {removed.webhooks === 1 ? "a destination" : `${formatCount(removed.webhooks)} destinations`} their
+              programs set up is paused.{" "}
+              <Link href={href(`/c/${session.orgSlug}/integrations`)} className={TEXT_ACTION}>
+                See Integrations
+              </Link>
+            </span>
+          )}
+          {removed.takesCallsAs ? (
+            <span className="block">
+              Their phone stays on your list of people who take calls, as {removed.takesCallsAs}.{" "}
+              <Link href={href(`/c/${session.orgSlug}/settings/business`)} className={TEXT_ACTION}>
+                Take it off
+              </Link>
+            </span>
+          ) : null}
           {/* One notice that changes its words: a second bar inside this one would say two
               things are wrong. */}
           {handover.error != null && (
@@ -476,6 +504,8 @@ export function TeamScreen() {
                   name: removing.name ?? "This member",
                   leads: done.leads_still_assigned,
                   alerts: done.alerts_stopped,
+                  webhooks: done.webhooks_stopped,
+                  takesCallsAs: done.takes_calls_as,
                 });
                 setRemoving(null);
               },
@@ -486,6 +516,12 @@ export function TeamScreen() {
           {/* Said BEFORE the click; the "Access removed" notice reports it afterwards,
               which is the wrong moment to learn it. */}
           <p>Their leads stay assigned to them. Invites they sent that nobody used stop working.</p>
+          {stillTakesCalls ? (
+            <p>
+              Their phone stays on your list of people who take calls, as {stillTakesCalls}. Take it
+              off under People who take calls in your business profile.
+            </p>
+          ) : null}
         </ConfirmDialog>
       )}
       {cancelling && (

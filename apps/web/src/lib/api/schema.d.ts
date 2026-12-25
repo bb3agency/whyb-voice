@@ -747,6 +747,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/account-closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What closing this account would do (owner only) */
+        get: operations["preview_v1_account_closure_get"];
+        put?: never;
+        /**
+         * Close this account now (owner only, after an emailed code)
+         * @description Stops the account at once: its agents answer no more calls, nothing calls out and nobody can sign in to it. Unused credit is lost, rented numbers are given up before their next rent, and everything is erased after 30 days; every owner is emailed the date. Until then support can open it again. Needs the business's name as `typed_name` and a code emailed to the owner, entered for `X-Confirm-Action: close_own_account:<org slug>`; each code closes one account once. Refused for staff, for a view-as session and for an API key.
+         */
+        post: operations["close_own_account_v1_account_closure_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/action-setups": {
         parameters: {
             query?: never;
@@ -3165,9 +3186,30 @@ export interface paths {
         post: operations["close_v1_admin_tenants__tenant_id__closure_post"];
         /**
          * Undo a closure — reopen the account and cancel the scheduled erasure
-         * @description Reverses a close while nothing has been deleted: the account goes back to `active`, or to `suspended` if it was suspended when it was closed (reactivate it separately), the scheduled erasure is cancelled, and the client is emailed to say so. Refused with 409 `tenant_already_erased` once the erasure has RUN — that is the only refusal, and it is a fact about the data rather than a clock, so a deadline that has passed while the sweep was behind is still reversible. Reopening an account that is not closed returns its current state unchanged.
+         * @description Reverses a close while nothing has been deleted: the account goes back to `active`, or to `suspended` if it was suspended when it was closed (reactivate it separately), the scheduled erasure is cancelled, its campaigns and Follow-ups come back paused until the client resumes them, and the client is emailed to say so. Refused with 409 `tenant_already_erased` once the erasure has RUN — that is the only refusal, and it is a fact about the data rather than a clock, so a deadline that has passed while the sweep was behind is still reversible. Reopening an account that is not closed returns its current state unchanged.
          */
         delete: operations["restore_v1_admin_tenants__tenant_id__closure_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tenants/{tenant_id}/closure/signup-block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the owners of this closed account from opening a new one
+         * @description For an account already closed, by us or by its owner: the same as `for_abuse` on the closing. The owners' logins and email addresses are refused a new account, however they come; joining somebody else's business as staff is not refused. Works after the erasure too. 409 `tenant_not_closed` for an open account. Reopening the account lifts it.
+         */
+        post: operations["block_signups_v1_admin_tenants__tenant_id__closure_signup_block_post"];
+        /** Let the owners of an account closed for abuse open a new one again */
+        delete: operations["lift_signup_block_v1_admin_tenants__tenant_id__closure_signup_block_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4236,7 +4278,7 @@ export interface paths {
         put?: never;
         /**
          * Suspend or reactivate a client account — the switch that stops dialling
-         * @description Moves `organizations.status` between `active` and `suspended`. Suspending an account stops its OUTBOUND calling at the next dial: `compliance.check_dispatch` refuses `account_suspended`, so the campaign tick, the 'call this lead' button and the lead-callback webhook all stop, and the campaign launch gate names the same rule. Inbound answering is deliberately unaffected — the caller initiated it, and dropping it punishes them rather than the account. Idempotent: setting the state an account is already in returns 200 and writes no audit row. **This route can no longer CLOSE an account**: `POST /v1/admin/tenants/{tenant_id}/closure` is the one way, because closing owes the client a notice, an erasure date and an undo window that a bare status flip gave none of. 409 names the state found when the move is not allowed from it — a closed account is reopened by `DELETE .../closure` and by nothing here. 404 means no such client.
+         * @description Moves `organizations.status` between `active` and `suspended`. Suspending an account stops its OUTBOUND calling at the next dial: `compliance.check_dispatch` refuses `account_suspended`, so the campaign tick, the 'call this lead' button and the lead-callback webhook all stop, and the campaign launch gate names the same rule. Inbound answering is deliberately unaffected — the caller initiated it, and dropping it punishes them rather than the account. The client's owners and billing address are emailed: a suspension with the `reason` as typed and how to reply, and its lifting. Idempotent: setting the state an account is already in returns 200 and writes no audit row. **This route can no longer CLOSE an account**: `POST /v1/admin/tenants/{tenant_id}/closure` is the one way, because closing owes the client a notice, an erasure date and an undo window that a bare status flip gave none of. 409 names the state found when the move is not allowed from it — a closed account is reopened by `DELETE .../closure` and by nothing here. 404 means no such client.
          */
         post: operations["set_tenant_status_v1_admin_tenants__tenant_id__status_post"];
         delete?: never;
@@ -12984,7 +13026,7 @@ export interface paths {
         put?: never;
         /**
          * Resume a paused endpoint and send what it missed, oldest first
-         * @description An endpoint whose every delivery failed for three days is paused, not deactivated: what it would have been sent is kept (`status: held`). Resume sends every held delivery and every delivery that failed since the failures began, oldest first, each under its own envelope `id`. Idempotent: an endpoint that is not paused answers `resumed: false`. 422 `endpoint_inactive` for a deactivated endpoint.
+         * @description An endpoint whose every delivery failed for three days, or whose API key's maker left the team, is paused, not deactivated: what it would have been sent is kept (`status: held`). Resume sends every held delivery and every delivery that failed since the failures began, oldest first, each under its own envelope `id`. Idempotent: an endpoint that is not paused answers `resumed: false`. 422 `endpoint_inactive` for a deactivated endpoint.
          */
         post: operations["resume_endpoint_v1_integrations_endpoints__endpoint_id__resume_post"];
         delete?: never;
@@ -18910,6 +18952,27 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * AccountClosurePreviewOut
+         * @description What closing this account now would do, for the page that asks.
+         */
+        AccountClosurePreviewOut: {
+            /** Business Name */
+            business_name: string;
+            /**
+             * Erase On
+             * Format: date
+             */
+            erase_on: string;
+            /** Forfeited Credit Inr */
+            forfeited_credit_inr: string;
+            /** Grace Days */
+            grace_days: number;
+            /** Live Agents */
+            live_agents: number;
+            /** Rented Numbers */
+            rented_numbers: number;
+        };
         /** AccountImproveOut */
         AccountImproveOut: {
             compare: components["schemas"]["CompareOut"];
@@ -24550,7 +24613,7 @@ export interface components {
             /** Name */
             name: string;
             /** Pause Reason */
-            pause_reason?: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap") | null;
+            pause_reason?: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap" | "account_reopened") | null;
             /** Scheduled Start At */
             scheduled_start_at?: string | null;
             /** Status */
@@ -25835,12 +25898,22 @@ export interface components {
         /** CloseIn */
         CloseIn: {
             /**
+             * For Abuse
+             * @default false
+             */
+            for_abuse: boolean;
+            /**
              * Grace Days
              * @default 30
              */
             grace_days: number;
             /** Reason */
             reason: string;
+        };
+        /** CloseOwnAccountIn */
+        CloseOwnAccountIn: {
+            /** Typed Name */
+            typed_name: string;
         };
         /**
          * ClosureOut
@@ -25872,6 +25945,8 @@ export interface components {
             reason: string | null;
             /** Restorable */
             restorable: boolean;
+            /** Signups Blocked */
+            signups_blocked: boolean;
             /** Status */
             status: string;
             /**
@@ -29521,6 +29596,8 @@ export interface components {
             managed_by_api_key: boolean;
             /** Name */
             name?: string | null;
+            /** Pause Reason */
+            pause_reason?: "key_maker_left" | null;
             /** Paused At */
             paused_at?: string | null;
             /** Previous Secret Expires At */
@@ -31228,6 +31305,8 @@ export interface components {
             live_version: components["schemas"]["LiveVersionOut"] | null;
             /** Name */
             name: string;
+            /** Pause Reason */
+            pause_reason?: "account_reopened" | null;
             /** Problems */
             problems: components["schemas"]["ProblemOut"][];
             settings: components["schemas"]["Settings"];
@@ -31371,6 +31450,8 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /** Pause Reason */
+            pause_reason?: "account_reopened" | null;
             /** Starter */
             starter: ("call_new_leads" | "qualify_new_leads" | "missed_call_callback" | "appointment_reminder" | "payment_reminder" | "win_back") | "campaign_whatsapp" | null;
             /** Starts When */
@@ -36149,6 +36230,8 @@ export interface components {
             name?: string | null;
             /** Role */
             role: string;
+            /** Takes Calls As */
+            takes_calls_as: string | null;
         };
         /**
          * MemberOut
@@ -36182,11 +36265,15 @@ export interface components {
             leads_still_assigned: number;
             /** Previous Role */
             previous_role: string;
+            /** Takes Calls As */
+            takes_calls_as: string | null;
             /**
              * User Id
              * Format: uuid
              */
             user_id: string;
+            /** Webhooks Stopped */
+            webhooks_stopped: number;
         };
         /** MemberRoleIn */
         MemberRoleIn: {
@@ -37579,6 +37666,19 @@ export interface components {
             reason: "not_answered" | "hung_up_early" | "asked" | "message";
             /** Tries */
             tries: number;
+        };
+        /** OwnAccountClosedOut */
+        OwnAccountClosedOut: {
+            /**
+             * Closed At
+             * Format: date-time
+             */
+            closed_at: string;
+            /**
+             * Erase On
+             * Format: date
+             */
+            erase_on: string;
         };
         /** OwnNumberIn */
         OwnNumberIn: {
@@ -39144,7 +39244,7 @@ export interface components {
             /** Number Id */
             number_id: string | null;
             /** Pause Reason */
-            pause_reason: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap") | null;
+            pause_reason: ("person" | "maintenance" | "healer" | "complaint_spike" | "out_of_credit" | "spend_cap" | "account_reopened") | null;
             /** Purpose */
             purpose: string | null;
             /**
@@ -45579,11 +45679,15 @@ export interface components {
             leads_still_assigned: number;
             /** Previous Role */
             previous_role: string;
+            /** Takes Calls As */
+            takes_calls_as: string | null;
             /**
              * User Id
              * Format: uuid
              */
             user_id: string;
+            /** Webhooks Stopped */
+            webhooks_stopped: number;
         };
         /** TeamMemberRoleIn */
         TeamMemberRoleIn: {
@@ -51765,6 +51869,70 @@ export interface operations {
             };
         };
     };
+    preview_v1_account_closure_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountClosurePreviewOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    close_own_account_v1_account_closure_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-confirm-action"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseOwnAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAccountClosedOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     list_action_setups_v1_action_setups_get: {
         parameters: {
             query?: never;
@@ -56336,6 +56504,68 @@ export interface operations {
         };
     };
     restore_v1_admin_tenants__tenant_id__closure_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    block_signups_v1_admin_tenants__tenant_id__closure_signup_block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    lift_signup_block_v1_admin_tenants__tenant_id__closure_signup_block_delete: {
         parameters: {
             query?: never;
             header?: never;
