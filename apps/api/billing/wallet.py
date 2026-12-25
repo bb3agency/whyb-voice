@@ -80,6 +80,8 @@ from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.billing.refund_hold import REFUND_HOLD_ROW_SQL
 from apps.api.billing.service import (
     CREDIT_EXPIRY_RESTATED_META_KIND,
+    DISPUTE_HOLD_KIND,
+    DISPUTE_RELEASE_KIND,
     Balance,
     CreditTotals,
     credit_totals,
@@ -167,6 +169,13 @@ _RESTORED_SQL: Final = (
     "WHERE x.tenant_id = :tid AND x.reason = 'adjustment' "
     f"AND x.meta->>'kind' = {_EXPIRY_KIND_SQL}), FALSE)"
 )
+#: Credit set aside for a refund or for a payment the bank is disputing, and its way back. The
+#: money goes to the payer or stays on the wallet: nothing was bought with it, and its return is
+#: no new credit.
+_RETURNED_ROW_SQL: Final = (
+    f"({REFUND_HOLD_ROW_SQL}) OR (reason = 'adjustment' AND COALESCE(meta->>'kind', '') IN "
+    f"('{DISPUTE_HOLD_KIND}', '{DISPUTE_RELEASE_KIND}'))"
+)
 DRAWDOWN_BUCKETS_SQL: Final = (
     "COALESCE(SUM(-delta) FILTER ("
     "  WHERE delta < 0 AND reason = 'usage'"
@@ -177,7 +186,7 @@ DRAWDOWN_BUCKETS_SQL: Final = (
     "  AND (meta->>'kind') = :ai_kind), 0), "
     "COALESCE(SUM(-delta) FILTER (WHERE delta < 0 AND reason = 'adjustment'"
     f"  AND (meta->>'kind') IS DISTINCT FROM {_EXPIRY_KIND_SQL}"
-    f"  AND NOT ({REFUND_HOLD_ROW_SQL})), 0), "
+    f"  AND NOT ({_RETURNED_ROW_SQL})), 0), "
     "COALESCE(SUM(-delta) FILTER ("
     "  WHERE delta < 0 AND reason = 'usage'"
     f"  AND (meta->>'kind') = {_RENTAL_KIND_SQL}), 0), "
@@ -194,15 +203,15 @@ DRAWDOWN_BUCKETS_SQL: Final = (
 CREDIT_ADDED_SQL: Final = (
     "COALESCE(SUM(delta) FILTER ("
     "  WHERE delta > 0 AND reason IN ('topup', 'bonus', 'adjustment', 'grant')"
-    f"  AND NOT ({_RESTORED_SQL}) AND NOT ({REFUND_HOLD_ROW_SQL})), 0)"
+    f"  AND NOT ({_RESTORED_SQL}) AND NOT ({_RETURNED_ROW_SQL})), 0)"
 )
 
-#: Money on its way back to, or returned to, the client's own card or bank: refunds, and
-#: the credit set aside for one (net of a set-aside given back), so a window holding the
-#: set-aside and the refund that settles it counts the refund once.
+#: Money on its way back to, or returned to, the client's own card or bank: refunds, payments
+#: the bank took back, and the credit set aside for either (net of a set-aside given back), so a
+#: window holding the set-aside and the refund that settles it counts the refund once.
 REFUNDED_SQL: Final = (
     "COALESCE(SUM(-delta) FILTER (WHERE (delta < 0 AND reason = 'refund') "
-    f"OR ({REFUND_HOLD_ROW_SQL})), 0)"
+    f"OR ({_RETURNED_ROW_SQL})), 0)"
 )
 
 

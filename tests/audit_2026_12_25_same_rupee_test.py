@@ -8,14 +8,17 @@ the ledger when the database's clock steps back; what Pip says a call will cost.
 from __future__ import annotations
 
 import json
+import random
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
-from apps.api.billing import credit_routes
+from apps.api.billing import credit_routes, history, tier_routes, wallet
+from apps.api.billing import service as billing
 from apps.api.billing.credit_routes import AdjustmentIn, credit_adjustment_confirmation
 from apps.api.billing.disputes import DisputeFacts, apply_dispute_event
+from apps.api.billing.lots import CallDemand
 from apps.api.billing.payments import (
     CapturedPayment,
     RefundEvent,
@@ -23,16 +26,38 @@ from apps.api.billing.payments import (
     credit_refund,
     hold_dashboard_refund,
 )
-from apps.api.billing.service import find_topup, get_balance, record_entry
+from apps.api.billing.service import LotRates, find_topup, get_balance, record_entry
 from apps.api.core.errors import ProblemError
 from apps.api.core.stepup import StepUp
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
-from tests.money_walk_test import _tenant
+from sqlalchemy.ext.asyncio import AsyncSession
+from tests.money_walk_test import _metered_call, _tenant
 from tests.payment_operations_test import _admin, _request
 
 pytestmark = [pytest.mark.rls]
+
+#: Rates whose half minute is not a whole number of paise: ₹4.25 is ₹2.125, ₹8.25 is ₹4.125.
+RATES = LotRates(Decimal("4.25"), Decimal("8.25"))
+
+
+async def _charged_call(tenant_id: UUID, agent_id: UUID, *, minutes: str, voice: str) -> UUID:
+    call_id = await _metered_call(
+        tenant_id, agent_id, tier=None, seconds=str(Decimal(minutes) * 60)
+    )
+    async with tenant_session(tenant_id) as session:
+        await billing.charge_for_call(
+            session,
+            tenant_id=tenant_id,
+            call_id=call_id,
+            demand=CallDemand(
+                minutes=Decimal(minutes),
+                voice_tier=voice,  # type: ignore[arg-type]
+                fallback_rates=RATES,
+            ),
+        )
+    return call_id
 
 
 async def _pay(tenant_id: UUID, amount: str) -> str:
@@ -74,6 +99,91 @@ async def _dispute(tenant_id: UUID, payment_id: str, dispute_id: str, status: st
                 respond_by=None,
             ),
         )
+
+
+async def _figures(session: AsyncSession, tenant_id: UUID) -> wallet.Drawdown:
+    balance = await get_balance(session, tenant_id=tenant_id)
+    return (await wallet.read_runway(session, tenant_id=tenant_id, balance=balance))[1]
+
+
+async def test_a_disputed_payment_is_neither_spent_nor_added() -> None:
+    """The bank holding ₹400 of a payment is not ₹400 of calls, and its return is no new credit."""
+    tenant_id, _agent = await _tenant()
+    payment_id, dispute_id = await _pay(tenant_id, "1000.00"), f"disp_{uuid4().hex[:12]}"
+    await _dispute(tenant_id, payment_id, dispute_id, "open")
+    today = history.today_ist()
+    async with tenant_session(tenant_id) as session:
+        held = await _figures(session, tenant_id)
+        series = await history.spend_series(session, tenant_id=tenant_id, start=today, end=today)
+    assert (held.spent_inr, held.refunded_inr) == (Decimal(0), Decimal("400.00"))
+    assert series.spent_inr == Decimal("0.00")
+
+    await _dispute(tenant_id, payment_id, dispute_id, "won")
+    async with tenant_session(tenant_id) as session:
+        won = await _figures(session, tenant_id)
+        usage = await tier_routes._period(
+            session, tenant_id=tenant_id, period="all_time", start=None, end=None
+        )
+    assert (won.added_inr, won.spent_inr, won.refunded_inr) == (Decimal("1000.00"), 0, 0)
+    assert (usage.added_inr, usage.spent_inr) == (Decimal("1000.00"), Decimal("0.00"))
+
+
+async def test_what_was_added_spent_lapsed_and_returned_is_the_balance() -> None:
+    """Whatever happens to a wallet, its screen's figures explain its balance."""
+    walk = random.Random(20261225)
+    for _ in range(4):
+        tenant_id, agent_id = await _tenant()
+        payments: list[str] = []
+        disputes: list[tuple[str, str]] = []
+        for _step in range(10):
+            act = walk.choice(["pay", "call", "call", "dispute", "won", "refund"])
+            if act == "pay" or not payments:
+                payments.append(await _pay(tenant_id, str(walk.randint(500, 3000))))
+            elif act == "call":
+                await _charged_call(
+                    tenant_id,
+                    agent_id,
+                    minutes=str(Decimal(walk.randint(1, 40)) / 2),
+                    voice=walk.choice(["clear", "studio"]),
+                )
+            elif act == "dispute":
+                pair = (payments[-1], f"disp_{uuid4().hex[:12]}")
+                disputes.append(pair)
+                await _dispute(tenant_id, *pair, "open")
+            elif act == "won" and disputes:
+                await _dispute(tenant_id, *disputes.pop(), "won")
+            elif act == "refund":
+                async with tenant_session(tenant_id) as session:
+                    await credit_refund(
+                        session,
+                        refund=RefundEvent(
+                            refund_id=f"rfnd_{uuid4().hex[:12]}",
+                            payment_id=payments[-1],
+                            tenant_id=tenant_id,
+                            amount_inr=Decimal(walk.randint(10, 100)),
+                            currency="INR",
+                        ),
+                    )
+        async with tenant_session(tenant_id) as session:
+            seen = await _figures(session, tenant_id)
+            total = await session.scalar(
+                text("SELECT SUM(delta) FROM credit_ledger WHERE tenant_id = :t"),
+                {"t": tenant_id},
+            )
+            calls = await session.scalar(
+                text(
+                    "SELECT count(*) - count(DISTINCT ref) FROM credit_ledger "
+                    "WHERE tenant_id = :t AND reason = 'usage'"
+                ),
+                {"t": tenant_id},
+            )
+        balance = await _balance(tenant_id)
+        assert balance == total
+        assert calls == 0
+        assert seen.added_inr - seen.spent_inr - seen.expired_inr - seen.refunded_inr == balance, (
+            seen
+        )
+        assert seen.spent_inr == seen.calls_inr
 
 
 async def _take_back(tenant_id: UUID, entry_id: UUID, amount: str) -> Decimal:
