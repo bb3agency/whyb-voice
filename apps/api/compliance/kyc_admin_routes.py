@@ -55,9 +55,8 @@ from apps.api.compliance.kyc_documents import (
 )
 from apps.api.compliance.kyc_providers.registry import available_provider
 from apps.api.compliance.kyc_review import (
-    DIGILOCKER_ASKED,
-    KYC_DECISION_NOTICE_JOB,
     decide_kyc_review,
+    promise_digilocker_notice,
     review_audit_summary,
     waiting_reviews,
 )
@@ -70,7 +69,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
-from apps.api.reliability.service import enqueue_outbox
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
@@ -445,12 +443,7 @@ async def set_tenant_digilocker_requirement(
             summary={"required": body.required},
         )
         if body.required:
-            # Their outgoing calls stop now, and only they can start them again.
-            await enqueue_outbox(
-                scoped,
-                job=KYC_DECISION_NOTICE_JOB,
-                payload={"tenant_id": str(tenant_id), "decision": DIGILOCKER_ASKED},
-            )
+            await promise_digilocker_notice(scoped, tenant_id=tenant_id)
     return await _load(tenant_id, session)
 
 

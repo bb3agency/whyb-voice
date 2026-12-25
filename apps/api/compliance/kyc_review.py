@@ -207,6 +207,16 @@ async def decide_kyc_review(
     return KycReviewOutcome(record=record, held_owner_id=held_owner_id)
 
 
+async def promise_digilocker_notice(scoped: AsyncSession, *, tenant_id: UUID) -> None:
+    """The email to a client an operator asks for DigiLocker: their outgoing calls stop at that
+    moment, and only they can start them again."""
+    await enqueue_outbox(
+        scoped,
+        job=KYC_DECISION_NOTICE_JOB,
+        payload={"tenant_id": str(tenant_id), "decision": DIGILOCKER_ASKED},
+    )
+
+
 async def settle_recorded_decision(
     scoped: AsyncSession, *, tenant_id: UUID, status: str
 ) -> PendingDeletion | None:
@@ -244,6 +254,7 @@ __all__ = [
     "WaitingReview",
     "assert_awaiting_review",
     "decide_kyc_review",
+    "promise_digilocker_notice",
     "review_audit_summary",
     "settle_recorded_decision",
     "waiting_reviews",
