@@ -424,6 +424,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:d39e05a5f88ec9cecb3fc7757990a0ab62fb9f26c30c7d798dbb786aff9ad4d1",
       },
+      // D-1231: knowledge content is deleted when the whole account is erased. NOT MATERIAL:
+      // less is kept, and no new recipient or use.
+      {
+        revision: "34",
+        material: false,
+        contentHash: "sha256:1eb4fd5c25e52b2c3a75f06ca3a58309b761f7ea318a77bcfc487d016b6caf67",
+      },
     ],
     effectiveDate: "2026-12-18",
   },
@@ -628,6 +635,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash:
           "sha256:f3f6203f8206801345ba2bc3d0f70e0767d0edb480da2846f298cf4bb87bb1c3",
+      },
+      // D-1231: knowledge content is deleted when the whole account is erased. NOT MATERIAL:
+      // less is kept, and no new recipient or use.
+      {
+        revision: "26",
+        material: false,
+        contentHash: "sha256:cf6622fff329be1d50dc33c40a4191076681a2a45af932ebc0acb16cd62d8b02",
       },
     ],
     effectiveDate: "2026-12-26",
@@ -900,6 +914,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: true,
         contentHash:
           "sha256:b5a640449881cfe92620348849096764df6fff86dfad55095ff508c0c0850f4f",
+      },
+      // D-1231: knowledge content is deleted when the whole account is erased. NOT MATERIAL:
+      // less is kept, and no new recipient or use.
+      {
+        revision: "23",
+        material: false,
+        contentHash: "sha256:bebf6c5a67d6e0d436281301a7cc41b54f7c7778e7b42751121c246b98ea1f2a",
       },
     ],
     effectiveDate: "2026-12-26",

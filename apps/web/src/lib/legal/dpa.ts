@@ -443,7 +443,8 @@ export const DPA: LegalDocument = {
             "subject's number and the number of matching documents is reported on the " +
             "certificate, but none of it is edited or deleted — this callout said it was " +
             "not searched at all, which was wrong and is corrected rather than dropped; " +
-            "clause 8 states the same limit and why it is deliberate. " +
+            "clause 8 states the same limit and why it is deliberate. The erasure of your " +
+            "whole account at the end of the engagement deletes it. " +
             "Backups age out on their own 35-day cycle.",
         },
       ],
@@ -526,7 +527,8 @@ export const DPA: LegalDocument = {
             "knowledge content for the subject's number and reports the count on the " +
             "certificate, but never edits or deletes it. That material is yours, and a " +
             "processor rewriting a controller's own documents on its own initiative " +
-            "would be the larger wrong; acting on the count is your call.",
+            "would be the larger wrong; acting on the count is your call. When your account " +
+            "itself is erased, its knowledge content is deleted with it.",
         },
       ],
     },

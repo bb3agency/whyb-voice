@@ -884,11 +884,13 @@ export const TERMS_OF_SERVICE: LegalDocument = {
                 "Erasure at the end of an engagement is a defined process with its own " +
                 "certificate, and the certificate enumerates what it does not remove " +
                 "rather than leaving you to infer it: the append-only consent, billing and " +
-                "audit ledgers, do-not-call suppressions, your own user accounts, copies " +
-                "held by a voice platform calls ran on, and " +
-                "knowledge content you uploaded. Those are " +
+                "audit ledgers, do-not-call suppressions, your own user accounts and copies " +
+                "held by a voice platform calls ran on. Those are " +
                 "listed for the reasons the Privacy Policy gives, and are retained no " +
-                "longer than the law requires.",
+                "longer than the law requires. Two records of your own words are written " +
+                "once and cannot be changed, so they stay too: the instructions an agent ran " +
+                "with before 13 October 2026, and the published versions of your follow-up " +
+                "messages. The knowledge content you uploaded is deleted, with your scripts.",
             },
           ],
         },

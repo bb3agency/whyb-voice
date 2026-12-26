@@ -546,6 +546,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "an account for breaking our rules. NOT MATERIAL: nothing changes for an account "
                 "that is open.",
             ),
+            Revision(
+                "34",
+                False,
+                "D-1231: section 9, its table and section 12 say that a client's knowledge "
+                "content is deleted when their whole account is erased. NOT MATERIAL: less is "
+                "kept, and no new recipient or use.",
+            ),
         ),
         effective_date="2026-12-18",
     ),
@@ -776,6 +783,13 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "and nobody can sign in to a closed account.",
                 notified_on=date(2026, 12, 26),
                 summary=_COPY_ON_REQUEST,
+            ),
+            Revision(
+                "26",
+                False,
+                "D-1231: clause 14.3 says that knowledge content is deleted with the account, "
+                "and names two records of the client's words that stay. NOT MATERIAL: less is "
+                "kept than before, and nothing new is.",
             ),
         ),
         effective_date="2026-12-26",
@@ -1079,6 +1093,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "and nobody can sign in to a closed account.",
                 notified_on=date(2026, 12, 26),
                 summary=_COPY_ON_REQUEST,
+            ),
+            Revision(
+                "23",
+                False,
+                "D-1231: clauses 6 and 8 say that knowledge content is deleted when the whole "
+                "account is erased. NOT MATERIAL: less is kept, and no new recipient or use.",
             ),
         ),
         effective_date="2026-12-26",

@@ -138,7 +138,8 @@ export const PUBLISHED_RETENTION: readonly {
     what:
       "Deleted. The version currently in use is never expired by this — a " +
       "client's live answer material is theirs and stays until they change " +
-      "it — so the clock runs only on versions no screen shows.",
+      "it or their account is erased — so the clock runs only on versions no " +
+      "screen shows.",
   },
   {
     category: "copilot_memory",
@@ -1273,7 +1274,8 @@ export const PRIVACY_POLICY: LegalDocument = {
             "edit or delete any of it. That is a deliberate limit, not a gap: the " +
             "material is the client's own writing, and a processor silently rewriting a " +
             "client's documents would be the larger wrong. The count is on the erasure " +
-            "certificate so the client can act on it.",
+            "certificate so the client can act on it. When a client's whole account is " +
+            "erased, its knowledge content is deleted with it.",
         },
         {
           kind: "para",
@@ -1572,7 +1574,8 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "corrected here rather than dropped. So if your details are in a " +
                   "document a client uploaded for their agent to answer from, the client " +
                   "is told how many of their documents mention you, and removing them is " +
-                  "manual work on their side.",
+                  "manual work on their side. Erasing the client's whole account deletes " +
+                  "them.",
                 "Backups age out on their own 35-day cycle.",
                 "If we close an account because our rules were broken, we keep a one-way " +
                   "code made from each owner's sign-in and email address, so that the same " +
