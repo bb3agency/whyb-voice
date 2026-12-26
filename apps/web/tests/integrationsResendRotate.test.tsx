@@ -86,7 +86,7 @@ describe("a delivery that finally failed", () => {
       page,
       routes(OWNER, [delivery()], { "POST /v1/integrations/deliveries/d1/resend": { id: "d1", status: "retrying" } }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /Send this .* again/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Send again: ./ }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/deliveries/d1/resend"))).toBe(
         true,
@@ -99,14 +99,14 @@ describe("a delivery that finally failed", () => {
     await renderClientPage(page, routes(STAFF, [delivery()]));
     // In the list, and on the row's own line for when it is folded.
     expect(await screen.findAllByText("Did not arrive", { ignore: "option" })).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: /Send this .* again/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Send again: ./ })).toBeNull();
   });
 
   it("is not offered once the server says it cannot be sent", async () => {
     await renderClientPage(page, routes(OWNER, [delivery({ resendable: false })]));
     // In the list, and on the row's own line for when it is folded.
     expect(await screen.findAllByText("Did not arrive", { ignore: "option" })).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: /Send this .* again/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Send again: ./ })).toBeNull();
   });
 });
 
