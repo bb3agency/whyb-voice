@@ -528,6 +528,20 @@ async def test_run_now_queues_a_job_and_leaves_the_schedule_alone() -> None:
     assert listed.json()["routines"][0]["next_run_at"] == created["next_run_at"]
 
 
+async def test_run_now_pressed_twice_starts_one_task() -> None:
+    """FAILS IF a second press while the first is still going runs the routine twice."""
+    tenant_id, slug, token = await _make_tenant()
+    created = await _create(token, slug)
+    path = f"/v1/copilot/routines/{created['id']}/run"
+    async with _client() as http:
+        first, second = await asyncio.gather(
+            http.post(path, headers=_headers(token, slug)),
+            http.post(path, headers=_headers(token, slug)),
+        )
+    assert sorted([first.status_code, second.status_code]) == [200, 409]
+    assert len(await _runs(tenant_id, str(created["id"]))) == 1
+
+
 async def test_the_tick_fires_what_is_due_in_any_account() -> None:
     tenant_a, slug_a, token_a = await _make_tenant()
     tenant_b, slug_b, token_b = await _make_tenant()
