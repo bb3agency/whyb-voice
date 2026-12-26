@@ -230,14 +230,24 @@ const nextConfig: NextConfig = {
     return [
       { source: "/version.json", headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }] },
       {
-        source: "/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|woff2?)$).*)",
+        // Not the share pictures, which say how long they keep (`app/share`): drawn for whoever
+        // pastes a link, and the same for everybody.
+        source: "/((?!_next/static|_next/image|share/|opengraph-image$|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|woff2?)$).*)",
         headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }],
+      },
+      // The consoles and the sign-in doors are nobody's search result. robots.txt keeps crawlers out
+      // of `/c/` and `/admin/`, but not of the two front doors `/c` and `/admin`, and an address it
+      // closes can still be listed when somebody links to it.
+      {
+        source: "/:door(c|admin|auth|oauth|invite)/:rest*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
       {
         source: "/((?!_next|version\\.json|share|c/|admin|auth|invite|oauth|signup|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|woff2?)$).*)",
         has: [{ type: "host", value: publicHost() }],
         headers: [{ key: "Cache-Control", value: "private, no-cache" }],
       },
+      { source: "/opengraph-image", headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] },
     ];
   },
 };
