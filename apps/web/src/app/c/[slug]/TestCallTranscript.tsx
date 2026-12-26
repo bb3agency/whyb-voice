@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { ProblemNotice, Skeleton } from "@/components/ui";
-import { useCall, useWriteAccess } from "@/lib/api/hooks";
+import { useActAccess, useCall } from "@/lib/api/hooks";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { testCallIsLive } from "@/lib/api/trialCalls";
 
@@ -31,7 +31,7 @@ export function TestCallTranscript({ callId }: { callId: string }) {
   const detail = useCall(session, callId);
   const rawAccess = useRawTranscriptAccess(session);
   const callHref = href(`/c/${session.orgSlug}/calls/${callId}`);
-  const englishWrite = useWriteAccess(session, "org:manage", "prepare the English of a call");
+  const englishWrite = useActAccess(session, "org:manage", "billing.ai_assist", "prepare the English of a call");
   const retryEnglish = useRetryEnglish(session, callId);
   // `TranscriptCard` shows the failure beside its retry control, so it is not toasted.
   const retryFeedback = useActionFeedback(retryEnglish, { errorDisplay: "inline" });

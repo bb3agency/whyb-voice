@@ -38,7 +38,7 @@ calls; with no address kept, it is asked nothing.
 |---|---|---|
 | `WORKER_API_BASE_URL`, `WORKER_API_TOKEN` | `/var/www/whyb/.env.voice` (mode 600, never in git or an image), made by step 2; the token's twin is the console's `voice_worker_api_token` | Only by a deploy of `voice-worker` after the file is changed: a container reads it when it is created. Our API takes only the current token, so change both sides between calls |
 | `VOICE_MAX_CALLS` (10), `VOICE_DRAIN_SECONDS` (600), `VOICE_MEM_LIMIT` (512m), `VOICE_STOP_GRACE` (1380s) | `/var/www/whyb/.env`, read by `compose.voice.yml`; the defaults are in brackets | The next deploy of `voice-worker` |
-| Sarvam, Google and Cartesia keys, the recording's upload address | Not on the loop: our API sends them with each call (`whyb_shared.voice_session`), from Credentials and keys | The next call |
+| Sarvam, Google and Cartesia keys, the recording's upload address | Not on the loop: our API sends them with each call (`whyb_shared.voice_session`), from Keys | The next call |
 | Plivo's Auth Token | Not on the loop: the loop passes Plivo's signature headers to our API, which checks them | Our API, within a minute (`reliability/carrier_signing`) |
 
 The image holds none of these (`.dockerignore` keeps `.env*` out of the build, and the Dockerfile
@@ -359,7 +359,7 @@ seconds at the very best to start (their figure; ours is not measured yet). So:
 | It is awake and cannot reach our own service | Is our API up? Then Cloudflare, the same step |
 | Still starting after 50 seconds | Press again. Every time: the image or its start is too heavy |
 
-**Rotating the loop's secret.** Saving a new `voice_worker_api_token` in Credentials and keys writes it into the
+**Rotating the loop's secret.** Saving a new `voice_worker_api_token` in Keys writes it into the
 set and redeploys the loop (`push_pipecat_cloud_secrets`). Two alarms if it gives up:
 `pipecat_cloud_secret_not_synced` when the set was not written, `pipecat_cloud_loop_not_restarted`
 when it was and the loop was not restarted to read it. With no agent made yet the set is written,

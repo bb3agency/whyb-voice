@@ -2,8 +2,7 @@
 cancel that Stop and the page share, and the compare-and-set Keep reads (Pip live, 24 Nov
 2026).
 
-THE STREAM IS A POLL HELD SERVER-SIDE, as the background-job stream is
-(`copilot/routes.stream_copilot_job`): the writer stores its phase on the draft itself
+THE STREAM IS A POLL HELD SERVER-SIDE: the writer stores its phase on the draft itself
 (`workers/campaign_script._phase`), and the stream re-reads the holder's row once a second
 under the caller's tenant session, so RLS decides what it can see and no broker or pub/sub
 channel carries script words (CLAUDE.md "Do NOT"; `live/topics` notes carry no text).

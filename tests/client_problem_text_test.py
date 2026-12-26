@@ -244,6 +244,13 @@ def test_a_vendor_diagnostic_never_reaches_a_client_and_still_reaches_an_operato
     assert "Bolna" in operator["remediation"]
 
 
+def test_an_operator_without_access_is_sent_to_a_super_admin_not_to_an_owner() -> None:
+    refused = ProblemError.forbidden("You do not have permission to do this.")
+    assert "super admin" in refused.as_problem("/v1/ops/engine-health")["remediation"]
+    assert "super admin" in refused.as_problem("/v1/admin/tenants")["remediation"]
+    assert "owner of the account" in refused.as_problem("/v1/agents")["remediation"]
+
+
 def test_a_key_as_a_noun_is_replaced_by_a_plain_not_found() -> None:
     seen = _app().post("/v1/numbers/move").json()
     assert seen["title"] == "Not found"

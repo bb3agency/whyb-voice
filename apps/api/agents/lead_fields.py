@@ -132,17 +132,6 @@ async def starting_business_fields(
     return standard_fields(vertical)
 
 
-async def has_business_fields(
-    session: AsyncSession, *, tenant_id: UUID, vertical: str | None
-) -> bool:
-    """Does a new agent start with details about THIS kind of business, or only the core?
-    False for a custom business whose owner has not kept a draft yet (D-821)."""
-    if has_standard_set(vertical):
-        return True
-    draft = await read_draft(session, tenant_id=tenant_id)
-    return draft is not None and draft.status == "done" and draft.reviewed and bool(draft.fields)
-
-
 async def request_draft(
     session: AsyncSession, *, tenant_id: UUID, requested_by: UUID | None
 ) -> Draft:
@@ -525,7 +514,6 @@ __all__ = [
     "apply_to_jobs",
     "business_type_label",
     "core_labels",
-    "has_business_fields",
     "has_standard_set",
     "jobs_with_fields",
     "maybe_name_core_details",

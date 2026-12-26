@@ -252,7 +252,8 @@ describe("at the ceiling", () => {
       }),
     });
 
-    await screen.findByText(/not available for this account yet/);
+    await screen.findByText(/^More cannot be added on your plan\. It starts again on 1 /);
+    expect(screen.queryByRole("button", { name: /Ask us/ })).toBeNull();
     expect(
       screen.queryByRole("button", { name: /what more AI help costs/i }),
     ).toBeNull();

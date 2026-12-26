@@ -99,7 +99,7 @@ def compose_email(summary: DailySummary) -> Email:
         url=summary.dashboard_url,
         reason=(
             f"You got this because the daily summary is on for {summary.business_name}. "
-            "Turn it off in Notification settings."
+            "Turn it off in Settings, Alerts."
         ),
         settings_url=summary.settings_url,
     )

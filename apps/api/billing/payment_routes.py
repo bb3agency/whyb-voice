@@ -221,7 +221,7 @@ TopUpWrite = Annotated[Principal, Depends(requires("org:manage", realm="client")
 # The READ is a genuinely different permission, never the write's reused: D-22 forbids a
 # GET requiring `org:manage`, and `billing:read` is what the surrounding usage screen
 # already requires, so the two cannot disagree about who may see them.
-TopUpRead = Annotated[Principal, Depends(requires("billing:read", realm="client"))]
+TopUpRead = Annotated[Principal, Depends(requires("billing:read", realm="any"))]
 # Issuing a refund is the same class of privileged, tenant-scoped ops write as an admin
 # credit adjustment (`credit_routes.CreditsWrite`), so it takes the SAME permission — one
 # vocabulary for "an operator may move this client's money".
@@ -1374,7 +1374,7 @@ async def _refuse_unverifiable(reason: str | None) -> ProblemError:
         "razorpay_webhook_unconfigured",
         detail=(
             "Razorpay is sending us payment reports and its webhook secret is not saved. Save "
-            "it as razorpay_webhook_secret in Platform configuration, Credentials and keys."
+            "it as razorpay_webhook_secret in Platform configuration, Keys."
             if secret_missing
             else "Razorpay is sending us payment reports and payments are not fully set up: "
             f"{reason}. See Payments in the admin console."

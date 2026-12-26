@@ -190,7 +190,7 @@ async def test_a_signed_delivery_with_no_secret_saved_alarms_and_says_where_to_s
             assert answer.status_code >= 500, path
     said = dict(raised)
     assert "its webhook secret is not saved" in said["razorpay_webhook_unconfigured"]
-    assert "Credentials and keys" in said["razorpay_webhook_unconfigured"]
+    assert "Platform configuration, Keys" in said["razorpay_webhook_unconfigured"]
     assert "resend_webhook_not_configured" in said
     assert "its app secret is not saved" in said["whatsapp_webhook_not_configured"]
     for hook in ("razorpay", "resend", "whatsapp"):

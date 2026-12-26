@@ -11,6 +11,7 @@ import {
   type PlayerMark,
 } from "@/components/callAudioPlayer";
 import type { CallDetail } from "@/lib/api/client";
+import { useClientRealm } from "@/lib/api/session";
 import { momentClock, momentSeekMs, type CallMoment } from "@/lib/callMoments";
 
 const MARK_TONE: Record<CallMoment["category"], PlayerMark["tone"]> = {
@@ -19,7 +20,7 @@ const MARK_TONE: Record<CallMoment["category"], PlayerMark["tone"]> = {
   buying: "brand",
 };
 
-import type { useRecordingLink } from "./transcriptAccess";
+import { useListenAccess, type useRecordingLink } from "./transcriptAccess";
 
 /**
  * The recording, above the transcript it plays.
@@ -71,6 +72,8 @@ export function RecordingCard({
   // itself once its link is in, and the keyboard goes to the player's own Pause.
   const asked = useRef(false);
   const card = useRef<HTMLDivElement>(null);
+  const { session } = useClientRealm();
+  const access = useListenAccess(session);
   useEffect(() => {
     if (url == null || startedFor.current === url) return;
     const listen = asked.current;
@@ -127,7 +130,7 @@ export function RecordingCard({
     <div className="space-y-2">
       {recording.error != null && <ProblemNotice what="The recording did not open." error={recording.error} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <ActionButton variant="secondary" status={status ?? (recording.isPending ? "pending" : "idle")} pendingLabel="Preparing…" onClick={() => {
+        <ActionButton variant="secondary" disabled={!access.allowed} status={status ?? (recording.isPending ? "pending" : "idle")} pendingLabel="Preparing…" onClick={() => {
             asked.current = true;
             recording.mutate();
           }}>
@@ -137,6 +140,7 @@ export function RecordingCard({
             Listen <span className="max-sm:sr-only">to this call</span>
           </span>
         </ActionButton>
+        {access.reason !== null && <p className="text-meta text-ink-muted">{access.reason}</p>}
       </div>
     </div>
   );

@@ -100,9 +100,8 @@ Permission = Literal[
     # IT IS NOT IN `MUTATING_PERMISSIONS`, and that is not an oversight. It reads; the
     # purchase is `org:manage` on `POST /v1/billing/topups/intent`, which IS mutating. A
     # view-as operator sees a client's wallet on the support call and still cannot spend
-    # from it — since D-587 that second half is `VIEW_AS_WITHHELD_ACTS["billing.topup"]`
-    # rather than a consequence of this membership, because `org:manage` itself is now
-    # writable under view-as. That split is the whole permission model of this screen.
+    # from it: `org:manage` is writable under view-as since D-587, so that second half is the
+    # purchase routes' `realm="client"`. That split is the whole permission model of this screen.
     "wallet:read",
     "org:read",
     "org:manage",
@@ -931,6 +930,19 @@ def assert_policy_registry_complete(app: FastAPI) -> None:
         )
 
 
+def publish_client_only(app: FastAPI) -> None:
+    """Say in the OpenAPI document which routes take the client's own sign-in only.
+
+    A route that `requires(..., realm="client")` refuses an operator viewing the account before it
+    reads any permission, while `/v1/me` still lists that permission for them (D-587), so the
+    permission alone cannot tell a screen that a button will be refused. Read off the enforced
+    dependency, never declared by hand beside it, and called before the document is built.
+    """
+    for route in iter_api_routes(app):
+        if route_realms(route) == {"client"}:
+            route.openapi_extra = {**(route.openapi_extra or {}), "x-whyb-realm": "client"}
+
+
 def permission_meta(permission: Permission) -> dict[str, object]:
     """OpenAPI extension the boot assertion reads; also documents the requirement in
     the generated TS client."""
@@ -962,6 +974,7 @@ __all__ = [
     "assert_policy_registry_complete",
     "iter_api_routes",
     "permission_meta",
+    "publish_client_only",
     "role_has",
     "route_enforcement",
     "route_realms",

@@ -97,8 +97,9 @@ async def _asks(
     return dict(answer.json())
 
 
-async def _read(owner: httpx.AsyncClient, path: str) -> Any:
-    answer = await owner.get(path)
+async def _read(owner: httpx.AsyncClient, path: str, body: dict[str, Any] | None = None) -> Any:
+    """`body`: the routes that are asked with one, the Leads table above all."""
+    answer = await (owner.get(path) if body is None else owner.post(path, json=body))
     assert answer.status_code == 200, f"{path}: {answer.text}"
     return answer.json()
 
@@ -172,7 +173,7 @@ async def test_a_call_back_agreed_then_called_off_reads_the_same_everywhere(
     assert page["outcome_tag"] == "call_back_booked"
     assert page["next_step"].startswith("Call back booked for")
     assert [t["speaker"] for t in page["transcript"]] == ["agent", "caller", "agent", "caller"]
-    (lead,) = (await _read(owner, "/v1/leads"))["items"]
+    (lead,) = (await _read(owner, "/v1/leads/search", {}))["items"]
     assert (lead["name"], lead["phone_e164"], lead["call_count"]) == ("Ravi", CALLER, 1)
     debits = "SELECT ref, delta FROM credit_ledger WHERE reason = 'usage' ORDER BY id"
     ((ref, charged),) = await _rows(place.tenant, debits)
@@ -215,7 +216,7 @@ async def test_a_call_back_agreed_then_called_off_reads_the_same_everywhere(
         ("call.completed", "call_back_booked"),
         ("call.updated", "answered"),
     ]
-    (lead,) = (await _read(owner, "/v1/leads"))["items"]
+    (lead,) = (await _read(owner, "/v1/leads/search", {}))["items"]
     assert (lead["name"], lead["call_count"], lead["last_call_id"]) == ("Ravi", 2, again)
     assert {r[0] for r in await _rows(place.tenant, debits)} == {call_id, again}
     standing = "SELECT status FROM scheduled_callbacks"

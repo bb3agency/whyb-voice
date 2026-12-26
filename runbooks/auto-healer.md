@@ -306,7 +306,7 @@ right. It pages nobody: each has its own alarm.
 
 | Problem | Read from | What the healer does | What you do |
 |---|---|---|---|
-| A key is not saved | the console's settings | Names it and waits | Save it under Credentials and keys |
+| A key is not saved | the console's settings | Names it and waits | Save it under Keys |
 | A key is refused | the company itself, only while calls on it fail | Names it and waits | Save a working key; if it is accepted, look at the company's status and our balance there |
 | The service is down or full | its `/healthz`, or Pipecat Cloud | Section 3a | `scripts/voice-loop-check.sh`, or the Pipecat Cloud panel |
 | The service holds the wrong secret | its `/healthz`; on Pipecat Cloud, calls it did not take while our API refused a secret | On Pipecat Cloud sends it the saved one, which restarts it, at most twice, half an hour apart. On our own server nothing | On our own server put the console's value in `.env.voice` and restart the loop |

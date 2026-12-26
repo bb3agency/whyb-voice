@@ -32,7 +32,7 @@ function withChosen(facets: LeadFacets["facets"], selected: Record<string, strin
  * The filter rail, built from the per-agent EXTRACTION SCHEMA (SURFACES §2).
  *
  * Never a hard-coded field list: a clinic's capture list and a builder's have nothing in
- * common, so the facets are whatever `GET /v1/leads/facets` says the enum fields are, and
+ * common, so the facets are whatever `POST /v1/leads/facets` says the enum fields are, and
  * a second vertical needs no code here.
  *
  * The researched shape, which this follows:

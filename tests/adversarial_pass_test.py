@@ -902,7 +902,6 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # Whether a neighbour's agent guides callers on screen, and their owner's "Not now".
     ("GET", "/v1/agents/{agent_id}/caller-help", {}, {}),
     ("POST", "/v1/agents/{agent_id}/caller-help/dismiss", {}, {}),
-    ("GET", "/v1/callbacks/{callback_id}", {}, {}),
     ("DELETE", "/v1/callbacks/{callback_id}", {}, {}),
     ("PATCH", "/v1/callbacks/{callback_id}", {"at": _TOMORROW_NOON_IST}, {}),
     ("GET", "/v1/calls/{call_id}", {}, {}),
@@ -952,7 +951,6 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     # caller's RLS first, so a neighbour's id is invisible and the answer is 404.
     ("PATCH", "/v1/campaigns/{campaign_id}", {"name": "idor sweep"}, {}),
     ("DELETE", "/v1/campaigns/{campaign_id}", {}, {}),
-    ("POST", "/v1/campaigns/{campaign_id}/stop", {}, {}),
     ("POST", "/v1/campaigns/{campaign_id}/archive", {}, {}),
     ("POST", "/v1/campaigns/{campaign_id}/restore", {}, {}),
     ("POST", "/v1/campaigns/{campaign_id}/duplicate", {"with_unreached": False}, {}),
@@ -1270,7 +1268,6 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
         {},
     ),
     ("PUT", "/v1/agents/{agent_id}/actions/{tool_id}/enabled", {"enabled": False}, {}),
-    ("DELETE", "/v1/agents/{agent_id}/actions/{tool_id}", {}, {}),
     # D-1155: one set-up for many agents. `{setup_id}` is read FOR UPDATE under RLS, so a
     # neighbour's is absent (404).
     ("POST", "/v1/agents/{agent_id}/actions/use/{setup_id}", {}, {}),
@@ -1330,7 +1327,6 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("POST", "/v1/copilot/approvals/{action_id}/reject", {}, {}),
     ("GET", "/v1/copilot/jobs/{job_id}", {}, {}),
     ("POST", "/v1/copilot/jobs/{job_id}/cancel", {}, {}),
-    ("GET", "/v1/copilot/jobs/{job_id}/events", {}, {}),
     ("GET", "/v1/copilot/approvals/{action_id}/preview", {}, {}),
     ("PATCH", "/v1/copilot/routines/{routine_id}", {"enabled": False}, {}),
     ("DELETE", "/v1/copilot/routines/{routine_id}", {}, {}),
@@ -1416,7 +1412,6 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ),
     ("DELETE", "/v1/forwarding/lines/{line_id}", {}, {}),
     # D-781: one person's attached file, read and removed only by its owner.
-    ("GET", "/v1/copilot/uploads/{file_id}/content", {}, {}),
     ("DELETE", "/v1/copilot/uploads/{file_id}", {}, {}),
     # D-937: thumbs on an answer only its asker may rate.
     ("PUT", "/v1/copilot/turns/{turn_id}/vote", {"vote": "down"}, {}),

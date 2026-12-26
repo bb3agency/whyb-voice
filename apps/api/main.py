@@ -21,7 +21,7 @@ from apps.api.core.bootstrap import create_app, on_exit_signal
 from apps.api.core.errors import install_error_handlers
 from apps.api.core.platform_config import refresh as refresh_platform_config
 from apps.api.core.platform_config import start_config_refresher, stop_config_refresher
-from apps.api.core.rbac import assert_policy_registry_complete
+from apps.api.core.rbac import assert_policy_registry_complete, publish_client_only
 from apps.api.core.settings import get_settings
 from apps.api.db.session import get_engine
 from apps.api.flags.registry import assert_flag_registry_wellformed
@@ -833,6 +833,7 @@ _mount_routers(app)
 # route that needs a permission must declare one, asserted at startup rather than
 # discovered at first use.
 assert_policy_registry_complete(app)
+publish_client_only(app)
 # The feature-flag registry, asserted at the same moment and for the same reason
 # (BACKEND-PATTERNS §7): `FlagName` is what `mypy` checks call sites against and `FLAGS`
 # is what the console offers, so a name in one and not the other is a flag that is either

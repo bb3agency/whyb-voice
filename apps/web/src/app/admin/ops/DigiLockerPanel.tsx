@@ -62,7 +62,7 @@ export function DigiLockerPanel({ access }: { access: OpsAccess }) {
                 ))}
               </ul>
               <Link href={configHref("credentials")} className={TEXT_ACTION}>
-                Credentials and keys
+                Keys
               </Link>
             </NoticeBox>
           ) : !data.offered ? (

@@ -20,6 +20,7 @@ from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from starlette.types import Message, Receive, Scope, Send
 from tests.api_security_test import _make_tenant
+from tests.lead_lens import lens
 
 pytestmark = [pytest.mark.rls]
 
@@ -64,7 +65,7 @@ async def test_a_nul_in_a_path_or_query_parameter_is_refused() -> None:
     headers = {"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
     async with _client() as http:
         in_path = await http.get("/v1/billing/wallet/receipts/a%00b", headers=headers)
-        in_query = await http.get("/v1/leads?search=a%00b", headers=headers)
+        in_query = await http.post("/v1/leads/search", json=lens("search=a%00b"), headers=headers)
     for response in (in_path, in_query):
         assert response.status_code == 422, response.text
         assert _nul_refusal(response.text), response.text

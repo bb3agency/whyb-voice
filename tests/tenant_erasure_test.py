@@ -72,6 +72,17 @@ def _phone() -> str:
     return f"+9198761{uuid.uuid4().int % 100000:05d}"
 
 
+async def _record(
+    http: AsyncClient, tenant_id: UUID, request_id: object, token: str
+) -> dict[str, Any]:
+    """One erasure as the operator's list shows it, its certificate included."""
+    read = await http.get(
+        BASE.format(tenant_id=tenant_id), headers={"Authorization": f"Bearer {token}"}
+    )
+    assert read.status_code == 200, read.text
+    return next(dict(r) for r in read.json() if r["request_id"] == str(request_id))
+
+
 async def _admin(role: str = "superadmin") -> str:
     """A real `admin_users` row plus the dev-token spelling of its realm."""
     admin_id = uuid.uuid4()
@@ -235,12 +246,8 @@ async def test_the_erasure_runs_end_to_end_and_leaves_a_readable_certificate() -
 
     # READABLE AFTER. The tenant is gone from every other admin surface by now.
     async with _client() as http:
-        read = await http.get(
-            f"{BASE.format(tenant_id=tenant_id)}/{body['request_id']}",
-            headers={"Authorization": f"Bearer {token}"},
-        )
-    assert read.status_code == 200, read.text
-    proof = read.json()["proof"]
+        read = await _record(http, tenant_id, body["request_id"], token)
+    proof = read["proof"]
     assert proof is not None
     assert proof["tenant_id"] == str(tenant_id)
     assert proof["scope"]["calls_erased"] == 1
@@ -442,15 +449,12 @@ async def test_the_erasure_releases_the_web_address_for_a_new_account() -> None:
                 "owner": {"email": f"owner-{uuid.uuid4().hex[:8]}@clinic.example"},
             },
         )
-        certificate = await http.get(
-            f"{BASE.format(tenant_id=tenant_id)}/{request_id}",
-            headers={"Authorization": f"Bearer {token}"},
-        )
+        certificate = await _record(http, tenant_id, request_id, token)
     assert again.status_code == 201, again.text
     assert again.json()["slug"] == slug
     assert UUID(again.json()["id"]) != tenant_id
     # The certificate still names the address the erased account held.
-    assert f"/c/{slug} is released" in certificate.json()["proof"]["actions"]["organizations"]
+    assert f"/c/{slug} is released" in certificate["proof"]["actions"]["organizations"]
 
 
 @pytest.mark.anyio
@@ -739,13 +743,12 @@ async def test_a_neighbour_reads_zero_erasure_rows() -> None:
             await session.execute(text("SELECT count(*) FROM tenant_erasure_requests"))
         ).scalar_one() == 0
 
-    # And through the surface: the neighbour's admin read of MY request id finds nothing.
+    # And through the surface: the neighbour's list holds nothing of mine.
     async with _client() as http:
         cross = await http.get(
-            f"{BASE.format(tenant_id=theirs)}/{filed.json()['request_id']}",
-            headers={"Authorization": f"Bearer {token}"},
+            BASE.format(tenant_id=theirs), headers={"Authorization": f"Bearer {token}"}
         )
-    assert cross.status_code == 404, cross.text
+    assert cross.json() == [], cross.text
 
 
 # --- the recording arm --------------------------------------------------------------
@@ -797,11 +800,8 @@ async def test_audio_inside_the_trai_floor_is_scheduled_rather_than_orphaned() -
     assert pointer is None, "the pointer is cleared at every age, as SEC-COMP §4 requires"
 
     async with _client() as http:
-        read = await http.get(
-            f"{BASE.format(tenant_id=tenant_id)}/{request_id}",
-            headers={"Authorization": f"Bearer {token}"},
-        )
-    proof = read.json()["proof"]
+        read = await _record(http, tenant_id, request_id, token)
+    proof = read["proof"]
     assert proof["scope"]["recordings_within_trai_floor"] == 1
     assert proof["scope"]["recordings_destroyed"] == 0
     assert proof["recording_hold_until"], "the certificate gives a date, not 'indefinitely'"
@@ -858,11 +858,8 @@ async def test_an_erased_tenant_records_no_further_inbound_call() -> None:
         assert await _withdrawn_route_tenant(session, "fake", ref) == tenant_id
 
     async with _client() as http:
-        read = await http.get(
-            f"{BASE.format(tenant_id=tenant_id)}/{request_id}",
-            headers={"Authorization": f"Bearer {token}"},
-        )
-    proof = read.json()["proof"]
+        read = await _record(http, tenant_id, request_id, token)
+    proof = read["proof"]
     routes = proof["actions"]["engine_agent_routes"]
     assert routes.startswith("1 voice-platform routing"), routes
     # And the certificate must not let a reader infer the vendor-side agent went with it.

@@ -52,7 +52,7 @@ from apps.api.core.schemas import Strict
 router = APIRouter(prefix="/v1/billing", tags=["billing"])
 
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
-BillingReader = Annotated[Principal, Depends(requires("billing:read", realm="client"))]
+BillingReader = Annotated[Principal, Depends(requires("billing:read", realm="any"))]
 
 
 #: What each tier gives a client, in their words. Product copy, not a price: no rupee is

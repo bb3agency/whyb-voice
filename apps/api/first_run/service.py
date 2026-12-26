@@ -34,8 +34,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.verticals import FactSlot
 
-from apps.api.agents.lifecycle import update_agent
-from apps.api.agents.script_builder import load_agent_script, rewrite_script
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.first_run.documents import Document, read_documents
@@ -46,7 +44,6 @@ from apps.api.first_run.models import (
     MAX_RECORDINGS,
     MIN_BRIEF_CHARS,
 )
-from apps.api.first_run.names import identity_with_name
 from apps.api.first_run.questions import (
     CHOICE_KINDS,
     Question,
@@ -876,48 +873,6 @@ async def answer_questions(
     )
 
 
-async def rename_agent(
-    session: AsyncSession, *, tenant_id: UUID, name: str, user_id: UUID | None
-) -> RunState:
-    """Rename the agent this run built, on the screen and in what it says about itself.
-
-    Only before it is first got ready for a call: after that the calling system holds its
-    script, and a rename belongs on its own page where putting the change live is shown."""
-    row = await _ensure(session, tenant_id=tenant_id)
-    if row.agent_id is None:
-        raise ProblemError.business_rule(
-            "first_run_no_agent", "Your agent is not built yet.", remediation="Build it first."
-        )
-    status = (
-        await session.execute(
-            text("SELECT status FROM agents WHERE id = :aid AND deleted_at IS NULL"),
-            {"aid": row.agent_id},
-        )
-    ).scalar()
-    if status is None:
-        raise ProblemError.not_found("Agent")
-    if str(status) != "draft":
-        raise ProblemError.conflict(
-            "first_run_rename_after_ready",
-            "Your agent is already set up for calls.",
-            remediation="Rename it on its own page, then put the change live.",
-        )
-    clean = " ".join(name.split())
-    await update_agent(session, tenant_id=tenant_id, agent_id=row.agent_id, name=clean)
-    loaded = await load_agent_script(session, row.agent_id)
-    await rewrite_script(
-        session,
-        tenant_id=tenant_id,
-        agent_id=row.agent_id,
-        script=loaded.script.model_copy(
-            update={"identity": identity_with_name(loaded.script.identity, clean)}
-        ),
-        notes="Renamed",
-        created_by=user_id,
-    )
-    return await read_state(session, tenant_id=tenant_id)
-
-
 Marker = Literal["finished", "dismissed"]
 
 
@@ -980,7 +935,6 @@ __all__ = [
     "read_recording",
     "read_state",
     "remove_document",
-    "rename_agent",
     "save_answers",
     "save_brief",
     "start_recording",

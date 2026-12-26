@@ -116,7 +116,7 @@ INCIDENT_KINDS: Final[Mapping[str, IncidentKind]] = {
         title="A phone company key is missing",
         meaning="A key our own call service needs from the phone company is not saved, so no "
         "call can be made or answered on it.",
-        next_step="Save it under Credentials and keys.",
+        next_step="Save it in Platform configuration, Keys.",
     ),
     "voice_worker_not_configured": IncidentKind(
         title="Our own call service is not set up",

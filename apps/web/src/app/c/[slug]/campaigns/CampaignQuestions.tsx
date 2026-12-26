@@ -16,6 +16,7 @@ import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION } from "@/components/console/section";
 import { FIELD, PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
 import { useAnswerQuestion, useCampaignQuestions, type CampaignQuestion } from "@/lib/api/campaignWorkspace";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
 import { matchesWords } from "./matchWords";
@@ -32,19 +33,18 @@ const KIND: Record<CampaignQuestion["kind"], string> = {
 export function CampaignQuestions({
   slug,
   campaignId,
-  canWrite,
-  refusal,
   onSeeScript,
 }: {
   slug: string;
   campaignId: string;
-  canWrite: boolean;
-  refusal?: string;
   /** Opens the script, offered once an answer is kept. */
   onSeeScript?: () => void;
 }) {
   const { session, href } = useClientRealm();
   const questions = useCampaignQuestions(session, campaignId);
+  // An answer goes into Knowledge, so whoever may add there may give one: staff too, where the
+  // owner lets them, though the campaign itself is the owner's to change.
+  const write = useWriteAccess(session, "kb:write", "answer for your agents");
   const [query, setQuery] = useState("");
   if (questions.isLoading) return <Skeleton rows={3} label="Loading what the agent could not answer" />;
   if (!questions.data) return <ProblemNotice what="The questions did not load." error={questions.error} onRetry={() => questions.refetch()} />;
@@ -73,8 +73,8 @@ export function CampaignQuestions({
             slug={slug}
             callHref={q.last_call_id ? href(`/c/${slug}/calls/${q.last_call_id}`) : null}
             campaignId={campaignId}
-            canWrite={canWrite}
-            refusal={refusal}
+            canWrite={write.allowed}
+            refusal={write.reason ?? undefined}
             onSeeScript={onSeeScript}
           />
         ))}

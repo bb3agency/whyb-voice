@@ -50,7 +50,6 @@ from whyb_shared.engine import (
     AgentConfig,
     compose_engine_prompt,
 )
-from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 from whyb_shared.verticals import templates as vertical_templates
 
 #: `apps/web/tests/genericCopyGuard.test.ts`'s CLINIC_ONLY, plus the Python copy test's
@@ -231,14 +230,6 @@ async def _create(token: str, body: dict[str, Any]) -> tuple[int, dict[str, Any]
     return response.status_code, response.json()
 
 
-async def _starters(token: str, query: str = "") -> tuple[int, dict[str, Any]]:
-    async with AsyncClient(transport=ASGITransport(app=_app()), base_url="http://api") as http:
-        response = await http.get(
-            f"/v1/agents/starters{query}", headers={"Authorization": f"Bearer {token}"}
-        )
-    return response.status_code, response.json()
-
-
 async def _agent_rows(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> Any:
     async with tenant_session(tenant_id) as session:
         return (
@@ -337,38 +328,9 @@ async def test_without_a_starter_no_script_is_written() -> None:
 
 
 @pytest.mark.rls
-async def test_the_preview_is_the_callers_own_business_type() -> None:
-    _, token = await _tenant("real_estate", "Skyline Homes")
-    code, body = await _starters(token)
-    assert code == 200, body
-    assert body["vertical"] == "real_estate"
-    assert body["business_details"] is True
-    assert [s["job"] for s in body["starters"]] == ["answer_calls", "call_new_leads", "call_leads"]
-    receptionist = body["starters"][0]
-    assert receptionist["direction"] == "inbound"
-    # Not yet judged to book (no copy row): the offer step agrees the next step (G1-1).
-    assert receptionist["step_titles"][3] == "Agree the next step"
-    assert receptionist["captured_details"] == [
-        *(f.label for f in CORE_LEAD_FIELDS),
-        *(f["label"] for f in vertical_templates()["real_estate"]),
-    ]
-
-    code, one = await _starters(token, "?job=call_leads")
-    assert code == 200, one
-    assert [s["job"] for s in one["starters"]] == ["call_leads"]
-    assert one["starters"][0]["direction"] == "outbound"
-
-    # No request parameter names another business type: a stray one is ignored.
-    code, same = await _starters(token, "?vertical=clinic")
-    assert code == 200 and same["vertical"] == "real_estate"
-    code, refused = await _starters(token, "?job=sell_things")
-    assert code == 422, refused
-
-
-@pytest.mark.rls
 async def test_a_neighbour_sees_none_of_the_starter_rows() -> None:
     tenant_a, token_a = await _tenant("clinic", "Alpha Care")
-    tenant_b, token_b = await _tenant("custom", "Beta Traders")
+    tenant_b, _token_b = await _tenant("custom", "Beta Traders")
     code, body = await _create(token_a, {"name": "Alpha desk", "starter": "answer_calls"})
     assert code == 201, body
     agent_id = uuid.UUID(body["id"])
@@ -394,11 +356,6 @@ async def test_a_neighbour_sees_none_of_the_starter_rows() -> None:
             )
         ).scalar_one()
     assert own == 1
-    code, preview = await _starters(token_b)
-    assert code == 200, preview
-    assert preview["vertical"] == "custom"
-    # A custom business with no kept details captures only the core, and is told so.
-    assert preview["business_details"] is False
 
 
 @pytest.mark.rls

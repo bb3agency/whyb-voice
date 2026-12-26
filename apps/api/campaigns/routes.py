@@ -1864,33 +1864,6 @@ async def restore(
 
 
 @router.post(
-    "/{campaign_id}/stop",
-    status_code=204,
-    openapi_extra=permission_meta("leads:dispatch"),
-    summary="Stop for good: nobody else on the list is called. Idempotent.",
-)
-async def stop(
-    campaign_id: UUID,
-    session: Session,
-    request: Request,
-    principal: Principal = Depends(requires("leads:dispatch")),
-) -> None:
-    """Running, paused or scheduled → cancelled (`controls.stop_campaign`). Audited on a real
-    transition only, for `pause`'s reason."""
-    assert principal.tenant_id is not None
-    if await controls.stop_campaign(session, campaign_id=campaign_id):
-        await write_audit(
-            session,
-            action="campaign.stopped",
-            actor=principal,
-            tenant_id=principal.tenant_id,
-            object_type="campaign",
-            object_id=str(campaign_id),
-            ip=client_request_ip(request),
-        )
-
-
-@router.post(
     "/{campaign_id}/duplicate",
     response_model=DuplicateCampaignOut,
     status_code=201,

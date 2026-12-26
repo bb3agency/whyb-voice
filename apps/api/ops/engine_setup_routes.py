@@ -432,7 +432,7 @@ _HOSTED_UNREAD: Final[dict[str, str]] = {
     "pipecat_cloud_not_configured": "The call loop's Pipecat Cloud name or its regional address is "
     "not saved.",
     "engine_rejected": "Pipecat Cloud refused our private key or the request. Check the key with "
-    "Test in Credentials and keys.",
+    "Test in Platform configuration, Keys.",
 }
 
 
@@ -585,11 +585,11 @@ async def _bolna_keys() -> SetupProbeOut:
     if absent or another:
         said.append(
             "Calls there use Bolna's own and it bills them. Ours are put back within the hour, "
-            "or at once when the key is saved again in Credentials and keys."
+            "or at once when the key is saved again in Platform configuration, Keys."
         )
     if unsaved := by_state.get("unsaved"):
         said.append(
-            f"Nothing is saved here for {_named(unsaved)}: save it in Credentials and keys."
+            f"Nothing is saved here for {_named(unsaved)}: save it in Platform configuration, Keys."
         )
     ok = len(ours or ()) == len(_BOLNA_KEY_COMPANIES)
     return SetupProbeOut(label=label, ok=ok, said=" ".join(said))

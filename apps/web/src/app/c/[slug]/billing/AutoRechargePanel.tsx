@@ -32,7 +32,7 @@ import {
 } from "@/lib/api/autoRecharge";
 import { useCreditPacks } from "@/lib/api/billing";
 import { ApiProblem, type Session } from "@/lib/api/client";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 import { latestFailure } from "@/lib/api/latestOutcome";
 import { rupeeProblem } from "@/lib/api/credits";
 import { usePaymentWindow } from "@/lib/usePaymentWindow";
@@ -82,7 +82,7 @@ export function AutoRechargePanel({
   /** Whether this account can pay online is still being read: nothing is claimed before it is. */
   waiting?: boolean;
 }) {
-  const write = useWriteAccess(session, "org:manage", "change auto top-up");
+  const write = useOwnAccess(session, "org:manage", "change auto top-up");
   const canManage = write.allowed;
   const charges = useRechargeCharges(session);
   const save = useSaveAutoRecharge(session);

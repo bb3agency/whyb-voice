@@ -433,6 +433,19 @@ describe("how calls end (D-836)", () => {
     expect(screen.queryByDisplayValue("Wants to buy or book")).toBeNull();
   });
 
+  it("keeps the AI draft of the outcomes from an operator viewing the account", async () => {
+    window.history.replaceState(null, "", "/c/acme/settings/lead-details?view=admin");
+    await renderOpen(<LeadDetailsScreen />, {
+      "/v1/me": { ...OWNER, impersonating: true, withheld_acts: ["billing.ai_assist"] },
+      "/v1/lead-fields": leadFields(),
+      "/v1/call-outcomes": callOutcomes({ jobs: [{ ...STARTING_LINE, draft: null }] }),
+    });
+    const ask = await screen.findByRole("button", { name: "Write them for me" });
+    await waitFor(() => expect(ask.hasAttribute("disabled")).toBe(true));
+    expect(ask.getAttribute("title")).toMatch(/^AI help here spends the client's own allowance/);
+    window.history.replaceState(null, "", "/");
+  });
+
   it("says the general outcomes are in use while the line's own are written", async () => {
     await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,

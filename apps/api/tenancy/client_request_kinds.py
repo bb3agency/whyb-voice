@@ -45,7 +45,6 @@ RequestKind = Literal[
     "identity_check",
     "ai_notice_check",
     "change_email",
-    "more_ai_help",
 ]
 How = Literal["opens", "applies", "work"]
 NoteRule = Literal["none", "optional", "required"]
@@ -196,6 +195,9 @@ class Kind:
     guarded: bool = False
     subject: Subject | None = None
     apply: Apply | None = None
+    #: The audit row this change leaves when it is made on its own screen, as (action, object
+    #: type): that trail is where somebody looks for who changed it, so a yes writes it too.
+    audited_as: tuple[str, str] | None = None
 
 
 KINDS: Final[dict[RequestKind, Kind]] = {
@@ -233,6 +235,7 @@ KINDS: Final[dict[RequestKind, Kind]] = {
         guarded=True,
         subject=_endpoint,
         apply=_send_full_numbers,
+        audited_as=("integration_endpoint.updated", "outbound_webhook"),
     ),
     "not_finance": Kind(
         "applies",
@@ -247,6 +250,7 @@ KINDS: Final[dict[RequestKind, Kind]] = {
         answer_required=True,
         guarded=True,
         apply=_lift_finance_rule,
+        audited_as=("organization.regulated_caller_set", "organization"),
     ),
     "email_block": Kind(
         "applies",
@@ -271,7 +275,7 @@ KINDS: Final[dict[RequestKind, Kind]] = {
     "model_tier": Kind(
         "work",
         "An AI model switched on",
-        "Switch the model on in Settings, then mark this done.",
+        "Switch the model on in Platform configuration, then mark this done.",
         "The AI model you asked for is on.",
         "We could not switch that model on.",
         "/settings/models",
@@ -319,7 +323,7 @@ KINDS: Final[dict[RequestKind, Kind]] = {
     "lead_ads_answers": Kind(
         "work",
         "Answers from Meta lead ads",
-        "Attach their Page's access token, then mark this done.",
+        "Add their Page's access token in Platform configuration, Keys, then mark this done.",
         "We now collect the answers from your lead ads.",
         "We could not collect the answers from your lead ads.",
         "/lead-sources",
@@ -347,21 +351,15 @@ KINDS: Final[dict[RequestKind, Kind]] = {
     "change_email": Kind(
         "work",
         "An email address to change",
-        "Change it on the account, then mark this done.",
-        "The email address is changed.",
+        # An address is a sign-in, so it is never edited: the new one is invited and proves itself,
+        # and only then does the old one lose its access, or an only owner would be locked out.
+        "Under Team, invite the new address with the same role. Once they have signed in with it, "
+        "remove the old one, then mark this done.",
+        "Your new email address works. Sign in with it from now on.",
         "We could not change that email address.",
         "/settings/alerts",
-        admin_path="",
+        admin_path="/members",
         note="required",
-    ),
-    "more_ai_help": Kind(
-        "work",
-        "More AI help",
-        "Agree it with the client and set it up, then mark this done.",
-        "You have more AI help now.",
-        "We could not add more AI help.",
-        "/ai-assist",
-        admin_path="",
     ),
 }
 

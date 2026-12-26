@@ -6,8 +6,8 @@ inside the edge's read timeout (`copilot/deadline_test.py`) and a person from wa
 spinner for minutes. A request that needs more — "call back every missed lead from
 yesterday", "tidy every lead with no status" — is handed to an ARQ worker instead
 (`apps/workers/copilot_jobs.py`), which runs the SAME tool loop under `service.JOB_LIMITS`
-and writes its progress here. The panel reads it by polling `GET /v1/copilot/jobs/{id}` or
-by `GET /v1/copilot/jobs/{id}/events`, a stream that re-reads this row.
+and writes its progress here. The panel reads it from `GET /v1/copilot/jobs/{id}`, told by
+the account's live stream when it moves.
 
 THE ENQUEUE GOES THROUGH THE OUTBOX, in the same transaction as the row, so a job row never
 exists without its work being queued and a queued job never points at a row that rolled

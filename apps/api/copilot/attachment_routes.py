@@ -1,4 +1,4 @@
-"""Files a person attaches to Pip (D-781): upload, download, remove — both realms.
+"""Files a person attaches to Pip (D-781): upload and remove — both realms.
 
 THE BODY IS STREAMED, NOT HELD. `POST .../uploads` reads the raw request body chunk by
 chunk and hands it to an S3 multipart upload into the private uploads bucket
@@ -8,9 +8,9 @@ in another after it. A raw body rather than `multipart/form-data` because Starle
 a multipart file part to a temporary FILE past 1 MB (`kb/routes._read_bounded` notes the
 same), and this path writes nothing to local disk.
 
-THE BROWSER NEVER TALKS TO THE STORE. Downloads stream back through `.../content` to the
-person who uploaded the file and to nobody else, with the headers `_SERVE_HEADERS` lists.
-No URL to the store and no object key leaves this module, in a response or a log line.
+THE BROWSER NEVER TALKS TO THE STORE, and no route gives a file back: Pip reads it for the
+person who sent it. No URL to the store and no object key leaves this module, in a response or
+a log line.
 
 THIS PATH HAS ITS OWN BODY LIMIT. `core/middleware.MAX_BODY_BYTES` stays 2 MiB for every
 other route; `core/middleware.ROUTE_BODY_LIMITS` names these two POSTs at the file limit,
@@ -20,14 +20,13 @@ them (`infra/nginx/whyb.conf.template`).
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal
 from urllib.parse import unquote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Path, Request, Response
-from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.compliance.audit import write_audit
@@ -57,16 +56,6 @@ DeclaredType = Annotated[str, Header(alias="Content-Type", max_length=100)]
 DeclaredLength = Annotated[int | None, Header(alias="Content-Length", ge=0)]
 #: For the text the browser took out of a PDF (D-781): the id of that PDF.
 TextOf = Annotated[UUID | None, Header(alias="X-Upload-Text-Of")]
-
-#: Every download carries these. `nosniff` so a browser renders only the stored type;
-#: a CSP that allows nothing, so even a text file opened in a tab runs no script and loads
-#: nothing; `private, no-store` so no cache keeps a copy.
-_SERVE_HEADERS: Final = {
-    "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; sandbox",
-    "Cache-Control": "private, no-store",
-    "Cross-Origin-Resource-Policy": "same-site",
-}
 
 _UPLOAD_BODY: Final[dict[str, Any]] = {
     "requestBody": {
@@ -183,35 +172,6 @@ async def _upload(
     return _out(begun.upload, size=size)
 
 
-async def _serve(upload: attachments.Upload) -> StreamingResponse:
-    try:
-        chunks = await storage.upload_chunks(upload.object_key)
-    except storage.StorageUnavailableError:
-        raise attachments.uploads_unavailable() from None
-    if chunks is None:
-        raise ProblemError(
-            kind="not_found",
-            code="not_found",
-            title="That file is gone",
-            detail="It is no longer stored.",
-            remediation="Attach it again.",
-        )
-    # Inline only for a picture, which is only ever stored as JPEG; everything else is a
-    # download. The person's own file name is not put in the header (a header is not where
-    # their text goes); the browser names the download.
-    disposition = "inline" if upload.kind == "picture" else "attachment"
-    return StreamingResponse(
-        _relay(chunks),
-        media_type=upload.stored_type,
-        headers={**_SERVE_HEADERS, "Content-Disposition": disposition},
-    )
-
-
-async def _relay(chunks: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
-    async for chunk in chunks:
-        yield chunk
-
-
 # --- the client realm ----------------------------------------------------------------------
 
 
@@ -254,23 +214,6 @@ async def upload_file(
         declared_length=content_length,
         text_of=text_of,
     )
-
-
-@router.get(
-    "/{file_id}/content",
-    openapi_extra=permission_meta("copilot:use"),
-    summary="One of your own attached files, streamed back to you and nobody else",
-    response_class=StreamingResponse,
-)
-async def download_file(
-    file_id: UploadId, session: Session, principal: ClientUser
-) -> StreamingResponse:
-    owner = _owner_of(principal)
-    run = await session_run.current_run_start(realm="client", subject_id=owner)
-    upload = await attachments.readable(
-        session, attachments.CLIENT, owner=owner, upload_id=file_id, run=run
-    )
-    return await _serve(upload)
 
 
 @router.delete(
@@ -338,22 +281,6 @@ async def upload_admin_file(
         text_of=text_of,
         on_settled=audit,
     )
-
-
-@admin_router.get(
-    "/{file_id}/content",
-    openapi_extra=permission_meta("copilot:admin"),
-    summary="One of your own attached files (admin console)",
-    response_class=StreamingResponse,
-)
-async def download_admin_file(file_id: UploadId, principal: AdminUser) -> StreamingResponse:
-    owner = _owner_of(principal)
-    run = await session_run.current_run_start(realm="admin", subject_id=owner)
-    async with untenanted_session() as session:
-        upload = await attachments.readable(
-            session, attachments.ADMIN, owner=owner, upload_id=file_id, run=run
-        )
-    return await _serve(upload)
 
 
 @admin_router.delete(

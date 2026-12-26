@@ -3,7 +3,7 @@ correct a file with a note, remove, and put a removed note back. A NEW note is
 `propose_knowledge`'s (`copilot/write_tools.py`), which already submits one.
 
 Each calls the function the page calls: `kb/store.rename_source` (Rename on the reader),
-`kb.service.submit_source` (`POST /v1/kb/sources`), `kb.uploads.remove_upload`
+`kb.service.submit_source`, `kb.uploads.remove_upload`
 (`DELETE /v1/kb/uploads/{id}`), `kb/store.remove_note` and `restore_note`. Facts and pinned
 facts are not here: lane L5's tools change those.
 
@@ -286,7 +286,7 @@ async def _plan_note(session: AsyncSession, actor: ToolActor, args: Mapping[str,
 async def _execute_note(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`kb.service.submit_source` — `POST /v1/kb/sources`'s call, a new version of the name."""
+    """`kb.service.submit_source`: a new version of the name."""
     parsed = parse_args(_NoteArgs, args)
     kind, _source_id, _upload, existing = await _source_of(session, parsed.item)
     if kind != "note":

@@ -71,25 +71,8 @@ log = get_logger(__name__)
 MAX_CHUNK_CHARS = 700
 MIN_CHUNK_CHARS = 80
 
-#: The submission kinds this module can actually turn into chunks.
-#:
-#: `kb_sources.kind` allows four (`models.KB_KINDS`) and the API advertised three, but
-#: `submit_source` has only ever chunked `body`. A submission naming `kind="url"` with a
-#: `uri` was accepted, stored, chunked from whatever text the caller ALSO pasted, and the
-#: uri was written to a column nothing reads — so the caller got a 201 for a fetch that
-#: never happened. TRD §6 puts parsing in an offline worker ("parse (LlamaParse for messy
-#: PDFs) → chunk preview"), and neither half of that exists: no fetcher, no parser.
-#:
-#: Refusing by name is the honest half and it is one line. The rejected alternative was
-#: narrowing `SubmitIn.kind` to `Literal["text"]`, which is stricter — the generated TS
-#: client could not even spell the request — but it changes the OpenAPI schema, and a
-#: schema regeneration mid-wave sweeps up every other slice's in-flight route changes.
-#: A named 422 with a remediation closes the LIE, which is the part that hurts a caller;
-#: the narrowing is what the parser slice does when it deletes this set.
-#:
-#: What closes it: a URL fetcher (its own SSRF design — an unauthenticated-by-proxy GET
-#: from our network to a caller-chosen host) and a document parser. LlamaParse is the
-#: named candidate and is an EXTERNAL blocker: a vendor account nobody has opened.
+#: The kinds `submit_source` can turn into chunks: words somebody typed. A file or a link comes in
+#: through `kb/uploads`, which reads it; naming one here is refused rather than stored unread.
 SUPPORTED_SUBMISSION_KINDS: frozenset[str] = frozenset({"text"})
 
 #: The worker job that publishes an auto-approved typed submission (D-658). A constant

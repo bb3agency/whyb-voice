@@ -174,7 +174,7 @@ class OwnModelReadiness:
         """What an operator still has to do, in order."""
         steps = []
         if not self.google_key:
-            steps.append("Save the Google (Gemini) API key in the ops console Secrets panel.")
+            steps.append("Save the Google (Gemini) API key in Platform configuration, Keys.")
         if not self.default_offerable:
             steps.append(
                 f"Make {self.default_model} offerable: {self.default_reason or 'not offered'}."

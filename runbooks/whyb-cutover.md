@@ -707,7 +707,7 @@ until the call-loop keys under "Still open" are in.
 
 - Supplier registered address: unset. The Udyam address is a home address; it waits on a business
   address (D-532).
-- Secrets the founder types in Ops > Config > Credentials and keys: `zoho_oauth_client_secret`,
+- Secrets the founder types in Ops > Config > Keys: `zoho_oauth_client_secret`,
   `hubspot_oauth_client_secret`, `meta_app_secret`, `whatsapp_webhook_verify_token` (the same
   value goes into the Meta app's webhook). Until then the Zoho, HubSpot and WhatsApp connect
   buttons say the service is not available.

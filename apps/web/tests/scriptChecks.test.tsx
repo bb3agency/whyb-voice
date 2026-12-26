@@ -179,6 +179,7 @@ describe("the refusal, with Pip's fix and Show me", () => {
     const r = await renderClientPage(
       <ScriptNeedsFix holder={{ kind: "campaign", id: FIXTURE_CAMPAIGN_ID }} canWrite />,
       {
+        "/v1/me": { user_id: "u1", role: "owner", permissions: ["org:read", "org:manage"], impersonating: false },
         [`${base}/workspace`]: workspaceFixture({ script: SCRIPT }),
         [`${base}/script/checks`]: checks,
         [`POST ${base}/script/proposal`]: {

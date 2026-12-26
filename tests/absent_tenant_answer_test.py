@@ -91,7 +91,6 @@ BODIES: dict[str, dict[str, Any] | None] = {
         "filing_reference": "CENSUS-1",
     },
     # The pause before replying and the hang-up (D-751).
-    "GET /v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling": None,
     "PATCH /v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling": {
         "end_call_on_finish": False
     },
@@ -329,7 +328,6 @@ BODIES: dict[str, dict[str, Any] | None] = {
     "GET /v1/admin/tenants/{tenant_id}/commercial-terms": None,
     "GET /v1/admin/tenants/{tenant_id}/credits": None,
     "GET /v1/admin/tenants/{tenant_id}/erasure": None,
-    "GET /v1/admin/tenants/{tenant_id}/erasure/{request_id}": None,
     "GET /v1/admin/tenants/{tenant_id}/feature-flags": None,
     "GET /v1/admin/tenants/{tenant_id}/invitations": None,
     "GET /v1/admin/tenants/{tenant_id}/invoice": None,

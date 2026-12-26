@@ -420,13 +420,13 @@ async def test_the_owner_of_a_closed_account_is_told_it_closed_not_that_they_are
     token = f"dev:client:{user_id}"
 
     async with _client() as http:
-        before = await http.get("/v1/leads", headers=_auth(token))
+        before = await http.post("/v1/leads/search", json={}, headers=_auth(token))
     assert before.status_code == 200, before.text
 
     await _close(operator, tenant_id, "contract ended")
 
     async with _client() as http:
-        after = await http.get("/v1/leads", headers=_auth(token))
+        after = await http.post("/v1/leads/search", json={}, headers=_auth(token))
     assert after.status_code == 403, after.text
     body = after.json()
     assert body["type"].endswith("/account_closed"), body
@@ -444,7 +444,7 @@ async def test_a_genuine_stranger_is_still_told_they_are_not_a_member() -> None:
     token = await _founder(f"stranger-{uuid.uuid4().hex[:8]}@example.com")
 
     async with _client() as http:
-        response = await http.get("/v1/leads", headers=_auth(token))
+        response = await http.post("/v1/leads/search", json={}, headers=_auth(token))
 
     assert response.status_code == 403, response.text
     assert response.json()["type"].endswith("/forbidden")

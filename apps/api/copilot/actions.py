@@ -322,7 +322,8 @@ async def may_act(session: AsyncSession, actor: ToolActor, permission: Permissio
     the founder's "give the staff perms allowing option to owner", who may curate knowledge
     is the role table PLUS one per-account switch an owner controls, and
     `kb/curation.may_curate_knowledge` is the one predicate that knows it — the same one
-    `POST /v1/kb/sources` spends. Answering `kb:write` from `role_has` alone here would have
+    adding a note on the Knowledge page
+    spends. Answering `kb:write` from `role_has` alone here would have
     made the assistant and the Add-Knowledge form disagree about one person in one account.
 
     THIS IS WHY THE FUNCTION TAKES A SESSION AND IS ASYNC. Every caller already has one, so

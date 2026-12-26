@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import CallDetailPage from "@/app/c/[slug]/calls/[callId]/page";
@@ -48,7 +48,7 @@ function me(over: Partial<Me> = {}): Me {
     user_id: "u1",
     realm: "client",
     role: "owner",
-    permissions: ["calls:read", "leads:read"],
+    permissions: ["calls:read", "calls:read_raw", "leads:read"],
     impersonating: false,
     withheld_acts: [],
     organization: {
@@ -191,9 +191,9 @@ async function openPlayer(
     page,
     routes(d, { [REC_PATH]: LINK, ...extra }),
   );
-  fireEvent.click(
-    await screen.findByRole("button", { name: /listen to this call/i }),
-  );
+  const listen = await screen.findByRole("button", { name: /listen to this call/i });
+  await waitFor(() => expect(listen.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(listen);
   await screen.findByRole("button", { name: /play recording/i });
   return rendered;
 }

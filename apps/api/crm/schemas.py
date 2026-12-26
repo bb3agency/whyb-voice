@@ -48,7 +48,7 @@ from whyb_shared.extraction import GoalVerdict, NextStepBy, OutcomeTag
 
 from apps.api.agents.call_mistakes import MistakeStatus
 from apps.api.agents.trial_panel import TrialPanelOut
-from apps.api.core.schemas import Strict
+from apps.api.core.schemas import MAX_OFFSET, Strict
 
 LeadStatus = Literal["new", "contacted", "interested", "hot", "won", "lost"]
 #: How a lead came to us. Stable machine words; plain labels are the screen's job.
@@ -949,7 +949,7 @@ class LeadSearchIn(LeadLensIn):
     """The lens plus the page. Export takes no page: it is the whole filtered set."""
 
     limit: int = Field(50, ge=1, le=200)
-    offset: int = Field(0, ge=0)
+    offset: int = Field(0, ge=0, le=MAX_OFFSET)
 
 
 class LeadListOut(Strict):
@@ -958,8 +958,8 @@ class LeadListOut(Strict):
 
     items: list[LeadOut]
     #: The columns to RENDER, in order — the chooser's resolved answer, and byte-for-byte
-    #: the same list `GET /v1/leads/export.csv` writes its header from for the same
-    #: query string. It used to be the raw extraction schema while the screen hard-coded
+    #: the same list `POST /v1/leads/export.csv` writes its header from for the same
+    #: lens. It used to be the raw extraction schema while the screen hard-coded
     #: the fixed columns around it and the export hard-coded a different set; those two
     #: lists are now one registry (`crm.columns`).
     columns: list[LeadColumnOut]
@@ -969,7 +969,7 @@ class LeadListOut(Strict):
     #: request still succeeds — a stale bookmark or a saved view outliving one schema
     #: edit must degrade to a narrower table, never to a 500 (`crm.columns` cites what
     #: the industry does instead). A dropped FILTER is refused rather than dropped,
-    #: because that one widens the set; `crm.routes.get_leads` argues the asymmetry.
+    #: because that one widens the set; `crm.routes` (`_parse_columns`) argues the asymmetry.
     dropped_column_keys: list[str]
     # Rows matching EVERY filter the request sent, `status` included — the denominator
     # in "showing 50 of 140".
@@ -1048,12 +1048,12 @@ class LeadBulkIn(Strict):
     ambiguity is the defect this field exists to remove; a client that forgets to say
     gets a 422 rather than an action over a set it did not choose.
 
-    The FILTER scope's predicates ride as the same query parameters `GET /v1/leads` and
-    `GET /v1/leads/export.csv` take, with the same meanings, so there is one spelling of
-    "which rows" across the screen, the file and this — EXCEPT `search`, which is here in
-    the body because it matches a phone number and a query string is written to access
-    logs, history and referrers (`LeadLensIn` carries the full argument). The lens's
-    other members are not personal data and stay where they were.
+    The FILTER scope's predicates ride as query parameters named like the members of the lens
+    `POST /v1/leads/search` and `POST /v1/leads/export.csv` take, with the same meanings,
+    so there is one spelling of "which rows" across the screen, the file and this — EXCEPT
+    `search`, which is here in the body because it matches a phone number and a query string
+    is written to access logs, history and referrers (`LeadLensIn` carries the full argument).
+    The lens's other members are not personal data and stay where they were.
     """
 
     scope: Literal["ids", "filter"]

@@ -33,7 +33,7 @@ router = APIRouter(prefix="/v1/billing/partner-link", tags=["billing"])
 public_router = APIRouter(prefix="/v1/public", tags=["public"])
 
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
-LinkReader = Annotated[Principal, Depends(requires("billing:read", realm="client"))]
+LinkReader = Annotated[Principal, Depends(requires("billing:read", realm="any"))]
 LinkMaker = Annotated[Principal, Depends(requires("org:manage", realm="client"))]
 
 #: The page that reads this is server-rendered and the body changes only when an operator

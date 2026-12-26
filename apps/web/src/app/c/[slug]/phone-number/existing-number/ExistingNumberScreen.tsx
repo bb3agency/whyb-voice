@@ -12,7 +12,7 @@ import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { Section } from "@/components/console/section";
 import { PRIMARY_BUTTON, ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatPhone } from "@/components/ui";
 import { useForwarding } from "@/lib/api/forwarding";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { ADD_ANOTHER, EXISTING_SECTION } from "@/lib/phoneNumbersSection";
 
@@ -28,7 +28,7 @@ export function ExistingNumberScreen() {
   const router = useRouter();
   const slug = session.orgSlug;
   const forwarding = useForwarding(session);
-  const write = useWriteAccess(session, "org:manage", "set up your existing number");
+  const write = useOwnAccess(session, "org:manage", "set up your existing number");
   const adding = `add=${useSearchParams().get("add")}` === ADD_ANOTHER;
   const settings = href(`/c/${slug}/phone-number?section=${EXISTING_SECTION}`);
   const data = forwarding.data;

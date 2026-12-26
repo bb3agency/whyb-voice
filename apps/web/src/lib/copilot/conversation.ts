@@ -262,6 +262,8 @@ export function usePipConsent(session: Session): UseQueryResult<PipConsent> {
   return useQuery({
     queryKey: consentKey(session.orgSlug),
     queryFn: () => apiRequest<PipConsent>(session, CONSENT_PATH),
+    // An operator viewing the account has no Pip here, and the server refuses them the question.
+    enabled: !session.impersonateOrg,
   });
 }
 

@@ -46,7 +46,7 @@ import {
   type Forwarding,
   type ForwardingMode,
 } from "@/lib/api/forwarding";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess, useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { ADD_ANOTHER } from "@/lib/phoneNumbersSection";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -61,6 +61,8 @@ export function ExistingNumberSection({ fromWhybHref }: { fromWhybHref: string }
   const slug = session.orgSlug;
   const forwarding = useForwarding(session);
   const write = useWriteAccess(session, "org:manage", "change how your number forwards");
+  // Adding a number and ringing it to test are done by the client signed in as themselves.
+  const own = useOwnAccess(session, "org:manage", "add or test a number");
   const guide = href(`/c/${slug}/phone-number/existing-number`);
   const data = forwarding.data;
 
@@ -84,10 +86,11 @@ export function ExistingNumberSection({ fromWhybHref }: { fromWhybHref: string }
               whybNumbers={data.whyb_numbers}
               fromWhybHref={fromWhybHref}
               allowed={write.allowed}
+              mayTest={own.allowed}
               testingAvailable={data.testing_available}
             />
           ))}
-          {write.allowed && data.whyb_numbers.length > 0 && data.lines.length < data.max_lines && (
+          {own.allowed && data.whyb_numbers.length > 0 && data.lines.length < data.max_lines && (
             <Link
               href={href(`/c/${slug}/phone-number/existing-number?${ADD_ANOTHER}`)}
               className={`${SECONDARY_BUTTON} self-start max-sm:w-full`}
@@ -131,6 +134,7 @@ function LineSettings({
   whybNumbers,
   fromWhybHref,
   allowed,
+  mayTest,
   testingAvailable,
 }: {
   session: Session;
@@ -139,6 +143,7 @@ function LineSettings({
   whybNumbers: Forwarding["whyb_numbers"];
   fromWhybHref: string;
   allowed: boolean;
+  mayTest: boolean;
   testingAvailable: boolean;
 }) {
   const change = useChangeLine(session, line.id);
@@ -343,7 +348,7 @@ function LineSettings({
         {target && (
           <div id={`test-${line.id}`} className="scroll-mt-24 space-y-2">
             <h3 className="text-body font-semibold text-ink">Test it</h3>
-            <TestPanel session={session} line={line} allowed={allowed} available={testingAvailable} factsAbove />
+            <TestPanel session={session} line={line} allowed={mayTest} available={testingAvailable} factsAbove />
           </div>
         )}
 

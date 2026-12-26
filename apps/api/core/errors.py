@@ -31,7 +31,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from apps.api.core import client_copy
 from apps.api.core.alerting import FailureStage, alert
-from apps.api.core.console_links import DOMAIN
+from apps.api.core.console_links import ADMIN_ORIGIN_PREFIXES, DOMAIN
 from apps.api.core.context import correlation_id_var
 from apps.api.core.logging import get_logger
 
@@ -118,6 +118,15 @@ _DEFAULT_REMEDIATION: dict[ErrorKind, str] = {
     "transient": "Wait a few seconds, then try again.",
     "internal": "Try again in a moment. If it keeps happening, contact us.",
 }
+
+#: The operator console's own: its accounts have no owner to ask, a super admin gives access.
+_OPERATOR_PERMISSION_REMEDIATION: Final = "Ask a super admin to give you access."
+
+
+def _default_remediation(kind: ErrorKind, path: str | None) -> str:
+    if kind == "permission" and path is not None and path.startswith(ADMIN_ORIGIN_PREFIXES):
+        return _OPERATOR_PERMISSION_REMEDIATION
+    return _DEFAULT_REMEDIATION[kind]
 
 
 # --- Plain language ------------------------------------------------------------------
@@ -527,7 +536,7 @@ class ProblemError(Exception):
         # Never absent: the raise site's sentence when it wrote one, this kind's floor
         # otherwise. `remediation` is the extension a screen renders as the next step, and
         # a failure with no next step is the one a user files a ticket about.
-        body["remediation"] = self.remediation or _DEFAULT_REMEDIATION[self.kind]
+        body["remediation"] = self.remediation or _default_remediation(self.kind, instance)
         if self.fields:
             body["fields"] = self.fields
         if self.extensions is not None:

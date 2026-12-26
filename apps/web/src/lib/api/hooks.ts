@@ -239,6 +239,36 @@ export function useActAccess(
   return write;
 }
 
+/**
+ * Why Pip may not be asked to write anything here, or null. An operator viewing the account may
+ * change its scripts by hand, but asking spends the account's own AI allowance, which the server
+ * keeps from them on every route that asks (`billing.ai_assist`).
+ */
+export function useAiWithheld(session: Session): string | null {
+  const withheld = useMe(session).data?.withheld_acts?.includes("billing.ai_assist") === true;
+  return withheld
+    ? "AI help here spends the client's own allowance, so it stays with them. Ask them to do it."
+    : null;
+}
+
+/**
+ * Whether this session may do what the client does signed in as themselves: pay, set their own
+ * limit, make a key or a destination that sends their data out.
+ *
+ * Such a route is `realm="client"` on the server, which refuses a view-as session before it
+ * reads any permission, while `/v1/me` still lists the permission itself for an operator
+ * (D-587). `useWriteAccess` alone therefore offers an operator a button that can only be refused.
+ */
+export function useOwnAccess(session: Session, permission: string, action: string): WriteAccess {
+  const write = useWriteAccess(session, permission, action);
+  if (!write.allowed || !session.impersonateOrg) return write;
+  return {
+    allowed: false,
+    reason: `This stays with the client, so you cannot ${action} from a view-as session. Ask them to do it.`,
+    unknown: false,
+  };
+}
+
 export function useDashboard(session: Session): UseQueryResult<Dashboard> {
   return useQuery({
     queryKey: queryKeys.dashboard(session.orgSlug),

@@ -287,6 +287,19 @@ describe("Company training", () => {
     await waitFor(() => expect(page.calls.some((c) => c.method === "POST" && c.path === `${PATH}/proposal`)).toBe(true));
   });
 
+  it("keeps Pip's writing from an operator viewing the account, whose words they may still edit", async () => {
+    window.history.replaceState(null, "", "/c/acme/knowledge?view=admin");
+    await renderClientPage(<HowTheySpeak />, {
+      "/v1/me": { ...OWNER, impersonating: true, withheld_acts: ["billing.ai_assist"] },
+      [PATH]: training({ training: "Address people as sir or madam.", version: 2 }),
+    });
+    const rewrite = await screen.findByRole("button", { name: "Rewrite now" });
+    await waitFor(() => expect(rewrite.getAttribute("title")).toMatch(/^AI help here spends the client's own allowance/));
+    expect(rewrite.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Edit training" }).hasAttribute("disabled")).toBe(false);
+    window.history.replaceState(null, "", "/");
+  });
+
   it("holds Rewrite now back while Pip is writing", async () => {
     await renderClientPage(<HowTheySpeak />, {
       "/v1/me": OWNER,

@@ -13,7 +13,7 @@ typed by us.
 3. If calls had stopped, they start again by themselves once the service answers.
 4. Cannot pay today? **Stop daily reminders** in Details. It speaks up again when the state changes.
 
-"Key refused" is not about money: save a working key under Credentials and keys.
+"Key refused" is not about money: save a working key under Keys.
 
 ## Who is told
 
@@ -34,7 +34,7 @@ once. If everybody has switched everything off and calls stop, every admin is em
 Balances > **WhatsApp set-up** lists what is missing and disappears when nothing is.
 
 1. **Settings.** Platform configuration: WhatsApp provider `meta_cloud_api`, sending number ID and
-   business account ID (both in WhatsApp Manager). Credentials and keys: the access token of a
+   business account ID (both in WhatsApp Manager). Keys: the access token of a
    Meta system user with full control of our app and our WhatsApp account, with the permissions
    `whatsapp_business_messaging` and `whatsapp_business_management`.
 2. **Number.** It must say Connected in WhatsApp Manager. Register it there once Meta's review of

@@ -154,15 +154,19 @@ async def test_the_audit_is_not_something_a_new_route_can_forget() -> None:
     # `/v1/dnc` AND `/v1/invitations` JOINED THIS LIST WITH D-436. Before it, a view-as
     # session saw six dots on the suppression list and `p••••@clinic.in` on the pending
     # invites; both now render in full, which makes them the same class of read as
-    # `/v1/leads` and puts them on the list of surfaces whose audit row has to be proved
+    # the Leads table and puts them on the list of surfaces whose audit row has to be proved
     # rather than assumed. They are also two DIFFERENT modules again (`compliance`,
     # `tenancy`), which is what this test is really measuring.
-    surfaces = ("/v1/agents", "/v1/leads", "/v1/calls", "/v1/dnc", "/v1/invitations")
+    surfaces = ("/v1/agents", "/v1/leads/search", "/v1/calls", "/v1/dnc", "/v1/invitations")
     async with _client() as http:
         headers = await view_as_headers(http, token, str(org["slug"]))
         for path in surfaces:
             await _forget_the_window(admin_id, tenant_id)
-            response = await http.get(path, headers=headers)
+            # The Leads table is asked with a body; it writes nothing.
+            asked = "POST" if path == "/v1/leads/search" else "GET"
+            response = await http.request(
+                asked, path, json={} if asked == "POST" else None, headers=headers
+            )
             assert response.status_code == 200, f"{path}: {response.text}"
 
     rows = await _read_rows(tenant_id)
@@ -390,23 +394,24 @@ async def test_a_client_reading_their_own_tenant_writes_nothing() -> None:
     assert await _read_rows(tenant_id) == []
 
 
-async def test_the_ledger_row_names_no_screen_and_no_query_string() -> None:
+async def test_the_ledger_row_names_no_screen_and_no_searched_number() -> None:
     """Hard rule 6 lives on this path too.
 
     `audit_log` has no summary column, so what could leak is the log line the writer
     emits beside the row — and the route TEMPLATE is what goes there, never the
-    resolved path (which carries ids) and never the query string (which carries lead
-    filters, and a lead filter is a phone number).
+    resolved path (which carries ids) and never the search beside it (which is a phone
+    number).
     """
     templates = {route.path for route in iter_api_routes(app)}
-    assert "/v1/leads" in templates
+    assert "/v1/leads/search" in templates
     admin_id, token = await _make_admin()
     org = await _make_org()
     tenant_id = uuid.UUID(str(org["id"]))
 
     async with _client() as http:
-        response = await http.get(
-            "/v1/leads?q=%2B919876500001",
+        response = await http.post(
+            "/v1/leads/search",
+            json={"search": "+919876500001"},
             headers=await view_as_headers(http, token, str(org["slug"])),
         )
     assert response.status_code == 200, response.text
@@ -415,7 +420,7 @@ async def test_the_ledger_row_names_no_screen_and_no_query_string() -> None:
     rows = await _read_rows(tenant_id)
     assert len(rows) == 1
     assert all("9876500001" not in str(value) for value in rows[0]), (
-        "a query-string value reached the audit row"
+        "a searched number reached the audit row"
     )
 
 

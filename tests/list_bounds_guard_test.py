@@ -86,7 +86,7 @@ def test_the_check_is_reading_the_live_route_table() -> None:
     # The two shapes the walk has to see: a bare `list[...]` response and a list nested
     # inside a declared model. One of each, off the live app.
     assert "GET /v1/agents" in routes
-    assert "GET /v1/leads" in routes
+    assert "GET /v1/calls" in routes
 
 
 # --- detection -----------------------------------------------------------------------

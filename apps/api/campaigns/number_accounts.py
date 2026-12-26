@@ -59,7 +59,7 @@ log = get_logger(__name__)
 
 NOT_AUTHORIZED: Final = (
     "Buying here needs our written permission to supply numbers: save its reference in Platform "
-    "configuration, Credentials and keys, Number Resale Authorization. Or rent the number in the "
+    "configuration, Keys, Number Resale Authorization. Or rent the number in the "
     "carrier's own console, and it shows here."
 )
 NOT_SOLD: Final = "This platform sells no numbers."

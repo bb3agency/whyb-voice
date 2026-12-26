@@ -286,7 +286,7 @@ copy the body.
   usual leg, else `copilot_pdf_unavailable` — `service._answer_pdf_turn`)
   (`POST /v1/copilot/uploads`, raw body, `X-Upload-Name`; admin twin under
   `/v1/admin/copilot/uploads`) and sends their ids as `CopilotAskIn.attachments`. A file is
-  read back only by its owner through `GET .../uploads/{id}/content` and removed with
+  read by Pip for the person who sent it, given back by no route, and removed with
   `DELETE .../uploads/{id}`.
 
 ## 7. The action log, approvals and jobs API
@@ -303,7 +303,6 @@ person).
 | `POST /v1/copilot/approvals/{id}/approve` | Re-plans against the world as it is now, executes through the button's function, writes the audit row (`approval: true`) and decides the row, in one transaction. Answers `CopilotConfirmOut`; `applied: false` with a sentence when the step no longer applies. |
 | `POST /v1/copilot/approvals/{id}/reject` | Declines; nothing runs. |
 | `GET /v1/copilot/jobs`, `GET /v1/copilot/jobs/{id}` | Background jobs: `{id, status, goal, screen_route, progress[{at, kind, text, action_id}], result, error_code, created_at, started_at, finished_at}`. |
-| `GET /v1/copilot/jobs/{id}/events` | The same job as an SSE stream of `job` frames, ending with `done`. |
 | `POST /v1/copilot/jobs/{id}/cancel` | Stops a job before its next step. |
 | `GET /v1/admin/copilot/actions`, `POST /v1/admin/copilot/actions/{id}/undo`, `POST /v1/admin/copilot/confirm` | The admin twins. |
 | `GET /v1/copilot/approvals/{id}/preview` | What approving would do NOW: the tool's planner re-run on the pending arguments under the person's session — `{title, summary, current, proposed, cost, reversal, still_applies, refusal, expires_at}`. Changes nothing; the inbox shows it before Approve. (`copilot/approval_preview.py`) |
@@ -973,6 +972,6 @@ one name for many people is never a correction.
   browser checks it against its sidebar before moving. `ask` prefills the ask box and never
   sends. No new model-facing tool: notes are composed by us, not by the model.
 * **Runs.** `sweep_pip_notes` (hourly, 08:00-21:00 IST) queues `detect_pip_notes` per open
-  account on the bulk queue, keyed by account and hour. Operator twin:
-  `GET /v1/admin/copilot/notes`, the Client health board as two lines.
+  account on the bulk queue, keyed by account and hour. Operators have none:
+  their menu counts the clients at risk.
 * Tests: `tests/pip_notes_test.py`, `apps/web/tests/pipNotes.test.tsx`.

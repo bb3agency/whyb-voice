@@ -740,7 +740,7 @@ async def _execute_propose_knowledge(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
     """`kb.service.submit_source`, through `kb_proposals.submit_proposed_source` — the
-    function `POST /v1/kb/sources` calls, with the same arguments.
+    function an operator's note calls, with the same arguments.
 
     `applied` is unconditionally True, and it is the one executor where that is right
     rather than lazy: the other three ask the world to reach a state it may already be in,

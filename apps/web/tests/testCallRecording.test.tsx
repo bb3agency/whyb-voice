@@ -36,10 +36,23 @@ describe("ending a test call", () => {
 });
 
 describe("a test call's recording", () => {
+  it("is held for staff, who may not play recordings, with who may", async () => {
+    const { calls } = await renderClientPage(<TestCallList slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite={false} />, {
+      "/v1/me": { ...OWNER_ME, role: "staff", permissions: ["calls:read", "leads:read"] },
+      [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/test-calls`]: [
+        { call_id: "call-1", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: true, can_end: false },
+      ],
+    });
+    const play = await screen.findByRole("button", { name: /Play recording/ });
+    await vi.waitFor(() => expect(play.getAttribute("title")).toBe("Only an account owner can play recordings."));
+    fireEvent.click(play);
+    expect(calls.some((c) => c.path === REC_PATH)).toBe(false);
+  });
+
   it("keeps the player and says playback stopped when the fresh link is refused", async () => {
     let mints = 0;
     const { container } = await renderClientPage(<TestCallList slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
-      "/v1/me": OWNER_ME,
+      "/v1/me": { ...OWNER_ME, permissions: [...OWNER_ME.permissions, "calls:read_raw"] },
       [`/v1/campaigns/${FIXTURE_CAMPAIGN_ID}/test-calls`]: [
         { call_id: "call-1", placed_at: "2026-11-16T04:00:00Z", status: "completed", duration_s: 40, has_recording: true, can_end: false },
       ],
@@ -48,7 +61,9 @@ describe("a test call's recording", () => {
           ? { url: "https://cdn.example.test/rec.mp3?sig=1", expires_in_s: 600, duration_s: 40 }
           : problem(503, { title: "Storage did not answer", detail: "Try again in a moment." }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: /Play recording/ }));
+    const play = await screen.findByRole("button", { name: /Play recording/ });
+    await vi.waitFor(() => expect(play.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(play);
     await vi.waitFor(() => expect(container.querySelector("audio")).not.toBeNull());
     fireEvent.error(container.querySelector("audio") as HTMLAudioElement);
     await vi.waitFor(() => expect(mints).toBe(2));

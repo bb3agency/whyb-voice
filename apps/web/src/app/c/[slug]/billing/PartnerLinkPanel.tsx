@@ -7,7 +7,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { CopyButton } from "@/components/interior/copy-button";
 import { FIELD_HINT, ProblemNotice, formatINR } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 import { partnerLinkUrl, useMakePartnerLink, usePartnerLink } from "@/lib/api/partners";
 
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
@@ -20,7 +20,7 @@ import { RowValue } from "@/components/console/rowValue";
  */
 export function PartnerLinkPanel({ session }: { session: Session }) {
   const link = usePartnerLink(session, true);
-  const write = useWriteAccess(session, "org:manage", "make a partner link");
+  const write = useOwnAccess(session, "org:manage", "make a partner link");
   const make = useMakePartnerLink(session);
   const feedback = useActionFeedback(make, { errorDisplay: "inline" });
   const code = link.data?.code ?? null;

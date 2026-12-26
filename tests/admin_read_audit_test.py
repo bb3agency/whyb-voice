@@ -283,10 +283,6 @@ _NOT_A_PER_TENANT_READ: dict[str, str] = {
         "the path names an ENTRY of the platform's call-word lists (G-C2), not a client: it "
         "reads `call_words.json` and its edit history, which belong to no tenant"
     ),
-    "GET /v1/admin/copilot/uploads/{file_id}/content": (
-        "the path names a file the OPERATOR attached to their own assistant (D-781), read "
-        "only by that operator from `admin_copilot_uploads`, which holds no client's rows"
-    ),
     "GET /v1/admin/copilot/pins/{pin_id}/card": (
         "the path names an operators' home card (D-934), and the card is a FLEET chart: "
         "calls, problems or spend per client across the platform, the figures the client "

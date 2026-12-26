@@ -64,7 +64,7 @@ class StudioReadiness:
         """What an operator still has to do, in order."""
         steps = []
         if not self.console_key:
-            steps.append("Save the Cartesia API key in the ops console Secrets panel.")
+            steps.append("Save the Cartesia API key in Platform configuration, Keys.")
         if not self.engine_holds_key:
             steps.append("Run Studio ready to install our key where calls run.")
         if not self.minute_attested:

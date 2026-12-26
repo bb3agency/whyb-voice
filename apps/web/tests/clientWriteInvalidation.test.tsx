@@ -162,6 +162,7 @@ describe("lead details written onto several campaigns and lines", () => {
   it("accepting a suggestion re-reads that line's list", async () => {
     const base = `/v1/inbound-lines/${LINE}/lead-suggestions`;
     stubApi({
+      "/v1/me": { user_id: "u1", role: "owner", permissions: ["org:manage"], impersonating: false },
       [base]: { state: "done", suggestions: [], checked_at: null },
       [`POST ${base}/s-1/accept`]: { remaining: { state: "done", suggestions: [], checked_at: null } },
     });

@@ -293,7 +293,7 @@ def _refuse_unmanaged(key: str) -> None:
             title="Credentials are not stored here",
             detail=f"{key!r} is a credential, so it can't be stored here in plain text.",
             remediation=(
-                "Set it under Secrets instead, which stores it encrypted and shows only "
+                "Set it under Keys instead, which stores it encrypted and shows only "
                 "its last four characters."
             ),
         )

@@ -17,7 +17,7 @@ import {
   formatCountOf,
   formatIST,
 } from "@/components/ui";
-import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
+import { useActAccess, useOwnAccess, useWriteAccess } from "@/lib/api/hooks";
 import {
   LEADSQUARED_KIND,
   SHEET_KIND,
@@ -79,6 +79,8 @@ export function IntegrationsScreen() {
   const deactivateFeedback = useActionFeedback(deactivate, { errorDisplay: "inline" });
   const options = useEndpointOptions(session);
   const write = useWriteAccess(session, "org:manage", "change these connections");
+  // Where this business's leads and calls are sent is the client's own to add or change.
+  const send = useOwnAccess(session, "org:manage", "change where results go");
   // Accounts and keys are the owner's to connect (`integrations.connect`), even when a
   // view-as operator may manage where events go.
   const connect = useActAccess(session, "org:manage", "integrations.connect", "connect or remove an account");
@@ -119,7 +121,7 @@ export function IntegrationsScreen() {
   // The body's own panel shows a refusal in place of the body, so nothing toasts.
   const payloadFeedback = useActionFeedback(payload, { errorDisplay: "inline" });
 
-  useIntegrationsCopilot({ endpoints, deliveries, options, write, mayReadPayload });
+  useIntegrationsCopilot({ endpoints, deliveries, options, write: send, mayReadPayload });
 
   /** Each open asks again, so every look at a raw body is audited server-side. */
   const togglePayload = (deliveryId: string) => {
@@ -133,7 +135,7 @@ export function IntegrationsScreen() {
   };
 
   // Both forms are built from the options read: no answer, no forms.
-  const mayAdd = write.allowed && options.data !== undefined;
+  const mayAdd = send.allowed && options.data !== undefined;
   const live = endpoints.data?.filter((endpoint) => endpoint.active) ?? [];
   const paused = live.filter((endpoint) => endpoint.paused_at).length;
   const cutOff = live.some(unlinked);
@@ -170,7 +172,7 @@ export function IntegrationsScreen() {
               setAdding("sheet");
             }}
             disabled={!mayAdd}
-            title={write.reason ?? undefined}
+            title={send.reason ?? undefined}
             className={broken || signedOut ? SECONDARY_BUTTON : PRIMARY_BUTTON}
           >
             <Plus aria-hidden className="h-4 w-4" />
@@ -199,7 +201,7 @@ export function IntegrationsScreen() {
                 onTogglePayload={togglePayload}
                 payload={payload}
                 payloadStatus={payloadFeedback.status}
-                canResend={write.allowed}
+                canResend={send.allowed}
                 resend={resend}
                 resendStatus={resendFeedback.status}
               />
@@ -255,7 +257,7 @@ export function IntegrationsScreen() {
             endpoints={endpoints}
             fresh={fresh}
             saved={saved}
-            write={write}
+            write={send}
             busy={deactivate.isPending || rotate.isPending}
             onStop={setStopping}
             onRotate={setRotating}
@@ -266,7 +268,7 @@ export function IntegrationsScreen() {
             }}
           />
           </RowBody>
-          {write.allowed && endpoints.data ? (
+          {send.allowed && endpoints.data ? (
             <div className={endpoints.data.length > 0 ? "mt-4 border-t border-line pt-4" : ""}>
               <PlaceChoices first={endpoints.data.length === 0} disabled={!mayAdd} onChoose={addTo} />
             </div>
@@ -325,7 +327,7 @@ export function IntegrationsScreen() {
           endpoint={editing}
           catalogue={options.data.events}
           session={session}
-          write={write}
+          write={send}
           onSaved={() => setSaved({ id: editing.id, at: Date.now() })}
           onClose={() => setEditing(null)}
         />
@@ -342,7 +344,7 @@ export function IntegrationsScreen() {
           }}
           session={session}
           options={options.data}
-          write={write}
+          write={send}
         />
       )}
 

@@ -19,6 +19,7 @@ import {
 import { useClientRealm } from "@/lib/api/session";
 
 import { resultWords, runStatusWords } from "../followUpCopy";
+import { RunSteps } from "./RunSteps";
 
 /**
  * The leads going through this Follow-up, newest first, a page at a time. A lead still in
@@ -35,6 +36,7 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
     successDescription: "Nothing more happens for this lead here.",
   });
   const [stopping, setStopping] = useState<FollowUpRunOut | null>(null);
+  const [reading, setReading] = useState<FollowUpRunOut | null>(null);
   const summaries = new Map(followUp.steps.map((step) => [step.id, step.summary]));
   const rows = runs.data?.pages.flatMap((page) => page.items);
 
@@ -101,6 +103,22 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
         </ResultChip>
       ),
     },
+    {
+      id: "steps",
+      header: "Steps",
+      card: "block",
+      cell: (run) => (
+        <button
+          type="button"
+          className={`${SECONDARY_BUTTON_SM} max-sm:min-h-11 max-sm:w-full max-sm:justify-center`}
+          aria-haspopup="dialog"
+          aria-label={`See the steps of ${leadName(run)}`}
+          onClick={() => setReading(run)}
+        >
+          See steps
+        </button>
+      ),
+    },
     ...(canStop
       ? [
           {
@@ -156,6 +174,16 @@ export function RunsTab({ followUp, canStop }: { followUp: FollowUpOut; canStop:
             />
           )}
         </div>
+      )}
+
+      {reading && (
+        <RunSteps
+          followUpId={followUp.id}
+          run={reading}
+          lead={leadName(reading)}
+          summaries={summaries}
+          onClose={() => setReading(null)}
+        />
       )}
 
       {stopping && (

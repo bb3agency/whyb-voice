@@ -83,7 +83,7 @@ export function AlertsScreen() {
   const settings = useAlertSettings();
   const [whoOpen, setWhoOpen, whoRow] = useOpenRow("who-hears");
   const heading = `Who hears about ${words.hotLeads}`;
-  const state = useMyAlertOptIn(session);
+  const state = useMyAlertOptIn(session, !session.impersonateOrg);
   const record = useRecordMyAlertOptIn(session);
   const recordFeedback = useActionFeedback(record, { errorDisplay: "inline" });
   // One mutation drives both controls, and the refetch after it swaps Grant for Withdraw
@@ -99,7 +99,8 @@ export function AlertsScreen() {
 
   // The first row is the owner's. To anybody else it is not "You": they get none of these, and the
   // WhatsApp state read is their own login's, which says nothing about the owner's.
-  const forOwner = write.allowed || write.unknown;
+  const viewing = Boolean(session.impersonateOrg);
+  const forOwner = !viewing && (write.allowed || write.unknown);
 
   const current = state.data;
   // The read `TeamList` makes, from the cache.
@@ -169,11 +170,13 @@ export function AlertsScreen() {
       {/* The business's own word for a hot lead is in the heading, the table and the devices, so
           none of them is drawn with a general one that changes a moment later. */}
       <AfterNotices ready={answered(health) && answered(copy) && answered(roster)} label="Loading your alerts">
-        <RestrictionNote reason={write.reason} />
-        <AlertTable settings={settings} />
+        <RestrictionNote
+          reason={write.reason ?? (viewing ? "Each person sets their own alerts in their own sign-in." : null)}
+        />
+        {viewing ? null : <AlertTable settings={settings} />}
         <SentenceList>
-          <QuietHoursRow settings={settings} />
-          <EmailLimitRow settings={settings} />
+          {viewing ? null : <QuietHoursRow settings={settings} />}
+          {viewing ? null : <EmailLimitRow settings={settings} />}
           <DailySummary />
           <SentenceRow
             ref={whoRow}
@@ -300,7 +303,7 @@ export function AlertsScreen() {
           </SentenceRow>
           <JobAlertsList />
         </SentenceList>
-        <MoreAlerts whatsapp={settings.read.data !== undefined && settings.read.data.governs_account} />
+        {viewing ? null : <MoreAlerts whatsapp={settings.read.data !== undefined && settings.read.data.governs_account} />}
       </AfterNotices>
     </PageStack>
   );

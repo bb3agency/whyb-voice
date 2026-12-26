@@ -210,8 +210,8 @@ async def test_the_published_config_resolves_each_level() -> None:
     assert await config() == (250, True)
     async with _client() as client:
         put = await client.put(
-            "/v1/organization/call-handling",
-            headers=headers,
+            f"/v1/admin/organizations/{tenant_id}/call-handling",
+            headers=await _operator(),
             json={"turn_silence_ms": 500, "end_call_on_finish": False},
         )
         assert put.status_code == 200, put.text
@@ -252,8 +252,8 @@ async def test_the_routes_say_where_each_value_comes_from() -> None:
         }
 
         org = await client.put(
-            "/v1/organization/call-handling",
-            headers=headers,
+            f"/v1/admin/organizations/{tenant_id}/call-handling",
+            headers=await _operator(),
             json={"turn_silence_ms": 500, "end_call_on_finish": None},
         )
         assert org.status_code == 200, org.text
@@ -292,22 +292,23 @@ async def test_the_routes_say_where_each_value_comes_from() -> None:
                 )
             ).scalars()
         )
-    assert {"agent.call_handling_set", "organization.call_handling_set"} <= actions
+    assert {"agent.call_handling_set", "admin.organization_call_handling_set"} <= actions
 
 
 @pytest.mark.parametrize("bad", [199, 3001, 0])
 async def test_a_pause_out_of_range_is_refused_as_problem_json(bad: int) -> None:
-    _tenant_id, agent_id, headers = await _tenant()
+    tenant_id, agent_id, headers = await _tenant()
     async with _client() as client:
-        for method, path, body in (
-            ("PATCH", f"/v1/agents/{agent_id}/call-handling", {"turn_silence_ms": bad}),
+        for method, path, who, payload in (
+            ("PATCH", f"/v1/agents/{agent_id}/call-handling", headers, {"turn_silence_ms": bad}),
             (
                 "PUT",
-                "/v1/organization/call-handling",
+                f"/v1/admin/organizations/{tenant_id}/call-handling",
+                await _operator(),
                 {"turn_silence_ms": bad, "end_call_on_finish": None},
             ),
         ):
-            response = await client.request(method, path, headers=headers, json=body)
+            response = await client.request(method, path, headers=who, json=payload)
             assert response.status_code == 422, response.text
             assert response.headers["content-type"].startswith("application/problem+json")
             assert response.json()["type"].endswith("/turn_silence_out_of_range")
@@ -369,15 +370,15 @@ async def test_an_account_default_queues_the_client_only_when_a_live_agent_inher
             )
         # The agent has its own pause, so the account's moves no line.
         await client.put(
-            "/v1/organization/call-handling",
-            headers=headers,
+            f"/v1/admin/organizations/{tenant_id}/call-handling",
+            headers=await _operator(),
             json={"turn_silence_ms": 500, "end_call_on_finish": None},
         )
         assert await _runs(tenant_id) == []
         # It inherits the hang-up, so switching that off moves it.
         await client.put(
-            "/v1/organization/call-handling",
-            headers=headers,
+            f"/v1/admin/organizations/{tenant_id}/call-handling",
+            headers=await _operator(),
             json={"turn_silence_ms": 500, "end_call_on_finish": False},
         )
         assert await _runs(tenant_id) == [("tenant", None, ["call_handling"])]
@@ -428,17 +429,16 @@ async def test_an_operator_reads_and_sets_both_levels() -> None:
             json={"end_call_on_finish": False},
         )
         assert agent.status_code == 200, agent.text
-        read = await client.get(
-            f"/v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling", headers=headers
-        )
-        assert read.json()["turn_silence_source"] == "organization"
-        assert read.json()["end_call_on_finish_effective"] is False
+        assert agent.json()["turn_silence_source"] == "organization"
+        assert agent.json()["end_call_on_finish_effective"] is False
         org_read = await client.get(
             f"/v1/admin/organizations/{tenant_id}/call-handling", headers=headers
         )
         assert org_read.json()["turn_silence_ms"] == 700
-        missing = await client.get(
-            f"/v1/admin/tenants/{uuid.uuid4()}/agents/{agent_id}/call-handling", headers=headers
+        missing = await client.patch(
+            f"/v1/admin/tenants/{uuid.uuid4()}/agents/{agent_id}/call-handling",
+            headers=headers,
+            json={"end_call_on_finish": False},
         )
         assert missing.status_code == 404
 
@@ -604,11 +604,11 @@ async def test_all_agents_sets_the_shared_value_and_drops_every_agents_own() -> 
 
 
 async def test_all_agents_null_puts_every_agent_on_whybs_default() -> None:
-    _tenant_id, agent_id, headers = await _tenant()
+    tenant_id, agent_id, headers = await _tenant()
     async with _client() as client:
         await client.put(
-            "/v1/organization/call-handling",
-            headers=headers,
+            f"/v1/admin/organizations/{tenant_id}/call-handling",
+            headers=await _operator(),
             json={"turn_silence_ms": None, "end_call_on_finish": False},
         )
         await client.patch(

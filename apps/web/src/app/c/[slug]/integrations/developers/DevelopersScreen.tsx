@@ -32,7 +32,7 @@ import { CopyButton } from "@/components/interior/copy-button";
 import { Why } from "@/components/why";
 import { useAgents } from "@/lib/api/agents";
 import { API_BASE } from "@/lib/api/client";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess, useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 
@@ -74,6 +74,7 @@ const tookWords = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFix
 export function DevelopersScreen() {
   const { session, href } = useClientRealm();
   const write = useWriteAccess(session, "org:manage", "make or stop API keys");
+  const own = useOwnAccess(session, "org:manage", "make or stop API keys");
   const keys = useApiKeys(session, write.allowed);
   const [making, setMaking] = useState(false);
   const [made, setMade] = useState<CreatedApiKey | null>(null);
@@ -99,7 +100,7 @@ export function DevelopersScreen() {
       summary="Place calls, read results and keep your do-not-call list."
       back={{ href: href(`/c/${session.orgSlug}/integrations`), label: "Integrations" }}
       actions={
-        write.allowed ? (
+        own.allowed ? (
           <button type="button" onClick={() => setMaking(true)} className={PRIMARY_BUTTON}>
             <Plus aria-hidden className="h-4 w-4" />
             Make a key
@@ -161,6 +162,7 @@ export function DevelopersScreen() {
     <PageStack>
       {header}
 
+      <RestrictionNote reason={own.reason} />
       <PageColumns side={firstRequest}>
         <Section
           panel
@@ -222,7 +224,7 @@ export function DevelopersScreen() {
                         status={renew.variables === key.id ? renewFeedback.status : undefined}
                         successLabel="Renewed"
                         pendingLabel="Renewing…"
-                        disabled={!write.allowed}
+                        disabled={!own.allowed}
                         onClick={() => renew.mutate(key.id)}
                         aria-label={`Renew ${key.name}`}
                       >
@@ -231,7 +233,7 @@ export function DevelopersScreen() {
                       <button
                         type="button"
                         className={SECONDARY_BUTTON_SM}
-                        disabled={!write.allowed}
+                        disabled={!own.allowed}
                         onClick={() => setStopping(key)}
                         aria-label={`Revoke ${key.name}`}
                       >

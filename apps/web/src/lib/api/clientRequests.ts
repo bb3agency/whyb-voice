@@ -31,6 +31,8 @@ export interface RequestWords {
   body: string;
   /** A field for what we need to know. `required` as the server's registry has it. */
   note?: { label: string; hint?: string; required: boolean };
+  /** Our yes opens it for good, so asking again is refused (the server's `opens` kinds). */
+  once?: true;
 }
 
 /**
@@ -41,14 +43,17 @@ export const REQUEST_WORDS: Record<RequestKind, RequestWords> = {
   older_credit_history: {
     title: "Ask us for your older entries?",
     body: "We open every entry in your credit history, back to your first payment.",
+    once: true,
   },
   bigger_downloads: {
     title: "Ask us for bigger files?",
     body: "One file can then hold more of your leads and calls.",
+    once: true,
   },
   all_lead_filters: {
     title: "Ask us for every filter?",
     body: "Leads then has a filter for each detail your agents note. The page may open a little slower.",
+    once: true,
   },
   full_numbers: {
     title: "Ask us to send full phone numbers?",
@@ -105,12 +110,8 @@ export const REQUEST_WORDS: Record<RequestKind, RequestWords> = {
   },
   change_email: {
     title: "Ask us to change an email address?",
-    body: "We change it on your account.",
+    body: "We email the new address an invitation. The old one works until they accept it.",
     note: { label: "Which address, and what should it be?", required: true },
-  },
-  more_ai_help: {
-    title: "Ask us for more AI help?",
-    body: "We get back to you here with what we can add.",
   },
 };
 

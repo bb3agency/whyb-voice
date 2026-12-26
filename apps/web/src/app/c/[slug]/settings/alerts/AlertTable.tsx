@@ -55,7 +55,8 @@ export type AlertSettings = ReturnType<typeof useAlertSettings>;
 /** This person's alerts and their one save, which says on which part of the page it was pressed. */
 export function useAlertSettings() {
   const session = useClientSession();
-  const read = useAlertPreferences(session);
+  // One person's own choices: an operator viewing the account has none here.
+  const read = useAlertPreferences(session, !session.impersonateOrg);
   const save = useSaveAlertPreferences(session);
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const [pressed, setPressed] = useState<Part>("places");

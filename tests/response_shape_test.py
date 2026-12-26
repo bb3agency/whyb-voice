@@ -1157,13 +1157,9 @@ _UNMODELLED_SUCCESS: dict[str, str] = {
     ),
     "GET /healthz/live": "the same probe contract; a two-key literal that touches nothing.",
     "GET /healthz/ready": "the same probe contract, plus queue depth and missing config keys.",
-    "GET /v1/leads/export.csv": (
+    "POST /v1/leads/export.csv": (
         "a CSV byte stream, not JSON — there is no model to declare. Its redaction is "
         "covered at runtime by tests/crm_egress_redaction_test.py."
-    ),
-    "POST /v1/leads/export.csv": (
-        "a CSV byte stream, not JSON — see the GET twin. The POST shape exists so a "
-        "phone-number `search` travels in a body rather than a query string."
     ),
     "GET /hooks/v1/ingest/meta/{webhook_id}": (
         "Meta's subscription handshake, which must echo `hub.challenge` verbatim as "
@@ -1178,7 +1174,7 @@ _UNMODELLED_SUCCESS: dict[str, str] = {
         "payloads are modelled in `apps/api/copilot/schemas.py` and written out in the "
         "route's own `description`; the egress property this walk exists to protect is "
         "covered at RUNTIME by `apps/api/copilot/route_test.py` — the same split "
-        "`GET /v1/leads/export.csv` above makes with tests/crm_egress_redaction_test.py."
+        "`POST /v1/leads/export.csv` above makes with tests/crm_egress_redaction_test.py."
     ),
     "POST /v1/admin/copilot/ask": (
         "the ADMIN twin of `POST /v1/copilot/ask` above (D-499), and exempt for exactly "
@@ -1190,12 +1186,6 @@ _UNMODELLED_SUCCESS: dict[str, str] = {
         "of the two, not the safer. The runtime egress property is covered by "
         "`tests/admin_copilot_billing_test.py` and the redaction guard the route shares "
         "with its client twin."
-    ),
-    "GET /v1/copilot/jobs/{job_id}/events": (
-        "an SSE stream (D-694), exempt for `POST /v1/copilot/ask`'s reason. Each `job` frame "
-        "is exactly `copilot/schemas.CopilotJobOut`, the declared response model of "
-        "`GET /v1/copilot/jobs/{job_id}` beside it, so the payload shape IS declared — on "
-        "the polling twin — and `apps/api/copilot/jobs_test.py` reads it at runtime."
     ),
     "GET /v1/campaigns/{campaign_id}/script-draft/stream": (
         "an SSE stream (Pip live, 24 Nov 2026), exempt for `POST /v1/copilot/ask`'s reason. "

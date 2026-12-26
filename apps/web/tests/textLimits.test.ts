@@ -52,7 +52,6 @@ describe("server text limits", () => {
     }
     expect(maxLength("TeachItemIO", "text")).toBe(TAUGHT_FACT_MAX_CHARS);
     expect(maxLength("AgentIn", "name")).toBe(AGENT_NAME_MAX_CHARS);
-    expect(maxLength("NameIn", "name")).toBe(AGENT_NAME_MAX_CHARS);
     // The other agent routes take longer names; every screen holds the one shorter bound.
     expect(maxLength("AgentCreateIn", "name")).toBeGreaterThanOrEqual(AGENT_NAME_MAX_CHARS);
     expect(maxLength("AgentUpdateIn", "name")).toBeGreaterThanOrEqual(AGENT_NAME_MAX_CHARS);

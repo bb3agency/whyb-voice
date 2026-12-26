@@ -311,6 +311,18 @@ async def approve_client_request(
             ip=client_request_ip(request),
             summary={"kind": done.kind},
         )
+        if known is not None and known[1].audited_as is not None:
+            action, object_type = known[1].audited_as
+            await write_audit(
+                scoped,
+                action=action,
+                actor=principal,
+                tenant_id=org_id,
+                object_type=object_type,
+                object_id=done.subject or str(org_id),
+                ip=client_request_ip(request),
+                summary={"client_request": str(request_id)},
+            )
     return AnsweredRequestOut(id=done.id, status=done.status)
 
 
