@@ -6,6 +6,7 @@ import { DeadPageGuard } from "@/components/deadPage";
 import { StructuredData } from "@/components/structuredData";
 import { SITE_LOCALE, SITE_NAME } from "@/lib/seo/metadata";
 import { SITE_ORIGIN } from "@/lib/site";
+import { TranslatedPage } from "@/lib/translatedPage";
 
 import "./globals.css";
 
@@ -199,6 +200,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         {/* First, so it is listening before any file of the page can fail. */}
         <DeadPageGuard />
+        <TranslatedPage />
         {children}
         {/* Organization + WebSite JSON-LD. Last in the body because it renders nothing and
             reads the per-request CSP nonce; see `components/structuredData.tsx`. */}
