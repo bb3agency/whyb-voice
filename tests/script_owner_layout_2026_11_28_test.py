@@ -678,6 +678,16 @@ def test_repetition_is_trimmed_before_any_example_the_call_needs() -> None:
     assert campaign_script.trimmed_repetition(trimmed, 10_000) is None
 
 
+def test_two_different_telugu_lines_are_not_one_line_said_twice() -> None:
+    """Cut at their vowel signs, "have you seen our price" and "have you written our price" are
+    left with the same two words."""
+    seen, written = "మన ధర చూశారా?", "మన ధర రాశారా?"
+    assert not campaign_script._alike(seen, written)
+    assert campaign_script._alike(seen, f"{seen[:-1]}!")
+    # And a line of short Telugu words said again is found: cut so, nothing of it was left.
+    assert campaign_script._alike("పాలు కావాలా?", "పాలు కావాలా")
+
+
 # --- 10 and 11. why it calls, and where the business is ------------------------------------
 
 LIVE_PURPOSE = (

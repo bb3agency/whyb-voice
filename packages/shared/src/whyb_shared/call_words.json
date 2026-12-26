@@ -1267,6 +1267,36 @@
     },
     "script_writer._HAS_THEM_DO": "\\b(?:tap|type|open|show|enter|add|install|choose|select|press|go\\s+to|look\\s+at)\\b",
     "step_writer._COMMON": ["the", "and", "for", "you", "your", "our", "are", "with", "this", "that", "from", "has"],
+    "query_terms.EXPANSIONS_MORE": {
+      "te": {
+        "place": ["adrasu", "అడ్రెస్", "అడ్రసు"],
+        "refund": ["tirigi istara", "తిరిగి ఇస్తారా"],
+        "delivery": ["pampistara", "పంపిస్తారా"],
+        "parking": ["bandi pettukovacha", "bandi pettali", "బండి పెట్టుకోవచ్చా", "బండి పెట్టాలి", "కారు పెట్టుకోవచ్చా"],
+        "upi": ["phone pe", "ఫోన్ పే", "ఫోన్‌పే", "గూగుల్ పే", "యూపీఐ", "పేటీఎం"],
+        "instalment": ["vayida", "వాయిదా", "ఈఎంఐ"]
+      },
+      "hi": {
+        "place": ["thikana", "ठिकाना", "ऐड्रेस"],
+        "refund": ["lauta", "लौटा"],
+        "delivery": ["ghar tak", "bhejte ho", "घर तक", "भेजते हो", "भेजते हैं"],
+        "parking": ["gadi khadi", "gaadi khadi", "गाड़ी खड़ी"],
+        "upi": ["phone pe", "फोन पे", "फ़ोन पे", "फोनपे", "गूगल पे", "यूपीआई", "पेटीएम"],
+        "instalment": ["kist", "किस्त", "किश्त", "ईएमआई"]
+      },
+      "en": {
+        "place": ["adress", "adres", "addres", "location"],
+        "refund": ["money back"],
+        "delivery": ["deliver", "send home"],
+        "parking": ["park my car", "park my bike"],
+        "upi": ["phonepe", "gpay", "google pay", "paytm"],
+        "instalment": ["installment", "instalment"]
+      }
+    },
+    "query_terms.CONCEPTS_MORE": {
+      "upi": ["upi", "payment", "pay"],
+      "instalment": ["emi", "instalment", "installment"]
+    },
     "query_terms.CONCEPTS": {
       "price": ["price", "cost", "rate", "charge", "fee"],
       "time": ["time", "timing", "hours", "open", "close"],
@@ -2964,6 +2994,8 @@
     "redaction._REPEATS": "How a repeated digit is read aloud ('double nine' is 99), each word with its count in digits, for hiding a number read aloud in a transcript and for checking a captured phone number against what the caller said (apps/workers/redaction.py). Lower case. Emptying it reads 'double nine' as one 9, so such a number can be shown in a transcript, and is marked for review.",
     "script_writer._HAS_THEM_DO": "Words of a step's name that have the person do something on a screen ('tap', 'open', 'show'): an outline whose close has one after the owner's last task gets a repair (apps/workers/script_writer.py outline_task_problems). Ignoring case. Emptying it stops that repair.",
     "step_writer._COMMON": "Words that tie no fact to a step ('the', 'your', 'with'), left out when the facts sent with a step are picked by the words they share with it (apps/workers/step_writer.py facts_for). Lower case. Emptying it lets those words rank the facts.",
+    "query_terms.EXPANSIONS_MORE": "Words added to query_terms.EXPANSIONS on 27 Dec 2026, after 41 spoken-style questions were tried on a search by words alone: paying by UPI and its app names, instalments, sending home, parking, a refund, an address, and English spellings the English list does not meet. Read together with it and by its rules; two words are matched as a phrase, exactly as written. Written by machine. NEEDS NATIVE REVIEW.",
+    "query_terms.CONCEPTS_MORE": "The English words a business's knowledge uses for the things only query_terms.EXPANSIONS_MORE names, read together with query_terms.CONCEPTS.",
     "query_terms.CONCEPTS": "The English words a business's knowledge uses for each thing query_terms.EXPANSIONS names: a question holding the Telugu or Hindi word also searches for these (apps/api/retrieval/query_terms.py expansion). The keys are the things EXPANSIONS uses; a thing there and not here is ignored and logged. Emptying a thing's words switches its widening off.",
     "query_terms.FILLER": "Small words in Telugu and Hindi, romanised and in their own letters, that carry no meaning a business's knowledge could match: particles, case endings and 'is it there' words (the romanised Hindi ko, hai, kya). Knowledge search leaves them out of a caller's question (apps/api/retrieval/query_terms.py), so 'shaam ko class kab hai' is searched as its words that matter. Matched as whole words only. Never list a word that can also be the thing asked about.",
     "query_terms.EXPANSIONS": "Question words in Telugu and Hindi, romanised and in their own letters, and the thing each one asks about (price, time, place, room, a weekday...). When a caller's question holds one, knowledge search also looks for the English words a business uses for that thing (apps/api/retrieval/query_terms.py; the English for each thing is query_terms.CONCEPTS in this file), so 'deluxe gadi entha' finds 'Deluxe room: Rs 2500'. A word of four letters or more, or any word in Telugu or Hindi letters, also matches the start of a longer word, so an ending joined on is still found. Every language must list the same things; add a word under the thing it asks about. A word that is also an everyday English word start (such as 'sham') makes searches noisier, so leave those out.",

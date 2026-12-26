@@ -24,7 +24,6 @@ replaced is never resurrected; every request is metered, refusals included (hard
 from __future__ import annotations
 
 import json
-import re
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -47,6 +46,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import job_try
 from apps.api.db.session import tenant_session
+from apps.api.retrieval.query_terms import words
 from apps.workers.call_language import is_english
 from apps.workers.campaign_script_ask import FLOW_PART, task_steps_note
 from apps.workers.script_assist import ANSWER_UNUSABLE_CODE, LeftOut
@@ -493,8 +493,10 @@ _DISTINCT_TURNS: Final = 2
 
 
 def _alike(one: str, other: str) -> bool:
-    a = {w.casefold() for w in re.findall(r"\w{2,}", one)}
-    b = {w.casefold() for w in re.findall(r"\w{2,}", other)}
+    # A reader's words: `\w` leaves out the vowel signs, and without them two different Telugu
+    # lines share most of their letters.
+    a = {w for w in words(one) if len(w) > 1}
+    b = {w for w in words(other) if len(w) > 1}
     return bool(a and b) and len(a & b) / len(a | b) >= _SAME_LINE
 
 

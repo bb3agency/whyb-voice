@@ -80,6 +80,10 @@ FILLER_ENTRY: Final = "query_terms.FILLER"
 #: business's English knowledge uses. A concept the expansions name and this entry lacks is
 #: ignored (and logged once per build).
 CONCEPTS_ENTRY: Final = "query_terms.CONCEPTS"
+#: Entries of their own read together with the two above: an edit saved on the console replaces a
+#: whole entry, so words added inside one would not reach a deployment that has edited it.
+EXPANSIONS_MORE_ENTRY: Final = "query_terms.EXPANSIONS_MORE"
+CONCEPTS_MORE_ENTRY: Final = "query_terms.CONCEPTS_MORE"
 
 #: A Latin word this long or longer also matches as a prefix (see the module docstring).
 _LATIN_PREFIX_MIN: Final = 4
@@ -111,11 +115,14 @@ def _build() -> _Lexicon:
     prefixes: list[tuple[str, str]] = []
     phrases: list[tuple[str, str]] = []
     unknown: set[str] = set()
-    concepts = {
-        concept: tuple(str(w).casefold() for w in english)
-        for concept, english in call_words.table(CONCEPTS_ENTRY).items()
-    }
-    for by_concept in call_words.table(EXPANSIONS_ENTRY).values():
+    concepts: dict[str, tuple[str, ...]] = {}
+    for entry in (CONCEPTS_ENTRY, CONCEPTS_MORE_ENTRY):
+        for concept, english in call_words.table(entry).items():
+            concepts[concept] = (*concepts.get(concept, ()), *(str(w).casefold() for w in english))
+    for by_concept in (
+        *call_words.table(EXPANSIONS_ENTRY).values(),
+        *call_words.table(EXPANSIONS_MORE_ENTRY).values(),
+    ):
         for concept, entries in by_concept.items():
             if concept not in concepts:
                 unknown.add(concept)
@@ -225,7 +232,9 @@ def expanded(question: str) -> str:
 
 __all__ = [
     "CONCEPTS_ENTRY",
+    "CONCEPTS_MORE_ENTRY",
     "EXPANSIONS_ENTRY",
+    "EXPANSIONS_MORE_ENTRY",
     "FILLER_ENTRY",
     "WORD",
     "concepts_in",
