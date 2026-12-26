@@ -166,6 +166,33 @@ async def test_a_rewrite_replaces_the_draft_and_the_name() -> None:
     assert ("follow_up.draft_saved", "follow_up", str(follow_up_id)) in await _audit(t.tenant_id)
 
 
+async def test_a_rewrite_keeps_the_settings_it_does_not_mention_and_shows_the_ones_it_changes() -> (
+    None
+):
+    """FAILS IF rewriting the steps quietly puts the goal, the hourly limit and the stop rules
+    back to the standard ones."""
+    t = await _tenant()
+    follow_up_id = await _draft(
+        t, settings={"stop_on_reply": False, "max_days": 9, "starts_per_hour": 20}
+    )
+    held = (await _row(t, follow_up_id)).settings
+    rewrite = {
+        "follow_up_id": str(follow_up_id),
+        "trigger": {"kind": "manual"},
+        "steps": [{"id": "s1", "kind": "end"}],
+    }
+    plain = await _propose(t, "follow_up_draft", rewrite)
+    assert "Also changed" not in plain.summary
+    await _done(t, plain)
+    assert (await _row(t, follow_up_id)).settings == held
+
+    changed = await _propose(t, "follow_up_draft", {**rewrite, "settings": {"max_days": 3}})
+    assert "Also changed: ends after 3 days." in changed.summary
+    await _done(t, changed)
+    now = (await _row(t, follow_up_id)).settings
+    assert (now.max_days, now.stop_on_reply, now.starts_per_hour) == (3, False, 20)
+
+
 async def test_a_starter_explains_what_the_account_lacks_then_is_made() -> None:
     t = await _tenant()
     with pytest.raises(WriteRefusedError, match="a published agent that makes calls"):

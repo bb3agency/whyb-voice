@@ -396,6 +396,41 @@ def _parsed(
     return trigger, steps, settings, problems
 
 
+def _over_held(given: Any, existing: service.Row | None) -> Any:
+    """The settings a rewrite sends, over the ones the Follow-up holds: the ones left out
+    stay, instead of going back to the standard ones without a word on the card."""
+    if existing is None or not (given is None or isinstance(given, Mapping)):
+        return given
+    return {**d.dump_settings(existing.settings), **(given or {})}
+
+
+_AGAIN_WORDS: Final = {
+    "never": "never again",
+    "after_last": "again once the last one ended",
+    "after_30_days": "again after 30 days",
+}
+
+
+def _settings_words(settings: d.Settings) -> dict[str, str]:
+    rate = settings.starts_per_hour
+    return {
+        "goal": f"goal: {settings.goal or 'none'}",
+        "stop_on_reply": f"stops when they reply: {'yes' if settings.stop_on_reply else 'no'}",
+        "stop_on_won_lost": "stops when won or lost: "
+        + ("yes" if settings.stop_on_won_lost else "no"),
+        "again": f"the same lead can start {_AGAIN_WORDS[settings.again]}",
+        "max_days": f"ends after {settings.max_days} days",
+        "starts_per_hour": f"starts an hour: {'no limit' if rate is None else rate}",
+    }
+
+
+def _settings_change(before: d.Settings, after: d.Settings) -> str:
+    """The settings a rewrite changes, for its card, or nothing."""
+    was, becomes = _settings_words(before), _settings_words(after)
+    moved = [words for key, words in becomes.items() if words != was[key]]
+    return f" Also changed: {'; '.join(moved)}." if moved else ""
+
+
 async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]) -> Plan:
     del actor
     parsed = parse_args(_DraftArgs, args)
@@ -412,7 +447,9 @@ async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str
                 "give `trigger` and `steps` (or a ready-made `starter`).\n" + follow_up_format()
             )
         found, steps, found_settings, problems = _parsed(
-            _json_arg(parsed.trigger), _json_arg(parsed.steps), _json_arg(parsed.settings)
+            _json_arg(parsed.trigger),
+            _json_arg(parsed.steps),
+            _over_held(_json_arg(parsed.settings), existing),
         )
         if problems or found is None or found_settings is None:
             raise _refuse_problems(problems)
@@ -436,6 +473,7 @@ async def _plan_draft(session: AsyncSession, actor: ToolActor, args: Mapping[str
             if existing.live_number
             else "."
         )
+        summary += _settings_change(existing.settings, settings)
     return Plan(
         object_id="" if existing is None else str(existing.id),
         title=title,
