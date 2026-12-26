@@ -371,8 +371,9 @@ async def test_a_lead_we_refuse_is_in_the_delivery_log_until_it_is_taken() -> No
         async with tenant_session(tenant_id) as session:
             await session.execute(
                 text(
-                    "UPDATE agents SET status = 'live', direction = 'outbound', engine_agent_ref = "
-                    "(SELECT engine_agent_ref FROM engine_agent_routes WHERE agent_id = :a LIMIT 1) "
+                    "UPDATE agents SET status = 'live', direction = 'outbound', "
+                    "engine_agent_ref = (SELECT r.engine_agent_ref FROM engine_agent_routes r "
+                    "WHERE r.agent_id = :a LIMIT 1) "
                     "WHERE id = :a"
                 ),
                 {"a": agent_id},
