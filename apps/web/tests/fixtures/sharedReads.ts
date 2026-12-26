@@ -22,6 +22,7 @@ import type { AlertOptIn } from "@/lib/api/whatsappAlerts";
 import type { ClientVoiceTuning } from "@/lib/api/voiceTuning";
 import type { VoiceNotes } from "@/lib/api/voiceNotes";
 import type { AgentTeamAlert, JobTeamAlert, TeamContacts } from "@/lib/api/teamAlerts";
+import type { BillingAddress } from "@/lib/api/billingAddress";
 import type { AgentJobs } from "@/lib/api/agentJobs";
 import type { AccountReadiness, AgentReadiness } from "@/lib/api/readiness";
 
@@ -978,3 +979,11 @@ export function agentReadiness(agentId = "agent-1", name = "Reception"): AgentRe
     computed_at: "2026-10-24T05:00:00Z",
   };
 }
+
+/** The billing address is set, arrives, and nothing waits — `GET /v1/billing-address`, for an owner. */
+export const BILLING_ADDRESS = {
+  address: "accounts@sritraders.in",
+  problem: null,
+  left_the_team: false,
+  pending: null,
+} satisfies BillingAddress;

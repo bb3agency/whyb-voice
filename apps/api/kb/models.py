@@ -394,7 +394,7 @@ class KbUpload(PKMixin, TimestampMixin, Base):
     #: engine searches and offered to the owner for a call script (`kb/structured_text.py`):
     #: a list of `{"section": str | null, "text": str}`.
     call_instructions: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)
-    #: The `structured_text.PARSER_VERSION` that read this text upload; the sweep re-reads
+    #: The `structured_text.PARSER_VERSION` that read this file; the sweep re-reads
     #: a live one read by an older version.
     text_parser: Mapped[int | None] = mapped_column(SmallInteger)
 

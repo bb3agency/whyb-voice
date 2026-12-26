@@ -40,9 +40,10 @@ from whyb_shared.call_words import Live, LivePattern, say, words
 
 Purpose = Literal["fact", "instruction"]
 
-#: Bumped whenever the reading below changes what a stored upload would hold, so the sweep
-#: re-reads every live text upload read by an older version (`kb_uploads.text_parser`).
-PARSER_VERSION: Final = 1
+#: Bumped whenever the reading below, or that of `workers/document_text`, changes what a stored
+#: upload would hold, so the sweep re-reads every live file read by an older version
+#: (`kb_uploads.text_parser`).
+PARSER_VERSION: Final = 2
 
 #: The most call instructions kept from one file, and their total size. A guide is a few
 #: dozen; the bound is for a file that is nothing but a script.

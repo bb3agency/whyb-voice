@@ -93,10 +93,16 @@ async def _calls(
     return made
 
 
-async def _script(tenant_id: uuid.UUID, campaign_id: uuid.UUID, words: int, steps: int) -> None:
+async def _script(
+    tenant_id: uuid.UUID,
+    campaign_id: uuid.UUID,
+    words: int,
+    steps: int,
+    held_in: str = "stages",
+) -> None:
     script = {
         "opening_line": " ".join(["word"] * words),
-        "steps": [{"title": f"Step {n}", "goal": "", "instructions": ""} for n in range(steps)],
+        held_in: [{"name": f"Step {n}", "instruction": ""} for n in range(steps)],
     }
     async with tenant_session(tenant_id) as session:
         await session.execute(
@@ -176,6 +182,23 @@ async def test_the_best_campaign_is_named_with_what_is_measurably_different() ->
     assert kinds["opening_length"].best == "8 words"
     assert "about 8 words" in (kinds["opening_length"].instruction or "")
     assert "notices" in (kinds["opening_length"].instruction or "")
+
+
+@pytest.mark.parametrize("held_in", ["stages", "steps"])
+async def test_a_shorter_script_that_does_best_is_said_to_be_shorter(held_in: str) -> None:
+    """FAILS IF: the steps are counted only where scripts kept them before 10 Oct 2026, so that
+    the page never says it of a script written since."""
+    tenant_id, agent_id = await _tenant()
+    best = await _campaign(tenant_id, agent_id)
+    other = await _campaign(tenant_id, agent_id)
+    await _script(tenant_id, best, words=8, steps=3, held_in=held_in)
+    await _script(tenant_id, other, words=8, steps=6, held_in=held_in)
+    await _calls(tenant_id, agent_id, 12, campaign_id=best, goal="yes")
+    await _calls(tenant_id, agent_id, 12, campaign_id=best, goal="no")
+    await _calls(tenant_id, agent_id, 4, campaign_id=other, goal="yes")
+    await _calls(tenant_id, agent_id, 20, campaign_id=other, goal="no")
+    (found,) = (await _read(tenant_id)).compare.differences
+    assert (found.kind, found.best, found.others) == ("step_count", "3 steps", "6 steps")
 
 
 async def test_cost_per_goal_is_numeric_rupees_and_hidden_without_billing() -> None:

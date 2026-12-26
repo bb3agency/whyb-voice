@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
+
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NoticeBox, ProblemNotice, formatCount } from "@/components/ui";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
-import { TEXT_ACTION } from "@/components/console/section";
+import { INLINE_LINK } from "@/components/contactUs";
+import { BILLING_ADDRESS_ANCHOR, useOwnsBillingAddress } from "@/lib/api/billingAddress";
 import { useEmailHealth, useRetryEmail, type BouncingAddress } from "@/lib/api/emailHealth";
-import { useClientSession } from "@/lib/api/session";
+import { useClientRealm, useClientSession } from "@/lib/api/session";
 
-const WHY: Record<BouncingAddress["reason"], string> = {
+export const WHY_STOPPED: Record<BouncingAddress["reason"], string> = {
   bounced: "The mailbox refused our emails, so we stopped sending to it.",
   spam: "Our emails there were marked as spam, so we stopped.",
   blocked: "Earlier emails to it failed, so we stopped sending to it.",
@@ -19,8 +22,9 @@ const WHY: Record<BouncingAddress["reason"], string> = {
  * the read is loading; a failed read says so, because silence here means every address is fine.
  */
 export function EmailBouncing({ canWrite, reason }: { canWrite: boolean; reason: string | null }) {
-  const session = useClientSession();
+  const { session, href } = useClientRealm();
   const health = useEmailHealth(session);
+  const ownsBilling = useOwnsBillingAddress(session);
   if (health.isError && !health.data) {
     return <ProblemNotice what="We could not check your email addresses." error={health.error} onRetry={() => void health.refetch()} />;
   }
@@ -46,8 +50,18 @@ export function EmailBouncing({ canWrite, reason }: { canWrite: boolean; reason:
         Check that inbox can receive email, then press Try again.
       </p>
       <p className="text-meta text-ink-muted">
-        To use a different address,{" "}
-        <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_ACTION}>
+        {ownsBilling ? (
+          <>
+            To use a different billing address, go to{" "}
+            <Link href={`${href(`/c/${session.orgSlug}/settings`)}#${BILLING_ADDRESS_ANCHOR}`} className={INLINE_LINK}>
+              Settings
+            </Link>
+          </>
+        ) : (
+          "An owner can change the billing address in Settings"
+        )}
+        . For any other address,{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`} className={INLINE_LINK}>
           ask us
         </a>
         .
@@ -76,7 +90,7 @@ function BouncingRow({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <span className="min-w-0 flex-1 basis-60 text-ink-muted">
           {named ? <span className="block font-semibold text-ink [overflow-wrap:anywhere]">{entry.address}</span> : null}
-          {WHY[entry.reason]}
+          {WHY_STOPPED[entry.reason]}
         </span>
         <ActionButton
           variant="secondary-sm"

@@ -716,7 +716,9 @@ def coerce_value(field: ExtractionField, raw: Any) -> tuple[Any, str | None]:
             number = _stated_number(field, raw)
             if number is None:
                 return None, f"could not read a number from {field.label}"
-            return number, None
+            # 2500000.0 is said on the next call, and shown, as it is stored.
+            whole = isinstance(number, float) and number.is_integer()
+            return int(number) if whole else number, None
         if field.type == "bool":
             if isinstance(raw, bool):
                 return raw, None

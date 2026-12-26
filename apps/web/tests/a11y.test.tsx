@@ -261,6 +261,7 @@ import {
   agentReadiness,
   NO_ACCOUNT_READINESS,
   ROSTER_READINESS_PATH,
+  BILLING_ADDRESS,
 } from "./fixtures/sharedReads";
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { noneReady, notShared } from "./fixtures/actions";
@@ -4167,6 +4168,12 @@ const CLIENT_SCREENS: Screen[] = [
     element: () => <SettingsPage />,
     routes: {
       "/v1/me": ME,
+      "/v1/billing-address": {
+        ...BILLING_ADDRESS,
+        problem: "bounced",
+        left_the_team: true,
+        pending: { address: "office@sritraders.in", sent_at: "2026-12-26T05:00:00Z", expires_at: "2026-12-26T05:30:00Z" },
+      },
       "/v1/business-profile": businessProfileFixture(),
       "/v1/members": MEMBERS,
       "/v1/invitations": [],

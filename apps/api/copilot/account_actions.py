@@ -1007,6 +1007,7 @@ async def _plan_fallback(session: AsyncSession, actor: ToolActor, args: Mapping[
 
     from apps.api.healer import protection
     from apps.api.healer.routes import FallbackPhoneIn
+    from apps.api.ingest.service import normalize_phone
 
     parsed = parse_args(_FallbackArgs, args)
     current = await protection.fallback_phone(session)
@@ -1024,10 +1025,11 @@ async def _plan_fallback(session: AsyncSession, actor: ToolActor, args: Mapping[
             reversal="Set a phone again on Inbound, If a line fails.",
             args={"phone": None},
         )
-    raw = strip_invisible(parsed.phone).replace(" ", "")
-    candidate = raw if raw.startswith("+") else f"+91{raw[-10:]}"
     try:
-        valid = FallbackPhoneIn(phone_e164=candidate).phone_e164
+        # A digit too many is refused, never cut to somebody else's number.
+        valid = FallbackPhoneIn(
+            phone_e164=normalize_phone(strip_invisible(parsed.phone)) or ""
+        ).phone_e164
     except ValidationError as exc:
         raise WriteRefusedError(
             "the backup phone must be an Indian mobile number; ask the person for one"
@@ -2232,7 +2234,7 @@ def _rupees(raw: str | None, *, field: str) -> Decimal | None:
         value = Decimal(str(raw).replace(",", "").replace("₹", "").strip())
     except InvalidOperation as exc:
         raise WriteRefusedError(f"`{field}` must be rupees in digits, like 2500") from exc
-    if value < 0 or value != to_paise(value):
+    if not value.is_finite() or value < 0 or value != to_paise(value):
         raise WriteRefusedError(f"`{field}` must be a positive amount with at most paise")
     return value
 
@@ -2473,7 +2475,11 @@ async def _plan_alert(session: AsyncSession, actor: ToolActor, args: Mapping[str
     return Plan(
         object_id=str(actor.tenant_id),
         title="Change the low-credit warning",
-        summary=f"You are warned when credit falls {words(value)}. Running out is always warned.",
+        summary=(
+            "You are no longer warned that credit is low, only when it runs out."
+            if value == 0
+            else f"You are warned when credit falls {words(value)}. Running out is always warned."
+        ),
         current=words(chosen),
         proposed=words(value),
         cost=None,

@@ -94,15 +94,16 @@ def test_a_campaign_that_cannot_end_has_no_finish() -> None:
 
 def test_ten_thousand_people_are_foreseen_in_well_under_a_second() -> None:
     """Three tries each with other times of day for the retries, over about a week. Measured at
-    0.2 to 0.4 s on a laptop; the bound leaves room for a machine running other suites."""
+    0.2 to 0.4 s on a laptop, in this process's own time: other work on the machine is not
+    counted."""
     waiting = [
         Waiting(tried, NOW + timedelta(minutes=10 * n), 100) for tried in (0, 1) for n in range(50)
     ]
     rest = _rest(1, waiting=waiting, max_tries=3, spread_retries=True)
-    began = time.perf_counter()
+    began = time.process_time()
     finish = foresee(rest, _shape(1000, rate=0.35), seed=4)
     assert finish is not None
-    assert time.perf_counter() - began < 3.0
+    assert time.process_time() - began < 3.0
 
 
 def test_a_campaigns_own_calls_take_over_from_everybodys() -> None:

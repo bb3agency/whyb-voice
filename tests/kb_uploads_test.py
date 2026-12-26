@@ -29,7 +29,8 @@ from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb import service, uploads
 from apps.api.kb.curation import goes_live_without_review
-from apps.workers import kb_ingest
+from apps.api.kb.models import UPLOAD_RETRYABLE
+from apps.workers import kb_ingest, kb_read
 from apps.workers.storage import KB_UPLOAD_PREFIX
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -46,6 +47,17 @@ PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 # for by name rather than re-implemented here. A second dict-backed S3 in this file would
 # be a second answer to "what does the store do when a key is missing", which is exactly
 # the divergence the KB path must not be tested against.
+
+
+@pytest.fixture(autouse=True)
+def _files_of_other_tests_are_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The sweep reads again every live file an older reading left (`structured_text.
+    PARSER_VERSION`), whoever's it is: here, files other tests left, from a store not running."""
+
+    async def none(*_: object) -> list[object]:
+        return []
+
+    monkeypatch.setattr(kb_ingest, "_stale_parses", none)
 
 
 def _principal(tenant_id: uuid.UUID, role: str) -> Principal:
@@ -424,6 +436,126 @@ async def test_a_changed_page_becomes_a_new_version_for_review_and_the_live_one_
         (1, "approved", True),
         (2, "pending_approval", False),
     ], "the live version stopped serving, or the new one did not arrive for review"
+
+
+async def test_a_changed_page_that_cannot_be_opened_again_leaves_the_old_words_live(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sweep opens a page to see that it changed, and the job opens it again to read it.
+
+    FAILS IF: a site that does not answer that second time takes the page's words away from every
+    agent, with an empty version live in their place; or the new words never arrive."""
+    tenant_id, _agent_id = await _tenant_with_published_agent()
+    page: bytes | None = b"<html><body>Open 9 to 6</body></html>"
+
+    async def _page(_url: str) -> bytes | None:
+        return page
+
+    monkeypatch.setattr(kb_ingest, "_fetch_page", _page)
+    async with tenant_session(tenant_id) as session:
+        row = await uploads.create_link(
+            session,
+            tenant_id=tenant_id,
+            name="Opening hours",
+            url="https://example.com/hours",
+            submitted_by=None,
+            auto_approve=True,
+        )
+    first = {"tenant_id": str(tenant_id), "source_id": str(row["source_id"])}
+    assert (await kb_ingest.ingest_kb_source({}, first)).startswith("published")
+
+    async def _live() -> list[str]:
+        async with tenant_session(tenant_id) as session:
+            rows = await session.execute(
+                text(
+                    "SELECT d.content FROM kb_sources s JOIN kb_documents d ON d.source_id = s.id "
+                    "WHERE s.name = 'Opening hours' AND s.is_active"
+                )
+            )
+            return [str(r) for r in rows.scalars()]
+
+    assert await _live() == ["Open 9 to 6"]
+    async with tenant_session(tenant_id) as session:
+        second = await uploads.create_link(
+            session,
+            tenant_id=tenant_id,
+            name="Opening hours",
+            url="https://example.com/hours",
+            submitted_by=None,
+            auto_approve=True,
+        )
+    again = {"tenant_id": str(tenant_id), "source_id": str(second["source_id"])}
+    page = None
+    assert await kb_ingest.ingest_kb_source({}, again) == "kept_earlier"
+    assert await _live() == ["Open 9 to 6"]
+    async with tenant_session(tenant_id) as session:
+        status, detail = (
+            await session.execute(
+                text("SELECT ingest_status, ingest_detail FROM kb_uploads WHERE id = :id"),
+                {"id": second["id"]},
+            )
+        ).one()
+    assert status in UPLOAD_RETRYABLE, "the sweep must come back to it"
+    assert "still use what it said before" in detail
+
+    page = b"<html><body>Open 9 to 9 now</body></html>"
+    assert (await kb_ingest.ingest_kb_source({}, again)).startswith("published")
+    assert await _live() == ["Open 9 to 9 now"]
+
+
+async def test_an_unchanged_page_read_the_old_way_is_read_again_in_place(
+    s3: FakeS3, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAILS IF: a price list whose cells an older reading ran together stays so until the page
+    itself changes, or a page read as today is read again every day."""
+    tenant_id, _agent_id = await _tenant_with_published_agent()
+    page = b"<table><tr><th>Item<th>Price<tr><td>Idli<td>40</table>"
+
+    async def _page(_url: str) -> bytes:
+        return page
+
+    monkeypatch.setattr(kb_ingest, "_fetch_page", _page)
+    async with tenant_session(tenant_id) as session:
+        row = await uploads.create_link(
+            session,
+            tenant_id=tenant_id,
+            name="Prices",
+            url="https://example.com/prices",
+            submitted_by=None,
+            auto_approve=True,
+        )
+    payload = {"tenant_id": str(tenant_id), "source_id": str(row["source_id"])}
+    assert (await kb_ingest.ingest_kb_source({}, payload)).startswith("published")
+
+    async def _checked() -> tuple[str, str]:
+        assert not await kb_ingest._recheck_link(
+            upload_id=uuid.UUID(str(row["id"])),
+            tenant_id=tenant_id,
+            url="https://example.com/prices",
+            known_digest=kb_ingest.page_digest(page),
+            name="Prices",
+        )
+        async with tenant_session(tenant_id) as session:
+            state, words = (
+                await session.execute(
+                    text(
+                        "SELECT u.read_state, d.content FROM kb_uploads u "
+                        "JOIN kb_documents d ON d.source_id = u.source_id WHERE u.id = :id"
+                    ),
+                    {"id": row["id"]},
+                )
+            ).one()
+        return str(state), str(words)
+
+    assert await _checked() == ("ready", "Item: Idli; Price: 40")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE kb_documents SET content = 'ItemPriceIdli40' WHERE source_id = :s"),
+            {"s": row["source_id"]},
+        )
+    assert (await _checked())[0] == "reading"
+    assert (await kb_read.read_kb_upload({}, {**payload, "force": True})).startswith("read")
+    assert await _checked() == ("ready", "Item: Idli; Price: 40")
 
 
 async def test_a_change_already_submitted_for_review_is_not_submitted_again(

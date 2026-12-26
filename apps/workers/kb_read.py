@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.document_ingest import (
     MAX_IMAGE_BYTES,
     MAX_OCR_IMAGES,
+    MAX_ROWS_PER_TABLE,
     OCR_IMAGE_MIME_TYPES,
     DocumentRefusedError,
     OcrUnansweredError,
@@ -240,41 +241,162 @@ _BLOCK_TAGS: Final = frozenset(
     {
         "p", "div", "section", "article", "li", "ul", "ol", "table", "tr", "br", "hr",
         "h1", "h2", "h3", "h4", "h5", "h6", "header", "footer", "main", "nav", "aside",
-        "blockquote", "pre", "dd", "dt", "figcaption", "address",
+        "blockquote", "pre", "dd", "dt", "figcaption", "address", "caption", "option", "button",
+        "td", "th",
     }
 )  # fmt: skip
+
+
+#: A cell past this many characters is a part of the page's layout, not a value in a list.
+_CELL_CHARS: Final = 200
+#: The columns kept of one row: no price list has more, and cells that say they cover many rows
+#: and columns would otherwise make a small page a very large table.
+_ROW_CELLS: Final = 60
+
+
+@dataclass(slots=True)
+class _HtmlTable:
+    """A table being read. `began` is where its text starts among the page's blocks."""
+
+    began: int
+    rows: list[list[str]] = field(default_factory=list)
+    #: A column whose cell above reaches down into the next rows: rows left, and its words.
+    held: dict[int, tuple[int, str]] = field(default_factory=dict)
+    #: (columns, rows) the open cell covers, None between cells.
+    open: tuple[int, int] | None = None
+    words: list[str] = field(default_factory=list)
+    #: What stands in the table and in no cell: its caption.
+    outside: list[str] = field(default_factory=list)
+    holds_table: bool = False
+
+    def new_row(self) -> None:
+        self.close_cell()
+        self.rows.append([])
+        self._held_cells()
+
+    def new_cell(self, columns: int, rows: int) -> None:
+        self.close_cell()
+        if not self.rows:
+            self.new_row()
+        self.open, self.words = (columns, rows), []
+
+    def close_cell(self) -> None:
+        if self.open is None:
+            return
+        (columns, rows), self.open = self.open, None
+        row, words = self.rows[-1], " ".join("".join(self.words).split())
+        for extra in range(min(columns, _ROW_CELLS - len(row))):
+            shown = "" if extra else words
+            if rows > 1:
+                self.held[len(row)] = (rows - 1, shown)
+            row.append(shown)
+        self._held_cells()
+
+    def _held_cells(self) -> None:
+        row = self.rows[-1]
+        while (held := self.held.get(len(row))) is not None:
+            left, words = held
+            if left > 1:
+                self.held[len(row)] = (left - 1, words)
+            else:
+                del self.held[len(row)]
+            row.append(words)
+
+    def is_list(self) -> bool:
+        """Rows of short values under each other, rather than a page laid out in a table."""
+        return (
+            not self.holds_table
+            and len(self.rows) <= MAX_ROWS_PER_TABLE
+            and any(sum(map(bool, row)) > 1 for row in self.rows)
+            and all(len(cell) <= _CELL_CHARS for row in self.rows for cell in row)
+        )
+
+
+def _span(attrs: list[tuple[str, str | None]], name: str) -> int:
+    stated = dict(attrs).get(name) or ""
+    return max(1, min(int(stated), _ROW_CELLS)) if stated.isdecimal() else 1
 
 
 class _VisibleText(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.blocks: list[list[str]] = [[]]
+        #: Paragraphs of the page; a table is one, its lines already made.
+        self.blocks: list[list[str] | str] = [[]]
         self._hidden = 0
+        self._tables: list[_HtmlTable] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in _HIDDEN_TAGS:
             self._hidden += 1
         elif tag in _BLOCK_TAGS:
-            self.blocks.append([])
+            self._new_block()
+        if tag == "table":
+            if self._tables:
+                self._tables[-1].holds_table = True
+            self._tables.append(_HtmlTable(began=len(self.blocks) - 1))
+        elif self._tables and tag == "tr":
+            self._tables[-1].new_row()
+        elif self._tables and tag in ("td", "th"):
+            self._tables[-1].new_cell(_span(attrs, "colspan"), _span(attrs, "rowspan"))
 
     def handle_endtag(self, tag: str) -> None:
         if tag in _HIDDEN_TAGS:
             self._hidden = max(0, self._hidden - 1)
         elif tag in _BLOCK_TAGS:
-            self.blocks.append([])
+            self._new_block()
+        if tag == "table" and self._tables:
+            self._table_read(self._tables.pop())
 
     def handle_data(self, data: str) -> None:
-        if not self._hidden:
-            self.blocks[-1].append(data)
+        if self._hidden:
+            return
+        block = self.blocks[-1]
+        if isinstance(block, list):
+            block.append(data)
+        if self._tables:
+            table = self._tables[-1]
+            (table.outside if table.open is None else table.words).append(data)
+
+    def _new_block(self) -> None:
+        self.blocks.append([])
+        if self._tables and self._tables[-1].open is not None:
+            self._tables[-1].words.append(" ")
+
+    def _table_read(self, table: _HtmlTable) -> None:
+        """A list keeps each value under its column's name, a row to a line, as the same list in
+        a spreadsheet does; what stood in no cell (a caption) stays before it."""
+        from apps.workers.document_text import render_table
+
+        table.close_cell()
+        if not table.is_list():
+            return
+        self.blocks[table.began :] = [table.outside, render_table(table.rows)[0], []]
+
+
+def _said(block: list[str] | str) -> str:
+    return block if isinstance(block, str) else " ".join("".join(block).split())
+
+
+#: Said when a link opens a PDF, a picture or another file: read as a page, its bytes would be
+#: what the agents know.
+LINK_TO_A_FILE_DETAIL: Final = (
+    "That address opens a file, not a page. Save the file to your phone or computer and upload "
+    "it here."
+)
+
+_FILE_STARTS: Final = (b"%PDF-", b"PK\x03\x04", b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")
+
+
+def _opens_a_file(body: bytes) -> bool:
+    return body.startswith(_FILE_STARTS) or b"\x00" in body[:1024]
 
 
 def page_text(body: bytes) -> str:
-    """The visible text of an HTML page, one paragraph per block element."""
+    """The visible text of an HTML page, one paragraph per block element and per table."""
     parser = _VisibleText()
     parser.feed(body.decode("utf-8", errors="replace"))
     parser.close()
-    paragraphs = (" ".join("".join(block).split()) for block in parser.blocks)
-    return "\n\n".join(p for p in paragraphs if p)
+    return "\n\n".join(line for block in parser.blocks if (line := _said(block)))
 
 
 _ROW_SQL = """
@@ -557,6 +679,9 @@ async def read_saved_copy(
                 READ_FAILED,
                 detail="We could not open that page. Check the address works in a browser.",
             )
+            return "failed"
+        if _opens_a_file(body):
+            await _mark(session, upload_id, READ_FAILED, detail=LINK_TO_A_FILE_DETAIL)
             return "failed"
         if known_digest is None:
             # The first reading is also the change sweep's baseline, so the next check

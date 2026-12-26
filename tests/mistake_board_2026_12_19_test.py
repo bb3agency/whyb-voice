@@ -65,7 +65,8 @@ async def _forget() -> None:
             await session.execute(
                 text(
                     "DELETE FROM call_mistakes WHERE call_id IN "
-                    "(SELECT id FROM calls WHERE engine_call_id LIKE '%board-test%')"
+                    "(SELECT id FROM calls WHERE engine_call_id LIKE 'pipecat:%' "
+                    "OR engine_call_id LIKE '%board-test%')"
                 )
             )
     async with untenanted_session() as session:
