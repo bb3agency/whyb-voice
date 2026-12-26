@@ -1109,8 +1109,15 @@ async def _run_calendar(
         end_at = None
     if start_at is None or end_at is None or end_at <= start_at:
         return _refused("unreadable_time")
-    if start_at < datetime.now(UTC) - timedelta(minutes=5):
-        return _refused("time_in_past")
+    asked_from, now = start_at, datetime.now(UTC)
+    if start_at < now - timedelta(minutes=5):
+        # "Are you free today?" is asked as the whole day: what is left of it is looked at, on
+        # the same slot times the whole day has.
+        if config.operation == "check":
+            step = timedelta(minutes=minutes)
+            start_at += step * -((start_at - now) // step)
+        if config.operation == "book" or start_at >= end_at:
+            return _refused("time_in_past")
     if config.operation == "check" and end_at - start_at > CHECK_AHEAD:
         end_at = start_at + CHECK_AHEAD
     # Refused before the calendar is asked: a time the business does not take bookings at
@@ -1162,7 +1169,7 @@ async def _run_calendar(
     return ExecutionResult(
         ok=True,
         payload={
-            "available": bool(slots) and slots[0] == start_at,
+            "available": bool(slots) and slots[0] == asked_from,
             "booking_hours": booking_hours_text(config, language),
             "free_slots": [
                 {"start": s.astimezone(IST).isoformat(), "say": spoken_time(s, language)}
