@@ -55,7 +55,7 @@ import json
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from pydantic import ValidationError
 from sqlalchemy import text
@@ -763,6 +763,43 @@ async def _refuse_same_platform_line(session: AsyncSession, key: str, stored: An
     )
 
 
+#: Settings that say one thing at two degrees, the lesser first. Each passes its own range on
+#: its own, and the two the wrong way round are read without an error: every low balance is told
+#: as very low, and a client is promised more calls at once than it may ever have.
+ORDERED_PAIRS: Final[tuple[tuple[str, str], ...]] = (
+    ("reply_time_typical_target_ms", "reply_time_slow_target_ms"),
+    ("client_lines_guaranteed", "client_lines_most"),
+    ("plivo_balance_critical", "plivo_balance_warning"),
+    ("balance_very_low_days", "balance_low_days"),
+    ("balance_very_low_inr", "balance_low_inr"),
+    ("balance_very_low_share_pct", "balance_low_share_pct"),
+    ("healer_slo_fast_short_minutes", "healer_slo_fast_long_minutes"),
+    ("healer_slo_slow_short_minutes", "healer_slo_slow_long_minutes"),
+)
+
+
+async def _refuse_wrong_order(session: AsyncSession, key: str, stored: Any) -> None:
+    """Refuse a save that puts the lesser of an `ORDERED_PAIRS` pair above the greater. Holds
+    the pair's lock until the caller's transaction, which writes the row, ends. 0 turns a
+    balance warning off, so it is above and below nothing."""
+    for lesser, greater in ORDERED_PAIRS:
+        if key not in (lesser, greater):
+            continue
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"),
+            {"k": f"platform_config:{lesser}"},
+        )
+        other = await committed_value(session, greater if key == lesser else lesser)
+        low, high = (stored, other) if key == lesser else (other, stored)
+        if low and high and low > high:
+            raise ProblemError.business_rule(
+                "config_pair_out_of_order",
+                f"“{meta_for(lesser).label}” would be {low}, above “{meta_for(greater).label}”, "
+                f"which would be {high}.",
+                remediation="Change the other setting first, or choose a value inside it.",
+            )
+
+
 async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
     """Refuse a value a key's own business gate refuses; return the value to store.
 
@@ -786,6 +823,7 @@ async def _gated_value(session: AsyncSession, key: str, stored: Any) -> Any:
         from apps.api.billing.topup_band import assert_band_holds
 
         await assert_band_holds(session, key, stored)
+    await _refuse_wrong_order(session, key, stored)
     # A staged agent language may be offered only once its sentences are reviewed and its
     # test call checked (D-855).
     if key == "staged_agent_languages_enabled":
