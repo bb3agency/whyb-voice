@@ -105,7 +105,9 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 async function openPlayer() {
-  fireEvent.click(await screen.findByRole("button", { name: "Listen to this call" }));
+  const listen = await screen.findByRole("button", { name: "Listen to this call" });
+  await waitFor(() => expect(listen.hasAttribute("disabled")).toBe(false));
+  fireEvent.click(listen);
   await screen.findByRole("button", { name: "Play recording" });
 }
 
@@ -122,7 +124,7 @@ describe("downloading the recording", () => {
 
   it("is not offered to a role that cannot play the recording", async () => {
     await renderClientPage(page, routes(["calls:read", "leads:read"], FILE));
-    await openPlayer();
+    expect(await screen.findByText("Only an account owner can play recordings.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Download recording" })).toBeNull();
   });
 

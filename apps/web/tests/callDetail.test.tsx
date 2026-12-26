@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import CallDetailPage from "@/app/c/[slug]/calls/[callId]/page";
 import type { CallDetail, Me } from "@/lib/api/client";
 
-import { problem, renderClientPage } from "./harness";
+import { problem, renderClientPage, stillLoading } from "./harness";
 
 /**
  * The call detail screen — the only screen in the product that renders a TRANSCRIPT,
@@ -518,6 +518,36 @@ describe("the call detail screen", () => {
     expect(await screen.findByText(reason)).toBeTruthy();
   });
 
+  it("holds the recording and its key moments for staff, who may not play it, with who may", async () => {
+    const moment: CallDetail["moments"][number] = {
+      turn_idx: 1,
+      kind: "price_quoted",
+      label: "Asked the price",
+      category: "buying",
+      at_ms: 12_000,
+      precision: "exact",
+      importance: 1,
+      source: "derived",
+    };
+    const { calls } = await renderClientPage(
+      page,
+      routes(detail({ has_recording: true, moments: [moment] }), { "/v1/me": STAFF }),
+    );
+    expect(await screen.findByText("Only an account owner can play recordings.")).toBeTruthy();
+    const listen = screen.getByRole("button", { name: /^Listen/ });
+    expect(listen.hasAttribute("disabled")).toBe(true);
+    expect(screen.getAllByText("Asked the price").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /^Play from/ })).toBeNull();
+    fireEvent.click(listen);
+    expect(calls.some((c) => c.path.endsWith("/recording"))).toBe(false);
+  });
+
+  it("does not name a rule before it knows whose recording this is to play", async () => {
+    await renderClientPage(page, routes(detail({ has_recording: true }), { "/v1/me": stillLoading() }));
+    expect((await screen.findByRole("button", { name: /^Listen/ })).hasAttribute("disabled")).toBe(true);
+    expect(screen.queryByText(/account owner can play/)).toBeNull();
+  });
+
   it("fetches the presigned recording link on the click, not with the page", async () => {
     const { container, calls } = await renderClientPage(
       page,
@@ -537,6 +567,7 @@ describe("the call detail screen", () => {
     // never happened, so it must not be a page-load side effect.
     expect(calls.some((c) => c.path === "/v1/calls/c1/recording")).toBe(false);
 
+    await waitFor(() => expect(listen.hasAttribute("disabled")).toBe(false));
     fireEvent.click(listen);
     // The player, not the browser's default element. The old assertion here read
     // "stops working in about 10 minutes" — a sentence that told the listener their

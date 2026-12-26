@@ -64,6 +64,7 @@ import { TranscriptCard } from "./TranscriptCard";
 import { SO_FAR_TITLE, WordsSoFarCard } from "./WordsSoFarCard";
 import {
   DownloadRecordingButton,
+  useListenAccess,
   useRawTranscript,
   useRawTranscriptAccess,
   useRecordingLink,
@@ -219,6 +220,7 @@ export function CallDetailScreen({
   useActionFeedback(raw, { errorDisplay: "inline" });
   const recording = useRecordingLink(session, callId);
   const listening = useActionFeedback(recording, { errorDisplay: "inline-only" });
+  const mayListen = useListenAccess(session).allowed;
   /* The header's follow-up actions. "Call back now" is not among them: the verdict below
      already offers it through the call's own call-back (eligibility-checked, picks up the
      conversation), and a second button for the same act would be a second way. */
@@ -272,10 +274,11 @@ export function CallDetailScreen({
         seekToMs(ms);
         return;
       }
+      if (!mayListen) return;
       setStartAtS(ms / 1000);
       if (!recording.isPending) recording.mutate();
     },
-    [audioLoaded, seekToMs, recording],
+    [audioLoaded, mayListen, seekToMs, recording],
   );
 
   /*
@@ -731,7 +734,7 @@ export function CallDetailScreen({
                 moments={moments}
                 playhead={playhead}
                 onPlay={playMomentFrom}
-                canPlay={detail.has_recording}
+                canPlay={detail.has_recording && mayListen}
               />
             </CardBoundary>
           )}
