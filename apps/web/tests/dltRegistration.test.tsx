@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { OWN_NUMBERS_PATHS } from "@/lib/api/ownNumbers";
 import { PLEDGE_PATH, type OutboundPledge } from "@/lib/api/verifyBusiness";
 
+import { openRow } from "./openInfo";
 import { OWNER_ME } from "./fixtures/sharedReads";
 
 import VerifyBusinessPage from "@/app/c/[slug]/verify-business/page";
@@ -116,6 +117,7 @@ describe("the client's DLT registration on Verify your business", () => {
     const { container, calls } = await render(registration());
 
     await screen.findByText("Your business is registered on DLT.");
+    await openRow(/^Details/);
     expect(calls.filter((c) => c.path === PE_REGISTRATION_PATH)).toHaveLength(
       1,
     );
@@ -141,6 +143,7 @@ describe("the client's DLT registration on Verify your business", () => {
     );
 
     await screen.findByText("Your DLT registration is not active yet.");
+    await openRow(/^Details/);
     expect(container.textContent).toContain(
       "WHYB Voice authorised to dial for you: Withdrawn",
     );
@@ -166,6 +169,7 @@ describe("the client's DLT registration on Verify your business", () => {
     );
 
     await screen.findByText("Your DLT registration is not active yet.");
+    await openRow(/^Details/);
     expect(container.textContent).not.toContain(
       "Your business is registered on DLT.",
     );
@@ -240,6 +244,7 @@ describe("the client's DLT registration on Verify your business", () => {
     );
 
     await screen.findByText("Your DLT registration is not active yet.");
+    await openRow(/^Details/);
     expect(container.textContent).toContain("KYC is down.");
     expect(container.textContent).toContain(
       "Your business as a Principal Entity: With the registrar",
@@ -251,10 +256,11 @@ describe("the client's DLT registration on Verify your business", () => {
     await render(registration({ is_active: false, status: "suspended" }));
 
     await screen.findByText("Your DLT registration is not active yet.");
-    const section = document.querySelector<HTMLElement>('section[aria-labelledby="dlt-heading"]');
+    await openRow(/^Details/);
+    const section = screen.getByText("Your DLT registration is not active yet.").closest("li");
     expect(section).not.toBeNull();
     const pressable = within(section as HTMLElement).queryAllByRole("button");
-    expect(pressable.map((each) => each.textContent)).toEqual(["Ask us what to do"]);
+    expect(pressable.map((each) => each.textContent)).toEqual(["Close: campaign registration", "Ask us what to do"]);
     expect(section?.querySelectorAll("form, input")).toHaveLength(0);
   });
 
@@ -266,6 +272,7 @@ describe("the client's DLT registration on Verify your business", () => {
     );
 
     await screen.findByText("Your DLT registration is not active yet.");
+    await openRow(/^Details/);
     expect(container.textContent).toContain("Under appeal");
     expect(container.textContent).toContain(
       "Ask us what to do",

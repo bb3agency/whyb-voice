@@ -58,8 +58,9 @@ describe("your account in the console", () => {
     expect(await screen.findByText("Lakshmi Rao")).toBeTruthy();
     expect(screen.getByText("lakshmi@example.com")).toBeTruthy();
     expect(screen.getByText("Sri Lakshmi Dental")).toBeTruthy();
-    expect(screen.getByText("Owner")).toBeTruthy();
-    expect(screen.getByText(`/c/${SLUG}`)).toBeTruthy();
+    expect(screen.getByText(/, owner of/).textContent).toContain("Lakshmi Rao, owner of Sri Lakshmi Dental");
+    expect(screen.getByText(new RegExp(`/c/${SLUG}$`))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "About your role" }));
     expect(screen.getByText("You can change settings and invite colleagues.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "See the team" }).getAttribute("href")).toBe(
       `/c/${SLUG}/settings/team`,
@@ -69,7 +70,8 @@ describe("your account in the console", () => {
   it("tells a staff member whose the settings are", async () => {
     await renderAccount({ "/v1/me": STAFF_ME });
 
-    expect(await screen.findByText("The owner manages settings, billing and the team.")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "About your role" }));
+    expect(screen.getByText("The owner manages settings, billing and the team.")).toBeTruthy();
   });
 
   it("names nobody when the read fails, and keeps the sign-in controls", async () => {
@@ -77,9 +79,9 @@ describe("your account in the console", () => {
 
     expect(await screen.findByText(/could not reach the account service/)).toBeTruthy();
     expect(screen.queryByText("Sri Lakshmi Dental")).toBeNull();
-    expect(screen.queryByText("Role")).toBeNull();
+    expect(screen.queryByRole("button", { name: "About your role" })).toBeNull();
     // Offering "Add" here would tell somebody with a number that they have none.
-    expect(screen.queryByText("Mobile number")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add your mobile number" })).toBeNull();
     expect(screen.getByRole("button", { name: "Change your password" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign out everywhere" })).toBeTruthy();
   });
@@ -87,7 +89,7 @@ describe("your account in the console", () => {
   it("says what a verified address is for", async () => {
     await renderAccount({ "/v1/me": ME });
 
-    expect(await screen.findByText("We send codes here.")).toBeTruthy();
+    expect(await screen.findByText(/^Sign-in codes go to/)).toBeTruthy();
     expect(screen.getByText("Verified")).toBeTruthy();
   });
 });

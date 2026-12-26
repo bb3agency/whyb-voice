@@ -6,7 +6,10 @@
  * field, the other a statement of what every agent is born with.
  */
 
+import { ShieldCheck } from "lucide-react";
+
 import { NumberField } from "@/components/arc/number-field";
+import { RowInfo, SentenceList, SentenceRow } from "@/components/callSentence";
 import { Disclosure, Skeleton, formatCallCap } from "@/components/ui";
 import type { useLanes } from "@/lib/api/publishing";
 
@@ -84,23 +87,27 @@ export function callCapProblem(lanes: ReturnType<typeof useLanes>, value: string
  * What every agent is born saying about itself: its greeting only, with both announcements
  * off (D-669) and the truthful answer always on. Shown before the agent exists so nobody
  * discovers it on a recording. The floor hard rule 5 sets is the line that stays on screen;
- * the switches and the detail open under it.
+ * the switches and the detail are behind its (i).
  */
 export function ComplianceFloor() {
   const [greeting, announcements, honest] = NEW_AGENT.floor;
   return (
-    <section aria-label={NEW_AGENT.floorTitle} className="text-body text-ink-muted">
-      <p>{honest}</p>
-      <Why label={NEW_AGENT.floorTitle}>
-        <p>{greeting}</p>
-        <p>{announcements}</p>
-        <p>
-          With an announcement on, it says it is an AI assistant, or that the call is being recorded, just
-          before the greeting. You can switch either announcement on later, on the agent&apos;s own screen.
-          Both sentences are already written in your language.
-        </p>
-        <p>The honest answer cannot be switched off by you, by us, or by its script.</p>
-      </Why>
+    <section aria-label={NEW_AGENT.floorTitle}>
+      <SentenceList bare label={NEW_AGENT.floorTitle}>
+        <SentenceRow icon={ShieldCheck} place="green" plain>
+          {honest}
+          <RowInfo about={NEW_AGENT.floorTitle.charAt(0).toLowerCase() + NEW_AGENT.floorTitle.slice(1)}>
+            <p>{greeting}</p>
+            <p>{announcements}</p>
+            <p>
+              With an announcement on, it says it is an AI assistant, or that the call is being recorded, just
+              before the greeting. You can switch either announcement on later, on the agent&apos;s own screen.
+              Both sentences are already written in your language.
+            </p>
+            <p>The honest answer cannot be switched off by you, by us, or by its script.</p>
+          </RowInfo>
+        </SentenceRow>
+      </SentenceList>
     </section>
   );
 }

@@ -239,7 +239,6 @@ export const FIRST = {
 } as const;
 
 export const NEW_AGENT = {
-  summary: "Name it, pick a voice, then give it a job.",
   doneSummary: "It is made, and switched off.",
   directionTitle: "Which way does it call?",
   directionHint: "You can have several agents.",
@@ -255,7 +254,6 @@ export const NEW_AGENT = {
     "AI and recording notices: off until you switch them on.",
     "Always answers honestly if asked: AI? Recorded?",
   ] as const,
-  nameStepHint: "Name it and pick its language. Its voice is next.",
   jobHint: "What it says is written on its job.",
-  moreChoices: "Set which way it calls and its longest call",
+  moreChoices: "Which way it calls, longest call",
 } as const;

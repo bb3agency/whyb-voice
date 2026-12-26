@@ -24,13 +24,12 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { ROW_BLOCK } from "@/components/authn/accountSections";
+import { AccountRow } from "@/components/authn/accountRow";
 import { AuthField, AuthProblemNotice, NewPasswordHint } from "@/components/authn/fields";
 import { TEXT_ACTION } from "@/components/console/section";
-import { SettingRow } from "@/components/console/settingRow";
 import { useFormValidation } from "@/components/formValidation";
 import {
   MAX_PASSWORD_CHARS,
@@ -135,42 +134,44 @@ export function PasswordRow({ realm, changePassword }: PasswordRowProps) {
     if (submit.isError) submit.reset();
   };
 
-  return (
-    <div className={ROW_BLOCK}>
-      <SettingRow
-        label="Password"
-        hint={
-          submit.isSuccess && !open ? (
-            // Persistent rather than a fading tick: how many devices were signed out is
-            // the one thing the person may need to act on (sign back in on their phone).
-            <span role="status" className="inline-flex items-start gap-1 text-brand-strong dark:text-brand-bright">
-              <Check aria-hidden className="mt-1 h-3.5 w-3.5 shrink-0" />
-              <span>Password changed. {revokedSentence(submit.data)}</span>
-            </span>
-          ) : undefined
-        }
-        action={
-          open ? undefined : (
-            <button
-              ref={changeButton}
-              type="button"
-              className={TEXT_ACTION}
-              aria-label="Change your password"
-              onClick={() => {
-                submit.reset();
-                setOpen(true);
-              }}
-            >
-              Change
-            </button>
-          )
-        }
-      />
+  const change = open ? undefined : (
+    <button
+      ref={changeButton}
+      type="button"
+      className={TEXT_ACTION}
+      aria-label="Change your password"
+      onClick={() => {
+        submit.reset();
+        setOpen(true);
+      }}
+    >
+      Change
+    </button>
+  );
 
-      {open && (
+  return (
+    <AccountRow
+      icon={Lock}
+      place="evening"
+      label="Password"
+      sentence="Password"
+      hint={
+        submit.isSuccess && !open ? (
+          // Persistent rather than a fading tick: how many devices were signed out is
+          // the one thing the person may need to act on (sign back in on their phone).
+          <span role="status" className="inline-flex items-start gap-1 text-brand-strong dark:text-brand-bright">
+            <Check aria-hidden className="mt-1 h-3.5 w-3.5 shrink-0" />
+            <span>Password changed. {revokedSentence(submit.data)}</span>
+          </span>
+        ) : undefined
+      }
+      action={change}
+      sentenceEnd={change}
+    >
+      {open ? (
         <form method="post"
           aria-label="Change your password"
-          className="flex max-w-sm flex-col gap-4 pb-5"
+          className="flex max-w-sm flex-col gap-4"
           noValidate
           onSubmit={valid.onSubmit(() => {
             if (submit.isPending) return;
@@ -262,7 +263,7 @@ export function PasswordRow({ realm, changePassword }: PasswordRowProps) {
             </ActionButton>
           </div>
         </form>
-      )}
-    </div>
+      ) : null}
+    </AccountRow>
   );
 }

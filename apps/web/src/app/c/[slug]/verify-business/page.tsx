@@ -2,15 +2,20 @@
 
 import Link from "next/link";
 
+import { PhoneOutgoing } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { SentenceCard, SentenceRow } from "@/components/callSentence";
 import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { PageStack, Panel } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
 import { usePeRegistration } from "@/lib/api/dltRegistration";
 import { useCallingNumbers, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import { useActAccess, useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
 import { useCheckNeedsCredit, useKycRecord, type KycRecord } from "@/lib/api/kyc";
+import { useOwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientSession } from "@/lib/api/session";
 import { outboundSteps, useOutboundPledge, type OutboundPledge } from "@/lib/api/verifyBusiness";
 import { useScrollToHash } from "@/lib/scrollToHash";
@@ -20,7 +25,7 @@ import { AboutVerification } from "./About";
 import { CallingNumbers } from "./CallingNumbers";
 import { UNNAMED_STATUS, describeVerification, verdictCopy } from "./copy";
 import { useVerifyBusinessCopilot } from "./copilot";
-import { DltDetails } from "./DltRegistration";
+import { DltRow } from "./DltRegistration";
 import { PhoneNumbersNext } from "./PhoneNumbersNext";
 import { DigiLockerReturn, VerificationSteps, inReview, stepStatuses, type Access, type StepStatus } from "./Steps";
 import { TRIAL_LOCK_COPY, TrialLockNotice } from "../TrialLockNotice";
@@ -72,6 +77,7 @@ export default function VerifyBusinessPage() {
   const pledge = useOutboundPledge(session);
   const wayBack = useWayBack();
   const dlt = usePeRegistration(session);
+  const ownNumbers = useOwnNumbersStatus(session);
   // A free trial may accept the pledge. Where its business check waits for credit every write is
   // refused (`trial_kyc_unavailable`), so the forms are shut rather than offered and then refused.
   const trialLocked = useCheckNeedsCredit(session);
@@ -117,18 +123,28 @@ export default function VerifyBusinessPage() {
     />
   );
 
+  const jump =
+    next && (next.id === "pledge" ? access.pledge : access.write).allowed ? (
+      <a href={`#step-${next.id}`} className={`${TEXT_ACTION} mx-0 max-sm:-ml-2 sm:-mr-2`}>
+        Go to step {next.number}
+      </a>
+    ) : null;
+  // Where numbers are not bought that way, and while the answer is unknown, there is no row: the
+  // journey's own screen reports a failed read.
+  const numbersRow = ownNumbers.data?.available ? <PhoneNumbersNext status={ownNumbers.data} /> : null;
+  // Only a registration somebody filed: since D-692 none is needed to call.
+  const dltRow = dlt.data?.recorded ? <DltRow registration={dlt.data} /> : null;
+
   return (
     <PageStack>
       <PageTop
         back={wayBack}
         // What is left to do, and what is done, is on the steps; only that nothing is asked is not.
         summary={checking ? "We are checking your details." : undefined}
-        // A jump on this page stays quiet: the filled button is the step's own.
+        // The jump to the next step stands beside where outgoing calls stand, once that is known.
         actions={
-          next && (next.id === "pledge" ? access.pledge : access.write).allowed ? (
-            <a href={`#step-${next.id}`} className={SECONDARY_BUTTON}>
-              Go to step {next.number}
-            </a>
+          jump && outgoingOpen === null ? (
+            jump
           ) : wayBack && !next ? (
             <Link href={wayBack.href} className={numbersStopCalls ? SECONDARY_BUTTON : PRIMARY_BUTTON}>
               {wayBack.onward}
@@ -152,55 +168,41 @@ export default function VerifyBusinessPage() {
           />
         ) : null}
       </Panel>
-      <PageColumns
-        mixed
-        // "Incoming calls still work" is read before the steps, by a screen reader too.
-        sideFirst
-        side={
-          <>
-            {record ? (
-              <InOrder place={1}>
-                <OutgoingSummary
-                  record={record}
-                  pledge={pledge.data}
-                  open={outgoingOpen}
-                  numbers={declaration.data?.enforced ? declaration.data.blocker : null}
-                />
-              </InOrder>
-            ) : null}
-            {/* One failed read is one notice: with no record there is nothing for the rest to add to. */}
-            {numbersStopCalls || (!record && declaration.error) ? null : <InOrder place={4}>{callingNumbers}</InOrder>}
-            <InOrder place={5}>
-              <PhoneNumbersNext />
-            </InOrder>
-            <InOrder place={6}>
-              {dlt.error && record ? (
-                <Panel>
-                  <ProblemNotice what="Your DLT registration did not load." error={dlt.error} onRetry={() => void dlt.refetch()} />
-                </Panel>
-              ) : (
-                // Only a registration somebody filed: since D-692 none is needed to call.
-                dlt.data?.recorded && <DltDetails registration={dlt.data} />
-              )}
-            </InOrder>
-          </>
-        }
-      >
-        {numbersStopCalls ? <InOrder place={2}>{callingNumbers}</InOrder> : null}
-        {record && (
-          <InOrder place={3}>
-            <VerificationSteps
-              session={session}
-              record={record}
-              pledge={pledge.data}
-              pledgeError={pledge.error}
-              onPledgeRetry={() => void pledge.refetch()}
-              access={access}
-              leads={!numbersStopCalls}
-            />
-          </InOrder>
-        )}
-      </PageColumns>
+      {/* "Incoming calls still work" is read before the steps. */}
+      {record ? (
+        <OutgoingSummary
+          record={record}
+          pledge={pledge.data}
+          open={outgoingOpen}
+          numbers={declaration.data?.enforced ? declaration.data.blocker : null}
+          jump={jump}
+        />
+      ) : null}
+      {numbersStopCalls ? callingNumbers : null}
+      {record && (
+        <VerificationSteps
+          session={session}
+          record={record}
+          pledge={pledge.data}
+          pledgeError={pledge.error}
+          onPledgeRetry={() => void pledge.refetch()}
+          access={access}
+          leads={!numbersStopCalls}
+        />
+      )}
+      {/* One failed read is one notice: with no record there is nothing for the rest to add to. */}
+      {numbersStopCalls || (!record && declaration.error) ? null : callingNumbers}
+      {numbersRow || dltRow ? (
+        <SentenceCard title="Your numbers and registration">
+          {numbersRow}
+          {dltRow}
+        </SentenceCard>
+      ) : null}
+      {dlt.error && !dlt.data && record ? (
+        <Panel>
+          <ProblemNotice what="Your DLT registration did not load." error={dlt.error} onRetry={() => void dlt.refetch()} />
+        </Panel>
+      ) : null}
       <AboutVerification record={record} outgoingOpen={outgoingOpen === true} />
     </PageStack>
   );
@@ -258,8 +260,7 @@ function wasOpen(record: KycRecord, pledge: OutboundPledge | undefined): boolean
 }
 
 /**
- * Where outgoing calls stand: open, or paused with the one next thing (the page's top carries
- * the jump to it). Inbound is said before the verdict, because "paused" read alone sounds like
+ * Where outgoing calls stand: open, or paused with the one next thing and the jump to it. Inbound is said before the verdict, because "paused" read alone sounds like
  * the phone line is down.
  */
 function OutgoingSummary({
@@ -267,22 +268,28 @@ function OutgoingSummary({
   pledge,
   open,
   numbers,
+  jump,
 }: {
   record: KycRecord;
   pledge: OutboundPledge | undefined;
   open: boolean | null;
   /** What the calling numbers are refused for, once that rule is in force; null when nothing. */
   numbers: CallingNumberDeclaration["blocker"];
+  /** The way to the next step. */
+  jump: ReactNode;
 }) {
   if (open === null) return null;
   if (open) {
     const checked = describeVerification(record);
     return (
-      <Section panel title="Outgoing calls are open" action={<StatusPill tone="ok">Open</StatusPill>}>
-        <p className="text-body text-ink-muted">
-          Verified, and the pledge is accepted.{checked ? ` ${checked}` : ""}
-        </p>
-      </Section>
+      <SentenceCard title="Outgoing calls">
+        <SentenceRow icon={PhoneOutgoing} place="green" plain>
+          <span className="font-semibold">Outgoing calls are open</span>
+          <span className="mt-0.5 block text-meta text-ink-muted">
+            Verified, and the pledge is accepted.{checked ? ` ${checked}` : ""}
+          </span>
+        </SentenceRow>
+      </SentenceCard>
     );
   }
   const next = stepStatuses(record, pledge).find((step) => step.state === "todo");
@@ -290,39 +297,41 @@ function OutgoingSummary({
   const stepsLeft = outboundSteps(record, pledge).length > 0;
   const paused = wasOpen(record, pledge) || !stepsLeft;
   const refused = record.status === "rejected" && !record.is_verified;
+  // The row's own words say "paused"; the other two states need a word of their own.
+  const state = refused ? "Not accepted" : paused ? null : "Not open yet";
   return (
-    <Section
-      panel
-      title={paused ? "Outgoing calls are paused" : "Outgoing calls"}
-      action={
-        <StatusPill tone={paused || refused ? "stop" : "warn"}>
-          {refused ? "Not accepted" : paused ? "Paused" : "Not open yet"}
-        </StatusPill>
-      }
-    >
-      <div className="space-y-1.5 text-body text-ink">
-        <p>Incoming calls still work.</p>
-        {verdict && (
-          <p>
-            <span>{verdict.headline}</span>
-            {verdict === UNNAMED_STATUS && <span> {verdict.next}</span>}
-          </p>
-        )}
-        {verdict && record.rejection_reason && (
-          <p>
-            <span className="font-semibold">What we said:</span> {record.rejection_reason}
-          </p>
-        )}
-        <p className="text-ink-muted">
-          {next
-            ? nextSentence(next, record, pledge)
-            : stepsLeft || numbers === null
-              ? "Nothing to do. We will tell you when it is reviewed."
-              : numbers.rule === "a2p_declaration_not_yet_effective"
-                ? numbers.reason
-                : "Next: confirm your calling numbers."}
-        </p>
-      </div>
-    </Section>
+    <SentenceCard title="Outgoing calls">
+      <SentenceRow icon={PhoneOutgoing} place={paused || refused ? "rose" : "festival"} plain endBelow end={jump}>
+        <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="font-semibold">{paused ? "Outgoing calls are paused" : "Outgoing calls"}</span>
+          {state ? <StatusPill tone={refused ? "stop" : "warn"}>{state}</StatusPill> : null}
+        </span>
+        <span className="mt-1 block space-y-0.5 text-meta text-ink-muted">
+          {verdict && (
+            <span className="block text-ink">
+              <span>{verdict.headline}</span>
+              {verdict === UNNAMED_STATUS && <span> {verdict.next}</span>}
+            </span>
+          )}
+          {verdict && record.rejection_reason && (
+            <span className="block text-body text-ink">
+              <span className="font-semibold">What we said:</span> {record.rejection_reason}
+            </span>
+          )}
+          <span className="block">
+            <span>
+            {next
+              ? nextSentence(next, record, pledge)
+              : stepsLeft || numbers === null
+                ? "Nothing to do. We will tell you when it is reviewed."
+                : numbers.rule === "a2p_declaration_not_yet_effective"
+                  ? numbers.reason
+                  : "Next: confirm your calling numbers."}
+            </span>{" "}
+            <span>Incoming calls still work.</span>
+          </span>
+        </span>
+      </SentenceRow>
+    </SentenceCard>
   );
 }

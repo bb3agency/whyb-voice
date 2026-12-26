@@ -10,6 +10,7 @@ import {
   type PendingInvitation,
 } from "@/lib/api/members";
 
+import { chooseIn } from "./campaignFixtures";
 import { problem, renderClientPage } from "./harness";
 
 /**
@@ -136,7 +137,7 @@ describe("who may change the team", () => {
     const { container } = await renderTeam();
 
     await screen.findByText("Priya");
-    expect(screen.getByRole("button", { name: "Remove Priya from this account" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More actions for Priya" })).toBeTruthy();
     expect(
       screen.getByRole("combobox", { name: /Role for Priya/ }),
     ).toBeTruthy();
@@ -148,14 +149,14 @@ describe("who may change the team", () => {
     await renderTeam({ roster: problem(500, { title: "Down", retryable: false }) });
     expect(await screen.findByText(/Emails did not load\./)).toBeTruthy();
     expect(screen.getByText("Priya")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Remove Priya/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More actions for Priya" })).toBeTruthy();
   });
 
   it("offers a staff member no controls, and says why where they would be", async () => {
     const { container, calls } = await renderTeam({ me: STAFF_ME });
 
     await screen.findByText("Priya");
-    expect(screen.queryByRole("button", { name: /^Remove .* from this account/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^More actions for/ })).toBeNull();
     // Colleagues' addresses are owner-only: the roster is not even requested for staff.
     expect(calls.some((c) => c.path.startsWith("/v1/team/members"))).toBe(false);
     expect(container.textContent).not.toContain("priya.k@clinic.example");
@@ -172,7 +173,7 @@ describe("who may change the team", () => {
     // D-22: support must be able to SEE who has access.
     await screen.findByText("Priya");
     await screen.findByText("Anita");
-    expect(screen.queryByRole("button", { name: /^Remove .* from this account/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^More actions for/ })).toBeNull();
     // THE SENTENCE MOVED WITH THE RULE (D-587). It read "viewing this account read-only"
     // because view-as refused every mutation; the refusal is now per-permission and
     // per-ACT, and the copy says which way out — the operator console, or asking the
@@ -213,7 +214,7 @@ describe("who may change the team", () => {
     });
 
     await screen.findByText("Anita");
-    expect(screen.queryByRole("button", { name: /^Remove .* from this account/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^More actions for/ })).toBeNull();
     expect(screen.queryByRole("combobox", { name: /Role for/ })).toBeNull();
     expect(container.textContent).toContain(
       "We could not check whether you can",
@@ -342,7 +343,7 @@ describe("what a click actually sends", () => {
     });
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
+    await chooseIn("More actions for Priya", "Remove Priya from this account");
     // Removal is confirmed now (TEAM-1). The dialog is the second press; the assertion
     // that the FIRST press sent nothing lives in its own test below.
     // Their phone is on the list callers are handed to: said before the press as well.
@@ -390,7 +391,7 @@ describe("what a click actually sends", () => {
     });
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
+    await chooseIn("More actions for Priya", "Remove Priya from this account");
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove their access" }),
     );
@@ -421,7 +422,7 @@ describe("what a click actually sends", () => {
     });
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
+    await chooseIn("More actions for Priya", "Remove Priya from this account");
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove their access" }),
     );
@@ -457,14 +458,14 @@ describe("what a click actually sends", () => {
     });
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
+    await chooseIn("More actions for Priya", "Remove Priya from this account");
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove their access" }),
     );
     fireEvent.click(await screen.findByRole("button", { name: "Give their leads to me" }));
     await waitFor(() => expect(container.textContent).toContain("4 leads now with you."));
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove Kiran from this account" }));
+    await chooseIn("More actions for Kiran", "Remove Kiran from this account");
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove their access" }),
     );
@@ -564,17 +565,17 @@ describe("what the invite flow shows", () => {
     );
   });
 
-  it("lists a pending invitation with its address and Send again and Cancel in view for an owner", async () => {
+  it("lists a pending invitation with its address, Send again in view and Cancel in its menu for an owner", async () => {
     const { container } = await renderTeam({ invitations: [INVITE] });
 
     await screen.findByText(INVITE.email);
     expect(
       screen.getByRole("button", { name: `Send the invite to ${INVITE.email} again` }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole("button", { name: `Cancel the invite to ${INVITE.email}` }),
-    ).toBeTruthy();
-    expect(container.textContent).toContain("Invited");
+    expect(screen.getByRole("heading", { name: "1 invite waiting" })).toBeTruthy();
+    expect(container.textContent).toContain("Expires ");
+    await chooseIn(`More actions for ${INVITE.email}`, `Cancel the invite to ${INVITE.email}`);
+    expect(await screen.findByRole("dialog", { name: "Cancel this invite?" })).toBeTruthy();
   });
 
   it("sends an invitation again from its row and says so beside the button", async () => {
@@ -598,7 +599,7 @@ describe("what the invite flow shows", () => {
 
     await screen.findByText(INVITE.email);
     expect(screen.queryByRole("button", { name: /^Send the invite to / })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Cancel the invite to / })).toBeNull();
+    expect(screen.queryByRole("button", { name: `More actions for ${INVITE.email}` })).toBeNull();
   });
 });
 
@@ -656,7 +657,7 @@ describe("no colleague's access changes on one unconfirmed press", () => {
     const { calls } = await renderTeam();
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
+    await chooseIn("More actions for Priya", "Remove Priya from this account");
 
     const dialog = await screen.findByRole("dialog");
     expect(calls.filter((c) => c.method === "DELETE")).toEqual([]);
@@ -677,7 +678,7 @@ describe("no colleague's access changes on one unconfirmed press", () => {
     const { calls } = await renderTeam();
 
     await screen.findByText("Priya");
-    fireEvent.click(screen.getByRole("button", { name: "Remove Priya from this account" }));
+    await chooseIn("More actions for Priya", "Remove Priya from this account");
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
         name: "Keep their access",
@@ -687,7 +688,7 @@ describe("no colleague's access changes on one unconfirmed press", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.filter((c) => c.method === "DELETE")).toEqual([]);
     expect(
-      screen.getByRole("button", { name: "Remove Priya from this account" }),
+      screen.getByRole("button", { name: "More actions for Priya" }),
     ).toBeTruthy();
   });
 });

@@ -71,8 +71,7 @@ describe("adding a mobile number", () => {
   it("says what it is for and offers Add when there is none", async () => {
     await renderPage({ "/v1/me": ME });
 
-    expect(await screen.findByText("Not added")).toBeTruthy();
-    expect(screen.getByText(/^For WhatsApp alerts and automatic/)).toBeTruthy();
+    expect(await screen.findByText("Add a mobile number for WhatsApp alerts and automatic top-ups")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add your mobile number" })).toBeTruthy();
   });
 
@@ -174,7 +173,7 @@ describe("a number already on the login", () => {
     await renderPage({ "/v1/me": WITH_PHONE });
 
     expect(await screen.findByText("+91 98765 43210")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Change your mobile number" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Change: your mobile number" })).toBeTruthy();
   });
 
   it("asks before removing it, then sends null", async () => {
@@ -183,7 +182,7 @@ describe("a number already on the login", () => {
       [SET_PATH]: { change: "removed" },
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Change your mobile number" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change: your mobile number" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove number" }));
     const dialog = screen.getByRole("dialog", { name: "Remove your mobile number?" });
     expect(bodyOf(calls, "/mobile-number")).toEqual([]);
@@ -195,13 +194,13 @@ describe("a number already on the login", () => {
     expect(bodyOf(calls, "/mobile-number")).toEqual([{ phone: null }]);
     expect(await screen.findByText("Mobile number removed.")).toBeTruthy();
     // The question and the form it came from are gone: focus is on the row's own button.
-    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Change your mobile number"));
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Change: your mobile number"));
   });
 
   it("tells the owner a new number needs the WhatsApp agreement again", async () => {
     await renderPage({ "/v1/me": WITH_PHONE, [SET_PATH]: { change: "changed" } });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Change your mobile number" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change: your mobile number" }));
     fireEvent.change(screen.getByLabelText("New number"), { target: { value: "98765 00011" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Next" }));

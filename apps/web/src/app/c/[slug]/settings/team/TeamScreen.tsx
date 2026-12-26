@@ -4,12 +4,12 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { DataTable } from "@/components/console/dataTable";
+import { ListCard, SentenceList } from "@/components/callSentence";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { PageStack, Panel } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
   NoticeBox,
   ProblemNotice,
@@ -42,8 +42,8 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { asText } from "@/lib/copilot/types";
 
 import { ROLES } from "./roles";
-import { INVITE_ANCHOR, InviteInline } from "./InviteForm";
-import { teamColumns, type TeamRow } from "./teamRows";
+import { InviteInline } from "./InviteForm";
+import { InviteRow, PersonRow, type TeamContext } from "./teamRows";
 
 /**
  * Team — who has access to this account, and who may change that (ROADMAP M3).
@@ -292,20 +292,7 @@ export function TeamScreen() {
     },
   });
 
-  const rows: TeamRow[] = [
-    ...(people ?? []).map((member) => ({
-      kind: "member" as const,
-      id: `member-${member.id}`,
-      member,
-      email: emailById.get(member.id) ?? null,
-    })),
-    ...(pending ?? []).map((invitation) => ({
-      kind: "invite" as const,
-      id: `invite-${invitation.id}`,
-      invitation,
-    })),
-  ];
-  const columns = teamColumns({
+  const ctx: TeamContext = {
     myId,
     canManage: write.allowed,
     showEmail: roster.data !== undefined,
@@ -330,17 +317,36 @@ export function TeamScreen() {
     onRemove: setRemoving,
     onRevoke: setCancelling,
     onResend: (invitation) => resend.mutate(invitation.id),
-  });
+  };
 
   const team = (
-    <Section panel title="People">
-      <div className="space-y-4">
+    <>
+      {members.error != null || invitations.error != null || members.isLoading || people?.length === 0 ? (
+        <Panel className="space-y-4">
       {members.error != null && (
         <ProblemNotice error={members.error} what="Your team did not load." onRetry={() => members.refetch()} />
       )}
       {invitations.error != null && (
         <ProblemNotice error={invitations.error} what="Your unused invites did not load." onRetry={() => invitations.refetch()} />
       )}
+
+      {/* Loading is a skeleton; a failure is the notice above and NOTHING else. There is
+          deliberately no "you are the only member" fallback: wrong, it sends an owner off to
+          re-invite people who already have access. */}
+      {members.isLoading ? (
+        <Skeleton rows={4} label="Loading your team" />
+      ) : people?.length === 0 ? (
+        <EmptyState illustration={<EmptySketch kind="leads" />}
+          message="Your team did not load"
+          action={
+            <button type="button" className={SECONDARY_BUTTON} onClick={() => void members.refetch()}>
+              Try again
+            </button>
+          }
+        />
+      ) : null}
+        </Panel>
+      ) : null}
 
       {removed && (
         <div ref={answer} tabIndex={-1} className="outline-none">
@@ -410,31 +416,22 @@ export function TeamScreen() {
         </div>
       )}
 
-      {/* Loading is a skeleton; a failure is the notice above and NOTHING else. There is
-          deliberately no "you are the only member" fallback: wrong, it sends an owner off to
-          re-invite people who already have access. */}
-      {members.isLoading ? (
-        <Skeleton rows={4} label="Loading your team" />
-      ) : !people ? null : people.length === 0 ? (
-        <EmptyState illustration={<EmptySketch kind="leads" />}
-          message="Your team did not load"
-          action={
-            <button type="button" className={SECONDARY_BUTTON} onClick={() => void members.refetch()}>
-              Try again
-            </button>
+      {people && people.length > 0 ? (
+        <ListCard
+          title={people.length === 1 ? "1 person" : `${formatCount(people.length)} people`}
+          info={
+            <p>
+              The last owner cannot be removed or made staff. To change your own role, ask another owner.
+            </p>
           }
-        />
-      ) : (
-        <DataTable
-          label="People who can sign in, and unused invites"
-          columns={columns}
-          rows={rows}
-          getRowId={(row) => row.id}
-        />
-      )}
-
+        >
+          <SentenceList bare label="People who can sign in">
+            {people.map((member) => (
+              <PersonRow key={member.id} member={member} email={emailById.get(member.id) ?? null} ctx={ctx} />
+            ))}
+          </SentenceList>
       {roster.isError && (
-        <p className="text-meta text-ink-muted">
+        <p className="border-t border-line py-3 text-meta text-ink-muted">
           Emails did not load.{" "}
           <button
             type="button"
@@ -446,11 +443,21 @@ export function TeamScreen() {
         </p>
       )}
 
-      {me.data && !mayReadRoster && people && people.length > 0 && (
-        <p className="text-meta text-ink-muted">Owners also see the emails of people who have joined.</p>
+      {me.data && !mayReadRoster && (
+        <p className="border-t border-line py-3 text-meta text-ink-muted">Owners also see the emails of people who have joined.</p>
       )}
-      </div>
-    </Section>
+        </ListCard>
+      ) : null}
+      {pending && pending.length > 0 ? (
+        <ListCard title={`${formatCountOf(pending.length, "invite")} waiting`}>
+          <SentenceList bare label="Unused invites">
+            {pending.map((invitation) => (
+              <InviteRow key={invitation.id} invitation={invitation} ctx={ctx} />
+            ))}
+          </SentenceList>
+        </ListCard>
+      ) : null}
+    </>
   );
 
   return (
@@ -458,25 +465,10 @@ export function TeamScreen() {
       {/* Counts only from lists the server actually sent: "1 person" while a request is in
           flight, or "0 unused invites" over a failed one, is a claim about who has access to
           this business made on no evidence. */}
-      <PageTop
-        actions={
-          write.allowed ? (
-            <a href={`#${INVITE_ANCHOR}`} className={`${SECONDARY_BUTTON} justify-center page-lg:hidden`}>
-              Invite someone
-            </a>
-          ) : undefined
-        }
-      />
+      <PageTop />
       <RestrictionNote reason={write.reason} />
-      {write.allowed ? (
-        <PageColumns
-          side={<InviteInline email={email} setEmail={setEmail} role={role} setRole={setRole} />}
-        >
-          {team}
-        </PageColumns>
-      ) : (
-        team
-      )}
+      {write.allowed ? <InviteInline email={email} setEmail={setEmail} role={role} setRole={setRole} /> : null}
+      {team}
 
       {/* Closes only on success. A refused removal (the last owner, a stale row) leaves the
           person on the account, and closing the dialog would say otherwise. */}

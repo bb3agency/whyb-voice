@@ -13,6 +13,7 @@ import { OWN_NUMBERS_PATHS } from "@/lib/api/ownNumbers";
 import { DIGILOCKER_ENDED, PLEDGE_PATH, pendingRunKey } from "@/lib/api/verifyBusiness";
 import { digilockerReturnKey, readDigiLockerAddress, takeDigiLockerReturn } from "@/lib/digilockerReturn";
 
+import { openEveryInfo } from "./openInfo";
 import { expectNoA11yViolations } from "./a11y";
 import { DLT_NOT_RECORDED, KYC_NOT_STARTED } from "./fixtures/sharedReads";
 import { problem, renderAdminPage, renderClientPage, type Routes } from "./harness";
@@ -188,6 +189,7 @@ describe("coming back from DigiLocker", () => {
       routes(VERIFIED, { [RETURN]: { status: "applied", failure_reason: null, record: VERIFIED } }),
     );
     expect(await screen.findByText("DigiLocker confirmed you")).toBeTruthy();
+    openEveryInfo(container);
     expect(screen.getByText("Only the DigiLocker result.")).toBeTruthy();
     const sent = calls.filter((call) => call.method === "POST");
     expect(sent.map((call) => JSON.parse(call.body ?? "{}"))).toEqual([back]);

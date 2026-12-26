@@ -2,26 +2,24 @@
 
 import Link from "next/link";
 
-import { Section } from "@/components/console/section";
-import { SECONDARY_BUTTON_SM } from "@/components/ui";
-import { numberStage, useOwnNumbersStatus } from "@/lib/api/ownNumbers";
+import { Phone } from "lucide-react";
+
+import { SentenceRow } from "@/components/callSentence";
+import { TEXT_ACTION } from "@/components/console/section";
+import { numberStage, type OwnNumbersStatus } from "@/lib/api/ownNumbers";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
 
 /**
  * Verifying the business is step 1 of getting a phone number in its own name (D-693); this
- * card says where steps 2 and 3 stand and leads to them. Renders nothing where numbers are
- * not bought that way, and nothing while the answer is unknown — the journey's own screen
- * reports a failed read, so this one does not repeat it.
+ * row says where steps 2 and 3 stand and leads to them.
  */
-export function PhoneNumbersNext() {
+export function PhoneNumbersNext({ status }: { status: OwnNumbersStatus }) {
   const { session, href } = useClientRealm();
   const from = useFromHere();
-  const status = useOwnNumbersStatus(session);
-  if (!status.data?.available) return null;
-  const step = status.data.step;
+  const step = status.step;
   const sentence =
-    numberStage(status.data) !== "journey"
+    numberStage(status) !== "journey"
       ? "Add credit first to get your own number."
       : step === "ready"
         ? "Approved. You can pick a number now."
@@ -31,11 +29,19 @@ export function PhoneNumbersNext() {
             ? "Ready. Numbers are not on sale yet."
             : "Verify your business first.";
   return (
-    <Section panel title="Phone numbers in your business's name">
-      <p className="text-body text-ink">{sentence}</p>
-      <Link href={from(href(`/c/${session.orgSlug}/phone-number`))} className={`mt-3 ${SECONDARY_BUTTON_SM}`}>
-        Open Phone numbers
-      </Link>
-    </Section>
+    <SentenceRow
+      icon={Phone}
+      place="sea"
+      plain
+      endBelow
+      end={
+        <Link href={from(href(`/c/${session.orgSlug}/phone-number`))} className={`${TEXT_ACTION} mx-0 max-sm:-ml-2 sm:-mr-2`}>
+          Open Phone numbers
+        </Link>
+      }
+    >
+      A phone number in your business&apos;s name
+      <span className="mt-0.5 block text-meta text-ink-muted">{sentence}</span>
+    </SentenceRow>
   );
 }

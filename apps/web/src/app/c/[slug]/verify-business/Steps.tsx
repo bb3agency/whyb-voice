@@ -8,7 +8,7 @@ import { Check, Clock3 } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
-import { Section } from "@/components/console/section";
+import { ListCard } from "@/components/callSentence";
 import { StatusPill } from "@/components/console/statusPill";
 import { FileDrop, FileSummary } from "@/components/fileDrop";
 import { INLINE_LINK } from "@/components/contactUs";
@@ -200,19 +200,20 @@ export function VerificationSteps({
   const byId = Object.fromEntries(statuses.map((status) => [status.id, status])) as Record<StepId, StepStatus>;
 
   return (
-    <Section
-      panel
+    <ListCard
       title="Steps to open outgoing calls"
-      action={
+      end={
         <span className="text-meta tabular-nums text-ink-muted">
           {done === statuses.length ? "All done" : `${done} of ${statuses.length} done`}
         </span>
       }
     >
-      <div className="space-y-4">
-        <StepStrip statuses={statuses} nextId={nextId} />
-        {!locked && <RestrictionNote reason={access.write.reason ?? access.upload.reason} />}
-        <ol className="space-y-0">
+        {!locked && (access.write.reason ?? access.upload.reason) ? (
+          <div className="border-b border-line py-3">
+            <RestrictionNote reason={access.write.reason ?? access.upload.reason} />
+          </div>
+        ) : null}
+        <ol className="divide-y divide-line">
           <Step
             status={byId.details}
             next={nextId === "details"}
@@ -259,7 +260,6 @@ export function VerificationSteps({
             status={byId.pledge}
             next={nextId === "pledge"}
             needed="Read it and accept for your business."
-            last
           >
             {pledge ? (
               <PledgeBody
@@ -275,34 +275,7 @@ export function VerificationSteps({
             )}
           </Step>
         </ol>
-      </div>
-    </Section>
-  );
-}
-
-/**
- * One segment per step, coloured as the step's own marker is: done, with us, next, still to
- * do. Hidden from assistive tech because "N of 4 done" above and each step's word already say
- * it; the strip is for the eye on a phone, where the four steps are a long scroll apart.
- */
-function StepStrip({ statuses, nextId }: { statuses: StepStatus[]; nextId: StepId | undefined }) {
-  return (
-    <div aria-hidden className="flex gap-1">
-      {statuses.map((status) => (
-        <span
-          key={status.id}
-          className={`h-1.5 flex-1 rounded-full ${
-            status.state === "done"
-              ? "bg-brand"
-              : status.state === "waiting"
-                ? "bg-chart-neutral"
-                : status.id === nextId
-                  ? "bg-chart-warn"
-                  : "bg-ink/[0.08]"
-          }`}
-        />
-      ))}
-    </div>
+    </ListCard>
   );
 }
 
@@ -316,39 +289,41 @@ const PILL_TONE: Record<StepState, NoticeTone> = {
 /** Called when a step's own save succeeds, so its heading takes the place of the form it replaces. */
 const StepArrival = createContext<() => void>(() => undefined);
 
-/** One step: a marker on a rail, the title with its state, what we need, and the form. */
+/** A finished step's tick already says these; the word stays for a screen reader. */
+const TICKED = new Set(["Done", "Verified", "Accepted"]);
+
+/** One step: its marker, the title with its state, what we need, and the form. */
 function Step({
   status,
   next,
   needed,
-  last = false,
   children,
 }: {
   status: StepStatus;
   next: boolean;
   needed: string;
-  last?: boolean;
   children: ReactNode;
 }) {
   const headingId = useId();
   const { ref: heading, arrive } = useArrivalFocus();
-  const quiet = status.state === "done" || status.state === "locked";
+  const word = next && status.word === "To do" ? "Next" : status.word;
   return (
-    <li id={`step-${status.id}`} aria-labelledby={headingId} className="relative flex scroll-mt-5 gap-3 sm:gap-4">
-      <div className="flex flex-col items-center">
-        <Marker status={status} next={next} />
-        {!last && <span aria-hidden className="mt-1 w-px flex-1 bg-line" />}
-      </div>
-      <div className={`min-w-0 flex-1 ${last ? "" : "pb-8"}`}>
-        <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 ref={heading} id={headingId} tabIndex={-1} className={`scroll-mt-24 focus:outline-none text-body font-semibold ${quiet ? "text-ink-muted" : "text-ink"}`}>
+    <li id={`step-${status.id}`} aria-labelledby={headingId} className="flex scroll-mt-5 gap-3 py-3.5 sm:gap-4">
+      <Marker status={status} next={next} />
+      <div className="min-w-0 flex-1">
+        <div className="flex min-h-7 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <h4 ref={heading} id={headingId} tabIndex={-1} className={`scroll-mt-24 focus:outline-none text-body font-semibold ${status.state === "locked" ? "text-ink-muted" : "text-ink"}`}>
             <span className="sr-only">Step {status.number}: </span>
             {status.title}
-          </h3>
-          <StatusPill tone={next ? "warn" : PILL_TONE[status.state]}>{next && status.word === "To do" ? "Next" : status.word}</StatusPill>
+          </h4>
+          {status.state === "done" && TICKED.has(status.word) ? (
+            <span className="sr-only">{status.word}</span>
+          ) : (
+            <StatusPill tone={next ? "warn" : PILL_TONE[status.state]}>{word}</StatusPill>
+          )}
         </div>
         {status.state !== "done" && <p className="mt-0.5 max-w-prose text-body text-ink-muted">{needed}</p>}
-        <div className="mt-3 empty:hidden">
+        <div className={`${status.state === "done" ? "mt-0.5" : "mt-3"} empty:hidden`}>
           <StepArrival.Provider value={arrive}>{children}</StepArrival.Provider>
         </div>
       </div>
@@ -384,23 +359,14 @@ function Marker({ status, next }: { status: StepStatus; next: boolean }) {
 
 /** The details as saved, once they can no longer be changed (with us, or verified). */
 function SavedDetails({ record }: { record: KycRecord }) {
-  const rows = [
-    { label: "Legal name", value: record.legal_business_name },
-    { label: "Registered as", value: entityTypeLabel(record.entity_type) },
-    { label: "GSTIN", value: record.gst_registered ? record.gstin : record.gst_registered === false ? "Not registered for GST" : null },
-    { label: "Owner or signatory", value: record.signatory_name },
-  ].filter((row) => row.value);
-  if (rows.length === 0) return <p className="text-body text-ink">Checked by our team.</p>;
-  return (
-    // The legal name, always there and first, has the whole row: it is the long one.
-    <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 sm:*:first:col-span-full">
-      {rows.map((row) => (
-        <Fact key={row.label} label={row.label}>
-          {row.value}
-        </Fact>
-      ))}
-    </dl>
-  );
+  const name = [record.legal_business_name, entityTypeLabel(record.entity_type)?.replace(/^[A-Z](?=[a-z])/, (letter) => letter.toLowerCase())].filter(Boolean).join(", ");
+  const said = [
+    name,
+    record.gst_registered ? record.gstin && `GSTIN ${record.gstin}` : record.gst_registered === false ? "Not registered for GST" : null,
+    record.signatory_name && `Owner or signatory: ${record.signatory_name}`,
+  ].filter(Boolean);
+  if (said.length === 0) return <p className="text-meta text-ink-muted">Checked by our team.</p>;
+  return <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{said.join(". ")}.</p>;
 }
 
 /** The one filled button on the page belongs to the step that comes next. */
@@ -663,7 +629,7 @@ function BusinessDocument({ session, record, access }: { session: Session; recor
   const reviewing = inReview(record);
   const replaceable = !record.is_verified && !reviewing;
 
-  if (!current && record.is_verified) return <p className="text-body text-ink">Checked by our team.</p>;
+  if (!current && record.is_verified) return <p className="text-meta text-ink-muted">Checked by our team.</p>;
   // The step's own chip says what comes first.
   if (!current && record.gst_registered === null) return null;
 
@@ -767,18 +733,12 @@ function OwnerStep({
 
   if (locked && !record.digilocker_outstanding) {
     return (
-      <div className="space-y-1">
-        <p className="text-body text-ink">
-          {record.is_verified
-            ? "Your business is verified."
-            : "In review. We will tell you when it is done."}
-        </p>
-        {record.owner_id_masked && (
-          <p className={FIELD_HINT}>
-            Owner ID on record: {record.owner_id_type === "pan" ? "PAN" : "Aadhaar"} {record.owner_id_masked}
-          </p>
-        )}
-      </div>
+      <p className="text-meta text-ink-muted">
+        {record.is_verified ? "Your business is verified." : "In review. We will tell you when it is done."}
+        {record.owner_id_masked
+          ? ` Owner ID on record: ${record.owner_id_type === "pan" ? "PAN" : "Aadhaar"} ${record.owner_id_masked}`
+          : null}
+      </p>
     );
   }
   if (!record.digilocker_outstanding && !ready) return null;

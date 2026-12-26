@@ -173,6 +173,7 @@ function TierChoice({
           <ModelPicker
             name={name}
             legend={copy.legend}
+            grid={mode === "organisation"}
             hint="Each figure is added to every charged minute."
             choices={choices}
             value={selected}

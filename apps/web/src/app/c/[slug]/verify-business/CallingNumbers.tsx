@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
+import { Check } from "lucide-react";
+
+import { ListCard } from "@/components/callSentence";
 import { Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import {
   FIELD_HINT,
-  FIELD_LABEL,
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
@@ -36,7 +38,7 @@ import { useArrivalFocus } from "@/lib/useArrivalFocus";
 /** The anchor the announcement, the readiness rows and the launch screen link to. */
 export const CALLING_NUMBERS_ANCHOR = "calling-numbers";
 
-/** The one line under the button: who registers the numbers. No provider is named (D-679). */
+/** Behind the card's (i): who registers the numbers. No provider is named (D-679). */
 export const WE_REGISTER = "We register them with the telephone company for you.";
 
 /**
@@ -91,16 +93,14 @@ export function CallingNumbers({
   if (!data.applies && !data.recorded) return null;
   return (
     <div id={CALLING_NUMBERS_ANCHOR} className="scroll-mt-5">
-      <Section panel title="Calling numbers">
-        <DeclarationBody
-          session={session}
-          data={data}
-          access={access}
-          pageFacts={pageFacts}
-          leads={leads}
-          sayWhy={sayWhy || session.impersonateOrg !== undefined}
-        />
-      </Section>
+      <DeclarationBody
+        session={session}
+        data={data}
+        access={access}
+        pageFacts={pageFacts}
+        leads={leads}
+        sayWhy={sayWhy || session.impersonateOrg !== undefined}
+      />
     </div>
   );
 }
@@ -125,27 +125,36 @@ function DeclarationBody({
   const confirmed = data.effective && data.blocker === null;
   if (confirmed && !editing) {
     return (
-      <div className="space-y-3">
-        <ul ref={numbers} tabIndex={-1} aria-label="Confirmed calling numbers" className="scroll-mt-24 space-y-1 text-body text-ink focus:outline-none">
+      <NumbersCard
+        end={
+          access.allowed ? (
+            <button type="button" className={`${TEXT_ACTION} mx-0 -mr-2`} onClick={() => setEditing(true)}>
+              Change
+              <span className="sr-only">: calling numbers</span>
+            </button>
+          ) : null
+        }
+      >
+        <ul ref={numbers} tabIndex={-1} aria-label="Confirmed calling numbers" className="flex scroll-mt-24 flex-wrap gap-2 focus:outline-none">
           {data.declared_clis.map((number) => (
-            <li key={number} className="tabular-nums">
+            <li key={number} className={`${NUMBER_CHIP} bg-brand-soft font-emphasis text-brand-strong`}>
+              <Check aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
               {formatPhone(number)}
             </li>
           ))}
         </ul>
         {data.notified_on && <p className={FIELD_HINT}>Confirmed on {shortDay(data.notified_on)}.</p>}
-        <p className={FIELD_HINT}>{WE_REGISTER}</p>
-        {access.allowed && (
-          <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEditing(true)}>
-            Change
-          </button>
-        )}
-      </div>
+      </NumbersCard>
     );
   }
-  if (candidateNumbers(data).length === 0) return <NoNumberYet session={session} />;
+  if (candidateNumbers(data).length === 0)
+    return (
+      <NumbersCard>
+        <NoNumberYet session={session} />
+      </NumbersCard>
+    );
   return (
-    <div className="space-y-4">
+    <NumbersCard>
       <DeclarationStatus data={data} />
       <DeclarationForm
         session={session}
@@ -158,7 +167,19 @@ function DeclarationBody({
         // Change reopens a confirmed list, so a confirmation (or leaving it) closes it again.
         onClose={editing ? () => setEditing(false) : undefined}
       />
-    </div>
+    </NumbersCard>
+  );
+}
+
+/** A number as a chip: ticked, or not. */
+const NUMBER_CHIP =
+  "inline-flex min-h-9 items-center gap-1.5 rounded-[0.625rem] px-3 text-body whitespace-nowrap tabular-nums touch:min-h-11";
+
+function NumbersCard({ end, children }: { end?: ReactNode; children: ReactNode }) {
+  return (
+    <ListCard title="Calling numbers" info={<p>{WE_REGISTER}</p>} end={end}>
+      <div className="space-y-4 py-4">{children}</div>
+    </ListCard>
   );
 }
 
@@ -286,28 +307,36 @@ function DeclarationForm({
   return (
     <div className="space-y-4">
       {sayWhy ? <RestrictionNote reason={access.reason} /> : null}
-      <fieldset className="space-y-2" aria-describedby={numbersId}>
-        <legend className={FIELD_LABEL}>Numbers your calls come from</legend>
-        {candidates.length === 0 ? (
-          <p id={numbersId} className={FIELD_HINT}>
-            No numbers yet. Get a number first, then confirm it here.
-          </p>
-        ) : (
-          <p id={numbersId} className={FIELD_HINT}>
-            Untick any number that never places calls.
-          </p>
-        )}
-        {candidates.map((number) => (
-          <label key={number} className="flex items-center gap-3 text-body text-ink touch:min-h-11">
-            <input
-              type="checkbox"
-              checked={ticked.includes(number)}
-              disabled={!access.allowed}
-              onChange={(event) => toggle(number, event.target.checked)}
-            />
-            <span className="tabular-nums">{formatPhone(number)}</span>
-          </label>
-        ))}
+      <fieldset className="space-y-2.5" aria-describedby={numbersId}>
+        <legend className="sr-only">Numbers your calls come from</legend>
+        <div className="flex flex-wrap gap-2">
+          {candidates.map((number) => {
+            const on = ticked.includes(number);
+            return (
+              <label
+                key={number}
+                className={`${NUMBER_CHIP} cursor-pointer has-disabled:cursor-not-allowed has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand ${
+                  on ? "bg-brand-soft font-emphasis text-brand-strong" : "text-ink ring-1 ring-line ring-inset hover:bg-ink/[0.04]"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  className="sr-only"
+                  checked={on}
+                  disabled={!access.allowed}
+                  onChange={(event) => toggle(number, event.target.checked)}
+                />
+                {on ? <Check aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} /> : null}
+                {formatPhone(number)}
+              </label>
+            );
+          })}
+        </div>
+        <p id={numbersId} className={FIELD_HINT}>
+          {candidates.length === 0
+            ? "No numbers yet. Get a number first, then confirm it here."
+            : "Press a number that never places calls to leave it out."}
+        </p>
         {missing.length > 0 && (
           <NoticeBox tone="warn">
             {missing.length === 1
@@ -316,7 +345,7 @@ function DeclarationForm({
           </NoticeBox>
         )}
       </fieldset>
-      <label className="flex items-start gap-3 text-body text-ink touch:min-h-11">
+      <label className="flex items-start gap-3 border-t border-line pt-4 text-body text-ink touch:min-h-11">
         <input
           type="checkbox"
           className="mt-0.5"
@@ -386,7 +415,6 @@ function DeclarationForm({
           </button>
         )}
         </div>
-        <p className={FIELD_HINT}>{WE_REGISTER}</p>
       </div>
     </div>
   );

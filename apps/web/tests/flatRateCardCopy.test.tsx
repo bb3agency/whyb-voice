@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import PricingPage from "@/app/pricing/page";
-import { openEveryInfo } from "./billingHub";
+import { openEveryInfo } from "./openInfo";
 import { WhatCallsCost } from "@/app/c/[slug]/billing/WhatCallsCost";
 import type { TierLabels } from "@/app/c/[slug]/billing/lots";
 import { RoiCalculator } from "@/components/marketing/roiCalculator";

@@ -155,7 +155,7 @@ async function pressable(name: RegExp): Promise<HTMLElement> {
 async function opened(): Promise<void> {
   // A test that has opened them already is on the first of them.
   if (screen.queryByRole("heading", { name: "Which way does it call?" })) return;
-  fireEvent.click(await screen.findByRole("button", { name: "Set which way it calls and its longest call" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Which way it calls, longest call" }));
   await screen.findByRole("heading", { name: "Which way does it call?" });
 }
 
@@ -264,14 +264,15 @@ describe("what the form promises about the agent it is about to build", () => {
     await fillName("Front desk");
     await next();
     await screen.findByText("Check and build");
-    const floor = screen.getByText("What it says about itself").closest("section");
+    fireEvent.click(screen.getByRole("button", { name: "About what it says about itself" }));
+    const floor = screen.getByRole("region", { name: "What it says about itself" });
     // D-669: a new agent volunteers neither announcement; it opens with its greeting.
-    expect(floor?.textContent).toContain("greeting only");
-    expect(floor?.textContent).not.toContain("starts every call by saying it is an AI");
-    expect(floor?.textContent).toContain("it is an AI assistant");
-    expect(floor?.textContent).toContain("the call is being recorded");
+    expect(floor.textContent).toContain("greeting only");
+    expect(floor.textContent).not.toContain("starts every call by saying it is an AI");
+    expect(floor.textContent).toContain("it is an AI assistant");
+    expect(floor.textContent).toContain("the call is being recorded");
     // The half that is not switchable by anyone.
-    expect(floor?.textContent).toContain("cannot be switched off");
+    expect(floor.textContent).toContain("cannot be switched off");
     // …and the announcements are per-agent toggles, off until the owner switches one on.
     expect(container.textContent).toContain("switch either announcement on later");
   });

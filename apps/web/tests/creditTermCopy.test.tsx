@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { WhatCallsCost } from "@/app/c/[slug]/billing/WhatCallsCost";
 
-import { openEveryInfo } from "./billingHub";
+import { openEveryInfo } from "./openInfo";
 import type { CreditPacks } from "@/lib/api/billing";
 
 const CARD: CreditPacks = {

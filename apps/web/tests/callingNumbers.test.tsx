@@ -83,6 +83,7 @@ describe("the calling numbers card", () => {
     expect(screen.queryByLabelText(/Reference/)).toBeNull();
     expect(document.querySelector('input[type="date"]')).toBeNull();
     expect(document.querySelector('input[type="text"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "About calling numbers" }));
     expect(screen.getByText(WE_REGISTER)).toBeTruthy();
     expect(WE_REGISTER).toBe("We register them with the telephone company for you.");
 
@@ -105,7 +106,7 @@ describe("the calling numbers card", () => {
       attestation_sha256: "a".repeat(64),
       withdraw: false,
     });
-    expect(await screen.findByRole("button", { name: "Change" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Change/ })).toBeTruthy();
     expect(screen.getByText("Confirmed on 30 Oct.")).toBeTruthy();
   });
 
@@ -126,12 +127,12 @@ describe("the calling numbers card", () => {
       [PATH]: CONFIRMED,
       [`POST ${PATH}`]: { ...CONFIRMED, notified_on: "2026-11-10" },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Change/ }));
     // A way back without sending anything.
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("button", { name: "Confirm numbers" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Change/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /On behalf of this business/ }));
     const confirm = screen.getByRole("button", { name: "Confirm numbers" });
     await waitFor(() => expect(confirm.getAttribute("aria-disabled")).toBeNull());

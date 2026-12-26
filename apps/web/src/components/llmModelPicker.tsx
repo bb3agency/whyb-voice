@@ -118,6 +118,7 @@ export function ModelPicker({
   value,
   baselineSurcharge,
   disabled,
+  grid = false,
   onChange,
 }: {
   /** Scopes the radio group, so an agent screen and a settings screen never share one. */
@@ -134,6 +135,8 @@ export function ModelPicker({
    */
   baselineSurcharge: string | null;
   disabled?: boolean;
+  /** A page of its own: the cards two by two, each with its price under its name. */
+  grid?: boolean;
   onChange: (next: string | null) => void;
 }) {
   const row = (choice: ModelChoice) => {
@@ -178,12 +181,19 @@ export function ModelPicker({
                 <span aria-hidden className="h-4 w-4 shrink-0 rounded-full border border-ink/25" />
               )}
               <span className="text-body font-semibold text-ink">{choice.label}</span>
+              {grid && !unavailable && choice.baseline ? <StatusPill tone="ok">In use</StatusPill> : null}
               {choice.badge && (
                 <span className="text-meta text-ink-muted">
                   {choice.badge}
                 </span>
               )}
             </span>
+            {grid && !unavailable ? (
+              <span className="mt-0.5 block pl-6 text-body tabular-nums text-ink">
+                {surchargeLabel(choice.surcharge)}
+                {comparison !== null ? <span className="text-meta text-ink-muted"> ({comparison})</span> : null}
+              </span>
+            ) : null}
             {choice.detail && (
               <span className="mt-0.5 block pl-6 text-meta text-ink-muted">{choice.detail}</span>
             )}
@@ -195,7 +205,7 @@ export function ModelPicker({
           </span>
           {/* WHAT THIS ROW ADDS TO THEIR BILL, as the server's own digits. A row that cannot
               be chosen carries its reason, not a price for something the client cannot buy. */}
-          {!unavailable && (
+          {!unavailable && !grid && (
             <span className="shrink-0 pl-6 text-left @md:pl-0 @md:text-right">
               <span className="block text-body font-semibold tabular-nums text-ink">
                 {surchargeLabel(choice.surcharge)}
@@ -216,9 +226,9 @@ export function ModelPicker({
 
   return (
     <fieldset>
-      <legend className="text-body font-semibold text-ink">{legend}</legend>
-      {hint && <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>}
-      <div className="@container mt-3 space-y-2">{choices.map(row)}</div>
+      <legend className={grid ? "sr-only" : "text-body font-semibold text-ink"}>{legend}</legend>
+      {hint && !grid && <p className="mt-0.5 text-meta text-ink-muted">{hint}</p>}
+      <div className={grid ? "grid grid-cols-1 gap-2.5 sm:grid-cols-2" : "@container mt-3 space-y-2"}>{choices.map(row)}</div>
     </fieldset>
   );
 }

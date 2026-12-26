@@ -192,7 +192,7 @@ describe("new agent: step 1, its name", () => {
 
   it("keeps which way it calls and the call limit one link away", async () => {
     await renderClientPage(page, routes({ "/v1/agents/lanes": { precedence_rule: "", lanes: [] } }));
-    fireEvent.click(await screen.findByRole("button", { name: "Set which way it calls and its longest call" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Which way it calls, longest call" }));
     expect(await screen.findByText("Which way does it call?")).toBeTruthy();
   });
 });

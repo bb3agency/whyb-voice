@@ -1,6 +1,7 @@
 "use client";
 
 import { Field } from "@/components/arc/field";
+import { PickChip } from "@/components/callSentence";
 import { FIELD } from "@/components/ui";
 import { LANGUAGE_NAMES } from "@/lib/agentState";
 import { useAgentLanguageChoices } from "@/lib/api/agentLanguages";
@@ -28,14 +29,24 @@ export function NameField({
   onChange,
   error,
   disabled,
+  inSentence = false,
 }: {
   value: string;
   onChange: (next: string) => void;
   error: string | null;
   disabled?: boolean;
+  /** Its words are the sentence it stands in. */
+  inSentence?: boolean;
 }) {
   return (
-    <Field id={NAME_FIELD_ID} className="max-w-sm" label="Name" hint={NEW_AGENT.nameHint} error={error}>
+    <Field
+      id={NAME_FIELD_ID}
+      className={inSentence ? "max-sm:basis-full sm:w-56" : "max-w-sm"}
+      label="Name"
+      hideLabel={inSentence}
+      hint={inSentence ? undefined : NEW_AGENT.nameHint}
+      error={error}
+    >
       {(control) => (
         <input
           {...control}
@@ -44,7 +55,7 @@ export function NameField({
           maxLength={AGENT_NAME_MAX_CHARS}
           autoComplete="off"
           onChange={(event) => onChange(event.target.value)}
-          className={FIELD}
+          className={inSentence ? `${FIELD} mt-0!` : FIELD}
         />
       )}
     </Field>
@@ -56,13 +67,30 @@ export function LanguageField({
   value,
   onChange,
   disabled,
+  inSentence = false,
 }: {
   /** Null until the languages are in. */
   value: AgentLanguage | null;
   onChange: (next: AgentLanguage) => void;
   disabled?: boolean;
+  inSentence?: boolean;
 }) {
   const choices = useAgentLanguageChoices(useClientSession());
+  // Narrowed by `hasKey`, never cast: the value is a string and the field a closed union.
+  const pick = (next: string) => {
+    if (hasKey(LANGUAGE_NAMES, next)) onChange(next);
+  };
+  if (inSentence)
+    return (
+      <PickChip
+        id="new-agent-language"
+        label="Language"
+        value={value ?? ""}
+        disabled={disabled}
+        options={value === null ? [{ value: "", label: "its language" }, ...choices] : choices}
+        onChange={pick}
+      />
+    );
   return (
     <Field id="new-agent-language" className="max-w-sm" label="Language" hint={NEW_AGENT.languageHint}>
       {(control) => (
@@ -70,10 +98,7 @@ export function LanguageField({
           {...control}
           value={value ?? ""}
           disabled={disabled}
-          // Narrowed by `hasKey`, never cast: the value is a string and the field a closed union.
-          onChange={(event) => {
-            if (hasKey(LANGUAGE_NAMES, event.target.value)) onChange(event.target.value);
-          }}
+          onChange={(event) => pick(event.target.value)}
           className={FIELD}
         >
           {choices.map((choice) => (

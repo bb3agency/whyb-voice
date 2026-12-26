@@ -5,8 +5,9 @@ import Link from "next/link";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ModelTierSetting } from "@/components/modelTierSetting";
+import { RowInfo, SettingLine } from "@/components/callSentence";
 import { Panel } from "@/components/console/panel";
-import { Disclosure, NoticeBox } from "@/components/ui";
+import { NoticeBox } from "@/components/ui";
 import { useWriteAccess } from "@/lib/api/hooks";
 import {
   platformDefaultTier,
@@ -48,7 +49,6 @@ export function OrganizationDefault({
   const platformDefault = platformDefaultTier(defaults.available);
 
   const choice = (
-    <Panel>
       <ModelTierSetting
         mode="organisation"
         name="organization-llm-default"
@@ -80,15 +80,17 @@ export function OrganizationDefault({
           )
         }
       />
-    </Panel>
   );
   // Nothing to choose and nothing extra to bill where the model is included (D-750).
-  if (defaults.tier_choosable === false) return choice;
+  if (defaults.tier_choosable === false) return <Panel>{choice}</Panel>;
   return (
     <>
       {choice}
-      <Disclosure title="How the model is billed" subtitle="Added to your per-minute rate.">
-        <ul className="space-y-2 text-body text-ink-muted">
+      <div>
+      <SettingLine className="text-body leading-snug! text-ink-muted!">
+        Added to your per-minute rate
+        <RowInfo about="how the model is billed">
+        <ul className="space-y-2">
           <li>Changing the model does not change the voice your callers hear.</li>
           <li>
             Some models add a per-minute charge. Each option shows it. &ldquo;No extra
@@ -123,7 +125,9 @@ export function OrganizationDefault({
             </span>
           </li>
         </ul>
-      </Disclosure>
+        </RowInfo>
+      </SettingLine>
+      </div>
     </>
   );
 }

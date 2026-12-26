@@ -1,15 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import { Fragment, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { AgentName } from "@/components/console/agentMark";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { PageStack, Panel } from "@/components/console/panel";
+import { RowMenu } from "@/components/arc/menu";
+import {
+  ListCard,
+  OpenUnder,
+  PickChip,
+  RowEnds,
+  RowInfo,
+  RowOpener,
+  SentenceCard,
+  SentenceList,
+  SentenceRow,
+  ThingRow,
+} from "@/components/callSentence";
 import { StatusPill } from "@/components/console/statusPill";
 import { FootedDrawer, FormFoot } from "@/components/formFoot";
 import { useFormValidation } from "@/components/formValidation";
@@ -17,11 +29,9 @@ import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  FilterChip,
   PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
-  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
   formatCountOf,
@@ -59,6 +69,14 @@ const STATE: Record<ApiKey["state"], { label: string; tone: NoticeTone }> = {
   revoked: { label: "Revoked", tone: "neutral" },
 };
 
+const DOT: Record<NoticeTone, string> = {
+  ok: "bg-brand",
+  warn: "bg-warn",
+  stop: "bg-danger",
+  neutral: "bg-ink-faint",
+  info: "bg-ink-faint",
+};
+
 const CHECK_KEY = `curl ${API_BASE}/api/v1/me \\\n  -H "Authorization: Bearer YOUR_KEY"`;
 
 /** "640 ms", "1.1 s". */
@@ -85,6 +103,7 @@ export function DevelopersScreen() {
   const renewFeedback = useActionFeedback(renew, { errorDisplay: "inline" });
   const [keyFilter, setKeyFilter] = useState<string | null>(null);
   const [failedOnly, setFailedOnly] = useState(false);
+  const [showing, setShowing] = useState(false);
   const activity = useApiActivity(session, keyFilter, failedOnly, write.allowed);
   // Undefined until the keys arrive: a failed or parked read is refused below, never shown
   // as "No keys yet".
@@ -121,41 +140,49 @@ export function DevelopersScreen() {
   }
 
   const firstRequest = (
-    <Section
-      panel
-      title="First request"
-      description="Send the key as a bearer token."
-      info={
-        <p>
-          The header means a retry never rings twice. Every answer says how many requests are
-          left this minute.
-        </p>
-      }
-    >
-      <p className="text-meta font-semibold text-ink-muted">Check a key works</p>
-      <div className="mt-1 flex items-start gap-1">
-        {/* Broken where a shell allows it: a line broken inside a word is copied wrong by eye. */}
-        <pre className="min-w-0 flex-1 rounded bg-surface-muted px-2 py-1 font-mono text-meta whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
-          {CHECK_KEY.split(/(?<=\/)(?!\/)/).map((part, i) => (
-            <Fragment key={i}>
-              {i > 0 ? <wbr /> : null}
-              {part}
-            </Fragment>
-          ))}
-        </pre>
-        <CopyButton value={CHECK_KEY} label="Copy the command" />
-      </div>
-      <p className="mt-3 text-meta text-ink-muted">
-        Calls that ring a phone need an <span className="font-mono">Idempotency-Key</span> header of up to
-        255 characters.
-      </p>
-      <p className="mt-1 text-meta text-ink-muted">
-        <Link href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)} className="underline">
-          Webhooks
-        </Link>{" "}
-        tell your system when calls finish.
-      </p>
-    </Section>
+    <SentenceCard title="First request">
+      <SentenceRow
+        icon={FileText}
+        place="evening"
+        plain
+        end={<RowOpener label="Show it" about="a first request" open={showing} onPress={() => setShowing(!showing)} />}
+      >
+        Try a key with one request
+        <RowInfo about="a first request">
+          <p>
+            The header means a retry never rings twice. Every answer says how many requests are left this minute.
+          </p>
+        </RowInfo>
+        <span className="mt-0.5 block text-meta text-ink-muted">
+          Send the key as a bearer token, from a server and never from a web page.
+        </span>
+        <OpenUnder open={showing}>
+          <p className="text-meta font-semibold text-ink-muted">Check a key works</p>
+          <div className="mt-1 flex items-start gap-1">
+            {/* Broken where a shell allows it: a line broken inside a word is copied wrong by eye. */}
+            <pre className="min-w-0 flex-1 font-mono text-meta whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
+              {CHECK_KEY.split(/(?<=\/)(?!\/)/).map((part, i) => (
+                <Fragment key={i}>
+                  {i > 0 ? <wbr /> : null}
+                  {part}
+                </Fragment>
+              ))}
+            </pre>
+            <CopyButton value={CHECK_KEY} label="Copy the command" />
+          </div>
+          <p className="mt-3 text-meta text-ink-muted">
+            Calls that ring a phone need an <span className="font-mono">Idempotency-Key</span> header of up to
+            255 characters.
+          </p>
+          <p className="mt-1 text-meta text-ink-muted">
+            <Link href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)} className="underline">
+              Webhooks
+            </Link>{" "}
+            tell your system when calls finish.
+          </p>
+        </OpenUnder>
+      </SentenceRow>
+    </SentenceCard>
   );
 
   return (
@@ -163,156 +190,201 @@ export function DevelopersScreen() {
       {header}
 
       <RestrictionNote reason={own.reason} />
-      <PageColumns side={firstRequest}>
-        <Section
-          panel
-          title="Your keys"
-          description="Each key works from a server, never from a web page."
-          info={
-            <p>
-              A key can do only what you can do, and only what you tick. Keys stop after 90 days
-              unless you renew them.
-            </p>
-          }
-        >
-          {revoke.error && !stopping && <ProblemNotice error={revoke.error} />}
-          {renew.error && <ProblemNotice error={renew.error} />}
-          {keys.isLoading ? (
+      <ListCard
+        title="Your keys"
+        info={
+          <p>
+            A key can do only what you can do, and only what you tick. Keys stop after 90 days
+            unless you renew them.
+          </p>
+        }
+      >
+        {(revoke.error && !stopping) || renew.error ? (
+          <div className="space-y-3 py-3">
+            {revoke.error && !stopping && <ProblemNotice error={revoke.error} />}
+            {renew.error && <ProblemNotice error={renew.error} />}
+          </div>
+        ) : null}
+        {keys.isLoading ? (
+          <div className="py-3">
             <Skeleton rows={3} label="Loading your keys…" />
-          ) : keys.error || !list ? (
+          </div>
+        ) : keys.error || !list ? (
+          <div className="py-3">
             <ProblemNotice
               what="Your API keys did not load."
               error={keys.error ?? new Error("Your API keys did not load.")}
               onRetry={() => void keys.refetch()}
             />
-          ) : list.length === 0 ? (
-            <p className="text-body text-ink-muted">No keys yet.</p>
-          ) : (
-            <ul className="divide-y divide-line">
-              {list.map((key) => (
-                <li key={key.id} className="flex flex-col gap-2 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-4">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-ink">
-                      <span className="[overflow-wrap:anywhere]">{key.name}</span>
-                      <StatusPill tone={lookup(STATE, key.state)?.tone ?? "neutral"}>
-                        {lookup(STATE, key.state)?.label ?? plainWords(key.state)}
-                      </StatusPill>
-                    </p>
-                    <p className="text-meta text-ink-muted">
-                      <span className="font-mono">{key.display_prefix}…</span> ·{" "}
-                      {key.scopes.map((s) => wordsFor(SCOPE_WORDS, s)).join(", ")}
-                    </p>
-                    <p className="text-meta text-ink-faint">
-                      {key.state === "revoked" && key.revoked_at
-                        ? `Revoked ${formatIST(key.revoked_at)}`
-                        : `Expires ${formatIST(key.expires_at)}`}
-                      {key.last_used_at ? ` · Last used ${formatIST(key.last_used_at)}` : " · Not used yet"}
-                    </p>
-                    {key.health.requests_24h > 0 && (
-                      <p className="text-meta text-ink-faint">
-                        {`Last 24 hours: ${formatCountOf(key.health.requests_24h, "request")}, ${formatCount(key.health.failed_24h)} refused`}
-                        {key.health.last_rate_limited_at
-                          ? ` · Slowed down ${formatIST(key.health.last_rate_limited_at)}`
-                          : ""}
-                      </p>
+          </div>
+        ) : list.length === 0 ? (
+          <p className="py-3 text-body text-ink-muted">No keys yet.</p>
+        ) : (
+          <SentenceList bare label="Your keys">
+            {list.map((key) => {
+              const state = lookup(STATE, key.state);
+              return (
+                <ThingRow
+                  key={key.id}
+                  mark={<span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[state?.tone ?? "neutral"]}`} />}
+                  endBelow
+                  endInset="max-sm:pl-5"
+                  end={
+                    key.state === "active" || key.state === "expiring" ? (
+                      <RowEnds>
+                        <ActionButton
+                          variant="text"
+                          status={renew.variables === key.id ? renewFeedback.status : undefined}
+                          successLabel="Renewed"
+                          pendingLabel="Renewing…"
+                          disabled={!own.allowed}
+                          onClick={() => renew.mutate(key.id)}
+                          aria-label={`Renew ${key.name}`}
+                        >
+                          Renew
+                        </ActionButton>
+                        <RowMenu
+                          label={key.name}
+                          items={[
+                            {
+                              id: "revoke",
+                              label: "Revoke",
+                              ariaLabel: `Revoke ${key.name}`,
+                              tone: "danger",
+                              disabled: !own.allowed,
+                              onSelect: () => setStopping(key),
+                            },
+                          ]}
+                        />
+                      </RowEnds>
+                    ) : null
+                  }
+                >
+                  <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="font-semibold">{key.name}</span>
+                    {key.state === "active" ? (
+                      // Its green dot says it; the word stays for a screen reader.
+                      <span className="sr-only">{state?.label}</span>
+                    ) : (
+                      <StatusPill tone={state?.tone ?? "neutral"}>{state?.label ?? plainWords(key.state)}</StatusPill>
                     )}
-                  </div>
-                  {(key.state === "active" || key.state === "expiring") && (
-                    <div className="flex shrink-0 gap-2">
-                      <ActionButton
-                        variant="secondary-sm"
-                        status={renew.variables === key.id ? renewFeedback.status : undefined}
-                        successLabel="Renewed"
-                        pendingLabel="Renewing…"
-                        disabled={!own.allowed}
-                        onClick={() => renew.mutate(key.id)}
-                        aria-label={`Renew ${key.name}`}
-                      >
-                        Renew
-                      </ActionButton>
-                      <button
-                        type="button"
-                        className={SECONDARY_BUTTON_SM}
-                        disabled={!own.allowed}
-                        onClick={() => setStopping(key)}
-                        aria-label={`Revoke ${key.name}`}
-                      >
-                        Revoke
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        {/* The keys stand above it, any number of rows, and would push it down as they are read. */}
-        {held ? null : (
-        <Section panel title="Recent requests" description="The last 100, newest first.">
-          {/* Nothing sent and nothing narrowed: there is nothing to filter. */}
-          {keyFilter === null && !failedOnly && !activity.data?.requests.length ? null : (
-            <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-              {list && list.length > 1 ? (
-                <div role="group" aria-label="Key" className="flex flex-wrap gap-2">
-                  <FilterChip label="All keys" active={keyFilter === null} onClick={() => setKeyFilter(null)} />
-                  {list.map((key) => (
-                    <FilterChip
-                      key={key.id}
-                      label={key.name}
-                      active={keyFilter === key.id}
-                      onClick={() => setKeyFilter(key.id)}
-                    />
-                  ))}
-                </div>
-              ) : null}
-              <div role="group" aria-label="Result">
-                <FilterChip label="Refused only" active={failedOnly} onClick={() => setFailedOnly(!failedOnly)} />
-              </div>
-            </div>
-          )}
-          {activity.isLoading ? (
-            <Skeleton rows={3} label="Loading recent requests…" />
-          ) : activity.error || !activity.data ? (
-            <ProblemNotice
-              what="Recent requests did not load."
-              error={activity.error ?? new Error("Recent requests did not load.")}
-              onRetry={() => void activity.refetch()}
-            />
-          ) : activity.data.requests.length === 0 ? (
-            <p className="text-body text-ink-muted">
-              {failedOnly ? "No refused requests." : keyFilter ? "Nothing with this key yet." : "Nothing yet."}
-            </p>
-          ) : (
-          <ul className="divide-y divide-line">
-            {activity.data.requests.map((row) => (
-              <li key={row.id} className="grid grid-cols-[3rem_minmax(0,1fr)] items-baseline gap-x-3 py-2.5 text-meta first:pt-0 last:pb-0">
-                <StatusPill tone={row.status >= 400 ? "stop" : "ok"} className="justify-self-start tabular-nums">
-                  {row.status}
-                </StatusPill>
-                <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-ink-muted">
-                  <span className="min-w-0 flex-auto font-mono text-ink [overflow-wrap:anywhere]">
-                    {row.method} {row.route}
                   </span>
-                  {row.replayed && <span>answered from the first try</span>}
-                  {!keyFilter && <span>{names.get(row.api_key_id) ?? ""}</span>}
-                  <span className="tabular-nums">{tookWords(row.latency_ms)}</span>
-                  <span className="tabular-nums">{formatIST(row.created_at)}</span>
-                </p>
-                {row.problem_code && (
-                  <Why label="Why, and what to do" className="col-start-2 mt-1 min-w-0">
-                    <p>{row.remediation ?? "Check the request and try again."}</p>
-                    <p className="font-mono [overflow-wrap:anywhere]">{row.problem_code}</p>
-                    {row.trace_id && <p className="font-mono [overflow-wrap:anywhere]">{`Reference ${row.trace_id}`}</p>}
-                  </Why>
-                )}
-              </li>
-            ))}
-          </ul>
-          )}
-        </Section>
+                  <span className="mt-0.5 block text-meta text-ink-muted">
+                    <span className="font-mono">{key.display_prefix}…</span>{" "}
+                    {key.scopes.map((s) => wordsFor(SCOPE_WORDS, s)).join(", ")}
+                  </span>
+                  <span className="mt-0.5 block text-meta text-ink-muted">
+                    {key.state === "revoked" && key.revoked_at
+                      ? `Revoked ${formatIST(key.revoked_at)}`
+                      : `Expires ${formatIST(key.expires_at)}`}
+                    {key.last_used_at ? `. Last used ${formatIST(key.last_used_at)}` : ". Not used yet"}
+                  </span>
+                  {key.health.requests_24h > 0 && (
+                    <span className="mt-0.5 block text-meta text-ink-muted">
+                      {`Last 24 hours: ${formatCountOf(key.health.requests_24h, "request")}, ${formatCount(key.health.failed_24h)} refused`}
+                      {key.health.last_rate_limited_at
+                        ? `. Slowed down ${formatIST(key.health.last_rate_limited_at)}`
+                        : ""}
+                    </span>
+                  )}
+                </ThingRow>
+              );
+            })}
+          </SentenceList>
         )}
-      </PageColumns>
+      </ListCard>
+
+      {firstRequest}
+
+      {/* The keys stand above it, any number of rows, and would push it down as they are read. */}
+      {held ? null : (
+        <Panel className="py-1!">
+          <section aria-label="Recent requests">
+            <h2 className="sr-only">Recent requests</h2>
+            {/* Nothing sent and nothing narrowed: there is nothing to filter. */}
+            {keyFilter === null && !failedOnly && !activity.data?.requests.length ? (
+              <p className="border-b border-line py-3 text-body font-semibold text-ink">Recent requests</p>
+            ) : (
+              <p className="border-b border-line py-2.5 leading-9 text-ink">
+                Show{" "}
+                <PickChip
+                  label="Result"
+                  value={failedOnly ? "refused" : "every"}
+                  options={[
+                    { value: "every", label: "every request" },
+                    { value: "refused", label: "refused requests" },
+                  ]}
+                  onChange={(next) => setFailedOnly(next === "refused")}
+                />
+                {list && list.length > 1 ? (
+                  <>
+                    {" "}
+                    from{" "}
+                    <PickChip
+                      label="Key"
+                      value={keyFilter ?? ""}
+                      options={[{ value: "", label: "all keys" }, ...list.map((key) => ({ value: key.id, label: key.name }))]}
+                      onChange={(next) => setKeyFilter(next === "" ? null : next)}
+                    />
+                  </>
+                ) : null}
+                <span className="block text-meta leading-snug text-ink-muted">The last 100, newest first.</span>
+              </p>
+            )}
+            {activity.isLoading ? (
+              <div className="py-3">
+                <Skeleton rows={3} label="Loading recent requests…" />
+              </div>
+            ) : activity.error || !activity.data ? (
+              <div className="py-3">
+                <ProblemNotice
+                  what="Recent requests did not load."
+                  error={activity.error ?? new Error("Recent requests did not load.")}
+                  onRetry={() => void activity.refetch()}
+                />
+              </div>
+            ) : activity.data.requests.length === 0 ? (
+              <p className="py-3 text-body text-ink-muted">
+                {failedOnly ? "No refused requests." : keyFilter ? "Nothing with this key yet." : "Nothing yet."}
+              </p>
+            ) : (
+              <SentenceList bare label="Recent requests">
+                {activity.data.requests.map((row) => (
+                  <ThingRow
+                    key={row.id}
+                    mark={
+                      <StatusPill tone={row.status >= 400 ? "stop" : "ok"} className="min-w-14 tabular-nums">
+                        {row.status}
+                      </StatusPill>
+                    }
+                  >
+                    <span className="font-mono text-meta">
+                      {row.method} {row.route}
+                    </span>
+                    <span className="mt-0.5 block text-meta tabular-nums text-ink-muted">
+                      {[
+                        formatIST(row.created_at),
+                        tookWords(row.latency_ms),
+                        keyFilter ? null : names.get(row.api_key_id),
+                        row.replayed ? "answered from the first try" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </span>
+                    {row.problem_code && (
+                      <Why label="Why, and what to do" className="mt-1 min-w-0">
+                        <p>{row.remediation ?? "Check the request and try again."}</p>
+                        <p className="font-mono [overflow-wrap:anywhere]">{row.problem_code}</p>
+                        {row.trace_id && <p className="font-mono [overflow-wrap:anywhere]">{`Reference ${row.trace_id}`}</p>}
+                      </Why>
+                    )}
+                  </ThingRow>
+                ))}
+              </SentenceList>
+            )}
+          </section>
+        </Panel>
+      )}
 
       <MakeKeyDrawer
         open={making}

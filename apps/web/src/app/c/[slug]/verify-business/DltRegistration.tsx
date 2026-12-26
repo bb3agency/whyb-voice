@@ -1,10 +1,12 @@
 "use client";
 
+import { FileText } from "lucide-react";
+import { useState } from "react";
+
 import { useClientSession } from "@/lib/api/session";
 import { AskUs } from "@/components/askUs/AskUs";
-import { Section } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
-import { Disclosure, MonoValue, formatIST } from "@/components/ui";
+import { OpenUnder, RowOpener, SentenceRow } from "@/components/callSentence";
+import { MonoValue, formatIST } from "@/components/ui";
 import { peStatusCopy, tmLinkCopy, type PeRegistration } from "@/lib/api/dltRegistration";
 import { Term } from "@/lib/glossary";
 import { plainWords } from "@/lib/plainWords";
@@ -25,43 +27,40 @@ import { plainWords } from "@/lib/plainWords";
  * operator-only because a client who could set these two statuses would be clearing their
  * own compliance gate. `org:read` is held by every client role, so nothing here is gated.
  */
-export function DltDetails({ registration }: { registration: PeRegistration }) {
+export function DltRow({ registration }: { registration: PeRegistration }) {
+  const [open, setOpen] = useState(false);
   // `is_active` is the server's predicate, never re-derived from the two statuses.
   const verdict = registration.is_active
     ? "Your business is registered on DLT."
     : "Your DLT registration is not active yet.";
   return (
-    <section aria-labelledby="dlt-heading">
-      <Section
-        panel
-        title={
-          <span id="dlt-heading">
-            Campaign registration (<Term id="dlt" />)
-          </span>
-        }
-      >
-        <div className="space-y-2">
-          <StatusPill tone="neutral">Not needed to make calls</StatusPill>
-          <p className="text-body font-semibold text-ink">{verdict}</p>
-          {/* Kept for the record, and outgoing calls do not depend on it (D-692), so the detail
-              is one tap away rather than a screen of statuses nobody acts on. */}
-          <Disclosure variant="inline" headingLevel={3} title="Details">
-            <div className="space-y-3 pt-2">
-              <p className="text-body text-ink-muted">
-                Kept for the record. Outgoing calls don&apos;t need it.
-              </p>
-              <DltStatuses registration={registration} />
-              <DltOnFile registration={registration} />
-              {/* `term="registrar"` attaches the glossary's explanation to a word already in the
-                  sentence, without adding copy. */}
-              <p className="text-meta text-ink-muted">
-                We record what the <Term id="dlt" term="registrar" /> says. We cannot change it.
-              </p>
-            </div>
-          </Disclosure>
+    <SentenceRow
+      icon={FileText}
+      place="evening"
+      plain
+      end={<RowOpener label="Details" about="campaign registration" open={open} onPress={() => setOpen(!open)} />}
+    >
+      {verdict}
+      <span className="mt-0.5 block text-meta text-ink-muted">
+        Campaign registration (<Term id="dlt" />). Not needed to make calls.
+      </span>
+      {/* Kept for the record, and outgoing calls do not depend on it (D-692), so the detail
+          is one tap away rather than a screen of statuses nobody acts on. */}
+      <OpenUnder open={open}>
+        <div className="space-y-3">
+          <p className="text-body text-ink-muted">
+            Kept for the record. Outgoing calls don&apos;t need it.
+          </p>
+          <DltStatuses registration={registration} />
+          <DltOnFile registration={registration} />
+          {/* `term="registrar"` attaches the glossary's explanation to a word already in the
+              sentence, without adding copy. */}
+          <p className="text-meta text-ink-muted">
+            We record what the <Term id="dlt" term="registrar" /> says. We cannot change it.
+          </p>
         </div>
-      </Section>
-    </section>
+      </OpenUnder>
+    </SentenceRow>
   );
 }
 

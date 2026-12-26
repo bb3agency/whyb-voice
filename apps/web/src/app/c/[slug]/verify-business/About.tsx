@@ -5,8 +5,7 @@ import { useClientSession } from "@/lib/api/session";
 import type { ComponentType, ReactNode } from "react";
 import { PhoneIncoming, PhoneOutgoing, PhoneOff } from "lucide-react";
 
-import { Accordion, type AccordionItem } from "@/components/arc/accordion";
-import { Section } from "@/components/console/section";
+import { ListCard, RowInfo, SentenceList, ThingRow } from "@/components/callSentence";
 import { MonoValue, formatIST } from "@/components/ui";
 import { documentKindLabel, entityTypeLabel, type KycRecord } from "@/lib/api/kyc";
 import { Term } from "@/lib/glossary";
@@ -14,21 +13,19 @@ import { Term } from "@/lib/glossary";
 import { LEAD_IN, LIST, joinDocument, stateLabel } from "./copy";
 
 /**
- * The explaining half of Verify your business, folded into disclosures at the foot of the
- * page: the steps above are what a client came to do, and these answer the questions that
- * follow ("what does this stop?", "what do you keep?"). Closed by default, so a phone shows
- * the work first; the facts stay in the DOM, where find-in-page and a screen reader reach them.
+ * The explaining half of Verify your business, a line each at the foot of the page with its
+ * answer behind its own (i): the steps above are what a client came to do, and these answer the
+ * questions that follow ("what does this stop?", "what do you keep?").
  *
  * Read-only throughout: nothing here sets a status. Our review, or the DigiLocker result,
  * decides it (Telecom Act 2023 s.3(7)).
  */
 export function AboutVerification({ record, outgoingOpen }: { record: KycRecord | undefined; outgoingOpen: boolean }) {
-  const items: AccordionItem[] = [];
+  const items: { id: string; title: string; content: ReactNode }[] = [];
   if (!outgoingOpen) {
     items.push({
       id: "affects",
       title: "What waits until you're verified",
-      subtitle: "Incoming calls keep working.",
       content: <WhatItAffects />,
     });
   }
@@ -36,7 +33,6 @@ export function AboutVerification({ record, outgoingOpen }: { record: KycRecord 
     items.push({
       id: "on-file",
       title: "What we hold about your business",
-      subtitle: "Your full record.",
       content: <OnFile record={record} />,
     });
   }
@@ -44,20 +40,25 @@ export function AboutVerification({ record, outgoingOpen }: { record: KycRecord 
     {
       id: "number",
       title: "Whose name your number is in",
-      subtitle: "Your business's, once it is verified.",
       content: <PhoneNumbers verified={record?.is_verified ?? false} />,
     },
     {
       id: "keep",
-      title: "What we keep",
-      subtitle: "A certificate and a masked ID. No Aadhaar copy.",
+      title: "What we keep: a certificate and a masked ID, no Aadhaar copy",
       content: <WhatWeKeep digilocker={record?.self_verification_available || record?.kyc_path === "digilocker"} />,
     },
   );
   return (
-    <Section panel title="About verification">
-      <Accordion items={items} exclusive={false} headingLevel={3} />
-    </Section>
+    <ListCard title="About verification">
+      <SentenceList bare label="About verification">
+        {items.map((item) => (
+          <ThingRow key={item.id}>
+            {item.title}
+            <RowInfo about={item.title.charAt(0).toLowerCase() + item.title.slice(1)}>{item.content}</RowInfo>
+          </ThingRow>
+        ))}
+      </SentenceList>
+    </ListCard>
   );
 }
 

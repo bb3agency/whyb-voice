@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 
+import { UserRound } from "lucide-react";
+
+import { AccountSentences } from "@/components/authn/accountRow";
 import { EmailRow, SessionsSection } from "@/components/authn/accountSections";
 import { MobileNumberRow } from "@/components/authn/mobileNumberRow";
 import { PasswordRow } from "@/components/authn/passwordRow";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
-import { SettingRow, SettingRows } from "@/components/console/settingRow";
+import { RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
+import { PageStack, Panel } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import { CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
 import { useClientSession } from "@/lib/authn/clientSession";
@@ -18,8 +21,8 @@ import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 /**
  * YOUR ACCOUNT: the person's own sign-in, inside the console and opened from their name in the
- * sidebar. The email, mobile number and password on their login, where they are signed in, and
- * beside them which business this is and what they may do in it.
+ * sidebar. Who they are and in which business, then the email, mobile number and password on their
+ * login, and where they are signed in.
  *
  * `/auth/account` is the same login for a person with no business yet; anyone else it sends here.
  */
@@ -45,93 +48,92 @@ function OwnAccount() {
   const me = useMe(realm);
 
   return (
-    <>
+    <AccountSentences.Provider value={true}>
       <PageStack>
-        <PageColumns side={<YouPanel />}>
-          <Section panel title="Sign-in">
-            <SettingRows>
-              <EmailRow
-                authn={clientAuthn}
-                email={me.data?.email}
-                reading={me.isPending}
-                verified={login?.email_verified ?? false}
-                onVerified={retry}
-              />
-              {/* Only once `/v1/me` has answered: before that it would offer "Add" to a person
-                  who already has a number. */}
-              {me.data ? <MobileNumberRow phone={me.data.phone ?? null} /> : null}
-              {/* The bare call: the client realm has no step-up to answer. */}
-              <PasswordRow realm="client" changePassword={(input) => clientAuthn.changePassword(input)} />
-            </SettingRows>
-          </Section>
-          <SessionsSection
+        <You />
+        <SentenceCard title="Sign-in">
+          <EmailRow
             authn={clientAuthn}
-            signInPath={CLIENT_SIGN_IN_PATH}
-            lifetime="Ends after 12 hours idle, or 14 days at most."
-            everywhereHint="Your phone, other browsers, and this one."
-            everywhereConsequence="Signs you out on every device, this one too. Sign in again with your password."
+            email={me.data?.email}
+            reading={me.isPending}
+            verified={login?.email_verified ?? false}
+            onVerified={retry}
           />
-        </PageColumns>
+          {/* Only once `/v1/me` has answered: before that it would offer "Add" to a person
+              who already has a number. */}
+          {me.data ? <MobileNumberRow phone={me.data.phone ?? null} /> : null}
+          {/* The bare call: the client realm has no step-up to answer. */}
+          <PasswordRow realm="client" changePassword={(input) => clientAuthn.changePassword(input)} />
+        </SentenceCard>
+        <SessionsSection
+          authn={clientAuthn}
+          signInPath={CLIENT_SIGN_IN_PATH}
+          lifetime="Ends after 12 hours idle, or 14 days at most."
+          everywhereHint="Your phone, other browsers, and this one."
+          everywhereConsequence="Signs you out on every device, this one too. Sign in again with your password."
+        />
       </PageStack>
-    </>
+    </AccountSentences.Provider>
   );
 }
 
 /** Who this is, in which business, and what they may do there. A failed read names nobody. */
-function YouPanel() {
+function You() {
   const { session, href } = useClientRealm();
   const me = useMe(session);
-  if (me.error != null) {
-    return (
-      <Section panel title="You">
-        <ProblemNotice what="Your account did not load." error={me.error} onRetry={() => void me.refetch()} />
-      </Section>
-    );
-  }
   if (!me.data) {
     return (
-      <Section panel title="You">
-        <Skeleton rows={3} label="Reading your account" />
-      </Section>
+      <Panel>
+        {me.error != null ? (
+          <ProblemNotice what="Your account did not load." error={me.error} onRetry={() => void me.refetch()} />
+        ) : (
+          <Skeleton rows={1} label="Reading your account" />
+        )}
+      </Panel>
     );
   }
   const { name, organization, permissions } = me.data;
   const seat = seatLabel(me.data);
   return (
-    <Section
-      panel
-      title="You"
-      action={
-        organization ? (
-          <Link className={TEXT_ACTION} href={href(`/c/${organization.slug}/settings/team`)}>
-            See the team
-          </Link>
-        ) : undefined
-      }
-    >
-      <SettingRows>
-        {name ? <SettingRow label="Name" value={name} /> : null}
-        {organization ? <SettingRow label="Business" value={organization.name} /> : null}
+    <SentenceCard title="You">
+      <SentenceRow
+        icon={UserRound}
+        place="green"
+        plain
+        endBelow
+        end={
+          organization ? (
+            <Link className={`${TEXT_ACTION} mx-0 max-sm:-ml-2 sm:-mr-2`} href={href(`/c/${organization.slug}/settings/team`)}>
+              See the team
+            </Link>
+          ) : null
+        }
+      >
+        <span className="font-semibold">{name ?? "You"}</span>
+        {seat ? `, ${name ? seat.toLowerCase() : seat}` : null}
+        {organization ? (
+          <>
+            {seat ? " of " : ", "}
+            <span className="font-semibold">{organization.name}</span>
+          </>
+        ) : null}
         {seat ? (
-          <SettingRow
-            label="Role"
-            // From the permissions the server sent, the same set every gated control reads, so
-            // this sentence and those controls cannot disagree.
-            hint={
-              permissions.includes("org:manage")
+          <RowInfo about="your role">
+            {/* From the permissions the server sent, the same set every gated control reads, so
+                this sentence and those controls cannot disagree. */}
+            <p>
+              {permissions.includes("org:manage")
                 ? "You can change settings and invite colleagues."
-                : "The owner manages settings, billing and the team."
-            }
-            value={seat}
-          />
+                : "The owner manages settings, billing and the team."}
+            </p>
+          </RowInfo>
         ) : null}
         {organization ? (
-          <SettingRow
-            label="Web address"
-            value={clientConsoleUrl(`/c/${organization.slug}`).replace(/^https?:\/\//, "")}
-          />
+          <span className="mt-0.5 block text-meta text-ink-muted">
+            Your web address is {clientConsoleUrl(`/c/${organization.slug}`).replace(/^https?:\/\//, "")}
+          </span>
         ) : null}
-      </SettingRows>
-    </Section>
+      </SentenceRow>
+    </SentenceCard>
   );
 }

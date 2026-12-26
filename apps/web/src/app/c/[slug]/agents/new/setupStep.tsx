@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Panel } from "@/components/console/panel";
 import { SECONDARY_BUTTON } from "@/components/ui";
 
-import { StepRail } from "../first/shell";
+import { Check } from "lucide-react";
 
 /**
  * THE NEW-AGENT FLOW'S FRAME: the steps' rail, and one step's heading, body and actions.
@@ -27,16 +27,39 @@ export const NEW_AGENT_STEPS = [
   { id: "job", label: "Job" },
 ] as const;
 
-/** The rail. Step 1 created the agent, so it is shown done and is never gone back to. */
+/** The three steps, beside the page's name. Step 1 created the agent, so none is ever gone back to. */
 export function NewAgentRail({ current, voiceless = false }: { current: number; voiceless?: boolean }) {
   return (
-    <StepRail
-      steps={NEW_AGENT_STEPS}
-      current={current}
-      onGo={() => undefined}
-      canGo={() => false}
-      skipped={voiceless ? "voice" : null}
-    />
+    <nav aria-label="Steps">
+      <ol className="flex flex-wrap gap-2">
+        {NEW_AGENT_STEPS.map((step, index) => {
+          const here = index === current;
+          // Gone past with nothing chosen in it: it keeps its number, not a tick.
+          const skipped = index < current && voiceless && step.id === "voice";
+          const done = index < current && !skipped;
+          return (
+            <li
+              key={step.id}
+              aria-current={here ? "step" : undefined}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-[0.625rem] px-3 text-body ${
+                here
+                  ? "bg-brand-soft font-semibold text-brand-strong"
+                  : `ring-1 ring-line ring-inset ${done ? "text-ink" : "text-ink-muted"}`
+              }`}
+            >
+              <span className="sr-only">
+                Step {index + 1} of {NEW_AGENT_STEPS.length}
+                {done ? ", done" : skipped ? ", skipped" : ""}:{" "}
+              </span>
+              <span aria-hidden className="tabular-nums">
+                {done ? <Check className="h-3.5 w-3.5 text-brand-strong" strokeWidth={2.5} /> : index + 1}
+              </span>
+              {step.label}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 

@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ActionRow, ActionRows } from "@/components/console/actionRow";
 import { AgentMark } from "@/components/console/agentMark";
 import { LIVE_STATUS, LiveDot } from "@/components/console/liveCalls";
 import { Panel } from "@/components/console/panel";
 import { ResultChip } from "@/components/console/resultChip";
-import { Section, TEXT_ACTION } from "@/components/console/section";
-import { ProblemNotice, Skeleton, formatIST, formatPhone } from "@/components/ui";
+import { ListCard, SentenceList, ThingRow } from "@/components/callSentence";
+import { TEXT_ACTION } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
+import { ProblemNotice, Skeleton, formatCount, formatIST, formatPhone } from "@/components/ui";
 import { callTitle } from "@/lib/callReview";
 import { useBookedOneCalls, useRecentOneCalls } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
@@ -21,41 +23,36 @@ export function useBookedPanel(): ReactNode {
   const { session, href } = useClientRealm();
   const booked = useBookedOneCalls(session);
   return booked.data && booked.data.length > 0 ? (
-    <section aria-label="Booked for later">
-      <Section
-        panel
+      <ListCard
         title="Booked for later"
-        action={
-          <Link href={href(`/c/${session.orgSlug}/callbacks`)} className={TEXT_ACTION}>
+        end={
+          <Link href={href(`/c/${session.orgSlug}/callbacks`)} className={`${TEXT_ACTION} mx-0 -mr-2`}>
             Move or cancel
           </Link>
         }
       >
-        <ul className="divide-y divide-line">
+        <SentenceList bare label="Booked calls">
           {[...booked.data]
             .sort((a, b) => Date.parse(a.requested_at) - Date.parse(b.requested_at))
-            .map((row) => (
-            <li key={row.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-              <div className="min-w-0">
-                {row.name ? (
-                  <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{row.name}</p>
-                ) : null}
-                <p className={`tabular-nums ${row.name ? "text-meta text-ink-muted" : "text-body text-ink"}`}>
-                  {formatPhone(row.phone_e164)}
-                </p>
-                {row.note ? <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{row.note}</p> : null}
-              </div>
-              <p className="shrink-0 text-right text-meta tabular-nums text-ink-muted">
-                {formatIST(row.requested_at)}
-                {Date.parse(row.requested_at) < Date.now() ? (
-                  <span className="block font-semibold text-warn">Overdue</span>
-                ) : null}
-              </p>
-            </li>
-          ))}
-        </ul>
-      </Section>
-    </section>
+            .map((row) => {
+              const overdue = Date.parse(row.requested_at) < Date.now();
+              return (
+                <ThingRow
+                  key={row.id}
+                  mark={<span aria-hidden className={`size-2 shrink-0 rounded-full ${overdue ? "bg-warn" : "bg-brand"}`} />}
+                  end={overdue ? <StatusPill tone="warn">Overdue</StatusPill> : null}
+                >
+                  <span className="font-semibold tabular-nums">{row.name || formatPhone(row.phone_e164)}</span>
+                  <span className="mt-0.5 block text-meta tabular-nums text-ink-muted">
+                    {row.name ? `${formatPhone(row.phone_e164)}. ` : null}
+                    {row.note ? `${row.note.replace(/[.\s]+$/, "")}. ` : null}
+                    {formatIST(row.requested_at)}
+                  </span>
+                </ThingRow>
+              );
+            })}
+        </SentenceList>
+      </ListCard>
   ) : booked.error != null ? (
     <Panel>
       <ProblemNotice what="Your booked calls did not load." error={booked.error} onRetry={() => void booked.refetch()} />
@@ -63,11 +60,15 @@ export function useBookedPanel(): ReactNode {
   ) : null;
 }
 
+/** The first few stand; the rest wait for a press. */
+const FIRST = 5;
+
 /**
  * The one-off calls people placed, newest first. Loading, failure and empty are three different
  * states, and "none yet" is said only from rows the server sent.
  */
 export function RecentOneCalls() {
+  const [all, setAll] = useState(false);
   const { session, href } = useClientRealm();
   const recent = useRecentOneCalls(session);
   // What is booked stands above it, any number of rows, and would push this down as it is read.
@@ -75,17 +76,21 @@ export function RecentOneCalls() {
   if (held) return null;
 
   return (
-    <section aria-label="Recent calls you made">
-      <Section panel title="Recent calls you made">
+      <ListCard title="Recent calls you made">
         {recent.isLoading ? (
-          <Skeleton rows={3} label="Loading recent calls" />
+          <div className="py-3">
+            <Skeleton rows={3} label="Loading recent calls" />
+          </div>
         ) : recent.error != null ? (
+          <div className="py-3">
           <ProblemNotice what="Your recent calls did not load." error={recent.error} onRetry={() => void recent.refetch()} />
+          </div>
         ) : !recent.data || recent.data.length === 0 ? (
-          <p className="text-body text-ink-muted">No calls made from here yet. They show here as they happen.</p>
+          <p className="py-3 text-body text-ink-muted">No calls made from here yet. They show here as they happen.</p>
         ) : (
-          <ActionRows>
-            {recent.data.map((call) => {
+          <>
+          <ActionRows className="py-3">
+            {(all ? recent.data : recent.data.slice(0, FIRST)).map((call) => {
               const outcome = callResult(call);
               return (
                 <ActionRow
@@ -103,13 +108,20 @@ export function RecentOneCalls() {
                       <ResultChip family={outcome.family} className="max-w-full whitespace-normal [overflow-wrap:anywhere]">{outcome.words}</ResultChip>
                     )
                   }
-                  detail={[call.agent_name, formatIST(call.started_at ?? call.created_at)].filter(Boolean).join(" · ")}
+                  detail={[call.agent_name, formatIST(call.started_at ?? call.created_at)].filter(Boolean).join(", ")}
                 />
               );
             })}
           </ActionRows>
+          {!all && recent.data.length > FIRST ? (
+            <div className="border-t border-line py-1.5">
+              <button type="button" className={TEXT_ACTION} onClick={() => setAll(true)}>
+                Show all {formatCount(recent.data.length)}
+              </button>
+            </div>
+          ) : null}
+          </>
         )}
-      </Section>
-    </section>
+      </ListCard>
   );
 }

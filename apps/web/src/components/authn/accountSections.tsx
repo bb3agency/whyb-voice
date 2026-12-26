@@ -9,14 +9,17 @@
  * own sign-in path.
  */
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
+import { Mail } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { AccountRow, AccountSentences, ROW_BLOCK } from "@/components/authn/accountRow";
 import { EmailVerificationPanel } from "@/components/authn/emailVerificationPanel";
 import { AuthProblemNotice } from "@/components/authn/fields";
 import { Bar } from "@/components/authn/skeletons";
+import { ListCard, OpenUnder, SentenceList, ThingRow } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
@@ -39,12 +42,6 @@ function EmailAddress({ address }: { address: string }) {
     </span>
   );
 }
-
-/**
- * A row with something under it (a form, a refusal), in a panel's list: it starts and ends on
- * the panel's own padding, as a bare `SettingRow` does.
- */
-export const ROW_BLOCK = "first:*:first:pt-0 last:*:last:pb-0";
 
 /**
  * Set once the code was right. Reading the session again takes the account page off the screen,
@@ -71,18 +68,21 @@ export function EmailRow({
   onVerified: () => void;
 }) {
   const [verifying, setVerifying] = useState(false);
+  const inSentences = useContext(AccountSentences);
   const verifiedRow = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!verified || !justVerified) return;
     justVerified = false;
     verifiedRow.current?.focus();
   }, [verified]);
+  const address = email ? <span className="font-semibold"><EmailAddress address={email} /></span> : null;
+  const state = <StatusPill tone={verified ? "ok" : "warn"}>{verified ? "Verified" : "Not verified"}</StatusPill>;
   const value = (
     <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
       {email ? (
         <>
           <EmailAddress address={email} />
-          <StatusPill tone={verified ? "ok" : "warn"}>{verified ? "Verified" : "Not verified"}</StatusPill>
+          {state}
         </>
       ) : reading ? (
         <Bar className="my-1.5 h-3.5 w-40" />
@@ -91,35 +91,35 @@ export function EmailRow({
       )}
     </span>
   );
-  if (verified) {
-    return (
-      <div ref={verifiedRow} tabIndex={-1} className={`outline-none ${ROW_BLOCK}`}>
-        <SettingRow
-          label="Email address"
-          // What rests on a verified address, which is why losing the mailbox matters:
-          // `POST /otp/request` and `POST /password/reset/request` mail only this subject.
-          hint="We send codes here."
-          value={value}
-        />
-      </div>
-    );
-  }
+  const verify = (
+    <button type="button" className={TEXT_ACTION} onClick={() => setVerifying(true)}>
+      Verify
+    </button>
+  );
   return (
-    <div className={ROW_BLOCK}>
-      <SettingRow
-        label="Email address"
-        hint="Verify it so you can reset your password."
-        value={value}
-        action={
-          verifying ? undefined : (
-            <button type="button" className={TEXT_ACTION} onClick={() => setVerifying(true)}>
-              Verify
-            </button>
-          )
-        }
-      />
-      {verifying && (
-        <div className="max-w-sm pb-5">
+    <AccountRow
+      focusRef={verifiedRow}
+      icon={Mail}
+      place="sea"
+      label="Email address"
+      // What rests on a verified address, which is why losing the mailbox matters:
+      // `POST /otp/request` and `POST /password/reset/request` mail only this subject.
+      hint={verified ? (inSentences ? undefined : "We send codes here.") : "Verify it so you can reset your password."}
+      value={value}
+      action={verified || verifying ? undefined : verify}
+      sentence={
+        address === null ? (
+          <span className="inline-flex flex-wrap items-center gap-x-2.5">Your email address {value}</span>
+        ) : (
+          <>
+            {verified ? "Sign-in codes go to" : "Your email address is"} {address} {state}
+          </>
+        )
+      }
+      sentenceEnd={verified || verifying ? undefined : verify}
+    >
+      {!verified && verifying ? (
+        <div className="max-w-sm">
           <EmailVerificationPanel
             authn={authn}
             arrived
@@ -129,8 +129,8 @@ export function EmailRow({
             }}
           />
         </div>
-      )}
-    </div>
+      ) : null}
+    </AccountRow>
   );
 }
 
@@ -158,6 +158,7 @@ export function SessionsSection({
   everywhereConsequence: string;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const inSentences = useContext(AccountSentences);
 
   const leave = useCallback(() => {
     forgetSession(authn.realm);
@@ -184,66 +185,80 @@ export function SessionsSection({
   const signOutAllFeedback = useActionFeedback(signOutAll, { errorDisplay: "inline" });
   const busy = signOutFeedback.status === "pending" || signOutAllFeedback.status === "pending";
 
+  const refusal =
+    signOut.error != null && !isSessionGone(signOut.error) ? (
+      <AuthProblemNotice title={NOT_SIGNED_OUT.title} error={signOut.error} />
+    ) : null;
+  const signOutHere = (
+    <ActionButton
+      variant="text"
+      status={signOutFeedback.status}
+      pendingLabel="Signing out…"
+      disabled={signOutAllFeedback.status === "pending"}
+      onClick={() => signOutFeedback.run()}
+    >
+      Sign out
+    </ActionButton>
+  );
+  const signOutOfAll = (
+    // Held, not spinning, while either sign-out runs: it only opens the dialog, and
+    // the dialog's own button carries the work.
+    <ActionButton
+      variant="text"
+      disabled={busy}
+      onClick={() => setConfirming(true)}
+      className={`text-danger! dark:text-rose-400! [&:not(:disabled)]:hover:bg-danger/10! [&:not(:disabled)]:active:bg-danger/15! focus-visible:ring-danger!`}
+    >
+      Sign out everywhere
+    </ActionButton>
+  );
+  const dialog = confirming ? (
+    <ConfirmDialog
+      title="Sign out everywhere?"
+      confirmLabel="Sign out everywhere"
+      pendingLabel="Signing out…"
+      status={signOutAllFeedback.status}
+      error={signOutAll.error}
+      onCancel={() => {
+        signOutAll.reset();
+        setConfirming(false);
+      }}
+      onConfirm={() => {
+        if (!signOutAll.isPending) signOutAllFeedback.run();
+      }}
+    >
+      <p>{everywhereConsequence}</p>
+    </ConfirmDialog>
+  ) : null;
+
+  if (inSentences)
+    return (
+      <>
+        <ListCard title="Where you are signed in" info={<p>{lifetime}</p>}>
+          <SentenceList bare label="Where you are signed in">
+            <ThingRow end={signOutHere}>
+              <span className="font-semibold">This browser</span>
+              <OpenUnder open={refusal !== null}>{refusal}</OpenUnder>
+            </ThingRow>
+            <ThingRow end={signOutOfAll}>
+              <span className="font-semibold">Every device</span>
+              <span className="mt-0.5 block text-meta text-ink-muted">{everywhereHint}</span>
+            </ThingRow>
+          </SentenceList>
+        </ListCard>
+        {dialog}
+      </>
+    );
   return (
     <Section panel title="Where you are signed in" description={lifetime}>
       <SettingRows>
         <div className={ROW_BLOCK}>
-          <SettingRow
-            label="This browser"
-            action={
-              <ActionButton
-                variant="text"
-                status={signOutFeedback.status}
-                pendingLabel="Signing out…"
-                disabled={signOutAllFeedback.status === "pending"}
-                onClick={() => signOutFeedback.run()}
-              >
-                Sign out
-              </ActionButton>
-            }
-          />
-          {signOut.error != null && !isSessionGone(signOut.error) && (
-            <div className="pb-3.5">
-              <AuthProblemNotice title={NOT_SIGNED_OUT.title} error={signOut.error} />
-            </div>
-          )}
+          <SettingRow label="This browser" action={signOutHere} />
+          {refusal ? <div className="pb-3.5">{refusal}</div> : null}
         </div>
-        <SettingRow
-          label="Every device"
-          hint={everywhereHint}
-          action={
-            // Held, not spinning, while either sign-out runs: it only opens the dialog, and
-            // the dialog's own button carries the work.
-            <ActionButton
-              variant="text"
-              disabled={busy}
-              onClick={() => setConfirming(true)}
-              className={`text-danger! dark:text-rose-400! [&:not(:disabled)]:hover:bg-danger/10! [&:not(:disabled)]:active:bg-danger/15! focus-visible:ring-danger!`}
-            >
-              Sign out everywhere
-            </ActionButton>
-          }
-        />
+        <SettingRow label="Every device" hint={everywhereHint} action={signOutOfAll} />
       </SettingRows>
-
-      {confirming && (
-        <ConfirmDialog
-          title="Sign out everywhere?"
-          confirmLabel="Sign out everywhere"
-          pendingLabel="Signing out…"
-          status={signOutAllFeedback.status}
-          error={signOutAll.error}
-          onCancel={() => {
-            signOutAll.reset();
-            setConfirming(false);
-          }}
-          onConfirm={() => {
-            if (!signOutAll.isPending) signOutAllFeedback.run();
-          }}
-        >
-          <p>{everywhereConsequence}</p>
-        </ConfirmDialog>
-      )}
+      {dialog}
     </Section>
   );
 }

@@ -7,6 +7,7 @@ import { KYC_PATH, type KycRecord } from "@/lib/api/kyc";
 import { OWN_NUMBERS_PATHS } from "@/lib/api/ownNumbers";
 import { PLEDGE_PATH, type OutboundPledge } from "@/lib/api/verifyBusiness";
 
+import { openEveryInfo } from "./openInfo";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { problem, renderClientPage } from "./harness";
 
@@ -167,6 +168,7 @@ describe("what the page offers", () => {
     const { container } = await render(VERIFIED);
 
     await screen.findByText("Outgoing calls are open");
+    openEveryInfo(container);
     const text = container.textContent ?? "";
     expect(text).toContain("Your number is registered to your business, not to us.");
     expect(text).not.toContain("our own telephony account");
@@ -186,6 +188,7 @@ describe("what the page offers", () => {
     const { container } = await render(NOTHING_ON_FILE);
 
     await screen.findByText("Not open yet");
+    openEveryInfo(container);
     const held = container.querySelector('[data-section="on-file"]');
     expect(held?.textContent).not.toContain("Signed for the business by");
     expect(held?.textContent).not.toContain("Our file reference");
@@ -197,6 +200,7 @@ describe("what the page offers", () => {
   it("says the record shown is the whole record", async () => {
     const { container } = await render(VERIFIED);
     await screen.findByText("What we hold about your business");
+    openEveryInfo(container);
     expect(container.textContent).toContain(
       "That is the whole record. Nothing else about you is stored.",
     );
@@ -214,6 +218,7 @@ describe("the refusals stated on the page", () => {
   async function unverified() {
     const rendered = await render(NOTHING_ON_FILE);
     await screen.findByText("Not open yet");
+    openEveryInfo(rendered.container);
     return rendered;
   }
 

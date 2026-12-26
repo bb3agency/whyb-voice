@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * INVITE SOMEONE: their email, their role, Send invite, beside the list of people.
- * The role's one line of what it can do sits under the role, so the choice is made knowing
+ * INVITE SOMEONE: "Invite [email] as [Staff]", over the list of people.
+ * The role's one line of what it can do sits under the sentence, so the choice is made knowing
  * what it means. It replaced a drawer opened from the header: an invite is two fields, and
  * a drawer for two fields hid the one thing an owner comes to this screen to do.
  *
@@ -12,17 +12,18 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Section } from "@/components/console/section";
+import { FORM_SENTENCE, PickChip } from "@/components/callSentence";
+import { Panel } from "@/components/console/panel";
 import { useFormValidation } from "@/components/formValidation";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { FIELD, FIELD_LABEL, ProblemNotice } from "@/components/ui";
+import { FIELD, ProblemNotice } from "@/components/ui";
 import { ROLE_COPY, useInviteMember, type CreatedInvitation, type MemberRole } from "@/lib/api/members";
 import { useClientSession } from "@/lib/api/session";
 
 import { ROLES, ROLE_SHORT } from "./roles";
 import { IssuedInvite } from "./teamRows";
 
-/** Where the page's own "Invite someone" goes in one column, where this stands under everybody. */
+/** What a link to the invite lands on. */
 export const INVITE_ANCHOR = "invite-someone";
 
 export function InviteInline({
@@ -50,7 +51,8 @@ export function InviteInline({
 
   return (
     <div id={INVITE_ANCHOR} className="scroll-mt-5">
-    <Section panel title="Invite someone" description="They get an email with a link. It works once, for 72 hours.">
+    <Panel>
+      <h2 className="sr-only">Invite someone</h2>
       <form
         noValidate
         onSubmit={valid.onSubmit(() => {
@@ -65,11 +67,14 @@ export function InviteInline({
           );
         })}
       >
-        {/* The email's refusal sits under its box, outside the label, so it is not folded into
-            the field's accessible name. */}
-        <div className="flex flex-col gap-3">
-          <div className="min-w-0">
-            <label htmlFor={emailField.id} className={FIELD_LABEL}>
+        <div className={FORM_SENTENCE}>
+          <span data-word aria-hidden>
+            Invite
+          </span>
+          {/* The email's refusal sits under its box, outside the label, so it is not folded into
+              the field's accessible name. */}
+          <div className="min-w-0 max-sm:basis-full sm:w-72">
+            <label htmlFor={emailField.id} className="sr-only">
               Their email address
             </label>
             <input
@@ -87,38 +92,34 @@ export function InviteInline({
               }}
               autoComplete="off"
               placeholder="name@example.com"
-              className={FIELD}
+              className={`${FIELD} mt-0!`}
             />
             {valid.error("email")}
           </div>
-          <div>
-            <label htmlFor="team-invite-role" className={FIELD_LABEL}>
-              Role
-            </label>
-            <select
-              id="team-invite-role"
-              value={role}
-              disabled={invite.isPending}
-              onChange={(e) => setRole(e.target.value as MemberRole)}
-              className={FIELD}
-            >
-              {ROLES.map((value) => (
-                <option key={value} value={value}>
-                  {ROLE_COPY[value].label}
-                </option>
-              ))}
-            </select>
-            <p className="mt-1.5 text-meta text-ink-muted">{ROLE_SHORT[role]}</p>
-          </div>
+          <span data-word aria-hidden>
+            as
+          </span>
+          <PickChip
+            id="team-invite-role"
+            label="Role"
+            value={role}
+            disabled={invite.isPending}
+            options={ROLES.map((value) => ({ value, label: ROLE_COPY[value].label }))}
+            onChange={(next) => setRole(ROLES.find((value) => value === next) ?? role)}
+          />
           <ActionButton
             type="submit"
             status={inviteFeedback.status}
             successLabel="Sent"
-            className="w-full justify-center sm:w-auto sm:self-start"
+            className="justify-center max-sm:w-full sm:ml-auto"
           >
             Send invite
           </ActionButton>
         </div>
+        <p className="mt-2 text-meta text-ink-muted">
+          {ROLE_COPY[role].label}: {ROLE_SHORT[role].charAt(0).toLowerCase() + ROLE_SHORT[role].slice(1)}
+        </p>
+        <p className="text-meta text-ink-muted">They get an email with a link. It works once, for 72 hours.</p>
         {invite.error != null && (
           <div className="mt-3">
             <ProblemNotice error={invite.error} />
@@ -130,7 +131,7 @@ export function InviteInline({
           </div>
         )}
       </form>
-    </Section>
+    </Panel>
     </div>
   );
 }

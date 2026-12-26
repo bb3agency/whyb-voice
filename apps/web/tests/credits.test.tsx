@@ -15,7 +15,8 @@ import {
   type SurfaceHolder,
 } from "@/lib/copilot/registry";
 
-import { openEveryInfo, CREDIT_USAGE_PATH, hubUsageIdle, renderBillingHub } from "./billingHub";
+import { openEveryInfo } from "./openInfo";
+import { CREDIT_USAGE_PATH, hubUsageIdle, renderBillingHub } from "./billingHub";
 import { PLATFORM_FEE_OFF, activeTrialBlock } from "./fixtures/sharedReads";
 import { problem, renderClientPage, stillLoading } from "./harness";
 

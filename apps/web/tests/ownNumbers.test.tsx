@@ -984,7 +984,7 @@ describe("the step card on Verify your business", () => {
       },
       [OWN_NUMBERS_PATHS.status]: status({ step: "business_details", business_status: "submitted" }),
     });
-    expect(await screen.findByText("Phone numbers in your business's name")).toBeTruthy();
+    expect(await screen.findByText("A phone number in your business's name")).toBeTruthy();
     expect(screen.getByText("Next: approval of your business details.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open Phone numbers" }).getAttribute("href")).toContain(
       "/c/acme/phone-number",

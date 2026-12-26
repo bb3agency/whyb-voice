@@ -1,21 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
-import { CalendarClock, PhoneForwarded, PhoneOutgoing, Wallet } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { CalendarClock, PhoneForwarded, PhoneOutgoing, Plus, Wallet } from "lucide-react";
 
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { useCallbackWhen } from "@/components/calls/followUpActions";
 import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { FORM_SENTENCE, PickChip, RowInfo, SettingLine } from "@/components/callSentence";
+import { PageStack, Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { PaperworkButton } from "@/components/paperwork/PaperworkButton";
 import { paperworkKinds, usePaperwork } from "@/components/paperwork/context";
 import {
   FIELD,
-  FIELD_LABEL,
   NoticeBox,
   ProblemNotice,
   SECONDARY_BUTTON,
@@ -57,7 +57,7 @@ import { windowWords } from "../campaigns/callingWindow";
  *
  * PRIMARY JOB: have an agent ring one person, now or at a time, and watch it happen.
  *
- * - Who, which agent, why, when; one column, labels above, the primary button names the act
+ * - The form is one sentence: which agent calls whom, to tell them what, then when; the primary button names the act
  *   ("Call now" / "Book the call"). A lead's or a call's Call button arrives pre-filled and
  *   shows the person instead of the number field.
  * - Only agents that can place calls are offered (`canDialOut`), the first chosen.
@@ -113,6 +113,9 @@ export function MakeCallScreen({
   const [reason, setReason] = useState(typed.reason ?? "");
   const [details, setDetails] = useState(typed.details ?? "");
   const [tried, setTried] = useState(false);
+  const [more, setMore] = useState(Boolean(typed.details));
+  // The box was just asked for, so it takes the focus its button had.
+  const opened = useRef(false);
   const [result, setResult] = useState<OneCallResult | null>(null);
   // Who and what was sent: the form can be typed in while the answer is on its way, and the result
   // names the call that was made.
@@ -209,6 +212,7 @@ export function MakeCallScreen({
     setName("");
     setReason("");
     setDetails("");
+    setMore(false);
     setByNumber(true);
     setMode("now");
   };
@@ -258,17 +262,6 @@ export function MakeCallScreen({
         }
       />
       <AnswersOnlyNotice />
-      {/* On a phone: the form, what is booked, the history. */}
-      <PageColumns
-        mixed
-        side={
-          <>
-            {booked ? <InOrder place={2}>{booked}</InOrder> : null}
-            <InOrder place={3}>{recent}</InOrder>
-          </>
-        }
-      >
-        <InOrder place={1}>
           <div ref={panel} style={{ "--held": placed || result?.status === "scheduled" ? `${held}px` : "0px" } as CSSProperties}>
           {placed ? (
             // The call just placed takes the form's place: one thing to watch, where the
@@ -284,23 +277,31 @@ export function MakeCallScreen({
                   <Booked result={result} person={sent?.person ?? person} asked={sent?.asked ?? asked} onAnother={startOver} />
                 ) : (
                   <form ref={form} noValidate onSubmit={submit} className="space-y-5">
-                    <Who
-                      fromCall={fromCall}
-                      fromLead={fromLead}
-                      busy={busy}
-                      lead={lead}
-                      call={call}
-                      later={mode === "later"}
-                      onChange={() => {
-                        setByNumber(true);
-                        make.reset();
-                        setResult(null);
-                      }}
-                      numberFields={
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                    <div className={FORM_SENTENCE}>
+                      {fromCall ? null : agents.isLoading ? (
+                        <Skeleton rows={1} label="Loading your agents" />
+                      ) : agents.data && agent ? (
+                        <>
+                          <PickChip
+                            label="Agent"
+                            value={agent.id}
+                            options={dialers.map((a) => ({ value: a.id, label: a.name }))}
+                            onChange={(next) => {
+                              setChosenAgent(next);
+                              askedAnew();
+                            }}
+                          />
+                          <span data-word aria-hidden>
+                            calls
+                          </span>
+                        </>
+                      ) : null}
+                      {byNumber ? (
+                        <>
                           <Field
                             label="Phone number"
-                            hint="10-digit mobile, or start with +"
+                            hideLabel
+                            className="max-sm:basis-full sm:w-56"
                             error={phoneError ?? serverFieldError("phone")}
                           >
                             {(control) => (
@@ -310,7 +311,7 @@ export function MakeCallScreen({
                                 {ownCountry ? null : (
                                   <span
                                     aria-hidden
-                                    className="pointer-events-none absolute inset-y-0 left-3 mt-1 flex items-center text-body text-ink-muted"
+                                    className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-body text-ink-muted"
                                   >
                                     +91
                                   </span>
@@ -322,34 +323,74 @@ export function MakeCallScreen({
                                   autoComplete="tel-national"
                                   value={phone}
                                   maxLength={20}
+                                  placeholder="their number"
                                   onChange={(event) => {
                                     setPhone(event.target.value);
                                     askedAnew();
                                   }}
-                                  className={`${FIELD} ${ownCountry ? "" : "pl-11"} tabular-nums`}
+                                  className={`${FIELD} mt-0! ${ownCountry ? "" : "pl-11"} tabular-nums`}
                                 />
                               </div>
                             )}
                           </Field>
-                          <Field label="Name (optional)" hint="Your agent greets them by it.">
+                          <span data-word aria-hidden>
+                            and greets them as
+                          </span>
+                          <Field label="Name (optional)" hideLabel className="max-sm:basis-full sm:w-56">
                             {(control) => (
                               <input
                                 {...control}
                                 value={name}
                                 maxLength={NAME_MAX}
                                 autoComplete="off"
+                                placeholder="their name (optional)"
                                 onChange={(event) => setName(event.target.value)}
-                                className={FIELD}
+                                className={`${FIELD} mt-0!`}
+                              />
+                            )}
+                          </Field>
+                        </>
+                      ) : (
+                        <Who
+                          fromCall={fromCall}
+                          busy={busy}
+                          lead={lead}
+                          call={call}
+                          later={mode === "later"}
+                          onChange={() => {
+                            setByNumber(true);
+                            make.reset();
+                            setResult(null);
+                          }}
+                        />
+                      )}
+                      {fromCall ? null : (
+                        <div className={`${FORM_SENTENCE} basis-full`}>
+                          <span data-word aria-hidden>
+                            to tell them
+                          </span>
+                          <Field
+                            label="Why are you calling?"
+                            hideLabel
+                            className="flex-1 max-sm:basis-full sm:min-w-64"
+                            error={reasonError ?? serverFieldError("reason")}
+                          >
+                            {(control) => (
+                              <input
+                                {...control}
+                                value={reason}
+                                maxLength={REASON_MAX}
+                                placeholder={example ? `For example: ${example}` : "why you are calling, in one line"}
+                                onChange={(event) => setReason(event.target.value)}
+                                className={`${FIELD} mt-0!`}
                               />
                             )}
                           </Field>
                         </div>
-                      }
-                    />
+                      )}
+                    </div>
 
-                    {fromCall ? null : agents.isLoading ? (
-                      <Skeleton rows={1} label="Loading your agents" />
-                    ) : agents.data === undefined ? (
+                    {fromCall || agents.isLoading ? null : agents.data === undefined ? (
                       <ProblemNotice what="Your agents did not load." error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => void agents.refetch()} />
                     ) : noDialer ? (
                       <NoticeBox tone="warn">
@@ -358,80 +399,41 @@ export function MakeCallScreen({
                           Set one up
                         </Link>
                       </NoticeBox>
-                    ) : (
-                      <Field label="Agent" hint={dialers.length === 1 ? "Your agent that places calls." : undefined}>
-                        {(control) => (
-                          <select
-                            {...control}
-                            value={agent?.id ?? ""}
-                            onChange={(event) => {
-                              setChosenAgent(event.target.value);
-                              askedAnew();
-                            }}
-                            className={FIELD}
-                          >
-                            {dialers.map((a) => (
-                              <option key={a.id} value={a.id}>
-                                {a.name}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </Field>
-                    )}
+                    ) : null}
 
                     {fromCall ? (
                       <p className="text-body text-ink-muted">Your agent picks up where the last call stopped.</p>
+                    ) : more ? (
+                      <Field label="Anything else your agent should know? (optional)">
+                        {(control) => (
+                          <textarea
+                            {...control}
+                            ref={(box) => {
+                              if (!box || !opened.current) return;
+                              opened.current = false;
+                              box.focus();
+                            }}
+                            value={details}
+                            rows={2}
+                            maxLength={DETAILS_MAX}
+                            onChange={(event) => setDetails(event.target.value)}
+                            className={FIELD}
+                          />
+                        )}
+                      </Field>
                     ) : (
-                      <>
-                        <Field
-                          label="Why are you calling?"
-                          hint={example ? `Your agent tells them. For example: ${example}` : "Your agent tells them. One line."}
-                          error={reasonError ?? serverFieldError("reason")}
-                        >
-                          {(control) => (
-                            <input
-                              {...control}
-                              value={reason}
-                              maxLength={REASON_MAX}
-                              onChange={(event) => setReason(event.target.value)}
-                              className={FIELD}
-                            />
-                          )}
-                        </Field>
-                        <Field label="Anything else your agent should know? (optional)">
-                          {(control) => (
-                            <textarea
-                              {...control}
-                              value={details}
-                              rows={2}
-                              maxLength={DETAILS_MAX}
-                              onChange={(event) => setDetails(event.target.value)}
-                              className={FIELD}
-                            />
-                          )}
-                        </Field>
-                      </>
+                      <button type="button" onClick={() => {
+                          opened.current = true;
+                          setMore(true);
+                        }}
+                        className={TEXT_ACTION}
+                      >
+                        <Plus aria-hidden className="h-4 w-4" />
+                        Anything else your agent should know
+                      </button>
                     )}
 
-                    <div className="space-y-2">
-                      {/* The switch has its own name for a screen reader. */}
-                      <span aria-hidden className={FIELD_LABEL}>
-                        When
-                      </span>
-                      <SegmentedControl
-                        label="When to call"
-                        options={WHEN_OPTIONS}
-                        value={mode}
-                        onValueChange={(value) => {
-                          setMode(value === "later" ? "later" : "now");
-                          askedAnew();
-                        }}
-                      />
-                      {mode === "later" ? (
-                        <div className="pt-2">{when.fields}</div>
-                      ) : null}
-                    </div>
+                    {mode === "later" ? when.fields : null}
 
                     {cantCallBack && eligibility.data?.reason ? (
                       <NoticeBox tone="warn" role="status">
@@ -453,15 +455,24 @@ export function MakeCallScreen({
                     ) : null}
                     {allAtFields ? null : <ProblemNotice error={make.error} shownAtField={["phone", "reason"]} />}
 
-                    <div className="flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="text-meta text-ink-muted">Do-not-call, calling hours and credit are checked first.</p>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                      {/* The switch has its own name for a screen reader. */}
+                      <SegmentedControl
+                        label="When to call"
+                        options={WHEN_OPTIONS}
+                        value={mode}
+                        onValueChange={(value) => {
+                          setMode(value === "later" ? "later" : "now");
+                          askedAnew();
+                        }}
+                      />
                       <ActionButton
                         type="submit"
                         status={result?.status === "blocked" ? "idle" : feedback.status}
                         pendingLabel={make.variables?.at ? "Booking…" : "Calling…"}
                         successLabel={mode === "now" ? "Calling" : "Booked"}
                         disabled={busy || (!fromCall && !agent) || Boolean(cantCallBack)}
-                        className="justify-center max-sm:w-full"
+                        className="justify-center max-[25rem]:w-full"
                       >
                         {mode === "now" ? (
                           <PhoneOutgoing aria-hidden className="h-4 w-4" />
@@ -474,11 +485,24 @@ export function MakeCallScreen({
                   </form>
                 )}
               </Panel>
+              {result?.status === "scheduled" ? null : (
+                <div className="mt-2 px-1">
+                  <SettingLine className="text-meta leading-snug! text-ink-muted!">
+                    Do-not-call, calling hours and credit are checked first.
+                    {byNumber ? (
+                      <RowInfo about="the call">
+                        <p>Type a 10-digit mobile number, or start with + for another country.</p>
+                        <p>Your agent greets them by the name, and tells them why you are calling.</p>
+                      </RowInfo>
+                    ) : null}
+                  </SettingLine>
+                </div>
+              )}
             </section>
           )}
           </div>
-        </InOrder>
-      </PageColumns>
+      {booked}
+      {recent}
     </PageStack>
   );
 }
@@ -488,28 +512,23 @@ function numberTyped(typed: string): string | null {
   return normalizePhone(typed) ?? (typed.trim() || null);
 }
 
-/** Who the call is to: the number fields, or the person a lead or a call named. */
+/** The person a lead or a call named, in the form's sentence. */
 function Who({
   fromCall,
-  fromLead,
   lead,
   call,
   onChange,
   later,
   busy,
-  numberFields,
 }: {
   fromCall: boolean;
-  fromLead: boolean;
   /** The call is being placed: who it is to is settled until the answer is in. */
   busy: boolean;
   lead: ReturnType<typeof useLead>;
   call: ReturnType<typeof useCall>;
   onChange: () => void;
   later: boolean;
-  numberFields: ReactNode;
 }) {
-  if (!fromCall && !fromLead) return <>{numberFields}</>;
   const read = fromCall ? call : lead;
   if (read.isLoading) return <Skeleton rows={1} label="Loading who to call" />;
   if (!read.data) {
@@ -525,19 +544,18 @@ function Who({
   const who = fromCall
     ? { name: call.data?.lead_name ?? null, phone: call.data?.caller_e164 ?? null }
     : { name: lead.data?.name ?? null, phone: lead.data?.phone_e164 ?? null };
+  const named = who.name?.trim();
   return (
-    <div className="flex items-start justify-between gap-3 rounded-md bg-surface-muted px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-meta text-ink-muted">{fromCall ? (later ? "Call-back to" : "Calling back") : later ? "Call to" : "Calling"}</p>
-        <p className="break-words text-body font-semibold text-ink">{who.name?.trim() || formatPhone(who.phone)}</p>
-        {who.name?.trim() && who.phone ? (
-          <p className="text-meta tabular-nums text-ink-muted">{formatPhone(who.phone)}</p>
-        ) : null}
-      </div>
-      <ActionButton variant="secondary-sm" onClick={onChange} disabled={busy} className="shrink-0">
+    <>
+      <span data-word className="min-w-0 [overflow-wrap:anywhere]">
+        {fromCall ? (later ? "Call back " : "Calling back ") : null}
+        <span className="font-semibold">{named || formatPhone(who.phone)}</span>
+        {named && who.phone ? <span className="tabular-nums text-ink-muted"> {formatPhone(who.phone)}</span> : null}
+      </span>
+      <ActionButton variant="text" onClick={onChange} disabled={busy} className="my-1 shrink-0">
         Someone else
       </ActionButton>
-    </div>
+    </>
   );
 }
 

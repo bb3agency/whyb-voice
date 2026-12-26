@@ -12,7 +12,7 @@
 import { useState } from "react";
 
 import { idleDurationLabel } from "@/components/authn/adminIdleTimeoutModal";
-import { ROW_BLOCK } from "@/components/authn/accountSections";
+import { ROW_BLOCK } from "@/components/authn/accountRow";
 import { AuthProblemNotice } from "@/components/authn/fields";
 import { SettingRow } from "@/components/console/settingRow";
 import { ToggleSwitch } from "@/components/ui";

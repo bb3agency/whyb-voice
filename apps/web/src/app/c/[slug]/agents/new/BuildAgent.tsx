@@ -4,7 +4,6 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, Panel } from "@/components/console/panel";
 import { StepFlow } from "@/components/console/stepFlow";
 import { ProblemNotice, RestrictionNote, formatCallCap } from "@/components/ui";
 import { agentNameProblem } from "@/lib/agentNameProblem";
@@ -92,22 +91,12 @@ export function BuildAgent({ slug }: { slug: string }) {
       <PageTop
         title="New agent"
         back={{ href: href(`/c/${slug}/agents`), label: "All agents" }}
-        summary={done ? NEW_AGENT.doneSummary : NEW_AGENT.summary}
+        summary={done ? NEW_AGENT.doneSummary : undefined}
+        actions={<NewAgentRail current={made === null ? 0 : at === "voice" ? 1 : 2} voiceless={voice === "skipped"} />}
       />
-      <PageColumns
-        sideFirst
-        side={
-          <aside className="min-w-0" aria-label="Your progress">
-            <Panel>
-              <NewAgentRail current={made === null ? 0 : at === "voice" ? 1 : 2} voiceless={voice === "skipped"} />
-            </Panel>
-          </aside>
-        }
-      >
-        <section className="min-w-0" aria-label="This step">
-          {step}
-        </section>
-      </PageColumns>
+      <section className="min-w-0" aria-label="This step">
+        {step}
+      </section>
     </>
   );
 }

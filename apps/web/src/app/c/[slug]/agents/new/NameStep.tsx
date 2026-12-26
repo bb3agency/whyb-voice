@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { FORM_SENTENCE } from "@/components/callSentence";
 import { TEXT_ACTION } from "@/components/console/section";
 import { Panel } from "@/components/console/panel";
 import { ANY_LENGTH_LABEL, ProblemNotice, RestrictionNote } from "@/components/ui";
@@ -138,22 +139,30 @@ export function NameStep({
   };
 
   return (
-    <Panel className="space-y-5">
-      <div>
-        <h2 className="text-title text-ink">Your new agent</h2>
-        <p className="mt-1 text-body text-ink-muted">{NEW_AGENT.nameStepHint}</p>
-      </div>
+    <Panel className="space-y-4">
+      <h2 className="sr-only">Your new agent</h2>
       <RestrictionNote reason={write.reason} />
       <form
         noValidate
-        className="space-y-5"
+        className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        <NameField value={name} onChange={setName} error={shownNameProblem} disabled={locked} />
-        <LanguageField value={language} onChange={setLanguage} disabled={locked} />
+        <div className={FORM_SENTENCE}>
+          <span data-word aria-hidden>
+            Callers hear the name
+          </span>
+          <NameField inSentence value={name} onChange={setName} error={shownNameProblem} disabled={locked} />
+          <span data-word aria-hidden>
+            and it greets them in
+          </span>
+          <LanguageField inSentence value={language} onChange={setLanguage} disabled={locked} />
+        </div>
+        <div className="border-y border-line">
+          <ComplianceFloor />
+        </div>
         {create.error && refusedName === null ? <ProblemNotice error={create.error} /> : null}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <ActionButton
@@ -166,17 +175,14 @@ export function NameStep({
             Create agent
           </ActionButton>
           <p className="text-meta text-ink-muted">{NEW_AGENT.createdOff}</p>
+          {/* No way on for someone who cannot create one. */}
+          {locked ? null : (
+            <button type="button" className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL} mx-0 max-sm:-ml-2 sm:-mr-2 sm:ml-auto`} onClick={onMore}>
+              {NEW_AGENT.moreChoices}
+            </button>
+          )}
         </div>
       </form>
-      <ComplianceFloor />
-      {/* No way on for someone who cannot create one. */}
-      {locked ? null : (
-        <div className="border-t border-line pt-3">
-          <button type="button" className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`} onClick={onMore}>
-            {NEW_AGENT.moreChoices}
-          </button>
-        </div>
-      )}
     </Panel>
   );
 }
