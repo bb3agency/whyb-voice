@@ -25,6 +25,7 @@ import { noFill } from "@/lib/copilot/types";
 import { useCampaignWorkspace } from "@/lib/api/campaignWorkspace";
 import { useInboundLine } from "@/lib/api/inboundLines";
 import type { LightName } from "@/lib/light/palettes";
+import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import {
   documentLine,
   firstAgentOf,
@@ -125,6 +126,11 @@ export function MeetYourAgent({ slug }: { slug: string }) {
   // What the step on the screen puts on the card: the voice being played, an answer as it is said.
   const [sounding, setSounding] = useState<string | null>(null);
   const [heard, setHeard] = useState<Heard | null>(null);
+  // Neither is kept anywhere until its step is finished, and a phone reloads a tab left for a moment.
+  useUnsavedGuard(
+    (stage === "brief" && briefDraft !== null && briefDraft.trim() !== (run.data?.brief ?? "").trim()) ||
+      (stage === "questions" && given !== null && Object.keys(given.answers).length > 0),
+  );
 
   const workLoaded = (lineId === null || line.data !== undefined) && (campaignId === null || campaign.data !== undefined);
   const loaded =
