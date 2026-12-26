@@ -6,7 +6,8 @@ import { Head, NAME, Section, TRAY, TRAY_EDGE, WORDS } from "./frame";
 
 /**
  * The console itself. The pictures are photographs of our real screens on made-up people, taken
- * by `apps/web/scripts/home-pictures.mjs`; take them again when a screen in them changes.
+ * by `apps/web/scripts/home-pictures.mjs`; take them again when a screen in them changes
+ * (`tests/homePictures.test.ts` says so when the menu they show has).
  */
 const SCREENS: readonly { name: string; short: string; words: string; file: string; alt: string }[] = [
   {
@@ -14,7 +15,7 @@ const SCREENS: readonly { name: string; short: string; words: string; file: stri
     short: "Calls",
     words: "Who called, what they wanted and how it ended.",
     file: "calls",
-    alt: "The Calls screen: each caller with one line on what they wanted, the outcome, the length and the time.",
+    alt: "The Calls screen: each caller with how the call ended, who took it, its length and the day.",
   },
   {
     name: "Transcript and recording",
@@ -28,13 +29,13 @@ const SCREENS: readonly { name: string; short: string; words: string; file: stri
     short: "Leads",
     words: "Each lead shows its stage, so you know who to call first.",
     file: "leads",
-    alt: "The Leads screen: people in a table, each with a stage such as New, Contacted or Interested, and a Call button.",
+    alt: "The Leads screen: each person with a stage such as New, Contacted or Interested, what they asked for, and a button to call.",
   },
 ];
 
 /** The day they were taken, in their address: a browser keeps a picture for hours, and would show the
  *  screens as they were. Change it with the pictures. */
-const TAKEN = "2026-12-25";
+const TAKEN = "2026-12-27";
 
 export function Screens() {
   const [chosen, setChosen] = useState(0);
