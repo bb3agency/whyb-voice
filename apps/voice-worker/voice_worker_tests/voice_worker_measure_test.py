@@ -175,6 +175,41 @@ def test_what_a_run_will_spend_is_bounded_by_its_own_limits(stand: Stand) -> Non
     assert "1,000 tokens, counted just now by Google" in m.spend_text(session, spent, 2)
 
 
+def test_the_voice_timed_alone_is_named(stand: Stand) -> None:
+    session = VoiceSession.model_validate(session_for("s", stand.doubles))
+    koyal = session.model_copy(
+        update={"speaking": session.speaking.model_copy(update={"provider": "plivo"})}
+    )
+    text = m.spend_text(koyal, m.spend_before(koyal, LINES, 2, 10), 2)
+    assert "characters to Plivo" in text and "Gnani" not in text
+
+
+async def test_a_line_the_loop_closes_in_the_middle_keeps_the_turns_before_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run that has spent its money must not end in a traceback because the last call hung up."""
+    monkeypatch.setattr(m, "MAX_LINE_S", -1.8)
+
+    async def opened(*_: Any) -> float:
+        return 1.0
+
+    monkeypatch.setattr(Phone, "_until_spoken", opened)
+
+    async def hangs_up(socket_: Any) -> None:
+        await socket_.recv()
+        await socket_.close()
+
+    async with websockets.serve(hangs_up, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        sound = tone(1.0)
+        line = SpokenLine(CallerLine("a", "te-IN"), sound, len(sound))
+        phone = Phone(f"ws://127.0.0.1:{port}", [line], 1)
+        await phone.run()
+    assert [turn.stopped_at for turn in phone.log] == [None]
+    [record] = m.match_turns(phone, [], 0.0, phone.lines)
+    assert record.timing is None
+
+
 # -- matching the phone's turns to the ledger's --------------------------------------------------
 
 
