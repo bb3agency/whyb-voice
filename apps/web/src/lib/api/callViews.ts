@@ -29,8 +29,11 @@ export const callViewsKey = (session: Session) => ["lead-views", session.orgSlug
 export function useCallViews(session: Session): UseQueryResult<CallView[]> {
   return useQuery({
     queryKey: callViewsKey(session),
-    queryFn: async () =>
-      (await apiRequest<Schemas["CallSavedViewListOut"]>(session, "/v1/calls/views")).items,
+    queryFn: async (): Promise<CallView[]> => {
+      // A view belongs to one person of the account, so an operator viewing it has none to read.
+      if (session.impersonateOrg) return [];
+      return (await apiRequest<Schemas["CallSavedViewListOut"]>(session, "/v1/calls/views")).items;
+    },
   });
 }
 

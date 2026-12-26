@@ -521,8 +521,11 @@ export function useLeadFacets(session: Session, lens: LeadLens): UseQueryResult<
 export function useSavedViews(session: Session): UseQueryResult<SavedView[]> {
   return useQuery({
     queryKey: ["lead-views", session.orgSlug],
-    queryFn: async () =>
-      (await apiRequest<Schemas["SavedViewListOut"]>(session, "/v1/leads/views")).items,
+    queryFn: async (): Promise<SavedView[]> => {
+      // A view belongs to one person of the account, so an operator viewing it has none to read.
+      if (session.impersonateOrg) return [];
+      return (await apiRequest<Schemas["SavedViewListOut"]>(session, "/v1/leads/views")).items;
+    },
   });
 }
 

@@ -124,8 +124,10 @@ def checked_labels(labels: dict[str, str]) -> dict[str, str]:
 )
 async def get_stages(
     session: Session,
-    principal: Annotated[Principal, Depends(requires("leads:read", realm="client"))],
+    principal: Annotated[Principal, Depends(requires("leads:read"))],
 ) -> LeadStagesOut:
+    """In a view-as session too: every screen names a stage by these, and refused, an operator
+    read "Goal reached" where the client on the phone reads their own word."""
     assert principal.tenant_id is not None
     return stages_out(await service.stage_labels(session, tenant_id=principal.tenant_id))
 

@@ -40,6 +40,7 @@ from apps.api.core.rbac import (
     VIEW_AS_MUTATIONS,
     VIEW_AS_WITHHELD_ACTS,
 )
+from apps.api.crm import stage_labels
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from fastapi import Request
@@ -132,6 +133,21 @@ async def test_an_impersonated_write_lands_and_names_the_operator_and_the_grant(
         "without the grant id the row says 'an admin changed this client's setting' and "
         "cannot say the admin was inside the client's own session"
     )
+
+
+async def test_an_operator_reads_the_stages_by_the_clients_own_names() -> None:
+    """Every screen of the view names a stage by this read."""
+    _admin_id, token = await _make_admin()
+    org = await _make_org()
+    async with tenant_session(uuid.UUID(str(org["id"]))) as session:
+        await stage_labels.save_stage_labels(
+            session, tenant_id=uuid.UUID(str(org["id"])), labels={"hot": "Order placed"}
+        )
+    async with _client() as http:
+        headers = await view_as_headers(http, token, str(org["slug"]))
+        read = await http.get("/v1/lead-stages", headers=headers)
+    assert read.status_code == 200, read.text
+    assert "Order placed" in [stage["label"] for stage in read.json()["stages"]]
 
 
 async def test_the_write_names_the_same_grant_the_session_started_with() -> None:
