@@ -241,6 +241,11 @@ async def _apply_person(ref: str, fields: Mapping[str, Any]) -> str:
         if facts.phoned_at is not None:
             heard = 0 if status in records.PERSON_UNREACHED else talked
             await records.save_facts(session, facts.model_copy(update={"phone_s": heard}), call_id)
+        if row.carrier == "exotel" and (
+            status in _EXOTEL_OVER or status in records.PERSON_UNREACHED
+        ):
+            # Its flow tells us of no other end of the business's own phone.
+            await session.execute(_RELAYED_OVER_SQL, {"ccid": row.carrier_call_id})
         if row.carrier == "exotel" and status in _EXOTEL_OVER and rung:
             await session.execute(
                 text(

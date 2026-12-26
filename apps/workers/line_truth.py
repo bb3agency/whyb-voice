@@ -128,7 +128,8 @@ async def _end_what_plivo_has_not(plivo: PlivoCarrier, listed: set[str], began: 
 
 
 async def _end_relayed(listed: set[str], began: datetime) -> int:
-    """The business's own phones, by the callers' ids: nothing asks about these one by one."""
+    """The business's own phones, by the callers' ids: nothing asks about these one by one. Only
+    Plivo's: its lists never name a call on another carrier, whose own word ends it."""
     ended = 0
     async with untenanted_session() as session:
         tenants = await clients_relaying(session)
@@ -137,7 +138,7 @@ async def _end_relayed(listed: set[str], began: datetime) -> int:
             done = await session.execute(
                 text(
                     "UPDATE relayed_calls SET over_at = now(), updated_at = now() "
-                    "WHERE over_at IS NULL AND began_at < :before "
+                    "WHERE carrier = 'plivo' AND over_at IS NULL AND began_at < :before "
                     "AND NOT carrier_call_id = ANY(:listed)"
                 ),
                 {"before": began - YOUNG, "listed": sorted(listed)},
