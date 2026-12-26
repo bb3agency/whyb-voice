@@ -78,6 +78,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
 from apps.api.engine.clear_companies import KOYAL
+from apps.api.engine.own_stack import PREVIEW_TEXT_MAX
 
 log = get_logger(__name__)
 
@@ -113,7 +114,7 @@ CLIENT_PREVIEWS_PER_DAY: Final = 20
 _PREVIEW_COUNTER_TTL_S: Final = 25 * 3600
 _PREVIEW_COUNTER_PREFIX: Final = "whyb:voice-preview"
 #: The engine caps a spoken preview line (the adapter refuses longer).
-PREVIEW_TEXT_MAX_CHARS: Final = 200
+PREVIEW_TEXT_MAX_CHARS: Final = PREVIEW_TEXT_MAX
 #: The fields the old model refuses.
 _NEEDS_NEWER_MODEL: Final = ("speed", "volume", "emotion")
 

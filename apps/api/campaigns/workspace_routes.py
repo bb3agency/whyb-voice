@@ -46,6 +46,7 @@ from apps.api.campaigns import notes as campaign_notes
 from apps.api.campaigns import settings as campaign_settings_rules
 from apps.api.campaigns.engine_agent import needs_its_own, put_campaign_live
 from apps.api.campaigns.engine_numbers import platform_lines
+from apps.api.campaigns.models import OPENING_B_MAX
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
@@ -1055,7 +1056,6 @@ async def answer_question(
 
 # --- What a campaign's calls teach it, its opening test and its test call (D-992) ----------
 
-OPENING_B_MAX: Final = 200
 _FORMATTING: Final = re.compile(r"[*#`_~|\[\]<>{}]")
 
 

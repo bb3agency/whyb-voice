@@ -25,6 +25,7 @@ from apps.api.agents.call_mistakes import LESSONS, MistakeStatus, mistake_status
 from apps.api.agents.mistake_fixes import Holder, HolderKind
 from apps.api.campaigns.learning import ANSWERED_SQL
 from apps.api.crm.cut_short import cut_short_sql
+from apps.api.crm.outcomes import HUNG_UP_EARLY_S
 
 #: How far back every reading looks: the call-mistake window, so a kind counted here is one
 #: the agent's own list counts too.
@@ -34,7 +35,7 @@ MIN_JUDGED_CALLS: Final = 10
 #: Answered calls before an early hang-up rate is shown, for this holder and for its peers.
 MIN_ANSWERED_CALLS: Final = 20
 #: A hang-up this soon after answering is one in the opening line.
-EARLY_HANG_UP_S: Final = 20
+EARLY_HANG_UP_S: Final = HUNG_UP_EARLY_S
 #: The mistake kinds shown, most calls first.
 TOP_MISTAKES: Final = 5
 #: The steps read; a script has far fewer, and a reading from an older, longer script stops

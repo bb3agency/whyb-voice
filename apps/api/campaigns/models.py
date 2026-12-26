@@ -77,6 +77,10 @@ CONTACT_STATUSES = (
 TEMPLATE_STATUSES = ("draft", "submitted", "approved", "rejected")
 
 
+#: The second opening of a test of two (`campaigns.opening_b`).
+OPENING_B_MAX = 200
+
+
 class Campaign(PKMixin, TimestampMixin, Base):
     __tablename__ = "campaigns"
     __table_args__ = (
