@@ -21,8 +21,10 @@ from apps.api.core.settings import get_settings
 from apps.api.reliability import carrier_signing
 from apps.api.reliability.call_claims import CARRIER_PATH
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
+from apps.workers import carrier_signing as signing_job
 from apps.workers.carrier_signing import keep_carrier_signing
 from main import app as voice_app
+from sqlalchemy import text
 from tests.own_loop_fakes import LOOP_SETTINGS, plivo_headers
 from whyb_shared.plivo_signature import (
     MAIN_SIGNATURE_HEADER,
@@ -269,6 +271,27 @@ async def test_the_workers_keep_the_deployments_token_sealed(
     monkeypatch.setattr(get_settings(), "plivo_auth_token", None)
     assert await keep_carrier_signing({}) == "none"
     assert await get_redis().get(carrier_signing.KEY) is None
+
+
+@pytest.mark.parametrize("why", ["saved", "database_away"])
+async def test_a_worker_that_has_not_read_the_token_leaves_the_one_that_is_kept(
+    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    """One started while the database was away holds no credential of the console's. The token it
+    cleared then was what every incoming call is checked with, so each caller was refused."""
+    assert await keep_carrier_signing({}) == "kept"
+    monkeypatch.setattr(get_settings(), "plivo_auth_token", None)
+    if why == "saved":
+        monkeypatch.setattr(signing_job, "_SAVED_SQL", text("SELECT true"))
+    else:
+        monkeypatch.setattr(signing_job, "_SAVED_SQL", text("SELECT nothing FROM nowhere"))
+    assert await keep_carrier_signing({}) == "unread"
+    carrier_signing.forget()
+    assert await carrier_signing.plivo_tokens() == (TOKEN,)
+    path = _at("plivo/answer")
+    signed = plivo_headers(_as_written(path), params=FORM)
+    answered, raised = await _post(hooks, path, signed)
+    assert answered.status_code == 200 and raised == []
 
 
 # --- only what was signed is believed ------------------------------------------------------------
