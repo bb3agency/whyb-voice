@@ -68,8 +68,7 @@ class _Account:
     template: UUID | None
     owner: UUID | None
     has_call_new_leads: bool
-    #: What a call the starters place can come to: it belongs to no campaign or line, so it
-    #: reads the agent's list (`call_outcomes.outcomes_for_call`), the starting set without one.
+    #: What a call the starters place can come to (`dial_through.direct_call_outcomes_sql`).
     outcomes: tuple[BusinessOutcome, ...] = ()
     #: The date details the account's agents capture, in agent order.
     date_fields: tuple[DateField, ...] = ()
@@ -143,7 +142,7 @@ async def _first(session: AsyncSession, sql: str) -> UUID | None:
 
 
 async def _account(session: AsyncSession) -> _Account:
-    from apps.api.agents.dial_through import holder_resolves_sql
+    from apps.api.agents.dial_through import direct_call_outcomes_sql, holder_resolves_sql
 
     # The oldest calling agent a follow-up's call can be placed through (D-1019).
     agent = await _first(
@@ -155,7 +154,7 @@ async def _account(session: AsyncSession) -> _Account:
     agent_row = (
         await session.execute(
             text(
-                "SELECT a.business_outcomes, a.language_primary, (SELECT n.e164 FROM "
+                f"SELECT {direct_call_outcomes_sql('a')}, a.language_primary, (SELECT n.e164 FROM "
                 "phone_numbers n WHERE n.agent_id = a.id AND n.released_at IS NULL "
                 "ORDER BY n.created_at LIMIT 1) FROM agents a WHERE a.id = :aid"
             ),

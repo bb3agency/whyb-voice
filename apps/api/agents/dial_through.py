@@ -92,6 +92,18 @@ def holder_resolves_sql(agent: str) -> str:
     )
 
 
+def direct_call_outcomes_sql(agent: str) -> str:
+    """SQL for the list a direct call of the `agents` row aliased `agent` is read against when
+    no campaign produced the person: the live line's that carries it (step c, in `_LINE_SQL`'s
+    order), since the call is that line's (`calls.inbound_line_id`), else the agent's own (d)."""
+    line = f"FROM inbound_lines ol WHERE ol.agent_id = {agent}.id AND {live_line_sql('ol')}"
+    return (
+        f"(CASE WHEN EXISTS (SELECT 1 {line}) THEN (SELECT ol.business_outcomes {line} "
+        f"ORDER BY ol.published_at, ol.created_at, ol.id LIMIT 1) "
+        f"ELSE {agent}.business_outcomes END)"
+    )
+
+
 #: The call a direct call follows: the one named, else the person's latest call that came
 #: through a campaign or a line.
 _ORIGIN_CALL_SQL: Final = (
