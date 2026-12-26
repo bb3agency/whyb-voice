@@ -18,6 +18,21 @@ describe("the console junction when it cannot open an account", () => {
   });
 });
 
+describe("the console junction for a person whose only account is closed", () => {
+  it("says so and lets them start again, not sign in to the same page", async () => {
+    await renderClientPage(<ClientConsoleJunction />, {
+      "/v1/me": problem(403, {
+        type: "https://whybvoice.com/problems/account_closed",
+        detail: "This account has been closed and can no longer be signed in to.",
+      }),
+    });
+    expect(await screen.findByRole("heading", { name: "This account is closed" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Set up a new business" }).getAttribute("href")).toContain("/signup/business");
+    expect(screen.getByRole("button", { name: /Sign out/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Sign in again" })).toBeNull();
+  });
+});
+
 describe("the console junction for a person in more than one account", () => {
   it("lists the accounts to choose from, never the API's own words", async () => {
     await renderClientPage(<ClientConsoleJunction />, {
