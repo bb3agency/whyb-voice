@@ -43,6 +43,22 @@ def test_the_same_question_typed_differently_normalises_to_one_string(question: 
     assert normalise(question) == "what are your opening hours"
 
 
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        # Milk and flowers; fowl and yoke: the letters are the same, the vowel signs are not.
+        ("పాలు ధర ఎంత?", "పూల ధర ఎంత?"),
+        ("కోడి ధర", "కాడి ధర"),
+        ("दाल का दाम", "दिल का दाम"),
+    ],
+)
+def test_questions_that_differ_only_in_their_vowel_signs_are_two_questions(
+    one: str, other: str
+) -> None:
+    assert normalise(one) != normalise(other)
+    assert normalise(f"  {one}!  ") == normalise(one)
+
+
 def test_two_different_questions_do_not_normalise_together() -> None:
     """The reach of this tier is "the same question, typed differently" — deliberately NOT
     synonyms and NOT embeddings. A cache that thought these were one question would answer
