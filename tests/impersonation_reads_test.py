@@ -17,6 +17,8 @@ GET that repeats it fails here on the day it is written.
 
 from __future__ import annotations
 
+import uuid
+
 from apps.api.core.rbac import (
     MUTATING_PERMISSIONS,
     iter_api_routes,
@@ -26,6 +28,7 @@ from apps.api.core.rbac import (
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from tests.impersonation_grant_test import _make_admin, _make_org, view_as_headers
+from tests.realm_boundary_test import _make_member
 
 # GETs that legitimately require a mutating permission, each with the reason it is not
 # an instance of the bug. The test asserts these are STILL exempt-worthy by requiring
@@ -502,7 +505,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
 THE_CLIENTS_OWN_READS: dict[str, str] = {
     "/v1/account-closure": "what closing asks of its owner; the operator closes from the console",
     "/v1/billing-address": "where the owner's bills go, changed with a code mailed to the owner",
-    "/v1/lead-stages/suggestions": "names to pick while naming the stages, which the owner does",
     "/v1/announcements": "read against the person's own dismissals, and an operator is no member",
     "/v1/notifications": "one signed-in person's bell, with what that person has seen",
     "/v1/notifications/preferences": "one signed-in person's own alert choices",
@@ -597,6 +599,7 @@ async def test_an_operator_viewing_an_account_reads_its_money_and_its_words() ->
                 "/v1/billing/credit-usage",
                 "/v1/billing/partner-link",
                 "/v1/lead-stages",
+                "/v1/lead-stages/suggestions",
                 "/v1/contact-import/columns",
                 "/v1/compliance/remembered-callers",
                 "/v1/help/contact",
@@ -610,6 +613,30 @@ async def test_an_operator_viewing_an_account_reads_its_money_and_its_words() ->
         )
     assert {path: status for path, status in answers.items() if status != 200} == {}
     assert [bought.status_code, limited.status_code] == [403, 403]
+
+
+async def test_the_wallet_opens_to_nobody_else() -> None:
+    """The reads above are open to an operator only through a view-as session of that account:
+    not on the operator's own sign-in, not on a grant for another account, and not to another
+    client."""
+    org, other = await _make_org(), await _make_org()
+    _admin_id, token = await _make_admin()
+    _user_id, stranger = await _make_member(uuid.UUID(str(other["id"])))
+    slug = str(org["slug"])
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        elsewhere = await view_as_headers(http, token, str(other["slug"]))
+        refused = [
+            await http.get("/v1/billing/wallet", headers=headers)
+            for headers in (
+                {"Authorization": f"Bearer {token}"},
+                {"Authorization": f"Bearer {token}", "X-Org-Slug": slug},
+                {"Authorization": f"Bearer {token}", "X-Impersonate-Org": slug},
+                {**elsewhere, "X-Impersonate-Org": slug},
+                {"Authorization": f"Bearer {stranger}", "X-Org-Slug": slug},
+            )
+        ]
+    assert [answer.status_code for answer in refused if answer.status_code not in (401, 403)] == []
+    assert all("balance" not in answer.text for answer in refused)
 
 
 def test_the_views_that_explain_a_refusal_are_readable() -> None:

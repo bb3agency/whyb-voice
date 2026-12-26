@@ -1,8 +1,10 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import DevelopersPage from "@/app/c/[slug]/integrations/developers/page";
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
+import { AddCallLine } from "@/app/c/[slug]/phone-number/AddCallLine";
+import { useClientRealm } from "@/lib/api/session";
 
 import { renderClientPage } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
@@ -25,6 +27,10 @@ const OPERATOR = {
   withheld_acts: [],
   organization: { id: "o1", name: "Sri Clinic", slug: "acme", status: "active" },
 };
+
+function AddCallLineInSession() {
+  return <AddCallLine session={useClientRealm().session} />;
+}
 
 function viewAs(link: HTMLElement): string | null {
   return new URL(link.getAttribute("href") ?? "", "https://app.whybvoice.com").searchParams.get("view");
@@ -64,6 +70,52 @@ describe("integrations links in an operator's view-as session", () => {
       const link = await screen.findByRole("link", { name });
       expect(viewAs(link), name).toBe("admin");
     }
+  });
+});
+
+/** Routes the server gives to the client signed in as themselves (`realm="client"`): an operator
+ *  holds the permission, and the press could only be refused. */
+describe("what stays the client's in an operator's view-as session", () => {
+  it("holds sending results somewhere, with why", async () => {
+    await renderClientPage(<IntegrationsPage />, {
+      "/v1/me": OPERATOR,
+      "/v1/integrations/credentials": [],
+      ...WHATSAPP_OFF_ROUTES,
+      "/v1/integrations/connections/status": {
+        google_calendar: false,
+        google_sheets: false,
+        zoho_crm: false,
+        hubspot: false,
+      },
+      "/v1/integrations/endpoints": [],
+      "/v1/integrations/deliveries": [],
+      "/v1/integrations/events": { events: ["call.completed"], sheets_delivery_available: false },
+    });
+    const add = await screen.findByRole("button", { name: "Send results somewhere" });
+    await waitFor(() => expect(add.getAttribute("title")).toMatch(/^This stays with the client, so you cannot change where results go/));
+    expect(add.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("shows the API keys, and offers to make, renew or stop none", async () => {
+    await renderClientPage(<DevelopersPage />, {
+      "/v1/me": OPERATOR,
+      "/v1/api-keys": { keys: [], api_versions: [], grantable_scopes: [] },
+      "/v1/api-keys/activity": { requests: [] },
+    });
+    expect(await screen.findByText(/^This stays with the client, so you cannot make or stop API keys/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Make a key" })).toBeNull();
+  });
+
+  it("holds adding calls at once", async () => {
+    await renderClientPage(<AddCallLineInSession />, {
+      "/v1/me": OPERATOR,
+      "/v1/call-lines": {
+        call_lines: 2, max_lines: 10, self_serve_up_to: 5, on_trial: false, extra_line_inr_per_month: "500.0000", calls_on_now: 0, request: null,
+      },
+    });
+    const add = await screen.findByRole("button", { name: /^Add a line/ });
+    await waitFor(() => expect(add.getAttribute("title")).toMatch(/^This stays with the client/));
+    expect(add.hasAttribute("disabled")).toBe(true);
   });
 });
 

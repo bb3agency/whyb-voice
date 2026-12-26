@@ -18,7 +18,7 @@ import {
 } from "@/components/ui";
 import { useConfirmTopUp } from "@/lib/api/billing";
 import { CREDIT_WAIT_MS } from "@/lib/api/wallet";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 import {
   feeMonth,
   feeStatusCopy,
@@ -114,7 +114,7 @@ type PayStage =
   | { at: "failed"; problem: ApiProblem };
 
 function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
-  const write = useWriteAccess(session, "org:manage", "pay the platform fee");
+  const write = useOwnAccess(session, "org:manage", "pay the platform fee");
   const order = useFeeOrder(session);
   const confirm = useConfirmTopUp(session);
   // The card says each outcome itself (the stage notices below), so nothing is toasted.

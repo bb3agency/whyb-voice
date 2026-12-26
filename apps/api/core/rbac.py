@@ -100,9 +100,8 @@ Permission = Literal[
     # IT IS NOT IN `MUTATING_PERMISSIONS`, and that is not an oversight. It reads; the
     # purchase is `org:manage` on `POST /v1/billing/topups/intent`, which IS mutating. A
     # view-as operator sees a client's wallet on the support call and still cannot spend
-    # from it — since D-587 that second half is `VIEW_AS_WITHHELD_ACTS["billing.topup"]`
-    # rather than a consequence of this membership, because `org:manage` itself is now
-    # writable under view-as. That split is the whole permission model of this screen.
+    # from it: `org:manage` is writable under view-as since D-587, so that second half is the
+    # purchase routes' `realm="client"`. That split is the whole permission model of this screen.
     "wallet:read",
     "org:read",
     "org:manage",
