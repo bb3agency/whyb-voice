@@ -68,4 +68,23 @@ describe("emails that bounce", () => {
     expect(button.hasAttribute("disabled")).toBe(true);
     expect(button.getAttribute("title")).toBe("Only the owner can do this");
   });
+
+  it("sends an owner to Settings for the billing address, and says who can to anybody else", async () => {
+    const reads = { "/v1/me": OWNER_ME, "/v1/notifications/email-health": BOUNCING };
+    const { unmount } = await renderClientPage(<EmailBouncing canWrite reason={null} />, reads);
+    const link = await screen.findByRole("link", { name: "Settings" });
+    expect(link.getAttribute("href")).toBe("/c/acme/settings#billing-address");
+    expect(screen.getByRole("link", { name: "ask us" })).toBeTruthy();
+    unmount();
+
+    for (const me of [
+      { ...OWNER_ME, role: "staff", permissions: ["org:read"] },
+      { ...OWNER_ME, impersonating: true },
+    ]) {
+      const page = await renderClientPage(<EmailBouncing canWrite={false} reason={null} />, { ...reads, "/v1/me": me });
+      expect(await screen.findByText(/An owner can change the billing address in Settings\./)).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "Settings" })).toBeNull();
+      page.unmount();
+    }
+  });
 });

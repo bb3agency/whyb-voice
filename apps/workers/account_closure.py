@@ -752,11 +752,9 @@ async def enqueue_notice_address_changed(
     still-current address beside the confirmation the new one must return
     (`owasp.org/www-community/pages/controls/Changing_Registered_Email_Address_For_An_
     Account`, read via the OWASP www-community repository on 4 Sep 2026; EVIDENCE CLASS:
-    VENDOR-PUBLISHED). This is the first half. The second half — the new address confirming
-    before the change takes effect — is NOT built, because this field is not a login
-    identity and there is no self-service edit of it: an operator changes it for a client
-    they have spoken to. D-538 records the client-realm flow, which would need both round
-    trips, as open rather than half-built.
+    VENDOR-PUBLISHED). An owner's own change has the second half too: the new address enters a
+    code first (`tenancy/billing_address`, D-1232). An operator's does not, being made for a
+    client they have spoken to.
 
     Does not commit; the notice and the edit it announces share the caller's transaction.
     """

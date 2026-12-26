@@ -32,6 +32,10 @@ export function useRetryEmail(session: Session) {
   return useMutation({
     mutationFn: (address: string) =>
       apiRequest<EmailHealth>(session, `${PATH}/retry`, { method: "POST", body: { address } }),
-    onSuccess: (health) => client.setQueryData(emailHealthKey(session.orgSlug), health),
+    onSuccess: (health) => {
+      client.setQueryData(emailHealthKey(session.orgSlug), health);
+      // Settings says the same of the billing address.
+      return client.invalidateQueries({ queryKey: ["billing-address", session.orgSlug] });
+    },
   });
 }
