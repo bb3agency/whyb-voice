@@ -669,13 +669,28 @@ ADJUSTMENT_REF_PREFIX: Final = "adjust"
 ADJUSTMENT_META_KIND: Final = "operator_adjustment"
 
 #: `meta.kind` of credit set aside while a refund (`refund_hold`) or a dispute (`disputes`) is
-#: decided. Named here because the correction rules below refuse them and both writers import
-#: this module.
+#: decided, and of the entries that end it. Named here because the correction rules below refuse
+#: them and their writers import this module.
 REFUND_HOLD_KIND: Final = "refund_hold"
+#: The hold given back because the refund processed and the `refund` row took it again.
+REFUND_HOLD_SETTLED_KIND: Final = "refund_hold_settled"
+#: The hold given back because the refund failed.
+REFUND_HOLD_RELEASED_KIND: Final = "refund_hold_released"
 DISPUTE_HOLD_KIND: Final = "dispute_hold"
-#: `meta.kind` of the entry giving a dispute's set-aside back.
 DISPUTE_RELEASE_KIND: Final = "dispute_release"
-SET_ASIDE_KINDS: Final = frozenset({REFUND_HOLD_KIND, DISPUTE_HOLD_KIND})
+#: Credit an expiry took, given back because a reversal of that same purchase takes it instead
+#: (`remove_credit_from_lots`).
+CREDIT_EXPIRY_RESTATED_META_KIND: Final = "credit_expiry_restated"
+SETTLED_BY_US_KINDS: Final = frozenset(
+    {
+        REFUND_HOLD_KIND,
+        REFUND_HOLD_SETTLED_KIND,
+        REFUND_HOLD_RELEASED_KIND,
+        DISPUTE_HOLD_KIND,
+        DISPUTE_RELEASE_KIND,
+        CREDIT_EXPIRY_RESTATED_META_KIND,
+    }
+)
 
 
 def adjustment_ref(*, entry_id: UUID, amount_inr: Decimal) -> str:
@@ -848,9 +863,12 @@ class CorrectableEntry:
 
     @property
     def settles_itself(self) -> bool:
-        """Is this credit set aside for a refund or a dispute? Its own outcome gives it back or
-        keeps it, so an operator's credit-back would put the same rupees on the wallet twice."""
-        return self.reason == "adjustment" and self.kind in SET_ASIDE_KINDS
+        """Is this one entry of a refund, of a dispute or of expired credit put back for either?
+        Each is one half of a pair that adds up. Credited back, the client has the money and the
+        credit; taken back, they lose credit that the other half took already."""
+        return self.reason == "refund" or (
+            self.reason == "adjustment" and self.kind in SETTLED_BY_US_KINDS
+        )
 
     @property
     def reversible_inr(self) -> Decimal:
@@ -1666,10 +1684,6 @@ class CreditRemoval:
     #: A dispute release reverses exactly this (`disputes._release`).
     lot_restated_inr: Decimal = Decimal("0.00")
 
-
-#: `credit_ledger.meta.kind` of the row that gives back credit an expiry took, because a
-#: reversal of that same purchase is being recorded (`remove_credit_from_lots`).
-CREDIT_EXPIRY_RESTATED_META_KIND: Final = "credit_expiry_restated"
 
 #: On the row that released a hold on 25 or 26 Dec 2026: how much of the hold had been met from
 #: lapsed credit, and the lot it lapsed on. A release now writes a `credit_expiry` row for that
