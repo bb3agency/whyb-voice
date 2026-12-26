@@ -419,11 +419,21 @@ export function NextSteps({
   }
   if (scored && scored.agents.length > 0) {
     const names = new Map(scored.agents.map((agent) => [agent.agent_id, agent.agent_name]));
+    // A job is given on the Inbound or Campaigns page, so that link names no agent. The account's
+    // list repeats each agent's own, so its nth such fix is for the nth agent that has one.
+    const jobless = scored.agents.flatMap((agent) =>
+      agent.fixes.filter((fix) => fix.component === "job").map((fix) => ({ href: fix.href, id: agent.agent_id })),
+    );
+    const takeJobless = (href: string) => {
+      const at = jobless.findIndex((one) => one.href === href);
+      return at < 0 ? undefined : jobless.splice(at, 1)[0]!.id;
+    };
     for (const fix of scored.top_fixes) {
-      const agentId = /^\/agents\/([^/?#]+)/.exec(fix.href)?.[1];
+      const agentId =
+        fix.component === "job" ? takeJobless(fix.href) : /^\/agents\/([^/?#]+)/.exec(fix.href)?.[1];
       const agentName = agentId === undefined ? undefined : names.get(agentId);
       steps.push({
-        key: `fix:${fix.component}:${fix.href}`,
+        key: `fix:${fix.component}:${agentId ?? fix.href}`,
         rank: "improve",
         chip: { tone: "neutral", label: HOME.chipFix },
         text: fix.action,

@@ -1720,6 +1720,28 @@ describe("next steps", () => {
     ]);
   });
 
+  it("names each agent that waits for a job, though both answer calls", async () => {
+    const job = { component: "job", action: "Give it a job: an Inbound line or a campaign.", points: 20 };
+    const agent = (id: string, name: string, href: string) => ({
+      agent_id: id, agent_name: name, score: 70, components: [], fixes: [{ ...job, href }],
+    });
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/readiness": {
+          score: 70,
+          agents: [agent("a-1", "Reception", "/inbound"), agent("a-2", "Bookings", "/inbound")],
+          top_fixes: [{ ...job, href: "/inbound" }, { ...job, href: "/inbound" }],
+          computed_at: "2026-10-22T05:00:00Z",
+        },
+      }),
+    );
+    const card = await nextSteps();
+    for (const name of ["Reception", "Bookings"]) {
+      await waitFor(() => expect(card.textContent).toContain(`For ${name}`));
+    }
+  });
+
   it("explains the readiness figure: the share, its band in words, a meter and the fixes left", async () => {
     await renderClientPage(
       page,
