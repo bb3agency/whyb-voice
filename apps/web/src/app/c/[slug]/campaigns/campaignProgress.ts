@@ -17,9 +17,9 @@ import { whenWords } from "./callingWindow";
  * - **Trying again**: only when the campaign retries at all (`retry_policy.max_attempts`).
  * - **All calls made**: the server's `completed`.
  *
- * A paused campaign, a running one the gate will not let dial (`not_calling`) and one
- * outside its calling hours are HELD on the step they reached, not spinning: nothing is
- * being called, and a spinner would say otherwise. A stopped campaign is held for good.
+ * A paused campaign, a running one the gate will not let dial (`not_calling`), one outside
+ * its calling hours and one on a business holiday are HELD on the step they reached, not
+ * spinning: nothing is being called, and a spinner would say otherwise. A stopped campaign is held for good.
  */
 export type CampaignRun = {
   steps: TaskStep[];
@@ -100,7 +100,7 @@ export function campaignRun(progress: CampaignProgress): CampaignRun {
   const held =
     progress.status === "paused" ||
     (progress.status === "running" &&
-      (progress.not_calling.length > 0 || progress.waiting_for_calling_hours));
+      (progress.not_calling.length > 0 || progress.waiting_for_calling_hours || Boolean(progress.holiday_today)));
   const hold: TaskStepHold | undefined = stopped ? "stopped" : held ? "paused" : undefined;
 
   return {
@@ -130,6 +130,7 @@ export function runSentence(progress: CampaignProgress, run: CampaignRun): strin
       return "Paused. Nobody is being called.";
     default:
       if (progress.not_calling.length > 0) return "Not calling anyone right now.";
+      if (progress.holiday_today) return "Holiday today. Calls go on after it.";
       if (progress.waiting_for_calling_hours) {
         return `Waiting for calling hours (${callingHoursText(progress)}).`;
       }
