@@ -12,7 +12,7 @@ import { SegmentedControl } from "@/components/interior/segmented-control";
 import { ProblemNotice, RestrictionNote, SECONDARY_BUTTON, Skeleton, formatCount } from "@/components/ui";
 import { useAttention, type AttentionItem, type AttentionKind } from "@/lib/api/attention";
 import { useStageLabel } from "@/lib/api/leadStages";
-import { useMe, useWriteAccess } from "@/lib/api/hooks";
+import { useMe, useOwnAccess, useWriteAccess } from "@/lib/api/hooks";
 import { BELL_ROWS, unseenAttention, useMarkNotificationsSeen, useNotifications } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
@@ -76,7 +76,7 @@ export default function AttentionPage({ params }: { params: Promise<{ slug: stri
   // feed, so an announcement newer than it stays unread.
   const feed = useNotifications(session, BELL_ROWS);
   const markSeen = useMarkNotificationsSeen(session);
-  const mayMark = useWriteAccess(session, "leads:write", "mark notifications read").allowed;
+  const mayMark = useOwnAccess(session, "leads:write", "mark notifications read").allowed;
   // Nothing is marked until the feed has arrived: a failed read leaves the badge as it was.
   const unseen = feed.data ? unseenAttention(feed.data) : undefined;
   const newestUnseen = feed.data && unseen

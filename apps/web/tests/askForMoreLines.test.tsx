@@ -51,6 +51,17 @@ function Tile() {
 }
 
 describe("asking for more calls at once", () => {
+  it("is not offered to an operator viewing the account, who would be asking themselves", async () => {
+    window.history.replaceState(null, "", "/c/acme/phone-number?view=admin");
+    await renderClientPage(<Tile />, {
+      "/v1/me": { ...OWNER, impersonating: true, withheld_acts: [] },
+      "/v1/call-lines": lines(),
+    });
+    expect(await screen.findByText(/^This stays with the client/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Need more? Ask us." }) as HTMLButtonElement).disabled).toBe(true);
+    window.history.replaceState(null, "", "/");
+  });
+
   it("sends the number and note, then says it was asked", async () => {
     const { calls } = await renderClientPage(<Tile />, {
       "/v1/me": OWNER,
