@@ -412,7 +412,7 @@ describe("the offline strip", () => {
     browserOffline();
     render(<OfflineBanner />);
     const status = screen.getByRole("status");
-    expect(status.textContent).toContain("You are offline");
+    expect(status.textContent).toContain("No internet");
     // `status`, not `alert`: losing a connection must not cut across whatever a screen
     // reader is currently saying.
     expect(status.getAttribute("role")).toBe("status");

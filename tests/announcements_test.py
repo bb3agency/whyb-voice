@@ -115,6 +115,7 @@ async def test_audiences_dismissal_and_the_composer_lifecycle() -> None:
             BASE,
             headers=ops,
             json={
+                "headline": "  New   prices ",
                 "message": f"All {tag}",
                 "tone": "info",
                 "link_url": "/billing",
@@ -122,6 +123,7 @@ async def test_audiences_dismissal_and_the_composer_lifecycle() -> None:
             },
         )
         assert everyone.status_code == 201, everyone.text
+        assert everyone.json()["headline"] == "New prices"
         for audience in ("trial", "paid"):
             made = await http.post(
                 BASE, headers=ops, json={"message": f"{audience} {tag}", "audience": audience}
@@ -159,6 +161,11 @@ async def test_audiences_dismissal_and_the_composer_lifecycle() -> None:
         everyone_id = everyone.json()["id"]
         edited = await http.patch(f"{BASE}/{everyone_id}", headers=ops, json={"tone": "warning"})
         assert edited.status_code == 200 and edited.json()["tone"] == "warning"
+        renamed = await http.patch(
+            f"{BASE}/{everyone_id}", headers=ops, json={"headline": "Prices"}
+        )
+        assert renamed.json()["headline"] == "Prices"
+        assert renamed.json()["message"] == f"All {tag}"
         ended = await http.post(f"{BASE}/{everyone_id}/end", headers=ops)
         assert ended.json()["state"] == "ended"
         refused = await http.patch(f"{BASE}/{everyone_id}", headers=ops, json={"tone": "info"})
@@ -184,9 +191,14 @@ async def test_audiences_dismissal_and_the_composer_lifecycle() -> None:
             BASE, headers=ops, json={"message": "x", "link_url": "javascript:alert(1)"}
         )
         assert bad_link.status_code == 422
+        long_headline = await http.post(
+            BASE, headers=ops, json={"message": "x", "headline": "h" * 33}
+        )
+        assert long_headline.status_code == 422
 
     assert await _audit_actions(everyone_id) == [
         "announcement.created",
+        "announcement.updated",
         "announcement.updated",
         "announcement.ended",
     ]
@@ -285,6 +297,22 @@ async def test_the_bell_merges_sources_and_its_read_mark_only_moves_forward() ->
         assert [n["title"] for n in mine] == [f"Bell {tag}"]
         assert mine[0]["unread"] is True
         assert body["seen_through"] is None
+
+        # One with a headline says it first, and the message under it (D-1228).
+        titled = await http.post(
+            BASE,
+            headers=ops,
+            json={
+                "headline": f"Short {tag}",
+                "message": f"Long {tag}",
+                "audience": "tenant",
+                "target_tenant_id": str(tenant_id),
+            },
+        )
+        assert titled.status_code == 201, titled.text
+        again = (await http.get("/v1/notifications", headers=headers)).json()
+        said = [n for n in again["items"] if n["title"] == f"Short {tag}"]
+        assert [n["detail"] for n in said] == [f"Long {tag}"]
 
         seen = await http.post("/v1/notifications/seen", headers=headers, json={})
         assert seen.status_code == 200

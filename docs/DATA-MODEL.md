@@ -2069,7 +2069,7 @@ a pause the healer must undo, cleared by any person's pause or resume
 ## 9c. Announcements, the bell's read mark, a call's follow-up mark (D-869, migration `b9e4d2a7c513`)
 
 ```
-platform_announcements(id, message 1..280, link_url NULL, link_label NULL (needs a link),
+platform_announcements(id, headline 1..32 NULL (D-1228), message 1..280, link_url NULL, link_label NULL (needs a link),
   tone IN (info, success, warning, critical), audience IN (all, trial, paid, tenant, outbound),
   target_tenant_id NULL FK organizations CASCADE (set exactly when audience = tenant),
   -- `outbound` (D-941, migration d941a2c7e5b3): accounts with an agent that places calls.

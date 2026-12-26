@@ -145,7 +145,8 @@ describe("outgoing calls halted for every client", () => {
   it("is said over every other page, with the way to resume", async () => {
     renderAdminPage(<HaltStrip />, state(true));
     const strip = await screen.findByRole("status");
-    expect(strip.textContent).toContain("Outgoing calls are halted for every client.");
+    expect(strip.textContent).toContain("Outgoing calls are halted");
+    expect(strip.textContent).toContain("For every client");
     expect(within(strip).getByRole("link").getAttribute("href")).toBe("/admin/ops");
     cleanup();
     pageMemory.removeItem("whyb.last.admin.halted");

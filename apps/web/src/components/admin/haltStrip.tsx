@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
+import { PhoneOff } from "lucide-react";
 import { usePathname } from "next/navigation";
 
 import { useAdminAccess } from "@/app/admin/access";
-import { NOTICE_DOT, SITE_STRIP } from "@/components/ui";
+import { NoticePill } from "@/components/noticePill";
 import { usePlatformState } from "@/lib/api/admin";
 import { useLastAnswer } from "@/lib/lastAnswer";
 
@@ -26,21 +26,12 @@ export function HaltStrip() {
   );
   if (!halted || pathname === OPERATIONS_HREF) return null;
   return (
-    <div role="status" className={SITE_STRIP}>
-      <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${NOTICE_DOT.stop}`} />
-      <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        {/* On a phone one line: the bar stands over every page. */}
-        <span className="font-semibold">
-          Outgoing calls are halted<span className="max-sm:sr-only"> for every client</span>.
-        </span>{" "}
-        <Link
-          href={OPERATIONS_HREF}
-          className="font-semibold underline underline-offset-2 hover:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          Open
-          <span className="max-sm:sr-only"> Operations</span>
-        </Link>
-      </p>
-    </div>
+    <NoticePill
+      icon={PhoneOff}
+      tone="stop"
+      title="Outgoing calls are halted"
+      brief="For every client"
+      action={{ href: OPERATIONS_HREF, label: "Open", about: "Operations" }}
+    />
   );
 }

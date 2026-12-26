@@ -28,6 +28,10 @@ AUDIENCES: tuple[Audience, ...] = ("all", "trial", "paid", "tenant", "outbound")
 MAX_MESSAGE_CHARS = 280
 
 
+#: What stands first on the client's one line, before the message (D-1228).
+MAX_HEADLINE_CHARS = 32
+
+
 class PlatformAnnouncement(PKMixin, TimestampMixin, Base):
     __tablename__ = "platform_announcements"
     __table_args__ = (
@@ -36,6 +40,10 @@ class PlatformAnnouncement(PKMixin, TimestampMixin, Base):
         CheckConstraint("(audience = 'tenant') = (target_tenant_id IS NOT NULL)", name="target"),
         CheckConstraint(
             f"char_length(message) BETWEEN 1 AND {MAX_MESSAGE_CHARS}", name="message_length"
+        ),
+        CheckConstraint(
+            f"headline IS NULL OR char_length(headline) BETWEEN 1 AND {MAX_HEADLINE_CHARS}",
+            name="headline_length",
         ),
         CheckConstraint("ends_at IS NULL OR ends_at > starts_at", name="window"),
         CheckConstraint("link_label IS NULL OR link_url IS NOT NULL", name="label_needs_link"),
@@ -46,6 +54,8 @@ class PlatformAnnouncement(PKMixin, TimestampMixin, Base):
         ),
     )
 
+    #: A few words saying what it is ("Slower calls"); NULL on one written before D-1228.
+    headline: Mapped[str | None] = mapped_column(Text)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     link_url: Mapped[str | None] = mapped_column(Text)
     link_label: Mapped[str | None] = mapped_column(Text)

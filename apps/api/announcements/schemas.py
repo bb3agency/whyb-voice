@@ -8,7 +8,12 @@ from uuid import UUID
 
 from pydantic import Field, field_validator, model_validator
 
-from apps.api.announcements.models import MAX_MESSAGE_CHARS, Audience, Tone
+from apps.api.announcements.models import (
+    MAX_HEADLINE_CHARS,
+    MAX_MESSAGE_CHARS,
+    Audience,
+    Tone,
+)
 from apps.api.core.schemas import HAS_UTC_INSTANT, Strict
 
 MAX_LINK_CHARS = 500
@@ -43,6 +48,7 @@ def _aware(value: datetime | None) -> datetime | None:
 
 
 class AnnouncementIn(Strict):
+    headline: str | None = Field(default=None, max_length=MAX_HEADLINE_CHARS)
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
     link_url: str | None = Field(default=None, max_length=MAX_LINK_CHARS)
     link_label: str | None = Field(default=None, max_length=MAX_LINK_LABEL_CHARS)
@@ -62,6 +68,11 @@ class AnnouncementIn(Strict):
         if not value:
             raise ValueError("say something a client can read")
         return value
+
+    @field_validator("headline")
+    @classmethod
+    def _headline(cls, value: str | None) -> str | None:
+        return " ".join((value or "").split()) or None
 
     @field_validator("link_url")
     @classmethod
@@ -85,9 +96,10 @@ class AnnouncementIn(Strict):
 
 
 class AnnouncementUpdateIn(Strict):
-    """A PATCH: only the fields sent change. `link_url`, `link_label` and `ends_at` may be
-    sent as null to clear them."""
+    """A PATCH: only the fields sent change. `headline`, `link_url`, `link_label` and
+    `ends_at` may be sent as null to clear them."""
 
+    headline: str | None = Field(default=None, max_length=MAX_HEADLINE_CHARS)
     message: str | None = Field(default=None, min_length=1, max_length=MAX_MESSAGE_CHARS)
     link_url: str | None = Field(default=None, max_length=MAX_LINK_CHARS)
     link_label: str | None = Field(default=None, max_length=MAX_LINK_LABEL_CHARS)
@@ -107,6 +119,11 @@ class AnnouncementUpdateIn(Strict):
             raise ValueError("say something a client can read")
         return value
 
+    @field_validator("headline")
+    @classmethod
+    def _headline(cls, value: str | None) -> str | None:
+        return " ".join((value or "").split()) or None
+
     @field_validator("link_url")
     @classmethod
     def _link_url(cls, value: str | None) -> str | None:
@@ -123,6 +140,7 @@ AnnouncementState = Literal["scheduled", "showing", "finished", "ended"]
 
 class AnnouncementAdminOut(Strict):
     id: UUID
+    headline: str | None
     message: str
     link_url: str | None
     link_label: str | None
@@ -149,6 +167,7 @@ class AnnouncementOut(Strict):
     """What a client is shown. No audience, no author: only the message and its link."""
 
     id: UUID
+    headline: str | None
     message: str
     link_url: str | None
     link_label: str | None

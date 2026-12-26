@@ -187,6 +187,7 @@ describe("announcements screen", () => {
       "POST /v1/admin/announcements": problem(403, { title: "Not allowed", detail: "Ask a super admin." }),
     });
     const drawer = await openComposer();
+    fireEvent.change(within(drawer).getByLabelText("What it is"), { target: { value: "News" } });
     fireEvent.change(within(drawer).getByLabelText("Message"), { target: { value: "Hello" } });
     fireEvent.click(within(drawer).getByRole("button", { name: "Publish now" }));
     const notice = await within(drawer).findByRole("alert");
@@ -215,7 +216,7 @@ describe("announcements screen", () => {
     expect(screen.queryByText("Nothing is being shown to clients.")).toBeNull();
   });
 
-  it("previews the bar live, counts characters, and publishes", async () => {
+  it("previews the notice live, counts characters, and publishes", async () => {
     const { calls } = renderAdminPage(<AnnouncementsScreen />, {
       "/v1/admin/me": ME,
       "GET /v1/admin/announcements": { items: [], total: 0 },
@@ -227,19 +228,23 @@ describe("announcements screen", () => {
 
     fireEvent.click(within(drawer).getByRole("button", { name: "Publish now" }));
     expect(await within(drawer).findByText("Write the message clients will read.")).toBeTruthy();
-    expect(document.activeElement).toBe(within(drawer).getByLabelText("Message"));
+    // The first field that needs something, which is the headline (D-1228).
+    expect(within(drawer).getByText("Say what it is in a few words.")).toBeTruthy();
+    expect(document.activeElement).toBe(within(drawer).getByLabelText("What it is"));
+
+    fireEvent.change(within(drawer).getByLabelText("What it is"), { target: { value: "New voices" } });
 
     fireEvent.change(within(drawer).getByLabelText("Message"), { target: { value: "New voices are here." } });
     expect(within(drawer).getByText("20 of 280 characters")).toBeTruthy();
     const preview = within(drawer).getByRole("region", { name: "Preview of the announcement" });
-    expect(within(preview).getByText("New voices are here.")).toBeTruthy();
+    expect(preview.textContent).toContain("New voicesNew voices are here.");
 
     await act(async () => {
       fireEvent.click(within(drawer).getByRole("button", { name: "Publish now" }));
     });
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/v1/admin/announcements")).toBe(true));
     const sent = calls.find((c) => c.method === "POST" && c.path === "/v1/admin/announcements");
-    expect(JSON.parse(sent?.body ?? "{}")).toMatchObject({ message: "New voices are here.", audience: "all", tone: "info" });
+    expect(JSON.parse(sent?.body ?? "{}")).toMatchObject({ headline: "New voices", message: "New voices are here.", audience: "all", tone: "info" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -253,7 +258,7 @@ describe("announcements screen", () => {
       {
         "/v1/admin/me": ME,
         "GET /v1/admin/announcements": () =>
-          published ? { items: [{ ...SHOWING, id: "a9", message }], total: 1 } : { items: [], total: 0 },
+          published ? { items: [{ ...SHOWING, id: "a9", headline: null, message }], total: 1 } : { items: [], total: 0 },
         "POST /v1/admin/announcements": () => {
           published = true;
           return noReply();
@@ -261,6 +266,7 @@ describe("announcements screen", () => {
       },
     );
     const drawer = await openComposer();
+    fireEvent.change(within(drawer).getByLabelText("What it is"), { target: { value: "New voices" } });
     fireEvent.change(within(drawer).getByLabelText("Message"), { target: { value: message } });
     fireEvent.click(within(drawer).getByRole("button", { name: "Publish now" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

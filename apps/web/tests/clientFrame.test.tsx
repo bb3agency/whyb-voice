@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Phone } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BalanceRow } from "@/app/c/[slug]/BalanceRow";
 import { ClientAnnouncements, KeptAnnouncement } from "@/app/c/[slug]/ClientAnnouncements";
 import NotFound from "@/app/c/[slug]/not-found";
-import { ShellNotices } from "@/app/c/[slug]/ShellNotices";
 import { ToastProvider } from "@/components/arc/toast";
 import { FrameGuard } from "@/components/frameGuard";
+import { NoticePill } from "@/components/noticePill";
+import { ShellNotices } from "@/components/shellNotices";
 import { pageMemory } from "@/lib/pageMemory";
 
 import { expectNoA11yViolations } from "./a11y";
@@ -16,27 +18,26 @@ import { NeverAnswers, NoReply, problem, renderClientPage } from "./harness";
 /** The frame round every client page: what stands over the bar, and an address with no page. */
 
 describe("several notices at once", () => {
-  it("folds a second on a phone and a third everywhere behind one button", async () => {
-    const strips = (n: number) => (
-      <ShellNotices place="frame">
+  it("shows the most urgent, and the others behind the count on it", async () => {
+    const notices = (n: number) => (
+      <ShellNotices>
         {Array.from({ length: n }, (_, i) => (
-          <p key={i}>Notice {i + 1}</p>
+          <NoticePill key={i} icon={Phone} tone="look" title={`Notice ${i + 1}`} />
         ))}
       </ShellNotices>
     );
-    const view = render(strips(1));
+    const view = render(notices(1));
     expect(screen.queryByRole("button")).toBeNull();
-    view.rerender(strips(2));
-    const second = await screen.findByRole("button", { name: "1 more notice" });
-    // From `sm` up both stand in full, so the button is a phone's only.
-    expect(second.parentElement?.className).toContain("sm:hidden");
-    view.rerender(strips(3));
+    view.rerender(notices(2));
+    expect(await screen.findByRole("button", { name: "1 more notice" })).toBeTruthy();
+    view.rerender(notices(3));
     const more = await screen.findByRole("button", { name: "2 more notices" });
-    expect(more.parentElement?.className).not.toContain("sm:hidden");
+    // It stands on the first one, so the page starts one line down however many there are.
+    expect(more.closest('[role="status"]')?.textContent).toContain("Notice 1");
     expect(more.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(more);
-    expect(screen.getByRole("button", { name: "Show fewer notices" }).getAttribute("aria-expanded")).toBe("true");
-    view.rerender(strips(1));
+    expect(screen.getByRole("button", { name: "Fewer notices" }).getAttribute("aria-expanded")).toBe("true");
+    view.rerender(notices(1));
     await waitFor(() => expect(screen.queryByRole("button")).toBeNull());
   });
 });
@@ -67,6 +68,7 @@ describe("the announcement strip", () => {
     items: [
       {
         id: "0192f0aa-0000-7000-8000-0000000000a1",
+        headline: "New hours",
         message: "New hours for support",
         tone: "info",
         link_url: null,
@@ -84,10 +86,10 @@ describe("the announcement strip", () => {
 
   it("stands at once on the next visit, so it does not push the page down when it arrives", async () => {
     const first = await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": FEED });
-    await screen.findByText(/New hours for support/);
+    (await screen.findAllByText(/New hours for support/));
     first.unmount();
     await renderClientPage(strip, { "/v1/me": OWNER_ME, "/v1/announcements": new NeverAnswers() });
-    expect(screen.getByText(/New hours for support/)).toBeTruthy();
+    expect(screen.getAllByText(/New hours for support/).length).toBeGreaterThan(0);
   });
 
   const dismissing = (answer: unknown) =>
@@ -111,7 +113,7 @@ describe("the announcement strip", () => {
     await dismissing(answer);
     fireEvent.click(await screen.findByRole("button", { name: "Dismiss this announcement" }));
     expect((await screen.findAllByText(said)).length).toBeGreaterThan(0);
-    expect(screen.getByText(/New hours for support/)).toBeTruthy();
+    expect(screen.getAllByText(/New hours for support/).length).toBeGreaterThan(0);
   });
 
   it("goes when this visit's answer has nothing", async () => {
@@ -127,7 +129,7 @@ describe("the announcement strip", () => {
     pageMemory.setItem("whyb.last.announcements.acme", JSON.stringify(FEED));
     render(<KeptAnnouncement slug="acme" />);
     // Nothing can be dismissed or opened yet.
-    expect(screen.getByText("New hours for support").closest("[inert]")).toBeTruthy();
+    expect(screen.getAllByText("New hours for support")[0]!.closest("[inert]")).toBeTruthy();
   });
 });
 

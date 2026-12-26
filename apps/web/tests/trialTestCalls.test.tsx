@@ -120,7 +120,7 @@ describe("the trial in the shell on a test-calls-only trial", () => {
       }),
     });
     const { container } = render(<TrialStrip wallet={wallet} slug="acme" creditsHref={CREDITS} />);
-    expect(container.textContent).toContain("Your free trial has ended.");
+    expect(container.textContent).toContain("Free trialHas ended");
     expect(screen.getByRole("link", { name: "Add credit" })).toBeTruthy();
   });
 
