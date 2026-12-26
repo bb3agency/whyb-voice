@@ -54,9 +54,9 @@ function needsANumber(error: unknown): boolean {
 }
 
 /**
- * WHO HEARS ABOUT HOT LEADS (D-967): one list. The owner is its first row (email always, to
- * the account email; WhatsApp once they agree here), the team addresses are the rest
- * (`TeamList`). Everyone on it hears about the same calls, once per person per channel per
+ * WHO HEARS ABOUT HOT LEADS (D-967): one list. The owner is its first row (email to the
+ * account email unless the table above has it off; WhatsApp once they agree here), the team
+ * addresses are the rest (`TeamList`). Everyone on it hears about the same calls, once per person per channel per
  * call. What counts is set on each agent: an outcome that makes a lead hot, plus anything its
  * own rule adds.
  *
@@ -100,6 +100,10 @@ export function AlertsScreen() {
   // The first row is the owner's. To anybody else it is not "You": they get none of these, and the
   // WhatsApp state read is their own login's, which says nothing about the owner's.
   const forOwner = write.allowed || write.unknown;
+
+  // The email cell of the list above is what the worker reads; nothing is said of it until it loads.
+  const emailCell = settings.read.data?.kinds.find((kind) => kind.key === "hot_lead")?.cells.email;
+  const emailOff = emailCell === undefined ? undefined : emailCell === "off";
 
   const current = state.data;
   // The read `TeamList` makes, from the cache.
@@ -215,7 +219,7 @@ export function AlertsScreen() {
                       <div>
                         <p className="text-body font-semibold text-ink">{forOwner ? "You" : "The owner"}</p>
                         <p className="text-meta text-ink-muted">
-                          Email to {forOwner ? "your" : "the"} account email · Always on
+                          Email to {forOwner ? "your" : "the"} account email{emailOff === undefined ? "" : emailOff ? " · Off in the list above" : " · On"}
                         </p>
                       </div>
                       {!forOwner ? null : needsANumber(state.error) ? (
