@@ -474,6 +474,8 @@ RULES: tuple[Rule, ...] = (
     # one and removing it is free, so add/remove in a loop mails any inbox from our domain.
     Rule("/v1/team-alerts/contacts", "costly", _m("POST")),
     Rule("/v1/team-alerts/contacts/*/code", "costly", _m("POST")),
+    Rule("/v1/billing-address", "costly", _m("POST")),
+    Rule("/v1/billing-address/resend", "costly", _m("POST")),
     Rule("/v1/lead-sources/*/meta/**", "costly", _m("POST")),
     Rule("/v1/integrations/endpoints/**", "costly", _m("POST")),
     # The ADMIN copilot (`copilot/admin_routes.py`). `/v1/copilot/ask` is weighted for the

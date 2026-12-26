@@ -129,6 +129,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "platform_maintenance": "record",
     "signup_disabled": "record",
     "signup_unavailable": "record",
+    "billing_address_unavailable": "record",
     # An unauthenticated endpoint, so ANY party can raise this by POSTing a provider name
     # we are not on — which is exactly why it is not `attention`. The refusal already
     # worked (404, the run untouched); classifying it higher would hand an outsider a
@@ -720,6 +721,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # told, and a team address that never got its code.
     "team_alert_exhausted": "attention",
     "team_contact_code_exhausted": "attention",
+    # An owner is waiting for the code that proves their new billing address (D-1232).
+    "billing_address_code_exhausted": "attention",
     # Follow-ups (D-940): a run's step failed every retry and the run was ended.
     "follow_up_step_failed": "attention",
     "account_notice_exhausted": "attention",

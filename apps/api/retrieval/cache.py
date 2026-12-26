@@ -254,17 +254,9 @@ async def invalidate_tenant(tenant_id: UUID) -> int:
     case is already covered by the stamp: a knowledge publish mints a new prompt version, and
     an agent going live, being paused or being archived moves the COUNT half of the epoch.
 
-    ⚠ **NO PRODUCTION CODE CALLS THIS TODAY, AND THAT IS STATED RATHER THAN IMPLIED.** Its
-    two intended callers do not exist yet: there is no tenant-purge path in this tree (a DPDP
-    erasure is per-SUBJECT — `compliance/deletion.request_erasure` takes a phone number — and
-    a subject's personal data cannot be in this keyspace anyway, because `normalise` REFUSES
-    to key a question `redact` would change), and there is no operator route for "clear a bad
-    answer NOW". What does call it is the retrieval test suite, as teardown, which is a real
-    use: without it every run leaks keys into a shared Redis. It is kept rather than deleted
-    because it is the correct implementation of a scan that must never be written twice and
-    must never be written as `KEYS`, and because the day either caller lands it is this
-    function they call. If a third session finds it still uncalled, that is the signal to
-    delete it, not to invent a route for it.
+    The one production caller is an account's erasure (`workers/retention.
+    execute_tenant_erasure`): its answers quote knowledge that is gone. One person's erasure needs
+    no call, because `normalise` refuses to key a question that carries something personal.
 
     SCAN, never KEYS: `KEYS` blocks the server for the whole traversal, which on a shared
     Redis is an outage caused by a cleanup. Deleted in batches for the same reason.

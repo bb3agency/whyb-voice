@@ -1130,6 +1130,16 @@ def carrier_tenant_prefix(*, tenant_id: UUID) -> str:
     return f"{CARRIER_DOCUMENT_PREFIX}/{tenant_id}/"
 
 
+#: The sealed copies of approved knowledge an earlier product answered calls from
+#: (`{prefix}/{tenant}/{agent}/{sha256}.json`). Nothing writes here any more.
+KNOWLEDGE_PACK_PREFIX = "knowledge-packs"
+
+
+def knowledge_pack_tenant_prefix(*, tenant_id: UUID) -> str:
+    """Every sealed knowledge pack of ONE ACCOUNT. What an account closure sweeps."""
+    return f"{KNOWLEDGE_PACK_PREFIX}/{tenant_id}/"
+
+
 KYC_DOCUMENT_PREFIX = "kyc-documents"
 
 

@@ -954,6 +954,8 @@ kb_sources(id, tenant_id, agent_id NULL, kind ENUM[file,url,text,call_corpus], n
   -- approved_by the linker) and published by a worker; `pending_approval` is left for
   -- what nobody in the account added (view-as, intake seed, a changed page an operator
   -- linked). A version an automatic publish finds superseded is set `archived`.
+  -- Deleted with an erased account, live version included (D-1231, `workers/account_words.py`);
+  -- one person's erasure searches it and changes nothing.
 kb_documents(id, tenant_id, source_id, idx INT, title, content TEXT, meta JSONB,
   UNIQUE(source_id, idx))          -- idx = chunk order; the chunks ARE the document
   -- meta held the provider-side ids until D-519 and NO LONGER DOES: `engine_kb_ref` and

@@ -145,6 +145,7 @@ from apps.workers.balances import (
     work_out_balances,
 )
 from apps.workers.billing import FEE_SWEEP_MINUTE, issue_platform_fees
+from apps.workers.billing_address_code import send_billing_address_code
 from apps.workers.bolna_keys import check_bolna_keys, push_bolna_keys
 from apps.workers.bolna_trial_line import check_bolna_trial_line, converge_bolna_trial_line
 from apps.workers.business_copy import (
@@ -775,6 +776,8 @@ FUNCTIONS: list[Any] = [
         # verifies that address.
         deliver_team_alert,
         send_team_contact_code,
+        # D-1232. The code that proves a new billing address is read.
+        send_billing_address_code,
         # D-940. Follow-ups: one run moved on, and what a finished call means for them.
         drive_follow_up_run,
         follow_up_call_ended,
@@ -996,6 +999,7 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     deliver_auth_email.__name__: 0,
     # A live verification code, for `deliver_auth_email`'s reason.
     send_team_contact_code.__name__: 0,
+    send_billing_address_code.__name__: 0,
     # Carries the agent's note of the caller's problem.
     deliver_team_alert.__name__: OUTBOX_RESULT_WINDOW_S,
     run_post_call_pipeline.__name__: 0,

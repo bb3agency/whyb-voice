@@ -665,10 +665,18 @@ deliberately does not do is CHANGE that content: editing a live knowledge docume
 what the agent says on the next call, we cannot tell a caller's callback number from the
 shop's own landline, and a voice platform may hold its own copy — so the certificate names a
 manual step on every copy rather than performing half of one. The erasure register says
-exactly this (`deletion.KB_OUTCOME = "searched_not_erased"`), and the tenant-erasure
-register says the narrower true thing for its own path: a tenant erasure has no subject to
-search FOR, so it does not look, and what reaches that account's knowledge is its own `kb`
-policy.
+exactly this (`deletion.KB_OUTCOME = "searched_not_erased"`).
+
+**An erased account's knowledge goes with it (D-1231).** `execute_tenant_erasure` deletes every
+source with its documents, chunks, vectors and upload rows, the business profile, the
+unanswered-question list, the collected fields and the sealed packs under `knowledge-packs/`, and
+empties the words of its scripts, campaigns, follow-ups and agent settings
+(`workers/account_words.py`, which says why each row is deleted or only emptied). An account erased
+before that is finished by the hourly pass over erased accounts. What stays, and is on the
+certificate: any copy at a third-party voice platform; `agent_config_versions` (the composed prompts
+of the engine D-763 removed, written by nothing since) and `follow_up_versions`, both append-only;
+the agents' two notice sentences; the outcome names on its call rows; and its telecom, KYC and
+billing paperwork, which the rules above keep.
 
 **DECIDED (D-810, founder, 18 Oct 2026) — erasure vs. the 90-day recording floor.**
 Surfaced by the DPDP erasure producer (`apps/api/compliance/deletion.py`), because two

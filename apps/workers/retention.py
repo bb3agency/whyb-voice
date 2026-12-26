@@ -124,6 +124,7 @@ from apps.api.insights.detection import WORDED_TOPIC_PREFIX
 from apps.api.insights.service import scrub_quotes_for_calls
 from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB, drop_stored_files
 from apps.api.reliability.service import enqueue_outbox
+from apps.api.retrieval.cache import invalidate_tenant
 from apps.api.retrieval.caller_erasure import (
     EXPIRE_CHUNKS_SQL,
     EXPIRE_MEMORIES_SQL,
@@ -136,6 +137,7 @@ from apps.api.retrieval.caller_erasure import (
 from apps.api.retrieval.supermemory_index import purge_tenant_index
 from apps.api.worker.voice_service import RECORDING_LINK_S
 from apps.workers import storage
+from apps.workers.account_words import erase_account_words, holds_account_words
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -4257,14 +4259,25 @@ async def clear_erased_account(session: AsyncSession, *, tenant_id: UUID) -> dic
 
     `execute_tenant_erasure` does this for every account it erases; an account erased by a
     release that did not has sources still taking people's details in. Those leads arrived
-    after the certificate, so they are anonymized here too. Nothing to do costs two
+    after the certificate, so they are anonymized here too. Nothing to do costs three
     statements: the leads are read only when a source was found open.
     """
     sources, connections = await _end_intake_and_connections(session)
     leads = 0
     if sources:
         leads, _ = await _erase_tenant_leads(session, tenant_id=tenant_id)
-    return {"lead_sources": sources, "connections": connections, "leads": leads}
+    # Its knowledge and scripts, for one erased by a release that kept them (D-1231).
+    held = await holds_account_words(session)
+    if held:
+        # A source left published may have been sent to the outside index again since.
+        await purge_tenant_index(session, tenant_id=tenant_id)
+        await erase_account_words(session, tenant_id=tenant_id)
+    return {
+        "lead_sources": sources,
+        "connections": connections,
+        "leads": leads,
+        "knowledge": int(held),
+    }
 
 
 #: Does this account hold anything under the knowledge-upload prefix? `LIMIT 1` because the answer
@@ -4662,23 +4675,6 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # The client's escalation roster (D-695): staff names and mobiles, whose numbers end
         # with the engagement. `agent_handoff_members` cascades from it.
         await session.execute(text("DELETE FROM business_contacts"))
-        # The same people where else the account kept them: named in its business details, and in
-        # two answer sheets those details were copied from and nothing reads any more.
-        await session.execute(
-            text(
-                "UPDATE business_profiles SET staff = '[]'::jsonb, merge_notes = NULL, "
-                "updated_at = now()"
-            )
-        )
-        await session.execute(
-            text(
-                "UPDATE agents SET escalation_config = NULL, updated_at = now() "
-                "WHERE escalation_config IS NOT NULL"
-            )
-        )
-        await session.execute(
-            text("UPDATE organizations SET intake = NULL WHERE id = :tid"), {"tid": tenant_id}
-        )
         await session.execute(
             text("UPDATE handoff_attempts SET destination_e164 = :anon, updated_at = now()"),
             {"anon": ANONYMIZED_PHONE},
@@ -4709,6 +4705,10 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         # `deleted_at` stays NULL, no certificate is written, arq retries — which is
         # `StorageUnavailableError`'s shape on the recordings arm, for its reason.
         counts["indexed_documents_purged"] = await purge_tenant_index(session, tenant_id=tenant_id)
+        # THE ACCOUNT'S OWN KNOWLEDGE AND EVERY COPY OF ITS WORDS (D-1231), staff names among
+        # them. After the external index, whose ledger names the documents deleted here.
+        words = await erase_account_words(session, tenant_id=tenant_id)
+        counts["knowledge_documents_deleted"] = words.documents
         # THE OTHER WAY RECORDS ARRIVE: a form, a portal or an advert goes on posting people's
         # names and numbers to the address it was given, and each would be a new lead on an
         # account whose certificate says it holds none. Off, the address answers as one that
@@ -4805,8 +4805,8 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 # their callers.
                 "knowledge_gaps": (
                     f"{counts['knowledge_gap_quotes_erased']} quoted caller question(s), the "
-                    "agent's replies to them and any rewording of them removed from the "
-                    "knowledge-gap records; the counts behind those records are kept"
+                    "agent's replies to them and any rewording of them removed, and the list of "
+                    "unanswered questions they stood in deleted"
                 ),
                 "handoff_attempts": (
                     f"{counts['handoff_briefs_erased']} handover brief(s): the reason "
@@ -4872,14 +4872,17 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 "consent_ledger": "retained — append-only proof that consent existed",
                 "audit_log": "retained — append-only, and the record of this erasure",
                 "dnc_list": "retained — removing a suppression would make people callable again",
-                # NOT searched, unlike the per-subject path, and the difference is the
-                # subject rather than an inconsistency: a §12 erasure has a phone number
-                # to look for, and a tenant erasure has no subject to search this content
-                # FOR. What reaches it here is the tenant's own `kb` retention policy,
-                # which expires superseded versions on its own clock (D-179).
                 "kb_sources": (
-                    "not searched and not changed; superseded versions expire under this "
-                    "account's kb retention policy"
+                    f"{words.sources} knowledge source(s) deleted, published or not, with their "
+                    f"{words.documents} document(s), their search copies and what the business "
+                    f"told us about itself; {words.packs} sealed knowledge pack(s) of an earlier "
+                    "version of the product deleted from object storage"
+                ),
+                "agent_scripts": (
+                    f"{words.script_versions} saved agent script(s) emptied, with every "
+                    "campaign's script, tasks and settings, the details each agent collected and "
+                    "the follow-up messages being drafted; the campaigns and agents themselves "
+                    "stay, without these words, because the calls refer to them"
                 ),
                 "memberships": "retained — client account data, and access ends with this erasure",
                 # THE SECOND COPY, STATED AS WHAT IT IS RATHER THAN AS A PROOF. The
@@ -5024,6 +5027,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
         )
 
     await withdraw(grants)
+    # The dashboard's cached answers quote the knowledge; what this cannot reach expires by itself
+    # within `cache.TTL_S`.
+    await invalidate_tenant(tenant_id)
     log.info(
         "tenant_erased",
         extra={

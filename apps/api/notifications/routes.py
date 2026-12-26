@@ -290,13 +290,6 @@ _ACCOUNT_ADDRESSES = text(
     f"LIMIT {MAX_EMAIL_HEALTH_ADDRESSES}"
 )
 
-#: Our words for the provider's states; the client never sees a provider's vocabulary.
-_REASONS: Final[dict[str, Literal["bounced", "spam", "blocked"]]] = {
-    "hard_bounce": "bounced",
-    "complaint": "spam",
-    "suppressed": "blocked",
-}
-
 
 class BouncingAddressOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -348,13 +341,13 @@ async def _email_health(session: AsyncSession, principal: Principal) -> EmailHea
         bouncing=[
             BouncingAddressOut(
                 address=b.address,
-                reason=_REASONS[b.state]
+                reason=email_events.REASONS[b.state]
                 if b.state != "complaint" or b.address in confirmed
                 else "blocked",
                 since=b.since,
             )
             for b in blocked
-            if b.state in _REASONS
+            if b.state in email_events.REASONS
         ][:MAX_EMAIL_HEALTH_ADDRESSES]
     )
 
@@ -397,19 +390,7 @@ async def retry_email(
             title="Not one of this account's addresses",
             detail="Only an address this account sends to can be tried again.",
         )
-    held = await email_events.blocked_among(session, [wanted])
-    if any(b.state != "hard_bounce" for b in held) and wanted not in (
-        await email_events.confirmed_addresses(session, principal.tenant_id)
-    ):
-        # A bounce is a fact about a mailbox and may be over. The other two say that its reader,
-        # or our email service for them, wants no email from us: for every account, so an account
-        # that only typed the address cannot undo it.
-        raise ProblemError.business_rule(
-            "email_address_not_confirmed",
-            "Our emails to this address were stopped, and nobody here has confirmed it is theirs.",
-            remediation="Use another address, or ask us to look at this one.",
-        )
-    if await email_events.clear_by_owner(session, wanted):
+    if await email_events.send_again(session, tenant_id=principal.tenant_id, address=wanted):
         await write_audit(
             session,
             action=EMAIL_RETRY_AUDIT,

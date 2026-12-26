@@ -102,8 +102,11 @@ OUTBOX_UNKNOWN_JOB_GRACE = timedelta(minutes=30)
 #: one is re-requested by the person (a new reset link, a new code). Every other job keeps
 #: its payload until its run succeeds (`mark_outbox_consumed`). Names, not imports: the
 #: producers import this module. `tests/outbox_unconsumed_test.py` holds them equal to
-#: `authn.service.AUTH_EMAIL_JOB` and `team_alerts.service.CODE_JOB`.
-SCRUB_AT_PUBLISH_JOBS: frozenset[str] = frozenset({"deliver_auth_email", "send_team_contact_code"})
+#: `authn.service.AUTH_EMAIL_JOB`, `team_alerts.service.CODE_JOB` and
+#: `tenancy.billing_address.CODE_JOB`.
+SCRUB_AT_PUBLISH_JOBS: frozenset[str] = frozenset(
+    {"deliver_auth_email", "send_team_contact_code", "send_billing_address_code"}
+)
 
 #: Jobs whose payload is still read after a run succeeds, so `mark_outbox_consumed` keeps
 #: it. A CRM delivery's message is the body its scheduled retries and "Send again" re-send

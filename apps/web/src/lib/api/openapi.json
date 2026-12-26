@@ -8967,6 +8967,92 @@
         "title": "BestHoursOut",
         "type": "object"
       },
+      "BillingAddressCodeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 12,
+            "minLength": 4,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "BillingAddressCodeIn",
+        "type": "object"
+      },
+      "BillingAddressIn": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "format": "email",
+            "maxLength": 254,
+            "title": "Address",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "title": "BillingAddressIn",
+        "type": "object"
+      },
+      "BillingAddressOut": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "left_the_team": {
+            "title": "Left The Team",
+            "type": "boolean"
+          },
+          "pending": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingBillingAddressOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bounced",
+                  "spam",
+                  "blocked"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "address",
+          "problem",
+          "left_the_team",
+          "pending"
+        ],
+        "title": "BillingAddressOut",
+        "type": "object"
+      },
       "BlockOut": {
         "additionalProperties": false,
         "properties": {
@@ -55136,6 +55222,32 @@
           "whyb_tm_active"
         ],
         "title": "PeRegistrationOut",
+        "type": "object"
+      },
+      "PendingBillingAddressOut": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "sent_at",
+          "expires_at"
+        ],
+        "title": "PendingBillingAddressOut",
         "type": "object"
       },
       "PendingCardOut": {
@@ -109686,6 +109798,156 @@
         "tags": [
           "signup"
         ]
+      }
+    },
+    "/v1/billing-address": {
+      "get": {
+        "operationId": "read_billing_address_v1_billing_address_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAddressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Where this account's billing goes, and any change waiting for its code (owner only)",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
+      },
+      "post": {
+        "description": "Nothing changes until the code is entered at `/confirm`, within 30 minutes. Needs a code emailed to the owner's own login, entered for `X-Confirm-Action: change_billing_address:<org slug>`. Refused for an address our emails were stopped to (`email_address_not_confirmed`), within a minute of the last code (`billing_code_just_sent`) and after five in an hour (`billing_codes_too_many`).",
+        "operationId": "ask_billing_address_v1_billing_address_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingAddressIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAddressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Email a code to a new billing address (owner only, after an emailed code)",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/billing-address/confirm": {
+      "post": {
+        "description": "From then on invoices, receipts and account emails use it; an invoice already issued keeps the address it was issued with. The replaced address is told.",
+        "operationId": "confirm_billing_address_v1_billing_address_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BillingAddressCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAddressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Use the new billing address, once its code is entered (owner only)",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/billing-address/resend": {
+      "post": {
+        "operationId": "resend_billing_address_code_v1_billing_address_resend_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingAddressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Email the waiting billing address another code (owner only)",
+        "tags": [
+          "tenancy"
+        ],
+        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/billing/ai-quota": {

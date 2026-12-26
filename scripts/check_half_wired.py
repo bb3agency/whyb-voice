@@ -129,6 +129,15 @@ _D763_REASON = (
 WRITE_ONLY_BASELINE: dict[str, str] = {
     "AgentConfigAttestation.agent_config_version_id": _D763_REASON,
     "PipecatAgent.agent_config_version_id": _D763_REASON,
+    "Agent.escalation_config": (
+        "an old answer sheet's staff names, emptied when the account is erased "
+        "(`workers/account_words`). Nothing else reads or writes it since the roster of D-695; "
+        "closes with the migration that drops the column"
+    ),
+    "Campaign.script_before_pip": (
+        "written once more, to empty it when the account is erased (`workers/account_words`). "
+        "Nothing has read it since D-1039; closes with the migration that drops the column"
+    ),
     "WebhookDelivery.signature_valid": (
         "forensic, and the reader is a person with psql. It records whether an inbound "
         "engine webhook was HMAC-verified or merely IP-allowlisted (SEC-COMP §4), which "

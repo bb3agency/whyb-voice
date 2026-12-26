@@ -20,6 +20,7 @@ from apps.api.healer import notices
 from apps.api.tenancy.call_line_requests import LineRequest
 from apps.workers import (
     account_closure,
+    billing_address_code,
     call_line_requests,
     comp_notices,
     credit_expiry,
@@ -189,6 +190,7 @@ EMAILS: Final[dict[str, tuple[Email, str | None]]] = {
     "line down": (_line_notice("open"), "/c/acme/settings/line-protection"),
     "line back": (_line_notice("resolved"), "/c/acme/settings/line-protection"),
     "team code": (team_alerts.compose_code(BUSINESS, "482913"), None),
+    "billing code": (billing_address_code.compose_code(BUSINESS, "482913"), None),
 }
 
 

@@ -37,7 +37,8 @@ company's support desk.
 | A6 | Password reset | "Forgot password" | the account's address | SEC |
 | A7 | Invitation | an owner, or our team, invites somebody | the invitee | NOT |
 | A8 | Administrator set-up | the first administrator (`scripts/bootstrap_admin.py`) or an operator added in the console | that administrator | SEC |
-| A9 | Account address changed | an operator changes a client's billing (notice) address (`workers/account_closure.py`) | the PREVIOUS address | SEC |
+| A9 | Account address changed | an operator, or an owner (D-1232), changes a client's billing (notice) address (`workers/account_closure.py`) | the PREVIOUS address | SEC |
+| A10 | Billing address code | an owner asks to change the account's billing address (`workers/billing_address_code.py`, D-1232) | the NEW address | SEC |
 
 ### Account and product (`NOT`)
 
@@ -174,6 +175,7 @@ Footer reason lines:
 | A8 | Set up your {Product} administrator account | Set up your administrator account | You have an administrator account on {Product}. Set a password to finish. | Set your password | Works once, expires in one hour; if it expires, ask for another. |
 | A9 | Your {Product} notice address changed | Your notice address changed | Account notices for {business} now go to a different address, so this is the last one sent here. | (none: the reader may no longer have access) | Reply or telephone us straight away; we will change it back and check who asked. Neither address is named. |
 | L3 | Your code for caller alerts | Confirm this address | Someone at {business} added this address. Enter this code on the Tell my team screen. | (code; expires in 30 minutes) | You can ignore this email. Nothing is sent here without the code. |
+| A10 | Your code for the billing address | Confirm this billing address | An owner of {business} asked to use this address for its invoices, receipts and account emails. Enter this code in Settings. | (code; expires in 30 minutes) | You can ignore this email. Nothing changes without the code. |
 
 ### Account and product
 
