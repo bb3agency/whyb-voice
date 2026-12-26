@@ -31,8 +31,18 @@ describe("useLinkToken", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("keeps it when React draws the page anew, as it does over words a browser changed", async () => {
+    window.history.replaceState(null, "", `/auth/accept-invitation?token=${"a".repeat(40)}`);
+    const first = render(<Probe />);
+    expect(await screen.findByText(`token:${"a".repeat(40)}`)).toBeTruthy();
+    first.unmount();
+    render(<Probe />);
+    expect(await screen.findByText(`token:${"a".repeat(40)}`)).toBeTruthy();
+    expect(window.location.search).toBe("");
+  });
+
   it("still reports a link that arrived without one", async () => {
-    window.history.replaceState(null, "", "/auth/reset-password");
+    window.history.replaceState(null, "", "/auth/admin/reset-password");
     render(
       <StrictMode>
         <Probe />
