@@ -10,7 +10,7 @@ export const DESK_COPY = {
   loading: "Loading requests",
   empty: "No customer has asked about their data yet.",
   counts: (open: number, soon: number, overdue: number) =>
-    `${formatCount(open)} open · ${formatCount(soon)} due soon · ${formatCount(overdue)} overdue`,
+    `${formatCount(open)} open, ${formatCount(soon)} due soon, ${formatCount(overdue)} overdue`,
   asked: (channel: string, day: string) => `${channel}, ${day}`,
   closed: (status: string) => (status === "refused" ? "Refused" : "Answered"),
   due: (day: string) => `Due ${day}`,

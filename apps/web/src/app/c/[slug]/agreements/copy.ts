@@ -12,7 +12,6 @@ export const AGREEMENTS_COPY = {
   ownersMove: "The owner's move",
   oursToDo: "Ours to do",
   notYet: "Not available yet",
-  reviewAndAccept: "Review and accept",
   verifyBusiness: "Verify your business",
   acceptPledge: "Accept the pledge",
   confirmNumbers: "Confirm numbers",

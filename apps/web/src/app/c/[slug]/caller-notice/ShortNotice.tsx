@@ -66,6 +66,12 @@ export function ShortNotice({ session, values }: { session: Session; values: Bla
             <p role="note" className={`${NOTICE_BASE} ${NOTICE_BAR.warn} text-meta leading-snug`}>
               {notice.data.disclaimer}
             </p>
+            <pre
+              lang={language}
+              className="max-w-prose whitespace-pre-wrap border-l-2 border-line pl-4 font-sans text-body text-ink [overflow-wrap:anywhere]"
+            >
+              {filled}
+            </pre>
             <div className="flex flex-wrap gap-2">
               <CopyButton value={filled} label={COPY.copy} about={COPY.heading} variant="text" />
               <ActionButton
@@ -86,12 +92,6 @@ export function ShortNotice({ session, values }: { session: Session; values: Bla
                 {COPY.share}
               </a>
             </div>
-            <pre
-              lang={language}
-              className="max-w-prose whitespace-pre-wrap border-l-2 border-line pl-4 font-sans text-body text-ink [overflow-wrap:anywhere]"
-            >
-              {filled}
-            </pre>
           </>
         )}
       </div>

@@ -217,8 +217,8 @@ describe("what your agents remember", () => {
   it("lists callers by their last four digits", async () => {
     await renderClientPage(<DataRightsPage />, { ...base, "/v1/compliance/remembered-callers": LISTED });
     await screen.findByText("Caller ending 4321");
-    expect(screen.getByText(/^3 calls, last /)).toBeTruthy();
-    expect(screen.getByText(/^Anjali/)).toBeTruthy();
+    // How often, when last, and the agent that remembers them.
+    expect(screen.getByText(/^3 calls, last .*\. Anjali/)).toBeTruthy();
   });
 
   it("forgets through the erasure path after a confirmation", async () => {

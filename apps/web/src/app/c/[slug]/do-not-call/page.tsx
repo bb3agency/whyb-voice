@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 
-import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
+import { PageStack } from "@/components/console/panel";
 import { RestrictionNote } from "@/components/ui";
 import { parsePastedNumbers, type DncSource } from "@/lib/api/dnc";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -39,41 +39,24 @@ export default function DoNotCallPage() {
     <PageStack>
       <RestrictionNote reason={write.reason} />
 
-      <PageColumns
-        mixed
-        side={
-          <>
-            {/* Shows only when one exists. In one column it comes after the check, which is the
-                page's own job, and before the settings: a complaint has a deadline. */}
-            <InOrder place={2}>
-              <Complaints session={session} />
-            </InOrder>
-            {/* The list names people we must not ring; this says whether anyone with no record
-                at all may be rung. */}
-            <InOrder place={3}>
-              <ConsentPosture session={session} saidAbove={write.reason !== null} />
-            </InOrder>
-          </>
-        }
-      >
-        {/* Checking comes first: "did we stop calling this person?" is the question people
-            arrive with, and the one thing everyone with access may do. */}
-        <InOrder place={1}>
-          <NumberField
-            session={session}
-            value={paste}
-            onChange={setPaste}
-            parsed={parsed}
-            source={source}
-            onSourceChange={setSource}
-            canAdd={write.allowed}
-            listChanged={listChanged}
-          />
-        </InOrder>
-        <InOrder place={4}>
-          <SuppressedList session={session} canSuppress={write.allowed} onTakenOff={takenOff} />
-        </InOrder>
-      </PageColumns>
+      {/* Checking comes first: "did we stop calling this person?" is the question people
+          arrive with, and the one thing everyone with access may do. */}
+      <NumberField
+        session={session}
+        value={paste}
+        onChange={setPaste}
+        parsed={parsed}
+        source={source}
+        onSourceChange={setSource}
+        canAdd={write.allowed}
+        listChanged={listChanged}
+      />
+      {/* Shows only when one exists, and before the settings: a complaint has a deadline. */}
+      <Complaints session={session} />
+      {/* The list names people we must not ring; this says whether anyone with no record
+          at all may be rung. */}
+      <ConsentPosture session={session} saidAbove={write.reason !== null} />
+      <SuppressedList session={session} canSuppress={write.allowed} onTakenOff={takenOff} />
     </PageStack>
   );
 }

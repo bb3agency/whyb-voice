@@ -2,8 +2,7 @@
 
 import { type ReactNode } from "react";
 
-import { Panel } from "@/components/console/panel";
-import { Disclosure } from "@/components/ui";
+import { ListCard, RowInfo, SentenceList, ThingRow } from "@/components/callSentence";
 import { Term } from "@/lib/glossary";
 import { CONSENT_VALIDITY_DAYS } from "@/lib/api/messagingConsent";
 
@@ -16,15 +15,14 @@ import { CONSENT_VALIDITY_DAYS } from "@/lib/api/messagingConsent";
  * under DPDP §6, they are refused by different gates, and a follow-up message still has to
  * pass `check_dispatch` — the do-not-call read — before this record is even consulted.
  *
- * Folded, because it is read once and the lookup is the job. How long an opt-in lasts and whose
- * record this is stay in view under the check on every screen, because the second is what a
- * client would answer a regulator with.
+ * Each rule is a line in view and its reason is behind the line's own (i). How long an opt-in lasts
+ * and whose record this is are two of the lines, because the second is what a client would answer a
+ * regulator with.
  */
 export function HowItWorks() {
   return (
-    <Panel>
-      <Disclosure variant="row" title="How this record works">
-        <ul className="space-y-3 text-body text-ink-muted">
+    <ListCard title="How this record works">
+      <SentenceList bare label="How this record works">
           <Rule
             title={`An opt-in lasts ${CONSENT_VALIDITY_DAYS} days.`}
           >
@@ -58,16 +56,18 @@ export function HowItWorks() {
             <Term id="dlt" />, which
             Indian telecom rules define separately, and it does not stand in for one.
           </Rule>
-        </ul>
-      </Disclosure>
-    </Panel>
+      </SentenceList>
+    </ListCard>
   );
 }
 
 function Rule({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <li>
-      <span className="font-semibold text-ink">{title}</span> {children}
-    </li>
+    <ThingRow>
+      {title.replace(/\.$/, "")}
+      <RowInfo about={title.replace(/\.$/, "")}>
+        <p>{children}</p>
+      </RowInfo>
+    </ThingRow>
   );
 }

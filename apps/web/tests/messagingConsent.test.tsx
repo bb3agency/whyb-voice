@@ -180,10 +180,10 @@ describe("messaging consent is not consent to be called", () => {
     // other, and the do-not-call read still happens either way.
     expect(container.textContent).toContain("separate permission from calling");
     expect(container.textContent).toContain(
-      "Agreeing to a call is not agreeing to a message.",
+      "Agreeing to a call is not agreeing to a message",
     );
     expect(container.textContent).toContain(
-      "This is in addition to do-not-call.",
+      "This is in addition to do-not-call",
     );
   });
 
@@ -216,7 +216,7 @@ describe("messaging consent is not consent to be called", () => {
 
     await screen.findByText("How this record works");
     expect(container.textContent).toContain(
-      "This is your evidence, not the official consent record.",
+      "This is your evidence, not the official consent record",
     );
   });
 });
@@ -418,8 +418,8 @@ describe("recording an answer", () => {
     }
     // The ledger is append-only (hard rule 4): the screen confirms a new row, it never
     // offers to undo one.
-    expect(container.textContent).toContain("Nothing is ever deleted.");
-    expect(screen.queryByRole("button", { name: /delete/i })).toBeNull();
+    expect(container.textContent).toContain("Nothing is ever deleted");
+    expect(screen.queryByRole("button", { name: /^delete/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /remove/i })).toBeNull();
   });
 

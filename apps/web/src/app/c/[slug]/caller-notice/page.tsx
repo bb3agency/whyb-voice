@@ -4,9 +4,9 @@ import { useMemo, useRef } from "react";
 import { Printer } from "lucide-react";
 
 import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { PageStack, Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { ActionButton, useAsyncAction } from "@/components/arc/feedback";
+import { useAsyncAction } from "@/components/arc/feedback";
 import { RowMenu } from "@/components/arc/menu";
 import { useToast } from "@/components/arc/toast";
 import { CopyButton } from "@/components/interior/copy-button";
@@ -17,7 +17,7 @@ import { useMe } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
-import { blankKeys, fill, toPlainText, valueOf } from "@/lib/noticeDraft/blanks";
+import { blankKeys, fill, toPlainText } from "@/lib/noticeDraft/blanks";
 import { parseNotice } from "@/lib/noticeDraft/blocks";
 import { PRINT_FAILED, usePrintDocument } from "@/lib/printDocument";
 
@@ -113,11 +113,11 @@ function Draft({ notice }: { notice: CallerNotice }) {
   const keys = useMemo(() => blankKeys(notice.notice_markdown), [notice.notice_markdown]);
   const filled = fill(notice.notice_markdown, values);
 
+  // Both are picked from a menu that closes, so a toast says it is done.
   const download = useAsyncAction(() => downloadText(toPlainText(filled), "privacy-notice-draft.txt", "text/plain"), {
     errorTitle: COPY.notDownloaded,
+    successToast: COPY.downloaded,
   });
-
-  // Picked from a menu that closes, so a toast says it is done.
   const downloadMd = useAsyncAction(() => downloadText(filled, "privacy-notice-draft.md", "text/markdown"), {
     errorTitle: COPY.notDownloaded,
     successToast: COPY.downloaded,
@@ -133,63 +133,33 @@ function Draft({ notice }: { notice: CallerNotice }) {
     if (sheet.current) printing.print(printableClone(sheet.current, values), { title: COPY.printTitle });
   };
 
-  const done = keys.filter((key) => valueOf(values, key) !== null).length;
-
   return (
     <PageStack>
       <PageTop
-        summary={
-          <>
-            {COPY.description}
-            {keys.length > 0 ? (
-              <>
-                {" "}
-                <b>
-                  {done} of {keys.length} blanks filled.
-                </b>
-              </>
-            ) : null}
-          </>
-        }
+        summary={COPY.description}
       />
-      <PageColumns
-        mixed
-        stickySide
-        side={
-          <>
-            {/* On a phone only its one closed line stands before the full notice. */}
-            <InOrder place={2}>
-              <FillPanel keys={keys} values={values} onClear={clearTyped} />
-            </InOrder>
-            <InOrder place={4}>
-              <AccountFacts notice={notice} />
-            </InOrder>
-          </>
-        }
-      >
-        {/* The version a caller reads comes first. */}
-        <InOrder place={1}>
-          <ShortNotice session={session} values={values} />
-        </InOrder>
-        <InOrder place={3}>
+      {/* The version a caller reads comes first. */}
+      <ShortNotice session={session} values={values} />
+      <FillPanel keys={keys} values={values} onClear={clearTyped} />
+      <AccountFacts notice={notice} />
           <Section
+            panel
             title={COPY.fullHeading}
             action={
               <div className="flex flex-wrap items-center gap-2">
                 <CopyButton value={filled} label={COPY.copy} about={COPY.fullHeading} variant="text" />
-                <ActionButton variant="secondary-sm" status={download.status} successLabel={COPY.downloaded} aria-label={`${COPY.download}: ${COPY.fullHeading}`} onClick={() => download.run()}>
-                  {COPY.download}
-                </ActionButton>
-                <RowMenu
-                  label="the draft"
-                  items={[
-                    { id: "md", label: COPY.downloadMd, onSelect: () => downloadMd.run() },
-                  ]}
-                />
                 <button type="button" onClick={print} className={PRIMARY_BUTTON_SM}>
                   <Printer className="h-3.5 w-3.5" aria-hidden />
                   {COPY.print}
                 </button>
+                <RowMenu
+                  label="the draft"
+                  busy={download.status === "pending"}
+                  items={[
+                    { id: "txt", label: COPY.download, onSelect: () => download.run() },
+                    { id: "md", label: COPY.downloadMd, onSelect: () => downloadMd.run() },
+                  ]}
+                />
               </div>
             }
           >
@@ -204,8 +174,6 @@ function Draft({ notice }: { notice: CallerNotice }) {
               </div>
             </div>
           </Section>
-        </InOrder>
-      </PageColumns>
     </PageStack>
   );
 }

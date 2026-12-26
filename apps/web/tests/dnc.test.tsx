@@ -441,10 +441,10 @@ describe("when the list itself does not load", () => {
           : { outbound_requires_consent: false };
       },
     });
-    const heading = await screen.findByRole("heading", { name: "Who your agents may call" });
-    const region = heading.closest("section") as HTMLElement;
-    fireEvent.click(await within(region).findByRole("button", { name: "Try again" }));
-    expect(await within(region).findByRole("switch")).toBeTruthy();
+    await screen.findByText("This setting did not load.");
+    expect(screen.queryByRole("switch")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("switch", { name: "Only call people who have opted in" })).toBeTruthy();
   });
 
   it("says so when it cannot even find out whether you may write", async () => {
@@ -983,7 +983,7 @@ describe("complaints about the business's calls", () => {
     expect(screen.getByText("Closed")).toBeTruthy();
     // Grouped like the numbers on the list below it, never the raw E.164.
     expect(screen.getByText("+91 98765 43210")).toBeTruthy();
-    expect(screen.getByText(/^By /)).toBeTruthy();
+    expect(screen.getByText("Send it by 17 Dec 2026")).toBeTruthy();
     const send = await screen.findByRole("link", { name: "Send proof" });
     expect(send.getAttribute("href")).toBe("https://wa.me/919999900000");
     expect(screen.getAllByRole("link", { name: "Send proof" })).toHaveLength(1);

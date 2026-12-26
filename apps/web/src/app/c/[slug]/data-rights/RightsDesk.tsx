@@ -5,7 +5,9 @@ import { useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { Section } from "@/components/console/section";
+import { RowMenu } from "@/components/arc/menu";
+import { ListCard, RowEnds, SentenceList, ThingRow } from "@/components/callSentence";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { FormFoot } from "@/components/formFoot";
 import { DatePicker } from "@/components/arc/calendar";
@@ -15,7 +17,6 @@ import {
   FIELD_HINT,
   FIELD_LABEL,
   ProblemNotice,
-  SECONDARY_BUTTON_SM,
   Skeleton,
   formatISTDate,
   istDateStamp,
@@ -120,8 +121,7 @@ export function RightsDesk({
   const desk = useRightsDesk(session, { waitsOn });
 
   return (
-    <Section
-      panel
+    <ListCard
       title={COPY.heading}
       info={
         <>
@@ -135,18 +135,22 @@ export function RightsDesk({
     >
       {/* A later read that fails keeps the rows, and the dialog open on one of them. */}
       {desk.error ? (
-        <div className="mb-3 last:mb-0">
+        <div className="py-3">
           <ProblemNotice error={desk.error} what="Your customers' requests did not load." onRetry={() => void desk.refetch()} />
         </div>
       ) : null}
       {!desk.data ? (
-        desk.error ? null : <Skeleton rows={3} label={COPY.loading} />
+        desk.error ? null : (
+          <div className="py-3">
+            <Skeleton rows={3} label={COPY.loading} />
+          </div>
+        )
       ) : desk.data.items.length === 0 ? (
         // "None" is said only by a read that came back.
         desk.error ? null :
-        <p className="text-body text-ink-muted">{COPY.empty}</p>
+        <p className="py-3 text-body text-ink-muted">{COPY.empty}</p>
       ) : (
-        <ul className="divide-y divide-line">
+        <SentenceList bare label={COPY.heading}>
           {desk.data.items.map((request) => (
             <DeskRow
               key={request.id}
@@ -159,9 +163,9 @@ export function RightsDesk({
               onErase={onErase}
             />
           ))}
-        </ul>
+        </SentenceList>
       )}
-    </Section>
+    </ListCard>
   );
 }
 
@@ -200,19 +204,55 @@ function DeskRow({
   const isOpen = request.status === "open";
   const code = request.subject_ref.slice(0, 8);
 
+  const what = wordsFor(KINDS, request.kind);
+  /* Export and erasure are the usual answer and stand in sight, with closing behind the ⋯; any other
+     kind is answered elsewhere, so closing is its one press. */
+  const answer =
+    request.kind === "access"
+      ? { label: COPY.export, run: () => onExport(code) }
+      : request.kind === "erasure"
+        ? { label: COPY.erase, run: () => onErase(code) }
+        : null;
+  const startClosing = () => {
+    close.reset();
+    setOutcome(null);
+    setClosing(true);
+  };
+  const press = (label: string, run: () => void) => (
+    <button
+      type="button"
+      className={TEXT_ACTION}
+      disabled={!canWrite}
+      title={writeReason ?? undefined}
+      onClick={run}
+    >
+      {label}
+      <span className="sr-only">: {COPY.code(code)}</span>
+    </button>
+  );
+
   return (
-    <li className="space-y-2.5 py-4 first:pt-0 last:pb-0">
-      <div className="flex items-start justify-between gap-x-3">
-        <div className="min-w-0">
-          <span className="block text-body font-semibold text-ink">{wordsFor(KINDS, request.kind)}</span>
-          <p className="flex flex-wrap gap-x-3 text-meta text-ink-muted">
-            <span>
-              {COPY.asked(wordsFor(CHANNELS, request.channel), formatISTDate(request.received_at) ?? "—")}
-            </span>
-            <span>{COPY.code(code)}</span>
-            {!isOpen && request.outcome ? <span>{wordsFor(OUTCOMES, request.outcome)}</span> : null}
-          </p>
-        </div>
+    <ThingRow
+      endBelow
+      endInset=""
+      end={
+        isOpen && !erasing ? (
+          <RowEnds>
+            {answer ? press(answer.label, answer.run) : press(COPY.closeRequest, startClosing)}
+            {answer ? (
+              <RowMenu
+                label={`${what.toLowerCase()}, ${COPY.code(code)}`}
+                items={[
+                  { id: "close", label: COPY.closeRequest, disabled: !canWrite, hint: writeReason ?? undefined, onSelect: startClosing },
+                ]}
+              />
+            ) : null}
+          </RowEnds>
+        ) : null
+      }
+    >
+      <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span className="font-semibold">{what}</span>
         <StatusPill tone={clockTone(request)}>
           {!isOpen
             ? COPY.closed(request.status)
@@ -220,35 +260,12 @@ function DeskRow({
               ? COPY.due(formatISTDate(request.due_at) ?? "—")
               : daysLeftLine(request.days_left)}
         </StatusPill>
-      </div>
-      {isOpen && erasing && <p className="text-meta text-ink-muted">{COPY.erasing}</p>}
-      {isOpen && !erasing && (
-        <div className="flex flex-wrap gap-2">
-          {request.kind === "access" && (
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onExport(code)} disabled={!canWrite} title={writeReason ?? undefined}>
-              {COPY.export}
-            </button>
-          )}
-          {request.kind === "erasure" && (
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onErase(code)} disabled={!canWrite} title={writeReason ?? undefined}>
-              {COPY.erase}
-            </button>
-          )}
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            disabled={!canWrite}
-            title={writeReason ?? undefined}
-            onClick={() => {
-              close.reset();
-              setOutcome(null);
-              setClosing(true);
-            }}
-          >
-            {COPY.closeRequest}
-          </button>
-        </div>
-      )}
+      </span>
+      <span className="mt-0.5 block text-meta text-ink-muted">
+        {COPY.asked(wordsFor(CHANNELS, request.channel), formatISTDate(request.received_at) ?? "—")}. {COPY.code(code)}
+        {!isOpen && request.outcome ? `. ${wordsFor(OUTCOMES, request.outcome)}` : null}
+      </span>
+      {isOpen && erasing ? <span className="mt-0.5 block text-meta text-ink-muted">{COPY.erasing}</span> : null}
       {closing ? (
         <ConfirmDialog
           title={COPY.closeTitle}
@@ -284,7 +301,7 @@ function DeskRow({
           </div>
         </ConfirmDialog>
       ) : null}
-    </li>
+    </ThingRow>
   );
 }
 

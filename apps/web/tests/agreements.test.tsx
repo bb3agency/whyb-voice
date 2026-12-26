@@ -204,9 +204,8 @@ describe("the layout", () => {
       }),
     });
     await screen.findByText("Outgoing calls blocked");
-    for (const link of screen.getAllByRole("link", { name: /Review and accept/ })) {
-      expect(link.getAttribute("href")).toBe("#accept");
-    }
+    // The agreements stand under the list, so their row says whose move it is and jumps nowhere.
+    expect(screen.getAllByText("Your move")).toHaveLength(1);
     const rows = screen.getAllByRole("link", { name: /Verify your business/ });
     expect(rows).toHaveLength(2);
     for (const link of rows) expect(link.getAttribute("href")).toBe("/c/acme/verify-business");
@@ -406,12 +405,13 @@ describe("a client blocker row", () => {
   });
   const routes = { "/v1/me": OWNER_ME, [READINESS_PATH]: blocked };
 
-  it("is one plain line with whose move it is, and the server's sentences behind its ⓘ", async () => {
+  it("is one plain line with the way to it, and the server's sentences behind its ⓘ", async () => {
     await renderClientPage(<AgreementsPage />, routes);
     await screen.findByText("Outgoing calls blocked");
 
     expect(screen.getByText("No-cold-calls pledge updated")).toBeTruthy();
-    expect(screen.getByText("Your move")).toBeTruthy();
+    const row = screen.getByText("No-cold-calls pledge updated").closest("li") as HTMLElement;
+    expect(within(row).getByRole("link", { name: "Accept the pledge" })).toBeTruthy();
     // Not on the page until asked for: the long explanation printed twice was the defect.
     expect(screen.queryByText(PLEDGE_REASON)).toBeNull();
 

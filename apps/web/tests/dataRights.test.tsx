@@ -8,6 +8,7 @@ import type { Me } from "@/lib/api/client";
 import type { DeletionRequest } from "@/lib/api/dataRights";
 
 import { expectNoA11yViolations } from "./a11y";
+import { chooseIn } from "./campaignFixtures";
 import { noReply, problem, renderClientPage } from "./harness";
 
 /**
@@ -593,7 +594,7 @@ describe("data rights: closing a request", () => {
         return { ...REQUEST, status: "answered", outcome: "exported" };
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Close this request" }));
+    await chooseIn(/^More actions for see their data/, "Close this request");
     const dialog = screen.getByRole("dialog");
     const confirm = within(dialog).getByRole("button", { name: "Close this request" }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
@@ -602,8 +603,8 @@ describe("data rights: closing a request", () => {
     await waitFor(() => expect(closed).toBe(true));
     const sent = view.calls.find((call) => call.path.endsWith("/r1/close"));
     expect(JSON.parse(sent?.body ?? "{}")).toEqual({ status: "answered", outcome: "exported" });
-    expect(await screen.findByText("Sent them their data")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Close this request" })).toBeNull();
+    expect(await screen.findByText(/Code abcdef01\. Sent them their data/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^More actions for see their data/ })).toBeNull();
   });
 
   it("says so when the erasure filed for a request was for another number", async () => {
@@ -613,7 +614,7 @@ describe("data rights: closing a request", () => {
       [FILE_PATH]: { ...pendingRequest(), already_open: false },
       [LIST_PATH]: [summary()],
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Erase their data" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Erase their data: Code abcdef01" }));
     type(/Number to erase permanently/, PHONE);
     type(/Type ERASE to confirm/, "ERASE");
     fireEvent.click(screen.getByRole("button", { name: /Erase this person's data/ }));
@@ -623,7 +624,7 @@ describe("data rights: closing a request", () => {
 
   it("says the number was never kept when a task is opened from a request", async () => {
     await render({ [DESK_PATH]: { ...EMPTY_DESK, items: [REQUEST] }, [EXPORT_PATH]: EXPORT_DOCUMENT });
-    fireEvent.click(await screen.findByRole("button", { name: "Export their data" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Export their data: Code abcdef01" }));
     expect(await screen.findByText("Enter the number they gave. We keep only its code, abcdef01.")).toBeTruthy();
     // The request stays open until somebody closes it, so the file says so.
     fireEvent.change(screen.getByLabelText("Their phone number"), { target: { value: "9000000042" } });
@@ -664,7 +665,7 @@ describe("data rights: logging a request", () => {
     fireEvent.click(screen.getByRole("button", { name: "Log it" }));
     // Left open with "try again", the second press would start a second 90 days.
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByText("Code abcdef01")).toBeTruthy();
+    expect(screen.getByText(/^Phone, .*Code abcdef01$/)).toBeTruthy();
   });
 });
 

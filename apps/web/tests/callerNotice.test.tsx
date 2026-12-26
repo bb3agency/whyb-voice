@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import CallerNoticePage from "@/app/c/[slug]/caller-notice/page";
@@ -152,13 +152,13 @@ describe("the caller-notice draft", () => {
     await renderClientPage(<CallerNoticePage />, ROUTES);
     await screen.findByText("Your name");
 
-    expect(
-      screen.getByText("That they are AI"),
-    ).toBeTruthy();
+    const ai = screen.getByText(/does not say it is AI at the start/).closest("li") as HTMLElement;
+    expect(within(ai).getByRole("link", { name: /^Open Call notices/ }).getAttribute("href")).toBe("/c/acme/settings/call-notices");
     // NAMED, not counted — with the announcement off the obligation lands on the written
     // notice, and "one agent" does not tell the client which one to describe.
-    expect(screen.getAllByText("Reception agent")).toHaveLength(2);
-    expect(screen.getByText("Follow-up agent")).toBeTruthy();
+    expect(ai.textContent).toContain("Reception agent");
+    const recording = screen.getByText(/do not say the call is recorded/).closest("li") as HTMLElement;
+    expect(recording.textContent).toContain("Reception agent, Follow-up agent");
     expect(
       screen.getByText(/answers truthfully whenever a caller asks/i),
     ).toBeTruthy();
@@ -226,7 +226,8 @@ describe("the caller-notice draft", () => {
     for (const field of screen.getAllByLabelText("Your registered business name")) {
       expect((field as HTMLInputElement).value).toBe("Sunrise Dental Care");
     }
-    expect(screen.getByText("1 of 2 done")).toBeTruthy();
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Go to the blank: Your registered business name, filled" })).toBeTruthy();
   });
 
   it("prints the filled text, and an unfilled blank exactly as the server wrote it", async () => {

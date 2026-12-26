@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 
-import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack } from "@/components/console/panel";
+import { PageStack } from "@/components/console/panel";
 import { FootedDrawer } from "@/components/formFoot";
 import { PenLine } from "lucide-react";
 
@@ -53,15 +52,8 @@ export default function MessagingConsentPage() {
   return (
     <PageStack>
       <PageTop
-        summary={
-          <>
-            {/* The second sentence keeps a WhatsApp opt-in from reading as permission to CALL. */}
-            {COPY.description} {COPY.separate}{" "}
-            <InfoTip label="messaging consent" className="-my-3">
-              <p>{COPY.descriptionTip}</p>
-            </InfoTip>
-          </>
-        }
+        // Keeps a WhatsApp opt-in from reading as permission to CALL.
+        summary={COPY.separate}
         actions={
           write.allowed ? (
             <button type="button" onClick={openRecord} className={PRIMARY_BUTTON}>
@@ -75,8 +67,7 @@ export default function MessagingConsentPage() {
       <RestrictionNote reason={write.reason} />
 
       {/* The question people arrive with, and the one thing everyone with access may do. */}
-      <PageColumns side={<HowItWorks />}>
-        <ConsentLookup
+      <ConsentLookup
           form={form}
           recordAction={
             write.allowed ? (
@@ -87,7 +78,7 @@ export default function MessagingConsentPage() {
             ) : undefined
           }
         />
-      </PageColumns>
+      <HowItWorks />
 
       <FootedDrawer
         open={recording && write.allowed}

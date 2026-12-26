@@ -7,7 +7,6 @@ import { ActionButton } from "@/components/arc/feedback";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { FIELD_INLINE, ProblemNotice } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
-import { CONSENT_VALIDITY_DAYS } from "@/lib/api/messagingConsent";
 import { useFormValidation } from "@/components/formValidation";
 
 import { Verdict } from "./Verdict";
@@ -34,9 +33,9 @@ export function ConsentLookup({
   const { session, href } = useClientRealm();
 
   return (
-    <Section panel title={COPY.lookupHeading} info={COPY.lookupTip}>
+    <Section panel title={COPY.lookupHeading} info={<><p>{COPY.lookupTip}</p><p>{COPY.description} {COPY.descriptionTip}</p></>}>
       <form
-        className="flex flex-wrap items-start gap-2"
+        className="flex items-start gap-2"
         noValidate
         onSubmit={valid.onSubmit(() => {
           form.lookupFeedback.run(form.lookupPhone.trim());
@@ -46,7 +45,7 @@ export function ConsentLookup({
             `min-width: auto` — so it took the search input's intrinsic width
             and would not shrink into a 320px phone's row. The input's own
             `max-w-full` can only cap it once the wrapper is allowed to give. */}
-        <div className="min-w-0 max-sm:w-full">
+        <div className="min-w-0 max-sm:flex-1">
           <input
             {...valid.field("lookupPhone", COPY.lookupMissing)}
             required
@@ -75,7 +74,7 @@ export function ConsentLookup({
           variant="secondary"
           status={form.lookupFeedback.status}
           successLabel={COPY.checked}
-          className="max-sm:w-full max-sm:justify-center"
+          className="shrink-0"
         >
           {COPY.check}
         </ActionButton>
@@ -92,21 +91,20 @@ export function ConsentLookup({
       {/* Always mounted, so a screen reader hears the answer when it arrives. */}
       <div aria-live="polite">
         {lookup.data && (
-          <div className="settings-enter mt-4 space-y-3 border-t border-line pt-4">
-            <Verdict state={lookup.data} />
-            {!lookup.data.messageable && recordAction}
-            {/* The number is not carried over: it may never be in an address (hard rule 6). */}
-            <p>
-              <Link href={href(`/c/${session.orgSlug}/do-not-call`)} className={TEXT_ACTION}>
-                {COPY.checkCalls}
-              </Link>
-            </p>
+          <div className="settings-enter mt-4 border-t border-line pt-1">
+            <Verdict
+              state={lookup.data}
+              end={
+                // The number is not carried over: it may never be in an address (hard rule 6).
+                <Link href={href(`/c/${session.orgSlug}/do-not-call`)} className={`${TEXT_ACTION} mx-0 max-sm:-ml-2 sm:-mr-2`}>
+                  {COPY.checkCalls}
+                </Link>
+              }
+            />
+            {lookup.data.messageable ? null : recordAction}
           </div>
         )}
       </div>
-      <p className="mt-4 text-meta text-ink-muted">
-        Opt-ins last {CONSENT_VALIDITY_DAYS} days. This is your own record of who agreed.
-      </p>
     </Section>
   );
 }
