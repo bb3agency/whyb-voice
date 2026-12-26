@@ -653,7 +653,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "dial_recall_not_queued": "page",
     # The same argument, per number, on the DNC path.
     "dnc_recall_undetermined": "page",
-    "dnc_recall_incomplete": "page",
     "dnc_recall_abandoned": "page",
     # No outbound line exists at all: NO campaign on the platform can dial.
     "outbound_pool_empty": "page",

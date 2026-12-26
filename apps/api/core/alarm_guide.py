@@ -353,10 +353,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "We cannot confirm calls to a do-not-call number were stopped",
         "A person who asked not to be called may still be called.",
     ),
-    "dnc_recall_incomplete": _s(
-        "Not every call to a do-not-call number was checked",
-        "More calls to a suppressed number may still be queued and could ring.",
-    ),
     "dnc_recall_abandoned": _s(
         "Calls to a do-not-call number were not pulled back",
         "Calls already queued to a suppressed number may ring.",
