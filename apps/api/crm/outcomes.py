@@ -22,8 +22,11 @@ derived here, AFTER extraction, from things the platform holds:
    the caller or on nobody                      -> `needs_you`
 8. the model read `answered` but wrote a next
    step that the BUSINESS must take              -> `needs_you`
-9. the model read the conversation              -> its own hint
-10. otherwise                                   -> None (unknown)
+9. the model read `hung_up_early` of a call the
+   person talked on                             -> `needs_you` when the business owes a step,
+                                                   else `answered`
+10. the model read the conversation             -> its own hint
+11. otherwise                                   -> None (unknown)
 
 Unknown happens when no model reading was stored: the provider failed (`errors._model`, which
 `workers/extraction_reread` reads again up to three times within a day of the call, D-841)
@@ -44,6 +47,7 @@ minute to discover) is kept, because the model saw the words.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final, get_args
 
@@ -54,6 +58,9 @@ from whyb_shared.extraction import (
     OutcomeHint,
     OutcomeTag,
 )
+
+from apps.api.core.settings import get_settings
+from apps.api.insights.detection import about_the_line
 
 #: Every outcome a client can see, in the order the call list explains them.
 OUTCOME_TAGS: Final[tuple[OutcomeTag, ...]] = get_args(OutcomeTag)
@@ -103,6 +110,8 @@ class CallFacts:
     next_step_by: NextStepBy | None = None
     #: The caller refused what the call was for (`whyb_shared.extraction.said_no`).
     refused: bool = False
+    #: The person gave more answers than a call hung up early has (`talked_through`).
+    talked: bool = False
 
 
 #: "Needs you" means a person in the business must act. A step that waits on the caller
@@ -110,6 +119,13 @@ class CallFacts:
 #: as the owner's put "Needs you" on a call with nothing to do (4 Nov 2026 call review).
 def _business_must_act(facts: CallFacts) -> bool:
     return facts.next_step_due and facts.next_step_by in (None, "business")
+
+
+def talked_through(said: Iterable[str]) -> bool:
+    """Whether the other side's lines are a conversation: more of them than
+    `hung_up_early_max_answers`, a hello or a word about the line not counted."""
+    answers = sum(1 for line in said if line.strip() and not about_the_line(line))
+    return answers > get_settings().hung_up_early_max_answers
 
 
 def derive_outcome(facts: CallFacts) -> OutcomeTag | None:
@@ -147,6 +163,10 @@ def derive_outcome(facts: CallFacts) -> OutcomeTag | None:
     # is due" beside "Next step: confirm the site visit" (25 Oct 2026, D-887).
     if facts.hint == "answered" and _business_must_act(facts):
         return "needs_you"
+    # "Hung up before saying what they wanted" of a call five minutes long (27 Dec 2026): the
+    # reading is of how it ended, and a call read so is also rung again.
+    if facts.hint == "hung_up_early" and facts.talked:
+        return "needs_you" if _business_must_act(facts) else "answered"
     return facts.hint
 
 
@@ -208,5 +228,6 @@ __all__ = [
     "hint_of",
     "normalise",
     "said_no_sql",
+    "talked_through",
     "unserved_sql",
 ]

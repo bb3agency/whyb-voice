@@ -13506,6 +13506,7 @@
               "repairing",
               "in_script",
               "agent_repaired",
+              "watching",
               "testing",
               "unseen",
               "gone",
@@ -39884,6 +39885,7 @@
               "repairing",
               "in_script",
               "agent_repaired",
+              "watching",
               "testing",
               "unseen",
               "gone",
@@ -81700,6 +81702,11 @@
           "likely_cut_off": {
             "default": false,
             "title": "Likely Cut Off",
+            "type": "boolean"
+          },
+          "phone_company": {
+            "default": false,
+            "title": "Phone Company",
             "type": "boolean"
           },
           "play_from_ms": {

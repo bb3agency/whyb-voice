@@ -105,17 +105,17 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
     timeline: null,
     insights: null,
     transcript: [
-      { idx: 0, speaker: "agent", text: "Namaskaram.", redacted: true, start_ms: 0, start_approximate: false, likely_cut_off: false },
-      { idx: 1, speaker: "caller", text: "Chilli undha?", redacted: true, start_ms: 4000, start_approximate: false, likely_cut_off: false },
+      { idx: 0, speaker: "agent", text: "Namaskaram.", redacted: true, start_ms: 0, start_approximate: false, likely_cut_off: false, phone_company: false },
+      { idx: 1, speaker: "caller", text: "Chilli undha?", redacted: true, start_ms: 4000, start_approximate: false, likely_cut_off: false, phone_company: false },
     ],
     ...over,
   };
 }
 
 const TELUGU = [
-  { idx: 0, speaker: "agent" as const, text: "నమస్కారం అండి.", text_en: "Hello.", lang: "te", redacted: true, start_ms: 0, start_approximate: false, likely_cut_off: false },
-  { idx: 1, speaker: "agent" as const, text: "ఎలా సహాయం చేయగలను?", text_en: "How can I help?", lang: "te", redacted: true, start_ms: 2000, start_approximate: false, likely_cut_off: false },
-  { idx: 2, speaker: "caller" as const, text: "చిల్లీ ఉందా?", text_en: "Do you have chilli?", lang: "te", redacted: true, start_ms: 5000, start_approximate: false, likely_cut_off: false },
+  { idx: 0, speaker: "agent" as const, text: "నమస్కారం అండి.", text_en: "Hello.", lang: "te", redacted: true, start_ms: 0, start_approximate: false, likely_cut_off: false, phone_company: false },
+  { idx: 1, speaker: "agent" as const, text: "ఎలా సహాయం చేయగలను?", text_en: "How can I help?", lang: "te", redacted: true, start_ms: 2000, start_approximate: false, likely_cut_off: false, phone_company: false },
+  { idx: 2, speaker: "caller" as const, text: "చిల్లీ ఉందా?", text_en: "Do you have chilli?", lang: "te", redacted: true, start_ms: 5000, start_approximate: false, likely_cut_off: false, phone_company: false },
 ];
 /** The same lines before any English was written. */
 const TELUGU_ONLY = TELUGU.map((turn) => ({ ...turn, text_en: null }));
@@ -350,7 +350,7 @@ describe("the conversation", () => {
   it("marks a time the platform only approximates with a tilde", async () => {
     await renderClientPage(
       page,
-      routes(detail({ transcript: [{ ...TELUGU[2], start_approximate: true, likely_cut_off: false }], translation_state: "ready" })),
+      routes(detail({ transcript: [{ ...TELUGU[2], start_approximate: true, likely_cut_off: false, phone_company: false }], translation_state: "ready" })),
     );
     expect(await screen.findByText("~0:05")).toBeTruthy();
   });
@@ -362,7 +362,7 @@ describe("the conversation", () => {
         detail({
           transcript: [
             { ...TELUGU[1], likely_cut_off: true },
-            { ...TELUGU[2], likely_cut_off: false },
+            { ...TELUGU[2], likely_cut_off: false, phone_company: false },
           ],
           translation_state: "ready",
         }),
@@ -1235,7 +1235,7 @@ describe("the line lit while the recording plays (19 Nov 2026 call page)", () =>
     start_ms: start,
     play_from_ms: from,
     start_approximate: true,
-    likely_cut_off: false,
+    likely_cut_off: false, phone_company: false,
   });
   // The agent line is 40 characters, about 2 s to say; the next placed line is at 20 s.
   const turns = [

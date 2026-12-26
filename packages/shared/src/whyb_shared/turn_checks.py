@@ -1551,6 +1551,25 @@ def asks_our_call(said: str) -> bool:
     return bool(_ASKS_OUR_CALL.search(said))
 
 
+_DOES_IT_THEMSELVES: Final = _LivePattern(
+    lambda: _say("turn_checks._DOES_IT_THEMSELVES"), re.IGNORECASE
+)
+_ASKS_WHEN_TO_CALL: Final = _LivePattern(
+    lambda: _say("turn_checks._ASKS_WHEN_TO_CALL"), re.IGNORECASE
+)
+
+
+def does_it_themselves(said: str) -> bool:
+    """ "I will do it myself". A call to us only as the answer to our offer of one."""
+    return bool(_DOES_IT_THEMSELVES.search(said))
+
+
+def asks_when_to_call(text: str) -> bool:
+    """The agent asks when it may call again: an offer of a call back with none of the words of
+    one ("what time shall I call?")."""
+    return bool(_ASKS_WHEN_TO_CALL.search(text))
+
+
 def caller_asks(said: str) -> bool:
     """Whether a caller line asks or complains, as opposed to signing off."""
     return asks_question(said) and not caller_signs_off(said)
@@ -1980,7 +1999,8 @@ def _names_the_step(question: str, instruction: str) -> bool:
 
 
 def _gives_action(clause: str) -> bool:
-    if is_question(clause):
+    # "OK." before a question gives nobody anything to do.
+    if is_question(clause) or only_reaction(clause):
         return False
     return has_indic_letters(clause) or tells_caller_to_act(clause)
 
@@ -3421,6 +3441,7 @@ __all__ = [
     "asks_name",
     "asks_question",
     "asks_to_repeat",
+    "asks_when_to_call",
     "asks_where",
     "bare_line",
     "bracketed",
@@ -3433,6 +3454,7 @@ __all__ = [
     "claims_said_before",
     "content_words",
     "conversation_problems",
+    "does_it_themselves",
     "false_history",
     "false_recall",
     "formal_swaps",

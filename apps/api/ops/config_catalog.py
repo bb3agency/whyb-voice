@@ -1824,6 +1824,14 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "A caller who names only a day is offered this call's time that day, rounded up.",
         details="Asked once as a question; booked only if they agree.",
     ),
+    "hung_up_early_max_answers": _m(
+        "calling-limits",
+        "limits",
+        "Most answers in a call that was hung up early",
+        "Past this many answers, a call is never shown as Hung up early.",
+        details="Hellos and the phone company's message are not counted. The call reads Answered, "
+        "or Needs you when the business owes them something.",
+    ),
     "callback_wait_round_minutes": _m(
         "calling-limits",
         "limits",
@@ -3519,6 +3527,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "api_daily_calls_paid": ControlHint(unit="calls a day"),
     "trial_studio_minutes": ControlHint(unit="minutes"),
     "callback_offer_round_minutes": ControlHint(unit="minutes", help="1 to 60."),
+    "hung_up_early_max_answers": ControlHint(unit="answers", help="1 to 20."),
     "callback_wait_round_minutes": ControlHint(unit="minutes", help="1 to 30."),
     "callback_morning_hour": ControlHint(unit="o'clock", help="9 to 11."),
     "callback_afternoon_hour": ControlHint(unit="o'clock, 24-hour", help="12 to 16 (4 pm)."),

@@ -916,6 +916,7 @@ MistakeStatus = Literal[
     "repairing",
     "in_script",
     "agent_repaired",
+    "watching",
     "testing",
     "unseen",
     "gone",
@@ -937,7 +938,8 @@ _STATUS: Final[dict[AgentState, MistakeStatus]] = {
     "agent_unseen": "unseen",
     # A list says "Watching calls" for both: the next calls decide.
     "agent_waiting": "unseen",
-    "agent_watching": "agent_repaired",
+    # A rule went in, and nothing has shown yet that it works.
+    "agent_watching": "watching",
     "agent_fixed": "agent_repaired",
     "owner_question": "owner_question",
     "needs_pip": "needs_pip",
@@ -946,8 +948,14 @@ _STATUS: Final[dict[AgentState, MistakeStatus]] = {
 
 
 async def mistake_statuses(session: AsyncSession, agent_id: UUID) -> dict[str, MistakeStatus]:
-    """Each of the agent's mistakes in the window, and who has it now (`agent_mistakes`)."""
-    return {m.kind: _STATUS[m.state] for m in await agent_mistakes(session, agent_id)}
+    """Each of the agent's mistakes in the window, and who has it now (`agent_mistakes`). None that
+    a call has shown since its fix went in is called fixed."""
+    return {
+        m.kind: "watching"
+        if m.calls_since_fix and _STATUS[m.state] in ("repaired", "agent_repaired")
+        else _STATUS[m.state]
+        for m in await agent_mistakes(session, agent_id)
+    }
 
 
 def script_state(

@@ -392,6 +392,7 @@ const CALL_MISTAKE_FIX_WORDS: Record<CallMistakeFix, { words: string; tone: "ok"
   repairing: { words: "Fixing it in your script", tone: "neutral" },
   in_script: { words: "In your script", tone: "warn" },
   agent_repaired: { words: "Fixed in your agent", tone: "ok" },
+  watching: { words: "Fix put in, watching calls", tone: "neutral" },
   testing: { words: "Testing a fix", tone: "neutral" },
   unseen: { words: "Watching calls", tone: "neutral" },
   gone: { words: "Not seen since", tone: "ok" },
