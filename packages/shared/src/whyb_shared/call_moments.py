@@ -14,7 +14,8 @@ from typing import Any, Final, Literal, get_args
 
 from whyb_shared import call_words
 from whyb_shared import turn_checks as checks
-from whyb_shared.spoken_guard import without_greeting
+from whyb_shared.letters import LATIN, script_for, script_of
+from whyb_shared.spoken_guard import opens_with_greeting, without_greeting
 
 Moment = Literal["hello", "there", "hear_me", "listening", "hold", "back", "let_me"]
 MOMENTS: Final[tuple[Moment, ...]] = get_args(Moment)
@@ -136,6 +137,138 @@ def lets_go(said: str) -> bool:
     return _LETS_GO.search(said) is not None
 
 
+def _pattern(name: str, *, english: bool = True) -> call_words.LivePattern:
+    """The entry `name`, behind its English one where it has one."""
+    key = f"call_moments.{name}"
+    if not english:
+        return call_words.LivePattern(lambda: call_words.say(key), re.IGNORECASE)
+    return call_words.LivePattern(
+        lambda: call_words.extend(call_words.say(f"{key}.english"), key), re.IGNORECASE
+    )
+
+
+_IN_LETTERS: Final[call_words.Live[dict[str, dict[str, str]]]] = call_words.Live(
+    lambda: {
+        script_for(language): {english.casefold(): str(word) for english, word in row.items()}
+        for language, row in reversed(call_words.table("call_moments.in_letters").items())
+    }
+)
+_LATIN_WORD: Final = re.compile(r"[A-Za-z]+")
+
+
+def in_letters(said: str) -> str:
+    """`said` with the words about calls in the letters of the rest of it. The recogniser writes
+    "call" in English letters inside a Telugu sentence as often as not, and the word lists of a
+    language are in its own."""
+    script = script_of(said)
+    words = _IN_LETTERS().get(script) if script != LATIN else None
+    if not words:
+        return said
+    return _LATIN_WORD.sub(lambda found: words.get(found[0].casefold(), found[0]), said)
+
+
+_CANNOT_HEAR: Final = _pattern("cannot_hear")
+
+
+def cannot_hear(said: str) -> bool:
+    """The caller says that they do not hear the agent."""
+    return _CANNOT_HEAR.search(said) is not None
+
+
+#: How a call is over for the caller: a goodbye, "cut it", or "I will call you myself".
+Leaving = Literal["goodbye", "hang_up", "will_call"]
+_HANG_UP: Final = _pattern("hang_up")
+_WILL_RING: Final = _pattern("will_ring")
+_ANOTHER_TIME: Final = _pattern("another_time", english=False)
+_NOT_TO: Final = re.compile(r"(?:n['\u2019]?t|\bnot|\bnever)\s+(?:\w+\s+){0,2}$", re.IGNORECASE)
+#: A word that greets is a goodbye beside an "okay", or once the agent has answered so often.
+_PAST_HELLO: Final = 3
+
+
+def _goodbyes() -> list[tuple[tuple[str, ...], bool]]:
+    """Each goodbye, and whether it is a greeting too, the longest first."""
+    listed = call_words.table("call_moments.goodbye").values()
+    cut = [
+        (tuple(checks._words(phrase)), opens_with_greeting(phrase)) for p in listed for phrase in p
+    ]
+    return sorted((c for c in cut if c[0]), key=lambda c: -len(c[0]))
+
+
+_GOODBYES: Final = call_words.Live(_goodbyes)
+
+
+def _says_goodbye(said: str, replies: int) -> bool:
+    if checks.says_goodbye(said):
+        return True
+    words, rest, found, greets = checks._words(said), list[str](), False, False
+    while words:
+        phrase = next((g for g in _GOODBYES() if tuple(words[: len(g[0])]) == g[0]), None)
+        if phrase is None:
+            rest.append(words.pop(0))
+        else:
+            found, greets, words = True, greets or phrase[1], words[len(phrase[0]) :]
+    left = " ".join(rest)
+    past_hello = replies >= _PAST_HELLO or bool(left)
+    return found and (not left or checks.only_reaction(left)) and (not greets or past_hello)
+
+
+def will_call_us(said: str, previous: str = "") -> bool:
+    """The caller will ring us. `previous`: the agent's line before it; after one about a call "I
+    will do it myself" says so too."""
+    text = in_letters(said)
+    myself = _WILL_RING.search(text) and checks._CALL_WORD.search(in_letters(previous))
+    return checks.says_they_will_call(text) or (bool(myself) and not checks.asks_our_call(text))
+
+
+def leaving(said: str, *, previous: str, replies: int) -> Leaving | None:
+    """How `said` ends the call; None when it does not, or asks something as well. `replies`: how
+    often the agent has answered."""
+    text = in_letters(said)
+    if checks.asks_question(text):
+        return None
+    if will_call_us(said, previous) and _ANOTHER_TIME.search(text):
+        return "will_call"
+    cut = _HANG_UP.search(text)
+    if cut is not None and not _NOT_TO.search(text[: cut.start()]):
+        return "hang_up"
+    return "goodbye" if replies and _says_goodbye(text, replies) else None
+
+
+_JOKING: Final = _pattern("joking")
+_OFFERS_TO_STOP: Final = _pattern("offers_to_stop")
+_SORRY: Final = _pattern("sorry", english=False)
+_NOW_SUITS: Final = _pattern("now_suits", english=False)
+
+
+_PLACE_TWICE: Final = call_words.LivePattern(
+    lambda: rf"(?<!\S)({call_words.say('call_moments.places')})\s+\1(?=\s)", re.IGNORECASE
+)
+
+
+def places_once(line: str) -> str:
+    """`line` with no place named twice running: "at the top top right"."""
+    return _PLACE_TWICE.sub(lambda found: found[1], line)
+
+
+def is_joking(said: str) -> bool:
+    """The caller says they were joking."""
+    return _JOKING.search(said) is not None
+
+
+def offers_to_stop(line: str) -> bool:
+    """The agent offers to end the call, or to talk another time."""
+    return _OFFERS_TO_STOP.search(line) is not None
+
+
+def says_sorry(line: str) -> bool:
+    return _SORRY.search(line) is not None
+
+
+def asks_if_now_suits(line: str) -> bool:
+    """The agent asks whether this is a good time to talk."""
+    return checks.asks_if_now_suits(line) or _NOW_SUITS.search(line) is not None
+
+
 def ask_for(ask: Ask, language: str) -> str:
     """The founder's words for `ask` in `language`; empty where he wrote none."""
     by_ask = call_words.table("call_moments.asks").get(language.split("-")[0].lower(), {})
@@ -146,11 +279,21 @@ __all__ = [
     "LINE_CHECKS",
     "MOMENTS",
     "Ask",
+    "Leaving",
     "Moment",
     "ask_for",
+    "asks_if_now_suits",
     "asks_who_or_why",
+    "cannot_hear",
+    "in_letters",
     "is_confused",
+    "is_joking",
+    "leaving",
     "lets_go",
     "line_for",
     "moment_of",
+    "offers_to_stop",
+    "places_once",
+    "says_sorry",
+    "will_call_us",
 ]

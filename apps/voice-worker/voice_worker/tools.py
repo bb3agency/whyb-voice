@@ -19,7 +19,7 @@ from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.frames.frames import FunctionCallResultProperties
 from pipecat.services.llm_service import FunctionCallParams
 from whyb_shared.call_clock import told_at
-from whyb_shared.turn_checks import looks_something_up, says_they_will_call
+from whyb_shared.turn_checks import looks_something_up
 from whyb_shared.voice_session import (
     ARRANGE_CALL,
     CALLER_WILL_CALL,
@@ -144,7 +144,7 @@ class CallTools:
         await self._conductor.reply_written()
         if not looks_up_only(tool.name) and await self._fresh_from_a_page(params):
             return
-        if tool.name == ARRANGE_CALL and says_they_will_call(self._conductor.last_heard()):
+        if tool.name == ARRANGE_CALL and self._conductor.will_call_us():
             logger.info("call_back_not_asked_for")
             await params.result_callback({"status": "not_booked", "say": CALLER_WILL_CALL})
             return

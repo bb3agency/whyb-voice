@@ -354,6 +354,14 @@ class CallLedger:
         """The caller's last words."""
         return self._heard[-1].text if self._heard else ""
 
+    def answered_by_them(self) -> str:
+        """The agent's line that the caller's last words came after."""
+        at = self._heard[-1].start_ms if self._heard else 0
+        for said in reversed(self._speech.values()):
+            if said.kind != "filler" and said.started_ms is not None and said.started_ms < at:
+                return said.text
+        return ""
+
     def said_since(self, at_ms: int) -> str:
         """The agent's words that sounded from `at_ms` on, as near as the sound played tells."""
         pieces: list[str] = []
