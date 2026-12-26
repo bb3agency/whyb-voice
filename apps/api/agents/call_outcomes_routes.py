@@ -1,8 +1,8 @@
 """Each agent's own call outcomes, as the What is noted screen reads and changes them (D-836).
 
-    GET  /v1/call-outcomes                    every agent's outcomes and the AI draft's state
-    PUT  /v1/agents/{agent_id}/call-outcomes  replace one agent's outcomes (owner)
-    POST /v1/agents/{agent_id}/call-outcomes/draft  "Write them for me" (owner)
+    GET  /v1/call-outcomes                      every open campaign and line, with its outcomes
+    PUT  /v1/call-outcomes/{kind}/{job_id}        replace one job's outcomes (owner)
+    POST /v1/call-outcomes/{kind}/{job_id}/draft  "Write them for me" (owner)
 
 The draft is queued once per agent by its publish or its first call
 (`agents/call_outcomes.queue_draft`), and again on the owner's request when it never ran, failed,
@@ -11,7 +11,7 @@ was skipped or died running (`request_draft`, D-841).
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, cast
+from typing import Annotated, Final, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
@@ -27,8 +27,10 @@ from whyb_shared.business_outcomes import (
 )
 
 from apps.api.agents import call_outcomes as service
+from apps.api.agents.lead_fields import MAX_JOBS
 from apps.api.billing.ai_quota import require_ai_assist
 from apps.api.billing.trials import trial_billing_active
+from apps.api.campaigns.job_ref import Job, JobKind
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
@@ -37,7 +39,6 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 
 router = APIRouter(prefix="/v1/call-outcomes", tags=["agents"])
-agent_router = APIRouter(prefix="/v1/agents/{agent_id}/call-outcomes", tags=["agents"])
 
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("org:read"))]
@@ -45,6 +46,10 @@ Owner = Annotated[Principal, Depends(requires("org:manage"))]
 
 #: `agents.models.BUSINESS_OUTCOMES_DRAFT_STATES`, which the column's CHECK holds.
 DraftState = Literal["queued", "running", "done", "failed", "skipped"]
+
+
+#: What the audit log calls each kind of job.
+_AUDITED: Final[dict[JobKind, str]] = {"campaign": "campaign", "line": "inbound_line"}
 
 
 class _Out(BaseModel):
@@ -63,13 +68,14 @@ class CallOutcomeOut(_Out):
     lead_status: LeadMove
 
 
-class CallOutcomesAgentOut(_Out):
+class CallOutcomesJobOut(_Out):
+    kind: JobKind
     id: UUID
     name: str
-    direction: str
-    status: str
+    agent_id: UUID
+    agent_name: str
     outcomes: list[CallOutcomeOut] = Field(max_length=MAX_BUSINESS_OUTCOMES)
-    #: True while the agent reads the neutral starting set: nothing drafted or saved yet.
+    #: True while its calls read the neutral starting set: nothing drafted or saved yet.
     starting: bool
     #: The one AI draft's state; None when none was ever queued.
     draft: DraftState | None
@@ -79,13 +85,13 @@ class CallOutcomesAgentOut(_Out):
 
 class CallOutcomesOut(_Out):
     max_outcomes: int
-    agents: list[CallOutcomesAgentOut]
+    jobs: list[CallOutcomesJobOut] = Field(max_length=MAX_JOBS)
 
 
 class CallOutcomeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    #: The key of an outcome the agent already has; omit for a new one.
+    #: The key of an outcome the job already has; omit for a new one.
     key: str | None = Field(default=None, max_length=40)
     label: str = Field(min_length=1, max_length=LABEL_MAX)
     meaning: str = Field(default="", max_length=MEANING_MAX)
@@ -114,12 +120,13 @@ def _outcome_out(o: BusinessOutcome) -> CallOutcomeOut:
     )
 
 
-def _agent_out(row: dict[str, object]) -> CallOutcomesAgentOut:
-    return CallOutcomesAgentOut(
+def _job_out(row: dict[str, object]) -> CallOutcomesJobOut:
+    return CallOutcomesJobOut(
+        kind=cast(JobKind, row["kind"]),
         id=cast(UUID, row["id"]),
         name=str(row["name"]),
-        direction=str(row["direction"]),
-        status=str(row["status"]),
+        agent_id=cast(UUID, row["agent_id"]),
+        agent_name=str(row["agent_name"]),
         outcomes=[_outcome_out(o) for o in cast(list[BusinessOutcome], row["outcomes"])],
         starting=bool(row["starting"]),
         draft=cast(DraftState | None, row["draft"]),
@@ -131,19 +138,19 @@ def _agent_out(row: dict[str, object]) -> CallOutcomesAgentOut:
     "",
     response_model=CallOutcomesOut,
     openapi_extra=permission_meta("org:read"),
-    summary="How each agent's calls can end for this business",
+    summary="How each campaign's and line's calls can end",
 )
 async def get_call_outcomes(session: Session, principal: Reader) -> CallOutcomesOut:
     assert principal.tenant_id is not None
-    rows = await service.agents_with_outcomes(session)
-    return CallOutcomesOut(max_outcomes=MAX_BUSINESS_OUTCOMES, agents=[_agent_out(r) for r in rows])
+    rows = await service.jobs_with_outcomes(session)
+    return CallOutcomesOut(max_outcomes=MAX_BUSINESS_OUTCOMES, jobs=[_job_out(r) for r in rows])
 
 
-@agent_router.put(
-    "",
-    response_model=CallOutcomesAgentOut,
+@router.put(
+    "/{kind}/{job_id}",
+    response_model=CallOutcomesJobOut,
     openapi_extra=permission_meta("org:manage"),
-    summary="Replace one agent's call outcomes",
+    summary="Replace how one campaign's or line's calls can end",
     description=(
         "Calls already read keep the outcome and name they were given; the next call is read "
         "against this list. A saved list is never replaced by the AI draft. Refused (409) when "
@@ -151,16 +158,17 @@ async def get_call_outcomes(session: Session, principal: Reader) -> CallOutcomes
     ),
 )
 async def put_call_outcomes(
-    agent_id: UUID,
+    kind: JobKind,
+    job_id: UUID,
     payload: CallOutcomesIn,
     session: Session,
     principal: Owner,
     request: Request,
-) -> CallOutcomesAgentOut:
+) -> CallOutcomesJobOut:
     assert principal.tenant_id is not None
     saved = await service.save_outcomes(
         session,
-        agent_id=agent_id,
+        job=Job(kind, job_id),
         items=[
             service.OutcomeDraft(
                 key=i.key,
@@ -176,58 +184,59 @@ async def put_call_outcomes(
     )
     await write_audit(
         session,
-        action="agent.call_outcomes_saved",
+        action="job.call_outcomes_saved",
         actor=principal,
         tenant_id=principal.tenant_id,
-        object_type="agent",
-        object_id=str(agent_id),
+        object_type=_AUDITED[kind],
+        object_id=str(job_id),
         ip=client_request_ip(request),
         summary={"keys": [o.key for o in saved]},
     )
-    return _agent_out(await service.agent_with_outcomes(session, agent_id))
+    return _job_out(await service.job_with_outcomes(session, Job(kind, job_id)))
 
 
-@agent_router.post(
-    "/draft",
-    response_model=CallOutcomesAgentOut,
+@router.post(
+    "/{kind}/{job_id}/draft",
+    response_model=CallOutcomesJobOut,
     status_code=202,
     openapi_extra=permission_meta("org:manage"),
-    summary="Ask AI to write one agent's call outcomes",
+    summary="Ask AI to write how one campaign's or line's calls can end",
     description=(
-        "Queues the AI draft for an agent with no outcomes of its own whose draft never ran, "
+        "Queues the AI draft for a job with no outcomes of its own whose draft never ran, "
         "could not be written or was skipped. On a paying account it uses the monthly AI "
         "allowance; on a trial it is free. A list the owner saves meanwhile is never replaced."
     ),
 )
 async def draft_call_outcomes(
-    agent_id: UUID,
+    kind: JobKind,
+    job_id: UUID,
     session: Session,
     principal: Owner,
     request: Request,
-) -> CallOutcomesAgentOut:
+) -> CallOutcomesJobOut:
     assert principal.tenant_id is not None
-    current = await service.agent_with_outcomes(session, agent_id)
+    current = await service.job_with_outcomes(session, Job(kind, job_id))
     if current["draft"] in ("queued", "running"):
-        return _agent_out(current)
+        return _job_out(current)
     if not current["starting"]:
         raise ProblemError.conflict(
             "call_outcomes_already_written",
-            "This agent already has its own outcomes.",
-            remediation="Change them here: the AI draft writes only for an agent with none.",
+            "These calls already have outcomes of their own.",
+            remediation="Change them here: the AI draft writes only where there are none.",
         )
     if not await trial_billing_active(session, tenant_id=principal.tenant_id):
         # The draft spends this account's AI allowance (D-827), so it is refused up front
         # rather than queued only to be skipped by the worker.
         assert_view_as_may(principal, "billing.ai_assist")
         await require_ai_assist(session, tenant_id=principal.tenant_id)
-    if await service.request_draft(session, tenant_id=principal.tenant_id, agent_id=agent_id):
+    if await service.request_draft(session, tenant_id=principal.tenant_id, job=Job(kind, job_id)):
         await write_audit(
             session,
-            action="agent.call_outcomes_draft_requested",
+            action="job.call_outcomes_draft_requested",
             actor=principal,
             tenant_id=principal.tenant_id,
-            object_type="agent",
-            object_id=str(agent_id),
+            object_type=_AUDITED[kind],
+            object_id=str(job_id),
             ip=client_request_ip(request),
         )
-    return _agent_out(await service.agent_with_outcomes(session, agent_id))
+    return _job_out(await service.job_with_outcomes(session, Job(kind, job_id)))

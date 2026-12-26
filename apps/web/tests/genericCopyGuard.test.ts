@@ -37,7 +37,7 @@ const EXEMPT = [
 const CLINIC_ONLY =
   /\b(?:clinics?|hospitals?|patients?|doctors?|dentists?|dental|appointments?|symptoms?|prescriptions?|OPD)\b/i;
 
-/** Places where the word names the clinic business type itself, with the reason. The type's
+/** Places where the word names the clinic business type itself, or is not about a clinic, with the reason. The type's
  * own label and hint come from the server (`whyb_shared/verticals.json`), not from here. */
 const ALLOWED: ReadonlyArray<{ file: string; text: RegExp; reason: string }> = [
   {
@@ -45,6 +45,11 @@ const ALLOWED: ReadonlyArray<{ file: string; text: RegExp; reason: string }> = [
     text: /^(?:Clinics|Appointment reminder call scripts)$/,
     reason: "the link names of the clinic trade page and of the reminder scripts guide",
   },
+  ...["callHandling.tsx", "callerScreen.tsx"].map((file) => ({
+    file: `src/app/c/[slug]/agents/panels/${file}`,
+    text: /^Patient(?:$| (?:is|suits|calls:?)\b)/,
+    reason: "the unhurried way of handling calls (D-1227): the adjective, not a person at a clinic",
+  })),
 ];
 
 /**

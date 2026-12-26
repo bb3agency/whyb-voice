@@ -1,14 +1,20 @@
-"""Each agent's own call outcomes (D-836): read, written by the owner, drafted once by AI.
+"""How a job's calls can end (D-836, D-1226): read, written by the owner, drafted once by AI.
 
-The outcomes live on the agent (`agents.business_outcomes`) rather than in a table of their
-own: they are read whole every time (the extraction prompt, the editor), there are at most
-`MAX_BUSINESS_OUTCOMES`, and a call keeps the label it was given
-(`calls.business_outcome_label`), so an edit here never needs to reach back into history.
+The list belongs to the campaign or Inbound line the calls are for, never to the agent: one
+agent takes calls of any kind, and "Wants to buy" says nothing about a payment reminder
+(founder, 26 Dec 2026). It is kept on the job (`campaigns.business_outcomes`,
+`inbound_lines.business_outcomes`) rather than in a table of its own: it is read whole every
+time (the extraction prompt, the editor), there are at most `MAX_BUSINESS_OUTCOMES`, and a call
+keeps the label it was given (`calls.business_outcome_label`), so an edit here never needs to
+reach back into history.
 
-The AI draft happens once per agent (`business_outcomes_draft`, compare-and-swap from NULL),
-queued when the agent is published and, for an agent published before D-836, by its first
-call after it (`workers/pipeline`). A person's list always wins: the draft writes only
-where `business_outcomes` is still NULL.
+`agents.business_outcomes` is where the lists stood before D-1226. Nothing writes it; it is
+read only for a call of no job (an agent's own test call), and a later release drops it.
+
+The AI draft happens once per job (`business_outcomes_draft`, compare-and-swap from NULL),
+queued when the job's script is saved and, for a job saved before that, by its next call
+(`workers/pipeline`). A person's list always wins: the draft writes only where
+`business_outcomes` is still NULL.
 """
 
 from __future__ import annotations
@@ -31,7 +37,8 @@ from whyb_shared.business_outcomes import (
     outcome_problems,
 )
 
-from apps.api.agents.lead_fields import MAX_AGENTS
+from apps.api.agents.lead_fields import MAX_JOBS
+from apps.api.campaigns.job_ref import CALL_CAMPAIGN_SQL, Job, JobKind, job_of_call, job_table
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.edit_digest import assert_not_changed, digest_of
 from apps.api.core.errors import ProblemError
@@ -40,11 +47,23 @@ from apps.api.reliability.service import enqueue_outbox
 #: The ARQ job that drafts them (`apps/workers/business_outcomes_draft.JOB_NAME`).
 DRAFT_JOB: Final = "draft_business_outcomes"
 
+#: The list a stored call was read against, where `calls` is aliased `c` and its agent `a`.
+CALL_OUTCOMES_SQL: Final = (
+    "COALESCE((SELECT oc.business_outcomes FROM campaigns oc "
+    f"WHERE oc.id = {CALL_CAMPAIGN_SQL}), "
+    "(SELECT ol.business_outcomes FROM inbound_lines ol WHERE ol.id = c.inbound_line_id), "
+    "a.business_outcomes)"
+)
+
+
+def _noun(kind: JobKind) -> str:
+    return "Campaign" if kind == "campaign" else "Inbound line"
+
 
 def stored_outcomes(raw: object) -> list[BusinessOutcome] | None:
-    """`agents.business_outcomes` as outcomes; None when the agent has none of its own.
+    """A stored `business_outcomes` as outcomes; None when the job has none of its own.
 
-    An item that no longer validates is dropped rather than failing every call of the agent:
+    An item that no longer validates is dropped rather than failing every call of the job:
     the CHECK bounds the array, not each item's shape.
     """
     if not isinstance(raw, list):
@@ -59,7 +78,7 @@ def stored_outcomes(raw: object) -> list[BusinessOutcome] | None:
 
 
 def outcomes_in_use(raw: object) -> tuple[list[BusinessOutcome], bool]:
-    """What the extraction offers for this agent, and whether it is the starting set."""
+    """What the extraction offers for this job, and whether it is the starting set."""
     own = stored_outcomes(raw)
     if own is None:
         return list(STARTING_OUTCOMES), True
@@ -69,10 +88,10 @@ def outcomes_in_use(raw: object) -> tuple[list[BusinessOutcome], bool]:
 def outcome_lead_move(raw: object, key: str | None) -> LeadMove | None:
     """How far the business outcome a call was read as moves a lead; None when it has none.
 
-    Read from the agent's list as it stands, not stored on the call: the call keeps only the
+    Read from the job's list as it stands, not stored on the call: the call keeps only the
     key and the label it was given. A key the list no longer has is looked up in
     `STARTING_OUTCOMES` (and the earlier starting set), because a call read before the
-    agent's draft landed carries one of those keys and the draft replaced the list under it.
+    job's draft landed carries one of those keys and the draft replaced the list under it.
     A key on none of the lists is None, never a guess.
     """
     if not key:
@@ -85,7 +104,7 @@ def outcome_lead_move(raw: object, key: str | None) -> LeadMove | None:
 
 @dataclass(frozen=True, slots=True)
 class OutcomeDraft:
-    """One outcome as an owner sends it: `key` names one already on the agent, or None."""
+    """One outcome as an owner sends it: `key` names one already on the job, or None."""
 
     key: str | None
     label: str
@@ -149,7 +168,8 @@ def with_keys(
 #: under `business_outcomes_draft.DRAFT_TIMEOUT_S` inside the worker's five-minute job limit;
 #: a worker killed or timed out mid-run (`asyncio` cancellation is not an `Exception`, so the
 #: run's own `failed` write never happens) leaves the state at `running` with nothing left to
-#: finish it. Read from `agents.updated_at`, which the claim stamps. `queued` ages out the
+#: finish it. Read from `business_outcomes_draft_at`, which each move of the state stamps
+#: (a campaign's `updated_at` moves with every call it makes). `queued` ages out the
 #: same way: a run that died before its claim (a failed first statement, its tries spent)
 #: left the state at `queued`, which "Write them for me" refused for good. The worker's
 #: claim is a compare-and-swap from `queued`, so a late first run and a re-asked one cannot
@@ -158,81 +178,142 @@ DRAFT_STALE_MINUTES: Final = 15
 
 #: A draft whose run died: reported as `failed` and may be asked for again.
 _DRAFT_DEAD_SQL: Final = (
-    "(business_outcomes_draft IN ('queued', 'running') "
-    "AND updated_at < now() - make_interval(mins => :stale_minutes))"
-)
-
-_AGENT_COLUMNS: Final = (
-    "SELECT id, name, direction, status, business_outcomes, "
-    f"CASE WHEN {_DRAFT_DEAD_SQL} THEN 'failed' ELSE business_outcomes_draft END "
-    "FROM agents "
+    "(j.business_outcomes_draft IN ('queued', 'running') "
+    "AND j.business_outcomes_draft_at < now() - make_interval(mins => :stale_minutes))"
 )
 
 
-def _agent_row(r: Sequence[Any]) -> dict[str, Any]:
-    outcomes, starting = outcomes_in_use(r[4])
+#: The columns `_job_row` reads, of `j` (the campaign or line) and `a` (its agent).
+_JOB_COLUMNS: Final = (
+    "j.id, j.name, a.id AS agent_id, a.name AS agent_name, j.business_outcomes, "
+    f"CASE WHEN {_DRAFT_DEAD_SQL} THEN 'failed' ELSE j.business_outcomes_draft END AS draft, "
+    "j.created_at"
+)
+_CAMPAIGNS_SQL: Final = (
+    f"SELECT 'campaign' AS kind, {_JOB_COLUMNS} FROM campaigns j "
+    "JOIN agents a ON a.id = j.agent_id WHERE j.archived_at IS NULL"
+)
+_LINES_SQL: Final = (
+    f"SELECT 'line' AS kind, {_JOB_COLUMNS} FROM inbound_lines j "
+    "JOIN agents a ON a.id = j.agent_id WHERE j.archived_at IS NULL"
+)
+
+
+def _job_row(r: Any) -> dict[str, Any]:
+    outcomes, starting = outcomes_in_use(r.business_outcomes)
     return {
-        "id": UUID(str(r[0])),
-        "name": str(r[1]),
-        "direction": str(r[2]),
-        "status": str(r[3]),
+        "kind": str(r.kind),
+        "id": UUID(str(r.id)),
+        "name": str(r.name),
+        "agent_id": UUID(str(r.agent_id)),
+        "agent_name": str(r.agent_name),
         "outcomes": outcomes,
         "starting": starting,
-        "draft": None if r[5] is None else str(r[5]),
+        "draft": None if r.draft is None else str(r.draft),
         # As stored: no list yet (None) and an owner's empty one are two states, because
         # calls read the starting set only in the first.
-        "digest": digest_of(r[4]),
+        "digest": digest_of(r.business_outcomes),
     }
 
 
-async def agents_with_outcomes(session: AsyncSession) -> list[dict[str, Any]]:
-    """Every agent that is not deleted, with the outcomes its calls are read against."""
+async def jobs_with_outcomes(session: AsyncSession) -> list[dict[str, Any]]:
+    """Every open campaign and Inbound line, newest first, with what its calls can come to."""
     rows = (
         await session.execute(
             text(
-                _AGENT_COLUMNS + "WHERE deleted_at IS NULL "
-                "ORDER BY (status = 'archived'), created_at, id LIMIT :limit"
+                f"{_CAMPAIGNS_SQL} UNION ALL {_LINES_SQL} ORDER BY created_at DESC, id LIMIT :limit"
             ),
-            {"limit": MAX_AGENTS, "stale_minutes": DRAFT_STALE_MINUTES},
+            {"limit": MAX_JOBS, "stale_minutes": DRAFT_STALE_MINUTES},
         )
     ).all()
-    return [_agent_row(r) for r in rows]
+    return [_job_row(r) for r in rows]
 
 
-async def agent_with_outcomes(session: AsyncSession, agent_id: UUID) -> dict[str, Any]:
-    """One agent's row, as `agents_with_outcomes` renders it; 404 when not in reach."""
+async def job_with_outcomes(session: AsyncSession, job: Job) -> dict[str, Any]:
+    """One job's row, as `jobs_with_outcomes` renders it; 404 when not in reach."""
+    jobs = _CAMPAIGNS_SQL if job.kind == "campaign" else _LINES_SQL
     row = (
         await session.execute(
-            text(_AGENT_COLUMNS + "WHERE id = :aid AND deleted_at IS NULL"),
-            {"aid": agent_id, "stale_minutes": DRAFT_STALE_MINUTES},
+            text(f"{jobs} AND j.id = :jid"),
+            {"jid": job.id, "stale_minutes": DRAFT_STALE_MINUTES},
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Agent")
-    return _agent_row(row)
+        raise ProblemError.not_found(_noun(job.kind))
+    return _job_row(row)
+
+
+async def outcomes_of_job(session: AsyncSession, job: Job) -> list[BusinessOutcome]:
+    """What this job's calls are read against now; 404 for a job not in reach."""
+    row = (
+        await session.execute(
+            text(f"SELECT business_outcomes FROM {job_table(job.kind)} WHERE id = :jid"),
+            {"jid": job.id},
+        )
+    ).first()
+    if row is None:
+        raise ProblemError.not_found(_noun(job.kind))
+    return outcomes_in_use(row[0])[0]
+
+
+async def outcomes_for_call(
+    session: AsyncSession, *, tenant_id: UUID, call_id: UUID
+) -> list[BusinessOutcome]:
+    """What a call is read against: its campaign's or line's list, and its draft queued when it
+    has neither a list nor a draft yet. A call of no job reads what its agent's list was."""
+    job = await job_of_call(session, call_id)
+    if job is not None:
+        await queue_draft(session, tenant_id=tenant_id, job=job)
+        return await outcomes_of_job(session, job)
+    raw = (
+        await session.execute(
+            text(
+                "SELECT a.business_outcomes FROM calls c JOIN agents a ON a.id = c.agent_id "
+                "WHERE c.id = :cid"
+            ),
+            {"cid": call_id},
+        )
+    ).scalar()
+    return outcomes_in_use(raw)[0]
+
+
+async def account_outcomes(session: AsyncSession, *, limit: int) -> list[object]:
+    """The lists the account's open jobs hold, as stored, newest job first. A job still on the
+    starting set is left out: those are the platform's words, not the business's."""
+    rows = await session.execute(
+        text(
+            "SELECT business_outcomes FROM (SELECT business_outcomes, created_at, id "
+            "FROM campaigns WHERE archived_at IS NULL AND business_outcomes IS NOT NULL "
+            "UNION ALL SELECT business_outcomes, created_at, id FROM inbound_lines "
+            "WHERE archived_at IS NULL AND business_outcomes IS NOT NULL) j "
+            "ORDER BY created_at DESC, id LIMIT :n"
+        ),
+        {"n": limit},
+    )
+    return list(rows.scalars())
 
 
 async def save_outcomes(
     session: AsyncSession,
     *,
-    agent_id: UUID,
+    job: Job,
     items: Sequence[OutcomeDraft],
     expected_digest: str | None,
 ) -> list[BusinessOutcome]:
-    """Replace one agent's outcomes with the owner's list. 404 for an agent not in reach;
+    """Replace one job's outcomes with the owner's list. 404 for a job not in reach;
     refused when the list changed since the editor read it (`expected_digest`), the AI draft
     landing on it included (`campaigns/notes.save_notes`' rule)."""
     row = (
         await session.execute(
             text(
-                "SELECT business_outcomes FROM agents "
-                "WHERE id = :aid AND deleted_at IS NULL FOR UPDATE"
+                f"SELECT business_outcomes FROM {job_table(job.kind)} "
+                "WHERE id = :jid AND archived_at IS NULL FOR UPDATE"
             ),
-            {"aid": agent_id},
+            {"jid": job.id},
         )
     ).first()
     if row is None:
-        raise ProblemError.not_found("Agent")
+        raise ProblemError.not_found(_noun(job.kind))
     outcomes = with_keys(items, current=stored_outcomes(row[0]) or list(STARTING_OUTCOMES))
     wanted = [o.model_dump() for o in outcomes]
     if wanted == row[0]:
@@ -242,14 +323,14 @@ async def save_outcomes(
         wanted,
         expected_digest,
         code="call_outcomes_changed_elsewhere",
-        detail="Someone else changed how this agent's calls end while you were editing.",
+        detail="Someone else changed how these calls end while you were editing.",
     )
     await session.execute(
         text(
-            "UPDATE agents SET business_outcomes = CAST(:outcomes AS jsonb), updated_at = now() "
-            "WHERE id = :aid"
+            f"UPDATE {job_table(job.kind)} SET business_outcomes = CAST(:outcomes AS jsonb), "
+            "updated_at = now() WHERE id = :jid"
         ),
-        {"aid": agent_id, "outcomes": dump_outcomes(outcomes)},
+        {"jid": job.id, "outcomes": dump_outcomes(outcomes)},
     )
     return outcomes
 
@@ -258,53 +339,57 @@ def dump_outcomes(outcomes: Sequence[BusinessOutcome]) -> str:
     return json.dumps([o.model_dump() for o in outcomes])
 
 
-async def queue_draft(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> bool:
-    """Queue the agent's one AI draft in the caller's transaction; False when it was queued
-    before or the agent already has outcomes of its own. Compare-and-swap from NULL, so two
+async def queue_draft(session: AsyncSession, *, tenant_id: UUID, job: Job) -> bool:
+    """Queue the job's one AI draft in the caller's transaction; False when it was queued
+    before or the job already has outcomes of its own. Compare-and-swap from NULL, so two
     callers racing queue it once.
 
-    Its callers are a first publish and a call, neither of which asks for a draft, and the
-    draft sends the agent's business and script to a model. So it is queued only once the
-    owner has turned Pip on; until then the starting outcomes serve, the column stays NULL,
+    Its callers are a saved script and a call, neither of which asks for a draft, and the
+    draft sends the business's words and the job's script to a model. So it is queued only once
+    the owner has turned Pip on; until then the starting outcomes serve, the column stays NULL,
     and the first call after Pip is on queues it. "Write them for me" (`request_draft`) is
     the owner asking, and is not gated here."""
-    if not await account_content_may_reach_models(session, tenant_id=tenant_id):
+    waiting = (
+        await session.execute(
+            text(
+                f"SELECT 1 FROM {job_table(job.kind)} WHERE id = :jid AND archived_at IS NULL "
+                "AND business_outcomes IS NULL AND business_outcomes_draft IS NULL"
+            ),
+            {"jid": job.id},
+        )
+    ).first()
+    if waiting is None or not await account_content_may_reach_models(session, tenant_id=tenant_id):
         return False
     return await _queue(
-        session,
-        tenant_id=tenant_id,
-        agent_id=agent_id,
-        states_sql="business_outcomes_draft IS NULL",
+        session, tenant_id=tenant_id, job=job, states_sql="j.business_outcomes_draft IS NULL"
     )
 
 
-async def request_draft(session: AsyncSession, *, tenant_id: UUID, agent_id: UUID) -> bool:
-    """The owner's "Write them for me": queue the draft again for an agent with no outcomes of
+async def request_draft(session: AsyncSession, *, tenant_id: UUID, job: Job) -> bool:
+    """The owner's "Write them for me": queue the draft again for a job with no outcomes of
     its own whose draft never ran, failed, was skipped, or died running. False when one is
-    already queued or running, or the agent has its own list."""
+    already queued or running, or the job has its own list."""
     return await _queue(
         session,
         tenant_id=tenant_id,
-        agent_id=agent_id,
+        job=job,
         states_sql=(
-            "(business_outcomes_draft IS NULL "
-            "OR business_outcomes_draft IN ('failed', 'skipped') "
+            "(j.business_outcomes_draft IS NULL "
+            "OR j.business_outcomes_draft IN ('failed', 'skipped') "
             f"OR {_DRAFT_DEAD_SQL})"
         ),
     )
 
 
-async def _queue(
-    session: AsyncSession, *, tenant_id: UUID, agent_id: UUID, states_sql: str
-) -> bool:
+async def _queue(session: AsyncSession, *, tenant_id: UUID, job: Job, states_sql: str) -> bool:
     claimed = (
         await session.execute(
             text(
-                "UPDATE agents SET business_outcomes_draft = 'queued', updated_at = now() "
-                f"WHERE id = :aid AND {states_sql} "
-                "AND business_outcomes IS NULL AND deleted_at IS NULL RETURNING id"
+                f"UPDATE {job_table(job.kind)} j SET business_outcomes_draft = 'queued', "
+                f"business_outcomes_draft_at = now() WHERE j.id = :jid AND {states_sql} "
+                "AND j.business_outcomes IS NULL AND j.archived_at IS NULL RETURNING j.id"
             ),
-            {"aid": agent_id, "stale_minutes": DRAFT_STALE_MINUTES},
+            {"jid": job.id, "stale_minutes": DRAFT_STALE_MINUTES},
         )
     ).first()
     if claimed is None:
@@ -312,19 +397,23 @@ async def _queue(
     await enqueue_outbox(
         session,
         job=DRAFT_JOB,
-        payload={"tenant_id": str(tenant_id), "agent_id": str(agent_id)},
+        payload={"tenant_id": str(tenant_id), "kind": job.kind, "job_id": str(job.id)},
     )
     return True
 
 
 __all__ = [
+    "CALL_OUTCOMES_SQL",
     "DRAFT_JOB",
     "DRAFT_STALE_MINUTES",
     "OutcomeDraft",
-    "agent_with_outcomes",
-    "agents_with_outcomes",
+    "account_outcomes",
     "dump_outcomes",
+    "job_with_outcomes",
+    "jobs_with_outcomes",
+    "outcomes_for_call",
     "outcomes_in_use",
+    "outcomes_of_job",
     "queue_draft",
     "request_draft",
     "save_outcomes",

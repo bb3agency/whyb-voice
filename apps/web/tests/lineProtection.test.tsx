@@ -6,6 +6,7 @@ import LineProtectionPage from "@/app/c/[slug]/settings/line-protection/page";
 import StatusPage from "@/app/status/page";
 import { normaliseIndianMobile } from "@/lib/api/healer";
 
+import { expectNoA11yViolations } from "./a11y";
 import { problem, renderClientPage, type Routes } from "./harness";
 
 /**
@@ -76,6 +77,9 @@ function routes(over: Routes = {}): Routes {
   };
 }
 
+/** The value in "If an agent stops, calls ring …", once this owner may change it. */
+const backupPhone = () => screen.findByRole("button", { name: "Change: Backup phone" });
+
 describe("normaliseIndianMobile", () => {
   it("accepts the ways people type an Indian mobile", () => {
     expect(normaliseIndianMobile("98765 43210")).toBe("+919876543210");
@@ -91,10 +95,26 @@ describe("normaliseIndianMobile", () => {
 });
 
 describe("the client's line protection screen", () => {
+  it("says calls ring the backup phone only while they do, with what that asks of the owner", async () => {
+    const forwarded = { ...INCIDENT, protection: "forwarded", your_part: "Keep that phone with you." };
+    const first = await renderClientPage(
+      <LineProtectionPage />,
+      routes({ "/v1/healer/incidents?days=30&limit=20": { open: 1, items: [forwarded] } }),
+    );
+    expect(await screen.findByText(/Calls ring your backup phone\. Keep that phone with you\./)).toBeTruthy();
+    first.unmount();
+    await renderClientPage(<LineProtectionPage />, routes());
+    await screen.findByText(INCIDENT.headline);
+    expect(document.body.textContent).not.toContain("Calls ring your backup phone");
+  });
+
   it("shows the problem in the server's words, with the callers to ring back", async () => {
     await renderClientPage(<LineProtectionPage />, routes());
     expect(await screen.findByText(INCIDENT.headline)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^What happened/ }));
     expect(screen.getByText(INCIDENT.what_we_did)).toBeTruthy();
+    expect(screen.getByText(INCIDENT.your_part)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "1 call to ring back" }));
     expect(screen.getByRole("link", { name: /Ring back, called/ }).getAttribute("href")).toContain(
       "/c/acme/calls/call-1",
     );
@@ -112,13 +132,14 @@ describe("the client's line protection screen", () => {
         },
       }),
     );
-    expect(await screen.findByText(/it tries to pass callers to this phone/)).toBeTruthy();
-    expect(screen.queryByText("If your agent stops, callers ring this phone.")).toBeNull();
+    expect(await screen.findByText(/it tries to pass callers to/)).toBeTruthy();
+    expect(screen.queryByText(/calls ring/)).toBeNull();
   });
 
   it("refuses a number that is not an Indian mobile before sending it", async () => {
     const { calls } = await renderClientPage(<LineProtectionPage />, routes());
-    const input = await screen.findByLabelText("Backup phone");
+    fireEvent.click(await backupPhone());
+    const input = await screen.findByLabelText("Phone number");
     fireEvent.change(input, { target: { value: "+1 415 555 0100" } });
     // Not while it is being typed: only once Save is pressed or the box is left.
     expect(screen.queryByText(/Enter an Indian mobile number/)).toBeNull();
@@ -141,7 +162,8 @@ describe("the client's line protection screen", () => {
         },
       }),
     );
-    fireEvent.change(await screen.findByLabelText("Backup phone"), {
+    fireEvent.click(await backupPhone());
+    fireEvent.change(await screen.findByLabelText("Phone number"), {
       target: { value: "98765 43210" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Save backup phone" }));
@@ -150,7 +172,7 @@ describe("the client's line protection screen", () => {
     expect(JSON.parse(put?.body ?? "{}")).toEqual({ phone_e164: "+919876543210" });
   });
 
-  it("holds Save until the number differs, and Remove can be undone", async () => {
+  it("offers Save once the number differs, and Remove can be undone", async () => {
     const phone = {
       phone_e164: "+919000000010",
       updated_at: "2026-10-09T05:00:00Z",
@@ -167,11 +189,12 @@ describe("the client's line protection screen", () => {
         "PUT /v1/healer/fallback-phone": phone,
       }),
     );
-    const input = (await screen.findByLabelText("Backup phone")) as HTMLInputElement;
+    fireEvent.click(await backupPhone());
+    const input = (await screen.findByLabelText("Phone number")) as HTMLInputElement;
     expect(input.value).toBe("+91 90000 00010");
     const remove = screen.getByRole("button", { name: "Remove" }) as HTMLButtonElement;
     await waitFor(() => expect(remove.disabled).toBe(false));
-    expect((screen.getByRole("button", { name: "Save backup phone" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save backup phone" })).toBeNull();
     fireEvent.click(remove);
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
@@ -188,10 +211,28 @@ describe("the client's line protection screen", () => {
       <LineProtectionPage />,
       routes({ "/v1/healer/incidents?days=30&limit=20": { open: 2, items: [INCIDENT, second, fixed] } }),
     );
-    const buttons = await screen.findAllByRole("button", { name: /^Switch line back on: / });
+    const buttons = await screen.findAllByRole("button", { name: /^Switch it back on: / });
     expect(buttons.map((button) => button.className.includes("bg-action"))).toEqual([true, false]);
-    expect(screen.getByText(fixed.headline).closest("details")).not.toBeNull();
-    expect(screen.getByText(second.headline).closest("details")).toBeNull();
+    expect(screen.getByText(second.headline)).toBeTruthy();
+    expect(screen.queryByText(fixed.headline)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Show: 1 problem fixed/ }));
+    expect(await screen.findByText(fixed.headline)).toBeTruthy();
+  });
+
+  it("reads as a page with every part open", async () => {
+    const fixed = { ...INCIDENT, id: "inc-3", state: "resolved", can_restore: false, call_backs: [], resolved_at: "2026-10-09T06:00:00Z" };
+    const { container } = await renderClientPage(
+      <LineProtectionPage />,
+      routes({ "/v1/healer/incidents?days=30&limit=20": { open: 1, items: [INCIDENT, fixed] } }),
+    );
+    fireEvent.click(await backupPhone());
+    for (const name of [/^What happened/, /^See it/, /^Show/]) fireEvent.click(screen.getByRole("button", { name }));
+    await expectNoA11yViolations(container, "if a line fails: every part open");
+  });
+
+  it("says plainly when nothing went wrong", async () => {
+    await renderClientPage(<LineProtectionPage />, routes({ "/v1/healer/incidents?days=30&limit=20": { open: 0, items: [] } }));
+    expect(await screen.findByRole("heading", { name: "No problems in the last 30 days" })).toBeTruthy();
   });
 
   it("offers no empty backup-phone form over a read that failed", async () => {
@@ -208,7 +249,7 @@ describe("the client's line protection screen", () => {
       }),
     );
     await screen.findByText("We could not read your backup phone.");
-    expect(screen.queryByLabelText("Backup phone")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Backup phone/ })).toBeNull();
     expect(document.body.textContent).not.toContain("try again later");
   });
 
@@ -219,7 +260,7 @@ describe("the client's line protection screen", () => {
         "POST /v1/healer/incidents/inc-1/restore": { ...INCIDENT, state: "resolved", can_restore: false },
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /^Switch line back on: / }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Switch it back on: / }));
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Switch it back on" }));
     await waitFor(() =>
@@ -237,11 +278,11 @@ describe("the client's line protection screen", () => {
         }),
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /^Switch line back on: / }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Switch it back on: / }));
     fireEvent.click(screen.getByRole("button", { name: "Switch it back on" }));
     expect(await screen.findByText("That line is still failing its checks.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Switch line back on: / }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Switch it back on: / }));
     expect(screen.queryByText("That line is still failing its checks.")).toBeNull();
   });
 
@@ -250,6 +291,7 @@ describe("the client's line protection screen", () => {
       <LineProtectionPage />,
       routes({ "POST /v1/healer/proposals/p-1/apply": { ...PROPOSAL, status: "applied" } }),
     );
+    fireEvent.click(await screen.findByRole("button", { name: /^See it: One fix to approve/ }));
     const buttons = await screen.findAllByRole("button", { name: "Restore previous script" });
     fireEvent.click(buttons[0]);
     expect(calls.some((c) => c.method === "POST")).toBe(false);

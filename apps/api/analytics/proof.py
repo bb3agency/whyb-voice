@@ -40,7 +40,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.languages import find_language
 
-from apps.api.agents.call_outcomes import outcome_lead_move, outcomes_in_use
+from apps.api.agents.call_outcomes import account_outcomes, outcome_lead_move, outcomes_in_use
+from apps.api.agents.lead_fields import MAX_JOBS
 from apps.api.billing.history import spend_series
 from apps.api.billing.plans import IST
 from apps.api.billing.rates import CLIENT_PULSE_SECONDS
@@ -303,8 +304,8 @@ class CostWindowOut(Strict):
 class CostPerResultOut(Strict):
     windows: list[CostWindowOut]
     #: The owner's own names for a call that reached the goal: the labels of the outcomes
-    #: their agents mark as making a lead hot, each once, in agent order. Empty when no
-    #: agent has one, and then there is no goal to price.
+    #: their campaigns and lines mark as making a lead hot, each once, newest first. Empty
+    #: when none has one, and then there is no goal to price.
     goal_labels: list[str]
     #: Calls are billed in steps of this many seconds, rounded up (D-681).
     billing_step_seconds: int
@@ -315,16 +316,16 @@ def per_unit(spent: Decimal, count: int) -> Decimal | None:
 
 
 def reaches_goal(outcomes: object, key: str | None) -> bool:
-    """A call whose business outcome the agent's own list marks as making the lead hot."""
+    """A call whose business outcome its job's own list marks as making the lead hot."""
     return outcome_lead_move(outcomes, key) == "hot"
 
 
-def goal_labels(agent_outcomes: Iterable[object]) -> list[str]:
-    """The hot outcomes' labels across the agents, each once (case ignored, as
+def goal_labels(lists: Iterable[object]) -> list[str]:
+    """The hot outcomes' labels across the lists, each once (case ignored, as
     `outcome_problems` compares them), first spelling kept."""
     seen: set[str] = set()
     labels: list[str] = []
-    for raw in agent_outcomes:
+    for raw in lists:
         for outcome in outcomes_in_use(raw)[0]:
             fold = outcome.label.casefold()
             if outcome.lead_status == "hot" and fold not in seen:
@@ -351,19 +352,16 @@ _LEADS_SQL: Final = text(
     f"SELECT count(*) FROM {BECAME_LEADS_SQL} AS bl "
     "WHERE bl.became_lead_at >= :start AND bl.became_lead_at < :end"
 )
-#: The agents whose outcomes name the goal: every one still on the roster. An archived
-#: agent is retired, and its outcome names are no longer the business's words.
-_GOAL_AGENTS_SQL: Final = text(
-    "SELECT business_outcomes FROM agents WHERE deleted_at IS NULL AND status <> 'archived' "
-    "ORDER BY created_at, id"
-)
-#: Grouped by agent and outcome key, so the rows are bounded by agents x 8 outcomes.
+#: Grouped by list and outcome key, so the rows are bounded by the jobs' lists x 8 outcomes.
 _OUTCOMES_SQL: Final = text(
-    "SELECT a.business_outcomes, c.business_outcome, count(*) FROM calls c "
-    "JOIN agents a ON a.id = c.agent_id "
+    "SELECT COALESCE(g.business_outcomes, l.business_outcomes, a.business_outcomes) AS list, "
+    "c.business_outcome, count(*) FROM calls c JOIN agents a ON a.id = c.agent_id "
+    # A test call is no result, so a call's own campaign is the whole answer here.
+    "LEFT JOIN campaigns g ON g.id = c.campaign_id "
+    "LEFT JOIN inbound_lines l ON l.id = c.inbound_line_id "
     "WHERE c.started_at >= :start AND c.started_at < :end AND c.business_outcome IS NOT NULL "
     f"AND {_NOT_TEST_CALL} "
-    "GROUP BY a.id, a.business_outcomes, c.business_outcome"
+    "GROUP BY list, c.business_outcome"
 )
 
 
@@ -382,7 +380,7 @@ async def result_counts(session: AsyncSession, *, start: date, end: date) -> Res
 
 
 async def account_goal_labels(session: AsyncSession) -> list[str]:
-    return goal_labels(row[0] for row in (await session.execute(_GOAL_AGENTS_SQL)).all())
+    return goal_labels(await account_outcomes(session, limit=MAX_JOBS))
 
 
 async def cost_window(

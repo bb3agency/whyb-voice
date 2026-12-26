@@ -230,6 +230,13 @@ class Campaign(PKMixin, TimestampMixin, Base):
     retired_fields: Mapped[list[dict[str, object]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
+    #: How its calls can end (D-1226), as `whyb_shared.business_outcomes.BusinessOutcome`
+    #: dicts; NULL until drafted or written, when calls are read against `STARTING_OUTCOMES`.
+    #: The one AI draft's state (`agents.models.BUSINESS_OUTCOMES_DRAFT_STATES`) and when it
+    #: last moved sit beside it. The CHECKs are migration c8e2a5d7f190's.
+    business_outcomes: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)
+    business_outcomes_draft: Mapped[str | None] = mapped_column(Text)
+    business_outcomes_draft_at: Mapped[datetime | None]
     #: Suggested changes to that list (D-889, D-1029), `agents/field_suggestions.Suggestion`
     #: dicts waiting for the owner; NULL until a pass has run. The pass's state, inputs hash
     #: and time, and the fingerprints the owner turned down, sit beside it (`agents/

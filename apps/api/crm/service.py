@@ -49,7 +49,7 @@ from apps.api.agents.call_mistakes import (
     mistake_statuses,
 )
 from apps.api.agents.call_mistakes import call_mistakes as read_call_mistakes
-from apps.api.agents.call_outcomes import outcome_lead_move
+from apps.api.agents.call_outcomes import CALL_OUTCOMES_SQL, outcome_lead_move
 from apps.api.agents.languages import platform_default_language
 from apps.api.billing.caps import read_spend_counters
 from apps.api.billing.models import LEDGER_KEY_SINCE_SQL
@@ -307,7 +307,7 @@ async def list_calls(
                 "(c.trial_call OR c.paid_test_call), "
                 f"{_CALLBACK_COLUMNS}, {_LEAD_NAME_COLUMN}, {credits_column}, "
                 "c.business_outcome, c.business_outcome_label, c.follow_up_state, c.created_at, "
-                f"a.business_outcomes, {_LIVE_STATE} AS live_state, {_BUSINESS_NAME_COLUMN}, "
+                f"{CALL_OUTCOMES_SQL}, {_LIVE_STATE} AS live_state, {_BUSINESS_NAME_COLUMN}, "
                 f"cb.source_execution_id, cb.next_attempt_at, {_HOLDER_COLUMNS}, "
                 f"{cut_short_sql('c')} "
                 "FROM page JOIN calls c ON c.id = page.id JOIN agents a ON a.id = c.agent_id "
@@ -783,7 +783,7 @@ async def get_call(
                 "c.engine_quality, c.engine_call_id, "
                 "c.caller_id_hidden, c.forwarding_test_id IS NOT NULL, c.forwarded_to_phone, "
                 "c.business_outcome, c.business_outcome_label, c.not_placed_reason, "
-                "c.follow_up_state, a.business_outcomes, c.engine_timeline, c.insights, "
+                f"c.follow_up_state, {CALL_OUTCOMES_SQL}, c.engine_timeline, c.insights, "
                 f"{_BUSINESS_NAME_COLUMN}, "
                 "cb.source_execution_id, cb.next_attempt_at, "
                 "c.next_step_by, c.goal_reason, c.goal_reached, "

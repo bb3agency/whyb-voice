@@ -68,15 +68,14 @@ async def _campaign(t: Tenant, *, main_task: str = MAIN_TASK) -> UUID:
             concurrency=1,
         )
         await session.execute(
-            text("UPDATE campaigns SET main_task = :m WHERE id = :c"),
-            {"m": main_task, "c": campaign_id},
+            text(
+                "UPDATE campaigns SET main_task = :m, business_outcomes = CAST(:o AS jsonb) "
+                "WHERE id = :c"
+            ),
+            {"m": main_task, "o": json.dumps(OUTCOMES), "c": campaign_id},
         )
         await session.execute(
-            text(
-                "UPDATE agents SET business_outcomes = CAST(:o AS jsonb), "
-                "language_primary = 'en-IN' WHERE id = :a"
-            ),
-            {"o": json.dumps(OUTCOMES), "a": t.agent_id},
+            text("UPDATE agents SET language_primary = 'en-IN' WHERE id = :a"), {"a": t.agent_id}
         )
     return campaign_id
 

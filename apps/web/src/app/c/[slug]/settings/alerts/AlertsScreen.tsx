@@ -1,17 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { Users } from "lucide-react";
 
-import { AlertTable } from "./AlertTable";
+import { AlertTable, EmailLimitRow, QuietHoursRow, Samples, useAlertSettings } from "./AlertTable";
 import { DailySummary } from "./DailySummary";
-import { DesktopAlerts } from "./DesktopAlerts";
+import { DesktopAlerts, DesktopAlertsLink } from "./DesktopAlerts";
+import { LINK } from "./deviceLink";
 import { EmailBouncing } from "./EmailBouncing";
 import { JobAlertsList } from "./JobAlertsList";
-import { PhoneAlerts } from "./PhoneAlerts";
+import { PhoneAlerts, PhoneAlertsLink } from "./PhoneAlerts";
 import { TeamList } from "./TeamList";
 
 import { useActionFeedback } from "@/components/arc/feedback";
-import { PageStack } from "@/components/console/panel";
+import { OpenUnder, SentenceList, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
+import { PageStack, Panel } from "@/components/console/panel";
 import { Section, TEXT_ACTION_SM } from "@/components/console/section";
 import { ServiceLogo } from "@/components/console/serviceLogo";
 import { StatusPill } from "@/components/console/statusPill";
@@ -39,8 +43,6 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { AfterNotices, answered } from "../../_ui/afterNotices";
-import { EVEN_ROWS, OPEN_ALL_UNDER, RowValue } from "@/components/console/rowValue";
-import { FoldGroup, FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
 import { GrantControl, WithdrawControl } from "./consentControls";
 
 /** The read's refusal while the signed-in person's login holds no mobile number
@@ -78,6 +80,8 @@ export function AlertsScreen() {
   // What `words` is made of.
   const copy = useBusinessCopy(session);
   const roster = useAgents(session);
+  const settings = useAlertSettings();
+  const [whoOpen, setWhoOpen, whoRow] = useOpenRow("who-hears");
   const heading = `Who hears about ${words.hotLeads}`;
   const state = useMyAlertOptIn(session);
   const record = useRecordMyAlertOptIn(session);
@@ -103,9 +107,11 @@ export function AlertsScreen() {
   const health = useEmailHealth(session);
   const team = contacts.data?.contacts.filter((contact) => contact.verified).length;
   // On the list and getting nothing: their code was never entered, or their WhatsApp is gone.
-  const unproven = contacts.data?.contacts.filter((contact) => !contact.verified).length ?? 0;
-  const gone =
-    contacts.data?.contacts.filter((contact) => contact.verified && contact.channel === "whatsapp" && !contact.whatsapp_account_id).length ?? 0;
+  // Undefined while the list is not read, when the row claims neither; `TeamList` says it did not load.
+  const unproven = contacts.data?.contacts.some((contact) => !contact.verified);
+  const gone = contacts.data?.contacts.some(
+    (contact) => contact.verified && contact.channel === "whatsapp" && !contact.whatsapp_account_id,
+  );
 
   /*
    * NOTHING IS WRITABLE BY THE ASSISTANT HERE: the owner's WhatsApp is a consent recorded
@@ -164,33 +170,46 @@ export function AlertsScreen() {
           none of them is drawn with a general one that changes a moment later. */}
       <AfterNotices ready={answered(health) && answered(copy) && answered(roster)} label="Loading your alerts">
         <RestrictionNote reason={write.reason} />
-        <div className={OPEN_ALL_UNDER}>
-          <FoldGroup rows className={EVEN_ROWS}>
-            <AlertTable />
-            <FoldSection
-              id="who-hears"
-              title="Who hears"
-              tone="people"
-              value={
-                <RowValue chip={gone > 0 ? "WhatsApp disconnected" : unproven > 0 ? "Code to enter" : null} tone={gone > 0 ? "stop" : "warn"}>
-                  {team !== undefined
-                    ? team === 0
-                      ? `Only ${forOwner ? "you" : "the owner"}`
-                      : `${forOwner ? "You" : "The owner"} and ${formatCount(team)} from your team`
-                    : contacts.isError
-                      ? NOT_LOADED
-                      : null}
-                </RowValue>
-              }
-              info={
-                <p>
-                  {forOwner ? "You get" : "The owner gets"} the caller&apos;s name and a link. Your team
-                  gets their full number too, so they can call back.
-                </p>
-              }
-            >
+        <AlertTable settings={settings} />
+        <SentenceList>
+          <QuietHoursRow settings={settings} />
+          <EmailLimitRow settings={settings} />
+          <DailySummary />
+          <SentenceRow
+            ref={whoRow}
+            id="who-hears"
+            icon={Users}
+            place="sunrise"
+            end={
+              gone ? (
+                <StatusPill tone="stop" wrap>
+                  WhatsApp disconnected
+                </StatusPill>
+              ) : unproven ? (
+                <StatusPill tone="warn">Code to enter</StatusPill>
+              ) : null
+            }
+          >
+            Tell{" "}
+            <ValueChip name="Who hears" verb={write.allowed ? "Change" : "Open"} open={whoOpen} onPress={() => setWhoOpen(!whoOpen)}>
+              {team === undefined || team === 0
+                ? `${team === undefined ? "" : "only "}${forOwner ? "you" : "the owner"}${team === undefined ? " and your team" : ""}`
+                : `${forOwner ? "you" : "the owner"} and ${formatCount(team)} ${team === 1 ? "other" : "others"}`}
+            </ValueChip>
+            <OpenUnder open={whoOpen}>
               <div className="sm:max-w-xl">
-                <Section headingLevel={3} title={heading} description={`Each person once per ${words.hotLead}, within two minutes.`} descriptionOnPhone>
+                <Section
+                  headingLevel={3}
+                  title={heading}
+                  description={`Each person once per ${words.hotLead}, within two minutes.`}
+                  descriptionOnPhone
+                  info={
+                    <p>
+                      {forOwner ? "You get" : "The owner gets"} the caller&apos;s name and a link. Your team
+                      gets their full number too, so they can call back.
+                    </p>
+                  }
+                >
                   <ul className="divide-y divide-line">
                     <li className="space-y-3 pb-4">
                       <div>
@@ -277,14 +296,52 @@ export function AlertsScreen() {
                   </p>
                 </Section>
               </div>
-            </FoldSection>
-            <JobAlertsList />
-            <DailySummary />
-            <PhoneAlerts />
-            <DesktopAlerts />
-          </FoldGroup>
-        </div>
+            </OpenUnder>
+          </SentenceRow>
+          <JobAlertsList />
+        </SentenceList>
+        <MoreAlerts whatsapp={settings.read.data !== undefined && settings.read.data.governs_account} />
       </AfterNotices>
     </PageStack>
+  );
+}
+
+type More = "sample" | "on-your-phone" | "on-this-computer";
+
+/** Under the cards: a sample, and this phone or computer. Each opens its own part, one at a time; a link
+ *  that names a device (`#on-your-phone`) opens it too. */
+function MoreAlerts({ whatsapp }: { whatsapp: boolean }) {
+  const [open, setOpen] = useState<More | null>(null);
+  const part = useRef<HTMLDivElement>(null);
+  const press = (which: More) => () => setOpen(open === which ? null : which);
+  useEffect(() => {
+    const named = () => {
+      const id = window.location.hash.slice(1);
+      if (id === "on-your-phone" || id === "on-this-computer") setOpen(id);
+    };
+    named();
+    window.addEventListener("hashchange", named);
+    return () => window.removeEventListener("hashchange", named);
+  }, []);
+  useEffect(() => {
+    if (open && window.location.hash.slice(1) === open) part.current?.scrollIntoView?.({ block: "nearest" });
+  }, [open]);
+  return (
+    <div className="space-y-3">
+      <div className="-mx-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <button type="button" className={LINK} aria-expanded={open === "sample"} onClick={press("sample")}>
+          Send me a sample
+        </button>
+        <PhoneAlertsLink open={open === "on-your-phone"} onPress={press("on-your-phone")} />
+        <DesktopAlertsLink open={open === "on-this-computer"} onPress={press("on-this-computer")} />
+      </div>
+      {open ? (
+        <div ref={part} id={open === "sample" ? undefined : open} className="scroll-mt-24">
+          <Panel>
+            {open === "sample" ? <Samples whatsapp={whatsapp} /> : open === "on-your-phone" ? <PhoneAlerts /> : <DesktopAlerts />}
+          </Panel>
+        </div>
+      ) : null}
+    </div>
   );
 }

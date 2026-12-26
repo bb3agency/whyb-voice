@@ -695,6 +695,8 @@ class Agent(PKMixin, TimestampMixin, Base):
     max_reply_tokens: Mapped[int | None] = mapped_column(Integer)
     business_hours: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     escalation_config: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    #: RETIRED (D-1226): how calls end belongs to the campaign or line now. Read only for a call
+    #: of no job, written by nothing, and dropped by a later release (hard rule 8).
     #: The agent's own call outcomes (D-836), `whyb_shared.business_outcomes.
     #: BusinessOutcome` dicts. NULL until drafted or written by the owner; the extraction
     #: then offers `STARTING_OUTCOMES`. `[]` is an owner who wants none.
@@ -2611,6 +2613,13 @@ class InboundLine(PKMixin, TimestampMixin, Base):
     retired_fields: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, server_default=text("'[]'::jsonb")
     )
+    #: How the line's calls can end (D-1226), as `whyb_shared.business_outcomes.BusinessOutcome`
+    #: dicts; NULL until drafted or written, when calls are read against `STARTING_OUTCOMES`.
+    #: The one AI draft's state (`agents.models.BUSINESS_OUTCOMES_DRAFT_STATES`) and when it
+    #: last moved sit beside it. The CHECKs are migration c8e2a5d7f190's.
+    business_outcomes: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)
+    business_outcomes_draft: Mapped[str | None] = mapped_column(Text)
+    business_outcomes_draft_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     #: Suggested changes to that list and their pass, as on `campaigns` (D-1029, migration
     #: f3b8d2a6c1e4, which holds their CHECKs).
     field_suggestions: Mapped[list[dict[str, object]] | None] = mapped_column(JSONB)

@@ -488,7 +488,7 @@ export function BasicsStep({
       )}
       {!agents.data && !hasNoAgents && <Skeleton rows={2} label="Loading your agents" />}
 
-      <BriefFields form={form} agentId={selectedAgentId} />
+      <BriefFields form={form} />
 
       <NameField form={form} error={nameError} />
 

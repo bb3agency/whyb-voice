@@ -23,8 +23,10 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import call_outcomes
+from apps.api.campaigns.job_ref import Job
 from apps.api.db.session import tenant_session
 from apps.api.healer import ledger, protection
+from apps.api.inbound import lines
 from apps.workers import document_ocr, healer, interrupted_work, kb_aggregation, kb_read
 from apps.workers.settings import CRON_JOBS
 from sqlalchemy import text
@@ -271,18 +273,19 @@ async def test_a_draft_queued_past_the_window_can_be_asked_for_again() -> None:
     )
     tenant_id, agent_id = UUID(str(created["id"])), UUID(str(created["agent_id"]))
     async with tenant_session(tenant_id) as session:
+        line_id = await lines.create_line(
+            session, tenant_id=tenant_id, agent_id=agent_id, name="Desk", created_by=None
+        )
+        job = Job("line", line_id)
+        assert await call_outcomes.request_draft(session, tenant_id=tenant_id, job=job)
+        assert not await call_outcomes.request_draft(session, tenant_id=tenant_id, job=job), (
+            "a fresh queued draft is not queued twice"
+        )
         await session.execute(
             text(
-                "UPDATE agents SET business_outcomes = NULL, business_outcomes_draft = 'queued' "
-                "WHERE id = :a"
+                "UPDATE inbound_lines SET business_outcomes_draft_at = "
+                "now() - make_interval(mins => :m) WHERE id = :l"
             ),
-            {"a": agent_id},
+            {"l": line_id, "m": call_outcomes.DRAFT_STALE_MINUTES + 1},
         )
-        assert not await call_outcomes.request_draft(
-            session, tenant_id=tenant_id, agent_id=agent_id
-        ), "a fresh queued draft is not queued twice"
-        await session.execute(
-            text("UPDATE agents SET updated_at = now() - make_interval(mins => :m) WHERE id = :a"),
-            {"a": agent_id, "m": call_outcomes.DRAFT_STALE_MINUTES + 1},
-        )
-        assert await call_outcomes.request_draft(session, tenant_id=tenant_id, agent_id=agent_id)
+        assert await call_outcomes.request_draft(session, tenant_id=tenant_id, job=job)
