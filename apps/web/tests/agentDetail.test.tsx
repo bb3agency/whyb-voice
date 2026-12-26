@@ -3112,6 +3112,8 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
     fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
     const box = (await screen.findByLabelText("What the caller says")) as HTMLInputElement;
     expect(box.disabled).toBe(true);
+    expect(screen.getAllByText(/AI help here spends the client's own allowance/).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Nothing here reaches a real caller.")).toBeNull();
   });
 
   it("says the test-call read failed instead of telling a paying account to add credit", async () => {
