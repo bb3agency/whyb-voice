@@ -82,8 +82,8 @@ ALWAYS_ALLOWED_PREFIXES: tuple[str, ...] = (
 )
 
 # EXACT PATHS, and the difference from the tuple above is the whole point. A prefix names
-# a path SPACE and hands the exemption to whatever lands in it next; these four routes are
-# exempt because of what THEY do, and `/v1/auth/**` contains four other writes that must
+# a path SPACE and hands the exemption to whatever lands in it next; these routes are
+# exempt because of what THEY do, and `/v1/auth/**` contains other writes that must
 # stay shed. Matched by equality, so a route added beside them inherits nothing.
 #
 # THE DOOR — a fourth admissible reason, and it exists because the other three assumed
@@ -100,6 +100,15 @@ ALWAYS_ALLOWED_PREFIXES: tuple[str, ...] = (
 # turns on. The client pair is here because `reduced` is DEFINED as "every read keeps
 # working", and a signed-out client who cannot sign in reads nothing at all — shedding
 # the door falsifies the mode's own contract rather than trimming its cost.
+#
+# READING THE SESSION IS THE DOOR TOO. Both consoles ask `GET /session` before they draw
+# anything, and `maintenance` sheds reads: without it a signed-in operator who opened the
+# console during a window read "We could not check if you are still signed in" and could
+# neither end the window nor move its end, and a client read the same in place of the page
+# that says what is happening and when it ends (`components/maintenance.tsx`).
+#
+# So is the operator's step-up. Ending a window, extending it and turning a shed off each ask
+# for a factor proved in the last 30 minutes, and a window outlasts that.
 #
 # WHAT IS DELIBERATELY NOT HERE, because an exemption list is only as good as its edges:
 #
@@ -130,8 +139,12 @@ ALWAYS_ALLOWED_PATHS: frozenset[str] = frozenset(
     {
         "/v1/auth/admin/login",
         "/v1/auth/admin/login/otp",
+        "/v1/auth/admin/session",
+        "/v1/auth/admin/step-up",
+        "/v1/auth/admin/step-up/verify",
         "/v1/auth/client/login",
         "/v1/auth/client/login/otp",
+        "/v1/auth/client/session",
     }
 )
 
