@@ -118,9 +118,12 @@ coverage-ratchet:  ## Full suite under coverage, then the per-surface ratchet [C
 # gets its own clone of the DATABASE_URL database (so `make db-reset` first) and its own
 # empty Redis db; the checker refuses a shard set that is not provably the whole suite.
 SHARDS ?= 4
+# How many of them run at a time; 0 is all. A shard's memory grows with the tests it has run, so
+# on a small machine take more shards and fewer at a time (SHARDS=10 AT_ONCE=4).
+AT_ONCE ?= 0
 REDIS_DBS ?=
 coverage-ratchet-sharded:  ## The coverage ratchet run as SHARDS concurrent processes
-	uv run python -m scripts.ratchet_shards --shards $(SHARDS) --redis-dbs "$(REDIS_DBS)"
+	uv run python -m scripts.ratchet_shards --shards $(SHARDS) --at-once $(AT_ONCE) --redis-dbs "$(REDIS_DBS)"
 
 coverage-ratchet-accept:  ## Lock in an improvement: rewrite the baseline (shrink-only)
 	# The ONLY writer of tests/fixtures/coverage_baseline.json. It refuses to raise a

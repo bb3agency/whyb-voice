@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -341,3 +342,44 @@ class TestMergingShards:
         assert any(
             "redis (shard 2/2) was NOT in the state" in f for f in ratchet.unvouched_run(data)
         )
+
+
+class TestAtOnce:
+    """Shards are real processes here: each notes when it starts and ends in one shared file."""
+
+    @staticmethod
+    def _run(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path, at_once: int, failing: int | None = None
+    ) -> tuple[list[int], int]:
+        notes = tmp_path / "notes"
+        shards = ratchet_shards.split({f"tests/m{n}_test.py": 1 for n in range(5)}, 5)
+        body = (
+            "import pathlib, sys, time; f = pathlib.Path(sys.argv[1]).open('a'); "
+            "f.write('+'); f.flush(); time.sleep(0.3); f.write('-'); f.flush(); "
+            "sys.exit(int(sys.argv[2]))"
+        )
+        bad = None if failing is None else shards[failing].files
+        monkeypatch.setattr(ratchet_shards, "POLL_S", 0.01)
+        monkeypatch.setattr(
+            ratchet_shards,
+            "shard_command",
+            lambda files: [sys.executable, "-c", body, str(notes), "9" if files == bad else "0"],
+        )
+        statuses = ratchet_shards._run_shards(shards, [os.environ] * 5, tmp_path, at_once)
+        most = running = 0
+        for note in notes.read_text():
+            running += 1 if note == "+" else -1
+            most = max(most, running)
+        return statuses, most
+
+    def test_no_more_than_asked_for_run_together_and_all_of_them_run(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        statuses, most = self._run(monkeypatch, tmp_path, at_once=2)
+        assert statuses == [0] * 5 and most == 2
+
+    def test_a_shard_that_fails_keeps_its_place_and_stops_no_other(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        statuses, _ = self._run(monkeypatch, tmp_path, at_once=1, failing=1)
+        assert statuses == [0, 9, 0, 0, 0]
