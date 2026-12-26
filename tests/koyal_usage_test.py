@@ -17,7 +17,6 @@ from apps.api.agents.hosted_voices import (
     read_hosted_voice,
     record_clone_consent,
     rung_of_source,
-    set_display_label,
     set_hosted_curation,
     set_person_clone,
 )
@@ -308,16 +307,15 @@ async def test_a_voice_made_for_us_appears_by_itself_and_waits_for_the_speakers_
                 recorded_by=await operator(),
                 document_key=None,
             )
-        assert await refused(on) == "voice_clone_name_missing", "and never under the speaker's name"
         async with admin_session() as session:
-            await set_display_label(session, voice_id=voice_id, display_label="Aditya")
             await on(session)
         assert await offered()
         async with untenanted_session() as session:
             [held] = [
                 r for r in await list_hosted_voices(session, scope="all") if r.voice_id == voice_id
             ]
-        assert held.label == "Aditya" and rung_of_source("pipecat", held.source) == "clear"
+        assert held.client_name == f"Clear {held.client_number}", "never the speaker's name"
+        assert rung_of_source("pipecat", held.source) == "clear"
 
     # The hourly read keeps what was recorded.
     await _sync(rows)

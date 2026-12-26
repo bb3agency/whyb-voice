@@ -276,7 +276,7 @@ async def backup_voices(
     # Clear first: what is left of it is another company's, and the client is not charged more.
     rest = sorted(
         (v for v in usable if v not in worked),
-        key=lambda v: (rung_of(v) != "clear", usable[v].label, v),
+        key=lambda v: (rung_of(v) != "clear", usable[v].vendor_label, v),
     )
     return (worked + rest)[:limit]
 

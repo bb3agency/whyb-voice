@@ -635,6 +635,12 @@ platform_voice_catalog gains sample_object_key TEXT NULL (D-693, migration d93b6
 platform_voice_catalog gains withdrawn_from JSONB NOT NULL DEFAULT '{}' (D-1098, migration
   -- a6d1f8b3e5c7): which engines' own lists dropped the voice, and when. `withdrawn_at` now
   -- means gone on every engine (a deleted clone).
+platform_voice_catalog gains client_number INT NULL, UNIQUE(tts_model, client_number) (D-1241,
+  -- migration d7a2c9e4f1b8): the 2 of "Clear 2", which is all a client reads of a voice's name
+  -- (`agents/voice_names`). Given the first time the voice is switched on for clients, one more
+  -- than its tier's highest; never changed, cleared or given again. NULL = never offered.
+  -- `label` is the platform's own name, for operators only. `display_label` is LEGACY: no longer
+  -- written or read, dropped in the next release.
 ```
 
 `extraction_schemas.fields` shape (validated by Pydantic on write). `reason` is the

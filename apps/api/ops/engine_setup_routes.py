@@ -252,7 +252,7 @@ async def _voices(session: AsyncSession, engine: EngineName) -> SetupVoicesOut:
         voices = [
             SetupVoiceOut(
                 voice_id=row.voice_id,
-                label=row.label,
+                label=row.operator_name,
                 gender=row.shelf_gender,
                 language=row.native_language,
                 offered=row.offered_to(None),

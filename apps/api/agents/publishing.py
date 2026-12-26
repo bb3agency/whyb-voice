@@ -115,6 +115,7 @@ from apps.api.agents.service import (
     refuse_call_cap_out_of_range,
 )
 from apps.api.agents.verification import EngineDrift, PublishVerification, verify_publish
+from apps.api.agents.voice_names import client_voice_name
 from apps.api.agents.voices import Voice, get_voice
 from apps.api.agents.where_it_works import (
     AGENT_REF_COLUMN,
@@ -123,7 +124,7 @@ from apps.api.agents.where_it_works import (
 from apps.api.billing.engine_minutes import client_voice_tier
 from apps.api.billing.lots import voice_tier_rates
 from apps.api.billing.plans import NOW_SQL, OVERAGE_RATE_SECOND_SQL, plan_in_effect_sql
-from apps.api.billing.rates import VoiceTier
+from apps.api.billing.rates import VoiceTier, voice_tier_label
 from apps.api.billing.service import to_paise
 from apps.api.compliance.call_notices import (
     AI_NOTICE_SQL,
@@ -238,9 +239,10 @@ class AgentVoice:
     voice_id: str
     provider: str | None
     catalog: Voice | None
-    #: The name of a voice the engine supplies itself (D-687 hosted catalogue), which
-    #: `agents/voices.CATALOG` does not hold. None for a voice of our own.
-    label: str | None = None
+    #: The name a client reads (`agents/voice_names`), or None for an id nothing can name.
+    name: str | None
+    #: The provider's own name for it, for an operator only; None where none is on file.
+    vendor_label: str | None = None
     #: The client rung of a voice the engine supplies, from the rate key a call on it is
     #: metered at. None for a voice of our own: its provider decides the rung.
     tier: VoiceTier | None = None
@@ -516,6 +518,8 @@ class _AgentRow:
     verified_at: datetime | None
     #: The voice chosen from the catalogue of an engine that hosts voices, and its name there.
     engine_voice_id: str | None = None
+    #: That voice's `client_number` and provider's name, None where the catalogue has neither.
+    engine_voice_number: int | None = None
     engine_voice_label: str | None = None
     #: The rate key its active route is metered at, which decides the rung a call bills on.
     engine_rate_key: str | None = None
@@ -546,7 +550,7 @@ _AGENT_SQL = (
     "SELECT a.status, a.engine_agent_ref, d.version, d.created_at, l.version, "
     "a.max_call_duration_s, a.tts_voice, a.tts_provider, a.live_tts_voice, "
     "a.live_tts_provider, a.live_verify_state, a.live_verified_at, a.engine_voice_id, "
-    "COALESCE(hv.display_label, hv.label), "
+    "hv.client_number, hv.label, "
     "(SELECT r.engine_rate_key FROM engine_agent_routes r WHERE r.agent_id = a.id "
     "AND r.active ORDER BY r.updated_at DESC LIMIT 1) FROM agents a "
     "LEFT JOIN platform_voice_catalog hv ON hv.voice_id = a.engine_voice_id "
@@ -554,8 +558,8 @@ _AGENT_SQL = (
     "LEFT JOIN prompt_versions l ON l.id = a.live_prompt_id "
     "WHERE a.id = :aid AND a.deleted_at IS NULL"
 )
-_VOICE_LABEL_SQL: Final = text(
-    "SELECT COALESCE(display_label, label) FROM platform_voice_catalog WHERE voice_id = :vid"
+_VOICE_NAME_SQL: Final = text(
+    "SELECT client_number, label FROM platform_voice_catalog WHERE voice_id = :vid"
 )
 
 
@@ -565,11 +569,12 @@ async def _load(session: AsyncSession, agent_id: UUID) -> _AgentRow:
         raise ProblemError.not_found("Agent")
     from apps.api.agents.engine_voices import spoken_voice_id
 
-    voice_id, voice_label = row[12], row[13]
+    voice_id, number, voice_label = row[12], row[13], row[14]
     heard = await spoken_voice_id(session, agent_id=agent_id, voice_id=voice_id)
     if heard != voice_id:
         voice_id = heard
-        voice_label = (await session.execute(_VOICE_LABEL_SQL, {"vid": heard})).scalar()
+        found = (await session.execute(_VOICE_NAME_SQL, {"vid": heard})).first()
+        number, voice_label = (None, None) if found is None else (found[0], found[1])
     return _AgentRow(
         status=str(row[0]),
         engine_agent_ref=row[1],
@@ -584,8 +589,9 @@ async def _load(session: AsyncSession, agent_id: UUID) -> _AgentRow:
         verify_state=str(row[10]),
         verified_at=row[11],
         engine_voice_id=voice_id,
+        engine_voice_number=number,
         engine_voice_label=voice_label,
-        engine_rate_key=row[14],
+        engine_rate_key=row[15],
     )
 
 
@@ -727,7 +733,15 @@ def _agent_voice(voice_id: str | None, provider: str | None) -> AgentVoice | Non
     """
     if not voice_id:
         return None
-    return AgentVoice(voice_id=voice_id, provider=provider, catalog=get_voice(voice_id))
+    catalog = get_voice(voice_id)
+    return AgentVoice(
+        voice_id=voice_id,
+        provider=provider,
+        catalog=catalog,
+        # A voice from before voices were numbered, which no picker offers.
+        name=None if catalog is None else f"{voice_tier_label(catalog.provider)} voice",
+        vendor_label=None if catalog is None else catalog.label,
+    )
 
 
 def _voice_headline(row: _AgentRow, configured: AgentVoice | None, live: AgentVoice | None) -> str:
@@ -735,8 +749,8 @@ def _voice_headline(row: _AgentRow, configured: AgentVoice | None, live: AgentVo
 
     Written here rather than in the UI for the reason the lane table is: a screen that
     paraphrases the configured/live relationship is how "voice applies immediately"
-    becomes a support ticket. Names voices by their catalog LABEL where we have one and
-    by their raw id otherwise — never a guess, and never silence.
+    becomes a support ticket. A client reads it, so it carries the client's name for each
+    voice (`_reading`).
     """
     if configured is None:
         return "No voice has been set on this agent."
@@ -754,29 +768,25 @@ def _voice_headline(row: _AgentRow, configured: AgentVoice | None, live: AgentVo
 
 
 def _reading(voice: AgentVoice) -> str:
-    """A voice in the words an operator picks on, degrading to the raw id.
-
-    The degradation is never silent any more: `_unnamed_note` supplies the sentence that
-    says what the raw id is, and `VoiceState.unnamed_note` carries it beside this string
-    (D-617).
-    """
-    if voice.catalog:
-        return voice.catalog.label
-    return voice.label or voice.voice_id
+    """A voice inside a sentence a client reads. Never the raw id, which holds the platform's
+    own name for the voice; `VoiceState.unnamed_note` explains one nothing can name (D-617)."""
+    if voice.name is None:
+        return "a voice that is no longer on our list"
+    return voice.name if voice.name[-1].isdigit() else f"a {voice.name}"
 
 
 #: What a reader is told when a voice on this agent has no catalogue entry to name it by.
 #:
 #: ONE SENTENCE FOR BOTH REALMS, and it names no vendor, no provider and no setting —
 #: `GET /v1/agents/{id}/pending` is read by the client's own console as well as the
-#: operator's. It says three things in the order a reader needs them: what the string is,
-#: that the agent is unaffected, and who moves it. "Not shown in the list below" is the
+#: operator's. It says three things in the order a reader needs them: why no name is shown,
+#: that the agent is unaffected, and who moves it. "Not one of the choices below" is the
 #: fact the founder actually reported, so it is stated rather than left to be inferred
 #: from a shorter picker.
 VOICE_NOT_IN_CATALOGUE_NOTE: Final = (
-    "The code shown is the voice platform's own reference for this voice. We cannot put a "
-    "name to it, because the voice is not in the list of voices this platform currently "
-    "offers — so it is not one of the choices below either. The agent goes on speaking in "
+    "We cannot put a name to this voice, because it is not in the list of voices this "
+    "platform currently offers, so it is not one of the choices below either. The agent goes "
+    "on speaking in "
     "it and callers hear no difference; it simply cannot be re-selected once it is changed. "
     "Ask us if this voice should be offered again."
 )
@@ -789,7 +799,7 @@ def _unnamed_note(voices: tuple[AgentVoice | None, ...]) -> str | None:
     are the same unnameable string or one of them is absent, and two identical paragraphs
     under two labels is how a reader concludes something different is wrong with each.
     """
-    if any(voice is not None and voice.catalog is None and voice.label is None for voice in voices):
+    if any(voice is not None and voice.name is None for voice in voices):
         return VOICE_NOT_IN_CATALOGUE_NOTE
     return None
 
@@ -814,7 +824,8 @@ def _engine_voice_state(row: _AgentRow) -> VoiceState:
         voice_id=str(row.engine_voice_id),
         provider=None,
         catalog=None,
-        label=row.engine_voice_label,
+        name=None if ref is None else client_voice_name(ref.source, row.engine_voice_number),
+        vendor_label=row.engine_voice_label,
         tier=client_voice_tier(engine_of_ref(row.engine_agent_ref), rate_key) if rate_key else None,
     )
     reading = _reading(chosen)

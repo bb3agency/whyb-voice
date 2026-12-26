@@ -27,7 +27,8 @@ def _row(**overrides: object) -> _AgentRow:
         "live_tts_provider": None,
         "verify_state": "unverified",
         "verified_at": None,
-        "engine_voice_id": "hv_anika",
+        "engine_voice_id": "engine:sarvam-v3-anika",
+        "engine_voice_number": 2,
         "engine_voice_label": "Anika",
     }
     fields.update(overrides)
@@ -36,17 +37,24 @@ def _row(**overrides: object) -> _AgentRow:
 
 def test_a_chosen_engine_voice_is_configured_and_named() -> None:
     state = _voice_state(_row())
-    assert state.configured is not None and state.configured.voice_id == "hv_anika"
+    assert state.configured is not None and state.configured.voice_id == "engine:sarvam-v3-anika"
     assert state.live is None
-    assert "Anika" in state.headline
+    assert "Clear 2" in state.headline and "Anika" not in state.headline
+    assert (state.configured.name, state.configured.vendor_label) == ("Clear 2", "Anika")
     assert state.unnamed_note is None
     assert state.republish_required is False
 
 
 def test_a_published_agent_hears_the_chosen_engine_voice() -> None:
     state = _voice_state(_row(status="live", engine_agent_ref="ag_1"))
-    assert state.live is not None and state.live.voice_id == "hv_anika"
-    assert state.headline == "Callers hear Anika."
+    assert state.live is not None and state.live.voice_id == "engine:sarvam-v3-anika"
+    assert state.headline == "Callers hear Clear 2."
+
+
+def test_a_voice_clients_were_never_offered_is_named_by_its_tier() -> None:
+    state = _voice_state(_row(status="live", engine_agent_ref="ag_1", engine_voice_number=None))
+    assert state.headline == "Callers hear a Clear voice."
+    assert state.unnamed_note is None
 
 
 def test_no_voice_at_all_still_reads_as_none() -> None:

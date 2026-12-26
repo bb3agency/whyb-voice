@@ -522,8 +522,9 @@ function surfaceFacts(
     },
     {
       key: "agent_voice",
-      label: "Its voice id",
-      value: agent.engine_voice_id ?? "none chosen yet",
+      label: "Its voice",
+      // Its id holds the platform's own name for the voice, which nobody here is told (D-1241).
+      value: agent.engine_voice_id ? "chosen" : "none chosen yet",
     },
   ];
 }

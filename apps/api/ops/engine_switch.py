@@ -546,7 +546,7 @@ async def _voice_change(
         return _VoiceChange(blocked="It has no voice chosen.")
     if await keeps_voice(session, voice_id=voice_id):
         return _VoiceChange()
-    was = names[voice_id].label if voice_id in names else None
+    was = names[voice_id].operator_name if voice_id in names else None
     try:
         chosen = await choose_voice_here(
             session, tenant_id=tenant_id, agent_id=agent_id, voice_id=voice_id, language=language
@@ -558,10 +558,10 @@ async def _voice_change(
         return _VoiceChange(was=was)
     own = found.native_language
     if own is None or own == language:
-        return _VoiceChange(was=was, now=found.label)
+        return _VoiceChange(was=was, now=found.operator_name)
     return _VoiceChange(
         was=was,
-        now=found.label,
+        now=found.operator_name,
         now_language=_language_name(own),
         language=_language_name(language),
     )

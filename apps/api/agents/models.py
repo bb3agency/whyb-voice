@@ -1766,6 +1766,11 @@ class PlatformVoiceCatalogEntry(Base):
     """
 
     __tablename__ = "platform_voice_catalog"
+    __table_args__ = (
+        UniqueConstraint(
+            "tts_model", "client_number", name="uq_platform_voice_catalog_client_number"
+        ),
+    )
 
     #: OUR catalogue id — `<tts_model>:<speaker>`, composed by `voices.voice_id_for`. The
     #: primary key because it is the value written into `agents.tts_voice`, so a duplicate
@@ -1880,9 +1885,12 @@ class PlatformVoiceCatalogEntry(Base):
     #: The provider's word for the voice's gender, when its listing gives one (own-key voices
     #: only). Written by the sync.
     gender: Mapped[str | None] = mapped_column(Text, nullable=True)
-    #: The name an operator gives a voice, which clients see instead of the provider's
-    #: `label` (D-721). Never written by the sync, so a refresh cannot undo it.
+    #: LEGACY, no longer written or read (D-1241): the name an operator typed for clients to
+    #: see, replaced by `client_number`; dropped in the next release (hard rule 8).
     display_label: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: The 2 of "Clear 2", which is how clients read the voice (`agents/voice_names`): given
+    #: once, unique in its tier (`tts_model`), never changed. NULL until it is first offered.
+    client_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     #: An operator marked this voice as a clone of a real person's voice (D-721). Such a voice
     #: cannot be offered until the `consent_*` record below exists.
     person_clone: Mapped[bool] = mapped_column(

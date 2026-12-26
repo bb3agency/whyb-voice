@@ -202,6 +202,10 @@ UNWIRED_BASELINE: dict[str, str] = {
     "PlatformState.own_model_developer_error_code": _D1124_REASON,
     "PlatformState.studio_developer_ready": _D1124_REASON,
     "PlatformVoiceCatalogEntry.sample_object_key": _D1124_REASON,
+    "PlatformVoiceCatalogEntry.display_label": (
+        "D-1241: clients read a voice by its number, so nobody names one any more. Kept with its "
+        "rows under hard rule 8's two-step; closes with the next release's migration that drops it"
+    ),
     "TenantEngineWorkspace.agent_allowance": _D1124_REASON,
     "TenantEngineWorkspace.business_checked_at": _D1124_REASON,
     "TenantEngineWorkspace.business_document_id": _D1124_REASON,

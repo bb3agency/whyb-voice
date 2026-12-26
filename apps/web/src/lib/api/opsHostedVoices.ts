@@ -9,7 +9,6 @@
  *   POST   /v1/ops/voices/hosted                   add one synced voice (arrives disabled)
  *   PATCH  /v1/ops/voices/hosted                   enable | disable | archive one
  *   GET    /v1/ops/voices/hosted/agents            the agents set to one voice
- *   PATCH  /v1/ops/voices/hosted/display-name      the name clients see
  *   PATCH  /v1/ops/voices/hosted/tags              its tone and gender, the client shelf's filters
  *   PATCH  /v1/ops/voices/hosted/person-clone      mark a cloned voice of a real person (step-up)
  *   POST   /v1/ops/voices/hosted/clone-consent     record that person's consent (step-up)
@@ -70,7 +69,6 @@ export const OPS_HOSTED_PATH = "/v1/ops/voices/hosted";
 export const OPS_PREVIEW_UPLOAD_PATH = "/v1/ops/voices/hosted/preview";
 export const OPS_PREVIEW_FETCH_PATH = "/v1/ops/voices/hosted/preview/fetch";
 export const OPS_HOSTED_AGENTS_PATH = "/v1/ops/voices/hosted/agents";
-export const OPS_DISPLAY_NAME_PATH = "/v1/ops/voices/hosted/display-name";
 export const OPS_VOICE_TAGS_PATH = "/v1/ops/voices/hosted/tags";
 export const OPS_PERSON_CLONE_PATH = "/v1/ops/voices/hosted/person-clone";
 export const OPS_CLONE_CONSENT_PATH = "/v1/ops/voices/hosted/clone-consent";
@@ -114,19 +112,6 @@ export function useHostedVoiceAgents(voiceId: string | null): UseQueryResult<Hos
         `${OPS_HOSTED_AGENTS_PATH}?voice_id=${encodeURIComponent(voiceId ?? "")}`,
       ),
     enabled: voiceId !== null,
-  });
-}
-
-export function useSetDisplayName(): UseMutationResult<
-  HostedVoiceWrite,
-  Error,
-  { voice_id: string; display_label: string | null }
-> {
-  const invalidate = useInvalidateVoices();
-  return useMutation({
-    mutationFn: (body) =>
-      apiRequest<HostedVoiceWrite>(adminSession(), OPS_DISPLAY_NAME_PATH, { method: "PATCH", body }),
-    onSuccess: invalidate,
   });
 }
 

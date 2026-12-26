@@ -585,7 +585,8 @@ async def _admin_voices(
         )
 
     lines = [
-        _clean(f"{row.label} · {row.state} · {_used(row.voice_id)}") + f" [voice_id {row.voice_id}]"
+        _clean(f"{row.operator_name} · {row.state} · {_used(row.voice_id)}")
+        + f" [voice_id {row.voice_id}]"
         for row in rows[:MAX_ROWS]
     ]
     # The Voices screen's "Our own model" card (D-764), so a question about which model the

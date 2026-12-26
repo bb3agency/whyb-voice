@@ -105,21 +105,13 @@ export function VoiceNow({
   // voice has been set on this agent."): an agent published with none speaks in the
   // calling system's default, which is not a voice we can name — but it is not "unknown".
   const noneSet = voice.live === null && voice.configured === null;
-  // A voice the calling platform supplies itself carries no provider and no entry in our
-  // catalogue; the server's headline names it ("Callers hear Anika."), shown instead of its id.
-  const shown = voice.live ?? voice.configured;
-  const engineVoice = shown != null && shown.provider === null && shown.catalog === null;
-  const [title, detail] = engineVoice
-    ? published
-      ? [voice.headline.replace(/\.$/, ""), null]
-      : ["Chosen, used once switched on", voice.headline]
-    : voice.live
-      ? [`Callers hear ${clientVoiceName(voice.live)}`, null]
-      : noneSet
-        ? ["No voice yet", voice.headline]
-        : published
-          ? ["We cannot say which voice callers hear", "Choose one to be sure."]
-          : ["No caller hears it yet", "It is not on calls yet."];
+  const [title, detail] = voice.live
+    ? [`Callers hear ${clientVoiceName(voice.live)}`, null]
+    : noneSet
+      ? ["No voice yet", voice.headline]
+      : published
+        ? ["We cannot say which voice callers hear", "Choose one to be sure."]
+        : ["Chosen, used once switched on", voice.headline];
   const tier = voiceTierRate(state.voice_tier_rates, voice.live?.voice_tier);
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -190,10 +182,12 @@ export function WorstCaseCost({ state }: { state: PendingState }) {
   );
 }
 
-/** A voice in words a client recognises; an id the catalogue no longer lists is shown as
- *  itself, because an owner can quote an id and "unknown" reads as a fault. */
+/** A voice as a client knows it ("Clear 2"). One nothing can name is said so, never by its id,
+ *  which holds the platform's own name for it (D-1241). */
 export function clientVoiceName(voice: NonNullable<PendingState["voice"]["configured"]>): string {
-  return voice.catalog?.label ?? voice.voice_id;
+  if (voice.name === null) return "a voice no longer on our list";
+  // One clients were never offered has no number: "Callers hear a Clear voice".
+  return /\d$/.test(voice.name) ? voice.name : `a ${voice.name}`;
 }
 
 /**

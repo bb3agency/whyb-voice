@@ -157,18 +157,20 @@ class PendingChangeOut(Strict):
 
 
 class AgentVoiceOut(Strict):
-    """One voice at one moment: the stored id, and the catalogue entry when we know it.
+    """One voice at one moment: the stored id, and the name a client knows it by.
 
-    `catalog` is null for an id outside `GET /v1/agents/voices` — a row set before the
-    catalogue existed, or an entry retired since. `voice_id` is still populated, so a UI
-    can name what it cannot describe rather than rendering an agent with a retired voice
-    as one with no voice at all.
+    `name` is null for an id nothing can name: a row set before the catalogue existed.
+    `voice_id` is still populated, so an agent with a retired voice is not rendered as one
+    with no voice at all. `provider`, `vendor_label` and `catalog` are an operator's, and
+    always null to a client (D-679, D-1241).
     """
 
     voice_id: str
+    name: str | None
+    vendor_label: str | None
     provider: str | None
-    #: WHICH RUNG THIS VOICE BILLS ON, beside the vendor that speaks it. `None` exactly when
-    #: `provider` is — an id this build cannot resolve names no rung either.
+    #: WHICH RUNG THIS VOICE BILLS ON, `None` for an id this build
+    #: cannot resolve.
     #:
     #: Sent rather than re-derived: a client console that priced
     #: the live voice with `voiceTierRate(rates, ...provider)` matched a PROVIDER against
@@ -468,16 +470,18 @@ async def pending(agent_id: UUID, principal: PublishingReader) -> PendingOut:
     # agent `pending_state_for` has already proved is this tenant's.
     async with untenanted_session() as session:
         held = await held_back(session, agent_id=agent_id, since=since)
-    return _render(state, tier_rates=tiers, held=held)
+    return _render(state, tier_rates=tiers, held=held, staff=principal.is_admin)
 
 
-def _render_voice(voice: publishing.AgentVoice | None) -> AgentVoiceOut | None:
+def _render_voice(voice: publishing.AgentVoice | None, *, staff: bool) -> AgentVoiceOut | None:
     if voice is None:
         return None
     provider = voice.provider
     return AgentVoiceOut(
         voice_id=voice.voice_id,
-        provider=provider,
+        name=voice.name,
+        vendor_label=voice.vendor_label if staff else None,
+        provider=provider if staff else None,
         # `voice_tier_of_provider` RAISES on a provider with no rung rather than guessing
         # one, which is right at a billing seam and wrong on a read-only panel: this route
         # describes what is on the agent, and a provider nobody has priced still has a name
@@ -489,7 +493,7 @@ def _render_voice(voice: publishing.AgentVoice | None) -> AgentVoiceOut | None:
             if provider in VOICE_TIER_OF_PROVIDER
             else None
         ),
-        catalog=voice.catalog,
+        catalog=voice.catalog if staff else None,
     )
 
 
@@ -508,6 +512,7 @@ def _render(
     *,
     tier_rates: list[TierRate],
     held: HeldBack | None = None,
+    staff: bool = False,
 ) -> PendingOut:
     return PendingOut(
         agent_id=state.agent_id,
@@ -530,8 +535,8 @@ def _render(
         call_cap_is_platform_default=state.call_cap_is_platform_default,
         worst_case_call_cost_inr=state.worst_case_call_cost_inr,
         voice=VoiceStateOut(
-            configured=_render_voice(state.voice.configured),
-            live=_render_voice(state.voice.live),
+            configured=_render_voice(state.voice.configured, staff=staff),
+            live=_render_voice(state.voice.live, staff=staff),
             republish_required=state.voice.republish_required,
             headline=state.voice.headline,
             unnamed_note=state.voice.unnamed_note,

@@ -104,7 +104,7 @@ async def save_agent(
 ) -> RunState:
     """Make the first agent, or rename it and change its languages before its first call.
 
-    `voice` is the voice picked for a NEW agent (`{"voice_id", "label", "rung", "fallback",
+    `voice` is the voice picked for a NEW agent (`{"voice_id", "rung", "fallback",
     "not_female"}`, from the default agent or `voice_pick`); an agent already made keeps its
     voice, which the owner changes with the voice picker. Refused once the agent is set up
     for calls: a rename then belongs on its own page, where putting it live is shown."""
@@ -147,10 +147,7 @@ async def save_agent(
                         engine_voice_id=voice_id,
                         set_engine_voice_id=True,
                     )
-                voice_state = {
-                    "state": "done",
-                    **{k: v for k, v in voice.items() if k != "voice_id"},
-                }
+                voice_state = {"state": "done", **voice}
             except ProblemError as refused:
                 log.info("first_run_voice_refused", extra={"reason": refused.code})
         await enqueue_outbox(

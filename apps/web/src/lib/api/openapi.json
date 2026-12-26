@@ -5961,7 +5961,7 @@
       },
       "AgentVoiceOut": {
         "additionalProperties": false,
-        "description": "One voice at one moment: the stored id, and the catalogue entry when we know it.\n\n`catalog` is null for an id outside `GET /v1/agents/voices` \u2014 a row set before the\ncatalogue existed, or an entry retired since. `voice_id` is still populated, so a UI\ncan name what it cannot describe rather than rendering an agent with a retired voice\nas one with no voice at all.",
+        "description": "One voice at one moment: the stored id, and the name a client knows it by.\n\n`name` is null for an id nothing can name: a row set before the catalogue existed.\n`voice_id` is still populated, so an agent with a retired voice is not rendered as one\nwith no voice at all. `provider`, `vendor_label` and `catalog` are an operator's, and\nalways null to a client (D-679, D-1241).",
         "properties": {
           "catalog": {
             "anyOf": [
@@ -5973,6 +5973,17 @@
               }
             ]
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
           "provider": {
             "anyOf": [
               {
@@ -5983,6 +5994,17 @@
               }
             ],
             "title": "Provider"
+          },
+          "vendor_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Label"
           },
           "voice_id": {
             "title": "Voice Id",
@@ -6002,6 +6024,8 @@
         },
         "required": [
           "voice_id",
+          "name",
+          "vendor_label",
           "provider",
           "voice_tier",
           "catalog"
@@ -31872,6 +31896,17 @@
             "title": "Tones",
             "type": "array"
           },
+          "vendor_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor Label"
+          },
           "voice_id": {
             "title": "Voice Id",
             "type": "string"
@@ -31880,6 +31915,7 @@
         "required": [
           "voice_id",
           "label",
+          "vendor_label",
           "rung",
           "is_custom",
           "language_note",
@@ -40247,6 +40283,17 @@
             ],
             "title": "Band"
           },
+          "client_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Name"
+          },
           "clone_blocker": {
             "anyOf": [
               {
@@ -40294,17 +40341,6 @@
               }
             ],
             "title": "Description"
-          },
-          "display_label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Display Label"
           },
           "gender": {
             "anyOf": [
@@ -40498,7 +40534,7 @@
           "company",
           "vendor_id",
           "vendor_label",
-          "display_label",
+          "client_name",
           "accent_label",
           "gender",
           "gender_tag",
@@ -71275,34 +71311,6 @@
           "include_held_credit"
         ],
         "title": "SetClientPriceIn",
-        "type": "object"
-      },
-      "SetDisplayLabelIn": {
-        "additionalProperties": false,
-        "properties": {
-          "display_label": {
-            "anyOf": [
-              {
-                "maxLength": 60,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Display Label"
-          },
-          "voice_id": {
-            "maxLength": 255,
-            "minLength": 1,
-            "title": "Voice Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "voice_id"
-        ],
-        "title": "SetDisplayLabelIn",
         "type": "object"
       },
       "SetHostedCurationIn": {
@@ -138801,48 +138809,9 @@
         "x-whyb-permission": "ops:manage"
       }
     },
-    "/v1/ops/voices/hosted/display-name": {
-      "patch": {
-        "description": "Clients see this name instead of the provider's; null or blank goes back to the provider's name. The sync never changes it. For a cloned voice of a real person it may not contain the speaker's name (`voice_clone_name_reveals_speaker`).",
-        "operationId": "set_hosted_display_name_v1_ops_voices_hosted_display_name_patch",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetDisplayLabelIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HostedVoiceWriteOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Set the name clients see for one hosted voice (audited)",
-        "tags": [
-          "ops"
-        ],
-        "x-whyb-permission": "ops:manage"
-      }
-    },
     "/v1/ops/voices/hosted/person-clone": {
       "patch": {
-        "description": "A voice marked as a person's clone cannot be offered until the speaker's consent is recorded (D-721). Marking an offered voice that could not stay offered is refused (`voice_clone_consent_missing`, `voice_clone_name_missing`). Unmarking keeps the consent record and its document. Requires `X-Confirm-Action: set_voice_person_clone:<voice_id>`.",
+        "description": "A voice marked as a person's clone cannot be offered until the speaker's consent is recorded (D-721). Marking an offered voice that could not stay offered is refused (`voice_clone_consent_missing`). Unmarking keeps the consent record and its document. Requires `X-Confirm-Action: set_voice_person_clone:<voice_id>`.",
         "operationId": "set_hosted_person_clone_v1_ops_voices_hosted_person_clone_patch",
         "parameters": [
           {

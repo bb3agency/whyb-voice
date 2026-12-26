@@ -91,7 +91,8 @@ const ENGINE_CATALOGUE: EngineCatalogue = {
   voices: [
     {
       voice_id: "engine:3b7e",
-      label: "Anjali",
+      label: "Clear 1",
+      vendor_label: "Anjali",
       rung: "clear",
       language_note: "Speaks Telugu, Hindi and English.",
       tones: [],
@@ -107,6 +108,7 @@ const ENGINE_CATALOGUE: EngineCatalogue = {
     {
       voice_id: "engine:priya",
       label: "Priya",
+      vendor_label: null,
       rung: "clear",
       language_note: "Speaks Hindi.",
       tones: [],
@@ -144,6 +146,8 @@ function named(speaker: string): AgentVoice {
   const id = `sonic-3.5:${speaker.toLowerCase()}`;
   return {
     voice_id: id,
+    name: "Studio 4",
+    vendor_label: speaker,
     provider: "cartesia",
     voice_tier: "studio",
     catalog: {
@@ -327,7 +331,7 @@ describe("the voice panel", () => {
       expect(radios(container).some((input) => input.name === "engine-voice")).toBe(false),
     );
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(container.textContent).toContain("Ananya (sonic-3.5)");
+    expect(container.textContent).toContain("Studio 4 (Ananya)");
   });
 
   it("shows an agent with no voice set as exactly that", async () => {
@@ -358,9 +362,9 @@ describe("the voice panel", () => {
 
     await screen.findByText("Callers still hear Ananya; Lehara reaches them at the next publish.");
     expect(container.textContent).toContain("Callers hear now");
-    expect(container.textContent).toContain("Ananya (sonic-3.5)");
+    expect(container.textContent).toContain("Studio 4 (Ananya)");
     expect(container.textContent).toContain("Chosen here");
-    expect(container.textContent).toContain("Lehara (sonic-3.5)");
+    expect(container.textContent).toContain("Studio 4 (Lehara)");
     // And who closes the gap: only a publish does.
     expect(container.textContent).toContain(
       "Publish this agent to change the voice callers hear.",
@@ -405,17 +409,17 @@ describe("the voice panel", () => {
     );
   });
 
-  it("says a raw platform ref is a raw platform ref, instead of printing it bare", async () => {
+  it("gives an operator the raw ref of a voice nothing can name, with the sentence about it", async () => {
     const ref = "engine:b6dafaa0-3a87-40b2-823c-1e4cf3c07314";
-    const unnamed: AgentVoice = { voice_id: ref, provider: null, voice_tier: "clear", catalog: null };
-    const note = "The code shown is the voice platform's own reference for this voice.";
+    const unnamed: AgentVoice = { voice_id: ref, name: null, vendor_label: null, provider: null, voice_tier: "clear", catalog: null };
+    const note = "We cannot put a name to this voice.";
     const { container } = await render({
       [PENDING_PATH]: pendingRoute({
         configured: unnamed,
         live: unnamed,
         republish_required: false,
         unnamed_note: note,
-        headline: `Callers hear ${ref} — the voice platform is holding the configured voice.`,
+        headline: "Callers hear a voice that is no longer on our list.",
       }),
     });
 

@@ -223,7 +223,11 @@ export function EngineVoiceList({
         name="engine-voice"
         value={control ? entry.voice_id : null}
         label={entry.label}
-        suffix={staff && entry.is_custom ? "made for this platform" : undefined}
+        suffix={
+          staff
+            ? [entry.vendor_label, entry.is_custom ? "made for this platform" : null].filter(Boolean).join(", ") || undefined
+            : undefined
+        }
         facts={shelfFacts(entry) || undefined}
         detail={entry.language_note}
         reason={ownOffPicker || entry.offerable ? null : entry.reason}

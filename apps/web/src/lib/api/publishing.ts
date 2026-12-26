@@ -55,9 +55,9 @@ export type Lanes = Schemas["LanesOut"];
 export type Lane = Schemas["LaneOut"];
 
 /**
- * One voice at one moment: the id stored on the agent, and the catalogue entry when the
- * server recognises it. `catalog` is null for a voice we no longer offer — the id is
- * still there, so a retired voice reads as itself rather than as "no voice".
+ * One voice at one moment: the id stored on the agent, and the name clients know it by.
+ * `name` is null for a voice nothing can name; the id is still there, so it is not read as "no
+ * voice". `vendor_label`, `provider` and `catalog` are an operator's, null to a client.
  */
 export type AgentVoice = Schemas["AgentVoiceOut"];
 

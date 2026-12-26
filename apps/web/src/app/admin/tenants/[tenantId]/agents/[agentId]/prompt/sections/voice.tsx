@@ -143,10 +143,9 @@ function VoiceInForce({
   );
 }
 
-/** A stored voice in the words an operator recognises, degrading to the raw id.
- *
- *  `catalog` is null for a voice the platform no longer lists, and the id is then all we
- *  have. Printing it beats printing "unknown": an operator can search for an id. */
+/** A stored voice as an operator tells it apart: the clients' name with the platform's beside
+ *  it, or the raw id where neither is on file, because an operator can search for an id. */
 function voiceName(voice: AgentVoice): string {
-  return voice.catalog ? `${voice.catalog.label} (${voice.catalog.tts_model})` : voice.voice_id;
+  const known = voice.vendor_label ?? voice.voice_id;
+  return voice.name ? `${voice.name} (${known})` : known;
 }

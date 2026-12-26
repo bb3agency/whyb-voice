@@ -16,7 +16,6 @@ import { tierText } from "@/app/admin/ops/voices/hosted/HostedVoiceList";
 import { studioSteps } from "@/app/admin/ops/voices/hosted/StudioVoicesCard";
 import {
   OPS_CLONE_CONSENT_PATH,
-  OPS_DISPLAY_NAME_PATH,
   OPS_VOICE_TAGS_PATH,
   OPS_HOSTED_AGENTS_PATH,
   OPS_CLEAR_COMPANY_PATHS,
@@ -70,7 +69,7 @@ function voice(over: Partial<HostedVoice> = {}): HostedVoice {
     company: "Sarvam",
     label: "Anjali",
     vendor_label: "Anjali",
-    display_label: null,
+    client_name: null,
     gender_tag: null,
     tones: [],
     source: "engine",
@@ -142,13 +141,12 @@ const STUDIO = voice({
 
 const ARCHIVED = voice({ voice_id: "engine:old", vendor_id: "old", label: "Old voice", state: "archived", offered: false });
 
-/** The founder's own Instant clone, marked and renamed, with no consent on file yet. */
+/** The founder's own Instant clone, marked, with no consent on file yet. */
 const PERSON_CLONE = voice({
   voice_id: "byok:sri-clone",
   vendor_id: "a0e99841-438c-4a64-b679-ae501e7d6003",
-  label: "Aditya",
+  label: "Sri (instant clone)",
   vendor_label: "Sri (instant clone)",
-  display_label: "Aditya",
   source: "byok",
   rung: "studio",
   band: null,
@@ -820,45 +818,22 @@ describe("one voice's detail", () => {
     expect(xhrCalls).toHaveLength(0);
   });
 
-  it("sets the name clients see with one PATCH", async () => {
-    const { calls } = renderAdminPage(
-      <VoicesPage />,
-      routes({
-        [`PATCH ${OPS_DISPLAY_NAME_PATH}`]: {
-          voice: { ...STUDIO, label: "Meenakshi", display_label: "Meenakshi" },
-          next_step: "Clients see this voice as Meenakshi.",
-        },
-      }),
-    );
-
-    const drawer = await openVoice("Meera");
-    fireEvent.click(within(drawer).getByRole("button", { name: "Change" }));
-    fireEvent.change(within(drawer).getByLabelText("Name clients see"), { target: { value: "Meenakshi" } });
-    fireEvent.click(within(drawer).getByRole("button", { name: "Save name" }));
-    await waitFor(() => expect(calls.some((c) => c.method === "PATCH" && c.path === OPS_DISPLAY_NAME_PATH)).toBe(true));
-    expect(JSON.parse(calls.find((c) => c.path === OPS_DISPLAY_NAME_PATH)!.body!)).toEqual({
-      voice_id: "byok:meera",
-      display_label: "Meenakshi",
-    });
-    // The form is gone; the reader stands on the row it came from, still inside the drawer.
-    await waitFor(() => expect(document.activeElement?.textContent).toBe("Change"));
-    expect(drawer.contains(document.activeElement)).toBe(true);
-  });
-
-  it("asks before a typed name is thrown away", async () => {
-    renderAdminPage(<VoicesPage />, routes());
-    const drawer = await openVoice("Meera");
-    fireEvent.click(within(drawer).getByRole("button", { name: "Change" }));
-    const field = within(drawer).getByLabelText("Name clients see");
-    fireEvent.focus(field);
-    fireEvent.change(field, { target: { value: "Meenakshi" } });
+  it("shows both names, and offers nobody a way to type one (D-1241)", async () => {
+    const offered = voice({ label: "Clear 2 (Anjali)", client_name: "Clear 2" });
+    renderAdminPage(<VoicesPage />, routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [offered, STUDIO] }) }));
+    let drawer = await openVoice("Clear 2 (Anjali)");
+    expect(within(drawer).getByText("Clear 2")).toBeTruthy();
+    expect(within(drawer).getByText("Anjali")).toBeTruthy();
+    expect(within(drawer).queryByRole("button", { name: "Change" })).toBeNull();
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
-    expect(await within(drawer).findByText(/^Close without saving\?/)).toBeTruthy();
+
+    drawer = await openVoice("Meera");
+    expect(within(drawer).getByText("A number, once it is offered")).toBeTruthy();
   });
 });
 
 describe("the tags clients filter by (D-1053)", () => {
-  it("asks before a chosen tone is thrown away, and still asks for a typed name beside it", async () => {
+  it("asks before a chosen tone is thrown away", async () => {
     renderAdminPage(<VoicesPage />, routes());
     const drawer = await openVoice("Meera");
     fireEvent.click(within(drawer).getByRole("button", { name: "Change its tone and gender" }));
@@ -869,11 +844,8 @@ describe("the tags clients filter by (D-1053)", () => {
     fireEvent.click(within(drawer).getByRole("button", { name: "Keep editing" }));
     // Taken back, there is nothing left to lose.
     fireEvent.click(within(drawer).getByRole("checkbox", { name: "Warm" }));
-    fireEvent.click(within(drawer).getByRole("button", { name: "Change" }));
-    const name = within(drawer).getByLabelText("Name clients see");
-    fireEvent.change(name, { target: { value: "Mira" } });
     fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
-    expect(await within(drawer).findByText(/^Close without saving\?/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Meera" })).toBeNull());
   });
 
   it("tags a voice's tone and gender with one PATCH, tones in the server's order", async () => {
@@ -907,12 +879,10 @@ describe("a cloned voice of a real person (D-721)", () => {
   it("cannot be switched on until its consent is recorded, and says why", async () => {
     renderAdminPage(<VoicesPage />, routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [PERSON_CLONE] }) }));
 
-    await screen.findByRole("listitem", { name: "Aditya" });
-    const toggle = within(row("Aditya")).getByRole("switch") as HTMLInputElement;
+    await screen.findByRole("listitem", { name: "Sri (instant clone)" });
+    const toggle = within(row("Sri (instant clone)")).getByRole("switch") as HTMLInputElement;
     expect(toggle.disabled).toBe(true);
-    expect(within(row("Aditya")).getByText("Record the speaker's consent before offering this voice")).toBeTruthy();
-    // The client-facing name is the operator's, and the speaker's name is not in the row.
-    expect(within(row("Aditya")).queryByText(/Sri/)).toBeNull();
+    expect(within(row("Sri (instant clone)")).getByText("Record the speaker's consent before offering this voice")).toBeTruthy();
   });
 
   it("records the consent as a multipart write with the step-up confirmation for that voice", async () => {
@@ -938,7 +908,7 @@ describe("a cloned voice of a real person (D-721)", () => {
     };
     renderAdminPage(<VoicesPage />, routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [PERSON_CLONE] }) }));
 
-    const drawer = await openVoice("Aditya");
+    const drawer = await openVoice("Sri (instant clone)");
     const submit = within(drawer).getByRole("button", { name: "Record consent" }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     fireEvent.change(within(drawer).getByLabelText(/Speaker.s full name/), { target: { value: "Test Speaker" } });
@@ -970,7 +940,7 @@ describe("a cloned voice of a real person (D-721)", () => {
     const ours = voice({ ...PERSON_CLONE, person_clone_fixed: true });
     renderAdminPage(<VoicesPage />, routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [ours] }) }));
 
-    const drawer = await openVoice("Aditya");
+    const drawer = await openVoice("Sri (instant clone)");
     const mark = within(drawer).getByRole("switch", { name: /A cloned voice of a real person/ }) as HTMLInputElement;
     expect(mark.disabled).toBe(true);
     expect(mark.checked).toBe(true);
@@ -984,7 +954,7 @@ describe("a cloned voice of a real person (D-721)", () => {
       routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [offered] }) }),
     );
 
-    const drawer = await openVoice("Aditya");
+    const drawer = await openVoice("Sri (instant clone)");
     fireEvent.click(within(drawer).getByRole("switch", { name: /A cloned voice of a real person/ }));
     expect(await within(drawer).findByRole("button", { name: "Record consent" })).toBeTruthy();
     expect(within(drawer).queryByText("Record the speaker's consent before offering this voice")).toBeNull();
@@ -1017,10 +987,10 @@ describe("a cloned voice of a real person (D-721)", () => {
       }),
     );
 
-    const drawer = await openVoice("Aditya");
+    const drawer = await openVoice("Sri (instant clone)");
     expect(within(drawer).getByText("Test Speaker")).toBeTruthy();
     fireEvent.click(within(drawer).getByRole("switch", { name: /A cloned voice of a real person/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Aditya is not a cloned voice?" });
+    const dialog = await screen.findByRole("dialog", { name: "Sri (instant clone) is not a cloned voice?" });
     expect(within(dialog).getByText(/consent record and its signed document are kept/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove the mark" }));
 
@@ -1195,7 +1165,7 @@ describe("accessibility", () => {
 
   it("has no axe violations in a voice's detail", async () => {
     renderAdminPage(<VoicesPage />, routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [PERSON_CLONE] }) }));
-    const drawer = await openVoice("Aditya");
+    const drawer = await openVoice("Sri (instant clone)");
     await expectNoA11yViolations(drawer, "admin/ops/voices/hosted/VoiceDrawer.tsx");
   });
 });

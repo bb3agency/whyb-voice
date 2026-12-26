@@ -356,7 +356,7 @@ async def test_a_legacy_publish_with_no_live_voice_reads_as_publish_again() -> N
 
 async def test_a_voice_outside_the_catalog_reads_back_as_itself() -> None:
     """The column is free text and the allowlist lives at the API, so a row can hold a
-    voice we no longer offer. It must read back as an id we cannot describe — NOT as
+    voice we no longer offer. It must read back as a voice we cannot name — NOT as
     "no voice", which would send an operator to set a voice that is already set."""
     tenant_id, agent_id, _slug, _token = await _tenant()
     async with tenant_session(tenant_id) as session:
@@ -373,9 +373,7 @@ async def test_a_voice_outside_the_catalog_reads_back_as_itself() -> None:
     assert state.voice.configured is not None
     assert state.voice.configured.voice_id == "retired-model:v1"
     assert state.voice.configured.catalog is None, "we do not offer it, so we cannot describe it"
-    assert "retired-model:v1" in state.voice.headline, (
-        "named by its id rather than silently dropped"
-    )
+    assert "a voice that is no longer on our list" in state.voice.headline
 
 
 async def test_a_client_can_read_which_voice_their_own_agent_speaks_in() -> None:
@@ -396,7 +394,12 @@ async def test_a_client_can_read_which_voice_their_own_agent_speaks_in() -> None
     assert response.status_code == 200, response.text
     voice = response.json()["voice"]
     assert voice["configured"]["voice_id"] == VOICE_ID
-    assert voice["configured"]["catalog"]["tts_model"] == "sonic-3.5"
+    assert voice["configured"]["name"] == "Studio voice"
+    assert "Studio voice" in voice["headline"]
+    # Whose voice it is, and what they call it, is an operator's to read (D-679, D-1241).
+    assert [voice["configured"][key] for key in ("provider", "vendor_label", "catalog")] == [
+        None
+    ] * 3
     assert voice["live"] is None
     assert voice["republish_required"] is False
     assert voice["headline"]
@@ -505,25 +508,22 @@ async def test_a_withdrawn_voice_an_agent_is_set_to_is_still_nameable() -> None:
         # that reaches a phone line: without it the Cartesia arm refuses the publish.
         assert speech_for_voice_id(voice.id) == (voice.tts_model, voice.speaker)
 
-        # 2. THE PANEL NAMES IT rather than printing the ref, and says nothing about a
-        #    voice it cannot name, because it can.
+        # 2. THE PANEL NAMES IT, by its tier to a client and by the platform's name to an
+        #    operator, and says nothing about a voice it cannot name, because it can.
         state = await publishing.pending_state_for(tenant_id=tenant_id, agent_id=agent_id)
         assert state.voice.configured is not None
         assert state.voice.configured.catalog is not None
-        assert voice.label in state.voice.headline
+        assert "a Studio voice" in state.voice.headline
+        assert state.voice.configured.vendor_label == voice.label
         assert state.voice.unnamed_note is None
     finally:
         await _uncurated(voice)
 
 
-async def test_a_voice_nothing_can_name_is_printed_with_a_sentence_saying_so() -> None:
-    """A RAW ENGINE REF IS NEVER SHOWN BARE (D-617).
-
-    `_reading` degrades an unrecognised id to the id itself on purpose — an operator can
-    search for an id and "unknown" reads as a fault rather than as a voice we no longer
-    list. What was missing is the sentence beside it. This is the row that no longer has a
-    catalogue entry AT ALL (deleted, or free text written before the catalogue existed),
-    which is the one state the fix above cannot recover.
+async def test_a_voice_nothing_can_name_is_explained_and_its_id_is_not_read_out() -> None:
+    """The row that no longer has a catalogue entry AT ALL (deleted, or free text written
+    before the catalogue existed): the headline says so, and a sentence beside it says the
+    agent is unaffected (D-617). The id would read out the platform's own name (D-1241).
     """
     tenant_id, agent_id, _slug, _token = await _tenant()
     async with tenant_session(tenant_id) as session:
@@ -536,6 +536,7 @@ async def test_a_voice_nothing_can_name_is_printed_with_a_sentence_saying_so() -
     assert state.voice.configured is not None
     assert state.voice.configured.catalog is None, "the fixture stopped being the case"
     assert state.voice.unnamed_note == publishing.VOICE_NOT_IN_CATALOGUE_NOTE
+    assert "not-in-any-catalogue" not in state.voice.headline
     # The sentence is what a CLIENT reads on their own screen, so it names no vendor and
     # no setting of ours (hard rule: the client realm reads this endpoint).
     note = state.voice.unnamed_note.lower()

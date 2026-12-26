@@ -41,7 +41,6 @@ import {
   useFetchPreview,
   useHostedVoiceAgents,
   useRecordConsent,
-  useSetDisplayName,
   useSetHostedState,
   useSetVoiceTags,
   useSetPersonClone,
@@ -60,8 +59,6 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { ReadFailure } from "@/components/admin/readFailure";
 import { agentVoiceHref, archiveBlocked, switchBlocked, tierText, usedBy } from "./HostedVoiceList";
 import { accentOf, genderOf } from "./voiceFilters";
-
-const DISPLAY_MAX = 60;
 
 /** A published agent's use of the voice as the drawer's pill says it; any other agent shows its
  *  status ("Draft", "Archived"). */
@@ -332,83 +329,15 @@ function OfferSection({ voice }: { voice: HostedVoice }) {
   );
 }
 
-/** The name clients see; the provider's own name stays visible to the operator. */
+/** Both names. Nobody types the clients' one: a voice gets its number when it is first offered. */
 function NameSection({ voice }: { voice: HostedVoice }) {
-  const save = useSetDisplayName();
-  // No toast in an open drawer: on a phone it lies over the title, which is what just changed.
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
-  const [editing, setEditing] = useState(false);
-  const { ref: change, arrive } = useArrivalFocus<HTMLButtonElement>();
-  useEffect(() => {
-    if (saveFeedback.status !== "success") return;
-    setEditing(false);
-    arrive();
-  }, [saveFeedback.status, arrive]);
-  const [draft, setDraft] = useState(voice.display_label ?? "");
-  useUnsavedGuard(editing && draft.trim() !== (voice.display_label ?? ""));
-  const fieldId = useId();
-
   return (
     <section>
       <SectionTitle>Name</SectionTitle>
-      <SavedAloud on={save.isSuccess && !editing}>Name saved</SavedAloud>
-      {!editing ? (
-        <SettingRows className={FACTS}>
-          <SettingRow
-            label="Clients see"
-            value={voice.label}
-            action={
-              <button
-                ref={change}
-                type="button"
-                className={TEXT_ACTION}
-                onClick={() => {
-                  resetIfSettled(save);
-                  setDraft(voice.display_label ?? "");
-                  setEditing(true);
-                }}
-              >
-                Change
-              </button>
-            }
-          />
-          {voice.display_label && <SettingRow label="Provider's name" value={voice.vendor_label} />}
-        </SettingRows>
-      ) : (
-        <form
-          noValidate
-          className="space-y-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            saveFeedback.run({ voice_id: voice.voice_id, display_label: draft.trim() || null });
-          }}
-        >
-          <label htmlFor={fieldId} className={FIELD_LABEL}>
-            Name clients see
-          </label>
-          <input
-            id={fieldId}
-            className={FIELD}
-            value={draft}
-            maxLength={DISPLAY_MAX}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder={voice.vendor_label}
-          />
-          <p className={FIELD_HINT}>
-            Empty uses the provider&rsquo;s name, {voice.vendor_label}.
-            {voice.person_clone && " A cloned voice needs its own name, never the speaker's."}
-          </p>
-          {save.error != null && <ProblemNotice error={save.error} what="The name was not saved" />}
-          <div className="flex justify-end gap-2">
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-            <ActionButton type="submit" variant="secondary-sm" status={saveFeedback.status} pendingLabel="Saving…">
-              Save name
-            </ActionButton>
-          </div>
-        </form>
-      )}
+      <SettingRows className={FACTS}>
+        <SettingRow label="Clients see" value={voice.client_name ?? "A number, once it is offered"} />
+        <SettingRow label="Provider's name" value={voice.vendor_label} />
+      </SettingRows>
     </section>
   );
 }
@@ -645,7 +574,7 @@ function AgentsSection({ voice }: { voice: HostedVoice }) {
 
 /**
  * A cloned voice of a real person (D-721). It cannot be offered until the speaker's consent is
- * recorded and it has a name of our own; clients never learn whose voice it is.
+ * recorded; clients see only its number, so they never learn whose voice it is.
  */
 function CloneSection({ voice }: { voice: HostedVoice }) {
   const mark = useSetPersonClone();

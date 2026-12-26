@@ -48,6 +48,7 @@ from apps.api.agents.languages import BUILT_LANGUAGES
 from apps.api.agents.llm_models import LlmReasonAudience
 from apps.api.agents.models import PlatformVoiceCatalogEntry
 from apps.api.agents.voice_curation import VoiceUse, use_of
+from apps.api.agents.voice_names import client_voice_name, next_client_number
 from apps.api.agents.voices import (
     GENDER_TAGS,
     TONE_TAGS,
@@ -190,7 +191,7 @@ def voice_not_sold(row: HostedVoiceRow) -> ProblemError:
         kind="business_rule",
         code="voice_not_sold",
         title="This voice cannot be offered",
-        detail=f"{row.label} is not spoken on calls any more, so it cannot be offered.",
+        detail=f"{row.operator_name} is not spoken on calls any more, so it cannot be offered.",
         remediation="Choose a Clear voice or a Studio voice.",
     )
 
@@ -617,11 +618,10 @@ class HostedVoiceRow:
     voice_id: str
     source: HostedVoiceSource
     vendor_id: str
-    #: What clients see: the operator's `display_label` when set, else the provider's name.
-    label: str
-    #: The provider's own name for the voice, as the sync last read it.
+    #: The provider's own name for the voice, as the sync last read it. Operators only.
     vendor_label: str
-    display_label: str | None
+    #: Its number in its tier, or None until it is first offered (`agents/voice_names`).
+    client_number: int | None
     provider: str
     accent: str | None
     description: str | None
@@ -649,6 +649,19 @@ class HostedVoiceRow:
     gender_tag: GenderTag | None = None
 
     @property
+    def client_name(self) -> str:
+        """The name a client reads: "Clear 2"."""
+        return client_voice_name(self.source, self.client_number)
+
+    @property
+    def operator_name(self) -> str:
+        """Both names, for an operator, who has to tell the voices apart: "Clear 2 (Pavan)", or
+        the provider's alone while clients were never offered it."""
+        if self.client_number is None:
+            return self.vendor_label
+        return f"{self.client_name} ({self.vendor_label})"
+
+    @property
     def shelf_gender(self) -> GenderTag | None:
         """The gender the client shelf filters on: the operator's tag, else the listing's
         word when it is one of the two the filter offers, else None (not said)."""
@@ -667,11 +680,8 @@ class HostedVoiceRow:
 
     @property
     def clone_cleared(self) -> bool:
-        """Not a person's clone, or one with both a consent record and a name of our own
-        (`clone_offer_refusal`)."""
-        return not self.person_clone or (
-            self.consent is not None and self.display_label is not None
-        )
+        """Not a person's clone, or one with a consent record (`clone_offer_refusal`)."""
+        return not self.person_clone or self.consent is not None
 
     @property
     def rate_key(self) -> EngineRateKey:
@@ -703,7 +713,7 @@ class HostedVoiceRow:
     def keepable(self) -> bool:
         """An agent already on this voice may keep it and be republished on it (D-880):
         sold, still listed, spoken by the engine in use, and, for a person's clone, consented
-        to and renamed. Whether an operator still OFFERS it does not matter to an agent that
+        to. Whether an operator still OFFERS it does not matter to an agent that
         chose it while it was."""
         return (
             self.sold
@@ -752,9 +762,8 @@ def row_of(entry: PlatformVoiceCatalogEntry) -> HostedVoiceRow:
         voice_id=entry.voice_id,
         source=cast(HostedVoiceSource, entry.tts_model),
         vendor_id=entry.engine_voice_id,
-        label=entry.display_label or entry.label,
         vendor_label=entry.label,
-        display_label=entry.display_label,
+        client_number=entry.client_number,
         provider=entry.provider,
         accent=entry.accent,
         description=entry.description,
@@ -784,7 +793,8 @@ async def list_hosted_voices(
     session: AsyncSession, *, scope: VoiceScope = "added"
 ) -> tuple[HostedVoiceRow, ...]:
     """The hosted rows: those an operator added (default) or every synced one. Still-listed
-    first, then Clear before Studio, then the sold before the rest, then label."""
+    first, then Clear before Studio, then the sold before the rest, then by client number, and last
+    those clients were never offered, by the provider's name."""
     statement = select(PlatformVoiceCatalogEntry).where(_hosted_rows())
     if scope == "added":
         statement = statement.where(PlatformVoiceCatalogEntry.origin == "operator")
@@ -796,7 +806,9 @@ async def list_hosted_voices(
                 r.withdrawn_at is not None,
                 HOSTED_SOURCES.index(r.source),
                 not r.sold,
-                r.label,
+                r.client_number is None,
+                r.client_number or 0,
+                r.vendor_label,
             ),
         )
     )
@@ -863,8 +875,8 @@ async def set_hosted_curation(
     session: AsyncSession, *, voice_id: str, state: CurationState, now: datetime | None = None
 ) -> HostedVoiceRow:
     """Enable, disable or archive one hosted voice. Enabling needs it ADDED first, so a
-    voice a sync merely read can never reach a picker by a stray click. The caller commits
-    and audits."""
+    voice a sync merely read can never reach a picker by a stray click; the first enabling gives
+    it the number clients know it by. The caller commits and audits."""
     row = await read_hosted_voice(session, voice_id, for_update=True)
     if state == "enabled" and not row.added:
         raise ProblemError(
@@ -880,10 +892,13 @@ async def set_hosted_curation(
         raise refusal
     if state == "archived" and row.state != "archived":
         await _refuse_archive_in_use(row)
+    number = row.client_number
+    if state == "enabled" and number is None:
+        number = await next_client_number(session, row.source)
     await session.execute(
         update(PlatformVoiceCatalogEntry)
         .where(PlatformVoiceCatalogEntry.voice_id == voice_id)
-        .values(curation_state=state, curated_at=now or datetime.now(UTC))
+        .values(curation_state=state, curated_at=now or datetime.now(UTC), client_number=number)
     )
     return await read_hosted_voice(session, voice_id)
 
@@ -907,7 +922,7 @@ async def _refuse_archive_in_use(row: HostedVoiceRow) -> None:
         code=VOICE_IN_USE,
         title="Agents still use this voice",
         detail=(
-            f"{len(agents)} agent(s) use {row.label}: {named}"
+            f"{len(agents)} agent(s) use {row.operator_name}: {named}"
             + (f" and {more} more" if more > 0 else "")
             + ". An archived voice is hidden from every list, so these agents would show no voice."
         ),
@@ -933,67 +948,10 @@ def clone_consent_missing() -> ProblemError:
 
 
 def clone_offer_refusal(row: HostedVoiceRow) -> ProblemError | None:
-    """Why a voice marked as a person's clone cannot be offered yet, or None (D-721). The
-    consent comes first; then a name of our own, because clients see `label` and are not told
-    whose voice it is."""
-    if not row.person_clone:
-        return None
-    if row.consent is None:
+    """Why a voice marked as a person's clone cannot be offered yet, or None (D-721)."""
+    if row.person_clone and row.consent is None:
         return clone_consent_missing()
-    if row.display_label is None:
-        return ProblemError(
-            kind="business_rule",
-            code="voice_clone_name_missing",
-            title="Give this voice the name clients will see",
-            detail="Clients see a cloned voice under a name we give it, never the speaker's.",
-            remediation="Set the name clients see, then offer it.",
-        )
     return None
-
-
-def name_reveals_speaker(label: str, speaker_name: str) -> bool:
-    """Does `label` contain a word of the speaker's name? Words under three letters
-    (initials) are ignored, so "Dr" or "K" does not refuse every name."""
-    folded = label.casefold()
-    return any(len(word) >= 3 and word in folded for word in speaker_name.casefold().split())
-
-
-def _speaker_named(label: str, speaker_name: str) -> ProblemError:
-    return ProblemError(
-        kind="validation",
-        code="voice_clone_name_reveals_speaker",
-        title="This name says whose voice it is",
-        detail=f"Clients see this name, and it contains part of {speaker_name}'s name.",
-        remediation="Choose a name that does not identify the speaker.",
-    )
-
-
-async def set_display_label(
-    session: AsyncSession, *, voice_id: str, display_label: str | None
-) -> HostedVoiceRow:
-    """Set or clear the name clients see. The caller commits and audits."""
-    row = await read_hosted_voice(session, voice_id, for_update=True)
-    cleaned = (display_label or "").strip() or None
-    if cleaned is None and row.person_clone and row.state == "enabled":
-        raise ProblemError(
-            kind="business_rule",
-            code="voice_clone_name_missing",
-            title="An offered cloned voice keeps its own name",
-            detail="Clients would see the speaker's provider name for this voice.",
-            remediation="Stop offering the voice first, or give it another name.",
-        )
-    if (
-        cleaned is not None
-        and row.consent is not None
-        and name_reveals_speaker(cleaned, row.consent.speaker_name)
-    ):
-        raise _speaker_named(cleaned, row.consent.speaker_name)
-    await session.execute(
-        update(PlatformVoiceCatalogEntry)
-        .where(PlatformVoiceCatalogEntry.voice_id == voice_id)
-        .values(display_label=cleaned)
-    )
-    return await read_hosted_voice(session, voice_id)
 
 
 async def set_voice_tags(
@@ -1026,8 +984,7 @@ async def set_person_clone(
         raise ProblemError.business_rule(
             "voice_clone_is_ours",
             "This voice was made for us from a person's voice, so it stays marked as a clone.",
-            remediation="Record the speaker's consent and give the voice a name of our own to "
-            "offer it.",
+            remediation="Record the speaker's consent to offer it.",
         )
     if person_clone and row.state == "enabled":
         refusal = clone_offer_refusal(replace(row, person_clone=True))
@@ -1057,8 +1014,6 @@ async def record_clone_consent(
     already stored, so correcting a typo does not drop the signed copy. The caller commits
     and audits."""
     row = await read_hosted_voice(session, voice_id, for_update=True)
-    if row.display_label is not None and name_reveals_speaker(row.display_label, speaker_name):
-        raise _speaker_named(row.display_label, speaker_name)
     await session.execute(
         update(PlatformVoiceCatalogEntry)
         .where(PlatformVoiceCatalogEntry.voice_id == voice_id)
@@ -1351,7 +1306,6 @@ __all__ = [
     "language_note",
     "list_hosted_voices",
     "live_studio_agents",
-    "name_reveals_speaker",
     "offered_hosted_voices",
     "own_voice_key_ready",
     "parse_hosted_voice_id",
@@ -1361,7 +1315,6 @@ __all__ = [
     "record_preview",
     "rung_of_source",
     "rungs_awaiting_setup",
-    "set_display_label",
     "set_hosted_curation",
     "set_person_clone",
     "set_voice_tags",

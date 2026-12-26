@@ -60,6 +60,7 @@ from whyb_shared.spoken_guard import textbook_problem
 from apps.api.agents import lifecycle
 from apps.api.agents.languages import BUILT_LANGUAGES, LANGUAGE_LABELS, OfferedLanguage
 from apps.api.agents.publishing import ApplyResult
+from apps.api.agents.voice_names import client_voice_names, voice_id_named
 from apps.api.billing.plans import IST
 from apps.api.callbacks.service import MAX_NOTE as CALLBACK_NOTE_MAX
 from apps.api.campaigns import archive as campaign_archive
@@ -1760,25 +1761,29 @@ async def _agent_settings(session: AsyncSession, agent_id: UUID) -> dict[str, An
     }
 
 
-async def voice_labels(session: AsyncSession, ids: Sequence[str]) -> dict[str, str]:
-    """The display name of each catalogue voice id, from the platform catalogue (the name the
-    Voices screen shows). An id with no row is left out, and the card says "another voice"
-    rather than the id: a catalogue id is our own key and means nothing to the owner."""
-    wanted = [voice for voice in ids if voice]
-    if not wanted:
-        return {}
-    rows = await session.execute(
-        text("SELECT voice_id, label FROM platform_voice_catalog WHERE voice_id = ANY(:ids)"),
-        {"ids": wanted},
-    )
-    return {str(row[0]): strip_invisible(str(row[1])) for row in rows}
+async def _voice_asked_for(session: AsyncSession, said: str) -> str:
+    """The catalogue id of the voice the model names, by the name `voices_offered` gave it. An id
+    is taken as it is: it is what a stored plan and an operator's lookup carry."""
+    from apps.api.agents.hosted_voices import parse_hosted_voice_id
+
+    said = strip_invisible(said.strip())
+    if parse_hosted_voice_id(said) is not None:
+        return said
+    found = await voice_id_named(session, said)
+    if found is None:
+        raise WriteRefusedError(
+            "no voice has that name; take one from `voices_offered`, spelled as it is there",
+            plain="There is no voice by that name.",
+        )
+    return found
 
 
 def _describe_edit(
     parsed: _AgentEditArgs, current: dict[str, Any], voices: Mapping[str, str]
 ) -> tuple[list[str], list[str]]:
     """What changes, as `(was, becomes)` phrases — only for the fields the request names.
-    `voices` names catalogue voices (`voice_labels`)."""
+    `voices` names catalogue voices (`voice_names.client_voice_names`); one it leaves out is not
+    called by its id, which is our own key and holds the platform's name."""
     was: list[str] = []
     becomes: list[str] = []
     if parsed.language_primary is not None:
@@ -1849,8 +1854,12 @@ async def _plan_agent_edit_common(
         parsed = parsed.model_copy(
             update={"opening_line": parsed.outbound_opening_line, "outbound_opening_line": None}
         )
+    if parsed.voice_id is not None:
+        parsed = parsed.model_copy(
+            update={"voice_id": await _voice_asked_for(session, parsed.voice_id)}
+        )
     name, _status = await _agent_name_status(session, parsed.agent_id)
-    voices = await voice_labels(
+    voices = await client_voice_names(
         session, [v.strip() for v in (current["voice_id"], parsed.voice_id) if v is not None]
     )
     was, becomes = _describe_edit(parsed, current, voices)
@@ -1914,9 +1923,7 @@ async def _plan_agent_edit_common(
         args={
             "agent_id": str(parsed.agent_id),
             "language_primary": parsed.language_primary,
-            "voice_id": None
-            if parsed.voice_id is None
-            else strip_invisible(parsed.voice_id.strip()),
+            "voice_id": parsed.voice_id,
             "opening_line": opening_line,
             "outbound_opening_line": outbound_opening_line,
         },
@@ -2108,7 +2115,7 @@ _AGENT_EDIT_PROPERTIES: Final[dict[str, Any]] = {
     },
     "voice_id": {
         "anyOf": [{"type": "string"}, {"type": "null"}],
-        "description": "A voice id from `voices_offered`, or null to leave it.",
+        "description": "A voice's name from `voices_offered` (“Clear 2”), or null to leave it.",
     },
     "opening_line": {
         "anyOf": [{"type": "string"}, {"type": "null"}],
@@ -3406,4 +3413,4 @@ CONSOLE_ACTIONS: Final[tuple[ActionTool, ...]] = (
     BUSINESS_PROFILE_SET,
 )
 
-__all__ = ["CONSOLE_ACTIONS", "voice_labels"]
+__all__ = ["CONSOLE_ACTIONS"]

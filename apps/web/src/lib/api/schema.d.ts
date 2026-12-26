@@ -17759,26 +17759,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/ops/voices/hosted/display-name": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Set the name clients see for one hosted voice (audited)
-         * @description Clients see this name instead of the provider's; null or blank goes back to the provider's name. The sync never changes it. For a cloned voice of a real person it may not contain the speaker's name (`voice_clone_name_reveals_speaker`).
-         */
-        patch: operations["set_hosted_display_name_v1_ops_voices_hosted_display_name_patch"];
-        trace?: never;
-    };
     "/v1/ops/voices/hosted/person-clone": {
         parameters: {
             query?: never;
@@ -17794,7 +17774,7 @@ export interface paths {
         head?: never;
         /**
          * Mark or unmark a voice as a cloned voice of a real person (step-up, audited)
-         * @description A voice marked as a person's clone cannot be offered until the speaker's consent is recorded (D-721). Marking an offered voice that could not stay offered is refused (`voice_clone_consent_missing`, `voice_clone_name_missing`). Unmarking keeps the consent record and its document. Requires `X-Confirm-Action: set_voice_person_clone:<voice_id>`.
+         * @description A voice marked as a person's clone cannot be offered until the speaker's consent is recorded (D-721). Marking an offered voice that could not stay offered is refused (`voice_clone_consent_missing`). Unmarking keeps the consent record and its document. Requires `X-Confirm-Action: set_voice_person_clone:<voice_id>`.
          */
         patch: operations["set_hosted_person_clone_v1_ops_voices_hosted_person_clone_patch"];
         trace?: never;
@@ -20964,17 +20944,21 @@ export interface components {
         };
         /**
          * AgentVoiceOut
-         * @description One voice at one moment: the stored id, and the catalogue entry when we know it.
+         * @description One voice at one moment: the stored id, and the name a client knows it by.
          *
-         *     `catalog` is null for an id outside `GET /v1/agents/voices` — a row set before the
-         *     catalogue existed, or an entry retired since. `voice_id` is still populated, so a UI
-         *     can name what it cannot describe rather than rendering an agent with a retired voice
-         *     as one with no voice at all.
+         *     `name` is null for an id nothing can name: a row set before the catalogue existed.
+         *     `voice_id` is still populated, so an agent with a retired voice is not rendered as one
+         *     with no voice at all. `provider`, `vendor_label` and `catalog` are an operator's, and
+         *     always null to a client (D-679, D-1241).
          */
         AgentVoiceOut: {
             catalog: components["schemas"]["Voice"] | null;
+            /** Name */
+            name: string | null;
             /** Provider */
             provider: string | null;
+            /** Vendor Label */
+            vendor_label: string | null;
             /** Voice Id */
             voice_id: string;
             /** Voice Tier */
@@ -30111,6 +30095,8 @@ export interface components {
             standing: "offered" | "kept" | "unavailable";
             /** Tones */
             tones: ("calm" | "warm" | "energetic")[];
+            /** Vendor Label */
+            vendor_label: string | null;
             /** Voice Id */
             voice_id: string;
         };
@@ -32986,6 +32972,8 @@ export interface components {
             added: boolean;
             /** Band */
             band: ("standard" | "premium" | "studio") | null;
+            /** Client Name */
+            client_name: string | null;
             /** Clone Blocker */
             clone_blocker: string | null;
             clone_consent: components["schemas"]["CloneConsentOut"] | null;
@@ -32995,8 +32983,6 @@ export interface components {
             curated_at: string | null;
             /** Description */
             description: string | null;
-            /** Display Label */
-            display_label: string | null;
             /** Gender */
             gender: string | null;
             /** Gender Tag */
@@ -43965,13 +43951,6 @@ export interface components {
             reason: string;
             /** Studio Inr Per Min */
             studio_inr_per_min: number | string;
-        };
-        /** SetDisplayLabelIn */
-        SetDisplayLabelIn: {
-            /** Display Label */
-            display_label?: string | null;
-            /** Voice Id */
-            voice_id: string;
         };
         /** SetHostedCurationIn */
         SetHostedCurationIn: {
@@ -84117,39 +84096,6 @@ export interface operations {
                     "application/pdf": string;
                     "image/jpeg": string;
                     "image/png": string;
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    set_hosted_display_name_v1_ops_voices_hosted_display_name_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetDisplayLabelIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HostedVoiceWriteOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

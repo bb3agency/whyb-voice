@@ -97,7 +97,11 @@ class EngineCatalogueVoiceOut(BaseModel):
 
     #: Our catalogue id: what `PATCH /v1/agents/{agent_id}` takes as `engine_voice_id`.
     voice_id: str
+    #: The name clients know it by: "Clear 2" (`agents/voice_names`).
     label: str
+    #: The provider's own name for it, for an operator telling the voices apart. Always null to
+    #: a client.
+    vendor_label: str | None
     #: The client price rung a minute on this voice is billed at.
     rung: Literal["clear", "studio"]
     #: Cloned by our account rather than one of the platform's own voices.
@@ -258,7 +262,8 @@ async def engine_catalogue(
     voices = [
         EngineCatalogueVoiceOut(
             voice_id=row.voice_id,
-            label=row.label,
+            label=row.client_name,
+            vendor_label=None if is_client else row.vendor_label,
             rung=rung_of_source(engine.name, row.source),
             is_custom=row.is_custom,
             language_note=row.language_note,
@@ -276,7 +281,8 @@ async def engine_catalogue(
         voices.append(
             EngineCatalogueVoiceOut(
                 voice_id=held.voice_id,
-                label=held.label,
+                label=held.client_name,
+                vendor_label=None if is_client else held.vendor_label,
                 rung=rung_of_source(engine.name, held.source),
                 is_custom=held.is_custom,
                 language_note=held.language_note,

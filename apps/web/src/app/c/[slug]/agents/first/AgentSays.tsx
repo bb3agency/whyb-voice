@@ -106,7 +106,7 @@ export function VoiceRow({ agent }: { agent: Agent }) {
     <div className={LIST_ROW}>
       <span className="grow">Its voice</span>
       <span className="text-ink-muted">
-        {voice ? `${voice.label}, ${voice.rung === "studio" ? "Studio" : "Clear"}` : chosen ? "Chosen" : "None yet"}
+        {voice ? voice.label : chosen ? "Chosen" : "None yet"}
       </span>
       <Link href={href(`/c/${session.orgSlug}/agents/${agent.id}?section=voice`)} className={`${TEXT_ACTION} text-base`}>
         {chosen ? "Change" : "Choose one"}

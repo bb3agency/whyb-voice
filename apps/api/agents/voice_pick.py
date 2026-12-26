@@ -21,7 +21,7 @@ own pricing ground (`hosted_voice_unofferable_reason`), so this never chooses a 
 could not have chosen themselves.
 
 THE ORDER within a rung: a voice that speaks the agent's language, one whose accent is that
-language before the rest, then the catalogue's own order (label), so the same catalogue gives
+language before the rest, then the provider's own name for it, so the same catalogue gives
 every new agent of a language the same first voice.
 
 THE ADMIN'S DEFAULT AGENT (founder, 16 Nov 2026; `agents/default_agent`) may name a voice. It
@@ -165,7 +165,9 @@ def rank_voices(
             continue
         fit.append(row)
     wanted = _base(language)
-    return sorted(fit, key=lambda row: (_base(row.accent) != wanted, row.label, row.voice_id))
+    return sorted(
+        fit, key=lambda row: (_base(row.accent) != wanted, row.vendor_label, row.voice_id)
+    )
 
 
 async def studio_hindrance(tenant_id: UUID) -> StudioFallback | None:

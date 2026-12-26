@@ -1666,9 +1666,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "PATCH /v1/ops/voices/hosted": BoundedByConstruction(
         by="one `HostedVoiceOut`; `languages` is the one voice's vendor-listed languages."
     ),
-    "PATCH /v1/ops/voices/hosted/display-name": BoundedByConstruction(
-        by="one `HostedVoiceOut`; `languages` is the one voice's vendor-listed languages."
-    ),
     "PATCH /v1/ops/voices/hosted/tags": BoundedByConstruction(
         by=(
             "one `HostedVoiceOut`; `languages` is the one voice's vendor-listed languages and "

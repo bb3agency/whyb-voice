@@ -75,7 +75,7 @@ export function AgentTakingShape({
   const given = proposed ?? agent?.name ?? null;
   const name = given?.trim() || "Your agent";
   const voiced = Boolean(agent?.engine_voice_id);
-  const status = sounding ? `Playing ${sounding}\u2019s voice` : compact && !naming ? "Learning your business" : "Not on calls yet";
+  const status = sounding ? `Playing ${sounding}` : compact && !naming ? "Learning your business" : "Not on calls yet";
   const live = sounding !== null;
 
   if (compact)
