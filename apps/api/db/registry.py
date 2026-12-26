@@ -1515,7 +1515,8 @@ APPEND_ONLY_TABLES = [
     # attestation is a witness that can be told what it saw — which is the entire property
     # these two tables exist to provide once there is no vendor left to disagree with us.
     # A correction is a new attestation at a later `observed_at`; a config change is a new
-    # version. The blanket `whyb_forbid_mutation` applies with no carve-out.
+    # version. One change is allowed, on the versions alone: erasing the whole account takes its
+    # words out (D-1236, migration e6b3f0a7d215).
     "agent_config_versions",
     "agent_config_attestations",
     # Every step the auto-healer took (D-701). A record of automatic action on clients'
@@ -1529,7 +1530,8 @@ APPEND_ONLY_TABLES = [
     # style's reason: who changed which list and when. A change is a new revision.
     "call_word_revisions",
     # A Follow-up's published steps (D-940): a run finishes on the version it started on,
-    # which holds only if a version cannot change under it. A change is a new version.
+    # which holds only if a version cannot change under it. A change is a new version. Its words
+    # go with an erased account, as `agent_config_versions`' do.
     "follow_up_versions",
     # What happened at each step of a run (D-940): ids and short codes, the record a client
     # reads on the Runs tab and the key that makes a worker retry a no-op.

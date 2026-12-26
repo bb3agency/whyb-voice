@@ -657,6 +657,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:cf6622fff329be1d50dc33c40a4191076681a2a45af932ebc0acb16cd62d8b02",
       },
+      // D-1236: the published follow-ups and the instructions agents ran with go with the account
+      // too. NOT MATERIAL: less is kept.
+      {
+        revision: "27",
+        material: false,
+        contentHash: "sha256:60b544e73891ad88535bc0f48058a7dc3a7341c04eac6854f8a9a0ccc6fea712",
+      },
     ],
     effectiveDate: "2026-12-26",
   },

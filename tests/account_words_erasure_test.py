@@ -13,20 +13,27 @@ from uuid import UUID
 
 import pytest
 from apps.api.compliance import tenant_erasure
+from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import account_closure, storage
 from apps.workers.account_words import erase_account_words, holds_account_words
 from apps.workers.fleet_walk import WalkCursor
 from apps.workers.retention import clear_erased_account, execute_tenant_erasure
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from tests.conftest import create_org_with_receptionist
 
 pytestmark = pytest.mark.anyio
 
 WORDS = "biryani served only on Sundays"
 SHA = "a" * 64
-#: Written once and never changed or deleted (hard rule 4); named on the certificate.
-KEEPS_ITS_WORDS = {"follow_up_versions", "agent_config_versions"}
+#: Written once (hard rule 4), and emptied of its words only for an erased account (D-1236).
+WRITTEN_ONCE = {
+    "agent_config_versions": "UPDATE agent_config_versions SET composed_prompt = '[erased]', "
+    "opening_line = '[erased]', model_config = '{}'::jsonb",
+    "follow_up_versions": "UPDATE follow_up_versions SET steps = '[]'::jsonb, "
+    "trigger = '{}'::jsonb, settings = '{}'::jsonb",
+}
 
 _PLANT = (
     "INSERT INTO kb_sources (id, tenant_id, agent_id, kind, name, status, version, approved_at, "
@@ -198,19 +205,20 @@ def packs(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, list[str]]]:
     yield held
 
 
-async def test_nothing_an_erased_account_wrote_is_left_but_the_fixed_records() -> None:
+async def test_nothing_an_erased_account_wrote_is_left() -> None:
     tenant_id = await _account()
     before = await _tables_that_say_it(tenant_id)
     assert {"kb_documents", "prompt_versions", "campaigns", "agents", "organizations"} <= before
 
     document = await _erase(tenant_id)
 
-    assert await _tables_that_say_it(tenant_id) == KEEPS_ITS_WORDS
+    assert await _tables_that_say_it(tenant_id) == set()
     actions = document["actions"]
     assert isinstance(actions, dict)
     assert "2 knowledge source(s) deleted" in actions["kb_sources"]
     assert "2 document(s)" in actions["kb_sources"]
     assert "emptied" in actions["agent_scripts"]
+    assert actions["published_versions"].startswith("3 record(s)"), "with the built-in one"
     async with tenant_session(tenant_id) as session:
         # The rows the calls and the experiment's record hang on stay.
         kept = (
@@ -279,7 +287,39 @@ async def test_an_account_erased_before_this_is_finished_by_the_hourly_pass() ->
 
     await account_closure.sweep_due_erasures({})
 
-    assert await _tables_that_say_it(tenant_id) == KEEPS_ITS_WORDS
+    assert await _tables_that_say_it(tenant_id) == set()
     assert "kb_documents" in await _tables_that_say_it(still_open)
     async with tenant_session(tenant_id) as session:
         assert (await clear_erased_account(session, tenant_id=tenant_id))["knowledge"] == 0
+
+
+@pytest.mark.parametrize("table", sorted(WRITTEN_ONCE))
+async def test_the_words_leave_a_fixed_record_only_with_the_whole_account(table: str) -> None:
+    """The database holds the line, not the caller: an open account's record cannot be emptied, and
+    an erased one's can only be emptied, whole, and never deleted or given other words."""
+    tenant_id = await _account()
+
+    async def tried(statement: str) -> int:
+        async with tenant_session(tenant_id) as session:
+            return rowcount_of(await session.execute(text(statement)))
+
+    with pytest.raises(DBAPIError, match="append-only"):
+        await tried(WRITTEN_ONCE[table])
+
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE organizations SET deleted_at = now() WHERE id = :t"), {"t": tenant_id}
+        )
+    words = {
+        "agent_config_versions": "UPDATE agent_config_versions SET composed_prompt = 'other'",
+        "follow_up_versions": "UPDATE follow_up_versions SET steps = '[\"other\"]'::jsonb",
+    }[table]
+    moved = {
+        "agent_config_versions": ", prompt_sha256 = repeat('b', 64)",
+        "follow_up_versions": ", number = 9",
+    }[table]
+    for refused in (words, WRITTEN_ONCE[table] + moved, f"DELETE FROM {table}"):
+        with pytest.raises(DBAPIError, match="append-only"):
+            await tried(refused)
+    assert await tried(WRITTEN_ONCE[table]) >= 1
+    assert table not in await _tables_that_say_it(tenant_id)

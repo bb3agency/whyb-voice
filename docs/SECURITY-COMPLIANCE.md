@@ -673,10 +673,11 @@ unanswered-question list, the collected fields and the sealed packs under `knowl
 empties the words of its scripts, campaigns, follow-ups and agent settings
 (`workers/account_words.py`, which says why each row is deleted or only emptied). An account erased
 before that is finished by the hourly pass over erased accounts. What stays, and is on the
-certificate: any copy at a third-party voice platform; `agent_config_versions` (the composed prompts
-of the engine D-763 removed, written by nothing since) and `follow_up_versions`, both append-only;
-the agents' two notice sentences; the outcome names on its call rows; and its telecom, KYC and
-billing paperwork, which the rules above keep.
+certificate: any copy at a third-party voice platform; the agents' two notice sentences; the outcome names on its call rows; and its telecom, KYC and
+billing paperwork, which the rules above keep. Two append-only records, `agent_config_versions` (the
+composed prompts of the engine D-763 removed) and `follow_up_versions`, lose their words as well
+(D-1236): their triggers allow that one change, and only for an account marked erased. The empty rows
+stay, because the append-only attestations and runs that name them do.
 
 **DECIDED (D-810, founder, 18 Oct 2026) — erasure vs. the 90-day recording floor.**
 Surfaced by the DPDP erasure producer (`apps/api/compliance/deletion.py`), because two

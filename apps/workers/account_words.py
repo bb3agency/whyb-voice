@@ -6,8 +6,8 @@ by a release that kept these.
 
 DELETED where nothing that stays refers to the row, EMPTIED where something does: a campaign and
 an agent are what the billed calls hang on, a script version is what an experiment's record names,
-and a follow-up is what its append-only versions name. What stays with its words is what no code
-may change or delete (hard rule 4), and `compliance/tenant_erasure` names it on the certificate.
+and a follow-up is what its append-only versions name. Two append-only records hold words too, and
+the database lets go of them only once the account is marked erased: `erase_fixed_words`.
 
 Every statement is scoped by RLS, and running it all again changes nothing.
 """
@@ -47,6 +47,9 @@ SELECT EXISTS (SELECT 1 FROM kb_sources)
   OR EXISTS (SELECT 1 FROM script_line_changes)
   OR EXISTS (SELECT 1 FROM lead_field_drafts)
   OR EXISTS (SELECT 1 FROM lead_saved_views)
+  OR EXISTS (SELECT 1 FROM agent_config_versions WHERE composed_prompt <> :mark)
+  OR EXISTS (SELECT 1 FROM follow_up_versions WHERE steps <> '[]'::jsonb
+     OR trigger <> '{}'::jsonb OR settings <> '{}'::jsonb)
 """
 
 
@@ -197,6 +200,28 @@ async def erase_account_words(session: AsyncSession, *, tenant_id: UUID) -> Eras
     )
 
 
+async def erase_fixed_words(session: AsyncSession) -> int:
+    """Take the account's words out of the two records that are written once, and say of how many
+    (D-1236). Only once `organizations.deleted_at` is set: their triggers refuse every other
+    change (migration e6b3f0a7d215). The rows stay, empty, because the attestations and the runs
+    that name them are append-only as well."""
+    prompts = await session.execute(
+        text(
+            "UPDATE agent_config_versions SET composed_prompt = :mark, opening_line = :mark, "
+            "model_config = '{}'::jsonb WHERE composed_prompt <> :mark"
+        ),
+        {"mark": EMPTIED_MARK},
+    )
+    steps = await session.execute(
+        text(
+            "UPDATE follow_up_versions SET steps = '[]'::jsonb, trigger = '{}'::jsonb, "
+            "settings = '{}'::jsonb WHERE steps <> '[]'::jsonb OR trigger <> '{}'::jsonb "
+            "OR settings <> '{}'::jsonb"
+        )
+    )
+    return int(rowcount_of(prompts) or 0) + int(rowcount_of(steps) or 0)
+
+
 __all__ = [
     "EMPTIED_MARK",
     "ERASED_AGENT",
@@ -205,5 +230,6 @@ __all__ = [
     "ERASED_TEST",
     "ErasedWords",
     "erase_account_words",
+    "erase_fixed_words",
     "holds_account_words",
 ]
