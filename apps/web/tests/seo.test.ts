@@ -5,6 +5,7 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { generateMetadata as legalDocumentMetadata } from "@/app/legal/[slug]/page";
 import { metadata as homeMetadata } from "@/app/page";
+import nextConfig from "../next.config";
 import { PLACEHOLDERS } from "@/lib/legal/placeholders";
 import { metadata as industriesMetadata } from "@/app/industries/page";
 import { metadata as legalIndexMetadata } from "@/app/legal/page";
@@ -406,4 +407,13 @@ describe("the site's JSON-LD", () => {
     // No sitelinks search box: this site has no search endpoint to point one at.
     expect(JSON.stringify(site)).not.toContain("SearchAction");
   });
+});
+
+describe("where the tags stand", () => {
+  // Next streams them into `<body>` for a reader its pattern does not name, and Google takes a
+  // canonical only from the head.
+  it.each(["Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "GPTBot/1.2", "Mozilla/5.0 Chrome/140"])(
+    "in the head for %s",
+    (agent) => expect(nextConfig.htmlLimitedBots?.test(agent)).toBe(true),
+  );
 });

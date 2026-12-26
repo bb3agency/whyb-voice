@@ -192,6 +192,12 @@ const MOVED_ADMIN: Record<string, string> = {
 const nextConfig: NextConfig = {
   // No `X-Powered-By: Next.js` on any response (OWASP ASVS 4.0.3 14.3.3).
   poweredByHeader: false,
+  // Every page's title, description, canonical and share tags stand in its `<head>` for every
+  // reader. By default Next sends them later, inside `<body>`, whenever a page is not done in time,
+  // to all but a list of robots that leaves out Googlebot and the AI assistants; Google takes a
+  // canonical only from the head (developers.google.com/search/docs/crawling-indexing/
+  // consolidate-duplicate-urls). No page here waits for anything to make its metadata.
+  htmlLimitedBots: /.*/,
   // A deploy builds into `.next-build` beside the live `.next` and swaps the two once the
   // build is complete (`scripts/vps-deploy.sh deploy_web`); the server always runs `.next`.
   distDir: process.env.WHYB_DIST_DIR || ".next",
