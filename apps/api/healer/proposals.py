@@ -168,11 +168,20 @@ def _proposal(row: Any) -> Proposal:
     )
 
 
+#: The script a rollback was proposed for is still the live one. Once the owner has put another
+#: live, going back to the version before the old one would throw their change away.
+_SAME_SCRIPT_SQL: Final = (
+    "EXISTS (SELECT 1 FROM agents a JOIN prompt_versions v ON v.id = a.system_prompt_id "
+    "WHERE a.id = p.agent_id AND v.version = (p.detail->>'from_version')::int)"
+)
+
+
 async def expire_stale(session: AsyncSession) -> int:
     result = await session.execute(
         text(
-            "UPDATE heal_proposals SET status = 'expired', decided_at = now(), updated_at = "
-            "now() WHERE status = 'pending' AND created_at < now() - make_interval(days => :d)"
+            "UPDATE heal_proposals p SET status = 'expired', decided_at = now(), updated_at = "
+            "now() WHERE p.status = 'pending' AND (p.created_at < now() - make_interval(days => :d)"
+            f" OR (p.kind = 'rollback_prompt' AND NOT {_SAME_SCRIPT_SQL}))"
         ),
         {"d": PROPOSAL_TTL.days},
     )
@@ -251,6 +260,19 @@ async def apply(
             "suggestion_needs_your_edit",
             "This suggestion is a change only you can make.",
             remediation="Open the screen it points to, or dismiss the suggestion.",
+        )
+    # The agent first, as every script change locks it, so none lands between look and rollback.
+    await session.execute(
+        text("SELECT 1 FROM agents WHERE id = :a FOR UPDATE"), {"a": proposal.agent_id}
+    )
+    if not await session.scalar(
+        text(f"SELECT {_SAME_SCRIPT_SQL} FROM heal_proposals p WHERE p.id = :id"),
+        {"id": proposal_id},
+    ):
+        raise ProblemError.conflict(
+            "suggestion_out_of_date",
+            "The script has changed since we suggested this, so going back would undo that change.",
+            remediation="Dismiss this suggestion. If calls still go badly, change the script.",
         )
     version = int(proposal.detail.get("to_version", 0))
     await rollback_prompt(
