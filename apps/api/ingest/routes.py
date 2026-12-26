@@ -155,6 +155,9 @@ class MetaLeadgenAckOut(BaseModel):
 
 #: Refusals that say nothing about the lead: something of ours was down or broke.
 _NOT_ABOUT_THE_LEAD: Final = frozenset({"transient", "dependency", "internal"})
+#: Leads of one push we fail to save before the rest is left for the sender's retry: by then it is
+#: our database, not the leads.
+_PUSH_FAILURES_MAX: Final = 3
 
 
 #: The same body again within this long is the sender trying again; later it is the person asking
@@ -326,11 +329,19 @@ async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:
     if not items:
         outcomes[await _absorb_unreadable_push(config, raw)] += 1
     waiting = 0
+    failed: list[Exception] = []
     for position, record in enumerate(items):
         if outcomes["accepted"] == portals.MAX_RECORDS_PER_PUSH:
             waiting = len(items) - position
             break
-        outcomes[await _absorb_push_record(config, record, received_at=received_at)] += 1
+        try:
+            outcomes[await _absorb_push_record(config, record, received_at=received_at)] += 1
+        except Exception as exc:
+            # One lead we could not save must not keep those behind it out: the sender's retry
+            # begins at the first again and would stop at the same one every time.
+            failed.append(exc)
+            if len(failed) == _PUSH_FAILURES_MAX:
+                break
     ack = PushAckOut(
         received=max(len(items), 1),
         accepted=outcomes["accepted"],
@@ -339,8 +350,16 @@ async def ingest_push(webhook_id: UUID, request: Request) -> PushAckOut:
     )
     log.info(
         "lead_push_received",
-        extra={"webhook_id": str(webhook_id), **ack.model_dump(), "waiting": waiting},
+        extra={
+            "webhook_id": str(webhook_id),
+            **ack.model_dump(),
+            "waiting": waiting,
+            "failed": len(failed),
+        },
     )
+    if failed:
+        # Not a 200: the sender has to send what was not saved again.
+        raise failed[0]
     if waiting:
         # Not a 200: the sender would count the rest as delivered. On its retry the leads
         # taken above answer as duplicates, so each attempt starts where the last stopped.
