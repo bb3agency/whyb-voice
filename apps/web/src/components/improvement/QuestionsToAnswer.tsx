@@ -41,8 +41,10 @@ import { useRemovedQuestions, type RemovedQuestion } from "./useRemovedQuestions
 import { useVoiceWords } from "./useVoiceWords";
 import { ANSWER_HOW } from "./answerHow";
 
-/** Rows before "Show all": on an agent's page Try it and its tests stand under this list. */
+/** Rows before "Show all". */
 const FIRST_SHOWN = 10;
+/** And on an agent's own page, where Try it, its mistakes and its tests stand under this list. */
+const FIRST_SHOWN_BRIEF = 3;
 
 /**
  * QUESTIONS TO ANSWER (D-893, PIP-AGENT-PLAN §5): one checklist of what the agents need,
@@ -60,6 +62,7 @@ export function QuestionsToAnswer({
   headingLevel = 2,
   className,
   counted = true,
+  brief = false,
 }: {
   /** One agent's callers' questions; the account's practice and setup questions too. */
   agentId?: string;
@@ -69,17 +72,20 @@ export function QuestionsToAnswer({
   className?: string;
   /** False where the tab above it already carries the count. */
   counted?: boolean;
+  /** An agent's own page: the count is the title, how it works waits behind its (i), three rows first. */
+  brief?: boolean;
 }) {
   const session = useClientSession();
   const questions = useTeachQuestions(session, agentId);
   const write = useWriteAccess(session, "kb:write", "answer these");
   const title = "Questions to answer";
+  const firstShown = brief ? FIRST_SHOWN_BRIEF : FIRST_SHOWN;
   const removed = useRemovedQuestions();
   const enter = useEnterClass(questions.data ? questions.data.items.map((q) => q.key) : null);
   const [all, setAll] = useState(false);
   const listId = useId();
   // The most asked come first; the one a link named is shown wherever it stands.
-  const firstOnes = questions.data?.items.filter((q, at) => all || at < FIRST_SHOWN || q.key === focus);
+  const firstOnes = questions.data?.items.filter((q, at) => all || at < firstShown || q.key === focus);
   // Answered by somebody else meanwhile, or no longer among the first, a question leaves the list;
   // not while an answer to it is being typed here.
   const answering = useHeldRows(firstOnes, (q) => q.key);
@@ -107,15 +113,17 @@ export function QuestionsToAnswer({
   const { items, open_count } = questions.data;
   const rows = removed.rowsOf(answering.rows, items);
   const focusMissing = focus !== null && !rows.some((row) => row.question.key === focus);
+  const how = items.length > 0 ? "Answer once, and every agent knows it from the next call." : undefined;
   return (
     <Section
       panel
-      title={title}
+      title={brief && open_count > 0 ? `${formatCount(open_count)} ${open_count === 1 ? "question" : "questions"} to answer` : title}
       headingLevel={headingLevel}
       className={className}
-      description={items.length > 0 ? "Answer once, and every agent knows it from the next call." : undefined}
+      description={brief ? undefined : how}
+      info={brief && how ? <p>{how}</p> : undefined}
       action={
-        counted && open_count > 0 ? (
+        counted && !brief && open_count > 0 ? (
           <StatusPill tone="warn" className="tabular-nums">
             {formatCount(open_count)} to answer
           </StatusPill>
@@ -158,9 +166,9 @@ export function QuestionsToAnswer({
           )}
         </ul>
       ) : null}
-      {items.length > FIRST_SHOWN ? (
+      {items.length > firstShown ? (
         <div className="-mb-2 pt-1.5 touch:-mb-3">
-          <ShowAll count={items.length} shown={FIRST_SHOWN} all={all} onChange={setAll} listId={listId} />
+          <ShowAll count={items.length} shown={firstShown} all={all} onChange={setAll} listId={listId} />
         </div>
       ) : null}
       {items.length === 0 ? (

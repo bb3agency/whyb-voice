@@ -348,7 +348,8 @@ describe("a look-up through the business's own address, with no key", () => {
       <Panel />,
       actionRoutes({ [ACTIONS]: settings({ tools: [LOOK_UP] }), [`${ACTIONS}/tool-1/log`]: [] }) as Routes,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Details Know who is calling" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Know who is calling" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Details Know who is calling" }));
     expect(await screen.findByRole("dialog", { name: "Know who is calling" })).toBeTruthy();
     expect(screen.queryByText(/Not connected/)).toBeNull();
     expect(screen.queryByText(/won't work until fixed/)).toBeNull();
