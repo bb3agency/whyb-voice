@@ -3,7 +3,8 @@
 /**
  * ONE SHAPE FOR A PERSON IN A PHONE'S LIST (founder, 26 Dec 2026: Calls, Leads and Call-backs looked
  * uneven). Every row is the same height and has the same places: a tile that says how it stands by its
- * colour, then who and when on one line, then what came of it on the next. One control ends the row, at the
+ * colour (Calls has none: its room goes to the number and the result), then who and when on one line, then
+ * what came of it on the next. One control ends the row, at the
  * same place in each (`SwipeActions` draws it). What does not fit is on the record's own page, one press
  * away, so a long name or a business's own long wording is cut and never makes a row taller.
  */
@@ -27,7 +28,7 @@ export function PersonRow({
   side,
   children,
 }: {
-  tile: ReactNode;
+  tile?: ReactNode;
   name: ReactNode;
   /** An instant, said short; or words for what has none ("Now"). */
   when: { at: string | null } | { words: string };

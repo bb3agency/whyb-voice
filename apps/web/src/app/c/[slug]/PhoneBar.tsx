@@ -12,8 +12,10 @@
  * The first agent's guide (`/agents/first`) keeps the foot of the screen for its own button, and
  * has its own way out, so the bar is not drawn there.
  *
- * Pip opens the same panel as the header's launcher (`openAssistant`); More opens the
- * sidebar drawer, which holds every other screen.
+ * Pip opens the same panel as the header's launcher (`openAssistant`), which stands between the top
+ * bar and this one (`useSheetFit`), and closes it when pressed again. Every other button puts the panel
+ * away: it would cover the screen or the menu it opens. More opens the sidebar drawer, which holds
+ * every other screen.
  */
 
 import Link from "next/link";
@@ -21,14 +23,16 @@ import { usePathname } from "next/navigation";
 import { LayoutDashboard, Logs, Menu as MenuIcon, Users } from "lucide-react";
 import type { ComponentType } from "react";
 
+import { SHELL_BAR_ATTR } from "@/components/copilot/useSheetFit";
 import { PipIcon } from "@/components/illustration/pip";
 import { useClientRealm } from "@/lib/api/session";
 import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU, type AccountTourId } from "@/lib/accountTour";
 import { useLeadNouns } from "@/lib/businessCapabilities";
-import { useLook } from "@/lib/look";
+import { clientNavigation } from "@/lib/clientNav";
+import { currentNavItem } from "@/lib/nav";
 import { placeOf } from "@/lib/places";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
-import { openAssistant } from "@/lib/copilot/launcher";
+import { closeAssistant, openAssistant, useAssistantOpen } from "@/lib/copilot/launcher";
 
 import { BOTTOM_TABS_ATTR } from "./agents/[agentId]/tour/tourModel";
 
@@ -38,26 +42,40 @@ const TAB =
 
 type Tab = { path: string; label: string; icon: ComponentType<{ className?: string }>; tour?: AccountTourId };
 
-/** The menu's own mark for the screen, a size up. */
-function TabIcon({ icon: Icon }: { icon: Tab["icon"] }) {
+/** The menu's own mark for the screen, a size up. Of the tab that is open it is filled with the place's colour. */
+function TabIcon({ icon: Icon, open }: { icon: Tab["icon"]; open: boolean }) {
   return (
-    <span aria-hidden className="flex size-7 items-center justify-center rounded-lg bg-(--place-tint) text-(--place)">
+    <span
+      aria-hidden
+      className={`flex h-7 items-center justify-center rounded-lg transition-colors duration-(--duration-fast) ${
+        open ? "w-12 bg-(--place) text-surface" : "w-7 bg-(--place-tint) text-(--place)"
+      }`}
+    >
       <Icon className="size-[18px]" />
     </span>
   );
 }
 
-/** Is `pathname` this tab's screen? Home only on the dashboard itself. */
+/** The word under the mark: in the place's own colour while its tab is open. */
+const tabWord = (open: boolean) => (open ? "font-semibold text-(--place)" : "text-ink-muted");
+
+/** Is `pathname` this tab's screen? Home only on the dashboard itself; another tab also on every screen that
+ *  sits under its menu entry, as Call-backs sits under Calls. */
 export function phoneTabActive(pathname: string, slug: string, path: string): boolean {
   const target = `/c/${slug}${path}`;
-  return path === "" ? pathname === target : pathname === target || pathname.startsWith(`${target}/`);
+  if (path === "") return pathname === target;
+  if (pathname === target || pathname.startsWith(`${target}/`)) return true;
+  const groups = clientNavigation(slug);
+  const item = currentNavItem(groups.flatMap((group) => group.items), pathname);
+  const group = item && groups.find((each) => each.items.includes(item));
+  return group != null && group.heading !== null && group.items[0]?.href === target;
 }
 
 export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void }) {
   const pathname = usePathname();
   const { href } = useClientRealm();
   const nouns = useLeadNouns();
-  const chosen = useLook() ? "text-brand-strong" : "text-ink";
+  const pipOpen = useAssistantOpen();
   const tabs: Tab[] = [
     { path: "", label: "Home", icon: LayoutDashboard, tour: "dashboard" },
     { path: "/leads", label: nouns.Leads, icon: Users, tour: "leads" },
@@ -68,20 +86,22 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
   return (
     <nav
       aria-label="Quick links"
-      {...{ [BOTTOM_TABS_ATTR]: "" }}
+      {...{ [BOTTOM_TABS_ATTR]: "", [SHELL_BAR_ATTR]: "foot" }}
       className="flex shrink-0 border-t border-line bg-surface [--spacing:4px] pb-[env(safe-area-inset-bottom,0px)] sm:hidden [@media(max-height:500px)]:hidden"
     >
       {tabs.map((tab) => {
         const active = phoneTabActive(pathname, slug, tab.path);
+        const open = active && !pipOpen;
         return (
           <Link
             key={tab.path}
             href={href(`/c/${slug}${tab.path}`)}
+            onClick={closeAssistant}
             {...(tab.tour ? { [ACCOUNT_TOUR_ATTR]: tab.tour } : {})}
             data-place={placeOf(`/c/${slug}${tab.path}`)}
-            className={`${TAB} ${active ? `font-semibold ${chosen}` : "text-ink-muted"}`}
+            className={`${TAB} ${tabWord(open)}`}
           >
-            <TabIcon icon={tab.icon} />
+            <TabIcon icon={tab.icon} open={open} />
             {tab.label}
             {/* Not `aria-current`: the sidebar's row is the page's one "you are here", and
                 two would contradict each other wherever both are in the tree. */}
@@ -91,17 +111,21 @@ export function PhoneBar({ slug, onMore }: { slug: string; onMore: () => void })
       })}
       <button
         type="button"
-        onClick={() => openAssistant()}
+        aria-expanded={onPip ? undefined : pipOpen}
+        onClick={() => (pipOpen ? closeAssistant() : openAssistant())}
         data-place={placeOf(`/c/${slug}/assistant`)}
-        className={`${TAB} ${onPip ? `font-semibold ${chosen}` : "text-ink-muted"}`}
+        className={`${TAB} ${tabWord(onPip || pipOpen)}`}
       >
-        <TabIcon icon={PipIcon} />
+        <TabIcon icon={PipIcon} open={onPip || pipOpen} />
         {ASSISTANT_NAME}
         {onPip ? <span className="sr-only"> (this page)</span> : null}
       </button>
       <button
         type="button"
-        onClick={onMore}
+        onClick={() => {
+          closeAssistant();
+          onMore();
+        }}
         aria-label="More: open the menu"
         {...{ [ACCOUNT_TOUR_ATTR]: ACCOUNT_TOUR_MENU }}
         className={`${TAB} text-ink-muted`}

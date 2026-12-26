@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { CircleAlert, CircleCheck, PhoneIncoming, PhoneOutgoing } from "lucide-react";
+import { CircleAlert, CircleCheck } from "lucide-react";
 
 import { SwipeActions } from "@/components/arc/swipe-actions";
 import type { FollowUpActions, FollowUpTarget } from "@/components/calls/followUpActions";
 import { LiveDot } from "@/components/console/liveCalls";
-import { NO_CONTROL, PERSON_NAME, PersonList, PersonRow, PersonTile } from "@/components/console/personRow";
+import { NO_CONTROL, PERSON_NAME, PersonList, PersonRow } from "@/components/console/personRow";
 import { formatDuration } from "@/components/ui";
 import { callTitle, callbackOverdue } from "@/lib/callReview";
 import type { ReadAheadProps } from "@/lib/readAhead";
-import { callResult } from "@/lib/resultTone";
 import { hourOf } from "@/lib/shortWhen";
 
 import { CallResult, LiveResult, TestCallTag, UnopenedFacts, callAt, isLive, wayWord } from "./callColumns";
@@ -18,8 +17,9 @@ import { type LogCall, LiveLength, LiveSheen } from "./liveRows";
 
 /**
  * The call log on a phone, two short lines a call: who and when, then how it ended with what still waits on a
- * person. The tile's arrow is which way the call went, its colour how it ended. The number, what it was about
- * and the agent are one press away on the call's own page.
+ * person. Which way the call went has no mark here (founder, 26 Dec 2026): it is on the call's own page, and
+ * the number and the result need the room. A screen reader still hears it. What the call was about and the
+ * agent are one press away too.
  *
  * Calling back is the button at the row's end and a pull to the right; mark, call back later and WhatsApp are
  * a pull to the left (`SwipeActions`), and all four stand on the call's page. The row fits the screen, so a
@@ -48,7 +48,6 @@ export function CallsPhoneList({
         const live = call.live ?? null;
         const running = live?.state === "live";
         const at = callAt(call);
-        const Way = call.direction === "outbound" ? PhoneOutgoing : PhoneIncoming;
         const title = callTitle(call);
         const waits = live ? null : <Waits call={call} />;
         // A call nobody answered has no length: its hour stands there, which its own page may not say.
@@ -61,14 +60,9 @@ export function CallsPhoneList({
         );
         const row = (
           <PersonRow
-            tile={
-              <PersonTile family={callResult(call).family} live={live !== null || isLive(call)}>
-                <Way aria-hidden className="size-4.5" />
-                <span className="sr-only">{wayWord(call)}:</span>
-              </PersonTile>
-            }
             name={
               <span className="flex min-w-0 items-baseline gap-2">
+                <span className="sr-only">{wayWord(call)}:</span>
                 {(call.opens ?? true) ? (
                   <Link href={callHref(call.id)} {...readAhead?.(call.id)} title={title} className={PERSON_NAME}>
                     {title}

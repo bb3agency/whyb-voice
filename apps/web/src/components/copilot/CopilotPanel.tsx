@@ -58,7 +58,7 @@ import { RunHeader } from "./RunHeader";
 import { RunTimeline } from "./RunTimeline";
 import { useLiveRunView } from "./useLiveRunView";
 import { panelFrame, type PanelPlacement } from "./panelFrame";
-import { useKeyboardFit } from "./useKeyboardFit";
+import { useSheetFit } from "./useSheetFit";
 import { usePageFit } from "./usePageFit";
 import {
   AttachButton,
@@ -380,7 +380,7 @@ export function CopilotPanel({
     return () => cancelAnimationFrame(frame);
   }, [asked, hidden, prefill]);
   const reduced = useReducedMotion();
-  const keyboardFit = useKeyboardFit(placement === "side");
+  const sheetFit = useSheetFit(placement === "side");
   const pageFit = usePageFit(panel, inPage && !hidden);
   const liveView = useLiveRunView(conversation, panel);
   // Result links are client screens; the operator console has no account to fill in.
@@ -508,7 +508,7 @@ export function CopilotPanel({
       data-copilot-side={placement === "side" || undefined}
       data-pip="panel"
       className={panelFrame(placement)}
-      style={pageFit === null ? keyboardFit : { height: pageFit }}
+      style={pageFit === null ? sheetFit : { height: pageFit }}
     >
       {/* ONE HEADER FOR BOTH REALMS: ink title, muted subtitle, no tinted band. The admin
           header used to wear the admin shell's identity class with white text on top; when
