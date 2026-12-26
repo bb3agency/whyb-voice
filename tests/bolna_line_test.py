@@ -84,10 +84,14 @@ class PlivoAccount:
                 return httpx.Response(202, json={"message": "changed"})
             return httpx.Response(200, json=row)
         if path == "/Application/" and request.method == "GET":
-            name = request.url.params.get("app_name")
-            rows = [a for a in self.apps.values() if a["app_name"] == name]
+            # "Filter by app name prefix."
+            prefix = str(request.url.params.get("app_name") or "")
+            rows = [a for a in self.apps.values() if a["app_name"].startswith(prefix)]
             return httpx.Response(200, json={"objects": rows, "meta": {"total_count": len(rows)}})
         if path == "/Application/" and request.method == "POST":
+            if any(a["app_name"] == body["app_name"] for a in self.apps.values()):
+                said = f"Application with name {body['app_name']} already exists for this account"
+                return httpx.Response(400, json={"error": said})
             app_id = str(uuid.uuid4().int)[:17]
             self.apps[app_id] = {"app_id": app_id, **body}
             return httpx.Response(201, json={"app_id": app_id, "message": "created"})
