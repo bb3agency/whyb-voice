@@ -70,6 +70,8 @@ class Plivo:
     broken: set[str] = field(default_factory=set)
     #: Calls that ended before our hang-up reached them.
     over: set[str] = field(default_factory=set)
+    #: Whether the live and queued lists honour `offset`, which their page does not document.
+    pages: bool = True
     #: Client sub-accounts (D-1126), each with its own lists, reached under its own Auth ID.
     subs: dict[str, Plivo] = field(default_factory=dict)
 
@@ -94,7 +96,7 @@ class Plivo:
             return httpx.Response(204)
         if path == "/Call/" and status in ("live", "queued"):
             ids = self.live if status == "live" else self.queued
-            offset = int(request.url.params.get("offset", 0))
+            offset = int(request.url.params.get("offset", 0)) if self.pages else 0
             listed = [_named(i) for i in ids[offset : offset + 20]]
             return httpx.Response(200, json={"calls": listed})
         if path == "/Call/":
@@ -269,21 +271,52 @@ async def test_a_live_list_is_paged_once_through_and_stops_when_offset_is_ignore
     plivo.live = [f"c-{n}" for n in range(45)]
     line = carriers.carrier("plivo")
     assert isinstance(line, PlivoCarrier)
-    assert await plivo_calls.listed_call_ids(line, "live") == [_named(i) for i in plivo.live]
+    assert await plivo_calls.listed_call_ids(line, "live") == (
+        [_named(i) for i in plivo.live],
+        True,
+    )
     assert [r.url.params["offset"] for r in plivo.sent] == ["0", "20", "40"]
 
     same = [f"c-{n}" for n in range(20)]
     stuck = _list_client(lambda request: httpx.Response(200, json={"calls": same}))
-    assert await plivo_calls.listed_call_ids(stuck, "queued") == same
+    assert await plivo_calls.listed_call_ids(stuck, "queued") == (same, False)
+    long = _list_client(lambda request: httpx.Response(200, json={"calls": [*same, "c-20"]}))
+    assert await plivo_calls.listed_call_ids(long, "live") == ([*same, "c-20"], True)
     empty = _list_client(lambda request: httpx.Response(404, json={}))
-    assert await plivo_calls.listed_call_ids(empty, "live") == []
+    assert await plivo_calls.listed_call_ids(empty, "live") == ([], True)
 
     def endless(request: httpx.Request) -> httpx.Response:
         at = int(request.url.params["offset"])
         return httpx.Response(200, json={"calls": [f"e-{at + n}" for n in range(20)]})
 
-    stopped = await plivo_calls.listed_call_ids(_list_client(endless), "live")
-    assert len(stopped) == plivo_calls.MOST_PAGES * plivo_calls.PAGE
+    stopped, whole = await plivo_calls.listed_call_ids(_list_client(endless), "live")
+    assert len(stopped) == plivo_calls.MOST_PAGES * plivo_calls.PAGE and not whole
+
+
+async def test_a_queue_that_gives_its_first_page_again_does_not_prove_nobody_was_rung(
+    plivo: Plivo, shop: Business
+) -> None:
+    """Plivo's page says "Maximum 20 results per request" of its queue and names no way to ask for
+    the next twenty. A lost dial read as never placed would ring that person a second time."""
+    now = datetime.now(UTC)
+    for n in range(20):
+        plivo.queued_call(f"q-{n}", NOWHERE_A, NOWHERE_B)
+    plivo.queued_call("q-ours", shop.number, PERSON)
+    line = carriers.carrier("plivo")
+    assert isinstance(line, PlivoCarrier)
+
+    async def ask() -> plivo_calls.FoundDial | None:
+        return await plivo_calls.find_dial(
+            line, ours=shop.number, person=PERSON, dialled_at=now - timedelta(minutes=1), now=now
+        )
+
+    assert await ask() == plivo_calls.FoundDial(_named("q-ours"), over=False)
+    plivo.pages = False
+    with pytest.raises(plivo_calls.DialNotRuledOutError):
+        await ask()
+    with alert_scope() as raised:
+        await recon.sweep_plivo_queued_calls({})
+    assert "plivo_call_sweep_unreachable" in raised
 
 
 async def test_one_call_is_read_in_our_words_and_none_once_gone(plivo: Plivo) -> None:
