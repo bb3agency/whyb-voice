@@ -807,7 +807,7 @@ describe("the numbers come from the server", () => {
       }),
     );
 
-    await screen.findByText("Most one call can cost you");
+    await screen.findByRole("button", { name: "About Most one call can cost you" });
     expect(container.textContent).toContain("₹1,500.5");
     expect(container.textContent).not.toContain("₹1500.5");
     expect(container.textContent).not.toContain("$");
@@ -823,11 +823,11 @@ describe("the numbers come from the server", () => {
       }),
     );
 
-    await screen.findByText("Most one call can cost you");
+    await screen.findByRole("button", { name: "About Most one call can cost you" });
     // Null is "we cannot tell you", never "it is free" (publishing.py::_overage_rate) — and
     // never `formatINR`'s "—" either, which is the dash this app prints for a value that is
     // simply absent. This one is absent for a REASON the client can act on.
-    expect(factValue("Most one call can cost you")).toBe("We cannot say yet");
+    expect(screen.getByText(/with no rate on your account yet/)).toBeTruthy();
     expect(container.textContent).not.toContain("₹0");
   });
 
@@ -847,7 +847,7 @@ describe("the numbers come from the server", () => {
       }),
     );
 
-    await screen.findByText("Most one call can cost you");
+    await screen.findByRole("button", { name: "About Most one call can cost you" });
     expect(container.textContent).toContain("₹70");
     fireEvent.click(screen.getByRole("button", { name: "About Most one call can cost you" }));
     expect(
@@ -908,8 +908,7 @@ describe("the numbers come from the server", () => {
       }),
     );
 
-    await screen.findByText("Longest one call may run");
-    expect(factValue("Longest one call may run")).toBe("5 min 30 s");
+    expect((await screen.findByRole("button", { name: "Change: Longest one call may run" })).textContent).toBe("5 min 30 s");
   });
 });
 
@@ -1130,7 +1129,8 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
       openSection("settings");
       await renderClientPage(page, routes({ [HELP]: BOTH }));
       await screen.findByText("Caller follows along on a screen");
-      await waitFor(() => expect(screen.getAllByText(`Suggested for Reception: ${REASON}`).length).toBe(2));
+      expect(await screen.findByText(`Suggested for Reception: ${REASON}`)).toBeTruthy();
+      expect(await screen.findByText(`Patient is suggested for Reception: ${REASON}`)).toBeTruthy();
       expect(screen.getByRole("switch", { name: "Guide callers through their screen" })).toBeTruthy();
     });
   });

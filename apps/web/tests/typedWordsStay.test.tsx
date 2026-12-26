@@ -264,7 +264,8 @@ describe("a setting being changed on an agent", () => {
       "acme",
       shared,
     );
-    fireEvent.click((await screen.findAllByRole("button", { name: /^Change/ }))[0]!);
+    fireEvent.click(await screen.findByRole("button", { name: "Fine-tune" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change: Pause before the agent replies" }));
     const save = () => screen.queryAllByRole("slider").length + screen.queryAllByRole("radio").length;
     const open = save();
     expect(open).toBeGreaterThan(0);

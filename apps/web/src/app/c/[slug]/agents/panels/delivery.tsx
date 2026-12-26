@@ -27,7 +27,7 @@ import { NumberField } from "@/components/arc/number-field";
 import {
   CALL_HANDLING_EDITOR,
   DefaultLine,
-  RowAction,
+  EditableSetting,
   RowEditor,
   useRowChange,
   useRowEditor,
@@ -35,7 +35,7 @@ import {
 import { AgentVoiceRows } from "@/components/callHandlingVoiceRows";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ProblemNotice, Skeleton, formatCallCap } from "@/components/ui";
-import { SettingRow, SettingRows } from "@/components/console/settingRow";
+import { SettingRows } from "@/components/console/settingRow";
 import { ClientEngineVoices } from "@/components/engineCatalogueList";
 import {
   callsFollow,
@@ -152,9 +152,8 @@ export function CallCapChoice({ agentId, state }: { agentId: string; state: Pend
   useRowChange(editor, changed);
 
   return (
-    <div>
-      <SettingRow
-        label="Longest one call may run"
+    <EditableSetting
+        name="Longest one call may run"
         hint={state.call_cap_is_platform_default ? undefined : "Just this agent"}
         info={
           <p>
@@ -163,9 +162,13 @@ export function CallCapChoice({ agentId, state }: { agentId: string; state: Pend
           </p>
         }
         value={formatCallCap(state.effective_call_cap_s)}
-        action={<RowAction name="Longest one call may run" canChange editing={editing} changed={changed} status={saveFeedback.status} onOpen={editor.open} onClose={close} />}
-      />
-      {editing && (
+        canChange
+        editing={editing}
+        changed={changed}
+        status={saveFeedback.status}
+        onOpen={editor.open}
+        onClose={close}
+      >
         <RowEditor
           label="Set limit"
           changed={changed}
@@ -203,8 +206,7 @@ export function CallCapChoice({ agentId, state }: { agentId: string; state: Pend
             <p className="text-meta text-ink-muted">A call in progress is not cut.</p>
           </div>
         </RowEditor>
-      )}
-    </div>
+    </EditableSetting>
   );
 }
 

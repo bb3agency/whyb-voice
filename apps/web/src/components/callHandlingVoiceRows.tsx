@@ -20,6 +20,7 @@ import { useState, type ReactNode } from "react";
 import {
   CALL_HANDLING_EDITOR,
   DefaultLine,
+  EditableSetting,
   RowAction,
   RowEditor,
   chosenBy,
@@ -104,6 +105,24 @@ export interface SilenceValues {
 }
 
 type AskPick = "after" | "never";
+/** A part of a longer form, folded under what it is set to; the one thing asked, it stands open. */
+function Folded({ folds, title, children }: { folds: boolean; title: string; children: ReactNode }) {
+  if (!folds) return children;
+  return (
+    <Disclosure variant="inline" headingLevel={4} title={title}>
+      {children}
+    </Disclosure>
+  );
+}
+
+/** The four things the quiet-caller form sets. */
+type SilencePart = "when" | "count" | "words" | "hangUp";
+const SILENCE_PARTS: Record<SilencePart, string> = {
+  when: "If the caller goes quiet",
+  count: "How many times it asks",
+  words: "What it asks",
+  hangUp: "Silence before it hangs up",
+};
 type PhrasePick = "standard" | "own";
 
 const SILENCE_INFO =
@@ -130,10 +149,13 @@ export function SilenceRow({
   scope,
   own,
   effective,
+  says,
   onSave,
 }: Common & {
   own: SilenceValues;
   effective: { nudge_after_seconds: number; nudge_count: number; nudge_phrase: string; end_after_silence_seconds: number };
+  /** In a sentence, the half it says: what it asks, or how long a silence it hangs up on. */
+  says?: "asking" | "hangUp";
   onSave: (next: SilenceValues, done: () => void, scope: CallHandlingScope) => void;
 }) {
   const initial = () => {
@@ -198,33 +220,11 @@ export function SilenceRow({
   const count = next.nudge_count ?? inherited.nudge_count;
   // Where calls ask once per silence, "how many times" is neither asked for nor claimed.
   const keepsAsking = callsFollow(bounds, "keeps_asking");
+  // In a sentence each value opens only what it is set with; as a row, the form is whole.
+  const [part, setPart] = useState<SilencePart | null>(null);
+  const shows = (which: SilencePart) => says === undefined || part === which;
 
-  return (
-    <div>
-      <SettingRow
-        label="If the caller goes quiet"
-        hint={chosenBy(hint)}
-        info={<p>{SILENCE_INFO}</p>}
-        // One line for each half, so Change keeps its place at the right.
-        value={silenceSummary(
-          effective.nudge_after_seconds,
-          keepsAsking ? effective.nudge_count : 1,
-          effective.end_after_silence_seconds,
-        )
-          .split(" · ")
-          .map((half) => (
-            <span key={half} className="block first-letter:uppercase">
-              {half}
-            </span>
-          ))}
-        action={
-          <RowAction name="If the caller goes quiet" canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
-        }
-      />
-      {effective.nudge_phrase !== "" && (
-        <p className="pb-3 text-meta text-ink-muted">Asks in your own words.</p>
-      )}
-      {editing && (
+  const silenceForm = (
         <RowEditor
           label={forAll ? ALL_AGENTS_SAVE : "Save"}
           changed={changed}
@@ -236,7 +236,7 @@ export function SilenceRow({
           onSave={() => onSave(next, close, form.scope)}
         >
           <div className={CALL_HANDLING_EDITOR}>
-            <div>
+            {shows("when") && <div>
               <SegmentedControl
                 label="Ask whether they are still there"
                 options={[
@@ -251,8 +251,8 @@ export function SilenceRow({
                   ? "The agent waits without asking."
                   : "The agent asks whether they are still there."}
               </p>
-            </div>
-            {form.ask === "after" && (
+            </div>}
+            {form.ask === "after" && shows("when") && (
               <SliderField
                 id={`${id}-after`}
                 label="Quiet before asking"
@@ -265,7 +265,7 @@ export function SilenceRow({
                 onChange={(after) => set({ askDefault: false, after })}
               />
             )}
-            {form.ask === "after" && keepsAsking && (
+            {form.ask === "after" && keepsAsking && shows("count") && (
               <SliderField
                 id={`${id}-count`}
                 label="How many times"
@@ -278,7 +278,7 @@ export function SilenceRow({
                 onChange={(picked) => set({ count: picked })}
               />
             )}
-            <DefaultLine
+            {shows("when") && <DefaultLine
               label={`${inherited.from.nudge_after_seconds}: ${inheritedAsk}`}
               following={next.nudge_after_seconds === null}
               onFollow={() =>
@@ -292,11 +292,10 @@ export function SilenceRow({
                   ),
                 })
               }
-            />
-            {form.ask === "after" && (
-              <Disclosure
-                variant="inline"
-                headingLevel={4}
+            />}
+            {form.ask === "after" && shows("words") && (
+              <Folded
+                folds={says === undefined}
                 title={`What it asks: ${ownWords ? "your own words" : "the standard question"}`}
               >
                 <div className="space-y-4">
@@ -347,11 +346,10 @@ export function SilenceRow({
                     }
                   />
                 </div>
-              </Disclosure>
+              </Folded>
             )}
-            <Disclosure
-              variant="inline"
-              headingLevel={4}
+            {shows("hangUp") && <Folded
+              folds={says === undefined}
               title={`Hangs up after ${formatSeconds(form.hangUp)} of silence`}
             >
               <div className="space-y-4">
@@ -384,7 +382,7 @@ export function SilenceRow({
                   }
                 />
               </div>
-            </Disclosure>
+            </Folded>}
             <ScopeField
               id={id}
               offer={scope}
@@ -394,7 +392,66 @@ export function SilenceRow({
             />
           </div>
         </RowEditor>
+  );
+  if (says !== undefined) {
+    const chip = (which: SilencePart, words: ReactNode) => (
+      <EditableSetting
+        name={SILENCE_PARTS[which]}
+        hint={chosenBy(hint)}
+        info={<p>{SILENCE_INFO}</p>}
+        value={words}
+        canChange={canChange}
+        editing={editing && part === which}
+        changed={changed}
+        status={part === which ? status : "idle"}
+        onOpen={() => {
+          // Never over a change in another value of this sentence.
+          if (changed) return;
+          setPart(which);
+          editor.open();
+        }}
+        onClose={close}
+      >
+        {silenceForm}
+      </EditableSetting>
+    );
+    if (says === "hangUp") return chip("hangUp", formatSeconds(effective.end_after_silence_seconds));
+    if (effective.nudge_after_seconds === 0) return <>Waits, and {chip("when", "never asks")} if they are still there</>;
+    return (
+      <>
+        Asks {chip("words", effective.nudge_phrase === "" ? "if they are still there" : "in your words")}{" "}
+        {keepsAsking ? <>{chip("count", timesLabel(effective.nudge_count))} </> : null}
+        after {chip("when", formatSeconds(effective.nudge_after_seconds))}
+      </>
+    );
+  }
+
+  return (
+    <div>
+      <SettingRow
+        label="If the caller goes quiet"
+        hint={chosenBy(hint)}
+        info={<p>{SILENCE_INFO}</p>}
+        // One line for each half, so Change keeps its place at the right.
+        value={silenceSummary(
+          effective.nudge_after_seconds,
+          keepsAsking ? effective.nudge_count : 1,
+          effective.end_after_silence_seconds,
+        )
+          .split(" · ")
+          .map((half) => (
+            <span key={half} className="block first-letter:uppercase">
+              {half}
+            </span>
+          ))}
+        action={
+          <RowAction name="If the caller goes quiet" canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
+        }
+      />
+      {effective.nudge_phrase !== "" && (
+        <p className="pb-3 text-meta text-ink-muted">Asks in your own words.</p>
       )}
+      {editing && silenceForm}
     </div>
   );
 }
@@ -458,9 +515,8 @@ export function FillerLinesRow({
   const inheritedSummary = fillerSummary(inherited.filler_lines);
 
   return (
-    <div>
-      <SettingRow
-        label="Lines the agent says while it looks something up"
+      <EditableSetting
+        name="Lines the agent says while it looks something up"
         hint={chosenBy(hint)}
         info={
           <p>
@@ -469,11 +525,14 @@ export function FillerLinesRow({
           </p>
         }
         value={fillerSummary(effective)}
-        action={
-          <RowAction name="Lines the agent says while it looks something up" canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
-        }
-      />
-      {editing && (
+        inSentence={effective.length === 0 ? "a standard line" : "a line of your own"}
+        canChange={canChange}
+        editing={editing}
+        changed={changed}
+        status={status}
+        onOpen={editor.open}
+        onClose={close}
+      >
         <RowEditor
           label={forAll ? ALL_AGENTS_SAVE : "Save lines"}
           changed={changed}
@@ -541,8 +600,7 @@ export function FillerLinesRow({
             />
           </div>
         </RowEditor>
-      )}
-    </div>
+      </EditableSetting>
   );
 }
 
@@ -713,7 +771,10 @@ export function AgentVoiceRows({
   others,
   waitingFor,
   rows = ["silence", "filler", "sound"],
+  says,
 }: {
+  /** The half of the quiet-caller settings one sentence says (`SilenceRow`). */
+  says?: "asking" | "hangUp";
   /** Which of the three rows to draw, in their fixed order. */
   rows?: readonly VoiceRow[];
   idPrefix: string;
@@ -753,6 +814,7 @@ export function AgentVoiceRows({
   return (
     <>
       {drawn.includes("silence") && <SilenceRow
+        says={says}
         idPrefix={idPrefix}
         hint={rowSource([
           data.nudge_after_seconds_source,

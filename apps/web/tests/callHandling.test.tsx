@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { AgentCallHandlingRows } from "@/app/c/[slug]/agents/panels/callHandling";
+import { AgentCallHandlingRows, PatientInfo } from "@/app/c/[slug]/agents/panels/callHandling";
 import { BackgroundSound } from "@/app/c/[slug]/agents/panels/delivery";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { ToastProvider } from "@/components/arc/toast";
@@ -128,6 +128,16 @@ async function press(name: RegExp | string) {
   });
 }
 
+/** Opens the call's moments, where each setting is a value in a sentence (D-1227). */
+const tune = () => press("Fine-tune");
+
+/** Opens one value's editor. */
+async function change(name: string) {
+  if (screen.queryByRole("button", { name: "Fine-tune" })) await tune();
+  else if (!screen.queryByRole("list", { name: "A call, moment by moment" })) await tune();
+  await press(`Change: ${name}`);
+}
+
 async function pick(name: RegExp | string) {
   await act(async () => {
     fireEvent.click(await screen.findByRole("radio", { name }));
@@ -146,12 +156,10 @@ describe("one agent's call handling", () => {
         turn_silence_source: "organization",
       }),
     });
-    await screen.findByText("Unhurried (0.7 seconds)");
+    await change("Pause before the agent replies");
+    // The sentence says it, and the open editor says whose it is.
+    expect(screen.getByRole("button", { name: "Close: Pause before the agent replies" }).textContent).toBe("without hurry");
     expect(screen.getByText("Just this agent")).toBeTruthy();
-    const [pauseChange] = screen.getAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(pauseChange);
-    });
     // Whom it is for is asked once there is a change.
     expect(screen.queryByRole("radio", { name: /^Just this agent/ })).toBeNull();
     await press("Use the setting your agents share: Relaxed (0.5 seconds)");
@@ -162,7 +170,11 @@ describe("one agent's call handling", () => {
     expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
       turn_silence_ms: null,
     });
-    await screen.findByText("All my agents");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Change: Pause before the agent replies" }).textContent).toBe(
+        "after a short breath",
+      ),
+    );
   });
 
   it("holds a custom pause inside the server's range and saves it in milliseconds", async () => {
@@ -172,10 +184,7 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent({ turn_silence_ms: null, turn_silence_source: "organization" }),
       [`PATCH ${AGENT_PATH}`]: agent({ turn_silence_ms: 3000, turn_silence_ms_effective: 3000 }),
     });
-    const [pauseChange] = await screen.findAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(pauseChange);
-    });
+    await change("Pause before the agent replies");
     // The named pauses first; the slider only for one of one's own.
     expect(screen.getByText("This is the setting your agents share.")).toBeTruthy();
     expect(screen.queryByRole("slider")).toBeNull();
@@ -206,17 +215,12 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent({ turn_silence_ms: null, turn_silence_source: "organization" }),
       [`PATCH ${AGENT_PATH}`]: stillLoading(),
     });
-    const changes = await screen.findAllByRole("button", { name: /^Change:/ });
-    // A change in the hang-up row, whose answer never comes back, then one in the pause row.
-    await act(async () => {
-      fireEvent.click(changes[1]!);
-    });
+    // A change in the hang-up, whose answer never comes back, then one in the pause.
+    await change("Hang up when the conversation ends");
     await act(async () => {
       fireEvent.click(screen.getByRole("switch", { name: /^Hang up when the agent has finished/ }));
     });
-    await act(async () => {
-      fireEvent.click(changes[0]!);
-    });
+    await change("Pause before the agent replies");
     await press("Save");
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1));
 
@@ -241,10 +245,7 @@ describe("one agent's call handling", () => {
         end_call_on_finish_source: "agent",
       }),
     });
-    const changes = await screen.findAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(changes[1]);
-    });
+    await change("Hang up when the conversation ends");
     expect(screen.getByText("This is the WHYB Voice default.")).toBeTruthy();
     const hangUp = screen.getByRole("switch", { name: /^Hang up when the agent has finished/ });
     expect((hangUp as HTMLInputElement).checked).toBe(true);
@@ -267,13 +268,16 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent(),
       [`PATCH ${AGENT_PATH}`]: agent({ opening_waits_for_caller: true }),
     });
-    await screen.findAllByText("Wait for them to say hello");
-    // Off, the row's line says what off does, never what on would.
+    await tune();
+    expect(screen.getByText(/^Speaks/).textContent).toContain("as soon as the call connects");
+    await change("Wait for them to say hello");
+    // Off, the line says what off does, never what on would.
     expect(screen.getByText("The agent speaks as soon as the call connects.")).toBeTruthy();
     expect(screen.queryByText(/The agent speaks after their hello/)).toBeNull();
-    // The agent's own setting: a switch on its row, with nothing to open and no default to follow.
-    const waits = screen.getByRole("switch", { name: /^Wait for them to say hello/ });
+    // The agent's own setting: a switch, with no default to follow and nobody else to change.
+    const waits = screen.getByRole("switch", { name: /^Wait for their hello/ });
     expect((waits as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByText("Use this for all my agents")).toBeNull();
     await act(async () => {
       fireEvent.click(waits);
     });
@@ -281,9 +285,7 @@ describe("one agent's call handling", () => {
     expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
       opening_waits_for_caller: true,
     });
-    await waitFor(() =>
-      expect((screen.getByRole("switch", { name: /^Wait for them/ }) as HTMLInputElement).checked).toBe(true),
-    );
+    expect(await screen.findByText(/^Waits for/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
   });
 
@@ -303,14 +305,20 @@ describe("one agent's call handling", () => {
       [ORG_PATH]: organization({ bounds }),
       [AGENT_PATH]: agent({ opening_waits_for_caller: true, bounds }),
     });
-    const hello = await screen.findByText("Wait for them to say hello");
-    const row = hello.closest("div.grid, div.flex, dl, li, div")?.parentElement;
-    expect(screen.queryByText(/after their hello/)).toBeNull();
-    expect(row?.textContent).not.toContain("On");
-    expect(screen.queryByText(/While it looks something up|asks again/i)).toBeNull();
-    // The pause, the hang-up and the quiet caller are what is left to change.
-    expect(screen.getAllByRole("button", { name: /^Change:/ })).toHaveLength(3);
-    expect(screen.getByText(/^Asks once after /)).toBeTruthy();
+    await tune();
+    // Read, not pressed: it speaks first whatever the agent holds.
+    expect(screen.getByText(/^Speaks/).textContent).toContain("as soon as the call connects");
+    expect(screen.queryByRole("button", { name: /Wait for them to say hello/ })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "When it looks something up" })).toBeNull();
+    expect(screen.queryByText(/checks on them/)).toBeNull();
+    // The pause, the hang-up and the quiet caller are what is left to change, and it asks once.
+    expect(screen.getAllByRole("button", { name: /^Change:/ }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Change: Pause before the agent replies",
+      "Change: What it asks",
+      "Change: If the caller goes quiet",
+      "Change: Hang up when the conversation ends",
+      "Change: Silence before it hangs up",
+    ]);
   });
 
   it("hides how long to wait for hello until the platform offers it", async () => {
@@ -319,9 +327,9 @@ describe("one agent's call handling", () => {
       [ORG_PATH]: organization(),
       [AGENT_PATH]: agent({ opening_waits_for_caller: true }),
     });
-    await screen.findAllByText("Wait for them to say hello");
-    expect(screen.getByText(/after their hello, or after 2 seconds\./)).toBeTruthy();
-    expect(screen.queryByText("How long to wait for hello")).toBeNull();
+    await tune();
+    expect(screen.getByText(/^Waits for/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Change: How long to wait for hello" })).toBeNull();
   });
 
   it("sets how long to wait for hello for this agent, under the switch, in tenths", async () => {
@@ -346,12 +354,8 @@ describe("one agent's call handling", () => {
         bounds: offered,
       }),
     });
-    await screen.findByText("How long to wait for hello");
-    expect(screen.getByText(/after their hello, or after 1.5 seconds\./)).toBeTruthy();
-    const changes = screen.getAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(changes[2]);
-    });
+    await change("How long to wait for hello");
+    expect(screen.getByRole("button", { name: "Close: How long to wait for hello" }).textContent).toBe("1.5 seconds");
     const slider = screen.getByLabelText("Wait") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["500", "10000", "100"]);
     await act(async () => {
@@ -380,10 +384,7 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent(),
       [`POST ${ALL_PATH}`]: allAgents(organization({ turn_silence_ms: 700, turn_silence_ms_effective: 700 }), 3),
     });
-    const [pauseChange] = await screen.findAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(pauseChange);
-    });
+    await change("Pause before the agent replies");
     // Just this agent, unchanged: nothing to save yet.
     expect(screen.queryByRole("button", { name: "Save pause" })).toBeNull();
     await press("Use this for all my agents");
@@ -409,10 +410,7 @@ describe("one agent's call handling", () => {
         detail: "Only the account owner can change every agent.",
       }),
     });
-    const changes = await screen.findAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(changes[1]);
-    });
+    await change("Hang up when the conversation ends");
     await press("Use this for all my agents");
     expect(screen.getByText("Every agent uses this, and so will new ones.")).toBeTruthy();
     await press("Save for all agents");
@@ -428,24 +426,16 @@ describe("one agent's call handling", () => {
       [ORG_PATH]: organization(),
       [AGENT_PATH]: agent(),
     });
-    const [pauseChange, hangUpChange] = await screen.findAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(pauseChange!);
-    });
-    // Change becomes Close where it stands.
-    expect(pauseChange!.textContent).toBe("Close");
-    await act(async () => {
-      fireEvent.click(hangUpChange!);
-    });
+    await change("Pause before the agent replies");
+    expect(screen.getByRole("radio", { name: "Quick" })).toBeTruthy();
+    await press("Change: Hang up when the conversation ends");
     expect(screen.getAllByRole("button", { name: /^Close:/ })).toHaveLength(1);
     expect(screen.queryByRole("radio", { name: "Quick" })).toBeNull();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("switch", { name: /^Hang up when the agent has finished/ }));
     });
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: /^Change:/ })[0]!);
-    });
+    await press("Change: Pause before the agent replies");
     expect(screen.getByRole("switch", { name: /^Hang up when the agent has finished/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Quick" })).toBeTruthy();
   });
@@ -461,27 +451,11 @@ describe("one agent's call handling", () => {
       }),
       [`POST ${ALL_PATH}`]: allAgents(organization({ turn_silence_ms: 500, turn_silence_ms_effective: 500 }), 0),
     });
-    const [pauseChange] = await screen.findAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(pauseChange!);
-    });
+    await change("Pause before the agent replies");
     await press("Use this for all my agents");
     await press("Save for all agents");
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "POST")?.body ?? "{}")).toEqual({ turn_silence_ms: 500 });
-  });
-
-  it("keeps waiting for hello to this agent alone", async () => {
-    await renderClientPage(rows(), {
-      "/v1/me": OWNER,
-      [ORG_PATH]: organization(),
-      [AGENT_PATH]: agent(),
-    });
-    const changes = await screen.findAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(changes[2]);
-    });
-    expect(screen.queryByRole("radio", { name: /^All my agents/ })).toBeNull();
   });
 
   it("offers no change to the switch to someone who cannot make it", async () => {
@@ -489,8 +463,8 @@ describe("one agent's call handling", () => {
       "/v1/me": STAFF,
       [AGENT_PATH]: agent({ opening_waits_for_caller: true }),
     });
-    await screen.findAllByText("Wait for them to say hello");
-    expect(screen.getByText(/The agent speaks after their hello/)).toBeTruthy();
+    await tune();
+    expect(screen.getByText(/^Waits for/).textContent).toContain("their hello");
     expect(screen.queryByRole("button", { name: /^Change:/ })).toBeNull();
   });
 });
@@ -511,11 +485,7 @@ describe("the voice settings", () => {
       [AGENT_PATH]: agent(),
       [`POST ${ALL_PATH}`]: allAgents(organization({ nudge_after_seconds: 0, nudge_after_seconds_effective: 0 }), 1),
     });
-    await screen.findByText("hangs up at 20 seconds");
-    const changes = screen.getAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(changes[2]);
-    });
+    await change("If the caller goes quiet");
     await press("Use this for all my agents");
     expect(screen.getByText("Every agent uses this. 1 agent that has its own setting will change too.")).toBeTruthy();
     await pick("Never ask");
@@ -533,45 +503,42 @@ describe("the voice settings", () => {
     expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
   });
 
-  it("sets the wait, the count, the agent's own question and the hang-up, each inside the server's range", async () => {
+  const OWN = { nudge_after_seconds: null, nudge_count: null, nudge_phrase: null, end_after_silence_seconds: null };
+
+  it.each([
+    ["If the caller goes quiet", "Quiet before asking", ["10", "180", "15"], "12", { nudge_after_seconds: 12 }],
+    ["How many times it asks", "How many times", ["1", "5", "1"], "3", { nudge_count: 3 }],
+    // Past the server's range, the slider stops at its end.
+    ["Silence before it hangs up", "Silence before hanging up", null, "999", { end_after_silence_seconds: 180 }],
+  ])("sets one value of the quiet caller at a time: %s", async (name, label, range, value, sent) => {
     const { calls } = await renderClientPage(<AgentCallHandlingRows agentId="agent-1" />, {
       "/v1/me": OWNER,
       [ORG_PATH]: organization(),
       [AGENT_PATH]: agent(),
-      [`PATCH ${AGENT_PATH}`]: agent({
-        nudge_after_seconds: 12,
-        nudge_after_seconds_effective: 12,
-        nudge_count: 3,
-        nudge_count_effective: 3,
-        end_after_silence_seconds: 180,
-        end_after_silence_seconds_effective: 180,
-      }),
+      [`PATCH ${AGENT_PATH}`]: agent(),
     });
-    await screen.findByText("hangs up at 20 seconds");
-    const changes = screen.getAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(changes[2]);
-    });
-    // Nothing is offered as a bare number box; the rule for an empty box is gone with it.
+    await change(name);
+    // Only what was pressed: never a bare number box, and none of the other three.
     expect(screen.queryByRole("spinbutton")).toBeNull();
-    expect(screen.queryByText(/empty:/)).toBeNull();
-
-    const wait = screen.getByLabelText("Quiet before asking") as HTMLInputElement;
-    expect([wait.min, wait.max, wait.value]).toEqual(["10", "180", "15"]);
+    expect(screen.getAllByRole("slider")).toHaveLength(1);
+    const slider = screen.getByLabelText(label) as HTMLInputElement;
+    if (range) expect([slider.min, slider.max, slider.value]).toEqual(range);
     await act(async () => {
-      fireEvent.change(wait, { target: { value: "12" } });
+      fireEvent.change(slider, { target: { value } });
     });
-    expect(wait.getAttribute("aria-valuetext")).toBe("12 seconds");
-    const times = screen.getByLabelText("How many times") as HTMLInputElement;
-    expect([times.min, times.max, times.value]).toEqual(["1", "5", "1"]);
-    await act(async () => {
-      fireEvent.change(times, { target: { value: "3" } });
-    });
-    expect(times.getAttribute("aria-valuetext")).toBe("3 times");
+    await press("Save");
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({ ...OWN, ...sent });
+  });
 
-    // The other two parts are folded, each saying what it is set to.
-    expect(screen.getByText("Hangs up after 20 seconds of silence")).toBeTruthy();
-    fireEvent.click(screen.getByText("What it asks: the standard question"));
+  it("asks in the agent's own words, and not in none", async () => {
+    const { calls } = await renderClientPage(<AgentCallHandlingRows agentId="agent-1" />, {
+      "/v1/me": OWNER,
+      [ORG_PATH]: organization(),
+      [AGENT_PATH]: agent(),
+      [`PATCH ${AGENT_PATH}`]: agent({ nudge_phrase: "Hello, still with me?", nudge_phrase_effective: "Hello, still with me?" }),
+    });
+    await change("What it asks");
     await pick("Our own words");
     const question = screen.getByLabelText("The question");
     await act(async () => {
@@ -581,18 +548,13 @@ describe("the voice settings", () => {
     await act(async () => {
       fireEvent.change(question, { target: { value: " Hello, still with me? " } });
     });
-
-    await act(async () => {
-      fireEvent.change(screen.getByLabelText("Silence before hanging up"), { target: { value: "999" } });
-    });
     await press("Save");
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
-      nudge_after_seconds: 12,
-      nudge_count: 3,
+      ...OWN,
       nudge_phrase: "Hello, still with me?",
-      end_after_silence_seconds: 180,
     });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Change: What it asks" }).textContent).toBe("in your words"));
   });
 
   it("sends an agent's own lines, trimmed, and refuses a line that is too long", async () => {
@@ -606,11 +568,7 @@ describe("the voice settings", () => {
         filler_lines_source: "agent",
       }),
     });
-    await screen.findByText("The standard lines");
-    const changes = screen.getAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(changes[3]);
-    });
+    await change("Lines the agent says while it looks something up");
     await pick("Our own lines");
     const box = screen.getByLabelText(/One line per row/);
     await act(async () => {
@@ -626,7 +584,7 @@ describe("the voice settings", () => {
     expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
       filler_lines: ["One moment please"],
     });
-    await screen.findByText("1 line of your own");
+    await screen.findByText("a line of your own");
   });
 
   it("leaves the background sound to the Voice section", async () => {
@@ -635,7 +593,7 @@ describe("the voice settings", () => {
       [ORG_PATH]: organization(),
       [AGENT_PATH]: agent(),
     });
-    await screen.findByText("Pause before the agent replies");
+    await tune();
     expect(screen.queryByText("Background sound")).toBeNull();
   });
 
@@ -697,10 +655,7 @@ describe("a client's call handling defaults, from the operator console", () => {
     );
     await screen.findByText("Relaxed (0.5 seconds)");
     expect(screen.getByText("This client's default")).toBeTruthy();
-    const [pauseChange] = await screen.findAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(pauseChange!);
-    });
+    await press("Change: Pause before the agent replies");
     expect(screen.getByRole("button", { name: /^Use the WHYB Voice default/ })).toBeTruthy();
     await pick("Unhurried");
     await press("Save pause");
@@ -759,12 +714,9 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
         reask_after_ms_source: "agent",
       }),
     });
-    await screen.findByText("Check after an unanswered question");
-    expect(screen.getByText("After 5 seconds")).toBeTruthy();
-    const changes = screen.getAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(changes[changes.length - 1]);
-    });
+    await tune();
+    expect(screen.getByText("after 5 seconds")).toBeTruthy();
+    await change("Check after an unanswered question");
     const slider = screen.getByLabelText("Wait before checking") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["1500", "10000", "100"]);
     await pick("Never");
@@ -774,7 +726,7 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
     expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
       reask_after_ms: 0,
     });
-    await screen.findByText("Never");
+    await screen.findByText("never");
   });
 
   it("applies the preset in one tap, says what it does, and then reads as in use", async () => {
@@ -796,46 +748,56 @@ describe("asking an unanswered question again, and the 'Give callers time' prese
       [`PATCH ${AGENT_PATH}`]: agent({ nudge_after_seconds: 25 }),
       [`POST ${PATIENT_PATH}`]: applied,
     });
-    await screen.findAllByText("Give callers time");
-    expect(screen.getByText(/Waits while callers do something on their phone/)).toBeTruthy();
-    // How it works names the agent's own question and every value the preset sets.
-    await press("About Give callers time");
-    const tip = await screen.findByText(/^Asks "కనిపించిందా అండి\?"/);
-    expect(tip.textContent).toBe('Asks "కనిపించిందా అండి?" after 20 seconds of quiet, up to 3 times.');
-    expect(screen.getByText("Hangs up only after 2 minutes of silence.")).toBeTruthy();
-    expect(screen.getByText("Lets a call run for at least 15 minutes.")).toBeTruthy();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: /^Give callers time/ }));
-    });
+    const style = (name: RegExp) => screen.getByRole("radio", { name }) as HTMLInputElement;
+    // Something of its own is set, so it is neither of the other two.
+    expect(((await screen.findByRole("radio", { name: /^Your own/ })) as HTMLInputElement).checked).toBe(true);
+    await pick(/^Patient/);
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url.endsWith(PATIENT_PATH))).toBe(true));
-    await waitFor(() =>
-      expect((screen.getByRole("switch", { name: /^Give callers time/ }) as HTMLInputElement).checked).toBe(true),
-    );
-    expect(screen.getByText("hangs up at 2 minutes")).toBeTruthy();
+    await waitFor(() => expect(style(/^Patient/).checked).toBe(true));
+    await tune();
+    expect(screen.getByRole("button", { name: "Change: Silence before it hangs up" }).textContent).toBe("2 minutes");
     expect(container.textContent).not.toMatch(/bolna|cartesia|sarvam/i);
 
-    // Switched off again, the agent's own settings from before go back.
-    await act(async () => {
-      fireEvent.click(screen.getByRole("switch", { name: /^Give callers time/ }));
-    });
+    // Undone, the agent's own settings from before go back, and nothing else is made its own.
+    expect(screen.getByText(/^Changed to Patient\./)).toBeTruthy();
+    await press("Undo");
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
-    expect(JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}")).toEqual({
-      nudge_after_seconds: 25,
-      nudge_count: null,
-      nudge_phrase: null,
-      end_after_silence_seconds: null,
-      reask_after_ms: null,
-    });
+    const sent = JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}");
+    expect(sent).toMatchObject({ nudge_after_seconds: 25, nudge_count: null, reask_after_ms: null, turn_silence_ms: 700 });
+    expect(sent).not.toHaveProperty("opening_waits_for_caller");
+    await waitFor(() => expect(screen.queryByText(/^Changed to/)).toBeNull());
   });
 
-  it("offers no preset to someone who cannot change the agent's settings", async () => {
+  it("says behind the section's (i) everything Patient sets", async () => {
+    await renderClientPage(<PatientInfo agentId="agent-1" />, { "/v1/me": OWNER, [AGENT_PATH]: agent() });
+    expect(await screen.findByText('Asks "కనిపించిందా అండి?" after 20 seconds of quiet, up to 3 times.')).toBeTruthy();
+    expect(screen.getByText("Hangs up only after 2 minutes of silence.")).toBeTruthy();
+    expect(screen.getByText("Lets a call run for at least 15 minutes.")).toBeTruthy();
+  });
+
+  it("goes back to Standard by dropping every value of its own, with the way back beside it", async () => {
+    const { calls } = await renderClientPage(rows(), {
+      "/v1/me": OWNER,
+      [ORG_PATH]: organization(),
+      [AGENT_PATH]: agent({ filler_lines: ["One moment"] }),
+      [`PATCH ${AGENT_PATH}`]: agent({ turn_silence_ms: null, turn_silence_source: "platform", filler_lines: null }),
+    });
+    await pick(/^Standard/);
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    const sent = JSON.parse(calls.find((c) => c.method === "PATCH")?.body ?? "{}");
+    expect(Object.values(sent).every((value) => value === null)).toBe(true);
+    expect(sent).toHaveProperty("filler_lines");
+    expect(await screen.findByText(/^Changed to Standard\./)).toBeTruthy();
+  });
+
+  it("offers no style to someone who cannot change the agent's settings", async () => {
     await renderClientPage(<AgentCallHandlingRows agentId="agent-1" />, {
       "/v1/me": STAFF,
       [AGENT_PATH]: agent(),
     });
-    const row = await screen.findByText("Give callers time");
-    expect(screen.queryByRole("switch", { name: /^Give callers time/ })).toBeNull();
-    expect(row.closest("div.space-y-2, div")?.parentElement?.parentElement?.textContent).toContain("Off");
+    expect(((await screen.findByRole("radio", { name: /^Patient/ })) as HTMLInputElement).disabled).toBe(true);
+    await tune();
+    expect(screen.queryByRole("button", { name: /^Change:/ })).toBeNull();
   });
 });
 
@@ -851,13 +813,9 @@ describe("the wait before a filler line (D-1064)", () => {
         thinking_delay_ms_source: "agent",
       }),
     });
-    await screen.findByText("How long it stays quiet while it looks something up");
+    await tune();
     expect(screen.getByText("3.5 seconds")).toBeTruthy();
-    // The row sits just above "Check after an unanswered question", the last one.
-    const changes = screen.getAllByRole("button", { name: /^Change:/ });
-    await act(async () => {
-      fireEvent.click(changes[changes.length - 2]);
-    });
+    await change("How long it stays quiet while it looks something up");
     const slider = screen.getByLabelText("Wait") as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["200", "5000", "100"]);
     await act(async () => {

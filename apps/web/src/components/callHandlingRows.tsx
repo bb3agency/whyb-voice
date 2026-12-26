@@ -26,9 +26,11 @@
  */
 
 import { Check } from "lucide-react";
+import { createPortal } from "react-dom";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { ActionButton, retryCanCure, type FeedbackStatus } from "@/components/arc/feedback";
+import { SentenceSlot, ValueChip } from "@/components/callSentence";
 import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
@@ -40,6 +42,7 @@ import {
   REASK_NEVER,
   STANDARD_OPENING_WAIT_MS,
   formatPause,
+  pauseInWords,
   pauseLabel,
   reaskLabel,
   sourceLabel,
@@ -217,12 +220,17 @@ const OpenRows = createContext<Set<RefObject<OpenRow>> | null>(null);
 
 /** The rows of one list, which keep one editor open at a time. */
 export function CallHandlingRows({ children, className }: { children: ReactNode; className?: string }) {
-  const [rows] = useState(() => new Set<RefObject<OpenRow>>());
   return (
-    <OpenRows.Provider value={rows}>
+    <OneEditorOpen>
       <SettingRows className={className}>{children}</SettingRows>
-    </OpenRows.Provider>
+    </OneEditorOpen>
   );
+}
+
+/** Settings that keep one editor open between them, however they are laid out. */
+export function OneEditorOpen({ children }: { children: ReactNode }) {
+  const [rows] = useState(() => new Set<RefObject<OpenRow>>());
+  return <OpenRows.Provider value={rows}>{children}</OpenRows.Provider>;
 }
 
 /**
@@ -264,6 +272,20 @@ export function useRowChange(editor: { editing: boolean; close: () => void; self
   useUnsavedGuard(changed);
 }
 
+/** Gives the button that opened an editor the keyboard's place back once the editor closes. */
+function useFocusBack(editing: boolean): RefObject<HTMLButtonElement | null> {
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(editing);
+  useEffect(() => {
+    // Only the focus the closed editor took with it: a person who has moved on is left alone.
+    if (wasOpen.current && !editing && document.activeElement === document.body) {
+      button.current?.focus({ preventScroll: true });
+    }
+    wasOpen.current = editing;
+  }, [editing]);
+  return button;
+}
+
 /**
  * "Change", and "Close" in the same place while the open editor holds nothing to save. A save
  * closes the editor, so the row says "Saved" here and takes back the keyboard's place.
@@ -287,15 +309,7 @@ export function RowAction({
   onOpen: () => void;
   onClose: () => void;
 }): ReactNode {
-  const button = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(editing);
-  useEffect(() => {
-    // Only the focus the closed editor took with it: a person who has moved on is left alone.
-    if (wasOpen.current && !editing && document.activeElement === document.body) {
-      button.current?.focus({ preventScroll: true });
-    }
-    wasOpen.current = editing;
-  }, [editing]);
+  const button = useFocusBack(editing);
   if (!canChange || (changed && editing)) return null;
   return (
     <span className="inline-flex items-center gap-2">
@@ -318,6 +332,93 @@ export function RowAction({
         {editing ? "Close" : "Change"}
       </button>
     </span>
+  );
+}
+
+/**
+ * One setting with its editor (`children`, drawn while it is open), in whichever of its two looks the
+ * place asks for: a row of its name and value, or, inside a `SettingLine`, a value in a sentence with
+ * the editor under it. What a row says beside its name stands in the editor then.
+ */
+export function EditableSetting({
+  name,
+  hint,
+  info,
+  value,
+  inSentence,
+  canChange,
+  editing,
+  changed,
+  status,
+  onOpen,
+  onClose,
+  below,
+  children,
+}: {
+  name: string;
+  hint?: ReactNode;
+  info?: ReactNode;
+  value: ReactNode;
+  /** The value as the sentence says it. */
+  inSentence?: ReactNode;
+  canChange: boolean;
+  editing: boolean;
+  changed: boolean;
+  status: FeedbackStatus;
+  onOpen: () => void;
+  onClose: () => void;
+  /** Stands under a row, open or closed. */
+  below?: ReactNode;
+  children?: ReactNode;
+}) {
+  const sentence = useContext(SentenceSlot);
+  const chip = useFocusBack(editing);
+  if (sentence === null)
+    return (
+      <div>
+        <SettingRow
+          label={name}
+          hint={hint}
+          info={info}
+          value={value}
+          action={
+            <RowAction name={name} canChange={canChange} editing={editing} changed={changed} status={status} onOpen={onOpen} onClose={onClose} />
+          }
+        />
+        {below}
+        {editing && children}
+      </div>
+    );
+  return (
+    <>
+      <ValueChip
+        ref={chip}
+        name={name}
+        open={editing}
+        saved={!editing && status === "success"}
+        // A change in the editor is saved or cancelled there, never lost by a press here.
+        onPress={!canChange ? undefined : editing ? (changed ? () => undefined : onClose) : onOpen}
+      >
+        {inSentence ?? value}
+      </ValueChip>
+      {editing && sentence.slot
+        ? createPortal(
+            <div className="space-y-3">
+              <p className="text-body font-semibold text-ink">
+                {name}
+                {info ? (
+                  <InfoTip label={name} afterWords>
+                    {info}
+                  </InfoTip>
+                ) : null}
+                {hint ? <span className="block text-meta font-normal text-ink-muted">{hint}</span> : null}
+              </p>
+              {children}
+            </div>,
+            sentence.slot,
+          )
+        : null}
+    </>
   );
 }
 
@@ -460,6 +561,7 @@ function InheritedRow<T>({
   hint,
   info,
   summary,
+  inSentence,
   saveLabel = "Save",
   held,
   below,
@@ -472,6 +574,8 @@ function InheritedRow<T>({
   info: ReactNode;
   /** The value in force, in words. */
   summary: ReactNode;
+  /** The value as a sentence says it, where that is not `summary`. */
+  inSentence?: ReactNode;
   saveLabel?: string;
   /** What the control starts on: the value in force, inside the control's range. */
   held: T;
@@ -498,18 +602,20 @@ function InheritedRow<T>({
   const following = form.pick === "held" && own === null && !(forAll && source === "organization");
 
   return (
-    <div>
-      <SettingRow
-        label={label}
-        hint={hint}
-        info={info}
-        value={summary}
-        action={
-          <RowAction name={label} canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
-        }
-      />
-      {below}
-      {editing && (
+    <EditableSetting
+      name={label}
+      hint={hint}
+      info={info}
+      value={summary}
+      inSentence={inSentence}
+      canChange={canChange}
+      editing={editing}
+      changed={changed}
+      status={status}
+      onOpen={editor.open}
+      onClose={close}
+      below={below}
+    >
         <RowEditor
           label={save.label}
           changed={changed}
@@ -556,8 +662,7 @@ function InheritedRow<T>({
             />
           </div>
         </RowEditor>
-      )}
-    </div>
+    </EditableSetting>
   );
 }
 
@@ -583,6 +688,7 @@ export function PauseRow({
         </p>
       }
       summary={pauseLabel(row.effective)}
+      inSentence={pauseInWords(row.effective)}
       saveLabel="Save pause"
       held={clamp(row.own ?? row.effective, minMs, maxMs)}
     >
@@ -659,6 +765,7 @@ export function HangUpRow(row: RowProps<boolean>) {
       hint={row.sourceHint ?? chosenBy(sourceLabel(row.source))}
       info={<p>{HANG_UP_INFO}</p>}
       summary={row.effective ? "On" : "Off"}
+      inSentence={row.effective ? "Hangs up" : "Stays on the line"}
       held={row.own ?? row.effective}
       below={
         row.effective ? undefined : (
@@ -725,6 +832,37 @@ export function OpeningWaitsRow({
   error: Error | null;
   onSave: (next: boolean, done: () => void) => void;
 }) {
+  const sentence = useContext(SentenceSlot);
+  const [editing, setEditing] = useState(false);
+  if (sentence !== null)
+    return (
+      <EditableSetting
+        name="Wait for them to say hello"
+        info={
+          <>
+            <p>{OPENING_WAITS_INFO}</p>
+            <p className="mt-2">{CALL_HANDLING_NEXT_CALL}</p>
+          </>
+        }
+        value={on ? "their hello" : "as soon as the call connects"}
+        canChange={canChange}
+        editing={editing}
+        changed={false}
+        status={status}
+        onOpen={() => setEditing(true)}
+        onClose={() => setEditing(false)}
+      >
+        <ToggleSwitch
+          label="Wait for their hello"
+          hint={on ? openingWaitsLine(waitMs) : OPENING_SPEAKS_LINE}
+          checked={on}
+          status={status}
+          disabled={waitingFor != null}
+          onChange={(next) => onSave(next, () => undefined)}
+        />
+        {error && <ProblemNotice error={error} />}
+      </EditableSetting>
+    );
   return (
     <div>
       <SettingRow
@@ -798,6 +936,7 @@ export function ReaskRow({
       hint={row.sourceHint ?? chosenBy(sourceLabel(row.source))}
       info={<p>{REASK_INFO}</p>}
       summary={reaskLabel(row.effective)}
+      inSentence={reaskLabel(row.effective).toLowerCase()}
       held={inForce === REASK_NEVER ? REASK_NEVER : clamp(inForce, minMs, maxMs)}
     >
       {(ms, set) => {

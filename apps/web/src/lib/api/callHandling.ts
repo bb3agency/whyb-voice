@@ -70,10 +70,10 @@ export const callerHelpKeys = {
 };
 
 /** The three pauses offered by name; anything else in range is a custom value. */
-export const PAUSE_PRESETS: readonly { ms: number; label: string; hint: string }[] = [
-  { ms: 250, label: "Quick", hint: "Replies as soon as the caller stops." },
-  { ms: 500, label: "Relaxed", hint: "A short breath before replying." },
-  { ms: 700, label: "Unhurried", hint: "Good for callers reading out numbers." },
+export const PAUSE_PRESETS: readonly { ms: number; label: string; hint: string; how: string }[] = [
+  { ms: 250, label: "Quick", hint: "Replies as soon as the caller stops.", how: "quickly" },
+  { ms: 500, label: "Relaxed", hint: "A short breath before replying.", how: "after a short breath" },
+  { ms: 700, label: "Unhurried", hint: "Good for callers reading out numbers.", how: "without hurry" },
 ];
 
 const seconds = (n: number) => (n === 1 ? "1 second" : `${n} seconds`);
@@ -87,6 +87,11 @@ export function formatPause(ms: number): string {
 export function pauseLabel(ms: number): string {
   const preset = PAUSE_PRESETS.find((p) => p.ms === ms);
   return preset ? `${preset.label} (${formatPause(ms)})` : formatPause(ms);
+}
+
+/** The pause as a sentence says it: "Replies quickly once they stop". */
+export function pauseInWords(ms: number): string {
+  return PAUSE_PRESETS.find((p) => p.ms === ms)?.how ?? `after ${formatPause(ms)}`;
 }
 
 /** Where a value in force comes from, in the words of the "Just this agent / All my agents"
