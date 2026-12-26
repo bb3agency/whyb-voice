@@ -35,6 +35,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import Final, Literal, cast, get_args
 from uuid import UUID
 
@@ -1207,6 +1208,18 @@ def accent_name(tag: str | None) -> str | None:
     if not tag:
         return None
     return _tag_name(tag.strip())
+
+
+async def record_level(session: AsyncSession, *, voice_id: str, level_db: float | None) -> None:
+    """What a sample of the voice was measured at."""
+    await session.execute(
+        update(PlatformVoiceCatalogEntry)
+        .where(PlatformVoiceCatalogEntry.voice_id == voice_id)
+        .values(
+            speech_level_db=None if level_db is None else Decimal(f"{level_db:.2f}"),
+            speech_level_at=func.now(),
+        )
+    )
 
 
 async def record_preview(

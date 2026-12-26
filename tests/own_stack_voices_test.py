@@ -73,7 +73,7 @@ async def test_a_clear_preview_speaks_the_voices_own_model_and_language() -> Non
         language="hi-IN",
         tuning=ByokVoiceTuning(speed=Decimal("1.1")),
     )
-    assert (audio.data, audio.content_type) == (b"ID3audio", "audio/mpeg")
+    assert (audio.data, audio.content_type) == (b"ID3audio", "audio/wav")
     assert sent[0].headers["api-subscription-key"] == "sv-test"
     body = json.loads(sent[0].content)
     assert body["model"] == "bulbul:v4-flash"

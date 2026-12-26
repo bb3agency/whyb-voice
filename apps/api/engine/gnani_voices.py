@@ -31,7 +31,13 @@ from apps.api.engine.vendor_http import REQUEST_TIMEOUT_S, vendor_audio_request
 
 BASE_URL: Final = "https://api.vachana.ai"
 SPEECH_PATH: Final = "/api/v1/tts/inference"
-_PREVIEW_AUDIO: Final[dict[str, Any]] = {"sample_rate": 24000, "container": "mp3"}
+_PREVIEW_AUDIO: Final[dict[str, Any]] = {
+    "sample_rate": 24000,
+    "num_channels": 1,
+    "sample_width": 2,
+    "encoding": "linear_pcm",
+    "container": "wav",
+}
 
 _client: httpx.AsyncClient | None = None
 
@@ -79,7 +85,7 @@ async def speak(
     language: str | None,
     tuning: ByokVoiceTuning | None = None,
 ) -> PreviewAudio:
-    """One line in a Gnani voice as MP3, charged to our key per character. `voice_id` is our id;
+    """One line in a Gnani voice as WAV, charged to our key per character. `voice_id` is our id;
     only the speed of `tuning` exists here."""
     key = (get_settings().gnani_api_key or "").strip()
     if not key:

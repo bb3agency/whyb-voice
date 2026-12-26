@@ -887,6 +887,10 @@ class Settings(BaseSettings):
     #: Keep each agent's opening as sound, made when it is saved, so a call need not wait for a
     #: voice to say it (D-1145). Off, every opening is spoken live.
     own_loop_opening_ahead: bool = True
+    #: How loud every voice is made, in decibels under full scale over its speech, and the most one
+    #: is lifted or lowered to reach it (D-1242). 0 for the second leaves every voice as it comes.
+    own_loop_voice_level_db: int = Field(default=-18, ge=-30, le=-12)
+    own_loop_voice_lift_most_db: int = Field(default=24, ge=0, le=30)
     #: How sure the recogniser must be that a sound is speech, and how long the sound must last.
     #: Both are Sarvam's own defaults
     #: (`own-loop-findings/2026-12-02/sarvam/speech-to-text_realtime-streaming.md`, 0.3 and 250):

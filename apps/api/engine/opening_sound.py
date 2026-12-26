@@ -36,6 +36,7 @@ from apps.api.db.session import joined_tenant_session
 from apps.api.engine import cartesia_voices, koyal_voices, sarvam_voices
 from apps.api.engine.clear_companies import KOYAL, company_of, speaks_language
 from apps.api.engine.vendor_http import unreadable_answer
+from apps.api.engine.voice_levels import levelled_opening
 from apps.api.engine.voice_records import HeldAgent, read_agent
 from apps.api.engine.voice_sessions import SessionCall, build_session, first_words
 
@@ -78,7 +79,12 @@ def key_of(said: str, speaking: SpeakingConfig) -> str:
     if speaking.provider == "cartesia":
         # Only a call knows it (`SessionCall.studio_gender`), and it says nothing of this sound.
         voice["stand_in"] = None
-    told = {"made_as": _MADE_AS, "text": said, "speaking": voice}
+    # The sound is measured by itself (`voice_levels.levelled_opening`), whatever its voice was.
+    voice.pop("gain_db", None)
+    (voice["stand_in"] or {}).pop("gain_db", None)
+    settings = get_settings()
+    level = [settings.own_loop_voice_level_db, settings.own_loop_voice_lift_most_db]
+    told = {"made_as": _MADE_AS, "text": said, "speaking": voice, "level": level}
     return hashlib.sha256(json.dumps(told, sort_keys=True).encode()).hexdigest()
 
 
@@ -184,7 +190,7 @@ async def _spoken(want: Wanted) -> bytes:
     seconds = len(sound) / SAMPLE_RATE
     if len(sound) > MAX_BYTES or seconds < len(want.text) / _FASTEST_CHARS_PER_S:
         raise unreadable_answer("the opening came back too long or cut short")
-    return sound
+    return levelled_opening(sound, SAMPLE_RATE, volume=want.speaking.volume)
 
 
 def without_header(sound: bytes) -> bytes:

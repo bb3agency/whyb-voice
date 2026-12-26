@@ -81,6 +81,7 @@ from apps.api.agents.hosted_voices import (
     made_from_a_person,
     read_hosted_voice,
     record_clone_consent,
+    record_level,
     record_preview,
     rung_of_source,
     set_display_label,
@@ -1177,6 +1178,8 @@ async def fetch_preview(
         voice_id=row.vendor_id, text=payload.text, language=payload.language
     )
     data = audio.data
+    if audio.speech_level_db is not None:
+        await record_level(session, voice_id=row.voice_id, level_db=audio.speech_level_db)
     row = await _store_preview(session, voice_id=row.voice_id, data=data, source="vendor")
     await _audit(
         session,

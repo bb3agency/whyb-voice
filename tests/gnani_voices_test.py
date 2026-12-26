@@ -180,7 +180,7 @@ async def test_a_preview_is_asked_of_gnani_and_refused_by_name_without_a_key(
     sent = json.loads(asked[0].content)
     assert asked[0].headers["X-API-Key-ID"] == "gn-test"
     assert (sent["voice"], sent["model"], sent["language"]) == ("Lakshmi", "timbre-v3.0", "te-IN")
-    assert sent["audio_config"]["container"] == "mp3"
+    assert sent["audio_config"]["container"] == "wav"
 
 
 def test_the_key_is_checked_by_the_least_gnani_sells() -> None:

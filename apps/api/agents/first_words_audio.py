@@ -48,6 +48,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
 from apps.api.core.redis import get_redis
+from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine.catalogue import PreviewAudio
 
@@ -198,7 +199,10 @@ CLEAR_AUDITION_REASON: Final = (
 
 
 def _cache_key(*, voice: str, language: str, tuning: str, words: str) -> str:
-    digest = hashlib.sha256("\x1f".join((voice, language, tuning, words)).encode()).hexdigest()
+    settings = get_settings()
+    level = f"{settings.own_loop_voice_level_db}/{settings.own_loop_voice_lift_most_db}"
+    told = (voice, language, tuning, level, words)
+    digest = hashlib.sha256("\x1f".join(told).encode()).hexdigest()
     return f"{_CACHE_PREFIX}{digest}"
 
 

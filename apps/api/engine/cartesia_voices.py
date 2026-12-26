@@ -40,9 +40,9 @@ _PAGE_SIZE: Final = 100
 _MAX_PAGES: Final = 20
 _GENDERS: Final[dict[str, str]] = {"masculine": "male", "feminine": "female"}
 _PREVIEW_FORMAT: Final[dict[str, Any]] = {
-    "container": "mp3",
-    "sample_rate": 44100,
-    "bit_rate": 128000,
+    "container": "wav",
+    "encoding": "pcm_s16le",
+    "sample_rate": 24000,
 }
 
 _client: httpx.AsyncClient | None = None
@@ -165,7 +165,7 @@ async def speak(
     language: str | None,
     tuning: ByokVoiceTuning | None = None,
 ) -> PreviewAudio:
-    """One line in a Studio voice as MP3, charged to our key per character."""
+    """One line in a Studio voice as WAV, charged to our key per character."""
     tuned = generation_config(tuning, language)
     audio, content_type = await vendor_audio_request(
         _http(),

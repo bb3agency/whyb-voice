@@ -95,6 +95,7 @@ class LinkedVoice(_Accounted, TTSService):
         stand_in: SarvamLink | None,
         languages: tuple[str, list[str]],
         first_sound_s: float,
+        gains: tuple[float | None, float | None] = (None, None),
         **kwargs: Any,
     ) -> None:
         super().__init__(
@@ -107,6 +108,7 @@ class LinkedVoice(_Accounted, TTSService):
         self._languages, self._spoken_in, self._sounding = languages, {}, set()
         self._own, self._behind = own, stand_in
         self._link: VoiceLink = own
+        self._gain_db, self._behind_gain_db = gains
         self._first_sound_s = first_sound_s
         #: Until when the caller is still hearing what has been made, on the loop's clock.
         self._heard_until = 0.0
@@ -191,6 +193,7 @@ class LinkedVoice(_Accounted, TTSService):
         # account has, and it is not going to be asked again unless the stand-in fails.
         link.close()
         self._link = self._own if link is self._behind else self._behind
+        self._gain_db, self._behind_gain_db = self._behind_gain_db, self._gain_db
         if link is self._own and not self._ledger.stand_in_why:
             self._ledger.stand_in_why = lost.why
 

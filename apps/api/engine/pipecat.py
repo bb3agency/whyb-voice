@@ -1434,8 +1434,10 @@ class PipecatEngine:
         language: str | None,
         tuning: ByokVoiceTuning | None = None,
     ) -> PreviewAudio:
-        """One line in either rung's voice, spoken by the provider it belongs to."""
+        """One line in either rung's voice, spoken by the provider it belongs to and as loud as a
+        call would have it."""
         from apps.api.engine import cartesia_voices, gnani_voices, koyal_voices, sarvam_voices
+        from apps.api.engine.voice_levels import levelled
 
         speak = (
             sarvam_voices.speak
@@ -1446,7 +1448,11 @@ class PipecatEngine:
             if koyal_voice_of(voice_id) is not None
             else cartesia_voices.speak
         )
-        return await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
+        audio = await speak(voice_id=voice_id, text=text, language=language, tuning=tuning)
+        # A Clear voice of Sarvam's or Gnani's has no volume of its own to ask for.
+        volume = tuning.volume if tuning is not None else None
+        heard = volume if speak in (cartesia_voices.speak, koyal_voices.speak) else None
+        return levelled(audio, volume=float(heard) if heard is not None else None)
 
     async def list_voices(self) -> EngineVoiceListing:
         raise engine_lacks("tts", engine=self.name)

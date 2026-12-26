@@ -58,9 +58,9 @@ from tests.model_pricing_test import _purge_table
 from tests.own_call_loop_test import Place, carrier, config, loop, make_place
 from tests.own_key_engine_money_test import _attest, _call_on, _debits, _snapshot, clean_prices
 from tests.own_loop_fakes import FakeCarrier
-from whyb_shared import koyal_speech, voice_lines
+from whyb_shared import koyal_speech, loudness, voice_lines
 from whyb_shared.config import Settings
-from whyb_shared.voice_session import CallSpend, SpeakingConfig
+from whyb_shared.voice_session import CallSpend, SpeakingConfig, StandInVoice
 
 #: Fixtures of other files, used here by name.
 __all__ = ["carrier", "clean_prices", "loop"]
@@ -336,7 +336,7 @@ async def test_a_sample_is_spoken_by_plivo_in_the_voices_own_language(
         "text": "",
         "voice_id": "6uWzTest",
         "model_id": "koyal-v1",
-        "output_format": {"container": "mp3", "encoding": "mp3", "sample_rate": 24000},
+        "output_format": {"container": "wav", "encoding": "pcm_s16le", "sample_rate": 24000},
     }
     with pytest.raises(ProblemError) as unknown:
         await koyal_voices.speak(voice_id="koyal-te-x-1", text="Hi", language=None)
@@ -587,7 +587,7 @@ async def test_a_call_gets_the_voice_the_speech_account_and_a_mans_stand_in(
     assert (speaking["provider"], speaking["model"]) == ("plivo", "koyal-v1")
     assert (speaking["voice"], speaking["voice_language"]) == ("cXEjTest", "te")
     model, speaker = voice_lines.stand_in_voice("male")
-    assert speaking["stand_in"] == {"model": model, "voice": speaker}
+    assert speaking["stand_in"] == {"model": model, "voice": speaker, "gain_db": None}
     keys = session["keys"]
     assert (keys["plivo_id"], keys["plivo_token"]) == (ACCOUNT, TOKEN)
     assert keys["gnani"] is None and keys["cartesia"] is None
@@ -775,12 +775,33 @@ async def test_an_operator_is_shown_live_agents_whose_voice_has_another_language
 # --- the opening made ahead -----------------------------------------------------------------------
 
 
-def test_openings_made_before_there_were_koyal_voices_are_still_the_same_sound() -> None:
-    speaking = SpeakingConfig(provider="sarvam", model="bulbul:v3", voice="priya", language="te-IN")
-    before = speaking.model_dump(mode="json", exclude={"voice_language", "dictionary_version"})
-    told = {"made_as": opening_sound._MADE_AS, "text": "Hello", "speaking": before}
+def test_what_says_nothing_of_an_openings_sound_does_not_have_it_made_again() -> None:
+    speaking = SpeakingConfig(
+        provider="sarvam",
+        model="bulbul:v3",
+        voice="priya",
+        language="te-IN",
+        stand_in=StandInVoice(model="bulbul:v3", voice="amit"),
+    )
+    none = {"voice_language", "dictionary_version", "gain_db"}
+    before = speaking.model_dump(mode="json", exclude=none)
+    before["stand_in"].pop("gain_db")
+    told = {
+        "made_as": opening_sound._MADE_AS,
+        "text": "Hello",
+        "speaking": before,
+        "level": [-18, 24],
+    }
     key = hashlib.sha256(json.dumps(told, sort_keys=True).encode()).hexdigest()
     assert opening_sound.key_of("Hello", speaking) == key
+    # A whole clip is levelled by itself, so what a call would add to the voice changes nothing.
+    measured = speaking.model_copy(
+        update={
+            "gain_db": 15.0,
+            "stand_in": StandInVoice(model="bulbul:v3", voice="amit", gain_db=3.0),
+        }
+    )
+    assert opening_sound.key_of("Hello", measured) == key
     koyal = speaking.model_copy(update={"provider": "plivo"})
     telugu, hindi = (koyal.model_copy(update={"voice_language": v}) for v in ("te", "hi"))
     assert opening_sound.key_of("Hello", telugu) != opening_sound.key_of("Hello", hindi)
@@ -800,9 +821,15 @@ async def test_the_opening_is_made_ahead_in_its_voice_and_the_header_is_not_hear
     agent = await _held_agent(place)
     want = opening_sound.wanted(agent)
     assert want is not None and want.speaking.provider == "plivo"
-    samples = bytes(range(256)) * 40
+    # A quiet voice: every byte is one of the smallest samples mu-law has a step for.
+    samples = bytes([0x5A, 0xDA]) * 5120
     plivo.sound, plivo.kind = _wav(samples, stated), "audio/wav"
-    assert await opening_sound._spoken(want) == samples
+    made = await opening_sound._spoken(want)
+    assert len(made) == len(samples)
+    heard = loudness.speech_level([loudness._HEARD_AS[b] for b in made], 8000)
+    came = loudness.speech_level([loudness._HEARD_AS[b] for b in samples], 8000)
+    assert heard is not None and came is not None
+    assert heard == pytest.approx(loudness.gain_for(came, target=-18, most=24) + came, abs=0.5)
     assert plivo.sent["output_format"] == {
         "container": "wav",
         "encoding": "pcm_mulaw",

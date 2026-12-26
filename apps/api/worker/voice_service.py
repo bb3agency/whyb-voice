@@ -98,6 +98,7 @@ from apps.api.engine.vendor_http import (
     EngineRejectedError,
     request_never_sent,
 )
+from apps.api.engine.voice_levels import gains_for
 from apps.api.engine.voice_parts import (
     earlier_report,
     one_report,
@@ -694,6 +695,7 @@ async def _take(
                     comes_back=facts.may_return,
                     own_voice=await _own_voice(row, facts, agent, request),
                     studio_gender=await _studio_gender(session, agent),
+                    gains=await gains_for(session, agent.config),
                     heard_by=await _heard_by(row, facts, agent, request),
                 ),
             )

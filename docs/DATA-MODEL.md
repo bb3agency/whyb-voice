@@ -635,6 +635,9 @@ platform_voice_catalog gains sample_object_key TEXT NULL (D-693, migration d93b6
 platform_voice_catalog gains withdrawn_from JSONB NOT NULL DEFAULT '{}' (D-1098, migration
   -- a6d1f8b3e5c7): which engines' own lists dropped the voice, and when. `withdrawn_at` now
   -- means gone on every engine (a deleted clone).
+platform_voice_catalog gains speech_level_db NUMERIC(5,2) NULL and speech_level_at TIMESTAMPTZ NULL
+  -- (D-1242, migration d3a6e9c1f4b8): how loud the voice speaks, in decibels under full scale, and
+  -- when a sample of it was measured. A call lifts each voice from this to one common level.
 ```
 
 `extraction_schemas.fields` shape (validated by Pydantic on write). `reason` is the

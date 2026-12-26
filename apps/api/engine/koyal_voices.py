@@ -51,8 +51,8 @@ _USAGE_ROUTE: Final = f"{_SPEECH_ROUTE}Usage/"
 #: (`billing/koyal_usage`).
 SPOKEN_HERE_KEY: Final = "whyb:koyal:spoken-here"
 _PREVIEW_AUDIO: Final[dict[str, Any]] = {
-    "container": "mp3",
-    "encoding": "mp3",
+    "container": "wav",
+    "encoding": "pcm_s16le",
     "sample_rate": 24000,
 }
 #: A WAV file, because headerless sound comes back as `application/octet-stream`, which no answer of
@@ -306,7 +306,7 @@ async def speak(
     language: str | None,
     tuning: ByokVoiceTuning | None = None,
 ) -> PreviewAudio:
-    """One line in a Koyal voice as MP3, charged to our account per character. `voice_id` is our
+    """One line in a Koyal voice as WAV, charged to our account per character. `voice_id` is our
     id. With no `text` it is our greeting in the voice's own language, whatever `language` says: it
     has no other."""
     parts = koyal_parts(voice_id)

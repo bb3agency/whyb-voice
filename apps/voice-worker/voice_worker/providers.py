@@ -57,6 +57,7 @@ from pipecat.utils.time import time_now_iso8601
 from websockets.protocol import State
 from whyb_shared import gnani_speech, koyal_speech, mayna_hearing
 from whyb_shared.call_clock import booked_on_this_call, clock_line, with_clock
+from whyb_shared.loudness import lifted
 from whyb_shared.provider_credit import out_of_credit
 from whyb_shared.voice_session import HearingConfig, SpeakingConfig, ToolRun, VoiceSession
 
@@ -809,6 +810,8 @@ class _Accounted(TTSService):
     _anchor: int = 0
     #: Speaks for a failed voice of the agent's own (`stand_in_behind`).
     _stand_in: bool = False
+    #: How much louder its sound is made (`SpeakingConfig.gain_db`).
+    _gain_db: float | None = None
     _websocket: Any
     _receive_task: Any
     _reconnect_in_progress: bool
@@ -906,6 +909,7 @@ class _Accounted(TTSService):
                 if not frame.audio:
                     return
                 self._sounding.add(context_id)
+            frame.audio = lifted(frame.audio, self._gain_db)
             self._ledger.received(context_id, len(frame.audio))
         elif isinstance(frame, TTSStoppedFrame):
             self._ledger.synthesis_done(context_id)
@@ -938,12 +942,13 @@ class SarvamVoice(_OwnSocket, _Accounted, SarvamTTSService):  # type: ignore[mis
         *,
         languages: tuple[str, list[str]],
         stand_in: bool = False,
+        gain_db: float | None = None,
         **kwargs: Any,
     ) -> None:
         if stand_in:
             kwargs["name"] = STAND_IN_VOICE
         super().__init__(**kwargs)
-        self._ledger = ledger
+        self._ledger, self._gain_db = ledger, gain_db
         self._stand_in = stand_in
         self._languages, self._spoken_in, self._sounding = languages, {}, set()
         self._told_language = languages[0]
@@ -1024,10 +1029,15 @@ class SarvamVoice(_OwnSocket, _Accounted, SarvamTTSService):  # type: ignore[mis
 
 class CartesiaVoice(_OwnSocket, _Accounted, CartesiaTTSService):  # type: ignore[misc]
     def __init__(
-        self, ledger: CallLedger, *, languages: tuple[str, list[str]], **kwargs: Any
+        self,
+        ledger: CallLedger,
+        *,
+        languages: tuple[str, list[str]],
+        gain_db: float | None = None,
+        **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
-        self._ledger = ledger
+        self._ledger, self._gain_db = ledger, gain_db
         self._languages, self._spoken_in, self._sounding = languages, {}, set()
 
     def _build_msg(
@@ -1086,6 +1096,7 @@ def build_voice(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger) 
         # is one word to them.
         "append_trailing_space": True,
         "languages": (speaking.language, speaking.other_languages),
+        "gain_db": speaking.gain_db,
         **_SOCKET,
     }
     if speaking.provider == "cartesia":
@@ -1131,6 +1142,11 @@ def _stand_in(session: VoiceSession) -> tuple[str, str]:
     is of the same gender, or the one in this image."""
     chosen = session.speaking.stand_in
     return (chosen.model, chosen.voice) if chosen is not None else stand_in_voice()
+
+
+def _stand_in_gain(session: VoiceSession) -> float | None:
+    chosen = session.speaking.stand_in
+    return chosen.gain_db if chosen is not None else None
 
 
 def gnani_link(cfg: WorkerSettings, session: VoiceSession) -> GnaniLink:
@@ -1194,6 +1210,7 @@ def _build_linked(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedger
         ledger,
         own=own_link(cfg, session),
         stand_in=stand_in_link(cfg, session) if session.loop.voice_failover else None,
+        gains=(speaking.gain_db, _stand_in_gain(session)),
         first_sound_s=session.loop.first_sound_ms / 1000,
         languages=(speaking.language, speaking.other_languages),
         sample_rate=SAMPLE_RATE,
@@ -1232,6 +1249,7 @@ def stand_in_behind(
         append_trailing_space=True,
         languages=(speaking.language, speaking.other_languages),
         stand_in=True,
+        gain_db=_stand_in_gain(session),
         **_SOCKET,
     )
     return ServiceSwitcher([voice, stand_in], ServiceSwitcherStrategyFailover)
@@ -1413,12 +1431,14 @@ async def last_words(cfg: WorkerSettings, session: VoiceSession, text: str) -> L
                 sound = await _koyal_bytes(http, cfg, session, text)
             else:
                 sound = await by_sarvam(speaking.model, speaking.voice)
-            return LastWords(sound, stand_in=False)
+            return LastWords(lifted(sound, speaking.gain_db), stand_in=False)
 
         async def stand_in() -> LastWords:
             # Sarvam saying a line for a Sarvam voice is priced in the minute of the agent's own.
             sound = await by_sarvam(*_stand_in(session))
-            return LastWords(sound, stand_in=speaking.provider != "sarvam")
+            return LastWords(
+                lifted(sound, _stand_in_gain(session)), stand_in=speaking.provider != "sarvam"
+            )
 
         async def by_sarvam(model: str, speaker: str) -> bytes:
             return await _sarvam_bytes(

@@ -60,6 +60,8 @@ def voices(monkeypatch: pytest.MonkeyPatch) -> Iterator[Voices]:
     made = Voices()
     through = httpx.MockTransport(made.answer)
     monkeypatch.setattr(get_settings(), "cartesia_api_key", "studio-key")
+    # The bytes kept are compared with the bytes sent; levelling them is `koyal_voices_test`'s.
+    monkeypatch.setattr(get_settings(), "own_loop_voice_lift_most_db", 0)
     sarvam_voices.set_sarvam_client(httpx.AsyncClient(transport=through, base_url="http://sarvam"))
     cartesia_voices.set_cartesia_client(
         httpx.AsyncClient(transport=through, base_url="http://cartesia")

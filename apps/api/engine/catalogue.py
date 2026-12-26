@@ -70,6 +70,9 @@ class PreviewAudio(BaseModel):
 
     data: bytes
     content_type: str
+    #: How loud the voice itself is, in decibels under full scale, when that could be measured.
+    #: The clip has been brought to the common level (`engine/voice_levels`).
+    speech_level_db: float | None = None
 
 
 class OwnVoiceKeyState(BaseModel):

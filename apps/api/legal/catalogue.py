@@ -574,10 +574,10 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
             Revision(
                 "37",
                 True,
-                "D-1173, D-1151: sections 6 to 8 and the erasure list say that the phone carrier turns "
-                "callers' words into text and speaks some voices, on terms that let it use both, "
-                "anonymised and combined, to improve its services. MATERIAL: an existing company "
-                "receives more.",
+                "D-1173, D-1151: sections 6 to 8 and the erasure list say that the phone carrier "
+                "turns callers' words into text and speaks some voices, on terms that let it use "
+                "both, anonymised and combined, to improve its services. MATERIAL: an "
+                "existing company receives more.",
                 notified_on=date(2026, 12, 27),
                 summary=_CARRIER_HEARS,
             ),
@@ -1143,9 +1143,10 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
             Revision(
                 "24",
                 True,
-                "D-1173, D-1151: clauses 2, 5, 6 and the transfers clause say that the phone carrier "
-                "hears callers and speaks some voices, on what terms, and that no data-processing "
-                "agreement with it is in place. MATERIAL: an existing company receives more.",
+                "D-1173, D-1151: clauses 2, 5, 6 and the transfers clause say that the phone "
+                "carrier hears callers and speaks some voices, on what terms, and that no "
+                "data-processing agreement with it is in place. MATERIAL: an existing company "
+                "receives more.",
                 notified_on=date(2026, 12, 27),
                 summary=_CARRIER_HEARS,
             ),

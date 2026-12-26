@@ -176,6 +176,7 @@ class StandInVoice(BaseModel):
 
     model: str
     voice: str
+    gain_db: float | None = None
 
 
 class SpeakingConfig(BaseModel):
@@ -197,6 +198,9 @@ class SpeakingConfig(BaseModel):
     read_numbers_as: str | None = None
     #: The one language a Koyal voice speaks (`koyal_speech.speaks`).
     voice_language: str | None = None
+    #: How much louder its sound is made, so every voice is heard alike (`loudness`). None plays it
+    #: as it comes.
+    gain_db: float | None = None
     #: None leaves the loop its own (`voice_lines.stand_in_voice`).
     stand_in: StandInVoice | None = None
 

@@ -123,7 +123,7 @@ async def test_a_call_gets_the_voice_its_key_and_a_stand_in_of_the_same_gender(
         assert speaking["provider"] == "gnani" and speaking["model"] == "timbre-v3.0"
         assert speaking["voice"] == voice.rsplit("-", 1)[1].capitalize()
         model, speaker = voice_lines.stand_in_voice(gender)
-        assert speaking["stand_in"] == {"model": model, "voice": speaker}
+        assert speaking["stand_in"] == {"model": model, "voice": speaker, "gain_db": None}
         assert session["keys"]["gnani"] == "gn-test" and session["keys"]["cartesia"] is None
         assert session["loop"]["first_sound_ms"] == 1200
         # Asked again, as a slow network does, it is the same call in the same voice.

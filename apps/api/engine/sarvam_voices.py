@@ -126,7 +126,7 @@ async def speak(
     language: str | None,
     tuning: ByokVoiceTuning | None = None,
 ) -> PreviewAudio:
-    """One line in a Clear voice as MP3, charged to our key per character. `voice_id` is our
+    """One line in a Clear voice as WAV, charged to our key per character. `voice_id` is our
     id; only the speed of `tuning` exists here."""
     key = (get_settings().sarvam_voice_api_key or "").strip()
     if not key:
@@ -146,7 +146,7 @@ async def speak(
         "language_code": wire_language(tag),
         "model": voice.model,
         "speaker": voice.voice_id,
-        "output_audio_codec": "mp3",
+        "output_audio_codec": "wav",
         "speech_sample_rate": 24000,
     }
     if tuning is not None and tuning.speed is not None:
@@ -160,7 +160,7 @@ async def speak(
         headers={"api-subscription-key": key},
         json=body,
     )
-    return PreviewAudio(data=_audio_of(payload), content_type="audio/mpeg")
+    return PreviewAudio(data=_audio_of(payload), content_type="audio/wav")
 
 
 async def phone_line(said: str, speaking: SpeakingConfig) -> bytes:

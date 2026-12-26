@@ -1874,6 +1874,10 @@ class PlatformVoiceCatalogEntry(Base):
     preview_object_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     preview_content_type: Mapped[str | None] = mapped_column(Text, nullable=True)
     preview_source: Mapped[str | None] = mapped_column(Text, nullable=True)
+    #: How loud the voice speaks, in decibels under full scale, and when it was measured from a
+    #: sample (D-1242). A time with no level is a sample no speech could be found in.
+    speech_level_db: Mapped[Decimal | None] = mapped_column(Numeric(5, 2), nullable=True)
+    speech_level_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     #: The band a Clear voice's minute is priced under (`engine/catalogue.HostedVoiceBand`),
     #: NULL on cached catalogue and own-key (`byok:`) rows.
     vendor_band: Mapped[str | None] = mapped_column(Text, nullable=True)

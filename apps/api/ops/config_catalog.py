@@ -829,6 +829,23 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         details="The words are exactly the opening's. Each is made once, when the agent is saved, "
         "and charged to our key once. An opening with the caller's name in it is spoken live.",
     ),
+    "own_loop_voice_level_db": _m(
+        "voice-engine",
+        "own-loop",
+        "How loud every voice is (dB)",
+        "Every voice is brought to this level on calls and in samples. Nearer 0 is louder.",
+        _OWN_LOOP,
+        details="Each voice is measured once, from its own sample. A sample already stored keeps "
+        "the level it was made at until it is made again.",
+    ),
+    "own_loop_voice_lift_most_db": _m(
+        "voice-engine",
+        "own-loop",
+        "Most a voice's level is changed (dB)",
+        "A voice further than this from the level above is brought only this much nearer to it.",
+        _OWN_LOOP,
+        details="0 leaves every voice as loud as its provider made it.",
+    ),
     "own_loop_speech_threshold_percent": _m(
         "voice-engine",
         "hearing",

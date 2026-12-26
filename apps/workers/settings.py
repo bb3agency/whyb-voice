@@ -519,6 +519,8 @@ from apps.workers.voice_calls import (
     sweep_voice_calls,
 )
 from apps.workers.voice_catalogue import REFRESH_MINUTE, refresh_voice_catalogue
+from apps.workers.voice_levels import MEASURE_MINUTES as VOICE_MEASURE_MINUTES
+from apps.workers.voice_levels import measure_voice_levels
 from apps.workers.voice_loop_watch import READ_SECONDS as VOICE_LOOP_READ_SECONDS
 from apps.workers.voice_loop_watch import WATCH_MINUTES as VOICE_LOOP_WATCH_MINUTES
 from apps.workers.voice_loop_watch import read_voice_loop, watch_voice_loop
@@ -1207,6 +1209,12 @@ CRON_JOBS = [
         traced_job(sweep_voice_calls),
         walk=bounded("one scan function over open calls, capped, plus a read per due call"),
         minute=VOICE_CALL_SWEEP_MINUTES,
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    _cron(
+        traced_job(measure_voice_levels),
+        walk=bounded("five voices at most, each one spoken line and two writes"),
+        minute=VOICE_MEASURE_MINUTES,
         max_tries=WORKER_MAX_TRIES,
     ),
     _cron(

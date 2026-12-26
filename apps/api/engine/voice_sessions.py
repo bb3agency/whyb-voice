@@ -11,7 +11,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final, Literal, cast
 from uuid import UUID
 
@@ -71,6 +71,7 @@ from apps.api.engine.own_stack import (
     KOYAL_PROVIDER,
     STUDIO_PROVIDER,
     SpokenVoice,
+    clear_voice_id,
     in_call_model,
     koyal_parts,
     nudge_line,
@@ -132,6 +133,7 @@ def _speaking(
     own_voice: bool,
     dictionary: tuple[str, int] | None = None,
     studio_gender: str | None = None,
+    gains: Mapping[str, float] | None = None,
 ) -> SpeakingConfig:
     """`own_voice` False: a Gnani or Koyal voice that cannot be used now is spoken by its stand-in
     from the first word. `studio_gender`: of a Studio voice, whose id does not say it."""
@@ -146,6 +148,12 @@ def _speaking(
     speed = tuning.speed if tuning is not None else cfg.engine_speaking_speed
     provider = _PROVIDERS[voice.provider]
     koyal = koyal_parts(ours) if provider == "plivo" else None
+    needs = gains or {}
+    own_id = (
+        clear_voice_id(voice.model, voice.voice_id)
+        if provider == "sarvam"
+        else cfg.engine_byok_voice_id or ours
+    )
     # An agent's own dictionary is Cartesia's, whose id Plivo would refuse.
     named = dictionary if koyal is not None else None
     return SpeakingConfig(
@@ -168,7 +176,12 @@ def _speaking(
         if provider == STUDIO_PROVIDER and _figures_in_english(cfg.language_primary)
         else None,
         voice_language=koyal.language if koyal is not None else None,
-        stand_in=StandInVoice(model=stand_in.model, voice=stand_in.speaker)
+        gain_db=needs.get(own_id or ""),
+        stand_in=StandInVoice(
+            model=stand_in.model,
+            voice=stand_in.speaker,
+            gain_db=needs.get(clear_voice_id(stand_in.model, stand_in.speaker) or ""),
+        )
         if stand_in is not None
         else None,
     )
@@ -435,6 +448,9 @@ class SessionCall:
     own_voice: bool = True
     #: The gender of a Studio agent's voice, when anybody says it (`voice_service._studio_gender`).
     studio_gender: str | None = None
+    #: What each voice this call may be spoken in needs to be as loud as the others
+    #: (`voice_levels.gains_for`), by its provider's id.
+    gains: Mapping[str, float] = field(default_factory=dict)
     #: Who hears the caller first (`worker/voice_service._heard_by`).
     heard_by: HearingProvider = "sarvam"
 
@@ -464,6 +480,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
         own_voice=call.own_voice,
         dictionary=agent.dictionary,
         studio_gender=call.studio_gender,
+        gains=call.gains,
     )
     on_plivo = KOYAL_PROVIDER in (speaking.provider, call.heard_by)
     return VoiceSession(

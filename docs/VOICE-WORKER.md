@@ -126,6 +126,12 @@ before a release", says what it covers.
   Gnani voice's, and one not made yet, which the call asks for. In the transcript, the recording
   and an interruption it is a line like any other; its characters are charged once, when it is
   made, and to no call. `own_loop_opening_ahead` turns it off.
+- **Every voice is as loud as the next** (D-1242). A voice's level is measured from one spoken line
+  (`workers/voice_levels`, or when an operator has its sample made) and kept with the voice. The
+  session carries what it needs to reach `own_loop_voice_level_db`, at most
+  `own_loop_voice_lift_most_db`, and the loop adds that to each piece of sound as it arrives, bending
+  the loudest samples and never cutting them off. A stand-in has its own. Samples and openings made
+  ahead are whole clips, measured and levelled by themselves. An agent's own volume comes on top.
 - **No socket holds the first word back.** The hearing and the voices open theirs beside the
   pipeline (`providers._OwnSocket`); what is said meanwhile is kept and heard, and a live opening
   waits for its own voice alone.
