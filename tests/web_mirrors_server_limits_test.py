@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from annotated_types import Le, MaxLen, MinLen
@@ -54,7 +54,7 @@ from apps.api.tenancy.models import CALL_LINE_REQUEST_TEXT_MAX
 from apps.api.tenancy.signup_routes import SignupIn
 from apps.workers import campaign_script_ask
 from pydantic import BaseModel
-from whyb_shared import business_outcomes, call_script, cut_off, lead_fields
+from whyb_shared import business_outcomes, call_script, cut_off, events, lead_fields
 
 WEB = Path(__file__).resolve().parents[1] / "apps" / "web" / "src"
 
@@ -291,3 +291,23 @@ def _web_value(file: str, name: str) -> Any:
 )
 def test_the_web_copy_is_the_servers_value(file: str, name: str, server: Any) -> None:
     assert _web_value(file, name) == server
+
+
+def test_every_set_of_call_statuses_a_screen_keeps_is_the_servers() -> None:
+    """Seven files ask "is this call still on?" or "did nobody talk?" with a set of their own. A
+    status added to the server and not to one of them leaves that screen waiting for ever, or
+    showing a live call as over."""
+    statuses = set(get_args(events.CallStatus))
+    over = set(events.TERMINAL_STATUSES)
+    # The last is a call nobody has answered yet, which has no page to open.
+    known = [statuses - over, over, over - {"completed"}, {"queued", "ringing"}]
+    found = 0
+    for path in WEB.rglob("*.ts*"):
+        if path.name == "schema.d.ts":
+            continue
+        for match in re.finditer(r"new Set(?:<[^>]*>)?\(\[([^\]]*)\]\)", path.read_text("utf-8")):
+            held = set(re.findall(r'"([^"]+)"', match[1]))
+            if len(held) > 1 and held <= statuses:
+                found += 1
+                assert held in known, f"{path.relative_to(WEB)}: {sorted(held)}"
+    assert found >= 7
