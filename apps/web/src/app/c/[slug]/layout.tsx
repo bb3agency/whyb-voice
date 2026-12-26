@@ -20,6 +20,7 @@ import { MainFocus } from "@/lib/mainFocus";
 import { ClientRealmProvider } from "@/lib/api/session";
 import { GUIDE_MAIN_CLASS, isFirstAgentGuide } from "@/lib/firstAgentGuide";
 
+import { AccountDoor } from "./AccountDoor";
 import { AccountTour } from "./AccountTour";
 import { ClientAnnouncements } from "./ClientAnnouncements";
 import { ClientAgentRoster, ClientPageTop } from "./ClientPageTop";
@@ -97,6 +98,7 @@ export default function ClientRealmLayout({
             <PaperworkProvider>
             <UpdatedAgreements />
             <WrongAccountRedirect slug={slug} />
+            <AccountDoor>
               {/* Whose account an operator is in: over everything, and never folded away. */}
               <ViewAsBanner slug={slug} />
               {guide ? null : <ClientTopHeader slug={slug} onMenuToggle={() => setIsMobileOpen(true)} />}
@@ -136,6 +138,7 @@ export default function ClientRealmLayout({
               <AccountTour />
             </div>
             </div>
+            </AccountDoor>
             </PaperworkProvider>
             </ClientAgentRoster>
           </ClientRealmProvider>
