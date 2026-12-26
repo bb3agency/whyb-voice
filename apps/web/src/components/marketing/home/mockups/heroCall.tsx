@@ -272,7 +272,7 @@ export function HeroCall() {
           <span className={`flex items-center gap-3 border-t border-line px-4 py-3.5 max-[21.25rem]:gap-2 sm:px-5 ${answered}`}>
             <span
               className={`flex size-9 shrink-0 items-center max-[21.25rem]:size-8 justify-center rounded-full transition-colors duration-300 ${
-                over ? "bg-action text-on-action" : "bg-brand-soft text-brand-strong"
+                over ? "bg-action text-on-action" : "bg-brand-soft text-brand-strong dark:text-brand-bright"
               }`}
             >
               {over ? <Check className="mk-arrive size-5" strokeWidth={2.5} /> : <User className="size-[1.125rem]" />}

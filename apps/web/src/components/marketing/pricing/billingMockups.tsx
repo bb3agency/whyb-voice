@@ -16,16 +16,18 @@ import { Panel } from "@/components/marketing/home/mockups/kit";
  */
 
 /** A rupee amount the illustration does not state. Same idea as `MaskedPhone`. */
-function MaskedAmount({ className = "" }: { className?: string }) {
+function MaskedAmount() {
   return (
-    <span className={`whitespace-nowrap tabular-nums tracking-wider text-ink-faint ${className}`}>₹ ••,•••</span>
+    <span className="whitespace-nowrap tabular-nums tracking-wider text-ink-faint dark:text-brand-bright">
+      ₹ ••,•••
+    </span>
   );
 }
 
 /** A value of a sentence, which the console opens to change. */
 function Value({ children }: { children: ReactNode }) {
   return (
-    <span className="mx-0.5 inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-0.5 font-semibold whitespace-nowrap text-brand-strong">
+    <span className="mx-0.5 inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-0.5 font-semibold whitespace-nowrap text-brand-strong dark:text-brand-bright">
       {children}
       <ChevronDown aria-hidden className="h-3 w-3 shrink-0 opacity-70" strokeWidth={3} />
     </span>

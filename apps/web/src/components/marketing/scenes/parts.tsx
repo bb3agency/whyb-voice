@@ -28,7 +28,7 @@ export function VoiceBubble({ className = "size-14" }: { className?: string }) {
 const TONE = {
   plain: "bg-surface text-ink-muted",
   stop: "bg-chart-danger/10 text-chart-danger",
-  go: "bg-brand-soft text-brand-strong",
+  go: "bg-brand-soft text-brand-strong dark:text-brand-bright",
 } as const;
 
 /** One step: a round mark and a few words, on a white strip. */
