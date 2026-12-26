@@ -123,6 +123,21 @@ EXEMPT_PATH_REASONS: dict[str, tuple[str, str]] = {
         "deployment plus `authn/throttle`'s per-account budgets, neither of which is shed",
     ),
     "/v1/auth/client/login/otp": ("door", "the second half of that sign-in, for its twin's reason"),
+    "/v1/auth/admin/session": (
+        "door",
+        "what the operator console reads before it draws anything. `maintenance` sheds reads, so "
+        "without it nobody could open the screen that ends or moves the window",
+    ),
+    "/v1/auth/admin/step-up": (
+        "door",
+        "the code an operator is asked for before ending a window or a shed, once their last "
+        "proof is 30 minutes old",
+    ),
+    "/v1/auth/admin/step-up/verify": ("door", "the answer to that code"),
+    "/v1/auth/client/session": (
+        "door",
+        "what the client console reads before it draws anything, the maintenance page included",
+    ),
 }
 
 #: The exempt kinds that may cover a publicly reachable WRITE, and why. Everything else
@@ -343,6 +358,29 @@ def test_an_operator_can_always_reach_the_door(mode: LoadShedMode) -> None:
             f"{path} was shed in {mode!r} — an operator who is not already signed in "
             "cannot get in, including to turn this off"
         )
+
+
+async def test_a_signed_in_operator_opens_the_console_and_ends_what_is_shed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """During a planned window every session read answered 503, so the console of an operator who
+    was already signed in never opened, and the client's never reached the maintenance page. Asked
+    through the middleware: 401 is the route's own answer to a caller with no cookie."""
+    from apps.api.core import middleware
+    from httpx import ASGITransport, AsyncClient
+
+    async def shut(**_: object) -> PlatformStatus:
+        return PlatformStatus(mode="maintenance", outbound_halted=True)
+
+    monkeypatch.setattr(middleware, "get_platform_status", shut)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        for realm in ("admin", "client"):
+            assert (await http.get(f"/v1/auth/{realm}/session")).status_code == 401
+        assert (await http.post("/v1/auth/admin/step-up")).status_code == 401
+        verify = await http.post("/v1/auth/admin/step-up/verify", json={"code": "123456"})
+        assert verify.status_code == 401
+        assert (await http.get("/v1/leads")).status_code == 503
+        assert (await http.post("/v1/auth/client/step-up")).status_code == 503
 
 
 @pytest.mark.parametrize(
