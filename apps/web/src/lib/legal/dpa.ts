@@ -141,24 +141,23 @@ export const DPA: LegalDocument = {
             "We do not use your callers' personal data for our own purposes.",
             "We do not use it to train, fine-tune or evaluate any model. That is our " +
               "own undertaking and it is unqualified.",
-            "What a vendor may do with what we send it is a different promise, and we " +
-              "will not make one we cannot keep. Until 27 August 2026 this clause said " +
-              "our vendor arrangements were selected so that submitted content is not " +
-              "used to improve a vendor's products. For the vendor that hears every " +
-              "caller live, speaks the cheaper voice quality and reads the transcript " +
-              "first after every call, that is not what the vendor's terms say. The terms of service governing its APIs (version 2.0, effective " +
-              "29 July 2026) permit it, at their paragraph 17.5, to use inputs, outputs and " +
-              "usage " +
-              "data to train its machine-learning models, in accordance with its privacy " +
-              "policy and applicable law and, where required, subject to a consent that " +
-              "may be declined or withdrawn — and it states that declining may restrict " +
-              "access to certain of its offerings. That clause applies to every plan it " +
-              "sells, and their paragraph 6.2 gives a signed order form " +
-              "precedence over it, which is the only route to a stronger commitment. We " +
-              "have not signed one, and we would rather tell you that than repeat a " +
-              "sentence we cannot stand behind. Section 3.4 of the sub-processor page " +
-              "carries the detail; if a no-training commitment from it is a condition " +
-              "of your signing, tell us before you sign.",
+            "What a vendor may do with what we send it is a different promise, and we will " +
+              "not make one we cannot keep. Until 27 August 2026 this clause said our vendor " +
+              "arrangements were selected so that submitted content is not used to improve a " +
+              "vendor's products. For the vendor that reads the transcript first after every " +
+              "call, speaks most voices of the cheaper quality and hears callers when the phone " +
+              "carrier cannot, that is not what the vendor's terms say. The terms of service " +
+              "governing its APIs (version 2.0, effective 29 July 2026) permit it, at their " +
+              "paragraph 17.5, to use inputs, outputs and usage data to train its " +
+              "machine-learning models, in accordance with its privacy policy and applicable " +
+              "law and, where required, subject to a consent that may be declined or withdrawn " +
+              "— and it states that declining may restrict access to certain of its offerings. " +
+              "That clause applies to every plan it sells, and their paragraph 6.2 gives a " +
+              "signed order form precedence over it, which is the only route to a stronger " +
+              "commitment. We have not signed one, and we would rather tell you that than " +
+              "repeat a sentence we cannot stand behind. Section 3.4 of the sub-processor page " +
+              "carries the detail; if a no-training commitment from it is a condition of your " +
+              "signing, tell us before you sign.",
             // The SECOND vendor with a published training permission, added 7 September
             // 2026 with the second voice quality. Sourced from
             // `docs/evidence/cartesia-tts-verification-2026-09-06.md` §A5 — evidence
@@ -168,26 +167,35 @@ export const DPA: LegalDocument = {
             // (what it receives, and that it has since 11 October 2026) come from this
             // repository's own code and production usage. No company is named: a voice quality is a product choice, and the
             // sub-processor register is where a name belongs.
-            "The same is true on the voice-synthesis leg, which is not that vendor's. " +
-              "An agent speaks in one of two voice qualities: the cheaper is spoken by the " +
-              "same Indian company that hears the caller and reads the transcript, under " +
-              "the terms described above, and the dearer by a separate company on our own " +
-              "account, to which our call program sends the agent's words. That company has a published privacy policy that " +
-              "says it may use the information it receives to generate output and to " +
-              "train and enhance the models behind its services, with an opt-out form " +
-              "whose effect is forward-only — it does not reach anything used before the " +
-              "day it is submitted. Its no-retention option is sold only on its " +
+            "The same is true on the voice-synthesis leg, which is not that vendor's. An " +
+              "agent speaks in one of two voice qualities: the cheaper is spoken by the same " +
+              "Indian company that reads the transcript, under the terms described above, or on " +
+              "some voices by the phone carrier, and the dearer by a separate company on our " +
+              "own account, to which our call program sends the agent's words. That company has " +
+              "a published privacy policy that says it may use the information it receives to " +
+              "generate output and to train and enhance the models behind its services, with an " +
+              "opt-out form whose effect is forward-only — it does not reach anything used " +
+              "before the day it is submitted. Its no-retention option is sold only on its " +
               "enterprise plan; on the plans we could buy, retention is governed by its " +
-              "published data-processing agreement instead, and we have not established " +
-              "what those periods are. What reaches it is the words your agent speaks, " +
-              "as text — which can include personal data a caller has given, such as a " +
-              "name or the details of an order, where the agent says it back — and never " +
-              "the caller's audio, the transcript, the recording or anything from your " +
-              "dashboard. Since 11 October 2026 it receives those words for every agent " +
-              "you put on the dearer quality. An agent on the cheaper quality is spoken " +
-              "by the company whose terms permit training, so no voice quality is spoken " +
-              "by a company whose terms rule training out. Section 3.6 of the sub-processor page describes the dearer " +
-              "quality's company and carries the rest.",
+              "published data-processing agreement instead, and we have not established what " +
+              "those periods are. What reaches it is the words your agent speaks, as text — " +
+              "which can include personal data a caller has given, such as a name or the " +
+              "details of an order, where the agent says it back — and never the caller's " +
+              "audio, the transcript, the recording or anything from your dashboard. Since 11 " +
+              "October 2026 it receives those words for every agent you put on the dearer " +
+              "quality. An agent on the cheaper quality is spoken by the company whose terms " +
+              "permit training, or by the phone carrier, whose terms the next item describes, " +
+              "so no voice quality is spoken by a company whose terms rule training out. " +
+              "Section 3.6 of the sub-processor page describes the dearer quality's company and " +
+              "carries the rest.",
+            "The phone carrier turns what callers say into text, and speaks some voices of " +
+              "the cheaper quality, since 27 December 2026. Its published addendum for its " +
+              "artificial-intelligence features, which counts speech recognition and " +
+              "synthesis among them, lets it use what it is sent, and what it makes from it, " +
+              "to develop and improve those features once it has been anonymised and combined " +
+              "with others'. It does not say how long it keeps what it is sent for this, and " +
+              "we have not established it. Section 3.4 of the sub-processor page carries the " +
+              "rest.",
             "A backup voice platform runs calls only while we have switched them to it. " +
               "It publishes no position on training that we have found, and no " +
               "data-processing agreement with it is in place, so we promise nothing on " +
@@ -340,31 +348,28 @@ export const DPA: LegalDocument = {
           // note, and it names the condition that closes it.
           kind: "para",
           text:
-            "Exceptions to the paragraph above, stated rather than left for you to " +
-            "discover. No data-processing agreement is in place yet with the phone " +
-            "carrier, with the cloud service our call program can run on, or with the " +
-            "backup voice platform, which runs calls only while we have switched them to " +
-            "it; we do not represent to you that one is in place with any of them. The " +
-            "speech company that hears every caller, speaks the cheaper voice quality and " +
-            "reads every transcript acts on its published terms, under which it may " +
-            "train on what it receives (clause 2), and no order form displacing them is " +
-            "signed. The hosted voice platform calls ran on until December 2026 told us " +
-            "in writing that it would sign a data-processing agreement under Indian " +
-            "data-protection law; until it is signed we do not represent to you that one " +
-            "is in place with it, and what it has told us about training and retention " +
-            "is its statement rather than a term we hold (section 3.7 of the " +
-            "sub-processor page). The last is the dearer voice quality's " +
+            "Exceptions to the paragraph above, stated rather than left for you to discover. " +
+            "No data-processing agreement is in place yet with the phone carrier, which also " +
+            "hears callers and speaks some voices, with the cloud service our call program " +
+            "can run on, or with the backup voice platform, which runs calls only while we " +
+            "have switched them to it; we do not represent to you that one is in place with " +
+            "any of them. The speech company that reads every transcript, speaks most voices " +
+            "of the cheaper quality and hears callers when the carrier cannot acts on its " +
+            "published terms, under which it may train on what it receives (clause 2), and no " +
+            "order form displacing them is signed. The hosted voice platform calls ran on " +
+            "until December 2026 told us in writing that it would sign a data-processing " +
+            "agreement under Indian data-protection law; until it is signed we do not " +
+            "represent to you that one is in place with it, and what it has told us about " +
+            "training and retention is its statement rather than a term we hold (section 3.7 " +
+            "of the sub-processor page). The last is the dearer voice quality's " +
             "voice-synthesis vendor, added to the register on 7 September 2026, which since " +
-            "11 October 2026, receives the words of every agent you put on the dearer " +
-            "voice quality. Its " +
-            "data-processing agreement is published, and whether it can be " +
-            "entered on a plan we could actually buy — without an enterprise contract — " +
-            "is a question we have not settled, so we do not represent to you that one " +
-            "is in place. It will not be in place because this clause implies it: it " +
-            "will be in place when somebody has established that it can be and it has " +
-            "been entered. " +
-            "Section 3.6 of the sub-processor page states this gap and the others " +
-            "beside it.",
+            "11 October 2026, receives the words of every agent you put on the dearer voice " +
+            "quality. Its data-processing agreement is published, and whether it can be " +
+            "entered on a plan we could actually buy — without an enterprise contract — is a " +
+            "question we have not settled, so we do not represent to you that one is in " +
+            "place. It will not be in place because this clause implies it: it will be in " +
+            "place when somebody has established that it can be and it has been entered. " +
+            "Section 3.6 of the sub-processor page states this gap and the others beside it.",
         },
         {
           kind: "para",
@@ -429,23 +434,22 @@ export const DPA: LegalDocument = {
             "Append-only consent, billing and audit ledgers are retained, and the consent " +
             "ledger carries the number, because it is the evidence the calls were lawful. " +
             "Call rows survive with their personal fields cleared so billed minutes stay " +
-            "countable. A recording younger than the 90-day retention floor is not " +
-            "destroyed early: the link to it is cleared at once, a destruction date is " +
-            "fixed when the request runs, and the audio is destroyed on that date without a " +
-            "second request. Copies of the calls held by a voice platform the calls ran " +
-            "on — the backup platform for calls it ran, and the platform calls ran on " +
-            "until December 2026 — are asked deleted in writing, and the erasure task " +
-            "records a platform's copy as deleted only once it confirms the deletion in " +
-            "writing. A person's erasure is not passed to the speech company or the " +
-            "language-model provider our own program uses, which keep what they receive " +
-            "on their own terms (section 3.4 of the sub-processor page). " +
-            "Knowledge content you uploaded is searched for the " +
-            "subject's number and the number of matching documents is reported on the " +
-            "certificate, but none of it is edited or deleted — this callout said it was " +
-            "not searched at all, which was wrong and is corrected rather than dropped; " +
-            "clause 8 states the same limit and why it is deliberate. The erasure of your " +
-            "whole account at the end of the engagement deletes it. " +
-            "Backups age out on their own 35-day cycle.",
+            "countable. A recording younger than the 90-day retention floor is not destroyed " +
+            "early: the link to it is cleared at once, a destruction date is fixed when the " +
+            "request runs, and the audio is destroyed on that date without a second request. " +
+            "Copies of the calls held by a voice platform the calls ran on — the backup " +
+            "platform for calls it ran, and the platform calls ran on until December 2026 — " +
+            "are asked deleted in writing, and the erasure task records a platform's copy as " +
+            "deleted only once it confirms the deletion in writing. A person's erasure is not " +
+            "passed to the phone carrier, the speech company or the language-model provider " +
+            "our own program uses, which keep what they receive on their own terms (section " +
+            "3.4 of the sub-processor page). Knowledge content you uploaded is searched for " +
+            "the subject's number and the number of matching documents is reported on the " +
+            "certificate, but none of it is edited or deleted — this callout said it was not " +
+            "searched at all, which was wrong and is corrected rather than dropped; clause 8 " +
+            "states the same limit and why it is deliberate. The erasure of your whole " +
+            "account at the end of the engagement deletes it. Backups age out on their own " +
+            "35-day cycle.",
         },
       ],
     },
@@ -623,46 +627,40 @@ export const DPA: LegalDocument = {
           kind: "para",
           text:
             "The sub-processor page states, for each category of sub-processor, where it " +
-            "processes. The " +
-            "material facts, stated here so they are in the contract and not only in a " +
-            "notice: our own program runs the call, on our own application server or in " +
-            "a cloud service's Mumbai region, on numbers a phone carrier rents to us; the " +
-            "speech company that hears the caller may process outside India and the " +
-            "provider whose model answers lets us choose no region, so the sound and the " +
-            "words of a call should not be assumed to stay in India while it lasts, and " +
-            "the recording goes from our program to our own storage; a backup voice " +
-            "platform, while it runs calls, processes them in the United States; the " +
-            "speech company that hears the caller and makes the first pass that " +
-            "reads the transcript after the call is an Indian provider — a " +
-            "statement about the company " +
-            "and not about the country, which this clause used to let you read as the " +
-            "same thing. That provider's published privacy policy permits it to transfer " +
-            "personal data to and process it in countries outside India, including on " +
-            "United States cloud infrastructure and with European Union model and " +
-            "security vendors, under standard contractual clauses, adequacy decisions " +
-            "and data-processing agreements, so the transcript may be processed outside " +
-            "India on that leg as well; the cheaper voice quality is spoken by that " +
-            "provider, and the dearer by a separate company to which our program sends " +
-            "the agent's words, and where that company processes is a " +
-            "thing we have not established — its published documents as read to us name " +
-            "no region and make no residency commitment, and rather than name a " +
-            "plausible country the register's location cell for it says so; it has " +
-            "received the words of agents on the dearer voice quality since " +
-            "11 October 2026; " +
-            "the in-app assistant's language model runs on one " +
-            "of several providers, " +
-            "each described on the sub-processor page with where it processes — the one we " +
-            "run by default is a hyperscale provider's service configured for a United " +
-            "States region, which our build constrains but cannot prove — see the " +
-            "paragraphs below, which are part of this clause; for object storage we ask " +
-            "the provider to place the bucket in " +
-            "its Asia-Pacific region, which is a placement preference and not a " +
-            "residency commitment, and that provider offers no India-only jurisdiction, " +
-            "so that data is stored outside India; the application host is at " +
-            "{{PRIMARY_HOSTING_LOCATION}}, where it has run since 7 October 2026; and " +
-            "transactional email and error monitoring " +
-            "are operated from outside " +
-            "India. Sign-in is ours and runs on the application host.",
+            "processes. The material facts, stated here so they are in the contract and not " +
+            "only in a notice: our own program runs the call, on our own application server " +
+            "or in a cloud service's Mumbai region, on numbers a phone carrier rents to us; " +
+            "the phone carrier's speech service, which its documentation says runs in India " +
+            "and in the United States, and the speech company that hears callers when it " +
+            "cannot may process outside India, and the provider whose model answers lets us " +
+            "choose no region, so the sound and the words of a call should not be assumed to " +
+            "stay in India while it lasts, and the recording goes from our program to our own " +
+            "storage; a backup voice platform, while it runs calls, processes them in the " +
+            "United States; the speech company that makes the first pass that reads the " +
+            "transcript after the call is an Indian provider — a statement about the company " +
+            "and not about the country, which this clause used to let you read as the same " +
+            "thing. That provider's published privacy policy permits it to transfer personal " +
+            "data to and process it in countries outside India, including on United States " +
+            "cloud infrastructure and with European Union model and security vendors, under " +
+            "standard contractual clauses, adequacy decisions and data-processing agreements, " +
+            "so the transcript may be processed outside India on that leg as well; the " +
+            "cheaper voice quality is spoken by that provider or, on some voices, by the " +
+            "phone carrier, and the dearer by a separate company to which our program sends " +
+            "the agent's words, and where that company processes is a thing we have not " +
+            "established — its published documents as read to us name no region and make no " +
+            "residency commitment, and rather than name a plausible country the register's " +
+            "location cell for it says so; it has received the words of agents on the dearer " +
+            "voice quality since 11 October 2026; the in-app assistant's language model runs " +
+            "on one of several providers, each described on the sub-processor page with where " +
+            "it processes — the one we run by default is a hyperscale provider's service " +
+            "configured for a United States region, which our build constrains but cannot " +
+            "prove — see the paragraphs below, which are part of this clause; for object " +
+            "storage we ask the provider to place the bucket in its Asia-Pacific region, " +
+            "which is a placement preference and not a residency commitment, and that " +
+            "provider offers no India-only jurisdiction, so that data is stored outside " +
+            "India; the application host is at {{PRIMARY_HOSTING_LOCATION}}, where it has run " +
+            "since 7 October 2026; and transactional email and error monitoring are operated " +
+            "from outside India. Sign-in is ours and runs on the application host.",
         },
         {
           kind: "para",

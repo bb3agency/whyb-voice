@@ -445,8 +445,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:b77832d7ba4a8f69ab00e3710ebc6d89e4fde8b9b2a9ed6ac8a773855e2e1084",
       },
+      // D-1173, D-1151: the phone carrier turns callers' words into text and speaks some voices, on
+      // terms that let it use both to improve its services once anonymised and combined. MATERIAL:
+      // an existing company receives more.
+      {
+        revision: "37",
+        material: true,
+        contentHash: "sha256:5cde9da945584c42a937496a10e80c623417927035012e0c5a1502f33d161018",
+      },
     ],
-    effectiveDate: "2026-12-18",
+    effectiveDate: "2026-12-27",
   },
   terms: {
     title: "Terms of Service",
@@ -950,8 +958,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:bebf6c5a67d6e0d436281301a7cc41b54f7c7778e7b42751121c246b98ea1f2a",
       },
+      // D-1173, D-1151: the phone carrier turns callers' words into text and speaks some voices, on
+      // terms that let it use both to improve its services once anonymised and combined. MATERIAL:
+      // an existing company receives more.
+      {
+        revision: "24",
+        material: true,
+        contentHash: "sha256:aee3eaa362631af5512aa916126825041ffb7abd233691601ebf40bf73ca2382",
+      },
     ],
-    effectiveDate: "2026-12-26",
+    effectiveDate: "2026-12-27",
   },
   subprocessors: {
     title: "Sub-processors",
@@ -1244,8 +1260,16 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:10a99b8d895a1f27669415c3f5dcd3027a4c849e8da2148f97b6c626d2ad67cf",
       },
+      // D-1173, D-1151: the phone carrier turns callers' words into text and speaks some voices, on
+      // terms that let it use both to improve its services once anonymised and combined. MATERIAL:
+      // an existing company receives more.
+      {
+        revision: "30",
+        material: true,
+        contentHash: "sha256:e1e6fa8f573040cc5e3232d0df1e514f040fe319a196f1b62aad2d1737c0b849",
+      },
     ],
-    effectiveDate: "2026-12-18",
+    effectiveDate: "2026-12-27",
   },
   refunds: {
     title: "Refunds & Cancellation",

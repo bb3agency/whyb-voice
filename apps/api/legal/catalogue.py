@@ -186,6 +186,11 @@ _COPY_ON_REQUEST: Final = (
     "The old text said you could export it yourself, which a closed account does not allow."
 )
 
+_CARRIER_HEARS: Final = (
+    "The phone company that carries your calls now also turns callers' words into text, and speaks "
+    "some of the voices you can choose. The speech company we used before steps in when it cannot."
+)
+
 # Every published document, in the order `apps/web/src/lib/legal/index.ts` lists them, so
 # the console and the public `/legal` index read the same sequence.
 #
@@ -566,8 +571,18 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1213: section 4 names DigiLocker's reference where it still said an "
                 "intermediary's. NOT MATERIAL: the same reference is kept.",
             ),
+            Revision(
+                "37",
+                True,
+                "D-1173, D-1151: sections 6 to 8 and the erasure list say that the phone carrier turns "
+                "callers' words into text and speaks some voices, on terms that let it use both, "
+                "anonymised and combined, to improve its services. MATERIAL: an existing company "
+                "receives more.",
+                notified_on=date(2026, 12, 27),
+                summary=_CARRIER_HEARS,
+            ),
         ),
-        effective_date="2026-12-18",
+        effective_date="2026-12-27",
     ),
     LegalDocumentSpec(
         slug="terms",
@@ -1125,8 +1140,17 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1231: clauses 6 and 8 say that knowledge content is deleted when the whole "
                 "account is erased. NOT MATERIAL: less is kept, and no new recipient or use.",
             ),
+            Revision(
+                "24",
+                True,
+                "D-1173, D-1151: clauses 2, 5, 6 and the transfers clause say that the phone carrier "
+                "hears callers and speaks some voices, on what terms, and that no data-processing "
+                "agreement with it is in place. MATERIAL: an existing company receives more.",
+                notified_on=date(2026, 12, 27),
+                summary=_CARRIER_HEARS,
+            ),
         ),
-        effective_date="2026-12-26",
+        effective_date="2026-12-27",
     ),
     LegalDocumentSpec(
         slug="subprocessors",
@@ -1424,8 +1448,18 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "Government of India, which is not our sub-processor. NOT MATERIAL: no "
                 "company receives data it did not receive before.",
             ),
+            Revision(
+                "30",
+                True,
+                "D-1173, D-1151: the telephony, voice-platform, post-call extraction and "
+                "text-to-speech rows and sections 3.1, 3.4, 3.6 and 3.7 say that the phone carrier "
+                "hears callers and speaks some voices, and what its terms permit. MATERIAL: an "
+                "existing sub-processor receives more.",
+                notified_on=date(2026, 12, 27),
+                summary=_CARRIER_HEARS,
+            ),
         ),
-        effective_date="2026-12-18",
+        effective_date="2026-12-27",
     ),
     LegalDocumentSpec(
         slug="refunds",

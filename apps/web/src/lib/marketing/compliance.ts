@@ -95,8 +95,10 @@ export const COMPLIANCE_INVARIANTS: readonly {
  * endpoint built by hand.
  */
 export const WHERE_IT_RUNS =
-  "Every call is run by our own program, on services we hold accounts with. An Indian " +
-  "company turns what your caller says into text, speaks for the agent on our cheaper " +
+  "Every call is run by our own program, on services we hold accounts with. Our phone " +
+  "carrier turns what your caller says into text, which its documentation says it does in " +
+  "India and in the United States, and speaks for some agents on our cheaper voice. An Indian " +
+  "company hears the caller when the carrier cannot, speaks for the other agents on that " +
   "voice, and does the first reading of each transcript after the call. That the company is " +
   "Indian does not mean the data stays in India: its own published privacy policy permits it " +
   "to process personal data outside India, including on United States cloud infrastructure. " +

@@ -477,10 +477,10 @@ ERASURE_LIMITATIONS: tuple[str, ...] = (
     "request naming them is sent to it; the certificate says so, and the platform's answer is "
     "recorded on the erasure task.",
     "Further processors handle what is said on a call and are not reached by this request "
-    "either: the speech service that turns the call audio into text, the language model that "
+    "either: the speech services that turn the call audio into text, the language model that "
     "produces the agent's replies, and the service that speaks those replies aloud, which is "
     "sent the words the agent says. None of them gives us a way to delete a single person's "
-    "data, and for the speech service no retention period has been obtained in writing at "
+    "data, and for the speech services no retention period has been obtained in writing at "
     "all. They are named here because a list of what an erasure could not reach that omits a "
     "processor holding the conversation would be misleading by omission.",
     "The telephone carrier that connects the call is not reached by this request either: it "
@@ -734,15 +734,15 @@ ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
         keyword="processors",
         outcome=PROCESSOR_OUTCOME,
         why=(
-            "Three more services handle what is said on a call: the speech service that "
-            "turns the audio into text and reads the transcript back for the first "
+            "More services handle what is said on a call: the speech services that turn the "
+            "audio into text, one of which reads the transcript back for the first "
             "post-call extraction, the language model that produces the agent's replies, and "
             "the service that speaks those replies aloud, which is sent the words the agent "
             "says, a caller's name among them where the agent says it. All of them therefore "
             "handle conversation content, and this request reaches none. None gives us a way "
-            "to delete one person's data. For the speech service no retention period has "
+            "to delete one person's data. For the speech services no retention period has "
             "been obtained in writing at all, so the honest statement is that we do not know "
-            "how long its copy lasts; for the language model the copy is a short-lived "
+            "how long their copies last; for the language model the copy is a short-lived "
             "abuse-monitoring record that is best removed by never creating it, which is an "
             "approval to be applied for rather than a deletion to be requested."
         ),

@@ -64,21 +64,30 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     does:
       "The calling numbers and the phone line. A phone carrier where we hold an account " +
       "rents the numbers in your business's name, places and answers the calls, and " +
-      "passes their sound to the program that runs the call (the next row).",
+      "passes their sound to the program that runs the call (the next row). It also " +
+      "turns what callers say into text while the call goes on, so that the agent can " +
+      "answer, and speaks some voices of the cheaper of our two voice qualities (the " +
+      "text-to-speech row).",
     receives:
       "The caller's and the called number, when each call happened and how long it " +
       "lasted, and the sound of the call as it carries it. To rent a number in a " +
       "business's own name: the business's legal name, its GST number and its " +
       "registration or GST certificate; where the backup voice platform in the next row " +
-      "rents a number, also the owner's name. We do not ask the carrier to record.",
+      "rents a number, also the owner's name. For its speech work: the sound of the " +
+      "caller's side of the call and the words it recognises in it, and the words an " +
+      "agent on one of its voices speaks, as text. We do not ask the carrier to record.",
     location:
       "The carrier we use says in its published documentation that it offers Indian " +
       "numbers only on accounts kept in its India data region, so an account that rents " +
       "them, as ours does, is kept there. Where it keeps its own call records beyond " +
-      "that has not been verified. The second carrier is an Indian company whose storage " +
-      "location has not been verified.",
+      "that has not been verified. Its documentation says its speech-to-text runs in " +
+      "India and in the United States, and does not say where it turns text into " +
+      "speech. The second carrier is an Indian company whose storage location has not " +
+      "been verified.",
     status:
-      "Core: every call is carried by the carrier we have chosen. The second carrier is " +
+      "Core: every call is carried by the carrier we have chosen. It has also heard " +
+      "callers and spoken for agents since 27 December 2026; section 3.4 says what " +
+      "its terms permit. The second carrier is " +
       "configured, not enabled. While the backup voice platform runs calls, it may rent " +
       "numbers itself.",
   },
@@ -88,17 +97,19 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     named: [],
     does:
       "Runs the call. Since December 2026 calls are run by our own call program, which " +
-      "answers, listens, thinks, speaks and records with services on our own accounts: a " +
-      "speech company turns what the caller says into text and speaks the cheaper of our " +
-      "two voice qualities, a language-model provider's model answers (the language-model " +
-      "row), and a separate voice-synthesis company speaks the dearer quality (the " +
-      "text-to-speech row). The program runs on our own application server (the hosting " +
-      "row) or on a cloud service built for such programs, in that service's Mumbai " +
-      "region. A hosted voice platform is kept ready as a backup: it runs calls only while " +
-      "we have switched them to it, and conducts them with the same speech, model and " +
-      "voice services on our own accounts.",
+      "answers, listens, thinks, speaks and records with services on our own accounts: " +
+      "the phone carrier (the row above) turns what the caller says into text, a speech " +
+      "company does so when the carrier cannot and speaks the cheaper of our two voice " +
+      "qualities except for the carrier's own voices, a language-model provider's model " +
+      "answers (the language-model row), and a separate voice-synthesis company speaks " +
+      "the dearer quality (the text-to-speech row). The program runs on our own " +
+      "application server (the hosting row) or on a cloud service built for such " +
+      "programs, in that service's Mumbai region. A hosted voice platform is kept ready " +
+      "as a backup: it runs calls only while we have switched them to it, and conducts " +
+      "them with the same speech, model and voice services on our own accounts.",
     receives:
-      "The speech company receives the caller's live audio. The language-model provider " +
+      "The phone carrier receives the caller's live audio to turn it into text, and " +
+      "the speech company receives it when the carrier cannot. The language-model provider " +
       "receives the words of the conversation, the agent's instructions, the passages of " +
       "your knowledge the agent looks up during the call and, where the account has " +
       "switched caller continuity on, a short note of what a returning caller said " +
@@ -111,8 +122,10 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
       "called, and a recording, which we copy into our own storage and keep for 90 days.",
     location:
       "Our program: our own application server (the hosting row), or the cloud service's " +
-      "Mumbai region. The speech company is an Indian company whose published policy " +
-      "allows processing outside India (section 3.4), and the language-model provider " +
+      "Mumbai region. The phone carrier's speech-to-text runs in India and in the " +
+      "United States, by its own documentation. The speech company is an Indian " +
+      "company whose published policy allows processing outside India (section 3.4), " +
+      "and the language-model provider " +
       "lets us choose no region, so the sound and the words of a call should be assumed to " +
       "leave India while the call lasts. Where the cloud service keeps its own logs has not " +
       "been established. The backup platform: the United States; its published " +
@@ -162,8 +175,9 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     does:
       "The first pass that reads the transcript after a call and pulls the client's " +
       "fields out of it. The same company is the in-app assistant's standby in the " +
-      "language-model row. It also hears every call and speaks the cheaper voice " +
-      "quality (the voice-platform and text-to-speech rows).",
+      "language-model row. It also hears a call when the phone carrier cannot, and " +
+      "speaks the cheaper voice quality except for the carrier's own voices (the " +
+      "voice-platform and text-to-speech rows).",
     receives:
       "The raw, unredacted transcript. This is the one path that must see raw text: a " +
       "callback-number field needs the actual digits. As the assistant's standby it " +
@@ -189,36 +203,39 @@ export const SUBPROCESSOR_CATEGORIES: readonly CategoryRow[] = [
     category: "Text-to-speech",
     named: [],
     does:
-      "Turns what an agent says into speech during the call. The cheaper of the two voice " +
-      "qualities is spoken by the same speech company that hears the caller (the " +
-      "voice-platform row), and the dearer one by a separate voice-synthesis company. Both " +
-      "are on our own accounts, and the program that runs the call sends them the agent's " +
-      "words.",
+      "Turns what an agent says into speech during the call. The cheaper of the two " +
+      "voice qualities is spoken by the speech company that also reads the transcript " +
+      "(the post-call row) or, on some voices, by the phone carrier (the telephony " +
+      "row), and the dearer one by a separate voice-synthesis company. All are on our " +
+      "own accounts, and the program that runs the call sends them the agent's words. " +
+      "If the carrier's voice fails during a call, the speech company speaks for it.",
     receives:
-      "The words the agent speaks, sent as text while it speaks them — which can include " +
-      "personal data the caller has given, such as their name or the details of an order, " +
-      "wherever the agent says it back. The voice-synthesis company receives nothing " +
-      "else. Not the caller's own audio, not the transcript of what the caller said, not " +
-      "the recording, and nothing from your dashboard. The speech company for the cheaper " +
-      "quality also hears the caller, as the voice-platform row says. The voice-synthesis " +
-      "company also holds one voice clone that our own staff made from a staff member's " +
-      "own voice, recorded with that person's written consent, which we offer to clients " +
-      "as one of the voices they can choose: it is not a caller's or a client's voice, and " +
-      "no client data goes into it.",
+      "The words the agent speaks, sent as text while it speaks them — which can " +
+      "include personal data the caller has given, such as their name or the details of " +
+      "an order, wherever the agent says it back. The voice-synthesis company receives " +
+      "nothing else. Not the caller's own audio, not the transcript of what the caller " +
+      "said, not the recording, and nothing from your dashboard. The phone carrier and " +
+      "the speech company also hear callers, as the voice-platform row says. The " +
+      "voice-synthesis company also holds one voice clone that our own staff made from " +
+      "a staff member's own voice, recorded with that person's written consent, which " +
+      "we offer to clients as one of the voices they can choose: it is not a caller's " +
+      "or a client's voice, and no client data goes into it.",
     location:
       "The cheaper quality: an Indian company whose published policy allows processing " +
-      "outside India (section 3.4). The dearer quality: not verified, and we would rather " +
-      "say so than name a country. The company's own " +
-      "pages cannot be read from our build environment; what we hold is a reading of them " +
-      "relayed to us, which records no data-residency commitment and no region we could " +
-      "ask for, and records that its published privacy policy says its services “are " +
-      "designed for users in the United States only and are not intended for users " +
+      "outside India (section 3.4) or, on some voices, the phone carrier, whose " +
+      "documentation does not say where it turns text into speech. The dearer quality: " +
+      "not verified, and we would rather say so than name a country. The company's own " +
+      "pages cannot be read from our build environment; what we hold is a reading of " +
+      "them relayed to us, which records no data-residency commitment and no region we " +
+      "could ask for, and records that its published privacy policy says its services " +
+      "“are designed for users in the United States only and are not intended for users " +
       "located outside the United States” — a statement about who the service is for " +
       "rather than where data is processed. Assume processing outside India.",
     status:
       "Core for the cheaper quality: the words of every agent on it go to the speech " +
-      "company. Enabled for the dearer quality since 11 October 2026, on paid and trial accounts " +
-      "alike: whenever an agent on that quality speaks on a call, its words go to this " +
+      "company, or to the phone carrier for an agent on one of its voices. Enabled for " +
+      "the dearer quality since 11 October 2026, on paid and trial accounts alike: " +
+      "whenever an agent on that quality speaks on a call, its words go to this " +
       "company. Section 3.6 is what a client should read before choosing the dearer " +
       "quality.",
   },
@@ -643,23 +660,23 @@ export const SUBPROCESSORS: LegalDocument = {
               tone: "warning",
               title: "Assume the call itself may be handled outside India",
               text:
-                "Our program runs on our own application server or in the cloud " +
-                "service's Mumbai region. The speech company that hears the caller and the " +
-                "provider whose model answers may process outside India, and on the dearer " +
-                "voice quality the agent's words also go to a voice-synthesis company whose " +
-                "location we have not verified (section 3.6). So a client should not " +
-                "assume that the live audio of their calls, or the words of the " +
-                "conversation, stay in India while the call is happening. The recording " +
-                "goes from our program to our own storage. If the backup platform runs " +
-                "calls, they are processed in the United States: its published " +
-                "documentation says calls that use our own speech and language accounts " +
+                "Our program runs on our own application server or in the cloud service's Mumbai " +
+                "region. The phone carrier and the speech company that hear callers, and the " +
+                "provider whose model answers, may process outside India, and on the dearer voice " +
+                "quality the agent's words also go to a voice-synthesis company whose location we " +
+                "have not verified (section 3.6). So a client should not assume that the live " +
+                "audio of their calls, or the words of the conversation, stay in India while the " +
+                "call is happening. The recording goes from our program to our own storage. If " +
+                "the backup platform runs calls, they are processed in the United States: its " +
+                "published documentation says calls that use our own speech and language accounts " +
                 "run on its servers there, and all of ours do.",
             },
             {
               kind: "para",
               text:
-                "The hearing, the cheaper voice and the first-extraction work after every " +
-                "call are with an Indian company. It does not follow that they stay in " +
+                "The first-extraction work after every call, most voices of the cheaper " +
+                "quality and the hearing the phone carrier cannot do are with an Indian " +
+                "company. It does not follow that they stay in " +
                 "India, and until 27 August 2026 this paragraph let you read it that way. " +
                 "That company's own published privacy policy permits it to " +
                 "transfer personal data to and process it in countries outside India, " +
@@ -806,33 +823,43 @@ export const SUBPROCESSORS: LegalDocument = {
               tone: "warning",
               title: "Your calls and their transcripts may be processed outside India, and the company's terms permit it to train on what it receives",
               text:
-                "We chose an Indian company to hear callers, to speak the cheaper voice " +
-                "quality and for post-call extraction, and that is still true of the " +
-                "company. Two things in its own published documents are not what an " +
-                "Indian company implies, and this page stated both wrongly until " +
-                "27 August 2026. First, its privacy policy says personal data may be " +
-                "transferred to and processed in countries outside India, and names " +
-                "United States cloud infrastructure and analytics providers, European " +
-                "Union model and security vendors, and other jurisdictions as necessary " +
-                "to provide the service; the safeguards it names are EU Standard " +
-                "Contractual Clauses, adequacy decisions and data-processing agreements. " +
-                "Its India-storage commitments cover voice biometric data in its " +
-                "content-studio product and payment data, not the ordinary API traffic " +
-                "our service generates. Second, its terms of service (version 2.0, effective " +
-                "29 July 2026) permit it, at their paragraph 17.5, to use inputs, outputs " +
-                "and usage data to train its machine-learning models — in accordance with " +
-                "its privacy policy and applicable law, and where required subject to a " +
-                "consent that may be declined or withdrawn, with access to certain of its " +
-                "offerings possibly restricted if it is declined. That clause does not " +
-                "vary by plan: free credits, pay-as-you-go and paid accounts are treated " +
-                "alike.",
+                "We chose an Indian company for post-call extraction, to speak most voices of the " +
+                "cheaper quality and to hear callers when the phone carrier cannot. It heard " +
+                "every caller until 27 December 2026, and it is still an Indian company. Two " +
+                "things in its own published documents are not what an Indian company implies, " +
+                "and this page stated both wrongly until 27 August 2026. First, its privacy " +
+                "policy says personal data may be transferred to and processed in countries " +
+                "outside India, and names United States cloud infrastructure and analytics " +
+                "providers, European Union model and security vendors, and other jurisdictions as " +
+                "necessary to provide the service; the safeguards it names are EU Standard " +
+                "Contractual Clauses, adequacy decisions and data-processing agreements. Its " +
+                "India-storage commitments cover voice biometric data in its content-studio " +
+                "product and payment data, not the ordinary API traffic our service generates. " +
+                "Second, its terms of service (version 2.0, effective 29 July 2026) permit it, at " +
+                "their paragraph 17.5, to use inputs, outputs and usage data to train its " +
+                "machine-learning models — in accordance with its privacy policy and applicable " +
+                "law, and where required subject to a consent that may be declined or withdrawn, " +
+                "with access to certain of its offerings possibly restricted if it is declined. " +
+                "That clause does not vary by plan: free credits, pay-as-you-go and paid accounts " +
+                "are treated alike.",
             },
             {
               kind: "para",
               text:
-                "Since December 2026 this company receives much more than it did. It hears " +
-                "every caller, live, and reads the words of every agent on the cheaper " +
-                "voice quality, as well as reading every transcript after the call. Its " +
+                "The phone carrier's own terms for its speech work. Its published addendum for " +
+                "its artificial-intelligence features (last updated 15 September 2025), which " +
+                "counts speech recognition and synthesis among them, lets it use what it is sent, " +
+                "and what it makes from it, to develop and improve those features once it has " +
+                "been anonymised and combined with others'. It does not say how long it keeps the " +
+                "sound or the words of a call it turns into text or speech, and we have not " +
+                "established it. No data-processing agreement with it is in place.",
+            },
+            {
+              kind: "para",
+              text:
+                "Since December 2026 this company receives much more than it did. It hears callers, live, when the phone carrier cannot, and reads the words of " +
+                "most agents on the cheaper voice quality, as well as reading every transcript " +
+                "after the call. Its " +
                 "terms permit it to train on what it receives, on every plan it sells, " +
                 "unless a signed order form says otherwise, and a live voice cannot be " +
                 "masked on its way to it.",
@@ -1009,18 +1036,17 @@ export const SUBPROCESSORS: LegalDocument = {
             {
               kind: "para",
               text:
-                "Two limits on all of the above. First, it receives anything only for " +
-                "agents a client has put on the dearer quality: it has received their " +
-                "words since 11 October 2026. Second, it receives only the words your " +
-                "agent speaks — never the caller's audio, the transcript, the recording, " +
-                "or anything from your dashboard — so the material above bears on what " +
-                "your agent says, which can include personal data a caller gave, such as " +
-                "a name or the details of an order, where the agent says it back, and not " +
-                "on the call as a whole. An agent on the cheaper quality sends nothing to " +
-                "this company: its voice is made by the speech company that also hears " +
-                "the caller, whose own terms permit it to train on what it receives " +
-                "(section 3.4), so that is not a refuge either — only a different " +
-                "recipient.",
+                "Two limits on all of the above. First, it receives anything only for agents a " +
+                "client has put on the dearer quality: it has received their words since 11 " +
+                "October 2026. Second, it receives only the words your agent speaks — never the " +
+                "caller's audio, the transcript, the recording, or anything from your dashboard — " +
+                "so the material above bears on what your agent says, which can include personal " +
+                "data a caller gave, such as a name or the details of an order, where the agent " +
+                "says it back, and not on the call as a whole. An agent on the cheaper quality " +
+                "sends nothing to this company: its voice is made by the speech company, whose " +
+                "own terms permit it to train on what it receives, or by the phone carrier, whose " +
+                "terms allow the use section 3.4 describes, so that is not a refuge either — only " +
+                "a different recipient.",
             },
           ],
         },
@@ -1033,17 +1059,16 @@ export const SUBPROCESSORS: LegalDocument = {
               tone: "warning",
               title: "No company runs your calls for us, and the ones that receive part of a call are listed here",
               text:
-                "Since December 2026 our own program runs every call. The companies that " +
-                "receive something from a call are the phone carrier, the speech company, " +
-                "the language-model provider, the voice-synthesis company where an agent " +
-                "is on the dearer quality, and the cloud service if we move the program " +
-                "onto it. None of them is asked to keep a recording or transcript for us: " +
-                "the recording goes to our own storage and the transcript to our own " +
-                "database. What the speech company and the language-model provider keep " +
-                "of what they receive is set by their own terms (section 3.4 and the " +
-                "language-model row). No data " +
-                "processing agreement is in place yet with the carrier or the cloud " +
-                "service, and clause 5 of the Data Processing Addendum says so.",
+                "Since December 2026 our own program runs every call. The companies that receive " +
+                "something from a call are the phone carrier, the speech company, the " +
+                "language-model provider, the voice-synthesis company where an agent is on the " +
+                "dearer quality, and the cloud service if we move the program onto it. None of " +
+                "them is asked to keep a recording or transcript for us: the recording goes to " +
+                "our own storage and the transcript to our own database. What the phone carrier, " +
+                "the speech company and the language-model provider keep of what they receive is " +
+                "set by their own terms (section 3.4 and the language-model row). No data " +
+                "processing agreement is in place yet with the carrier or the cloud service, and " +
+                "clause 5 of the Data Processing Addendum says so.",
             },
             {
               kind: "para",

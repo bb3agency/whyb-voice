@@ -243,15 +243,17 @@ describe("the landing page's claims", () => {
      * page qualifies it immediately.
      */
     expect(text).toContain(
-      "An Indian company turns what your caller says into text, speaks for the agent on our " +
-        "cheaper voice, and does the first reading of each transcript after the call",
+      "Our phone carrier turns what your caller says into text, which its documentation says " +
+        "it does in India and in the United States, and speaks for some agents on our cheaper " +
+        "voice. An Indian company hears the caller when the carrier cannot, speaks for the " +
+        "other agents on that voice, and does the first reading of each transcript after the call",
     );
     expect(text).toContain(
       "permits it to process personal data outside India, including on United States cloud",
     );
     /*
-     * The voice is a separate disclosure: the cheaper one is the same company that hears the
-     * caller, and the dearer one is a different vendor whose location is NOT VERIFIED. A page
+     * The voice is a separate disclosure: the cheaper one is the carrier's or the Indian
+     * company's, and the dearer one is a different vendor whose location is NOT VERIFIED. A page
      * silent on the voice reads as covering it.
      */
     expect(text).toContain(

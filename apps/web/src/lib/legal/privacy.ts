@@ -900,42 +900,46 @@ export const PRIVACY_POLICY: LegalDocument = {
           // §A5). None is NAMED here: the names belong in the sub-processor register.
           kind: "para",
           text:
-            "Calls are run by our own program, which uses speech and language services on " +
-            "our own accounts. The Indian company whose terms are quoted above also turns " +
-            "what you say into text while you speak and speaks for agents on the cheaper " +
-            "of the two voice qualities, so the training permission in its terms reaches " +
-            "your live voice as well as the transcript; a live voice cannot be masked on " +
-            "its way to it. The model that answers you is run on our paid account with a " +
-            "language-model provider, whose terms for paid accounts say it does not use " +
-            "what is sent to improve its products. The dearer quality is " +
-            "synthesised by a separate company, on our own account with it, to which our " +
-            "program sends the agent's words. That company is not the one that reads " +
-            "your transcript. Its published privacy policy says it may use the " +
-            "information it receives to generate output and to " +
-            "train and enhance the models behind its services, with an opt-out form " +
-            "whose effect is forward-only — it stops future use for training and does " +
-            "not reach anything used before the day it is submitted; its no-retention " +
-            "option, under which submitted text and generated audio are not kept at all, " +
-            "is sold only on its enterprise plan, and on the plans we could buy what it " +
-            "keeps is governed by its published data-processing agreement instead, and " +
-            "we have not established what those periods are.",
+            "Calls are run by our own program, which uses speech and language services on our " +
+            "own accounts. The phone carrier turns what you say into text while you speak, " +
+            "and speaks for some agents on the cheaper of the two voice qualities. Its " +
+            "published addendum for its artificial-intelligence features, which counts speech " +
+            "recognition and synthesis among them, lets it use what it is sent, and what it " +
+            "makes from it, to develop and improve those features once it has been anonymised " +
+            "and combined with others'. We have not established how long it keeps it. The " +
+            "Indian company whose terms are quoted above hears you when the carrier cannot " +
+            "and speaks for the other agents on the cheaper quality, so the training " +
+            "permission in its terms can reach your live voice as well as the transcript. A " +
+            "live voice cannot be masked on its way to either. The model that answers you is " +
+            "run on our paid account with a language-model provider, whose terms for paid " +
+            "accounts say it does not use what is sent to improve its products. The dearer " +
+            "quality is synthesised by a separate company, on our own account with it, to " +
+            "which our program sends the agent's words. That company is not the one that " +
+            "reads your transcript. Its published privacy policy says it may use the " +
+            "information it receives to generate output and to train and enhance the models " +
+            "behind its services, with an opt-out form whose effect is forward-only — it " +
+            "stops future use for training and does not reach anything used before the day it " +
+            "is submitted; its no-retention option, under which submitted text and generated " +
+            "audio are not kept at all, is sold only on its enterprise plan, and on the plans " +
+            "we could buy what it keeps is governed by its published data-processing " +
+            "agreement instead, and we have not established what those periods are.",
         },
         {
           kind: "para",
           text:
-            "What reaches that company is narrower than the word voice " +
-            "suggests, and it is worth being exact: the words the agent speaks, sent as " +
-            "text while it speaks them, which can include personal data you have given, " +
-            "such as your name or the details of an order, where the agent says it back. " +
-            "Not your own audio, not the transcript of what you said, not the recording, " +
-            "and nothing from a client's dashboard. Since 11 October 2026 the company " +
-            "that synthesises the dearer quality receives those words on every call " +
-            "answered or made by an agent a client has put on that quality. An agent on " +
-            "the cheaper quality is spoken by the Indian company described above, whose " +
-            "terms permit training, so no choice of voice keeps synthesis with a company " +
-            "whose terms rule training out. Section 3.6 of the " +
-            "sub-processor page describes that company and carries the rest, including " +
-            "what nobody has established about it.",
+            "What reaches that company is narrower than the word voice suggests, and it is " +
+            "worth being exact: the words the agent speaks, sent as text while it speaks " +
+            "them, which can include personal data you have given, such as your name or the " +
+            "details of an order, where the agent says it back. Not your own audio, not the " +
+            "transcript of what you said, not the recording, and nothing from a client's " +
+            "dashboard. Since 11 October 2026 the company that synthesises the dearer quality " +
+            "receives those words on every call answered or made by an agent a client has put " +
+            "on that quality. An agent on the cheaper quality is spoken by the Indian company " +
+            "described above, whose terms permit training, or by the phone carrier, whose " +
+            "terms allow the use described above, so no choice of voice keeps synthesis with " +
+            "a company whose terms rule training out. Section 3.6 of the sub-processor page " +
+            "describes that company and carries the rest, including what nobody has " +
+            "established about it.",
         },
       ],
     },
@@ -1006,96 +1010,91 @@ export const PRIVACY_POLICY: LegalDocument = {
           title:
             "Is the recording of your call biometric information? Nobody has decided, and it matters",
           text:
-            "This is the largest unanswered question about this product and we would " +
-            "rather you met it here than found it in a clause. The 2011 rules define " +
-            "biometric information to include voice patterns, and they treat sensitive " +
-            "personal data more strictly than ordinary personal data — including on " +
-            "transfer outside India. Whether the recording of an ordinary business " +
-            "telephone call, never used to identify anyone by their voice, is biometric " +
-            "information for that purpose has never been decided by an Indian court or " +
-            "by a regulator, and the definition reads as though it was written for " +
-            "authentication rather than for a call recording. If the answer is yes, the " +
-            "stricter test applies to every leg described below, including the live " +
-            "conversation as it happens — your voice reaches a speech company whose " +
-            "published policy allows processing outside India while you are still " +
-            "speaking, the words reach a language model turn by turn from a provider " +
-            "that lets us choose no region, and the same speech company reads the " +
-            "transcript after the call. We will not put our own answer to an " +
-            "undecided question in front of you. We do the thing that is right under " +
-            "either answer: call audio is handled as though it may be sensitive personal " +
-            "data, every category of recipient it reaches is on the sub-processor page, and the " +
-            "question is on the list for the advocate whose review these documents are " +
-            "waiting on. Clause 9 of the Data Processing Addendum states it in the " +
-            "operative contract text, and it is the same question, not a second one.",
+            "This is the largest unanswered question about this product and we would rather " +
+            "you met it here than found it in a clause. The 2011 rules define biometric " +
+            "information to include voice patterns, and they treat sensitive personal data " +
+            "more strictly than ordinary personal data — including on transfer outside India. " +
+            "Whether the recording of an ordinary business telephone call, never used to " +
+            "identify anyone by their voice, is biometric information for that purpose has " +
+            "never been decided by an Indian court or by a regulator, and the definition " +
+            "reads as though it was written for authentication rather than for a call " +
+            "recording. If the answer is yes, the stricter test applies to every leg " +
+            "described below, including the live conversation as it happens — your voice " +
+            "reaches the phone carrier's speech service, or a speech company, either of which " +
+            "may process it outside India while you are still speaking, the words reach a " +
+            "language model turn by turn from a provider that lets us choose no region, and " +
+            "the speech company reads the transcript after the call. We will not put our own " +
+            "answer to an undecided question in front of you. We do the thing that is right " +
+            "under either answer: call audio is handled as though it may be sensitive " +
+            "personal data, every category of recipient it reaches is on the sub-processor " +
+            "page, and the question is on the list for the advocate whose review these " +
+            "documents are waiting on. Clause 9 of the Data Processing Addendum states it in " +
+            "the operative contract text, and it is the same question, not a second one.",
         },
         {
           kind: "definitions",
           items: [
             {
-              term: "Your voice is heard and your transcript first read by an Indian company, which is not the same as staying in India; the dearer voice is spoken by another company; the language models are outside India, and where depends on the model",
+              term: "Your voice is heard by our phone carrier's speech service or by an Indian " +
+              "company, and that company reads your transcript first, which is not the same as " +
+              "staying in India; the dearer voice is spoken by another company; the language " +
+              "models are outside India, and where depends on the model",
               detail:
-                "Calls are run by our own program; the entry on the call itself, below, " +
-                "says where. An Indian provider turns what you say into text while you " +
-                "speak, speaks for agents on the cheaper voice quality, and after the " +
-                "call makes the first pass that reads your transcript and pulls the " +
-                "fields out of it. The dearer voice quality is spoken by a separate " +
-                "company with an entry of its own below, because we cannot tell you " +
-                "where it processes. " +
-                "Calling the provider Indian names the company, not the country " +
-                "the processing happens in, and until 27 August 2026 this notice let you " +
-                "read it as both. That provider's published privacy policy says personal " +
-                "data may be transferred to and processed in countries outside India, " +
-                "and names United States cloud infrastructure and European Union model " +
-                "and security vendors, under Standard Contractual Clauses, adequacy " +
-                "decisions and data-processing agreements; the India-storage commitments " +
-                "it does make cover voice biometric data in its content-studio product " +
-                "and payment data, not the ordinary API traffic our service generates. " +
-                "So your transcript may leave India after every call, and we have " +
-                "withdrawn the sentence that implied otherwise rather than qualifying it. " +
-                "Section 3.4 of the sub-processor page sets out what that vendor's terms " +
-                "permit. The language model we run ourselves — the in-app assistant a " +
-                "client opens from their own dashboard — runs on one of three providers: " +
-                "a hyperscale cloud provider's service (configured for its East US 2 " +
-                "region, in the United States, and the one we run by default), a second " +
-                "provider in the United States, or a third whose developer service names " +
-                "no region we can request. The assistant runs only on a provider whose " +
-                "published position on training with what it receives someone here has " +
-                "actually read and, where the answer turns on which plan our own account " +
-                "is on, recorded against that account. The second of those is not one of " +
-                "them today, so it receives nothing. Since 9 October 2026 the in-app " +
-                "assistant runs first on the third provider — so what you type into the " +
-                "assistant, what you attach, and what it looks up in your account to " +
-                "answer, unmasked, may be processed anywhere that provider operates — " +
-                "and only while we hold a recorded confirmation that our own account " +
-                "with it is on a plan under which it does not train on what is " +
-                "submitted. Our account with it is a paid one, and that provider's " +
-                "published terms for its paid service say it does not use prompts, " +
-                "files or responses to improve its products; it keeps them for a " +
-                "limited time only to detect misuse of its service. When it cannot " +
-                "answer, the hyperscale provider in East US 2 answers instead, unless we " +
-                "switch that fallback off, and it receives the same unmasked content. " +
-                "If neither can answer, the post-call extraction company described " +
-                "above stands in, and it is sent only the conversation's text, with " +
-                "phone numbers, email addresses and identity numbers replaced by " +
-                "markers: never a file and never anything the assistant looked up. " +
-                "Until 22 August 2026 the default service was " +
-                "configured for the South India region and this notice said so; the " +
-                "claim that the language model runs in India is withdrawn, not reworded. " +
-                "What the build enforces: the set of providers our code may reach for " +
-                "the language model is fixed in the source, it appears there once, no " +
-                "setting anyone can edit may carry a region, an endpoint or a provider, " +
-                "and the release fails if any of that stops being true — so no code we " +
-                "ship can send the model request to a provider or a place the source " +
-                "does not declare, and that set moves only by a reviewed code change. " +
-                "What it cannot enforce, stated plainly because the distinction is real: " +
-                "for the hyperscale provider, the endpoint address does not name its own " +
-                "region, and the region belongs to the account resource that address " +
-                "points at — which resource that is, is an operational setting of ours. " +
-                "So that the account we are configured to use, and its model deployment, " +
-                "are genuinely in East US 2 is confirmed by a person against the " +
-                "provider's console and filed as dated evidence, not proved by a build " +
-                "check. The other providers place their processing on their own terms. " +
-                "See the sub-processor page, section 3.2.",
+                "Calls are run by our own program; the entry on the call itself, below, says " +
+                "where. The phone carrier turns what you say into text while you speak and speaks " +
+                "for some agents on the cheaper voice quality. An Indian provider does both for " +
+                "the other calls, and after every call makes the first pass that reads your " +
+                "transcript and pulls the fields out of it. The dearer voice quality is spoken by " +
+                "a separate company with an entry of its own below, because we cannot tell you " +
+                "where it processes. Calling the provider Indian names the company, not the " +
+                "country the processing happens in, and until 27 August 2026 this notice let you " +
+                "read it as both. That provider's published privacy policy says personal data may " +
+                "be transferred to and processed in countries outside India, and names United " +
+                "States cloud infrastructure and European Union model and security vendors, under " +
+                "Standard Contractual Clauses, adequacy decisions and data-processing agreements; " +
+                "the India-storage commitments it does make cover voice biometric data in its " +
+                "content-studio product and payment data, not the ordinary API traffic our " +
+                "service generates. So your transcript may leave India after every call, and we " +
+                "have withdrawn the sentence that implied otherwise rather than qualifying it. " +
+                "Section 3.4 of the sub-processor page sets out what that vendor's terms permit. " +
+                "The language model we run ourselves — the in-app assistant a client opens from " +
+                "their own dashboard — runs on one of three providers: a hyperscale cloud " +
+                "provider's service (configured for its East US 2 region, in the United States, " +
+                "and the one we run by default), a second provider in the United States, or a " +
+                "third whose developer service names no region we can request. The assistant runs " +
+                "only on a provider whose published position on training with what it receives " +
+                "someone here has actually read and, where the answer turns on which plan our own " +
+                "account is on, recorded against that account. The second of those is not one of " +
+                "them today, so it receives nothing. Since 9 October 2026 the in-app assistant " +
+                "runs first on the third provider — so what you type into the assistant, what you " +
+                "attach, and what it looks up in your account to answer, unmasked, may be " +
+                "processed anywhere that provider operates — and only while we hold a recorded " +
+                "confirmation that our own account with it is on a plan under which it does not " +
+                "train on what is submitted. Our account with it is a paid one, and that " +
+                "provider's published terms for its paid service say it does not use prompts, " +
+                "files or responses to improve its products; it keeps them for a limited time " +
+                "only to detect misuse of its service. When it cannot answer, the hyperscale " +
+                "provider in East US 2 answers instead, unless we switch that fallback off, and " +
+                "it receives the same unmasked content. If neither can answer, the post-call " +
+                "extraction company described above stands in, and it is sent only the " +
+                "conversation's text, with phone numbers, email addresses and identity numbers " +
+                "replaced by markers: never a file and never anything the assistant looked up. " +
+                "Until 22 August 2026 the default service was configured for the South India " +
+                "region and this notice said so; the claim that the language model runs in India " +
+                "is withdrawn, not reworded. What the build enforces: the set of providers our " +
+                "code may reach for the language model is fixed in the source, it appears there " +
+                "once, no setting anyone can edit may carry a region, an endpoint or a provider, " +
+                "and the release fails if any of that stops being true — so no code we ship can " +
+                "send the model request to a provider or a place the source does not declare, and " +
+                "that set moves only by a reviewed code change. What it cannot enforce, stated " +
+                "plainly because the distinction is real: for the hyperscale provider, the " +
+                "endpoint address does not name its own region, and the region belongs to the " +
+                "account resource that address points at — which resource that is, is an " +
+                "operational setting of ours. So that the account we are configured to use, and " +
+                "its model deployment, are genuinely in East US 2 is confirmed by a person " +
+                "against the provider's console and filed as dated evidence, not proved by a " +
+                "build check. The other providers place their processing on their own terms. See " +
+                "the sub-processor page, section 3.2.",
             },
             {
               // The one entry in this section that names NO country, deliberately. §A5 of
@@ -1108,8 +1107,9 @@ export const PRIVACY_POLICY: LegalDocument = {
                 "The dearer voice quality is spoken by a company we cannot place, and we " +
                 "would rather say so than name a country",
               detail:
-                "An agent speaks in one of two voice qualities. The cheaper one is spoken " +
-                "by the Indian provider described above. The dearer one is " +
+                "An agent speaks in one of two voice qualities. The cheaper one is spoken by the Indian provider described above or, on some " +
+                "voices, by the phone carrier, whose documentation does not say where it turns " +
+                "text into speech. The dearer one is " +
                 "synthesised by a different company, and " +
                 "we have not established where it processes: its published documents, " +
                 "as read to us, name no region and make no data-residency commitment, " +
@@ -1173,22 +1173,22 @@ export const PRIVACY_POLICY: LegalDocument = {
             {
               term: "The call itself",
               detail:
-                "Our own program runs the call, on our own application server or in a " +
-                "cloud service's Mumbai region, on numbers a phone carrier rents to us. " +
-                "Your voice goes to an Indian speech company whose policy allows " +
-                "processing outside India, and the words go to a language-model provider " +
-                "that lets us choose no region, so they should not be assumed to stay in " +
-                "India while the call is happening. On the dearer voice quality the " +
-                "agent's words also go to the separate company described above. We " +
-                "record the call into our own storage, and our own copies are the system " +
-                "of record, held as described above. If a backup voice platform runs " +
-                "calls, they are processed in the United States: it documents that calls " +
-                "using our own speech and language accounts run on its servers there. " +
-                "From 7 October 2026 until December 2026 calls ran on a different hosted " +
-                "voice platform, which may still hold records of those calls until it " +
-                "deletes them; it told us in writing that it processes and stores in " +
-                "India, which we report as its statement and not as a term we hold. The " +
-                "sub-processor page carries the detail.",
+                "Our own program runs the call, on our own application server or in a cloud " +
+                "service's Mumbai region, on numbers a phone carrier rents to us. Your voice goes " +
+                "to the phone carrier's speech service, which its documentation says runs in " +
+                "India and in the United States, or, when that cannot hear you, to an Indian " +
+                "speech company whose policy allows processing outside India. The words go to a " +
+                "language-model provider that lets us choose no region, so neither should be " +
+                "assumed to stay in India while the call is happening. On the dearer voice " +
+                "quality the agent's words also go to the separate company described above. We " +
+                "record the call into our own storage, and our own copies are the system of " +
+                "record, held as described above. If a backup voice platform runs calls, they are " +
+                "processed in the United States: it documents that calls using our own speech and " +
+                "language accounts run on its servers there. From 7 October 2026 until December " +
+                "2026 calls ran on a different hosted voice platform, which may still hold " +
+                "records of those calls until it deletes them; it told us in writing that it " +
+                "processes and stores in India, which we report as its statement and not as a " +
+                "term we hold. The sub-processor page carries the detail.",
             },
             {
               term: "Transactional email and error monitoring",
@@ -1246,18 +1246,17 @@ export const PRIVACY_POLICY: LegalDocument = {
           text:
             "Our copies of call recordings are kept for 90 days and then deleted. The " +
             "database refuses to store a shorter recording period, and the retention job " +
-            "refuses to act on one if it somehow existed. Our own program leaves no " +
-            "recording or transcript with anyone else; the speech company and the " +
-            "language-model provider keep what they receive on their own terms (section " +
-            "8, and the sub-processor page). A backup voice platform, while it runs calls, " +
-            "keeps the recording and transcript in its own record of each call; it " +
-            "publishes no period for this and gives us no way to delete one call " +
-            "ourselves, so a deletion is asked of it in writing. The voice platform calls " +
-            "ran on until December 2026 was set to keep both for no longer than the " +
-            "shorter of the client's recording and transcript periods, capped by its " +
-            "plan, and may hold them until it deletes them. Clients in " +
-            "regulated sectors — banking, insurance, securities — may be subject to " +
-            "longer minimums set by their own regulator, and are responsible for " +
+            "refuses to act on one if it somehow existed. Our own program leaves no recording " +
+            "or transcript with anyone else; the phone carrier, the speech company and the " +
+            "language-model provider keep what they receive on their own terms (section 8, " +
+            "and the sub-processor page). A backup voice platform, while it runs calls, keeps " +
+            "the recording and transcript in its own record of each call; it publishes no " +
+            "period for this and gives us no way to delete one call ourselves, so a deletion " +
+            "is asked of it in writing. The voice platform calls ran on until December 2026 " +
+            "was set to keep both for no longer than the shorter of the client's recording " +
+            "and transcript periods, capped by its plan, and may hold them until it deletes " +
+            "them. Clients in regulated sectors — banking, insurance, securities — may be " +
+            "subject to longer minimums set by their own regulator, and are responsible for " +
             "configuring accordingly.",
         },
         {
@@ -1561,15 +1560,15 @@ export const PRIVACY_POLICY: LegalDocument = {
                   "destruction date is fixed at the moment the request runs, and the audio " +
                   "is destroyed automatically on that date without a second request. The " +
                   "certificate states the date.",
-                "Copies of the calls held by a voice platform the calls ran on: the " +
-                  "backup platform, for calls it ran, and the platform calls ran on until " +
-                  "December 2026. We ask it in writing to delete what it holds of your " +
-                  "calls, and we report its copy as deleted only once it confirms the " +
-                  "deletion in writing. A person's erasure is not passed to the speech " +
-                  "company or the language-model provider our own program uses, which keep " +
-                  "what they receive on their own terms: the speech company by default for " +
-                  "30 days after it was last accessed (the sub-processor page, section " +
-                  "3.4).",
+                "Copies of the calls held by a voice platform the calls ran on: the backup " +
+                  "platform, for calls it ran, and the platform calls ran on until December 2026. " +
+                  "We ask it in writing to delete what it holds of your calls, and we report its " +
+                  "copy as deleted only once it confirms the deletion in writing. A person's " +
+                  "erasure is not passed to the phone carrier, the speech company or the " +
+                  "language-model provider our own program uses, which keep what they receive on " +
+                  "their own terms: the speech company by default for 30 days after it was last " +
+                  "accessed (the sub-processor page, section 3.4); for the phone carrier's speech " +
+                  "work we have not established the period.",
                 "Knowledge content a client uploaded is searched for the number, and the " +
                   "number of matching documents is reported on the erasure certificate — " +
                   "but nothing in it is edited or deleted. This list said the content was " +
