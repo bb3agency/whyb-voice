@@ -63,7 +63,7 @@ the `new_lead` trigger for a given lead source (or "any source"); publish refuse
 
 `id, tenant_id, follow_up_id, number (1, 2, ...), steps jsonb, trigger jsonb, settings jsonb,
 published_by, published_at`. Publishing writes a new row; a run started on version 3 finishes on
-version 3.
+version 3. Erasing the whole account empties the steps, trigger and settings (D-1236); nothing else can.
 
 ### `follow_up_runs`
 

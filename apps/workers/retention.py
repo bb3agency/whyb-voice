@@ -137,7 +137,11 @@ from apps.api.retrieval.caller_erasure import (
 from apps.api.retrieval.supermemory_index import purge_tenant_index
 from apps.api.worker.voice_service import RECORDING_LINK_S
 from apps.workers import storage
-from apps.workers.account_words import erase_account_words, holds_account_words
+from apps.workers.account_words import (
+    erase_account_words,
+    erase_fixed_words,
+    holds_account_words,
+)
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
@@ -4272,6 +4276,7 @@ async def clear_erased_account(session: AsyncSession, *, tenant_id: UUID) -> dic
         # A source left published may have been sent to the outside index again since.
         await purge_tenant_index(session, tenant_id=tenant_id)
         await erase_account_words(session, tenant_id=tenant_id)
+        await erase_fixed_words(session)
     return {
         "lead_sources": sources,
         "connections": connections,
@@ -4758,6 +4763,9 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                 f"tenant erasure could not set organizations.deleted_at (request_id={request_id})"
             )
 
+        # After the mark: the database lets these two records go only for an erased account.
+        counts["fixed_records_emptied"] = await erase_fixed_words(session)
+
         proof: dict[str, Any] = {
             "tenant_id": str(tenant_id),
             "executed_at": datetime.now(UTC).isoformat(),
@@ -4883,6 +4891,11 @@ async def execute_tenant_erasure(ctx: dict[str, Any], payload: dict[str, Any]) -
                     "campaign's script, tasks and settings, the details each agent collected and "
                     "the follow-up messages being drafted; the campaigns and agents themselves "
                     "stay, without these words, because the calls refer to them"
+                ),
+                "published_versions": (
+                    f"{counts['fixed_records_emptied']} record(s) of the exact instructions an "
+                    "agent ran with, or of a published follow-up, emptied of their words; which "
+                    "version was in use on which date is kept"
                 ),
                 "memberships": "retained — client account data, and access ends with this erasure",
                 # THE SECOND COPY, STATED AS WHAT IT IS RATHER THAN AS A PROOF. The

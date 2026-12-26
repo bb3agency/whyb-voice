@@ -1032,7 +1032,7 @@ def test_the_knowledge_entry_says_it_is_deleted_and_names_every_copy_left() -> N
     entries = [i for i, e in enumerate(exceptions) if e.keyword == "knowledge base"]
     assert len(entries) == 1
     entry = exceptions[entries[0]]
-    assert entry.outcome == "deleted_except_fixed_records"
+    assert entry.outcome == "deleted"
 
     for half in (limitations[entries[0]].lower(), entry.why.lower()):
         assert "deleted" in half

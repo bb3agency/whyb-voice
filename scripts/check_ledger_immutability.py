@@ -29,7 +29,7 @@ than records. Three independent failure modes, so three checks:
    migration a2e9f31c605d, and this check stayed green through both because it asked
    about exactly the two verbs it already knew were covered.
 
-ONE bounded exception exists and it is registered rather than hidden — see
+A bounded exception is registered rather than hidden — see
 `BOUNDED_MUTATIONS`. It is not a weakening of rule 4: the DATABASE still refuses every
 mutation the registry does not describe, and the registry only silences check 1 for a
 statement check 3 would allow anyway.
@@ -89,6 +89,18 @@ BOUNDED_MUTATIONS: dict[tuple[str, str], str] = {
         "UPDATEs of columns the trigger explicitly permits; the ciphertext, the version "
         "and the created_* columns remain immutable, and DELETE is refused outright. "
         "Migration b8e3f2a71c04 argues the boundary and records the rejected alternative."
+    ),
+    ("apps/workers/account_words.py", "agent_config_versions"): (
+        "erasing a whole account takes its own words out of the instructions its agents ran with "
+        "(D-1236, founder). The trigger permits one UPDATE: the erased mark over the words, every "
+        "other column unchanged, on a row of an account whose `deleted_at` is set. DELETE stays "
+        "refused. Migration e6b3f0a7d215 argues the boundary."
+    ),
+    ("apps/workers/account_words.py", "follow_up_versions"): (
+        "erasing a whole account takes its own words out of its published follow-ups (D-1236, "
+        "founder). The trigger permits one UPDATE: the steps, trigger and settings emptied, every "
+        "other column unchanged, on a row of an account whose `deleted_at` is set. DELETE stays "
+        "refused. Migration e6b3f0a7d215 argues the boundary."
     ),
 }
 

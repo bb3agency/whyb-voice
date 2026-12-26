@@ -394,7 +394,8 @@ follow_ups(id, tenant_id, name 1..80, status IN (draft, live, paused, off) DEFAU
   FK users, created_at, updated_at; live/paused => live_version_id; UNIQUE(tenant_id) WHERE
   starter = 'call_new_leads')
 follow_up_versions(id, tenant_id, follow_up_id FK, number >= 1, steps JSONB array, trigger,
-  settings, published_by, published_at, UNIQUE(follow_up_id, number))   -- APPEND-ONLY
+  settings, published_by, published_at, UNIQUE(follow_up_id, number))   -- APPEND-ONLY; emptied
+  -- of its steps, trigger and settings only with an erased account (D-1236)
 follow_up_runs(id, tenant_id, follow_up_id FK, version_id FK, lead_id NULL FK leads,
   phone_e164, status IN (running, waiting, done, stopped) DEFAULT waiting, step_id, wake_at,
   waiting_call_id NULL FK calls, last_call_id NULL FK calls, attempt >= 0, trigger_ref,

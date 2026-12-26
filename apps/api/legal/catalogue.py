@@ -798,6 +798,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "and names two records of the client's words that stay. NOT MATERIAL: less is "
                 "kept than before, and nothing new is.",
             ),
+            Revision(
+                "27",
+                False,
+                "D-1236: clause 14.3 says that published follow-up messages are deleted with the "
+                "account, and no longer names two records that stayed. NOT MATERIAL: less is kept.",
+            ),
         ),
         effective_date="2026-12-26",
     ),
