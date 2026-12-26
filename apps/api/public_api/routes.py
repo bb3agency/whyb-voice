@@ -515,20 +515,17 @@ async def place_call(
         # The visibility `GET /leads/{id}` gives this key: another agent's lead is not
         # found, so a bound key can neither call nor probe that person.
         await _bound_lead(session, call, payload.lead_id)
-    spent = (
-        await spend_daily_call(
-            request,
+    spent = await spend_daily_call(
+        request,
+        session,
+        call.key.tenant_id,
+        on_record=lambda: attempt_on_record(
             session,
-            call.key.tenant_id,
-            on_record=lambda: attempt_on_record(
-                session,
-                principal=principal,
-                idempotency_key=idem,
-                follow_up_of=payload.follow_up_of,
-            ),
-        )
-        if payload.at is None
-        else None
+            principal=principal,
+            idempotency_key=idem,
+            follow_up_of=payload.follow_up_of,
+            booked=payload.at is not None,
+        ),
     )
     try:
         out = await place_one_call(
@@ -555,8 +552,11 @@ async def place_call(
             await refund_daily_call(spent)
         raise
     facts = request_facts_var.get() or {}
-    if spent is not None and (out.status == "blocked" or facts.get("idempotent_replayed")):
-        # A refused call rang nobody, and a replay is the first attempt's answer.
+    if spent is not None and (
+        out.status == "blocked" or out.rescheduled or facts.get("idempotent_replayed")
+    ):
+        # A refused call rang nobody, a moved booking is one call still, and a replay is the
+        # first attempt's answer.
         await refund_daily_call(spent)
     return s.PublicPlaceCallOut(
         status=out.status,

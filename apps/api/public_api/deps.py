@@ -22,6 +22,7 @@ from apps.api.core.ratelimit import Decision
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.crm.lead_dial import CALL_ROUTE
+from apps.api.crm.one_call import ONE_CALL_SCHEDULE_ROUTE
 from apps.api.db.session import tenant_session
 from apps.api.reliability.service import scope_key
 
@@ -116,13 +117,15 @@ async def attempt_on_record(
     principal: Principal,
     idempotency_key: str,
     follow_up_of: UUID | None,
+    booked: bool,
 ) -> bool:
     """Whether this attempt was already made, so sending it again dials nobody.
 
     A follow-up is kept once per call it follows rather than under the caller's key
-    (`lead_dial.place_call_back`), so one that rang is the record. A `processing` or `failed`
+    (`lead_dial.place_call_back`), so one that rang is the record. A call `booked` for later is
+    kept under the caller's key whichever it is. A `processing` or `failed`
     record does not count: either may still be taken up again and dial."""
-    if follow_up_of is not None:
+    if follow_up_of is not None and not booked:
         found = await session.execute(
             text(
                 "SELECT 1 FROM calls WHERE callback_of_call_id = :cid "
@@ -139,7 +142,7 @@ async def attempt_on_record(
             ),
             {
                 "scope": scope_key(tenant_id=principal.tenant_id, user_id=principal.user_id),
-                "route": CALL_ROUTE,
+                "route": ONE_CALL_SCHEDULE_ROUTE if booked else CALL_ROUTE,
                 "key": idempotency_key,
             },
         )
@@ -154,7 +157,9 @@ async def spend_daily_call(
     on_record: Callable[[], Awaitable[bool]],
     now: datetime | None = None,
 ) -> str | None:
-    """Count one API-placed call against today's budget, or refuse it. Returns the bucket
+    """Count one API-placed call against today's budget, or refuse it. A call booked for later
+    counts on the day it is booked: uncounted, a key in the wrong hands could ring any number of
+    people a few minutes later. Returns the bucket
     key so a call the gate refused can be given back (`refund_daily_call`), or None when the
     budget is used up and `on_record` says this attempt was already made: that one is
     answered from its record, because refusing it would say a call that rang was not placed.
@@ -199,7 +204,10 @@ async def spend_daily_call(
             kind="transient",
             code="api_daily_call_budget",
             title="Today's API calls are used up",
-            detail=f"This account may place {budget} calls a day with its API keys.",
+            detail=(
+                f"This account may place {budget} calls a day with its API keys, "
+                "those booked for later included."
+            ),
             status=429,
             remediation="API key calls start again at midnight India time.",
             headers={"Retry-After": str(resets)},

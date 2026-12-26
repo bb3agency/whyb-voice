@@ -5,6 +5,7 @@ lists page by cursor, and each answer says its version and its limits."""
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -13,7 +14,9 @@ from apps.api.core.settings import get_settings
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.public_api import activity
+from apps.api.public_api.deps import calls_placed_today
 from apps.api.public_api.version import CURRENT_VERSION
+from httpx import Response
 from sqlalchemy import text
 from tests.api_keys_test import DIAL, bearer, make_key
 from tests.lead_dial_routes_test import _client, _dialable_tenant, _lead, _outbound_calls
@@ -318,6 +321,36 @@ async def test_the_daily_call_budget_refuses_and_a_blocked_call_is_given_back(
     assert placed.json()["status"] == "queued", placed.text
     assert over.status_code == 429 and over.json()["type"].endswith("api_daily_call_budget")
     assert "Retry-After" in over.headers
+
+
+async def test_a_call_booked_for_later_counts_on_the_day_it_is_booked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Uncounted, a key in the wrong hands rings any number of people a few minutes later."""
+    monkeypatch.setattr(get_settings(), "api_daily_calls_paid", 1)
+    monkeypatch.setattr(get_settings(), "api_daily_calls_trial", 1)
+    tenant_id, agent_id, _h, key = await _keyed()
+    at = (datetime.now(UTC) + timedelta(days=2)).replace(hour=6, minute=0, second=0, microsecond=0)
+    first = {"phone": _number(), "agent_id": str(agent_id), "reason": "Hi", "at": at.isoformat()}
+    moved = {**first, "at": (at + timedelta(hours=1)).isoformat()}
+
+    async def ask(body: dict[str, str], name: str) -> Response:
+        async with _client() as http:
+            headers = {**key, "Idempotency-Key": name}
+            return await http.post("/api/v1/calls", json=body, headers=headers)
+
+    booked = await ask(first, "later-1")
+    assert booked.json()["status"] == "scheduled", booked.text
+    assert await calls_placed_today(tenant_id) == 1
+    # Sent again, it is answered from its record, with nothing left of the day.
+    assert (await ask(first, "later-1")).json() == booked.json()
+    over = await ask({**first, "phone": _number()}, "later-2")
+    assert over.status_code == 429 and over.json()["type"].endswith("api_daily_call_budget")
+    # The same person moved to another hour is one call still.
+    monkeypatch.setattr(get_settings(), "api_daily_calls_paid", 2)
+    monkeypatch.setattr(get_settings(), "api_daily_calls_trial", 2)
+    assert (await ask(moved, "later-3")).json()["status"] == "scheduled"
+    assert await calls_placed_today(tenant_id) == 1
 
 
 async def test_the_activity_log_keeps_route_templates_never_numbers() -> None:
