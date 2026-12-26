@@ -662,7 +662,12 @@ function RowActions({ campaign, canWrite, refusal, fix, held }: RowProps) {
   const shelve = useArchiveCampaign(session, campaign.id);
   const shelving = useActionFeedback(shelve, {
     errorDisplay: "inline",
-    successToast: "Campaign archived",
+    successToast: (out) =>
+      out.call_backs_called_off > 0
+        ? `Campaign archived. ${out.call_backs_called_off === 1 ? "1 call-back" : `${formatCount(out.call_backs_called_off)} call-backs`} called off.`
+        : "Campaign archived",
+    successDescription: (out) =>
+      out.call_backs_called_off > 0 ? "Undo brings the campaign back, not the call-backs." : undefined,
     undo: () => restoring.run("restore"),
   });
   const restore = useArchiveCampaign(session, campaign.id);
@@ -670,6 +675,8 @@ function RowActions({ campaign, canWrite, refusal, fix, held }: RowProps) {
     errorTitle: `Could not restore ${campaign.name}`,
     successToast: "Campaign restored",
   });
+  // The row carries no count, so the campaign is read when Archive is asked for.
+  const asked = useCampaignProgress(session, confirming === "archive" ? campaign.id : null);
   const remove = useDeleteCampaign(session, campaign.id);
   const removing = useActionFeedback(remove, {
     errorDisplay: "inline",
@@ -773,6 +780,16 @@ function RowActions({ campaign, canWrite, refusal, fix, held }: RowProps) {
           onConfirm={() => shelve.mutate("archive", { onSuccess: () => setConfirming(null) })}
         >
           <span className="block">Its calls and results are kept. You can restore it.</span>
+          {asked.data && asked.data.call_backs_waiting > 0 && (
+            <span className="block">
+              {asked.data.call_backs_waiting === 1
+                ? "The call-back it promised is called off. Restore does not bring it back."
+                : `The ${formatCount(asked.data.call_backs_waiting)} call-backs it promised are called off. Restore does not bring them back.`}
+            </span>
+          )}
+          {asked.isError && !asked.data && (
+            <span className="block">Any call-backs it promised are called off. Restore does not bring them back.</span>
+          )}
         </ConfirmDialog>
       )}
       {confirming === "delete" && (

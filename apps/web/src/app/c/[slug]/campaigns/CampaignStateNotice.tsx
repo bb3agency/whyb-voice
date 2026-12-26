@@ -40,12 +40,15 @@ export function CampaignStateNotice({
   progress,
   canWrite,
   refusal,
+  onConfirmConsent,
 }: {
   slug: string;
   campaignId: string;
   progress: CampaignProgress;
   canWrite: boolean;
   refusal: string | undefined;
+  /** Opens the checks in Settings, where the consent form is, for a list whose consent has grown too old. */
+  onConfirmConsent: () => void;
 }) {
   const { href, session } = useClientRealm();
   const phoneServiceDown = usePhoneServiceDown(session);
@@ -122,6 +125,11 @@ export function CampaignStateNotice({
                   <Link href={fix.href} className={SECONDARY_BUTTON_SM}>
                     {fix.label}
                   </Link>
+                )}
+                {blocker.rule === "consent_too_old" && progress.consent_step === "confirm_again" && (
+                  <button type="button" className={SECONDARY_BUTTON_SM} onClick={onConfirmConsent}>
+                    Confirm their consent again
+                  </button>
                 )}
               </li>
             );

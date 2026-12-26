@@ -2,6 +2,7 @@
 
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import type { ActionFeedback } from "@/components/arc/feedback";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
@@ -21,7 +22,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useFromHere } from "@/lib/useWayBack";
 import { usePeRegistration } from "@/lib/api/dltRegistration";
 
-import { ConsentProvenanceAnswer, ConsentProvenanceFields } from "./ConsentProvenance";
+import { ConfirmConsentAgain, consentDay, ConsentProvenanceAnswer, ConsentProvenanceFields } from "./ConsentProvenance";
 import { FoldSection } from "./FoldSection";
 import { complianceCardId } from "./campaignSections";
 import { LaunchConfirm } from "./LaunchConfirm";
@@ -259,7 +260,8 @@ export function LaunchGate({
 /**
  * A started campaign's checks, shown exactly as they were answered during set-up (founder,
  * 16 Nov 2026: "nothing changes here even after the campaign has started"). The server
- * refuses a new answer once it has dialled, so the question is shown answered and fixed.
+ * takes only a newer date once it has dialled (D-1219), so the question is shown answered and
+ * fixed, with the form to confirm again behind its button, or open when old consent holds the calls.
  */
 function ComplianceRecord({
   campaignId,
@@ -269,28 +271,44 @@ function ComplianceRecord({
   progress: CampaignProgress | undefined;
 }) {
   const source = CONSENT_SOURCES.find((choice) => choice.value === progress?.consent_source)?.value ?? "";
-  const collectedAt = progress?.consent_collected_at
-    ? new Date(progress.consent_collected_at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" })
-    : "";
+  const collectedAt = progress?.consent_collected_at ? consentDay(progress.consent_collected_at) : "";
+  const unanswered = progress?.consent_step === "record" && progress.consent_source == null;
+  const tooOld = progress?.not_calling.some((blocker) => blocker.rule === "consent_too_old") ?? false;
+  const [again, setAgain] = useState(false);
+  const confirming = progress?.consent_step === "confirm_again" && (tooOld || again);
   return (
     <FoldSection
       id={complianceCardId(campaignId)}
       title={CHECKS_TITLE}
       tone="compliance"
-      value="All checks done"
-      done
+      aside={tooOld || unanswered ? "1 to answer" : undefined}
+      value={tooOld || unanswered ? undefined : "All checks done"}
+      done={!tooOld && !unanswered}
     >
       <p className="text-meta text-ink-muted">Required by law before any call goes out.</p>
       <div className="mt-3">
-        <ConsentProvenanceFields
-          idPrefix={`record-${campaignId}`}
-          source={source}
-          collectedAt={collectedAt}
-          onSource={() => undefined}
-          onCollectedAt={() => undefined}
-          mandatory
-          disabled
-        />
+        {unanswered ? (
+          <ConsentProvenanceAnswer campaignId={campaignId} />
+        ) : confirming && progress ? (
+          <ConfirmConsentAgain key={collectedAt} campaignId={campaignId} progress={progress} />
+        ) : (
+          <>
+            <ConsentProvenanceFields
+              idPrefix={`record-${campaignId}`}
+              source={source}
+              collectedAt={collectedAt}
+              onSource={() => undefined}
+              onCollectedAt={() => undefined}
+              mandatory
+              disabled
+            />
+            {progress?.consent_step === "confirm_again" && (
+              <button type="button" className={`${SECONDARY_BUTTON_SM} mt-4`} onClick={() => setAgain(true)}>
+                Confirm their consent again
+              </button>
+            )}
+          </>
+        )}
       </div>
     </FoldSection>
   );

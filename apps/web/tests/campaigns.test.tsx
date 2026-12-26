@@ -189,6 +189,45 @@ describe("the consent declaration on a draft", () => {
   });
 });
 
+describe("a started campaign whose consent has grown too old (D-1219)", () => {
+  const STARTED = progressFixture({
+    status: "running",
+    launched_at: "2026-08-11T06:00:00Z",
+    consent_source: "existing_customer",
+    consent_collected_at: "2025-11-04T18:30:00Z",
+    consent_step: "confirm_again",
+    not_calling: [{ rule: "consent_too_old", reason: "The consent recorded for this list is too old." }],
+  });
+
+  it("leads from the notice to the form, which asks for a newer date and offers no bought list", async () => {
+    const rendered = await renderClientPage(campaignPage(), detail(STARTED));
+    expect(await screen.findByText(/This list's consent is too old to call on/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm their consent again" }));
+    const form = await screen.findByRole("form", { name: "Confirm their consent again" });
+    expect(form.textContent).toContain("On record: Our existing customers, 5 Nov 2025.");
+    expect(within(form).queryByRole("radio", { name: /Bought or rented/ })).toBeNull();
+    fireEvent.click(within(form).getByRole("button", { name: "Confirm" }));
+    expect(await within(form).findByText("Choose the day they agreed.")).toBeTruthy();
+    expect(rendered.calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  it("shows the record as answered, with the form behind its button, while the consent still stands", async () => {
+    await renderClientPage(campaignPage(), detail({ ...STARTED, not_calling: [] }));
+    await openTab("Settings");
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm their consent again" }));
+    expect(await screen.findByRole("form", { name: "Confirm their consent again" })).toBeTruthy();
+  });
+
+  it("asks a campaign stopped before its first start where its list came from", async () => {
+    await renderClientPage(
+      campaignPage(),
+      detail(progressFixture({ status: "cancelled", consent_step: "record" })),
+    );
+    await openTab("Settings");
+    expect(await screen.findByRole("button", { name: "Record this" })).toBeTruthy();
+  });
+});
+
 describe("the kind of call on Edit", () => {
   it("asks before leaving only once something is changed", async () => {
     await renderClientPage(
