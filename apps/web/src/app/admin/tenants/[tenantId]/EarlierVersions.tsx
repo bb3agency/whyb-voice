@@ -167,7 +167,7 @@ function VersionList({
 
 function madeBy({ made_by, person }: KbVersion): string {
   if (made_by === "read_again") return "Read again by us";
-  if (made_by === "us") return person ? `Added by us (${person})` : "Added by us";
+  if (made_by === "operator") return person ? `Added by us (${person})` : "Added by us";
   return `Added by ${person ?? "the client"}`;
 }
 

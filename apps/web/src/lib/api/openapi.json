@@ -43707,7 +43707,7 @@
           "made_by": {
             "enum": [
               "client",
-              "us",
+              "operator",
               "read_again"
             ],
             "title": "Made By",
@@ -56315,6 +56315,10 @@
       "PhoneServiceOut": {
         "additionalProperties": false,
         "properties": {
+          "outgoing_stopped": {
+            "title": "Outgoing Stopped",
+            "type": "boolean"
+          },
           "since": {
             "anyOf": [
               {
@@ -56337,7 +56341,8 @@
           }
         },
         "required": [
-          "state"
+          "state",
+          "outgoing_stopped"
         ],
         "title": "PhoneServiceOut",
         "type": "object"
@@ -139959,7 +139964,7 @@
             "description": "RFC-9457 problem+json"
           }
         },
-        "summary": "Is the phone service answering? Backs the 'calls are paused' banner",
+        "summary": "Is the phone service answering, and are outgoing calls going out? Backs two notices",
         "tags": [
           "phone-service"
         ],

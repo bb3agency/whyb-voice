@@ -31,15 +31,15 @@ export const PHONE_SERVICE_PATH = "/v1/phone-service";
 export const PHONE_SERVICE_QUERY_KEY = ["client", "phone-service"] as const;
 
 /**
- * Polled every 30 seconds while down, so the banner and the buttons come back soon after it
- * answers; every two minutes while answering, which is the ordinary day.
+ * Polled every 30 seconds while down or while our team has stopped outgoing calls, so the notices and
+ * the buttons change back soon after; every two minutes on the ordinary day.
  */
 export function usePhoneService(session: Session): UseQueryResult<PhoneService> {
   return useQuery({
     queryKey: [...PHONE_SERVICE_QUERY_KEY, session.orgSlug],
     queryFn: () => apiRequest<PhoneService>(session, PHONE_SERVICE_PATH),
     refetchInterval: untilRefused((query) =>
-      query.state.data?.state === "not_answering" ? 30_000 : 120_000,
+      query.state.data?.state === "not_answering" || query.state.data?.outgoing_stopped ? 30_000 : 120_000,
     ),
     retry: false,
   });

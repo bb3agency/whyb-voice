@@ -53,6 +53,8 @@ from scripts.db_reset import LOOPBACK_HOSTS
 REPO_ROOT = ratchet.REPO_ROOT
 DATA_FILE = ratchet.DATA_FILE
 LOG_DIR_NAME = "logs"
+#: Seconds between two looks at the running shards; each runs for many minutes.
+POLL_S = 0.5
 
 #: Redis databases a shard may use when none are named: the top of the default 16,
 #: never db 0 (the suite's own default) and never the one `REDIS_URL` names.
@@ -287,36 +289,45 @@ def _run_shards(
     shards: Sequence[Shard],
     envs: Sequence[Mapping[str, str]],
     log_dir: Path,
+    at_once: int,
 ) -> list[int]:
-    processes: list[subprocess.Popen[bytes]] = []
+    """Run every shard, `at_once` at a time, in order. Returns each one's exit status."""
+    running: dict[int, subprocess.Popen[bytes]] = {}
+    waiting = list(zip(shards, envs, strict=True))
+    statuses: dict[int, int] = {}
     logs = []
     try:
-        for shard, env in zip(shards, envs, strict=True):
-            log = (log_dir / f"shard-{shard.index}.log").open("wb")
-            logs.append(log)
-            processes.append(
-                subprocess.Popen(
+        while waiting or running:
+            while waiting and len(running) < at_once:
+                shard, env = waiting.pop(0)
+                log = (log_dir / f"shard-{shard.index}.log").open("wb")
+                logs.append(log)
+                running[shard.index] = subprocess.Popen(
                     shard_command(shard.files),
                     cwd=REPO_ROOT,
                     env=dict(env),
                     stdout=log,
                     stderr=subprocess.STDOUT,
                 )
-            )
-            print(
-                f"ratchet_shards: shard {shard.index + 1}/{len(shards)} started: "
-                f"{len(shard.files)} file(s), {shard.weight} test(s)"
-            )
-        statuses = []
-        for shard, process in zip(shards, processes, strict=True):
-            statuses.append(process.wait())
-            print(f"ratchet_shards: shard {shard.index + 1}/{len(shards)} exited {statuses[-1]}")
-        return statuses
+                print(
+                    f"ratchet_shards: shard {shard.index + 1}/{len(shards)} started: "
+                    f"{len(shard.files)} file(s), {shard.weight} test(s)",
+                    flush=True,
+                )
+            for index, process in list(running.items()):
+                if (status := process.poll()) is not None:
+                    del running[index]
+                    statuses[index] = status
+                    print(
+                        f"ratchet_shards: shard {index + 1}/{len(shards)} exited {status}",
+                        flush=True,
+                    )
+            time.sleep(POLL_S)
+        return [statuses[shard.index] for shard in shards]
     finally:
-        for process in processes:
-            if process.poll() is None:
-                process.terminate()
-        for process in processes:
+        for process in running.values():
+            process.terminate()
+        for process in running.values():
             try:
                 process.wait(timeout=30)
             except subprocess.TimeoutExpired:
@@ -332,6 +343,13 @@ def _raise_on_term(signum: int, frame: FrameType | None) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--shards", type=int, default=4)
+    parser.add_argument(
+        "--at-once",
+        type=int,
+        default=0,
+        help="how many shards run at a time (default: all). A shard's memory grows with the tests "
+        "it has run, so more shards with fewer at a time fit a small machine.",
+    )
     parser.add_argument(
         "--redis-dbs",
         default="",
@@ -415,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
         ]
         for shard in shards:
             ratchet.shard_data_file(data_file, shard.index).parent.mkdir(parents=True)
-        _run_shards(shards, envs, log_dir)
+        _run_shards(shards, envs, log_dir, args.at_once or len(shards))
     finally:
         drop_databases(owner_url, created)
         flush_redis_dbs(redis_url, redis_dbs)

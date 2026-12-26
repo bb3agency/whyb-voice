@@ -13,12 +13,12 @@ from apps.api.tenancy import profile_wording
 from apps.workers import profile_wording as wording_worker
 from apps.workers import starter_steps as steps_worker
 from sqlalchemy import text
-from tests.agent_starters_test import _starters, _tenant
+from tests.agent_starters_test import _tenant
 from tests.deploy_swap_gates_test import _components
 from tests.profile_wording_test import _answer as _wording_answer
 from tests.profile_wording_test import _describe
 from tests.profile_wording_test import _raw as _wording_raw
-from tests.starter_steps_test import _all_raw, _known, _services
+from tests.starter_steps_test import _all_raw, _known, _next_agent, _services
 from tests.starter_steps_test import _answer as _steps_answer
 from tests.teach_questions_test import _list, _queued
 from tests.teach_questions_test import _tenant as _teach_tenant
@@ -30,7 +30,7 @@ from tests.teach_questions_test import _tenant as _teach_tenant
 async def test_steps_return_to_an_earlier_list_are_written_for_it_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tenant_id, token = await _tenant("custom", "Rytu Khata")
+    tenant_id, _token = await _tenant("custom", "Rytu Khata")
 
     async def change_to(services: str, prefix: str) -> None:
         await _services(tenant_id, services)
@@ -45,9 +45,7 @@ async def test_steps_return_to_an_earlier_list_are_written_for_it_again(
     # Back to the first list: on the old key (`starter-steps:<tenant>:<digest>`) this ask was
     # spent, nothing was queued, and the Soil steps stayed on a business that no longer sells it.
     await change_to('[{"name": "Crop records"}]', "Crop")
-    code, body = await _starters(token, "?job=answer_calls")
-    assert code == 200, body
-    assert body["starters"][0]["step_titles"][0].startswith("Crop")
+    assert (await _next_agent(tenant_id, "answer_calls"))[1][0].startswith("Crop")
 
     # Asked twice before the draft lands, still one job.
     await _services(tenant_id, '[{"name": "Rice"}]')

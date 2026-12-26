@@ -12,7 +12,7 @@ import { MaintenanceBanner, MaintenanceGate } from "@/components/maintenance";
 import { OfflineBanner } from "@/components/offline";
 import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
 import { UpdatedAgreements } from "@/components/paperwork/UpdatedAgreements";
-import { PhoneServiceBanner } from "@/components/phoneService";
+import { OutgoingStoppedNotice, PhoneServiceBanner } from "@/components/phoneService";
 import { ShellNotices } from "@/components/shellNotices";
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, SkipLink } from "@/components/ui";
 import { LeaveGuard } from "@/components/leaveGuard";
@@ -156,6 +156,9 @@ function Notices({ slug }: { slug: string }) {
       <OfflineBanner />
       <FrameGuard part="phone service notice">
         <PhoneServiceBanner />
+      </FrameGuard>
+      <FrameGuard part="paused calls notice">
+        <OutgoingStoppedNotice />
       </FrameGuard>
       <FrameGuard part="suspension notice">
         <SuspendedNotice />

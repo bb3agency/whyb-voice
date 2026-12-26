@@ -12,12 +12,13 @@
  */
 
 import { useEffect } from "react";
-import { Phone } from "lucide-react";
+import { Phone, PhoneOff } from "lucide-react";
 
 import { NoticePill } from "@/components/noticePill";
 import { formatIST } from "@/components/ui";
 import { siteUrl } from "@/lib/site";
 import { ApiProblem } from "@/lib/api/client";
+import { useMe } from "@/lib/api/hooks";
 import {
   TEST_CALLS_PAUSED,
   isPhoneServiceDown,
@@ -82,6 +83,35 @@ export function PhoneServiceBanner() {
             <li>Campaigns wait, then carry on where they stopped.</li>
             <li>Anything you save is kept and goes live by itself.</li>
             <li>Test calls come back when it answers.</li>
+          </ul>
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * Our team stopped every outgoing call of the platform. Silent where a notice beside it already says
+ * why no call goes out: the phone service not answering, or this account suspended.
+ */
+export function OutgoingStoppedNotice() {
+  const { session } = useClientRealm();
+  const service = usePhoneService(session).data;
+  const suspended = useMe(session).data?.organization?.status === "suspended";
+  if (!service?.outgoing_stopped || service.state === "not_answering" || suspended) return null;
+  return (
+    <NoticePill
+      icon={PhoneOff}
+      tone="stop"
+      title="Outgoing calls are paused"
+      brief="Callers still get through"
+      details={
+        <>
+          <p className="font-semibold text-ink">We have paused all outgoing calls for now. You do not need to do anything.</p>
+          <ul className="mt-1 space-y-0.5">
+            <li>Your agents still answer the people who ring you.</li>
+            <li>Campaigns wait, then carry on where they stopped.</li>
+            <li>Test calls work again when calls go out.</li>
           </ul>
         </>
       }

@@ -15,8 +15,8 @@ accepting later does not stamp it. Buying is not gated on re-acceptance (D-897),
 this a client still under revision 18, whose Terms say credit does not expire, would lose
 credit to a clause they never agreed to.
 
-THE TERM IS GATED ON THE PUBLISHED TERMS. Clause 6.1 promises 12 months unless a different term is
-agreed in writing, so the setting is refused below `TERMS_EXPIRY_MONTHS`
+THE TERM IS GATED ON THE PUBLISHED TERMS. Clause 6.1 promises at least 12 months unless a different
+term is agreed in writing, so the setting is refused below `TERMS_EXPIRY_MONTHS`
 (`assert_expiry_may_switch_on`) — a longer term or none is only kinder than the promise —
 and both the refusal and `credit_expiry_months` read `TERMS_REVISION_STATING_EXPIRY`, which
 must name a revision in `legal/catalogue.DOCUMENTS`; a typo there switches expiry off rather

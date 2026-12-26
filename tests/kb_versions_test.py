@@ -77,7 +77,7 @@ async def test_the_list_says_who_made_each_version_and_when_it_was_live() -> Non
     assert [
         (v["source_id"], v["version"], v["made_by"], v["person"]) for v in body["versions"]
     ] == [
-        (str(second), 2, "us", "Ops"),
+        (str(second), 2, "operator", "Ops"),
         (str(first), 1, "client", f"{owner}@example.com"),
     ]
     assert all(v["live_from"] and v["chunks"] == 1 for v in body["versions"])

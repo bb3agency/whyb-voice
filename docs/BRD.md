@@ -248,7 +248,7 @@ Studio volume fills a Cartesia plan, and then through the ops console's schedule
 cell under the 20% gross-margin target is warned, not refused, and the fix for a thin cell is a
 founder decision, never a nudged rate.
 
-**Credit bought in a pack lasts 12 months** from the day it is added, stated with its date
+**Credit bought in a pack lasts at least 12 months** from the day it is added, stated with its date
 before payment and on the Billing page, with an email 30 days before it lapses (D-897,
 switched on 27 Oct 2026; Terms revision 19, clause 6.1). It applies only once the account has
 accepted that revision: credit added before acceptance, credit bought before 27 Oct 2026 and

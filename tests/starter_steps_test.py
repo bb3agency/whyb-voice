@@ -32,7 +32,7 @@ from apps.workers import starter_steps as worker
 from apps.workers.extraction import AssistCapability
 from apps.workers.script_assist import JsonAnswer
 from sqlalchemy import text
-from tests.agent_starters_test import _agent_rows, _create, _starters, _tenant
+from tests.agent_starters_test import _agent_rows, _create, _tenant
 from whyb_shared.call_script import STAGE_DETAIL_MAX, CallScript
 
 COUNTS = starters.JOB_STEP_COUNTS
@@ -57,6 +57,18 @@ def _shown(job: str, prefix: str = "Step") -> list[str]:
 
 def _all_raw(prefix: str = "Step") -> dict[str, list[dict[str, str]]]:
     return {job: _raw(job, prefix) for job in starters.STARTER_JOBS}
+
+
+async def _next_agent(
+    tenant_id: uuid.UUID, job: starters.StarterJob, *, of: uuid.UUID | None = None
+) -> tuple[bool, list[str]]:
+    """What the business's next agent for `job` is made with (`starters.apply_starter`): whether
+    the steps written for the business are there, and the script's step titles. `of` asks for
+    another business's from this one's session."""
+    async with tenant_session(tenant_id) as session:
+        plans = await starter_plans.stored_plans(session, tenant_id=of or tenant_id, shapes=COUNTS)
+    planned = starters.starter_for("custom", job).planned(plans.get(job))
+    return job in plans, [step.title for step in planned.steps]
 
 
 def test_a_plan_keeps_every_step_or_is_no_plan() -> None:
@@ -189,19 +201,13 @@ def _answer(raw: dict[str, Any]) -> Any:
 
 
 @pytest.mark.rls
-async def test_the_preview_shows_the_businesss_steps_once_written() -> None:
-    tenant_id, token = await _tenant("custom", "Rytu Khata")
-    code, body = await _starters(token, "?job=call_leads")
-    assert code == 200, body
+async def test_the_next_agent_takes_the_businesss_steps_once_written() -> None:
+    tenant_id, _ = await _tenant("custom", "Rytu Khata")
     generic = [s.title for s in starters.starter_for("custom", "call_leads").steps]
-    assert body["starters"][0]["step_titles"] == generic
-    assert body["starters"][0]["steps_written"] is False
+    assert await _next_agent(tenant_id, "call_leads") == (False, generic)
 
     await _write(tenant_id, "Crop")
-    code, body = await _starters(token, "?job=call_leads")
-    assert code == 200, body
-    assert body["starters"][0]["step_titles"] == _shown("call_leads", "Crop")
-    assert body["starters"][0]["steps_written"] is True
+    assert await _next_agent(tenant_id, "call_leads") == (True, _shown("call_leads", "Crop"))
 
 
 @pytest.mark.rls
@@ -231,7 +237,7 @@ async def test_a_new_agent_is_made_with_the_steps_the_owner_saw() -> None:
 async def test_steps_are_written_for_what_it_sells_and_never_for_an_older_list(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    tenant_id, token = await _tenant("custom", "Rytu Khata")
+    tenant_id, _token = await _tenant("custom", "Rytu Khata")
     await _services(tenant_id, "[]")
     async with tenant_session(tenant_id) as session:
         assert await starter_plans.maybe_write_starter_steps(session, tenant_id=tenant_id) is False
@@ -244,9 +250,7 @@ async def test_steps_are_written_for_what_it_sells_and_never_for_an_older_list(
     monkeypatch.setattr(worker, "ask_json", _answer(_all_raw("Crop")))
     payload = {"tenant_id": str(tenant_id), "known": older}
     assert await worker.write_starter_steps({}, payload) == "written"
-    code, body = await _starters(token, "?job=answer_calls")
-    assert code == 200, body
-    assert body["starters"][0]["steps_written"] is True
+    assert (await _next_agent(tenant_id, "answer_calls"))[0] is True
 
     # What it sells changed: a new writing is queued, and an answer for the old list is
     # not stored over it.
@@ -255,13 +259,12 @@ async def test_steps_are_written_for_what_it_sells_and_never_for_an_older_list(
         assert await starter_plans.maybe_write_starter_steps(session, tenant_id=tenant_id) is True
     monkeypatch.setattr(worker, "ask_json", _answer(_all_raw("Stale")))
     assert await worker.write_starter_steps({}, payload) == "superseded"
-    code, body = await _starters(token, "?job=answer_calls")
-    assert body["starters"][0]["step_titles"][0].startswith("Crop")
+    assert (await _next_agent(tenant_id, "answer_calls"))[1][0].startswith("Crop")
 
 
 @pytest.mark.rls
 async def test_a_refusal_stores_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
-    tenant_id, token = await _tenant("custom", "Beta Traders")
+    tenant_id, _token = await _tenant("custom", "Beta Traders")
     await _services(tenant_id, '[{"name": "Rice"}]')
 
     async def refused(*_args: Any, **_kwargs: Any) -> Any:
@@ -270,20 +273,19 @@ async def test_a_refusal_stores_nothing(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(worker, "ask_json", refused)
     payload = {"tenant_id": str(tenant_id), "known": await _known(tenant_id)}
     assert await worker.write_starter_steps({}, payload) == "refused"
-    code, body = await _starters(token)
-    assert code == 200, body
-    assert not any(s["steps_written"] for s in body["starters"])
+    for job in starters.STARTER_JOBS:
+        assert (await _next_agent(tenant_id, job))[0] is False
 
 
 @pytest.mark.rls
 async def test_one_business_never_sees_anothers_steps() -> None:
     tenant_a, _ = await _tenant("custom", "Rytu Khata")
-    _, token_b = await _tenant("custom", "Beta Traders")
+    tenant_b, _ = await _tenant("custom", "Beta Traders")
     await _write(tenant_a, "Crop")
-    code, body = await _starters(token_b, "?job=call_leads")
-    assert code == 200, body
-    assert body["starters"][0]["steps_written"] is False
-    assert not any(t.startswith("Crop") for t in body["starters"][0]["step_titles"])
+    for whose in (tenant_b, tenant_a):
+        written, titles = await _next_agent(tenant_b, "call_leads", of=whose)
+        assert written is False
+        assert not any(title.startswith("Crop") for title in titles)
 
 
 @pytest.mark.rls

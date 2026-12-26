@@ -1776,8 +1776,8 @@ class KbVersionOut(BaseModel):
     version: int
     #: When it last went live.
     live_from: datetime
-    #: `client`: one of their people. `us`: somebody here. `read_again`: our own second reading of
-    #: a page or a file they had added.
+    #: `client`: one of their people. `operator`: somebody here. `read_again`: our own second
+    #: reading of a page or a file they had added.
     made_by: kb_versions.MadeBy
     #: Their name, else their address; null when nobody is recorded, or they are gone.
     person: str | None
