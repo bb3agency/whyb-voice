@@ -17,7 +17,7 @@ it("tells everybody on a suspended account why no call goes out", async () => {
   fireEvent.click(line);
   expect(container.textContent).toContain("We suspended this account and emailed the owner why.");
   expect(container.textContent).toContain("Your agents still answer the people who ring you.");
-  await expectNoA11yViolations(container);
+  await expectNoA11yViolations(container, "the suspension notice");
 });
 
 it("says nothing on any other account", async () => {
