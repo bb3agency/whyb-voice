@@ -3,10 +3,10 @@
 `apps/api/db/session.py` sizes the pool with `max_overflow` at exactly the depth this
 check enforces, so the number here and the number there are one decision written twice
 and must not drift. The pool is `pool_size=DB_POOL_SIZE, max_overflow=1`: N persistent
-connections plus one burst slot. That single slot is what makes a NESTED checkout safe —
-a task that already holds a session and opens a second one cannot deadlock against a pool
-at its ceiling, because one of the waiters always gets the overflow, finishes its short
-inner read and releases. It is enough for depth 2 and it is not enough for depth 3:
+connections plus one burst slot, and `db/session._transaction` lets at most N tasks hold a
+first connection. So the last slot is only ever used for a SECOND one: a task that already
+holds a session always gets it in its turn, finishes its short inner read and releases.
+It is enough for depth 2 and it is not enough for depth 3:
 three-deep nesting on a saturated pool is a self-deadlock that ends in `QueuePool limit
 reached` for every task at once, five seconds apart.
 
@@ -88,6 +88,8 @@ SESSION_OPENERS: Final[frozenset[str]] = frozenset(
         "credential_session",
         "api_key_session",
         "admin_session",
+        # The one door the others open through; private to `db/session.py`.
+        "_transaction",
     }
 )
 

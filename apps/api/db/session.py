@@ -14,6 +14,7 @@ transcript.
 """
 
 import asyncio
+import weakref
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
@@ -22,12 +23,14 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import QueuePool
 from whyb_shared.config import Settings
 
 from apps.api.core.settings import get_settings
@@ -154,9 +157,9 @@ _APP_SESSION_OPTIONS = (
 #: Two, and every one of the two is a deliberate design: a request's session plus the
 #: short global read something inside it makes (`loadshed._read_durable` behind
 #: `check_dispatch`), or the outbox dispatcher's session plus the claim that must commit
-#: on its own connection. `get_engine` turns this into `max_overflow` and
-#: `scripts/check_session_nesting.py` refuses a third level, so the pool's capacity and
-#: the code's shape cannot drift apart the way they had.
+#: on its own connection. `get_engine` turns this into `max_overflow`, `_transaction` keeps
+#: that many places for the second level, and `scripts/check_session_nesting.py` refuses a
+#: third, so the pool's capacity and the code's shape cannot drift apart the way they had.
 MAX_NESTED_CONNECTIONS = 2
 
 # --- Statement timeouts -------------------------------------------------------------
@@ -461,15 +464,16 @@ def get_engine(settings: Settings | None = None) -> AsyncEngine:
         second connection ON PURPOSE, because the claim must commit independently of the
         dispatcher's transaction (its docstring argues why at length).
 
-    With no overflow, a pool at its ceiling holding only depth-2 tasks is a genuine
-    self-deadlock: all 16 connections are held by tasks that each need a 17th, every one
-    of them waits `_POOL_TIMEOUT_S` and every one of them fails. One overflow slot ends
-    that — one waiter always gets it, does its short inner read, and releases — so the
-    worst case degrades to a queue again instead of a mutual wait. It is a burst valve
-    used only at saturation, which is what the docs describe overflow AS; the treadmill
-    measured above needs sustained checkouts above `pool_size`, and one slot cannot
-    sustain anything (at most one single-use connection in flight, versus the 186 that
-    reproduced the storm).
+    With no connection kept back, a pool at its ceiling holding only depth-2 tasks is a
+    genuine self-deadlock: every connection is held by a task that needs one more, every one
+    of them waits `_POOL_TIMEOUT_S` and every one of them fails. The overflow slot does not
+    end that by itself, because the next first-level task takes it like any other. It ends
+    it together with `_transaction`, which lets at most `pool_size` tasks hold a first
+    connection: a second one can then always be had, does its short inner read and is given
+    back, so the worst case is a queue. It is a burst valve used only at saturation, which
+    is what the docs describe overflow AS; the treadmill measured above needs sustained
+    checkouts above `pool_size`, and one slot cannot sustain anything (at most one
+    single-use connection in flight, versus the 186 that reproduced the storm).
 
     IT IS NOT A NUMBER TO NUDGE. `scripts/check_session_nesting.py` walks the tree for
     the deepest simultaneous holding and fails CI above 2 — `max_overflow + 1`. A third
@@ -508,6 +512,82 @@ def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
         get_engine()
     assert _sessionmaker is not None
     return _sessionmaker
+
+
+class _Hold:
+    """One connection a task has out, and the one it was already holding when it took it."""
+
+    __slots__ = ("active", "outer")
+
+    def __init__(self, outer: "_Hold | None") -> None:
+        self.active = True
+        self.outer = outer
+
+
+#: What this task, or the task that started it, holds. A child task inherits it, which is
+#: right for `gather`: the parent keeps its connection while it waits for the children.
+#: Closed holds are stepped over rather than reset by token, because a generator closed from
+#: another context may not reset a `ContextVar`.
+_hold: ContextVar[_Hold | None] = ContextVar("whyb_connection_hold", default=None)
+
+#: Places for a FIRST connection, per engine and per event loop (a semaphore belongs to the
+#: loop it first waits on, and the engine is rebuilt with another size in tests).
+_first_places: weakref.WeakKeyDictionary[
+    AsyncEngine, weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore]
+] = weakref.WeakKeyDictionary()
+
+
+def _places(engine: AsyncEngine) -> asyncio.Semaphore | None:
+    """This loop's places for a first connection: `pool_size` of them. None for an engine
+    whose pool has no ceiling."""
+    pool = engine.sync_engine.pool
+    if not isinstance(pool, QueuePool):
+        return None
+    by_loop = _first_places.setdefault(engine, weakref.WeakKeyDictionary())
+    loop = asyncio.get_running_loop()
+    places = by_loop.get(loop)
+    if places is None:
+        places = by_loop[loop] = asyncio.Semaphore(pool.size())
+    return places
+
+
+async def _take_place(places: asyncio.Semaphore) -> None:
+    """Wait as long as for a connection itself, and fail as the pool does, so every caller
+    meets one kind of "none was free" (`core/errors._database_busy`)."""
+    try:
+        async with asyncio.timeout(_POOL_TIMEOUT_S):
+            await places.acquire()
+    except TimeoutError as exc:
+        raise PoolTimeoutError(
+            f"every connection stayed in use for {_POOL_TIMEOUT_S:.0f} seconds"
+        ) from exc
+
+
+@asynccontextmanager
+async def _transaction() -> AsyncIterator[AsyncSession]:
+    """One pooled connection and its transaction; every session below opens through this.
+
+    A task that holds nothing waits for one of `pool_size` places first. One that already
+    holds a connection does not, so the overflow slot can never be taken by a task that will
+    ask for a second connection: whoever holds a second one waits for nobody, and the queue
+    always moves (`get_engine`, "WHY THE OVERFLOW IS 1").
+    """
+    outer = _hold.get()
+    while outer is not None and not outer.active:
+        outer = outer.outer
+    maker = get_sessionmaker()
+    places = _places(get_engine()) if outer is None else None
+    if places is not None:
+        await _take_place(places)
+    hold = _Hold(outer)
+    _hold.set(hold)
+    try:
+        async with maker() as session, session.begin():
+            yield session
+    finally:
+        hold.active = False
+        if places is not None:
+            places.release()
 
 
 @dataclass(frozen=True, slots=True)
@@ -552,8 +632,7 @@ async def tenant_session(tenant_id: UUID) -> AsyncIterator[AsyncSession]:
     `tests/ambient_tenant_session_test.py`. The `finally` clears it on the exception path
     too, so a rolled-back transaction can never be joined by a later caller.
     """
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         await session.execute(
             text(f"SELECT set_config('app.tenant_id', :tid, true), {_TIMEOUT_SQL}"),
             {"tid": str(tenant_id), **_timeout_param()},
@@ -689,8 +768,7 @@ async def user_session(user_id: UUID) -> AsyncIterator[AsyncSession]:
     Transaction-local like `app.tenant_id`, so a pooled connection cannot carry one
     request's identity into the next.
     """
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         await session.execute(
             text(f"SELECT set_config('app.user_id', :uid, true), {_TIMEOUT_SQL}"),
             {"uid": str(user_id), **_timeout_param()},
@@ -710,8 +788,7 @@ async def invite_session(token_hash: str) -> AsyncIterator[AsyncSession]:
     Writes are NOT widened: burning the invitation and creating the membership happen
     afterwards under `tenant_session`, once the tenant is known.
     """
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         await session.execute(
             text(f"SELECT set_config('app.invite_hash', :hash, true), {_TIMEOUT_SQL}"),
             {"hash": token_hash, **_timeout_param()},
@@ -728,8 +805,7 @@ async def ingest_config_session(webhook_id: UUID) -> AsyncIterator[AsyncSession]
     shared-secret check still stands between that read and any effect
     (migration d41f88a2c6e9).
     """
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         await session.execute(
             text(f"SELECT set_config('app.ingest_webhook_id', :wid, true), {_TIMEOUT_SQL}"),
             {"wid": str(webhook_id), **_timeout_param()},
@@ -747,8 +823,7 @@ async def api_key_session(secret_sha256: str) -> AsyncIterator[AsyncSession]:
     so it grants nothing the caller did not already hold. Every write (`last_used_at`,
     revocation) happens under the owning tenant's `tenant_session`.
     """
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         await session.execute(
             text(f"SELECT set_config('app.api_key_sha256', :digest, true), {_TIMEOUT_SQL}"),
             {"digest": secret_sha256, **_timeout_param()},
@@ -766,8 +841,7 @@ async def whatsapp_waba_session(waba_id: str) -> AsyncIterator[AsyncSession]:
     statement. It resolves the tenant and nothing else; the work is then done under that
     tenant's own `tenant_session`.
     """
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         await session.execute(
             text(f"SELECT set_config('app.whatsapp_waba_id', :waba, true), {_TIMEOUT_SQL}"),
             {"waba": waba_id, **_timeout_param()},
@@ -783,8 +857,7 @@ async def dialled_number_session(e164: str) -> AsyncIterator[AsyncSession]:
     number's row is what says whose call it is (D-1097). Callers open this only after the
     phone company's own statement of the call was checked.
     """
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         await session.execute(
             text(f"SELECT set_config('app.dialled_number', :number, true), {_TIMEOUT_SQL}"),
             {"number": e164, **_timeout_param()},
@@ -808,8 +881,7 @@ async def number_is_held(session: AsyncSession, e164: str) -> bool:
 async def voice_call_session(key: str) -> AsyncIterator[AsyncSession]:
     """Read-only view of the ONE call of our own loop that `key` names: our id for it, or the
     phone company's (D-1097). It resolves the tenant; the work is done under that tenant."""
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         await session.execute(
             text(f"SELECT set_config('app.voice_call_key', :key, true), {_TIMEOUT_SQL}"),
             {"key": key, **_timeout_param()},
@@ -839,8 +911,7 @@ async def credential_session() -> AsyncIterator[AsyncSession]:
     Transaction-local like every other GUC here, so a pooled connection cannot carry the
     authority into the next request.
     """
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         await session.execute(
             text(f"SELECT set_config('app.auth', 'on', true), {_TIMEOUT_SQL}"),
             _timeout_param(),
@@ -871,8 +942,7 @@ async def admin_session() -> AsyncIterator[AsyncSession]:
     mistake would be expensive, which is why it is a single small function with a name
     that cannot be confused for a general-purpose session.
     """
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         await session.execute(
             text(f"SELECT set_config('app.admin', 'on', true), {_TIMEOUT_SQL}"),
             _timeout_param(),
@@ -885,8 +955,7 @@ async def untenanted_session() -> AsyncIterator[AsyncSession]:
     """No GUC set: tenant tables yield ZERO rows. For global tables (users,
     reserved_slugs, admin_users, outbox/inbox/idempotency) and for tests proving
     the fail-closed property."""
-    maker = get_sessionmaker()
-    async with maker() as session, session.begin():
+    async with _transaction() as session:
         # The one factory that had no `SELECT` of its own, so here the bound costs a
         # round trip rather than nothing — and this is the factory the LATENCY-CRITICAL
         # receiver uses (`apps/voice-runtime/webhook_routes.py`), so that cost was weighed

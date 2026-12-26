@@ -317,8 +317,9 @@ so this can be measured in staging with real traffic and no extra tooling.
 
 **Connection budget.** Every process builds its own pool, so the cluster total is
 `(DB_POOL_SIZE + 1) x processes` and it must fit under Postgres `max_connections`. The
-overflow is exactly one connection per process, a deadlock valve for a task that holds two
-(`apps/api/db/session.py`, D-182) — overflow connections are single-use and cost ~6ms of
+overflow is exactly one connection per process, kept for a task that already holds one and
+needs a second (at most `DB_POOL_SIZE` tasks hold a first, `apps/api/db/session.py`, D-182)
+— overflow connections are single-use and cost ~6ms of
 CPU each to re-authenticate under `scram-sha-256`, which is latency taken straight out of
 the ack budget, so the pool carries the load. Size each pool by Little's Law again: measured connection HOLD time
 per delivery is ~10ms uncontended and ~35ms with the loop busy, so a process running at
