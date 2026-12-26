@@ -1,3 +1,5 @@
+import { API_ORIGIN } from "@/lib/developers/operations";
+
 import type { IntegrationPageCopy } from "../types";
 
 export const page: IntegrationPageCopy = {
@@ -26,7 +28,7 @@ export const page: IntegrationPageCopy = {
           caption: "What goes in the request",
           head: ["Part", "Value"],
           rows: [
-            ["Address", "`https://api.whybvoice.com/hooks/v1/ingest/` followed by your source's own ID"],
+            ["Address", `\`${API_ORIGIN}/hooks/v1/ingest/\` followed by your source's own ID`],
             ["Header", "`X-Ingest-Secret`, with the secret we show you once"],
             ["Body", "`{\"full_name\": \"Ravi Kumar\", \"phone_number\": \"9876543210\", \"may_call\": \"yes\"}`"],
             ["Answer", "202, with the lead's ID and whether a call was started"],

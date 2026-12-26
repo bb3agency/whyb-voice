@@ -91,7 +91,7 @@ export const page: IntegrationPageCopy = {
       blocks: [
         {
           kind: "p",
-          text: "A row that fails is tried three times in a few minutes. After that it waits in the delivery log with the reason and a Send again button. Usually someone deleted the file, renamed the tab or removed our access in Google. Reconnect, or pick the file again.",
+          text: "If Google is busy or slow, a row is tried again by itself for about a day. If someone deleted the file, renamed the tab or removed our access in Google, the row waits in the delivery log with the reason and a Send again button. Reconnect, or pick the file again.",
         },
         {
           kind: "p",
@@ -104,7 +104,7 @@ export const page: IntegrationPageCopy = {
     { label: "Google for Developers, Choose Google Drive API scopes", href: "https://developers.google.com/workspace/drive/api/guides/api-specific-auth", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-26",
   related: ["/integrations/zoho-crm", "/integrations/indiamart", "/jobs/campaigns"],
   closing: "Connect Google Sheets",
 };

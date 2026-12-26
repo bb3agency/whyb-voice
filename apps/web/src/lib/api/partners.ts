@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 
 import { MONEY_STRING } from "@/lib/money";
+import { CLIENT_SITE_ORIGIN } from "@/lib/site";
 
 import { apiRequest, type Session } from "./client";
 import type { components } from "./schema";
@@ -17,7 +18,7 @@ export const PARTNER_LINK_PATH = "/v1/billing/partner-link";
 
 /** Where a partner link sends a business: signup, on the client host, with the code. */
 export function partnerLinkUrl(code: string): string {
-  return `https://app.whybvoice.com/signup?partner=${encodeURIComponent(code)}`;
+  return `${CLIENT_SITE_ORIGIN}/signup?partner=${encodeURIComponent(code)}`;
 }
 
 /** The name a partner's code has in an address, and the most of it the server takes. */

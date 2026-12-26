@@ -1,4 +1,10 @@
+import { formatPayableINR } from "@/lib/numberDisplay";
+import { TELECALLER } from "@/lib/roi";
+
 import type { ContentPageCopy } from "../types";
+
+/** The calculator's own starting figures, so the page never quotes older ones. */
+const rupees = (whole: number) => formatPayableINR(`${whole}.00`);
 
 export const page: ContentPageCopy = {
   slug: "ai-telecaller-vs-hiring-a-telecaller",
@@ -25,7 +31,7 @@ export const page: ContentPageCopy = {
         },
         {
           kind: "p",
-          text: "Add incentives, PF and ESI where they apply, a phone and a desk, part of a manager's day, and training. Our [calculator](/roi) starts at ₹21,240 for pay and ₹32,000 with everything added. Those two are assumptions passed on from the trade, not something we measured, and you can change both.",
+          text: `Add incentives, PF and ESI where they apply, a phone and a desk, part of a manager's day, and training. Our [calculator](/roi) starts at ${rupees(TELECALLER.basePerAgentInr.default)} for pay and ${rupees(TELECALLER.loadedPerAgentInr.default)} with everything added. Those two are assumptions passed on from the trade, not something we measured, and you can change both.`,
         },
       ],
     },
