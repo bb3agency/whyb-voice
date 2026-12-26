@@ -1771,6 +1771,7 @@ describe("meet your agent", () => {
       forwarded_to_phone: false,
       not_placed_reason: null,
       translation_state: "not_needed",
+      notes_language: "en-IN",
       language: "te-IN",
       extraction: {},
       captured: [

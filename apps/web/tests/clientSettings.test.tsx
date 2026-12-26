@@ -5,7 +5,7 @@ import { SETTINGS_ROWS, SettingsScreen } from "@/app/c/[slug]/settings/SettingsS
 import { clientNavigation } from "@/lib/clientNav";
 
 import { problem, renderClientPage } from "./harness";
-import { BILLING_ADDRESS, LEGAL_READY, OWNER_ME } from "./fixtures/sharedReads";
+import { BILLING_ADDRESS, LEGAL_READY, NOTES_LANGUAGE, OWNER_ME } from "./fixtures/sharedReads";
 
 /**
  * SETTINGS, ONE ROW A PAGE (D-1205). A row says what its page holds now, or nothing: a figure that
@@ -15,6 +15,7 @@ import { BILLING_ADDRESS, LEGAL_READY, OWNER_ME } from "./fixtures/sharedReads";
 const READS = {
   "/v1/me": OWNER_ME,
   "/v1/billing-address": BILLING_ADDRESS,
+  "/v1/organization/notes-language": NOTES_LANGUAGE,
   "/v1/business-profile": problem(500),
   "/v1/members": problem(403, { title: "Not allowed" }),
   "/v1/invitations": problem(403, { title: "Not allowed" }),

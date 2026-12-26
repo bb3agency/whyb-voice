@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import PLATFORM_CALL_VARIABLES, call_variable_key
 
 from apps.api.crm.captured import captured_fields
+from apps.api.crm.note_language import said_first
 
 
 def contact_details_of(custom: Any) -> dict[str, str]:
@@ -138,14 +139,14 @@ def _detail_value(value: object) -> str | None:
 
 async def lead_details(session: AsyncSession, *, lead_id: UUID) -> dict[str, str]:
     """A lead's stored details (`leads.data`: the fields a form or webhook sent and the ones
-    its calls captured) as a dial's `contact_details`, each under its field's label, in the
-    order the lead's screen lists them. Read on the dialling session, so a lead inserted in
-    the same transaction (`ingest/service`) is seen. Never synced into the engine's own
-    contact store: the details travel with each call and nowhere else."""
+    its calls captured, in the caller's own words) as a dial's `contact_details`, each under its
+    field's label, in the order the lead's screen lists them. Read on the dialling session, so a
+    lead inserted in the same transaction (`ingest/service`) is seen. Never synced into the
+    engine's own contact store: the details travel with each call and nowhere else."""
     row = (
         await session.execute(
             text(
-                "SELECT agent_id, data, schema_version FROM leads "
+                f"SELECT agent_id, {said_first('leads')}, schema_version FROM leads "
                 "WHERE id = :lid AND deleted_at IS NULL"
             ),
             {"lid": lead_id},

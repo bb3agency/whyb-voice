@@ -41,6 +41,7 @@ from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm import assist as crm_assist
+from apps.api.crm.note_language import asked_in, read_language
 from apps.api.db.session import tenant_session
 from apps.api.insights import detection
 from apps.api.insights import service as gap_service
@@ -293,6 +294,7 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
             await require_ai_assist(session, tenant_id=tenant_id)
         except ProblemError:
             return "no_allowance"
+        language = await read_language(session, tenant_id)
     leg = google_assist_leg()
     if not leg.serves_dashboard:
         return "no_model"
@@ -307,7 +309,7 @@ async def _name(tenant_id: UUID, agent_id: UUID, call_id: UUID) -> str:
     try:
         answer: JsonAnswer[Named] = await ask_json(
             prompt_for(description, known, gaps, before),
-            SYSTEM_PROMPT,
+            asked_in(SYSTEM_PROMPT, language, "each question to the owner"),
             parse=parse,
             azure_format={
                 "type": "json_schema",

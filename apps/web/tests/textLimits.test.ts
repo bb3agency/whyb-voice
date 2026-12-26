@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { REQUEST_TEXT_MAX } from "@/lib/api/clientRequests";
 import {
   AGENT_NAME_MAX_CHARS,
   BRIEF_MAX_CHARS,
@@ -42,6 +43,9 @@ describe("server text limits", () => {
     expect(maxLength("BriefIn", "brief")).toBe(BRIEF_MAX_CHARS);
     expect(maxLength("CampaignNoteIn", "note")).toBe(NOTE_MAX_CHARS);
     expect(maxLength("CampaignAnswerIn", "answer")).toBe(NOTE_MAX_CHARS);
+    expect(maxLength("ClientRequestIn", "note")).toBe(REQUEST_TEXT_MAX);
+    expect(maxLength("ApproveIn", "answer")).toBe(REQUEST_TEXT_MAX);
+    expect(maxLength("DeclineRequestIn", "reason")).toBe(REQUEST_TEXT_MAX);
     for (const schema of ["FactIn", "FactPatch"]) {
       expect(maxLength(schema, "text"), schema).toBe(FACT_MAX_CHARS);
       expect(maxLength(schema, "question"), schema).toBe(FACT_QUESTION_MAX_CHARS);

@@ -98,6 +98,7 @@ company's support desk.
 | O7 | A service is running out, has run out or is fine again | `ops/service_changes` owes it | every admin with email on | `workers/service_warnings.py` |
 | O4 | Backup alarms | the host's backup checks fail | `/etc/whyb/alerts.env` | `scripts/backup/`, not the app transport |
 | O5 | Erasure request to a voice platform: Data deletion request: {n} calls / agents | an erasure reaches calls or agents Bolna holds, which it deletes only on a written request; at most once per task, its own ids only | Bolna's support address (`processor_erasure.MANUAL_ERASURE_ADDRESSES`) | `workers/engine_erasure_requests.py` |
+| O9 | A client asks us for anything else (D-1225) | a client presses an "Ask us" and says yes | every super admin and admin | `workers/client_requests.py` |
 | O8 | Call mistakes the healer could not settle (D-1224) | an item opens on Call mistakes, or a script's opening causes one; one email for all that are new that hour | every super admin and admin | `workers/mistake_notices.py` |
 | O6 | A client asks for more calls at once | a client asks from its Numbers page | every super admin and admin | `workers/call_line_requests.py` |
 
@@ -161,7 +162,7 @@ Footer reason lines:
 - L1, L2: "You got this because this address receives alerts for {business}." L1 adds the
   settings link; L2 does not, because a team address may have no sign-in.
 - N11, N13, N14, N15, N19, A7, A8, A9 and L3 say their own reason.
-- O3, O6: "You got this because you are an administrator of {Product}."
+- O3, O6, O9: "You got this because you are an administrator of {Product}."
 
 ### Security
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { AskUs } from "@/components/askUs/AskUs";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -12,8 +13,7 @@ import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { Section, TEXT_ACTION } from "@/components/console/section";
-import { NOTICE_DOT, PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton, formatPhone } from "@/components/ui";
-import { SUPPORT_EMAIL } from "@/lib/companyFacts";
+import { NOTICE_DOT, PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatPhone } from "@/components/ui";
 import { useAgents, type Agent } from "@/lib/api/agents";
 import { useCampaignNumbers, type CampaignNumber } from "@/lib/api/campaigns";
 import type { Session } from "@/lib/api/client";
@@ -249,14 +249,15 @@ function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof use
 
 /** One more, where numbers are not picked and paid for on this screen: we add it when asked. */
 function AskForAnother() {
+  const { session } = useClientRealm();
   return (
     <Section
       panel
       title="Need another number?"
       action={
-        <a className={SECONDARY_BUTTON_SM} href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("A phone number")}`}>
-          Contact us
-        </a>
+        <AskUs session={session} kind="phone_number" look="button" className="text-meta text-ink-muted">
+          Ask us
+        </AskUs>
       }
     >
       <p className="text-body text-ink-muted">Tell us your city and we will add one here for you.</p>

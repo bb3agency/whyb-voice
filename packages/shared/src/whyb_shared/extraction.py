@@ -461,6 +461,15 @@ class ExtractionOutput(BaseModel):
     #: at 5BHK+. The field itself stays null, because the nearest choice would be a wrong
     #: value; these words are what the lead shows instead and what suggests a new choice.
     unlisted: dict[str, str] = Field(default_factory=dict)
+    #: The text details and `unlisted` words in English, by field key, when the request asked
+    #: for them (`build_extraction_prompt(in_english=True)`, D-1221). `data` keeps the caller's
+    #: own words, which every check of a value against the call compares.
+    in_english: dict[str, str] = Field(default_factory=dict)
+    #: The caller's own words behind each value of `data` or `unlisted` that is a translation
+    #: of them, once the post-call pipeline has put it in (`workers/call_notes.in_english`).
+    said: dict[str, str] = Field(default_factory=dict)
+    #: The language the details are in now, as a BCP-47 tag, or None while some are still owed.
+    notes_language: str | None = None
 
 
 #: How long an unlisted answer may be, in characters. It names one thing a caller asked for;
@@ -487,6 +496,40 @@ def clean_unlisted(spec: ExtractionSchemaSpec, raw: Any, data: dict[str, Any]) -
         if len(words) > UNLISTED_MAX or _PHONE_SHAPED_RE.search(words):
             continue
         out[key] = words
+    return out
+
+
+def noted_keys(spec: ExtractionSchemaSpec) -> list[str]:
+    """The fields whose value is words the AI wrote down, so follows the account's language of
+    notes: every text field but one asking for a phone number, and every choice field, whose
+    `unlisted` answer is words too."""
+    return [
+        f.key
+        for f in spec.fields
+        if f.type == "enum" or (f.type == "text" and not is_phone_field(f))
+    ]
+
+
+def note_limit(field: ExtractionField | None) -> int:
+    return UNLISTED_MAX if field is not None and field.type == "enum" else MAX_TEXT_LEN
+
+
+def clean_in_english(spec: ExtractionSchemaSpec, raw: Any) -> dict[str, str]:
+    """The model's `in_english` answers that can stand: a note field of this schema, words
+    within that field's length, not a placeholder."""
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, str] = {}
+    for key in noted_keys(spec):
+        value = raw.get(key)
+        if not isinstance(value, str):
+            continue
+        words = " ".join(_SPEAKER_PREFIX_RE.sub("", value.replace("\x00", "")).split())
+        bare = words.lower().strip(" .-?")
+        if not bare or bare in _NULL_PLACEHOLDERS() or bare in SPEAKER_LABELS:
+            continue
+        if len(words) <= note_limit(spec.field_by_key(key)):
+            out[key] = words
     return out
 
 
@@ -951,6 +994,7 @@ def build_extraction_prompt(
     direction: str | None = None,
     steps: str | None = None,
     parts_of_day: Mapping[str, time] = DEFAULT_PARTS_OF_DAY,
+    in_english: bool = False,
 ) -> str:
     """Generate the extraction instruction. Kept in `shared` so the regression harness
     scores the SAME prompt the pipeline uses (OPERATIONS §3).
@@ -971,6 +1015,9 @@ def build_extraction_prompt(
     `unlisted=False` leaves out the `unlisted` ask (D-889) for a schema with choice fields,
     which makes the prompt the one every reading used before it; `extract_call` asks that way
     when a reading with the ask failed, so the optional ask never costs a call its reading.
+
+    `in_english` also asks for the text details in English (`_in_english_section`), beside the
+    values, which stay in the caller's own words. Without it the prompt is unchanged.
 
     With `moments`, the same request also asks for the call's key moments and numbers the
     transcript's lines so each moment can name one. Without it the prompt is unchanged,
@@ -1105,7 +1152,7 @@ Also include:
   A wait ("in ten minutes") counts from when they said it.
 - When callback_requested is true, next_step is "Call them back", with the day or time
   they gave, and next_step_by is business.
-{_unlisted_section(spec) if unlisted else ""}
+{_unlisted_section(spec) if unlisted else ""}{_in_english_section(spec) if in_english else ""}
 WHO SPOKE DECIDES WHAT IS A FACT.
 The transcript is one turn per line, and every line is labelled with the speaker:
   "agent:"  — the business's AI agent, OUR side of the call.
@@ -1354,6 +1401,26 @@ def _unlisted_section(spec: ExtractionSchemaSpec) -> str:
         "  only when the caller answered that field with something NONE of its\n"
         "  choices fits and said it themselves. Otherwise the key is null: when one of the\n"
         "  choices fits, when only the agent said it, and when nobody said it.\n"
+    )
+
+
+def _in_english_section(spec: ExtractionSchemaSpec) -> str:
+    """The `in_english` key: each text detail again, in English, for the owner to read (D-1221).
+
+    A second copy rather than English values: a value is checked against the caller's own
+    words (`caller_evidence`, `moments`, `caller_name`), which an English one cannot be."""
+    keys = noted_keys(spec)
+    if not keys:
+        return ""
+    return (
+        '- "in_english": an object with every one of these as a key ('
+        + ", ".join(keys)
+        + ").\n  A key holds your answer for that field, or for a choice field your unlisted\n"
+        "  words, in short plain English: English words and English grammar, never the call's\n"
+        "  language in Latin letters. Same facts, nothing added: every number, amount, day and\n"
+        "  time as in that answer. Write a name of a person, a place or a product in English\n"
+        "  letters as it sounds, never as what it means. Null where that answer is null.\n"
+        "  This is the one place to translate: the field itself stays in the caller's words.\n"
     )
 
 

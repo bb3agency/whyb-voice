@@ -212,6 +212,8 @@ TABLE_TOPICS: Final[dict[str, Topic]] = {
     "signup_blocks": "account",
     "business_copies": "account",
     "legal_acceptances": "account",
+    # What the account asked us for: the place that asked, its bell and the operators' list.
+    "client_requests": "account",
     "deletion_requests": "account",
     "data_rights_requests": "account",
     "tenant_erasure_requests": "account",

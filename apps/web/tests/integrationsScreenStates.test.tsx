@@ -60,20 +60,24 @@ function render(over: Partial<Routes> = {}) {
 const FAILED = problem(503, { title: "Unavailable", detail: "Try again." });
 
 describe("the accounts list", () => {
-  it("offers to connect only a service that is on, and one way to ask for the others", async () => {
+  it("offers to connect only a service that is on, and asks us for the others", async () => {
     await render();
     const list = (await screen.findByText("Google Calendar")).closest("ul");
     expect(list).not.toBeNull();
     const rows = within(list as HTMLElement).getAllByRole("listitem");
     const offered = rows.map((row) => within(row).queryAllByRole("button", { name: /^Connect / }).map((b) => b.getAttribute("aria-label")));
-    // WhatsApp, first, is a link: its button opens its own row. The last box asks us for another.
+    // WhatsApp, first, is a link: its button opens its own row. A box whose service is off, and the last one, ask us.
     expect(offered).toEqual([[], [], ["Connect Google Sheets"], ["Connect Zoho CRM"], [], ["Connect Zapier"], ["Connect Make"], ["Connect Pabbly Connect"], []]);
     expect(within(rows[0]!).getByRole("link", { name: "Connect WhatsApp" }).getAttribute("href")).toBe("#whatsapp");
     expect(within(rows[1]!).getByText("Not available yet")).toBeTruthy();
     // What we do in the account is behind its (i).
     fireEvent.click(within(rows[2]!).getByRole("button", { name: "About Google Sheets" }));
     expect(await screen.findByText(/We open only the sheets you pick/)).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "Ask us" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: /^Ask us for / }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Ask us for Google Calendar",
+      "Ask us for HubSpot",
+      "Ask us for another service",
+    ]);
   });
 });
 

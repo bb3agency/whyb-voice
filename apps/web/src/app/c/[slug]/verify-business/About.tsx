@@ -1,14 +1,15 @@
 "use client";
 
+import { AskUs } from "@/components/askUs/AskUs";
+import { useClientSession } from "@/lib/api/session";
 import type { ComponentType, ReactNode } from "react";
 import { PhoneIncoming, PhoneOutgoing, PhoneOff } from "lucide-react";
 
 import { Accordion, type AccordionItem } from "@/components/arc/accordion";
 import { Section } from "@/components/console/section";
-import { MonoValue, SECONDARY_BUTTON_SM, formatIST } from "@/components/ui";
+import { MonoValue, formatIST } from "@/components/ui";
 import { documentKindLabel, entityTypeLabel, type KycRecord } from "@/lib/api/kyc";
 import { Term } from "@/lib/glossary";
-import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 
 import { LEAD_IN, LIST, joinDocument, stateLabel } from "./copy";
 
@@ -137,6 +138,7 @@ function Affected({
  * because neither is a fact this page can stand behind.
  */
 function PhoneNumbers({ verified }: { verified: boolean }) {
+  const session = useClientSession();
   return (
     <div className="space-y-3">
       <p className="text-body text-ink-muted">
@@ -152,12 +154,12 @@ function PhoneNumbers({ verified }: { verified: boolean }) {
         </li>
         <li>
           <span className={LEAD_IN}>Then keep your business details accurate.</span> Name,
-          address or signatory changed? Tell us.
+          address or signatory changed? Ask us to change them.
         </li>
       </ul>
-      <a className={SECONDARY_BUTTON_SM} href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("Our business details changed")}`}>
-        Tell us about a change
-      </a>
+      <AskUs session={session} kind="business_details" look="button" className="text-body text-ink-muted">
+        Ask us for a change
+      </AskUs>
       {!verified && (
         <p className="text-body text-ink-muted">
           Your verification is still outstanding. Your numbers and incoming calls still work.

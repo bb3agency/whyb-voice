@@ -186,7 +186,8 @@ class SubjectExportCallOut(Strict):
     # The details captured on THIS call: the per-tenant extraction schema, verbatim like
     # `SubjectExportLeadOut.data` and acknowledged in `check_redaction_exposure` with it.
     captured: dict[str, Any]
-    # The caller's own words for a choice field none of its options matched, masked.
+    # The caller's own words for a choice field none of its options matched, and behind each
+    # detail kept in the business's own language of notes, masked.
     said: dict[str, str]
     # The points marked in the recording, in redacted words masked like `summary`.
     moments: list[SubjectExportMomentOut]

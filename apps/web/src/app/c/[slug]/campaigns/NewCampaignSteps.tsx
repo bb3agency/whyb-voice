@@ -1,5 +1,6 @@
 "use client";
 
+import { AskForMoreLines } from "@/components/callLines/AskForMoreLines";
 import Link from "next/link";
 import { languageLabel } from "@/lib/languageNames";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
@@ -576,7 +577,13 @@ function PaceChoice({
   const hint =
     cap === undefined
       ? "We could not check your account's limit. It still applies."
-      : `Up to ${cap} at once on your account. Need more? Ask us.`;
+      : `Up to ${cap} at once on your account.`;
+  const more =
+    cap === undefined ? null : (
+      <p className="text-meta text-ink-muted">
+        <AskForMoreLines session={session} />
+      </p>
+    );
   if (limit <= 6) {
     return (
       <div>
@@ -591,20 +598,24 @@ function PaceChoice({
           onValueChange={(next) => form.setConcurrency(Number(next))}
         />
         <p className={FIELD_HINT}>{hint}</p>
+        {more}
       </div>
     );
   }
   return (
-    <NumberField
-      className="max-w-xs"
-      label={label}
-      hint={hint}
-      value={value}
-      onChange={(next) => form.setConcurrency(next ?? 1)}
-      min={1}
-      max={limit}
-      unit="calls"
-    />
+    <div>
+      <NumberField
+        className="max-w-xs"
+        label={label}
+        hint={hint}
+        value={value}
+        onChange={(next) => form.setConcurrency(next ?? 1)}
+        min={1}
+        max={limit}
+        unit="calls"
+      />
+      {more}
+    </div>
   );
 }
 

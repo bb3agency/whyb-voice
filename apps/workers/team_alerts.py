@@ -35,6 +35,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.owner_text import shown_or
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.transport import EmailPurpose, get_transport
+from apps.api.crm.note_language import shown_note
 from apps.api.crm.service import redacted_summary
 from apps.api.db.session import tenant_session
 from apps.api.forwarding.service import published_numbers
@@ -94,7 +95,7 @@ _ALERT_SQL: Final = (
     "AND o.deleted_at IS NULL AND o.status <> 'churned', "
     # The own-language summary while the English is still being written (D-931).
     "c.direction, c.from_e164, c.to_e164, COALESCE(c.started_at, c.created_at), "
-    "COALESCE(c.summary, c.summary_local), "
+    f"COALESCE({shown_note('c', 'summary')}, c.summary_local), "
     "a.name, o.name, o.slug, "
     "COALESCE(l.name, (SELECT lp.name FROM leads lp WHERE lp.agent_id = ta.agent_id "
     "  AND lp.phone_e164 = CASE WHEN c.direction = 'outbound' THEN c.to_e164 ELSE c.from_e164 END "

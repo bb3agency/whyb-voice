@@ -489,6 +489,12 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
             "never about a caller, so a caller's deletion request has nothing to match here. "
             "The rows end with the engagement, which `execute_tenant_erasure` covers."
         ),
+        "client_requests": (
+            "The BUSINESS asking WHYB Voice for something only we can open or do: a short note "
+            "from the account's owner to us, one of its own addresses or destinations, and our "
+            "answer. Never about a caller, so a caller's deletion request has nothing to match "
+            "here. The rows end with the engagement, which `execute_tenant_erasure` covers."
+        ),
         "agent_rule_proposals": (
             "A rule the owner taught for one agent's script (how the agent should behave), "
             "the business's own instruction and never a caller's words; a caller's deletion "

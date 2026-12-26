@@ -9,7 +9,7 @@ import {
   formatINR,
 } from "@/components/ui";
 import { useActionFeedback } from "@/components/arc/feedback";
-import { AcceptChargeDialog, extraUnavailableSentence } from "@/components/aiExtraDialog";
+import { AcceptChargeDialog, ExtraUnavailable } from "@/components/aiExtraDialog";
 import { useBuyAiExtra, type AiQuota } from "@/lib/api/aiQuota";
 import { useWriteAccess } from "@/lib/api/hooks";
 import type { Session } from "@/lib/api/client";
@@ -109,7 +109,9 @@ function CeilingReached({ quota, session, buy }: { quota: AiQuota; session: Sess
             </button>
           </>
         ) : (
-          <p className="mt-3">{extraUnavailableSentence(quota)}</p>
+          <p className="mt-3">
+            <ExtraUnavailable session={session} quota={quota} />
+          </p>
         )}
       </NoticeBox>
 

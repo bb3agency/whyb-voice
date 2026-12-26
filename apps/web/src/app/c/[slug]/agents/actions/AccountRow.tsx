@@ -8,6 +8,7 @@
  * whole business.
  */
 
+import { AskUs } from "@/components/askUs/AskUs";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -148,7 +149,16 @@ export function AccountRow({
       <SettingRow
         label={label}
         value={<span className="text-ink-muted">{optional ? "None" : "Not connected"}</span>}
-        hint={oauth && !available ? "Not available on your account yet. Ask us." : undefined}
+        hint={
+          oauth && !available ? (
+            <>
+              Not available on your account yet.{" "}
+              <AskUs session={session} kind="connect_service" subject={kind}>
+                Ask us for it
+              </AskUs>
+            </>
+          ) : undefined
+        }
         action={connectButton}
       />
     );

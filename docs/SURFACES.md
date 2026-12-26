@@ -612,6 +612,9 @@ Admin realm (`/admin/…`)
   `verified` row that cannot answer them unstorable. Deliberately no client-realm twin:
   under the Telecom Act the subscriber's identity is something the provider verifies,
   never something the subscriber asserts.
+- **Client requests** (`/admin/client-requests`; `GET /v1/admin/client-requests`): every "Ask us"
+  a client said yes to (D-1225), oldest first, each approved, marked done or declined with a
+  reason. The client reads the answer on its bell and where it asked.
 - **The hold queue** (`/admin/holds`; `GET /v1/admin/compliance/holds`) — the ops work
   list of accounts waiting on a human, covering the R-11 KYC gate (the
   first-campaign review it also covered was removed by D-783), oldest signup first because that is the triage order. It is

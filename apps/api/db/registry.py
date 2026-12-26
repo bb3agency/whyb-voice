@@ -653,6 +653,8 @@ TENANT_TABLES = [
     # A client's "Need more? Ask us." for more calls at once (migration e3b8d1f6a924):
     # who asked, how many, an optional note, and the operator's answer.
     "call_line_requests",
+    # Every other "Ask us" of a client's and our answer (D-1225, migration d2f6b9a4c815).
+    "client_requests",
 ]
 
 # Tables deliberately OUTSIDE tenant isolation, with reasons — the RLS coverage

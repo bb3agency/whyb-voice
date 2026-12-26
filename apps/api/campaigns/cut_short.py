@@ -28,6 +28,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.crm.cut_short import party_sql, spoke_sql, was_cut_short
+from apps.api.crm.note_language import shown_line
 from apps.api.db.result import rowcount_of
 
 #: The most people one read names; the total says how many there are.
@@ -114,7 +115,8 @@ _LIST_SQL: Final = text(
     "(SELECT min(s.requested_at) FROM scheduled_callbacks s WHERE s.phone_e164 = cc.phone_e164 "
     " AND s.status IN ('scheduled', 'dialing')), "
     f"count(*) OVER () AS matching {_FROM}"
-    "LEFT JOIN LATERAL (SELECT t.speaker, btrim(t.text_redacted) AS words "
+    # In English once the call's own language pass has written the line (D-1221).
+    f"LEFT JOIN LATERAL (SELECT t.speaker, {shown_line('t')} AS words "
     " FROM transcript_turns t WHERE t.call_id = c.id AND btrim(t.text_redacted) <> '' "
     " ORDER BY t.idx DESC LIMIT 1) said ON true "
     f"{_WAITING} AND (CAST(:cid AS uuid) IS NULL OR cc.campaign_id = :cid) "

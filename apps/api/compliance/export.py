@@ -277,7 +277,9 @@ async def build_subject_export(
             text(
                 "SELECT c.id, c.direction, c.started_at, c.duration_s, c.outcome_tag, "
                 "c.summary, (c.recording_url IS NOT NULL), c.summary_local, c.headline, "
-                "c.next_step, c.goal_reason, c.insights, ce.data, ce.unlisted, ce.moments "
+                "c.next_step, c.goal_reason, c.insights, ce.data, "
+                "COALESCE(ce.unlisted, '{}'::jsonb) || COALESCE(ce.data_said, '{}'::jsonb), "
+                "ce.moments "
                 "FROM calls c "
                 "LEFT JOIN call_extractions ce ON ce.call_id = c.id "
                 f"WHERE {SUBJECT_CALLS_SQL} "
@@ -313,7 +315,8 @@ async def build_subject_export(
             # Verbatim, like `lead.data` (decision 3): fields the client defined to
             # describe this caller.
             "captured": row[12] or {},
-            # The caller's own words for a choice field none of its options matched.
+            # The caller's own words: for a choice field none of its options matched, and
+            # behind each detail we put in the account's language (D-1221).
             "said": {
                 str(key): mask_foreign_numbers(str(value), subject_phone=phone_e164) or ""
                 for key, value in (row[13] or {}).items()

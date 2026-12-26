@@ -33,7 +33,7 @@ export interface InsightRows {
  *
  * Everything an owner opens a call to learn sits here, above the recording and the
  * transcript, so a phone shows the answer and the action without a scroll. The summary is
- * in English whichever language the Conversation is read in; the outcome is
+ * in the account's language of notes whichever language the Conversation is read in; the outcome is
  * the founder's vocabulary with a one-line reason (decision 6). The warning tone is used
  * only when the call needs a person. The call log's kind-of-ending dot sits beside
  * whichever line here says the same words as the call's row, so a colour seen in the list
@@ -104,9 +104,9 @@ export function CallVerdict({
 }
 
 /**
- * The summary, in English: the owner reads the call's gist in English while the
- * Conversation opens as spoken (founder, 25 Oct 2026). The call-language summary stands in
- * only when no English one exists, rather than a blank. Four states
+ * The summary, in the account's language of notes (founder, 26 Dec 2026, D-1221) while the
+ * Conversation opens as spoken. The call-language summary stands in only until ours exists,
+ * rather than a blank. Four states
  * the server tells apart (`summary_state`), each said in words — "still writing" is never
  * shown as "there is none", and "there is none" never as a blank.
  */
@@ -153,7 +153,7 @@ function Summary({ detail }: { detail: CallDetail }) {
     <div className={`max-w-prose ${look ? "" : "rounded-md bg-surface-muted px-4 py-3"}`}>
       <p className="text-meta text-ink-muted">Summary</p>
       <p
-        lang={showLocal ? langAttr(detail.summary_language) : "en"}
+        lang={langAttr(showLocal ? detail.summary_language : detail.notes_language)}
         className="mt-1 text-transcript text-ink [text-wrap:pretty]"
       >
         {showLocal ? detail.summary_local : detail.summary}

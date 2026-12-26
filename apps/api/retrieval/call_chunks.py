@@ -72,6 +72,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.crm.note_language import shown_note
 from apps.api.crm.performance import IST_ZONE
 from apps.api.retrieval.call_projection import (
     SUBJECT_KIND_SUMMARY,
@@ -408,7 +409,8 @@ async def content_for(session: AsyncSession, keys: Sequence[ChunkKey]) -> Mappin
 #: have no lead row and a hit that vanished for want of a name would be the truncation
 #: `copilot/tools._listing` exists to make impossible.
 _HEADS_SQL: Final = f"""
-SELECT c.id, to_char({_CLOCK} AT TIME ZONE '{IST_ZONE}', 'DD Mon YYYY'), c.summary, l.name
+SELECT c.id, to_char({_CLOCK} AT TIME ZONE '{IST_ZONE}', 'DD Mon YYYY'),
+       {shown_note("c", "summary")}, l.name
 FROM calls c LEFT JOIN leads l ON l.id = c.lead_id
 WHERE c.id = ANY(:ids)
 """

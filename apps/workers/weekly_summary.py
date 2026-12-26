@@ -53,6 +53,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
+from apps.api.crm.note_language import asked_in, read_language
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import chat, insight_check
 from apps.workers.background_leg import BackgroundLeg, background_leg
@@ -111,8 +112,13 @@ async def summarise_tenant(tenant_id: UUID, *, leg: BackgroundLeg, moment: datet
         if figures.calls < weekly_summary.MIN_CALLS:
             return "quiet"
         facts = weekly_summary.insight_facts(figures)
+        system = asked_in(
+            weekly_summary.SYSTEM_PROMPT,
+            await read_language(session, tenant_id),
+            "the paragraph",
+        )
         messages: list[chat.ChatMessage] = [
-            {"role": "system", "content": weekly_summary.SYSTEM_PROMPT},
+            {"role": "system", "content": system},
             {"role": "user", "content": weekly_summary.prompt_facts(figures)},
         ]
         summary, result, found = "", "composed", 0
