@@ -20,7 +20,7 @@ const PATH = `/v1/agents/${AGENT}`;
 
 function voice(over: Partial<EngineCatalogueVoice> & Pick<EngineCatalogueVoice, "voice_id" | "label" | "rung">): EngineCatalogueVoice {
   return {
-    language_note: null,
+    language_note: "",
     tones: [],
     gender: null,
     languages: ["te-IN"],
@@ -31,7 +31,7 @@ function voice(over: Partial<EngineCatalogueVoice> & Pick<EngineCatalogueVoice, 
     reason: null,
     standing: "offered",
     ...over,
-  } as EngineCatalogueVoice;
+  };
 }
 
 const ANJALI = voice({ voice_id: "engine:anjali", label: "Anjali", rung: "clear", gender: "female" });
