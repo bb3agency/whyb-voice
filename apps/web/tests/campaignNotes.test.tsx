@@ -40,6 +40,38 @@ describe("a campaign's What it notes", () => {
     expect(lineNotesTakeEffect(false)).toBe("Starts when you put the line live.");
   });
 
+  it("keeps how its own calls can end beside them, and saves that on this campaign (D-1226)", async () => {
+    const outcome = { key: "will_pay", label: "Will pay today", meaning: "", counts_when: "", not_when: "", lead_status: "hot" as const };
+    const job = {
+      kind: "campaign" as const,
+      id: FIXTURE_CAMPAIGN_ID,
+      name: "Payment reminders",
+      agent_id: "a1",
+      agent_name: "Asha",
+      starting: false,
+      draft: "done" as const,
+      digest: "o1",
+      outcomes: [outcome],
+    };
+    const path = `/v1/call-outcomes/campaign/${FIXTURE_CAMPAIGN_ID}`;
+    const { calls } = await renderClientPage(<CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} canWrite />, {
+      "/v1/me": OWNER_ME,
+      "/v1/campaigns": [],
+      [notesPath]: notesFixture({ fields: [FIELD], digest: "own" }),
+      "/v1/call-outcomes": { max_outcomes: 8, jobs: [{ ...job, id: "other", name: "Diwali offer", outcomes: [] }, job] },
+      [`PUT ${path}`]: { ...job, digest: "o2", outcomes: [{ ...outcome, label: "Pays today" }] },
+    });
+    const row = await screen.findByRole("button", { name: "Endings" });
+    expect((await screen.findAllByText("Will pay today")).length).toBeGreaterThan(0);
+    if (row.getAttribute("aria-expanded") === "false") fireEvent.click(row);
+    fireEvent.change(screen.getByDisplayValue("Will pay today"), { target: { value: "Pays today" } });
+    await waitFor(() => expect(calls.some((call) => call.method === "PUT" && call.path === path)).toBe(true), { timeout: 4000 });
+    expect(JSON.parse(calls.find((call) => call.method === "PUT")?.body ?? "{}")).toMatchObject({
+      outcomes: [{ key: "will_pay", label: "Pays today" }],
+      expected_digest: "o1",
+    });
+  });
+
   it("says why a save was refused", async () => {
     await renderClientPage(
       <CampaignNotes slug="acme" campaignId={FIXTURE_CAMPAIGN_ID} status="running" canWrite />,

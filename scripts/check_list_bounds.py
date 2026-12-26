@@ -932,20 +932,20 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     ),
     "GET /v1/call-outcomes": BoundedByConstruction(
         by=(
-            "agents capped by `agents.lead_fields.MAX_AGENTS` in the LIMIT, each holding at "
-            "most `whyb_shared.business_outcomes.MAX_BUSINESS_OUTCOMES` outcomes (the "
-            "`ck_agents_business_outcomes_shape` CHECK and the response model's `max_length`)."
+            "campaigns and lines capped by `agents.lead_fields.MAX_JOBS` in the LIMIT, each "
+            "holding at most `whyb_shared.business_outcomes.MAX_BUSINESS_OUTCOMES` outcomes (the "
+            "columns' CHECKs and the response model's `max_length`)."
         )
     ),
-    "PUT /v1/agents/{agent_id}/call-outcomes": BoundedByConstruction(
+    "PUT /v1/call-outcomes/{kind}/{job_id}": BoundedByConstruction(
         by=(
-            "one agent's outcomes, at most `MAX_BUSINESS_OUTCOMES` (the request and response "
+            "one job's outcomes, at most `MAX_BUSINESS_OUTCOMES` (the request and response "
             "models' `max_length` and the column's CHECK)."
         )
     ),
-    "POST /v1/agents/{agent_id}/call-outcomes/draft": BoundedByConstruction(
+    "POST /v1/call-outcomes/{kind}/{job_id}/draft": BoundedByConstruction(
         by=(
-            "one agent's outcomes, at most `MAX_BUSINESS_OUTCOMES` (the response model's "
+            "one job's outcomes, at most `MAX_BUSINESS_OUTCOMES` (the response model's "
             "`max_length` and the column's CHECK)."
         )
     ),

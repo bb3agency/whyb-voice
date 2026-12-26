@@ -35,7 +35,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.extraction import owner_step
 
-from apps.api.agents.call_outcomes import outcome_lead_move
+from apps.api.agents.call_outcomes import CALL_OUTCOMES_SQL, outcome_lead_move
 from apps.api.agents.service import CLIENT_NUMBER_UNAVAILABLE_RULE, NEEDS_A_NUMBER_RULES
 from apps.api.agents.where_it_works import AGENT_REF_COLUMN, engine_of_ref
 from apps.api.billing.display import display_inr
@@ -1040,7 +1040,7 @@ def goal_title(
 
 async def goal_outcome_labels(session: AsyncSession, lead_ids: Sequence[Any]) -> dict[Any, str]:
     """Each lead's latest call that ended on a goal outcome, as that outcome's label. Whether
-    an outcome is a goal is read from the agent's own list (`outcome_lead_move`), as every
+    an outcome is a goal is read from the call's job's own list (`outcome_lead_move`), as every
     other goal count does, because the call keeps only the key and label."""
     if not lead_ids:
         return {}
@@ -1048,7 +1048,7 @@ async def goal_outcome_labels(session: AsyncSession, lead_ids: Sequence[Any]) ->
         await session.execute(
             text(
                 "SELECT c.lead_id, c.business_outcome, c.business_outcome_label, "
-                "a.business_outcomes FROM calls c JOIN agents a ON a.id = c.agent_id "
+                f"{CALL_OUTCOMES_SQL} FROM calls c JOIN agents a ON a.id = c.agent_id "
                 "WHERE c.lead_id = ANY(:ids) AND c.business_outcome IS NOT NULL "
                 "ORDER BY c.created_at DESC"
             ),

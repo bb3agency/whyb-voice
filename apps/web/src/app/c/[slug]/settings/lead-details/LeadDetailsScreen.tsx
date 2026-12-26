@@ -110,10 +110,10 @@ export function LeadDetailsScreen() {
                 : "still loading",
           },
           ...(outcomes.data
-            ? outcomes.data.agents.map((agent) => ({
-                key: `outcomes_${agent.id}`,
-                label: `How ${agent.name}'s calls can end for the business (names only)`,
-                value: agent.outcomes.map((o) => o.label).join(", ") || "none",
+            ? outcomes.data.jobs.map((job) => ({
+                key: `outcomes_${job.id}`,
+                label: `How calls of the ${job.kind === "campaign" ? "campaign" : "line"} ${job.name} can end (names only)`,
+                value: job.outcomes.map((o) => o.label).join(", ") || "none",
               }))
             : [
                 {

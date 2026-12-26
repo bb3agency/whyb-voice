@@ -68,7 +68,8 @@ class _Account:
     template: UUID | None
     owner: UUID | None
     has_call_new_leads: bool
-    #: The outcomes of the agent the starters call with (the starting set without one).
+    #: What a call the starters place can come to: it belongs to no campaign or line, so it
+    #: reads the agent's list (`call_outcomes.outcomes_for_call`), the starting set without one.
     outcomes: tuple[BusinessOutcome, ...] = ()
     #: The date details the account's agents capture, in agent order.
     date_fields: tuple[DateField, ...] = ()

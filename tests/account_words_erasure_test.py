@@ -63,12 +63,14 @@ _PLANT = (
     "caller_help = jsonb_build_object('x', CAST(:w AS text)) WHERE id = :a",
     "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status, purpose, goal, "
     "main_task, script, script_proposal, script_before_pip, opening_b, settings_overrides, "
-    "extraction_fields, field_suggestions, script_request, opening_test_result, retired_fields) "
+    "extraction_fields, field_suggestions, script_request, opening_test_result, retired_fields, "
+    "business_outcomes) "
     "VALUES (:c, :t, :a, :w, 'service', 'completed', :w, :w, :w, "
     "jsonb_build_object('x', CAST(:w AS text)), jsonb_build_object('x', CAST(:w AS text)), "
     "jsonb_build_object('x', CAST(:w AS text)), :w, jsonb_build_object('x', CAST(:w AS text)), "
     "jsonb_build_array(CAST(:w AS text)), jsonb_build_array(CAST(:w AS text)), :w, "
-    "jsonb_build_object('x', CAST(:w AS text)), jsonb_build_array(CAST(:w AS text)))",
+    "jsonb_build_object('x', CAST(:w AS text)), jsonb_build_array(CAST(:w AS text)), "
+    "jsonb_build_array(CAST(:w AS text)))",
     "INSERT INTO follow_ups (id, tenant_id, name, trigger, settings, draft) VALUES (:f, :t, :w, "
     "jsonb_build_object('x', CAST(:w AS text)), jsonb_build_object('x', CAST(:w AS text)), "
     "jsonb_build_array(CAST(:w AS text)))",

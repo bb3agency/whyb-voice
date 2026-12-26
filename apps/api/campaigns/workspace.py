@@ -30,10 +30,11 @@ from whyb_shared.call_script import STANDARD_VARIABLES, CallScript, extract_vari
 from whyb_shared.engine import PLATFORM_CALL_VARIABLES
 from whyb_shared.opening_notices import OpeningNotices
 
-from apps.api.agents import script_proposals
+from apps.api.agents import call_outcomes, script_proposals
 from apps.api.agents.field_suggestions import queue_job
 from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
 from apps.api.campaigns import script_history, step_outcomes
+from apps.api.campaigns.job_ref import Job
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.kb.picks import CAMPAIGN_PICKS, add_pick, read_picks, replace_picks
@@ -258,6 +259,9 @@ async def save_script(
     )
     await queue_job(session, "campaign", campaign_id)
     await step_outcomes.queue_after_save(session, "campaign", campaign_id, script)
+    await call_outcomes.queue_draft(
+        session, tenant_id=UUID(str(row.tenant_id)), job=Job("campaign", campaign_id)
+    )
     await script_heal.queue_after_save(session, "campaign", campaign_id, script)
     await teach_questions.queue_likely(session, "campaign", campaign_id, script)
 

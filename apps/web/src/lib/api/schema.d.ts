@@ -4914,46 +4914,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{agent_id}/call-outcomes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Replace one agent's call outcomes
-         * @description Calls already read keep the outcome and name they were given; the next call is read against this list. A saved list is never replaced by the AI draft. Refused (409) when the list changed since `expected_digest` was read.
-         */
-        put: operations["put_call_outcomes_v1_agents__agent_id__call_outcomes_put"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/agents/{agent_id}/call-outcomes/draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask AI to write one agent's call outcomes
-         * @description Queues the AI draft for an agent with no outcomes of its own whose draft never ran, could not be written or was skipped. On a paying account it uses the monthly AI allowance; on a trial it is free. A list the owner saves meanwhile is never replaced.
-         */
-        post: operations["draft_call_outcomes_v1_agents__agent_id__call_outcomes_draft_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/agents/{agent_id}/caller-help": {
         parameters: {
             query?: never;
@@ -7630,10 +7590,50 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** How each agent's calls can end for this business */
+        /** How each campaign's and line's calls can end */
         get: operations["get_call_outcomes_v1_call_outcomes_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/call-outcomes/{kind}/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace how one campaign's or line's calls can end
+         * @description Calls already read keep the outcome and name they were given; the next call is read against this list. A saved list is never replaced by the AI draft. Refused (409) when the list changed since `expected_digest` was read.
+         */
+        put: operations["put_call_outcomes_v1_call_outcomes__kind___job_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/call-outcomes/{kind}/{job_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask AI to write how one campaign's or line's calls can end
+         * @description Queues the AI draft for a job with no outcomes of its own whose draft never ran, could not be written or was skipped. On a paying account it uses the monthly AI allowance; on a trial it is free. A list the owner saves meanwhile is never replaced.
+         */
+        post: operations["draft_call_outcomes_v1_call_outcomes__kind___job_id__draft_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -23452,28 +23452,6 @@ export interface components {
             /** Not When */
             not_when: string;
         };
-        /** CallOutcomesAgentOut */
-        CallOutcomesAgentOut: {
-            /** Digest */
-            digest: string;
-            /** Direction */
-            direction: string;
-            /** Draft */
-            draft: ("queued" | "running" | "done" | "failed" | "skipped") | null;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Name */
-            name: string;
-            /** Outcomes */
-            outcomes: components["schemas"]["CallOutcomeOut"][];
-            /** Starting */
-            starting: boolean;
-            /** Status */
-            status: string;
-        };
         /** CallOutcomesIn */
         CallOutcomesIn: {
             /** Expected Digest */
@@ -23481,10 +23459,40 @@ export interface components {
             /** Outcomes */
             outcomes: components["schemas"]["CallOutcomeIn"][];
         };
+        /** CallOutcomesJobOut */
+        CallOutcomesJobOut: {
+            /**
+             * Agent Id
+             * Format: uuid
+             */
+            agent_id: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Digest */
+            digest: string;
+            /** Draft */
+            draft: ("queued" | "running" | "done" | "failed" | "skipped") | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "campaign" | "line";
+            /** Name */
+            name: string;
+            /** Outcomes */
+            outcomes: components["schemas"]["CallOutcomeOut"][];
+            /** Starting */
+            starting: boolean;
+        };
         /** CallOutcomesOut */
         CallOutcomesOut: {
-            /** Agents */
-            agents: components["schemas"]["CallOutcomesAgentOut"][];
+            /** Jobs */
+            jobs: components["schemas"]["CallOutcomesJobOut"][];
             /** Max Outcomes */
             max_outcomes: number;
         };
@@ -60163,72 +60171,6 @@ export interface operations {
             };
         };
     };
-    put_call_outcomes_v1_agents__agent_id__call_outcomes_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CallOutcomesIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CallOutcomesAgentOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    draft_call_outcomes_v1_agents__agent_id__call_outcomes_draft_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CallOutcomesAgentOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     get_caller_help_v1_agents__agent_id__caller_help_get: {
         parameters: {
             query?: never;
@@ -64997,6 +64939,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CallOutcomesOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    put_call_outcomes_v1_call_outcomes__kind___job_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "campaign" | "line";
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallOutcomesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallOutcomesJobOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    draft_call_outcomes_v1_call_outcomes__kind___job_id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "campaign" | "line";
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallOutcomesJobOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

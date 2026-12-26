@@ -22,7 +22,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.agents.call_outcomes import stored_outcomes
+from apps.api.agents.call_outcomes import account_outcomes, stored_outcomes
 from apps.api.agents.draft_checks import carries_personal_data, normalise
 from apps.api.core.edit_digest import assert_not_changed
 from apps.api.crm.lead_definition import (
@@ -35,7 +35,7 @@ from apps.api.crm.lead_definition import (
 #: Names offered per stage, newest source first.
 MAX_SUGGESTIONS: Final = 6
 #: Agents read for their outcomes, most recently changed first.
-MAX_AGENTS: Final = 50
+MAX_OUTCOME_JOBS: Final = 50
 #: Campaigns read for their goals; the newest are the ones an owner is working on.
 MAX_GOAL_CAMPAIGNS: Final = 20
 
@@ -105,28 +105,18 @@ def _add(out: dict[str, list[str]], stage: str, label: str | None, shown: set[st
 
 
 async def stage_suggestions(session: AsyncSession) -> dict[str, list[str]]:
-    """Names the business's own words offer, stage key to names: each agent's own outcomes
-    under the stage they move a lead to, then each open campaign's goal under `hot`, the
-    stage a call that reached its goal puts a lead at. The neutral starting outcomes an agent
-    has before its own are written are not offered: they are the platform's words. A name
-    already in use, or offered once, is not offered again (`_add`)."""
+    """Names the business's own words offer, stage key to names: each open campaign's and
+    line's own outcomes under the stage they move a lead to, then each open campaign's goal
+    under `hot`, the stage a call that reached its goal puts a lead at. The neutral starting
+    outcomes a job has before its own are written are not offered: they are the platform's
+    words. A name already in use, or offered once, is not offered again (`_add`)."""
     out: dict[str, list[str]] = {}
     # Every platform name as well as the business's own: `clean_stage_labels` refuses a name
     # another stage's platform name already is, so offering one would offer a no-op save.
     named = await stage_labels(session)
     shown = {normalise(default_stage_name(key)) for key in STAGE_KEYS}
     shown |= {normalise(name) for name in named.values()}
-    agents = (
-        await session.execute(
-            text(
-                "SELECT business_outcomes FROM agents WHERE deleted_at IS NULL "
-                "AND status <> 'archived' AND business_outcomes IS NOT NULL "
-                "ORDER BY updated_at DESC, id LIMIT :n"
-            ),
-            {"n": MAX_AGENTS},
-        )
-    ).scalars()
-    for raw in agents:
+    for raw in await account_outcomes(session, limit=MAX_OUTCOME_JOBS):
         for outcome in stored_outcomes(raw) or ():
             _add(out, outcome.lead_status, outcome.label, shown)
     goals = (
@@ -144,8 +134,8 @@ async def stage_suggestions(session: AsyncSession) -> dict[str, list[str]]:
 
 
 __all__ = [
-    "MAX_AGENTS",
     "MAX_GOAL_CAMPAIGNS",
+    "MAX_OUTCOME_JOBS",
     "MAX_SUGGESTIONS",
     "save_stage_labels",
     "stage_labels",

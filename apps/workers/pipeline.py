@@ -80,8 +80,7 @@ from whyb_shared.extraction import (
 from whyb_shared.lead_fields import with_core
 from whyb_shared.opening_notices import NONE_SAID, SaidNotices
 
-from apps.api.agents import assignment, call_mistakes
-from apps.api.agents import call_outcomes as agent_outcomes
+from apps.api.agents import assignment, call_mistakes, call_outcomes
 from apps.api.agents.call_rules import owner_rules
 from apps.api.agents.field_suggestions import queue_on_repeat
 from apps.api.agents.languages import platform_default_language
@@ -2003,7 +2002,7 @@ async def _run_post_call_stages(
     heard = snapshot
     if snapshot.status == "voicemail":
         heard, transcript_text = snapshot.model_copy(update={"transcript": []}), ""
-    business_outcomes = await _agent_business_outcomes(tenant_id, agent_id)
+    business_outcomes = await _call_business_outcomes(tenant_id, call_id)
     # STEP 3a — where the call got to against its script's steps, before the extraction
     # that must agree with it.
     facts = await _step_facts(tenant_id, call_id, heard, spec, business_outcomes)
@@ -3958,33 +3957,19 @@ async def _campaign_goal(tenant_id: UUID, call_id: UUID) -> str | None:
     return str(goal) if goal else None
 
 
-async def _agent_business_outcomes(tenant_id: UUID, agent_id: UUID) -> list[BusinessOutcome]:
-    """The outcomes this agent's calls are read against (D-836), and its one AI draft queued
-    when it has neither outcomes of its own nor a draft yet: the path an agent published
-    before D-836 takes to get one."""
+async def _call_business_outcomes(tenant_id: UUID, call_id: UUID) -> list[BusinessOutcome]:
+    """How this call can end (D-836): its campaign's or line's list (D-1226), whose one AI draft
+    is queued when it has neither a list nor a draft yet, the path a job saved before then takes
+    to get one."""
     async with tenant_session(tenant_id) as session:
-        row = (
-            await session.execute(
-                text(
-                    "SELECT business_outcomes, business_outcomes_draft FROM agents "
-                    "WHERE id = :aid AND tenant_id = :tid"
-                ),
-                {"aid": agent_id, "tid": tenant_id},
-            )
-        ).first()
-        if row is None:
-            return []
-        if row[0] is None and row[1] is None:
-            await agent_outcomes.queue_draft(session, tenant_id=tenant_id, agent_id=agent_id)
-    outcomes, _starting = agent_outcomes.outcomes_in_use(row[0])
-    return outcomes
+        return await call_outcomes.outcomes_for_call(session, tenant_id=tenant_id, call_id=call_id)
 
 
 async def _record_business_outcome(
     tenant_id: UUID, call_id: UUID, outcomes: list[BusinessOutcome], *, learned: bool = True
 ) -> BusinessOutcome | None:
     """STEP 3e, second half: write `calls.business_outcome` and its label from the stored
-    model choice. A key the agent no longer offers (the owner removed it before a re-drive)
+    model choice. A key the job no longer offers (the owner removed it before a re-drive)
     leaves what the call already says alone, so a past call keeps its label.
 
     Not `learned` (the facts say the caller hung up early): no outcome and no goal reached,
