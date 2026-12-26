@@ -214,7 +214,11 @@ SUBJECTS: dict[str, str] = {
     "admin_bootstrap": f"Set up your {PRODUCT} administrator account",
     "otp_signup": f"Your {PRODUCT} sign-up code",
     "signup_existing_account": f"You already have a {PRODUCT} account",
+    "password_changed": f"Your {PRODUCT} password was changed",
 }
+
+#: The kinds that carry neither a code nor a link that signs anybody in.
+WITHOUT_SECRET: Final = frozenset({"password_changed"})
 
 #: The longest name an invitation prints. Both names are typed by people we have not
 #: checked, and the mail goes to an address they chose.
@@ -324,6 +328,24 @@ def render(
             reason=SECURITY_REASON,
         )
 
+    if kind == "password_changed":
+        return product_email(
+            subject=subject,
+            preheader="If this was you, there is nothing to do.",
+            heading="Your password was changed",
+            lines=[
+                f"The password for your {PRODUCT} account was changed. Every other device was "
+                "signed out.",
+                "If this was you, there is nothing to do.",
+            ],
+            cta="Choose a new password",
+            url=console_links.forgot_password_link(realm),
+            note=(
+                "If this wasn't you, choose a new password straight away and reply to this email."
+            ),
+            reason=SECURITY_REASON,
+        )
+
     if kind == "admin_bootstrap":
         return product_email(
             subject=subject,
@@ -358,6 +380,7 @@ __all__ = [
     "PRODUCT_EMAIL_MAX_LINES",
     "SECURITY_REASON",
     "SUBJECTS",
+    "WITHOUT_SECRET",
     "Email",
     "account_reason",
     "alerts_reason",

@@ -19,10 +19,10 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from apps.api.admin.service import invitation_unusable
 from apps.api.authn import google, invitations, registration
-from apps.api.authn.cookies import _is_secure, enforce_same_origin
+from apps.api.authn.cookies import _is_secure, enforce_same_origin, read_token
 from apps.api.authn.own_accounts import has_account
 from apps.api.authn.routes import _require_enabled, _set_cookie
-from apps.api.authn.service import _audit
+from apps.api.authn.service import _audit, end_replaced_session
 from apps.api.authn.subjects import load_subject
 from apps.api.core.auth import client_request_ip
 from apps.api.core.errors import ProblemError
@@ -161,6 +161,7 @@ async def signup_complete(
         name=(payload.name or "").strip() or None,
         ip=client_request_ip(request),
     )
+    await end_replaced_session(realm=_REALM, token=read_token(request, _REALM))
     _set_cookie(response, request, _REALM, created.session)
     return SignupCompleteOut(subject_id=str(created.subject_id))
 
@@ -230,6 +231,7 @@ async def google_complete(
             )
             mismatch = joined is None
 
+    await end_replaced_session(realm=_REALM, token=read_token(request, _REALM))
     _set_cookie(response, request, _REALM, signed_in.session)
     await _audit(
         action="auth.google_sign_in",
