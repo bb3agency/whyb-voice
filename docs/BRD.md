@@ -235,7 +235,8 @@ compute. Founder decision of 11 Oct 2026 (D-728): flat on every pack.
 | pro ₹25,000 | ₹4.50 | ₹6.00 |
 | max ₹50,000 | ₹4.50 | ₹6.00 |
 
-**`billing/credit_packs.PACK_CATALOGUE` is the single source.** No page holds a price: every
+**The card in force is the newest one recorded in the console (`billing/list_rates`); until one is,
+it is this table, `billing/credit_packs.PACK_CATALOGUE`.** No page holds a price: every
 figure renders from the API, tests derive card rates from the catalogue rather than retyping
 them, and margins are recomputed from it against `billing/rates.py::cost_floor_inr_per_min`
 rather than copied. `Settings.self_serve_inr_per_min` moves with the Clear entry rung. This card

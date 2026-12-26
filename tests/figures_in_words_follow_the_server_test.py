@@ -270,6 +270,10 @@ SAID: list[tuple[str, str]] = [
         f"{CLIENT}/integrations/developers/DevelopersScreen.tsx",
         f"stop after {api_keys.LIFETIME.days} days",
     ),
+    (
+        f"{CLIENT}/integrations/IntegrationsScreen.tsx",
+        f"Both secrets work for {integrations.ROTATION_GRACE_MINUTES // 60} hours.",
+    ),
     (f"{CLIENT}/integrations/DeliveryLog.tsx", f"failed for {_word(breaker.STREAK.days)} days"),
     (
         f"{CLIENT}/integrations/developers/DevelopersScreen.tsx",

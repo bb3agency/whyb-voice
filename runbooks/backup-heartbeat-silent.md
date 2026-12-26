@@ -20,7 +20,7 @@ reasons, and the notification cannot tell you which:
 alert alone — a restore is a much bigger event than the one you are probably in.
 
 **Clock:** the grace time is 1 hour, so the silence began up to ~1h 15m before you were
-told. The RPO promise is 15 minutes (OPERATIONS §5); if the cause turns out to be a broken
+told. The RPO promise is 30 minutes (OPERATIONS §5, D-928); if the cause turns out to be a broken
 archive chain, assume the RPO has been missed for the whole window until you prove
 otherwise.
 

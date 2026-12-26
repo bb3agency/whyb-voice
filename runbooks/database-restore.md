@@ -412,7 +412,7 @@ platform's personal data.
 1. Stand up a new host per DEPLOYMENT §2 (baseline) and §9 steps 1–5.
 2. **Chain B first.** It is on a different provider and a different credential, so it is
    reachable when chain A may not be: §10's fetch and decrypt, then `pg_restore` into a
-   fresh `whyb` database. You are back to last night — RPO is one day, not 15 minutes,
+   fresh `whyb` database. You are back to last night — RPO is one day, not 30 minutes,
    and that is the price of the Cloudflare-account scenario. Say so in the incident record.
 3. If R2 is reachable after all, prefer chain A (§3–§9): it costs minutes of data instead
    of hours.
