@@ -346,7 +346,7 @@ class PipecatCloud:
                 title="Pipecat Cloud's key is not saved",
                 detail="PIPECAT_CLOUD_PRIVATE_KEY is not set, so Pipecat Cloud cannot be asked "
                 "anything.",
-                remediation="Save Pipecat Cloud's private API key in the Secrets panel.",
+                remediation="Save Pipecat Cloud's private API key in Platform configuration, Keys.",
             )
         self._key = key
         self._given = client

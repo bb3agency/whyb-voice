@@ -103,10 +103,7 @@ async def resend_events(request: Request) -> ResendHookAckOut:
             code="resend_webhook_not_configured",
             title="Email delivery reports are not set up",
             detail="No signing secret is saved for email delivery reports, so this was refused.",
-            remediation=(
-                "Copy the signing secret from Resend into Platform configuration, "
-                "Credentials and keys."
-            ),
+            remediation=("Copy the signing secret from Resend into Platform configuration, Keys."),
             status=503,
         )
     if verdict != "ok":

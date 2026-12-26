@@ -143,7 +143,7 @@ async def whatsapp_events(request: Request) -> WhatsAppHookAckOut:
             title="Clients' WhatsApp reports are not set up",
             detail="Meta is sending us reports about clients' WhatsApp and its app secret is "
             "not saved.",
-            remediation="Save Meta's app secret in Platform configuration, Credentials and keys.",
+            remediation="Save Meta's app secret in Platform configuration, Keys.",
             status=503,
         )
     if not meta.verify_signature(app_secret=secret, body=raw, header=signature):

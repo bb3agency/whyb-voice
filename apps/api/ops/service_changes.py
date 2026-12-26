@@ -180,7 +180,7 @@ def _what_to_do(key: str, why: str) -> str:
     if why == "key_refused":
         return (
             f"It refuses our key or our account. Check the account{where}, and save a working key "
-            "in the console under Credentials."
+            "in Platform configuration, Keys."
         )
     if why == "date_passed":
         return f"Its date has passed. Pay it{where}, then type the new date on the balances page."

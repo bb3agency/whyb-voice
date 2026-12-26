@@ -71,7 +71,7 @@ class HookDefinition:
     where: str
     missing: Callable[[Settings], list[str]]
     events: tuple[str, ...] = ()
-    #: The credential that proves a delivery, by its name in Credentials and keys. None where the
+    #: The credential that proves a delivery, by its name under Keys. None where the
     #: address we made is the proof (`heard_address`, `engine_intake.verify_source`).
     secret_key: str | None = None
     testable: bool = False

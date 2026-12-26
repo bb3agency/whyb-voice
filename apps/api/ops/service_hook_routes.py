@@ -81,7 +81,7 @@ async def _refused(sender: Sender, why: str) -> ProblemError:
             code="service_webhook_not_configured",
             title="This notification is not set up",
             detail="No secret is saved for it, so it was refused.",
-            remediation="Save the secret in Platform configuration, Credentials and keys.",
+            remediation="Save the secret in Platform configuration, Keys.",
             status=503,
         )
     log.warning("service_webhook_rejected", extra={"sender": sender, "verdict": why})

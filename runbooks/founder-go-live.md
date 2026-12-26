@@ -9,11 +9,11 @@ State on 19 Dec 2026. "After the next release" means the live version does not h
 ## A. The first real call
 
 - [ ] **1. Pipecat Cloud key.** pipecat.daily.co, organisation WHYB Voice: API Keys, **Private**, Create key.
-      Save it in admin console > Platform configuration > Credentials and keys > `pipecat_cloud_private_key`, then Test.
+      Save it in admin console > Platform configuration > Keys > `pipecat_cloud_private_key`, then Test.
 - [x] **2. Where calls run** (19 Dec 2026, set together on the call loop's page): where it runs, Pipecat Cloud;
       address `wss://ap-south.api.pipecat.daily.co`; name `whyb-voice-worker.whyb-voice`. The secret set stays at its default.
 - [ ] **3. Plivo keys.** From Plivo's home page: Auth ID into the call loop's page, Auth Token into
-      `plivo_auth_token` (Credentials and keys), then Test.
+      `plivo_auth_token` (Keys), then Test.
 - [ ] **4. Sarvam key.** Into `sarvam_voice_api_key`: it hears callers on every call and speaks the Clear voice.
 - [ ] **5. Gemini key.** Switch engine named only the Sarvam key as missing on 19 Dec 2026, so `gemini_api_key` is
       already in. Check that it shows as installed; type nothing if so.

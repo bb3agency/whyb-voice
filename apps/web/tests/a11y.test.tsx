@@ -4798,7 +4798,7 @@ const ADMIN_SCREENS: Screen[] = [
             line: "7 runs, 7 failed",
             last_at: "2026-10-09T04:01:00Z",
             reason: "Phone carrier: Missing the Plivo token.",
-            action: { kind: "open_credential", label: "Open Credentials and keys", target: "plivo_auth_token" },
+            action: { kind: "open_credential", label: "Open the keys", target: "plivo_auth_token" },
             what: "Checks every number.",
           },
         ],

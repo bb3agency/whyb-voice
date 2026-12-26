@@ -1374,7 +1374,7 @@ async def _refuse_unverifiable(reason: str | None) -> ProblemError:
         "razorpay_webhook_unconfigured",
         detail=(
             "Razorpay is sending us payment reports and its webhook secret is not saved. Save "
-            "it as razorpay_webhook_secret in Platform configuration, Credentials and keys."
+            "it as razorpay_webhook_secret in Platform configuration, Keys."
             if secret_missing
             else "Razorpay is sending us payment reports and payments are not fully set up: "
             f"{reason}. See Payments in the admin console."

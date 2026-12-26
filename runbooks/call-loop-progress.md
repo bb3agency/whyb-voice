@@ -29,7 +29,7 @@ server steps that stood here (start the loop, open `voice.whybvoice.com`) are no
       - A client with no number yet is not on that list in 0.11.0. Rent its number in Plivo's console and
         give it from the client's Numbers page, **Add a number**, **One we have**; then it is listed.
       - Buying inside our console stays shut until the reference of our written permission to supply
-        numbers is saved (Platform configuration, Credentials and keys, Number Resale Authorization). Without one, rent in Plivo's
+        numbers is saved (Platform configuration, Keys, Number Resale Authorization). Without one, rent in Plivo's
         console under the client's application and give it the same way.
       - 0.11.0 prints Plivo's rupee rent with a dollar sign: "$200 a month" is ₹200. What a number costs
         us is counted from the rent you record in Per-minute rates, not from this figure.

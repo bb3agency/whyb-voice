@@ -521,7 +521,7 @@ def _unset(names: Iterable[str]) -> str | None:
     return next((n for n in names if not str(getattr(cfg, n, None) or "").strip()), None)
 
 
-#: The phone carriers' stored secrets, by the names Credentials and keys lists them under.
+#: The phone carriers' stored secrets, by the names Keys lists them under.
 CARRIER_KEYS: Final = ("plivo_auth_token", "exotel_api_key", "exotel_api_token")
 OWN_KEYS: Final = ("sarvam_voice_api_key", "gemini_api_key", "cartesia_api_key")
 
@@ -534,7 +534,7 @@ def _key_action(waits: str) -> Action:
         names = tuple(n for n in CARRIER_KEYS if n.startswith(cfg.carrier))
     else:
         names = ("bolna_api_key", *OWN_KEYS) if cfg.engine == "bolna" else OWN_KEYS
-    return Action("open_credential", "Open Credentials and keys", target=_unset(names))
+    return Action("open_credential", "Open the keys", target=_unset(names))
 
 
 #: The key at fault, in the healer's own note beside a problem of our call service.
@@ -547,7 +547,7 @@ def _own_service_action(note: str | None) -> Action:
     named = _KEY_NAMED.match(note or "")
     key = named[1].lower() if named else ""
     if is_secret_key(key):
-        return Action("open_credential", "Open Credentials and keys", target=key)
+        return Action("open_credential", "Open the keys", target=key)
     return Action("open_engine", "Open the call service's set-up", target="pipecat")
 
 
@@ -829,7 +829,7 @@ async def _failure(session: AsyncSession, detail: str | None) -> tuple[str, Acti
                 continue
             unset = _unset(step.credentials)
             return f"{step.label}: {step.missing}", (
-                Action("open_credential", "Open Credentials and keys", target=unset)
+                Action("open_credential", "Open the keys", target=unset)
                 if unset
                 else Action("open_engine", "Open the engine set-up")
             )

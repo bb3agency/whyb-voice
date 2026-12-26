@@ -158,7 +158,7 @@ async def live(company: SpeechCompany) -> int | None:
 #: What the loop's word for a failure (`CallReport.stand_in_why`) means to an operator.
 _WHY: Final[dict[str, str]] = {
     "key": "{name} refused our key, or the account is out of credit. Check the {name} key under "
-    "Keys and secrets",
+    "Platform configuration, Keys",
     "credit": "our {name} account is out of money or past its monthly limit. Add credit, or raise "
     "the limit in its console",
     "busy": "{name} said we are over our limit while we still counted a place. Check the account's "
