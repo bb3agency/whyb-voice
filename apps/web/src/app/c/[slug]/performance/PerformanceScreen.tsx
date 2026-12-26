@@ -255,7 +255,12 @@ export function PerformanceScreen() {
               label={COPY.dates}
               hideLabel
               value={range}
-              onChange={(next) => setChosen(next ? clampRange(next) : null)}
+              // "Last 30 days" picked by hand is the usual range too, and follows the day like it.
+              onChange={(next) =>
+                setChosen(next && (next.start !== standard.start || next.end !== standard.end) ? clampRange(next) : null)
+              }
+              clearable={chosen !== null}
+              clearLabel="Show the last 30 days"
               max={today}
               min={addDays(today, -(MAX_DAYS * 2))}
               className="min-w-0 sm:w-64"

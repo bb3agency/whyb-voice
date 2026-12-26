@@ -194,6 +194,17 @@ describe("the performance report", () => {
     expect(clampRange(short)).toBe(short);
   });
 
+  it("offers to clear the dates only once some were chosen", async () => {
+    const today = Object.fromEntries(Object.entries(routes()).map(([path, answer]) => [path.replace("days=30", "days=1"), answer]));
+    await renderClientPage(page, { ...today, ...routes() });
+    const dates = await screen.findByRole("button", { name: /^Dates/ });
+    expect(screen.queryByRole("button", { name: "Show the last 30 days" })).toBeNull();
+    fireEvent.click(dates);
+    fireEvent.click(await screen.findByRole("button", { name: "Today" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show the last 30 days" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Show the last 30 days" })).toBeNull());
+  });
+
   it("counts the new day's calls on a page left open overnight", async () => {
     const answers = routes({ "/v1/agents": [], "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] } });
     const tomorrow = Object.fromEntries(Object.entries(answers).map(([path, answer]) => [path.replace(TODAY, addDays(TODAY, 1)), answer]));
