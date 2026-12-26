@@ -61201,7 +61201,7 @@
             "title": "Name"
           },
           "phone": {
-            "maxLength": 32,
+            "maxLength": 20,
             "minLength": 8,
             "title": "Phone",
             "type": "string"
@@ -61362,7 +61362,7 @@
         "additionalProperties": false,
         "properties": {
           "phone": {
-            "maxLength": 32,
+            "maxLength": 20,
             "minLength": 8,
             "title": "Phone",
             "type": "string"

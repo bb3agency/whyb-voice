@@ -23,7 +23,7 @@ from apps.api.campaigns.routes import (
     MAX_CONTACT_CUSTOM_KEY_LEN,
     MAX_CONTACT_CUSTOM_VALUE_LEN,
 )
-from apps.api.core.schemas import TYPED_PHONE_MAX, Instant, Strict, TypedPhone
+from apps.api.core.schemas import TYPED_PHONE_MAX, Instant, Strict
 from apps.api.crm.one_call import DETAILS_MAX, NAME_MAX, REASON_MAX
 from apps.api.integrations.routes import EventChoice
 from apps.api.integrations.service import EVENT_TYPES
@@ -282,7 +282,9 @@ class PublicDncAddOut(Strict):
 
 
 class PublicDncCheckIn(Strict):
-    phone: TypedPhone
+    #: As published: shorter than `TypedPhone`, and a published field does not change within
+    #: a version (`scripts/check_public_api_snapshot`).
+    phone: str = Field(min_length=8, max_length=20)
 
 
 class PublicDncCheckOut(Strict):
@@ -315,7 +317,8 @@ class PublicCampaignList(PublicPageMeta):
 
 
 class PublicContactIn(Strict):
-    phone: TypedPhone
+    #: As published, like `PublicDncCheckIn.phone`.
+    phone: str = Field(min_length=8, max_length=20)
     name: str | None = Field(default=None, max_length=120)
     #: Your own columns, said to the agent as this person's details.
     variables: dict[
