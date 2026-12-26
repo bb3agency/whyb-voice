@@ -25,8 +25,10 @@ Three claims, each pinned against the SOURCE rather than against a number typed 
 
 from __future__ import annotations
 
+import re
 import uuid
 from decimal import ROUND_DOWN, Decimal
+from pathlib import Path
 
 import pytest
 from apps.api.billing.credit_packs import PACK_CATALOGUE, pack_talk_time_minutes
@@ -234,8 +236,12 @@ def test_the_guards_agree_the_route_is_public_and_bounded() -> None:
     assert f"GET {PATH}" in UNAUTHENTICATED_ROUTES
     assert any(PATH.startswith(prefix) for prefix in PUBLIC_PREFIXES)
     assert profile_for(PATH, "GET").name == "public_read"
-    # Not a per-person ceiling: the one caller is the marketing site's server.
-    assert profile_for(PATH, "GET").per_client > profile_for("/v1/me", "GET").per_client
+    # Not a per-person ceiling: the one caller is the marketing site's server, so it is never the
+    # smaller of the two, and it is the site's page views that the edge lets through (`browser`).
+    assert profile_for(PATH, "GET").per_client >= profile_for("/v1/me", "GET").per_client
+    zones = Path("infra/nginx/rate-zones.conf.template").read_text(encoding="utf-8")
+    edge = re.search(r"zone=browser:\w+ rate=(\d+)r/m;", zones)
+    assert edge is not None and profile_for(PATH, "GET").per_client == int(edge[1])
 
 
 async def test_a_bearer_or_org_header_changes_nothing() -> None:
