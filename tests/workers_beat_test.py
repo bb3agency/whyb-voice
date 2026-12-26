@@ -144,7 +144,11 @@ async def test_the_mail_leaves_the_api_itself_and_a_new_api_process_closes_it(
 
     async def waiting() -> tuple[int, int]:
         async with untenanted_session() as session:
-            rows = await session.scalar(text("SELECT count(*) FROM outbox_messages"))
+            # This alarm's own: every other suite writes to the outbox as well.
+            rows = await session.scalar(
+                text("SELECT count(*) FROM outbox_messages WHERE payload::text LIKE :named"),
+                {"named": f"%{workers_beat.ALARM}%"},
+            )
         return int(rows or 0), int(await get_redis().zcard(DEFAULT_QUEUE))
 
     alerting.reset_alerts()
