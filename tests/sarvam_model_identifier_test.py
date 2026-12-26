@@ -78,6 +78,9 @@ import ast
 from pathlib import Path
 from typing import Final
 
+import pytest
+from apps.api.core.errors import ProblemError
+from apps.api.ops.config_service import validated_value
 from whyb_shared.engine import (
     AZURE_OPENAI_DEFAULT_MODEL,
     GEMINI_RETIRED_LLMS,
@@ -195,14 +198,24 @@ def test_the_default_is_not_itself_retired() -> None:
     )
 
 
+@pytest.mark.parametrize("model", sorted(SARVAM_TRANSLATING_STT))
+def test_no_setting_makes_calls_heard_in_translation(model: str) -> None:
+    """FAILS IF the console, or the environment, can name a model that writes English: a
+    caller's Telugu "do not call me" would then match nothing, and we would ring them again."""
+    with pytest.raises(ProblemError) as refused:
+        validated_value("own_stack_stt_model", model)
+    assert refused.value.code == "config_value_invalid"
+    assert validated_value("own_stack_stt_model", "saaras:v4") == "saaras:v4"
+
+
 def test_the_platform_default_transcriber_does_not_translate() -> None:
     """THE BLIND SPOT THE SCAN ABOVE CANNOT SEE, and it opened the moment the STT leg got a
     default.
 
     `test_no_shipped_module_configures_a_translating_sarvam_transcriber` skips
     `CANONICAL_HOME` — it has to, because that file is where the banned names are DEFINED.
-    `SARVAM_DEFAULT_STT` now lives in that same file and is what every published agent
-    sends, so a future edit swapping it to a translating identifier would be invisible to
+    `SARVAM_DEFAULT_STT` lives in that same file and is what a recorded clip is written down
+    by, so a future edit swapping it to a translating identifier would be invisible to
     every other check in this repository: nothing 400s, the pilot goes green, and the
     symptom is a Telugu caller's opt-out that our matchers never see.
 
@@ -210,7 +223,7 @@ def test_the_platform_default_transcriber_does_not_translate() -> None:
     that carries it fails HERE, in CI, rather than on a phone call.
     """
     assert SARVAM_DEFAULT_STT not in SARVAM_TRANSLATING_STT, (
-        f"{SARVAM_DEFAULT_STT} is the transcriber every agent now publishes with AND is in "
+        f"{SARVAM_DEFAULT_STT} is the transcriber of every recorded clip AND is in "
         "the translating set — it returns an English translation rather than the caller's "
         "own words, on a Telugu-first product. Pick an original-language model."
     )

@@ -151,9 +151,8 @@ SECTIONS: Final[tuple[Section, ...]] = (
     Section(
         "speech",
         "Speech",
-        "Hearing callers, Studio voices, languages, first agent.",
+        "Studio voices, languages, first agent.",
         (
-            Subsection("stt", "Speech-to-text (STT)"),
             Subsection("tts", "Text-to-speech (TTS)"),
             Subsection("languages", "Agent languages"),
             Subsection("default-agent", "New account's first agent"),
@@ -260,10 +259,6 @@ SECTIONS: Final[tuple[Section, ...]] = (
 _TEST_ENGINE = EngineScope(
     "Used only on the test engine: the others hold their own numbers and call ceiling.",
     lambda name, _caps: name == "fake",
-)
-_OUR_STT = EngineScope(
-    "Used only when the voice engine transcribes with our speech-to-text settings.",
-    lambda _name, caps: caps.is_ours("stt"),
 )
 _BOLNA = EngineScope(
     "Used only when the voice engine is Bolna.",
@@ -2188,14 +2183,6 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Model behind the Azure deployment",
         "The model the Azure deployment was made from.",
         details="Prices the leg; move it with the deployment.",
-    ),
-    # ---- speech ----------------------------------------------------------------------
-    "sarvam_stt_model": _m(
-        "speech",
-        "stt",
-        "Sarvam STT model",
-        "The transcriber every agent is published with.",
-        _OUR_STT,
     ),
     # ---- knowledge -------------------------------------------------------------------
     "retrieval_provider": _m(

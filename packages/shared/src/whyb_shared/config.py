@@ -10,9 +10,9 @@ from datetime import date, time
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Any, Final, Literal, get_args
+from typing import Annotated, Any, Final, Literal, get_args
 
-from pydantic import Field, ValidationError
+from pydantic import AfterValidator, Field, ValidationError
 from pydantic.fields import FieldInfo
 from pydantic_core import InitErrorDetails, PydanticCustomError
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
@@ -34,11 +34,10 @@ from whyb_shared.engine import (
     REPLY_TOKENS_DEFAULT,
     REPLY_TOKENS_MAX,
     REPLY_TOKENS_MIN,
-    SARVAM_DEFAULT_STT,
+    SARVAM_TRANSLATING_STT,
     AzureOpenAIModel,
     GoogleDirectModel,
     LlmModelName,
-    SarvamSttModel,
 )
 
 log = logging.getLogger(__name__)
@@ -79,6 +78,9 @@ DROPPED_SETTINGS: frozenset[str] = frozenset(
         "SCRIPT_MISTAKE_REPAIR_PASSES",
         # The developer-workspace test copy's idle limit (D-859): no reader since D-1124.
         "PAID_TEST_COPY_IDLE_DAYS",
+        # The transcriber of the engine D-1124 removed. What hears a call is
+        # `own_stack_stt_model`.
+        "SARVAM_STT_MODEL",
         # The retired engine's own switches and limits (D-1124).
         "THINNEST_AGENTS_PER_WORKSPACE",
         "THINNEST_BYOK_ENABLED",
@@ -250,6 +252,21 @@ Environment = Literal["local", "staging", "prod"]
 # neither can be done with a runtime set — so this is the one spelling of these names on
 # the selection axis, and `SELECTABLE_ENGINES` below is how every other module asks.
 EngineName = Literal["fake", "bolna", "pipecat"]
+
+
+def _writes_the_caller_s_own_words(model: str) -> str:
+    if model.strip() in SARVAM_TRANSLATING_STT:
+        raise ValueError(
+            "this model writes an English translation, so a caller who asks in their own "
+            "language not to be called would not be understood"
+        )
+    return model
+
+
+#: What hears a caller. Any name its provider publishes but one that translates: a do-not-call
+#: request is matched in the caller's own words (`compliance/optout`), so no setting may turn
+#: them into English first.
+HearingModel = Annotated[str, AfterValidator(_writes_the_caller_s_own_words)]
 
 #: Engines whose calls run on our own provider keys: Sarvam hears, our Gemini answers, Clear
 #: speaks on Sarvam and Studio on Cartesia (`apps/api/engine/own_stack.py`, D-1097).
@@ -804,7 +821,7 @@ class Settings(BaseSettings):
     )
     #: The speech models our own keys run on Bolna and on our own loop. The voice itself is
     #: chosen per agent: Clear speaks on Sarvam, Studio on Cartesia.
-    own_stack_stt_model: str = Field(default="saaras:v4", max_length=64)
+    own_stack_stt_model: HearingModel = Field(default="saaras:v4", max_length=64)
     own_stack_clear_tts_model: str = Field(default="bulbul:v4-flash", max_length=64)
     #: The model of every Studio agent with none of its own (`agents.studio_voice_model`).
     #: `sonic-3.6`, which follows Cartesia's latest stable snapshot, rather than the dated
@@ -1661,49 +1678,6 @@ class Settings(BaseSettings):
     pip_notes_gap_repeat_calls: int = Field(default=3, ge=2, le=100)
     # Calls AND new leads both up at least this many percent on the week before: a good week.
     pip_notes_good_week_percent: int = Field(default=20, ge=5, le=500)
-    # WHICH SARVAM TRANSCRIBER EVERY AGENT IS PUBLISHED WITH (D-583).
-    #
-    # A SETTING RATHER THAN THE CONSTANT IT WAS, AND THE REASON IS A LIVE REFUSAL. The
-    # engine's validator enforces a per-model LANGUAGE MATRIX that no published page
-    # states and no API exposes:
-    #
-    #     400 POST /v2/agent — "Provided language: te-IN is not available for the
-    #     model: saaras:v3"
-    #
-    # (live account, 11 Sep 2026). Their own OpenAPI declares `model` and `language` as
-    # INDEPENDENT enums with `saaras:v3` and `te-IN` both present
-    # (`api-reference/agent/v2/create.md:1071-1091`), and their transcriber page says in
-    # prose that all four models support all eleven languages
-    # (`providers/transcriber/sarvam.md` §5) — so the two documents we have both say this
-    # publish should work, and the validator says it does not. A live 400 outranks a
-    # mirrored doc: a documented example is what a vendor CHOSE to print, a 400 is what
-    # their validator ENFORCES. (That engine was deleted by D-639; the matrix it enforced is
-    # why the value is a setting and not a constant.)
-    #
-    # There is no STT discovery endpoint to ask — `voice-config` is TTS-only
-    # (`api-reference/voice/overview.md`) — so the only instrument is the validator, and
-    # the only question is how many DEPLOYS it costs to consult it. As a constant: one
-    # build and one deploy per attempt, on a Telugu-first product that cannot currently
-    # publish an agent. As a setting: a console edit and a re-publish. That is the whole
-    # justification — a documented value and a live account's actual value are different
-    # claims.
-    #
-    # **THE DEFAULT DOES NOT MOVE**, and that is deliberate rather than timid.
-    # `SARVAM_DEFAULT_STT` is `saaras:v3` on grounds that are still good and are written
-    # out where it is defined: `saaras:v4` cannot stream (Sarvam's own Model Catalogue),
-    # `saaras:v2.5` translates to English and is banned by `SARVAM_TRANSLATING_STT`, and
-    # `saaras:v3-realtime` is a Sarvam-direct endpoint the rented engine did not list. Which of the
-    # remaining models serves Telugu is UNKNOWN here (hard rule 11), and moving a default
-    # onto a guess is what that rule forbids. When the validator answers, the default
-    # moves WITH the evidence and this comment records it.
-    #
-    # BOUNDED BY ITS TYPE for `platform_llm_model`'s reason: `SarvamSttModel` is the
-    # vendor's own four-member enum, so a console write of a model their schema has never
-    # heard of is refused where it is typed rather than at the next publish. It does NOT
-    # exclude the translating model — `require_speech_leg` refuses that by name, with a
-    # message about what it would do to Telugu transcripts, which is a better error than
-    # a type failure on a screen.
-    sarvam_stt_model: SarvamSttModel = SARVAM_DEFAULT_STT
     # `COHERE_API_KEY` WAS HERE AND IS GONE, for the reason the paragraph below gives
     # about Clerk. It was declared, classified `applies: live` in `platform_config`, and
     # therefore offered to an operator on the ops console as a key they could install —

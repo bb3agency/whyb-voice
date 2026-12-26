@@ -76,7 +76,7 @@ const LOOKS: Record<string, Look> = {
         ["llm_tier_pro_model", "Pro"],
       ]),
   },
-  speech: { icon: Mic, tone: "agent", says: (field) => words(field("sarvam_stt_model")) },
+  speech: { icon: Mic, tone: "agent", says: (field) => words(field("default_agent_language")) },
   knowledge: { icon: BookOpen, tone: "results", says: (field) => words(field("retrieval_provider")) },
   billing: {
     icon: IndianRupee,

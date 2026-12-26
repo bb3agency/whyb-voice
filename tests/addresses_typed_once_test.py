@@ -106,7 +106,9 @@ MODEL_FILES = frozenset(
         "apps/api/ops/config_catalog.py",
     }
 )
-_MODEL = re.compile(r"^(?:gemini-\d[\d.]*-[a-z]|gpt-\d|sarvam-\d|saaras:v|saarika:v|bulbul:v|sonic-\d)[\w.-]*$")
+_MODEL = re.compile(
+    r"^(?:gemini-\d[\d.]*-[a-z]|gpt-\d|sarvam-\d|saaras:v|saarika:v|bulbul:v|sonic-\d)[\w.-]*$"
+)
 
 
 @cache
