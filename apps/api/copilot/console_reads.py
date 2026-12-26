@@ -428,9 +428,8 @@ async def _callbacks_list(
     """`callbacks_service.list_callbacks` — `GET /v1/callbacks`."""
     del context
     open_only = bool(args.get("open_only"))
-    rows = await callbacks_service.list_callbacks(
-        session, limit=_cap(args.get("limit"), default=MAX_ROWS), open_only=open_only
-    )
+    limit = _cap(args.get("limit"), default=MAX_ROWS)
+    rows = await callbacks_service.list_callbacks(session, limit=limit, open_only=open_only)
     lines = [
         _clean(
             f"- {owner_labels.words_of(row['status'])}"
@@ -460,6 +459,7 @@ async def _callbacks_list(
     return _listing(
         lines,
         shown_of="call-backs",
+        cap=limit,
         nothing=_nothing(
             "call-backs",
             matching="still waiting" if open_only else None,

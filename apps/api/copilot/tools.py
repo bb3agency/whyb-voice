@@ -1052,7 +1052,10 @@ async def _agents_list(session: AsyncSession, context: ToolContext, args: Mappin
     # list), and the commonest question about it is a COUNT — "how many agents do I have?"
     # answered from a page silently capped at ten, reported as "there may be more", is the
     # truncation this module's docstring names as how a copilot comes to miscount.
-    rows = await roster.list_agents(session, limit=_cap(args.get("limit"), default=MAX_ROWS))
+    # The whole page is read whatever `limit` asks for: the count and the two "none of them"
+    # sentences below are about the roster, never about the rows shown.
+    rows = await roster.list_agents(session, limit=MAX_ROWS)
+    shown = rows[: _cap(args.get("limit"), default=MAX_ROWS)]
     step_results.offer(
         (
             ResultRow(
@@ -1060,7 +1063,7 @@ async def _agents_list(session: AsyncSession, context: ToolContext, args: Mappin
                 subtitle=f"{agent.direction} · {agent.status}",
                 href=f"/c/{{slug}}/agents/{agent.id}",
             )
-            for agent in rows
+            for agent in shown
         ),
         total=len(rows),
     )
@@ -1080,7 +1083,7 @@ async def _agents_list(session: AsyncSession, context: ToolContext, args: Mappin
             )
             if part
         )
-        for agent in rows
+        for agent in shown
     ]
     deleted = await roster.list_agents(session, status="archived", limit=_DELETED_SHOWN)
     if not rows:
@@ -1106,6 +1109,8 @@ async def _agents_list(session: AsyncSession, context: ToolContext, args: Mappin
     # DESCRIPTION, which the model reads before it calls and which costs nothing per row.
     body = _listing(
         lines,
+        total=len(rows) if len(rows) < MAX_ROWS else None,
+        cap=len(shown),
         shown_of="agents",
         # Unreachable — the empty case is answered above, where the archive can be checked
         # — and stated anyway because `_listing` has no default sentence by design.

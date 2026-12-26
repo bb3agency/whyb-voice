@@ -637,13 +637,17 @@ async def _knowledge_gaps(session: AsyncSession, ctx: ToolContext, args: ChartAr
 
 async def _test_results(session: AsyncSession, ctx: ToolContext, args: ChartArgs) -> ChartSpec:
     del ctx
-    agents = await roster.list_agents(session, limit=MAX_CHART_ROWS)
+    agents = await roster.list_agents(session)
+    more = False
     names: list[str] = []
     counts: dict[str, list[int]] = {"passed": [], "needs_fix": [], "failed": []}
     for agent in agents:
         run = await latest_run(session, agent.id)
         if run is None or run.status != "done":
             continue
+        if len(names) == MAX_CHART_ROWS:
+            more = True
+            break
         names.append(agent.name)
         for verdict, column in counts.items():
             column.append(sum(1 for r in run.results if r.get("verdict") == verdict))
@@ -660,7 +664,8 @@ async def _test_results(session: AsyncSession, ctx: ToolContext, args: ChartArgs
             for key, column in counts.items()
         ],
         total=_n(sum(sum(column) for column in counts.values())),
-        counted="Each agent's latest finished practice test run. Agents never tested are left out.",
+        counted="Each agent's latest finished practice test run. Agents never tested are left out."
+        + (f" The first {MAX_CHART_ROWS} are shown." if more else ""),
         open=ChartOpen(screen="Agents", path="/agents"),
     )
 

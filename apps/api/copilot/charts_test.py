@@ -6,8 +6,11 @@ from __future__ import annotations
 
 import json
 from decimal import Decimal
-from uuid import UUID
+from types import SimpleNamespace
+from typing import Any, cast
+from uuid import UUID, uuid4
 
+import pytest
 from sqlalchemy import text
 from tests.analytics_summary_test import _debit, _lead
 from tests.analytics_test import _agent, _call, _ist, _today_ist
@@ -192,3 +195,30 @@ async def test_every_chart_of_an_account_opens_a_screen_that_exists() -> None:
             continue
         opens = (await _build(tenant_id, name)).open
         assert opens is not None and screens.get(opens.path) == opens.screen, name
+
+
+async def test_the_test_results_chart_finds_tested_agents_past_the_first_ten(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF only the first ten agents of the roster are looked at, so a tested one further
+    down is missing, or ones past the ten shown are left out without a word."""
+    roster = [SimpleNamespace(id=uuid4(), name=f"Agent {n}") for n in range(14)]
+    tested = {agent.id for agent in roster[12:]}
+
+    async def listed(_session: Any, *, limit: int = 200) -> list[Any]:
+        return roster[:limit]
+
+    async def latest(_session: Any, agent_id: Any) -> Any:
+        done = SimpleNamespace(status="done", results=[{"verdict": "passed"}])
+        return done if agent_id in tested else None
+
+    monkeypatch.setattr(charts.roster, "list_agents", listed)
+    monkeypatch.setattr(charts, "latest_run", latest)
+    ctx = tools.ToolContext(tenant_id=uuid4(), role="owner")
+    spec = await charts._test_results(cast(Any, None), ctx, ChartArgs())
+    assert spec.x.labels == ["Agent 12", "Agent 13"]
+    assert "are shown" not in spec.counted
+
+    tested.update(agent.id for agent in roster)
+    spec = await charts._test_results(cast(Any, None), ctx, ChartArgs())
+    assert len(spec.x.labels) == 10 and "The first 10 are shown." in spec.counted

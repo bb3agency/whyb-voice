@@ -6,6 +6,7 @@ from __future__ import annotations
 import inspect
 import json
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -15,7 +16,7 @@ from tests.api_security_test import _make_tenant
 from tests.hosted_voice_fakes import CatalogueRows
 
 from apps.api.agents.hosted_voices import read_hosted_voice
-from apps.api.copilot import service, tools
+from apps.api.copilot import console_reads, service, tools
 from apps.api.copilot.console_reads import CONSOLE_READ_TOOL_NAMES, CONSOLE_READ_TOOLS
 from apps.api.copilot.diagnostics import DIAGNOSE_READS
 from apps.api.db.session import admin_session, tenant_session
@@ -175,6 +176,31 @@ async def test_each_account_read_answers_a_fresh_account_in_a_sentence(name: str
         args = {"limit": None}
     result = await _read(name, tenant_id, **args)
     assert result and "could not be read" not in result, result
+
+
+async def test_a_shorter_callbacks_list_says_there_may_be_more(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF five rows of many are reported as "5 call-backs"."""
+    row = {
+        "id": uuid.uuid4(),
+        "status": "pending",
+        "name": None,
+        "requested_at": datetime.now(UTC),
+        "attempts": 0,
+        "held": False,
+        "last_refusal_rule": None,
+        "last_refusal_reason": None,
+        "lead_id": None,
+    }
+
+    async def some(session: Any, *, limit: int, open_only: bool) -> list[Any]:
+        return [row] * limit
+
+    monkeypatch.setattr(console_reads.callbacks_service, "list_callbacks", some)
+    tenant_id, _slug, _token = await _make_tenant()
+    result = await _read("callbacks_list", tenant_id, open_only=None, limit=2)
+    assert "Showing 2 call-backs (there may be more):" in result
 
 
 async def test_verification_status_explains_and_never_offers_to_accept() -> None:

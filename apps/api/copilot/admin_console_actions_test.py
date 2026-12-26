@@ -516,3 +516,28 @@ async def test_a_change_the_clients_session_committed_keeps_its_token_spent(
     with pytest.raises(ProblemError) as again:
         await _confirm(token, proposal, role="operator")
     assert again.value.code == "copilot_proposal_already_used"
+
+
+async def test_a_shorter_verification_queue_says_there_may_be_more(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF two rows of a longer queue are reported as the whole queue."""
+    from apps.api.compliance import kyc_admin_routes
+
+    item = kyc_admin_routes.KycReviewItem(
+        tenant_id=uuid.uuid4(),
+        name="Client",
+        slug="client",
+        status="submitted",
+        kyc_path=None,
+        owner_id_type=None,
+        digilocker_required=False,
+        submitted_at=None,
+    )
+
+    async def queue(_session: Any, _principal: Any, limit: int) -> list[Any]:
+        return [item] * limit
+
+    monkeypatch.setattr(kyc_admin_routes, "kyc_review_queue", queue)
+    result = await _admin_read("admin_kyc_queue", limit=2)
+    assert "Showing 2 verifications waiting for review (there may be more):" in result
