@@ -16,6 +16,7 @@ import {
   API_VERSION,
   WEBHOOK_EVENTS,
   type ApiGroup,
+  type ApiInput,
 } from "@/lib/developers/operations";
 import { HUBS } from "@/lib/marketing/hubs";
 import { contentShareImage, publicPageMetadata } from "@/lib/seo/metadata";
@@ -177,6 +178,33 @@ const CONVENTIONS: readonly { term: string; detail: string }[] = [
 
 const RULES = CONVENTIONS.map(({ term, detail }): Detail => ({ key: term, name: term, words: <p>{detail}</p> }));
 
+const PLACES: readonly { place: ApiInput["in"]; words: string }[] = [
+  { place: "header", words: "Header" },
+  { place: "query", words: "In the address, after ?" },
+  { place: "body", words: "In the JSON body" },
+];
+
+/** What a request takes, by where it goes. A name with no "required" may be left out. */
+function Inputs({ inputs }: { inputs: readonly ApiInput[] }) {
+  return PLACES.map(({ place, words }) => {
+    const here = inputs.filter((input) => input.in === place);
+    return here.length === 0 ? null : (
+      <div key={place} className="mt-3 max-w-xl text-sm text-ink-muted">
+        <p>{words}</p>
+        <ul className="mt-1 space-y-1">
+          {here.map((input) => (
+            <li key={input.name}>
+              <code className={`text-ink ${CODE}`}>{input.name}</code>
+              {input.required ? " (required). " : ". "}
+              {input.note}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  });
+}
+
 /** One group of requests. On a phone each is a block of its own: the request, what it does, the
  *  permission. The roles are stated because `display: block` takes a table's away. */
 function Requests({ group }: { group: ApiGroup }) {
@@ -203,6 +231,8 @@ function Requests({ group }: { group: ApiGroup }) {
               </th>
               <Cell className="text-pretty text-ink">
                 <Summary text={op.summary} />
+                {op.inputs ? <Inputs inputs={op.inputs} /> : null}
+                {op.answer ? <p className="mt-3 max-w-xl text-sm text-ink-muted">{op.answer}</p> : null}
               </Cell>
               <Cell>
                 <StackedName>Permission</StackedName>
