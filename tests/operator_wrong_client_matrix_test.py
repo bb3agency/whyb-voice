@@ -123,6 +123,16 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
     ),
     (
         "POST",
+        "/v1/admin/organizations/{own:tenant_id}/client-requests/{their:client_request_id}/approve",
+        {},
+    ),
+    (
+        "POST",
+        "/v1/admin/organizations/{own:tenant_id}/client-requests/{their:client_request_id}/decline",
+        {"reason": "Not now"},
+    ),
+    (
+        "POST",
         C + "/preference-scrub",
         {
             "provider": "trai",
@@ -170,6 +180,7 @@ async def _more_of_theirs(theirs: dict[str, str]) -> None:
                 "(SELECT id FROM agents LIMIT 1), 'Theirs', 'lead_won', now()",
             ),
             ("line_request_id", "call_line_requests", "lines_at_request", "2"),
+            ("client_request_id", "client_requests", "kind", "'phone_number'"),
             ("erasure_id", "tenant_erasure_requests", "reason", "'Asked'"),
             (
                 "task_id",

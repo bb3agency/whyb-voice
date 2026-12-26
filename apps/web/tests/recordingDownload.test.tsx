@@ -50,6 +50,7 @@ function detail(): CallDetail {
     forwarded_to_phone: false,
     not_placed_reason: null,
     translation_state: "not_needed",
+    notes_language: "en-IN",
     language: "en-IN",
     sentiment: "neutral",
     summary: "Asked about chilli.",

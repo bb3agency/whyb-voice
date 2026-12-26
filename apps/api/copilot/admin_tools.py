@@ -452,6 +452,28 @@ async def _admin_call_line_requests(
     )
 
 
+async def _admin_client_requests(
+    session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
+) -> str:
+    """The Client requests screen's list (D-1225), without what the client wrote or who asked:
+    those stay on the screen."""
+    del context, args
+    from apps.api.tenancy.client_request_routes import open_requests
+
+    items = await open_requests(session)
+    lines = [
+        _clean(f"{item.name}: {item.title}, asked {_when(item.created_at)}")
+        + f" [tenant_id {item.tenant_id}]"
+        for item in items[:MAX_ROWS]
+    ]
+    return _listing(
+        lines,
+        total=len(items),
+        shown_of="open client requests",
+        nothing="No client is waiting for an answer to a request.",
+    ) + ("\nThey are answered on the Client requests screen, under To review." if items else "")
+
+
 async def _admin_dead_letters(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
@@ -1141,6 +1163,18 @@ ADMIN_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         permission="ops:manage",
         scope="platform",
         run=_admin_dead_letters,
+    ),
+    # D-1225 APPENDS: everything else clients asked us for.
+    ReadTool(
+        name="admin_client_requests",
+        description=(
+            "What clients asked us for and nobody has answered, oldest first: the client, the "
+            "thing and since when."
+        ),
+        parameters=_NO_ARGS,
+        permission="admin:tenants",
+        scope="platform",
+        run=_admin_client_requests,
     ),
 )
 

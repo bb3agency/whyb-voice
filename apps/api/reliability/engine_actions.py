@@ -62,6 +62,7 @@ from apps.api.core.envelope import Envelope, envelope_from_row, seal, unseal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings, is_public_callback_base
+from apps.api.crm.note_language import ENGLISH, plain_name
 from apps.api.db.session import tenant_session
 from apps.api.engine.hosted_platform import (
     OWN_KNOWLEDGE_TOOL,
@@ -210,8 +211,11 @@ def public_facts_definition(engine: str, engine_agent_ref: str) -> ActionDefinit
     )
 
 
-def definitions(engine: str, engine_agent_ref: str) -> tuple[ActionDefinition, ...]:
-    """The actions every agent holds, in a fixed order."""
+def definitions(
+    engine: str, engine_agent_ref: str, *, notes_in: str = "English"
+) -> tuple[ActionDefinition, ...]:
+    """The actions every agent holds, in a fixed order. `notes_in` names the language the
+    account reads its notes in (D-1221), which a call back's note is written in."""
 
     def url(leaf: str) -> str:
         return _url(engine, engine_agent_ref, leaf)
@@ -260,8 +264,8 @@ def definitions(engine: str, engine_agent_ref: str) -> tuple[ActionDefinition, .
                 ),
                 ActionParam(
                     "note",
-                    "One short line on what the call back is for, for the person who makes "
-                    "it, who has heard none of this conversation.",
+                    f"One short line in {notes_in} on what the call back is for, for the "
+                    "person who makes it, who has heard none of this conversation.",
                     False,
                 ),
                 ActionParam("language", "BCP-47 code of the caller's language, e.g. te-IN.", False),
@@ -367,6 +371,18 @@ def _param_description(tool: LoadedTool, name: str, description: str) -> str:
     return description
 
 
+async def _notes_in(session: AsyncSession, agent_id: UUID | None) -> str:
+    """The language this agent's account reads its notes in, by name."""
+    tag = await session.scalar(
+        text(
+            "SELECT o.notes_language FROM organizations o JOIN agents a ON a.tenant_id = o.id "
+            "WHERE a.id = :aid"
+        ),
+        {"aid": agent_id},
+    )
+    return plain_name(str(tag or ENGLISH))
+
+
 async def client_definitions(
     session: AsyncSession, engine: str, engine_agent_ref: str, agent_id: UUID
 ) -> tuple[ActionDefinition, ...]:
@@ -401,7 +417,9 @@ async def client_definitions(
                 url=client_action_url(engine, engine_agent_ref, team_alerts.TEAM_ACTION_NAME),
                 parameters=(
                     ActionParam(
-                        team_alerts.TEAM_PROBLEM_PARAM, team_alerts.TEAM_PROBLEM_DESCRIPTION, True
+                        team_alerts.TEAM_PROBLEM_PARAM,
+                        team_alerts.team_problem_description(await _notes_in(session, agent_id)),
+                        True,
                     ),
                 ),
                 speak_before=None,
@@ -723,7 +741,7 @@ async def ensure_agent_actions(
     # refuses either way. Read here, so the drift sweep follows a change.
     ours = [
         d
-        for d in definitions(engine, engine_agent_ref)
+        for d in definitions(engine, engine_agent_ref, notes_in=await _notes_in(session, agent_id))
         if d.name != ACTION_NAMES[CALLBACK] or await _call_backs_allowed(session, agent_id)
     ]
     if hosted_agent_limits(engine).knowledge_is_ours and await _searchable(session):

@@ -438,10 +438,10 @@ async def _plan_leads_export(
     count = len(await crm_lens.lead_ids(session, scope))
     if count == 0:
         raise WriteRefusedError("no lead matches those filters, so there is nothing to export")
-    if count > crm_service.MAX_EXPORT_ROWS:
+    most = await crm_service.export_row_limit(session)
+    if count > most:
         raise WriteRefusedError(
-            f"that is {count} leads, over the {crm_service.MAX_EXPORT_ROWS} a file holds: "
-            "narrow the filters"
+            f"that is {count} leads, over the {most} a file holds: narrow the filters"
         )
     return Plan(
         object_id="",
@@ -526,10 +526,10 @@ async def _plan_calls_export(
     count = await crm_lens.count_calls(session, filters)
     if count == 0:
         raise WriteRefusedError("no call matches those filters, so there is nothing to export")
-    if count > crm_service.MAX_EXPORT_ROWS:
+    most = await crm_service.export_row_limit(session)
+    if count > most:
         raise WriteRefusedError(
-            f"that is {count} calls, over the {crm_service.MAX_EXPORT_ROWS} a file holds: "
-            "narrow the dates"
+            f"that is {count} calls, over the {most} a file holds: narrow the dates"
         )
     return Plan(
         object_id="",

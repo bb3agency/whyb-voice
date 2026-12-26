@@ -77,6 +77,7 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
     forwarded_to_phone: false,
     not_placed_reason: null,
     translation_state: "not_needed",
+    notes_language: "en-IN",
     language: "te-IN",
     sentiment: "neutral",
     summary: "The caller asked whether green chilli is in stock and wants a call back.",
@@ -188,12 +189,18 @@ describe("the verdict", () => {
       ),
     );
     // The lines open as spoken (D-887); the summary is English whichever way they are read.
-    expect((await screen.findByText(/green chilli is in stock/)).getAttribute("lang")).toBe("en");
+    expect((await screen.findByText(/green chilli is in stock/)).getAttribute("lang")).toBe("en-IN");
     expect(screen.queryByText("కాలర్ పచ్చి మిర్చి అడిగారు.")).toBeNull();
     expect(screen.getByText("చిల్లీ ఉందా?").getAttribute("lang")).toBe("te");
     expect(screen.queryByRole("button", { name: /Read it in/ })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "English" }));
-    expect(screen.getByText(/green chilli is in stock/).getAttribute("lang")).toBe("en");
+    expect(screen.getByText(/green chilli is in stock/).getAttribute("lang")).toBe("en-IN");
+  });
+
+  it("shows the summary in the language the account reads its notes in (D-1221)", async () => {
+    const telugu = "కాలర్ పచ్చి మిర్చి అడిగారు.";
+    await renderClientPage(page, routes(detail({ summary: telugu, notes_language: "te-IN", transcript: TELUGU })));
+    expect((await screen.findByText(telugu)).getAttribute("lang")).toBe("te-IN");
   });
 
   it("shows the call's own summary at once and says its English is on the way (D-931)", async () => {

@@ -40,6 +40,7 @@ from apps.api.crm import (
     export_tickets,
     lead_search,
     lens,
+    note_language,
     notes,
     saved_views,
     service,
@@ -102,6 +103,9 @@ from apps.api.crm.schemas import (
     LeadSearchIn,
     LeadTimelineOut,
     LeadUpdateIn,
+    NotesLanguageChoice,
+    NotesLanguageIn,
+    NotesLanguageOut,
     PerformanceOut,
     RecordingDownloadOut,
     RecordingLinkOut,
@@ -118,6 +122,8 @@ router = APIRouter(prefix="/v1", tags=["crm"])
 _STATUS_FILTER = "One call status, or `missed`: no answer, busy, voicemail and failed together"
 
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
+
+NOTES_LANGUAGE_AUDIT = "organization.notes_language_set"
 
 
 @router.get(
@@ -1598,6 +1604,68 @@ async def get_lead_captured(
     fields = with_known_name(fields, list_name=None, lead_name=lead.name)
     columns = await service.lead_list_columns(session, lead_id)
     return CapturedFieldsOut(fields=with_list_columns(fields, columns=columns))
+
+
+_NOTES_LANGUAGE = (
+    "The language of what we write about calls: summaries, details, next steps, key moments. "
+    "English for every account until its owner chooses another. A transcript stays as it was "
+    "spoken, and nothing said or sent to a caller changes. New calls follow at once; calls of "
+    "the last 30 days follow in the background, newest first."
+)
+
+
+def _notes_language_out(tenant_id: UUID, language: str) -> NotesLanguageOut:
+    return NotesLanguageOut(
+        language=language,
+        choices=[
+            NotesLanguageChoice(tag=tag, name=note_language.plain_name(tag))
+            for tag in note_language.offered(tenant_id, current=language)
+        ],
+    )
+
+
+@router.get(
+    "/organization/notes-language",
+    response_model=NotesLanguageOut,
+    openapi_extra=permission_meta("org:read"),
+    summary="The language this account reads its call notes in (D-1221)",
+    description=_NOTES_LANGUAGE,
+)
+async def get_notes_language(
+    session: Session, principal: Principal = Depends(requires("org:read"))
+) -> NotesLanguageOut:
+    assert principal.tenant_id is not None  # client realm; `requires()` resolves it
+    language = await note_language.read_language(session, principal.tenant_id)
+    return _notes_language_out(principal.tenant_id, language)
+
+
+@router.put(
+    "/organization/notes-language",
+    response_model=NotesLanguageOut,
+    openapi_extra=permission_meta("org:manage"),
+    summary="Choose the language this account reads its call notes in (D-1221)",
+    description=_NOTES_LANGUAGE,
+)
+async def set_notes_language(
+    payload: NotesLanguageIn,
+    session: Session,
+    request: Request,
+    principal: Principal = Depends(requires("org:manage")),
+) -> NotesLanguageOut:
+    assert principal.tenant_id is not None  # client realm; `requires()` resolves it
+    tenant_id = principal.tenant_id
+    if await note_language.write_language(session, tenant_id, language=payload.language):
+        await write_audit(
+            session,
+            action=NOTES_LANGUAGE_AUDIT,
+            actor=principal,
+            tenant_id=tenant_id,
+            object_type="organization",
+            object_id=str(tenant_id),
+            ip=client_request_ip(request),
+            summary={"notes_language": payload.language},
+        )
+    return _notes_language_out(tenant_id, payload.language)
 
 
 @router.patch(

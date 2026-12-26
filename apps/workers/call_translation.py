@@ -22,6 +22,12 @@ WHO PAYS is the one difference between the entry points, and the job carries it:
   one retried on a provider failure, on `RETRY_BACKOFF_S`; its last failure is the
   `attention` alarm `call_language_pass_exhausted`.
 
+THE NOTES (D-1221). After its translation every entry also puts what we wrote about the call in
+the language its account reads (`workers/call_notes`), always at our cost. The backfill finds the
+calls whose notes are in another language than the account's now: those read before that release,
+and every recent call of an account whose owner has chosen another language. Those jobs carry
+`notes_only` and never touch `translation_state`.
+
 `translation_state = 'pending'` is the claim in both paths: the route sets it before it
 queues the job, and the backfill sets it with a compare-and-swap from `failed`/`unavailable`
 before it spends anything, so the screen shows "English is being prepared" for as long as
@@ -62,12 +68,13 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.crm.note_language import read_language, shown_note
 from apps.api.crm.step_progress import holder_script, stored_progress
 from apps.api.db.result import rowcount_of
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.integrations import service as integrations
 from apps.api.tenancy.business_profile import BUSINESS_LANGUAGE_SQL
-from apps.workers import call_language, reading_truth, step_truth
+from apps.workers import call_language, call_notes, reading_truth, step_truth
 from apps.workers.background_turn import ask_again, background_turn
 from apps.workers.chat import TokenUsage, sum_usage
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
@@ -115,6 +122,11 @@ NO_TRY_STATE: Final = "no_try"
 _ATTEMPTED_KEY: Final = "call_translation:backfilled:{call_id}"
 _ATTEMPTED_TTL_S: Final = int((BACKFILL_WINDOW + timedelta(days=1)).total_seconds())
 
+#: The notes of one call are asked for in one language at most this many times in the window:
+#: a second try for one the provider failed, and for an account that changes its mind and back.
+NOTES_TRIES: Final = 2
+_NOTES_TRIED_KEY: Final = "call_notes:tried:{call_id}:{language}"
+
 _LIVE_TENANTS_SQL: Final = (
     "SELECT id FROM organizations WHERE deleted_at IS NULL AND status <> 'churned' ORDER BY id"
 )
@@ -132,6 +144,26 @@ _CANDIDATES_SQL: Final = (
     "        < (CAST(:before_at AS timestamptz), CAST(:before_id AS uuid))) "
     "AND EXISTS (SELECT 1 FROM transcript_turns t "
     "            WHERE t.call_id = c.id AND t.tenant_id = c.tenant_id) "
+    "ORDER BY at DESC, c.id DESC LIMIT :batch"
+)
+
+
+#: The calls whose notes are in another language than their account reads now, paged as above:
+#: and, on an account that does not read English, those whose next step a call back has since
+#: restated in English (`callbacks/on_call`).
+#: `summary_state <> 'pending'` keeps to calls the pipeline has read.
+_NOTES_CANDIDATES_SQL: Final = (
+    "SELECT c.id, COALESCE(c.started_at, c.created_at) AS at, o.notes_language FROM calls c "
+    "JOIN organizations o ON o.id = c.tenant_id "
+    "WHERE c.status = 'completed' AND c.summary_state <> 'pending' "
+    "AND (c.notes_language IS DISTINCT FROM o.notes_language "
+    "     OR (o.notes_language NOT LIKE 'en%' AND c.next_step <> '' AND "
+    "         c.notes_local->'next_step'->>'of' IS DISTINCT FROM md5(c.next_step))) "
+    "AND c.erased_subject_ref IS NULL "
+    "AND COALESCE(c.started_at, c.created_at) >= now() - :window "
+    "AND (CAST(:before_at AS timestamptz) IS NULL "
+    "     OR (COALESCE(c.started_at, c.created_at), c.id) "
+    "        < (CAST(:before_at AS timestamptz), CAST(:before_id AS uuid))) "
     "ORDER BY at DESC, c.id DESC LIMIT :batch"
 )
 
@@ -265,7 +297,8 @@ def _settle_row(
 #: same readings as `pipeline.call_event_data` (`calls.sentiment` is the model's reading or
 #: NULL, as `_call_reading` gives it), held together by `tests/call_translation_test.py`.
 _CALL_EVENT_SQL: Final = (
-    "SELECT c.id, c.lead_id, c.direction, c.duration_s, c.outcome_tag, c.sentiment, c.summary, "
+    "SELECT c.id, c.lead_id, c.direction, c.duration_s, c.outcome_tag, c.sentiment, "
+    f"{shown_note('c', 'summary')}, "
     "c.business_outcome, c.business_outcome_label, x.data FROM calls c "
     "LEFT JOIN call_extractions x ON x.call_id = c.id AND x.tenant_id = c.tenant_id "
     "WHERE c.id = :cid AND c.tenant_id = :tid"
@@ -620,6 +653,8 @@ async def _translate(attempt: int, payload: dict[str, Any]) -> str:
     if feature is None:
         log.warning("call_translation_unknown_payer", extra={"call_id": str(call_id)})
         return "refused"
+    if payload.get("notes_only"):
+        return await _notes_job(attempt, tenant_id, call_id, payer=payer)
 
     if payer == "platform" and attempt == 1:
         claimed = await get_redis().set(
@@ -656,12 +691,81 @@ async def _translate(attempt: int, payload: dict[str, Any]) -> str:
     if state == "pending":
         log.info("call_translation_retry", extra={"call_id": str(call_id), "attempt": attempt})
         raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
+    if state != NO_TRY_STATE:
+        await _notes_after(tenant_id, call_id, payer=payer)
     if state == NO_TRY_STATE:
         # The provider's own alarm has said so. The hourly backfill tries the call again.
         await get_redis().delete(_ATTEMPTED_KEY.format(call_id=call_id))
         return "failed"
     if state == "failed":
         _alarm_if_pipeline(payer, tenant_id, call_id)
+    return state
+
+
+async def _notes_after(tenant_id: UUID, call_id: UUID, *, payer: str) -> None:
+    """The notes of a call whose translation has just settled. Nothing here may cost that
+    result; what is still owed is the backfill's."""
+    try:
+        await _write_notes(tenant_id, call_id, payer=payer)
+    except Exception as exc:
+        log.warning(
+            "call_notes_failed", extra={"call_id": str(call_id), "error": type(exc).__name__}
+        )
+
+
+async def _write_notes(tenant_id: UUID, call_id: UUID, *, payer: str) -> str:
+    state = await call_notes.settle_notes(tenant_id, call_id, source=_SOURCE_OF_PAYER[payer])
+    if payer == "pipeline" and state in ("written", "partly"):
+        async with tenant_session(tenant_id) as session:
+            if await _already_told(session, tenant_id, call_id):
+                await _announce_summary(session, tenant_id, call_id)
+    return state
+
+
+async def _already_told(session: AsyncSession, tenant_id: UUID, call_id: UUID) -> bool:
+    return bool(
+        await session.scalar(
+            text(
+                "SELECT c.crm_notified_at IS NOT NULL OR EXISTS (SELECT 1 FROM "
+                "integration_events e WHERE e.id = :completed) FROM calls c "
+                "WHERE c.id = :cid AND c.tenant_id = :tid FOR UPDATE"
+            ),
+            {
+                "cid": call_id,
+                "tid": tenant_id,
+                "completed": integrations.call_completed_event_id(call_id),
+            },
+        )
+    )
+
+
+async def _notes_job(attempt: int, tenant_id: UUID, call_id: UUID, *, payer: str) -> str:
+    """The job of a call that owes only its notes. The backfill's counts its try first; the
+    pipeline's retries a provider failure on the ladder, and leaves the rest to the backfill."""
+    tried: str | None = None
+    if payer == "platform" and attempt == 1:
+        async with tenant_session(tenant_id) as session:
+            language = await read_language(session, tenant_id)
+        tried = _NOTES_TRIED_KEY.format(call_id=call_id, language=language)
+        redis = get_redis()
+        count = int(await redis.incr(tried))
+        await redis.expire(tried, _ATTEMPTED_TTL_S)
+        if count > NOTES_TRIES:
+            return "skipped"
+    try:
+        state = await _write_notes(tenant_id, call_id, payer=payer)
+    except Exception as exc:
+        log.warning(
+            "call_notes_failed",
+            extra={"call_id": str(call_id), "error": type(exc).__name__, "attempt": attempt},
+        )
+        if attempt < WORKER_MAX_TRIES:
+            raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt)) from exc
+        return "failed"
+    if state == "no_try" and tried is not None:
+        await get_redis().decr(tried)
+    if payer == "pipeline" and state in ("failed", "partly") and attempt < WORKER_MAX_TRIES:
+        raise Retry(defer=ladder_delay_s(RETRY_BACKOFF_S, attempt))
     return state
 
 
@@ -686,10 +790,25 @@ def _alarm_if_pipeline(payer: str, tenant_id: UUID, call_id: UUID) -> None:
     )
 
 
-async def _untried_candidates(tenant_id: UUID, budget: WalkBudget) -> list[tuple[Any, UUID]]:
-    """Up to `BACKFILL_BATCH` of this tenant's newest candidates the backfill has not tried,
-    as (`at`, call id), reading back through the window a page at a time past the ones it
-    has. The window bounds the walk; the tick's budget stops it early."""
+def _translation_tried(rows: Sequence[Any]) -> list[str]:
+    return [_ATTEMPTED_KEY.format(call_id=UUID(str(row[0]))) for row in rows]
+
+
+def _notes_tried(rows: Sequence[Any]) -> list[str]:
+    return [
+        _NOTES_TRIED_KEY.format(call_id=UUID(str(row[0])), language=str(row[2])) for row in rows
+    ]
+
+
+async def _untried_candidates(
+    tenant_id: UUID, budget: WalkBudget, *, notes: bool = False
+) -> list[tuple[Any, UUID]]:
+    """Up to `BACKFILL_BATCH` of this tenant's newest candidates the backfill has not tried
+    (its translation, or with `notes` its notes), as (`at`, call id), reading back through the
+    window a page at a time past the ones it has. The window bounds the walk; the tick's budget
+    stops it early."""
+    statement = _NOTES_CANDIDATES_SQL if notes else _CANDIDATES_SQL
+    keys_of, tries = (_notes_tried, NOTES_TRIES) if notes else (_translation_tried, 1)
     redis = get_redis()
     untried: list[tuple[Any, UUID]] = []
     before_at: Any = None
@@ -699,7 +818,7 @@ async def _untried_candidates(tenant_id: UUID, budget: WalkBudget) -> list[tuple
         async with tenant_session(tenant_id) as session:
             rows = (
                 await session.execute(
-                    text(_CANDIDATES_SQL),
+                    text(statement),
                     {
                         "window": BACKFILL_WINDOW,
                         "batch": page_size,
@@ -711,11 +830,11 @@ async def _untried_candidates(tenant_id: UUID, budget: WalkBudget) -> list[tuple
         if not rows:
             break
         ids = [UUID(str(row[0])) for row in rows]
-        tried = await redis.mget([_ATTEMPTED_KEY.format(call_id=call_id) for call_id in ids])
+        tried = await redis.mget(keys_of(rows))
         untried.extend(
             (row[1], call_id)
             for row, call_id, marker in zip(rows, ids, tried, strict=True)
-            if marker is None
+            if int(marker or 0) < tries
         )
         if len(rows) < page_size or budget.spent():
             break
@@ -735,7 +854,7 @@ async def backfill_call_translations(ctx: dict[str, Any]) -> str:
         ]
 
     budget = WalkBudget()
-    found: list[tuple[Any, UUID, UUID]] = []
+    found: list[tuple[Any, UUID, UUID, bool]] = []
     reached = settled = 0
     async for tenant_id in resumed_walk("call_translations", tenant_ids, budget):
         reached += 1
@@ -746,23 +865,30 @@ async def backfill_call_translations(ctx: dict[str, Any]) -> str:
             # First, so a call whose pass died is a candidate in this same tick.
             settled += await _settle_interrupted(tenant_id)
             candidates = await _untried_candidates(tenant_id, budget)
+            notes = await _untried_candidates(tenant_id, budget, notes=True)
         except Exception as exc:
             log.warning(
                 "call_translation_backfill_tenant_failed",
                 extra={"tenant_id": str(tenant_id), "error": type(exc).__name__},
             )
             continue
-        found.extend((at, tenant_id, call_id) for at, call_id in candidates)
+        found.extend((at, tenant_id, call_id, False) for at, call_id in candidates)
+        # A call that also owes its translation has its notes written by that job.
+        with_them = {call_id for _at, call_id in candidates}
+        found.extend(
+            (at, tenant_id, call_id, True) for at, call_id in notes if call_id not in with_them
+        )
 
     found.sort(key=lambda item: item[0], reverse=True)
     queued = 0
-    for _at, tenant_id, call_id in found:
+    for _at, tenant_id, call_id, notes_only in found:
         if queued >= BACKFILL_BATCH:
             break
+        payload = {"tenant_id": str(tenant_id), "call_id": str(call_id), "payer": "platform"}
         await enqueue(
             JOB_NAME,
-            {"tenant_id": str(tenant_id), "call_id": str(call_id), "payer": "platform"},
-            job_id=job_id_for(JOB_NAME, "backfill", str(call_id)),
+            payload | {"notes_only": True} if notes_only else payload,
+            job_id=job_id_for(JOB_NAME, "notes" if notes_only else "backfill", str(call_id)),
         )
         queued += 1
     if settled:

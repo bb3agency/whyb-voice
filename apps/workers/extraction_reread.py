@@ -459,6 +459,7 @@ async def reread_extraction(tenant_id: UUID, call_id: UUID, *, reuse: bool = Tru
         snapshot,
         direction=direction,
         data=extraction.data,
+        data_said=extraction.said,
         schema_version=schema_version,
         outcome=call_outcome,
         reading=extraction,

@@ -135,6 +135,7 @@ from whyb_shared.extraction import (
     build_extraction_prompt,
     callback_clock,
     callback_day,
+    clean_in_english,
     clean_moment_candidates,
     clean_unlisted,
     clip_headline,
@@ -143,6 +144,7 @@ from whyb_shared.extraction import (
     grounded,
     line_speakers,
     next_step_owner,
+    noted_keys,
     numbered_lines,
     refusal_reason_of,
     settled_next_step,
@@ -491,6 +493,8 @@ class SarvamExtractor:
     reads_goal: Final = True
     #: This runner can be told the business's name and the call's date (`extract_call`).
     reads_setting: Final = True
+    #: This runner can also give the text details in English (`extract_call`, D-1221).
+    reads_in_english: Final = True
 
     async def run(
         self,
@@ -503,6 +507,7 @@ class SarvamExtractor:
         unlisted: bool = True,
         goal: str | None = None,
         setting: CallSetting | None = None,
+        in_english: bool = False,
     ) -> dict[str, Any]:
         # ONE chat client for the whole repository (`workers/chat.py`). The empty-`choices`
         # arm that used to live here — the provider declining to answer, which indexed
@@ -525,9 +530,15 @@ class SarvamExtractor:
             direction=setting.direction if setting else None,
             steps=setting.steps if setting else None,
             parts_of_day=get_settings().parts_of_day,
+            in_english=in_english,
         )
         schema = build_response_schema(
-            spec, moments=moments is not None, outcomes=outcomes, unlisted=unlisted, goal=goal
+            spec,
+            moments=moments is not None,
+            outcomes=outcomes,
+            unlisted=unlisted,
+            goal=goal,
+            in_english=in_english,
         )
 
         outcome = await self._ask(prompt, schema, self._reasoning_effort)
@@ -685,6 +696,7 @@ def build_response_schema(
     outcomes: Sequence[BusinessOutcome] = (),
     unlisted: bool = True,
     goal: str | None = None,
+    in_english: bool = False,
 ) -> dict[str, Any]:
     """The strict JSON Schema that makes valid, schema-shaped JSON a MODEL-SIDE guarantee.
 
@@ -692,7 +704,8 @@ def build_response_schema(
     the key-moments list and the `evidence` object (the numbered lines each value rests on,
     `whyb_shared.extraction.grounded`) for a request that numbers the transcript's
     lines; `unlisted=False` leaves out the
-    D-889 `unlisted` object, matching `build_extraction_prompt(unlisted=False)`.
+    D-889 `unlisted` object, matching `build_extraction_prompt(unlisted=False)`; `in_english`
+    adds the D-1221 object of the text details in English, last, after the values it repeats.
 
     THE GUARANTEE IS BACK, and this function is the whole of it. Azure documents
     Structured Outputs (`response_format: {"type": "json_schema", "strict": true}`) on
@@ -761,6 +774,14 @@ def build_response_schema(
             "type": "object",
             "properties": {key: {"type": ["string", "null"]} for key in choice_keys},
             "required": choice_keys,
+            "additionalProperties": False,
+        }
+    note_keys = [key for key in noted_keys(spec) if key not in fixed] if in_english else []
+    if note_keys:
+        fixed["in_english"] = {
+            "type": "object",
+            "properties": {key: {"type": ["string", "null"]} for key in note_keys},
+            "required": note_keys,
             "additionalProperties": False,
         }
     cited = [f.key for f in spec.fields if f.key not in fixed and f.key != "evidence"]
@@ -2580,6 +2601,7 @@ async def _run(
     unlisted: bool = True,
     goal: str | None = None,
     setting: CallSetting | None = None,
+    in_english: bool = False,
 ) -> dict[str, Any]:
     """One `run`, with the key-moments brief, the agent's languages, its business outcomes
     and the campaign's goal when the runner reads them, and without the `unlisted` ask when
@@ -2602,6 +2624,8 @@ async def _run(
         context["unlisted"] = False
     if setting is not None and getattr(runner, "reads_setting", False):
         context["setting"] = setting
+    if in_english and getattr(runner, "reads_in_english", False):
+        context["in_english"] = True
     if context:
         return await cast(_ReadsContext, runner).run(spec, transcript, **context)
     return await runner.run(spec, transcript)
@@ -2619,6 +2643,7 @@ class _ReadsContext(Protocol):
         unlisted: bool = True,
         goal: str | None = None,
         setting: CallSetting | None = None,
+        in_english: bool = False,
     ) -> dict[str, Any]: ...
 
 
@@ -2681,6 +2706,7 @@ async def extract_call(
     retry_without_unlisted: bool = False,
     goal: str | None = None,
     setting: CallSetting | None = None,
+    in_english: bool = False,
 ) -> ExtractionOutput:
     """Run one extraction pass and validate it against the schema.
 
@@ -2690,9 +2716,13 @@ async def extract_call(
     or None. `goal` is the campaign's goal for a call a campaign placed; the answer's
     `goal_reached` is a verdict only when the runner was asked it (`reads_goal`).
 
+    `in_english` asks for the text details in English as well (D-1221): `data` stays in the
+    caller's own words and `in_english` holds the other copy.
+
     `retry_without_unlisted` is the post-call pass's: a reading that fails with the D-889
-    `unlisted` ask is asked once more without it. The dashboard assist leaves it off, because
-    its ladder already falls to a standby inside an edge deadline.
+    `unlisted` ask or the `in_english` one is asked once more without them. The dashboard
+    assist leaves it off, because its ladder already falls to a standby inside an edge
+    deadline.
 
     A model failure does NOT fail the call: an extraction row still lands with
     `valid=False` and the error, so the call, the lead and the metering all survive an
@@ -2717,16 +2747,35 @@ async def extract_call(
     provider = _provider_of(runner)
 
     async def read(*, unlisted: bool) -> dict[str, Any]:
+        both = in_english and unlisted
         if provider is None:
             return await _run(
-                runner, spec, transcript, moments, languages, outcomes, unlisted, goal, setting
+                runner,
+                spec,
+                transcript,
+                moments,
+                languages,
+                outcomes,
+                unlisted,
+                goal,
+                setting,
+                both,
             )
         # The provider-health hook sits HERE, around the whole `run`, and not around each
         # HTTP request: Azure's 400 → `json_object` degrade is two requests and one answer,
         # and only the answer says whether the leg works.
         async with provider_health.watch("extraction", provider, model=runner.model_name):
             raw = await _run(
-                runner, spec, transcript, moments, languages, outcomes, unlisted, goal, setting
+                runner,
+                spec,
+                transcript,
+                moments,
+                languages,
+                outcomes,
+                unlisted,
+                goal,
+                setting,
+                both,
             )
             if not _is_answer(raw):
                 raise ExtractionUnusableError(runner.model_name)
@@ -2738,13 +2787,13 @@ async def extract_call(
         except _MODEL_ERRORS as exc:
             if not (
                 retry_without_unlisted
-                and _asks_unlisted(spec)
+                and (_asks_unlisted(spec) or in_english)
                 and getattr(runner, "reads_unlisted", False)
             ):
                 raise
-            # The `unlisted` ask (D-889) is an extra on the reading, so a reading that fails
-            # with it is asked once more without it: the request every call was read with
-            # before it. Both asks are metered as the one pass.
+            # The `unlisted` (D-889) and `in_english` (D-1221) asks are extras on the reading,
+            # so a reading that fails with them is asked once more without them: the request
+            # every call was read with before them. Both asks are metered as the one pass.
             log.warning(
                 "extraction_retry_without_unlisted",
                 extra={
@@ -2860,6 +2909,7 @@ async def extract_call(
             else []
         ),
         unlisted=clean_unlisted(spec, raw.get("unlisted"), outcome.data),
+        in_english=clean_in_english(spec, raw.get("in_english")) if in_english else {},
     )
 
 

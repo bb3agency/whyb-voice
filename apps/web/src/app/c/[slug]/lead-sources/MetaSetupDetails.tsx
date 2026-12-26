@@ -1,5 +1,7 @@
 "use client";
 
+import { useClientSession } from "@/lib/api/session";
+import { AskUs } from "@/components/askUs/AskUs";
 import { useState, type ReactNode } from "react";
 import { Eye, EyeOff, Inbox } from "lucide-react";
 
@@ -34,6 +36,7 @@ import { CODE } from "./styles";
  * URL below carries no secret at all, which is what makes it safe to display.
  */
 export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
+  const session = useClientSession();
   const [revealed, setRevealed] = useState(false);
   // Absolute, because Meta needs a URL it can reach; built from the API base and the
   // server's own path so the two cannot disagree. It carries no credential — the token
@@ -54,7 +57,12 @@ export function MetaSetupDetails({ setup }: { setup: MetaSetup }) {
             Lead answers are not collected yet.
           </p>
           <p className="mt-1 flex items-center gap-1">
-            <span>Contact us before running ads. Nothing is lost.</span>
+            <span>
+              <AskUs session={session} kind="lead_ads_answers">
+                Ask us before running ads
+              </AskUs>
+              . Nothing is lost.
+            </span>
             <InfoTip label="why answers are not collected">
               <p>
                 Every delivery is verified and kept below. Reading the answers needs this

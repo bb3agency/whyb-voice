@@ -103,7 +103,9 @@ async def test_one_account_that_raises_does_not_stop_the_translation_backfill_fo
             raise RuntimeError("this account's read fails")
         return 0
 
-    async def _candidates(tenant_id: uuid.UUID, budget: Any) -> list[tuple[Any, uuid.UUID]]:
+    async def _candidates(
+        tenant_id: uuid.UUID, budget: Any, *, notes: bool = False
+    ) -> list[tuple[Any, uuid.UUID]]:
         return [(datetime.now(UTC), healthy_call)] if tenant_id == healthy else []
 
     queued: list[str] = []

@@ -235,7 +235,7 @@ async def test_a_refused_key_raises_one_alarm_that_names_it(
     async def refuse(*_args: Any, **_kw: Any) -> Any:
         raise _refused()
 
-    monkeypatch.setattr(call_language, "_ask", refuse)
+    monkeypatch.setattr(call_language, "ask", refuse)
     done = await call_language.run_language_pass(
         api_key="k", language="te-IN", turns=[(0, "హలో")], summary_en="", summary_local=""
     )

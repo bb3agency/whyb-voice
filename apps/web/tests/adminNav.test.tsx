@@ -33,6 +33,7 @@ const SCREENS: [href: string, label: string, permission: string, hidden?: true][
   ["/admin/payments", "Payments", "org:read"],
   ["/admin/holds", "Held accounts", "org:read"],
   ["/admin/kyc-reviews", "Identity reviews", "admin:tenants"],
+  ["/admin/client-requests", "Client requests", "admin:tenants"],
   ["/admin/call-complaints", "Call complaints", "admin:tenants"],
   ["/admin/new-numbers", "New numbers", "admin:tenants"],
   ["/admin/calling-numbers", "Calling numbers", "org:read"],

@@ -22,6 +22,7 @@
  * a phone, where the log is a list rather than a table, and the row's ⋯ menu elsewhere.
  */
 
+import { BiggerFiles } from "@/components/askUs/BiggerFiles";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -771,6 +772,7 @@ export function CallsScreen({ slug }: { slug: string }) {
           </>
         }
       />
+      <BiggerFiles session={session} error={exportCalls.error} code="call_export_too_large" />
       {/* Retrying the unanswered: offered on the views that show them, the Missed filter (D-893 L1)
           and the dashboard's "missed calls" link, which is the same calls by their status. */}
       {showsMissed && dispatch.allowed && (calls.data ? rows.length > 0 : !calls.error) ? (

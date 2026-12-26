@@ -237,13 +237,13 @@ async def test_more_calls_at_once_is_answered_as_the_screen_offers_it() -> None:
     assert "They have asked for 9; WHYB Voice has not answered yet." in waiting
 
 
-async def test_a_trial_is_told_it_has_one_call_at_a_time() -> None:
+async def test_a_trial_is_told_how_many_calls_it_has_at_a_time() -> None:
     tenant_id, _slug, _token = await _make_tenant()
     async with tenant_session(tenant_id) as session:
         said = await console_reads._more_lines(
-            session, tenant_id, call_lines.CallLines(1, None, True, "platform")
+            session, tenant_id, call_lines.CallLines(2, None, True, "platform")
         )
-    assert said == call_lines.SELF_SERVE_REFUSALS["on_trial"]
+    assert said == "A free trial has 2 calls at a time. Once you pay, you can add more."
 
 
 def test_pip_does_not_say_it_buys_numbers() -> None:

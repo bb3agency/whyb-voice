@@ -31,7 +31,7 @@
  * Types come from `schema.d.ts` (`pnpm gen:api`), never hand-mirrored.
  */
 
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { formatINR, formatIST } from "@/components/ui";
@@ -136,6 +136,21 @@ export function useWalletLedger(session: Session): UseQueryResult<WalletLedger> 
         session,
         `/v1/billing/wallet/ledger?limit=${WALLET_LEDGER_LIMIT}`,
       ),
+  });
+}
+
+/**
+ * The entries before the ones `useWalletLedger` holds, a page at a time (D-1225). Read only once
+ * asked for: the server serves them to an account we have said yes to.
+ */
+export function useOlderEntries(session: Session, before: string | undefined, wanted: boolean) {
+  return useInfiniteQuery({
+    queryKey: [...walletLedgerKey(session.orgSlug), "older", before ?? null],
+    queryFn: ({ pageParam }) =>
+      apiRequest<WalletLedger>(session, `/v1/billing/wallet/ledger?limit=${WALLET_LEDGER_LIMIT}&before=${pageParam}`),
+    initialPageParam: before ?? "",
+    getNextPageParam: (last) => (last.has_older ? last.entries.at(-1)?.id : undefined),
+    enabled: wanted && before !== undefined,
   });
 }
 

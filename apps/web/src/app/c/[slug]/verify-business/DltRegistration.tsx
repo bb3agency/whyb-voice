@@ -1,5 +1,7 @@
 "use client";
 
+import { useClientSession } from "@/lib/api/session";
+import { AskUs } from "@/components/askUs/AskUs";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { Disclosure, MonoValue, formatIST } from "@/components/ui";
@@ -64,6 +66,7 @@ export function DltDetails({ registration }: { registration: PeRegistration }) {
 }
 
 function DltStatuses({ registration }: { registration: PeRegistration }) {
+  const session = useClientSession();
   const entity = peStatusCopy(registration.status);
   const link = tmLinkCopy(registration.tm_link_status);
   return (
@@ -76,9 +79,16 @@ function DltStatuses({ registration }: { registration: PeRegistration }) {
         </dt>
         <dd className="text-ink-muted">
           {entity?.next ??
-            (registration.recorded
-              ? "Ask us what this state means for your campaigns."
-              : "Not filed yet. Ask us to start it.")}
+            (registration.recorded ? "We hold a record of it." : "Not filed yet.")}
+          {/* Nothing to ask for while the registrar has it, or once it is approved. */}
+          {registration.status === "submitted" || registration.status === "active" ? null : (
+            <>
+              {" "}
+              <AskUs session={session} kind="dlt_registration">
+                {registration.recorded ? "Ask us what to do" : "Ask us to start it"}
+              </AskUs>
+            </>
+          )}
         </dd>
       </div>
       <div>
@@ -89,7 +99,7 @@ function DltStatuses({ registration }: { registration: PeRegistration }) {
         <dd className="text-ink-muted">
           {link?.next ??
             (registration.recorded
-              ? "Ask us where this authorisation stands."
+              ? "Not recorded yet."
               : "Comes after the registration above.")}
         </dd>
         <WhybTelemarketerId registration={registration} />

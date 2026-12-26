@@ -23,6 +23,7 @@ import type { ClientVoiceTuning } from "@/lib/api/voiceTuning";
 import type { VoiceNotes } from "@/lib/api/voiceNotes";
 import type { AgentTeamAlert, JobTeamAlert, TeamContacts } from "@/lib/api/teamAlerts";
 import type { BillingAddress } from "@/lib/api/billingAddress";
+import type { NotesLanguage } from "@/lib/api/notesLanguage";
 import type { AgentJobs } from "@/lib/api/agentJobs";
 import type { AccountReadiness, AgentReadiness } from "@/lib/api/readiness";
 
@@ -989,3 +990,13 @@ export const BILLING_ADDRESS = {
   left_the_team: false,
   pending: null,
 } satisfies BillingAddress;
+
+/** What we write about calls is in English, as every account starts — `GET /v1/organization/notes-language`. */
+export const NOTES_LANGUAGE = {
+  language: "en-IN",
+  choices: [
+    { tag: "en-IN", name: "English" },
+    { tag: "te-IN", name: "Telugu" },
+    { tag: "hi-IN", name: "Hindi" },
+  ],
+} satisfies NotesLanguage;

@@ -357,18 +357,21 @@ def test_the_admin_reads_are_appended_after_the_first_four() -> None:
         # A7-19 APPENDS.
         "admin_call_line_requests",
         "admin_dead_letters",
+        # D-1225 APPENDS.
+        "admin_client_requests",
     ]
 
 
 async def _asking_for_lines(tenant_id: UUID) -> UUID:
-    """An open request for more calls at once, as the client's own Ask makes it."""
+    """An open request for more calls at once, as the client's own Ask makes it. Asked long ago: the
+    read lists the oldest 25, and a database used by many runs holds more than that."""
     request_id = uuid.uuid4()
     async with tenant_session(tenant_id) as session:
         await session.execute(
             text(
                 "INSERT INTO call_line_requests (id, tenant_id, status, lines_at_request, "
                 "  wanted_lines, created_at, updated_at) "
-                "VALUES (:id, :tid, 'open', 2, 4, now(), now())"
+                "VALUES (:id, :tid, 'open', 2, 4, now() - interval '20 years', now())"
             ),
             {"id": request_id, "tid": tenant_id},
         )
@@ -383,6 +386,21 @@ async def test_the_call_line_requests_read_lists_an_asking_client() -> None:
     assert f"[tenant_id {tenant_id}]" in result
     assert "wants 4" in result
     assert "admin_call_lines_raise" in result
+
+
+async def test_the_client_requests_read_names_the_thing_and_never_the_note() -> None:
+    tenant_id, _slug, _client_token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO client_requests (id, tenant_id, kind, note, created_at, updated_at) "
+                "VALUES (:id, :tid, 'phone_number', 'one in Guntur', '2001-01-01', now())"
+            ),
+            {"id": uuid.uuid4(), "tid": tenant_id},
+        )
+    result = await _admin_read("admin_client_requests")
+    assert "A phone number" in result and str(tenant_id) in result
+    assert "Guntur" not in result
 
 
 async def test_a_call_line_request_is_declined_through_the_assistant() -> None:

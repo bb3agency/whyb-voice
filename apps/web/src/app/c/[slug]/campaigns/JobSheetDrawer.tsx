@@ -6,6 +6,7 @@
  * business's shared sheet as well. The file is made when this is saved.
  */
 
+import { AskUs } from "@/components/askUs/AskUs";
 import { useId, useState } from "react";
 
 import { ActionButton, useAsyncAction, useActionFeedback } from "@/components/arc/feedback";
@@ -95,7 +96,11 @@ export function JobSheetDrawer({
         }
       >
         <p className="text-body font-semibold text-ink">Google Sheets is not available on your account yet.</p>
-        <p className="mt-1 text-body text-ink-muted">Ask us to switch it on.</p>
+        <p className="mt-1 text-body text-ink-muted">
+          <AskUs session={session} kind="connect_service" subject="google_sheets">
+            Ask us to switch it on
+          </AskUs>
+        </p>
       </Drawer>
     );
   }

@@ -114,6 +114,7 @@ from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
+from apps.api.tenancy.client_requests import is_open
 from apps.api.tenancy.models import LOW_BALANCE_ALERT_MAX_INR
 
 log = get_logger(__name__)
@@ -358,6 +359,10 @@ class LedgerOut(Strict):
     #: payment however many ledger rows it took, which is what lets the screen offer
     #: exactly one receipt per payment.
     payments: list[WalletPaymentOut]
+    #: Entries older than the last one here exist.
+    has_older: bool
+    #: We have said yes to this account's older entries, so `before` may be sent (D-1225).
+    older_open: bool
 
 
 class TopUpAttemptOut(Strict):
@@ -673,6 +678,15 @@ def _entry_label(*, reason: str, kind: object) -> str | None:
 async def read_wallet_ledger(
     principal: WalletRead,
     limit: Annotated[int, Query(ge=1, le=MAX_LEDGER_LIMIT)] = LEDGER_LIMIT,
+    before: Annotated[
+        UUID | None,
+        Query(
+            description=(
+                "The entries older than this one. Refused with `older_credit_history_closed` "
+                "until the account has asked for them and we have said yes."
+            )
+        ),
+    ] = None,
 ) -> LedgerOut:
     """The same query shape the operator's wallet runs, minus the reversible amounts.
 
@@ -685,6 +699,13 @@ async def read_wallet_ledger(
     tenant_id = principal.tenant_id
 
     async with tenant_session(tenant_id) as session:
+        older_open = await is_open(session, "older_credit_history")
+        if before is not None and not older_open:
+            raise ProblemError.business_rule(
+                "older_credit_history_closed",
+                "Older entries open once we have said yes to them.",
+                remediation="Ask for them under your latest entries in Billing.",
+            )
         rows = (
             await session.execute(
                 text(
@@ -696,11 +717,16 @@ async def read_wallet_ledger(
                     "SELECT id, delta, reason, ref, balance_after, occurred_at, "
                     f"{PAYMENT_REF_SQL}, meta->'lots', meta->>'kind' "
                     "FROM credit_ledger WHERE tenant_id = :tid "
+                    "AND (CAST(:before AS uuid) IS NULL OR (occurred_at, id) < ("
+                    "SELECT b.occurred_at, b.id FROM credit_ledger b "
+                    "WHERE b.tenant_id = :tid AND b.id = CAST(:before AS uuid))) "
                     "ORDER BY occurred_at DESC, id DESC LIMIT :limit"
                 ),
-                {"tid": tenant_id, "limit": limit},
+                # One more than asked for, so "there are older ones" is read, not guessed.
+                {"tid": tenant_id, "limit": limit + 1, "before": before},
             )
         ).all()
+        has_older, rows = len(rows) > limit, rows[:limit]
         # Totals summed over ALL of each payment's rows, on or off this page — a payment
         # restated long ago whose anchor has scrolled away would otherwise be published at
         # less than it credited, which is a lie about money on the document a client
@@ -737,6 +763,8 @@ async def read_wallet_ledger(
             # screen never disagree about which way round time runs.
             for payment in sorted(payments.values(), key=lambda p: p.first_at, reverse=True)
         ],
+        has_older=has_older,
+        older_open=older_open,
     )
 
 

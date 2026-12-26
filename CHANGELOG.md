@@ -17,6 +17,11 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
 - **Calls, Leads and Call-backs read evenly on a phone.** Every row is the same height: who and when,
   then what came of it, on a tile in the result's colour, with one button that calls them. A pull to the
   right still calls and a pull to the left still opens the rest; pressing a call-back opens all of it.
+- **What we write about a call is in English.** The details a caller gave, the summary, the next step and a
+  caller's words quoted outside the transcript read in English, whatever language the call was in. An
+  owner can choose Telugu or Hindi instead under Settings, Language of notes. New calls follow at once and
+  the last 30 days follow by themselves. The transcript stays as it was spoken, a filter typed in Telugu
+  still finds its people, and nothing said or sent to a caller changes (D-1221).
 - **Incoming calls have a box of their own on the home page.** The number people ring, who answers it, today's
   answered, missed and waiting callers, and the offer to keep a number the business already has. The box where a
   question is answered says that facts in English are enough.

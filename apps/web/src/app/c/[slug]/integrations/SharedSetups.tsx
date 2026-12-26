@@ -214,7 +214,7 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
                     title={jobTitle(job, eg)}
                     description={
                       unavailable
-                        ? "Not on your account yet. Ask us."
+                        ? "Not on your account yet. Ask us from its box on this page."
                         : again
                           ? "You have one. Add another for a different account."
                           : jobLine(job, eg)

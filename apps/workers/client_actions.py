@@ -30,6 +30,7 @@ from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.actions import whatsapp
 from apps.api.actions.execution import (
+    MESSAGES_THE_CALLER,
     CallFacts,
     ExecutionResult,
     caller_of_call,
@@ -44,6 +45,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
+from apps.api.crm.note_language import callers_words
 from apps.api.db.session import tenant_session
 
 log = get_logger(__name__)
@@ -189,7 +191,7 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
                 text(
                     "SELECT c.agent_id, c.engine_call_id, c.direction, c.from_e164, c.to_e164, "
                     "e.data, c.caller_id_hidden, p.phone_e164, "
-                    "c.forwarding_test_id IS NOT NULL FROM calls c "
+                    "c.forwarding_test_id IS NOT NULL, e.data_said FROM calls c "
                     "LEFT JOIN call_extractions e ON e.call_id = c.id "
                     "LEFT JOIN leads p ON p.id = c.lead_id "
                     "WHERE c.id = :cid"
@@ -221,11 +223,12 @@ async def run_after_call_actions(ctx: dict[str, Any], payload: dict[str, Any]) -
     facts = CallFacts(
         call_ref=row[1] or str(call_id), caller_e164=caller, direction=row[2], call_id=call_id
     )
-    extracted = row[5] if isinstance(row[5], dict) else {}
-    received = {k: v for k, v in extracted.items() if isinstance(v, str | int | float | bool)}
     for tool in tools:
         if await _after_call_done(call_id, tool.id):
             continue
+        # A message to the caller says their own words; every other action sends the account's.
+        extracted = callers_words(row[5], row[9] if tool.kind in MESSAGES_THE_CALLER else None)
+        received = {k: v for k, v in extracted.items() if isinstance(v, str | int | float | bool)}
         async with tenant_session(tenant_id) as session:
             result = await execute_action(
                 session, tool=tool, received=received, source="after_call", call=facts
