@@ -16,6 +16,7 @@ from tests.analytics_summary_test import _debit, _lead
 from tests.analytics_test import _agent, _call, _ist, _today_ist
 from tests.api_security_test import _make_tenant
 
+from apps.api.agents import roster
 from apps.api.copilot import charts, service, tools
 from apps.api.copilot.chart_spec import ChartArgs, ChartSpec
 from apps.api.copilot.screens import CLIENT_SCREENS
@@ -202,23 +203,25 @@ async def test_the_test_results_chart_finds_tested_agents_past_the_first_ten(
 ) -> None:
     """FAILS IF only the first ten agents of the roster are looked at, so a tested one further
     down is missing, or ones past the ten shown are left out without a word."""
-    roster = [SimpleNamespace(id=uuid4(), name=f"Agent {n}") for n in range(14)]
-    tested = {agent.id for agent in roster[12:]}
+    agents = [SimpleNamespace(id=uuid4(), name=f"Agent {n}") for n in range(14)]
+    tested = {agent.id for agent in agents[12:]}
 
     async def listed(_session: Any, *, limit: int = 200) -> list[Any]:
-        return roster[:limit]
+        return agents[:limit]
 
     async def latest(_session: Any, agent_id: Any) -> Any:
         done = SimpleNamespace(status="done", results=[{"verdict": "passed"}])
         return done if agent_id in tested else None
 
-    monkeypatch.setattr(charts.roster, "list_agents", listed)
+    monkeypatch.setattr(roster, "list_agents", listed)
     monkeypatch.setattr(charts, "latest_run", latest)
     ctx = tools.ToolContext(tenant_id=uuid4(), role="owner")
     spec = await charts._test_results(cast(Any, None), ctx, ChartArgs())
+    assert spec.x is not None
     assert spec.x.labels == ["Agent 12", "Agent 13"]
     assert "are shown" not in spec.counted
 
-    tested.update(agent.id for agent in roster)
+    tested.update(agent.id for agent in agents)
     spec = await charts._test_results(cast(Any, None), ctx, ChartArgs())
+    assert spec.x is not None
     assert len(spec.x.labels) == 10 and "The first 10 are shown." in spec.counted

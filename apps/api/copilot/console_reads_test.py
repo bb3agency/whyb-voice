@@ -16,7 +16,8 @@ from tests.api_security_test import _make_tenant
 from tests.hosted_voice_fakes import CatalogueRows
 
 from apps.api.agents.hosted_voices import read_hosted_voice
-from apps.api.copilot import console_reads, service, tools
+from apps.api.callbacks import service as callbacks_service
+from apps.api.copilot import service, tools
 from apps.api.copilot.console_reads import CONSOLE_READ_TOOL_NAMES, CONSOLE_READ_TOOLS
 from apps.api.copilot.diagnostics import DIAGNOSE_READS
 from apps.api.db.session import admin_session, tenant_session
@@ -197,7 +198,7 @@ async def test_a_shorter_callbacks_list_says_there_may_be_more(
     async def some(session: Any, *, limit: int, open_only: bool) -> list[Any]:
         return [row] * limit
 
-    monkeypatch.setattr(console_reads.callbacks_service, "list_callbacks", some)
+    monkeypatch.setattr(callbacks_service, "list_callbacks", some)
     tenant_id, _slug, _token = await _make_tenant()
     result = await _read("callbacks_list", tenant_id, open_only=None, limit=2)
     assert "Showing 2 call-backs (there may be more):" in result
