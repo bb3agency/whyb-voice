@@ -289,24 +289,23 @@ export function CopilotDock({
         // THE CLIENT'S LAUNCHER IS A QUIET HEADER BUTTON (REDESIGN-2): bordered, ink,
         // Pip's face and "Ask Pip" (D-772). It sits beside the bell as one of the header's
         // tools; a filled green robot tile was the loudest thing on every screen and
-        // competed with each screen's own primary action. The admin realm keeps its slate
-        // tile, the same signal its shell carries (`components/realmChrome.tsx`), so the
-        // two consoles never look alike on the one control that floats over both.
+        // competed with each screen's own primary action. The admin console's bar has the same button
+        // (founder, 26 Dec 2026); what tells the two apart there is the operator's dark mark at the bar's
+        // end. A launcher that floats keeps the admin's slate.
         className={
-          realm === "client" && placement === "header"
-            ? "press relative inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-(--place-tint) px-2.5 text-body font-semibold text-ink hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:min-w-11 touch:justify-center max-sm:[@media(min-height:501px)]:hidden"
-            : `${
-                placement === "header"
-                  ? "relative flex h-9 w-9 items-center justify-center rounded-md touch:h-11 touch:w-11"
-                  : "fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-4 z-header flex h-11 w-11 items-center justify-center rounded-full border border-line shadow-raised"
-              } text-white press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
+          placement === "header"
+            ? `press relative inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-(--place-tint) px-2.5 text-body font-semibold text-ink hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:min-w-11 touch:justify-center ${
+                // A client's phone has Pip in the bar at the foot; the admin console has no such bar.
+                realm === "client" ? "max-sm:[@media(min-height:501px)]:hidden" : ""
+              }`
+            : `fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] right-4 z-header flex h-11 w-11 items-center justify-center rounded-full border border-line text-white shadow-raised press focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 ${
                 realm === "admin"
                   ? "bg-slate-900 hover:bg-slate-700 dark:bg-slate-200 dark:text-slate-900 dark:hover:bg-slate-400"
                   : "bg-brand-strong hover:bg-brand-deep"
               }`
         }
       >
-        {realm === "client" && placement === "header" ? (
+        {placement === "header" ? (
           <>
             <PipMark size={20} />
             <span className="hidden lg:inline">Ask {ASSISTANT_NAME}</span>

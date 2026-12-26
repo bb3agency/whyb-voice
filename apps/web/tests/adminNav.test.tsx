@@ -51,7 +51,7 @@ const SCREENS: [href: string, label: string, permission: string, hidden?: true][
   ["/admin/ops/alerts", "Alerts", "ops:manage"],
   ["/admin/balances", "Balances", "org:read"],
   ["/admin/ops/healer", "Auto-healer", "ops:manage"],
-  ["/admin/ops/reply-times", "Voice response time", "ops:manage"],
+  ["/admin/ops/reply-times", "Response time", "ops:manage"],
   ["/admin/ops/reply-speed", "Reply speed", "ops:manage"],
   ["/admin/ops/pip-quality", "Pip quality", "ops:manage"],
   ["/admin/ops/call-mistakes", "Call mistakes", "ops:manage"],
@@ -90,7 +90,7 @@ async function renderShell(me: AdminMe = SUPERADMIN, routes: Record<string, unkn
       { ...ROUTES, ...routes, [ADMIN_ME_PATH]: me },
     );
   });
-  await screen.findByText(ROLE_COPY[me.role]!.label);
+  await screen.findByRole("button", { name: `Your account: ${ROLE_COPY[me.role]!.label}` });
   return result;
 }
 
@@ -176,7 +176,7 @@ describe("the admin menu", () => {
     fireEvent.focus(money);
     expect(screen.queryByRole("tooltip")).toBeNull();
     fireEvent.blur(money);
-    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close the menu" }));
     fireEvent.focus(money);
     expect((await screen.findByRole("tooltip")).textContent).toBe("Money");
   });
@@ -191,7 +191,7 @@ describe("an account that may not use a screen", () => {
 
     pathname = "/admin/ops/whatsapp";
     await renderShell(OPERATOR);
-    const refused = tabs("Messages").getByRole("button", { name: "Do-not-call list" });
+    const refused = tabs("Messages").getByRole("button", { name: "Do not call" });
     expect(refused.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(refused);
     expect((await screen.findByRole("tooltip")).textContent).toContain("change the platform-wide do-not-call list. Ask a super admin.");
@@ -203,7 +203,7 @@ describe("an account that may not use a screen", () => {
     const entry = menu().getByRole("button", { name: "Operations" });
     expect(entry.getAttribute("aria-disabled")).toBe("true");
     const why = document.getElementById(entry.getAttribute("aria-describedby")!)!.textContent!;
-    expect(why).toContain("Operations, Alerts, Auto-healer or Voice response time. Ask a super admin.");
+    expect(why).toContain("Operations, Alerts, Auto-healer or Response time. Ask a super admin.");
     fireEvent.click(entry);
     expect((await screen.findByRole("tooltip")).textContent).toBe(why);
   });
@@ -211,7 +211,7 @@ describe("an account that may not use a screen", () => {
   it("never sees that a hidden screen is there", async () => {
     pathname = "/admin/ops/voices";
     await renderShell(OPERATOR);
-    expect(tabs("Voices").queryByText("Voice comparison")).toBeNull();
+    expect(tabs("Voices").queryByText("Comparison")).toBeNull();
     for (const row of menu().getAllByRole("button"))
       expect(document.getElementById(row.getAttribute("aria-describedby")!)!.textContent).not.toMatch(/Voice comparison|Platform configuration/);
   });
@@ -241,8 +241,8 @@ describe("how many wait", () => {
     pathname = "/admin/holds";
     await renderShell(SUPERADMIN, { [HOLDS_PATH]: HELD, [KYC_REVIEWS_PATH]: REVIEWS });
     await waitFor(() => expect(menu().getByLabelText("3 waiting")).toBeTruthy());
-    expect(tabs("To review").getByRole("link", { name: /Held accounts/ }).textContent).toBe("Held accounts2");
-    expect(tabs("To review").getByRole("link", { name: /Identity reviews/ }).textContent).toBe("Identity reviews1");
+    expect(tabs("To review").getByRole("link", { name: /^Held/ }).textContent).toBe("Held2");
+    expect(tabs("To review").getByRole("link", { name: /^Identity/ }).textContent).toBe("Identity1");
   });
 
   it("counts the alarms that ask for somebody, and not the ones only noted", async () => {
@@ -256,6 +256,6 @@ describe("how many wait", () => {
     pathname = "/admin/holds";
     await renderShell(SUPERADMIN, { [HOLDS_PATH]: problem(500), [KYC_REVIEWS_PATH]: problem(500) });
     expect(menu().getByRole("link", { name: /To review/ }).textContent).toBe("To review");
-    expect(tabs("To review").getByRole("link", { name: /Held accounts/ }).textContent).toBe("Held accounts");
+    expect(tabs("To review").getByRole("link", { name: /^Held/ }).textContent).toBe("Held");
   });
 });

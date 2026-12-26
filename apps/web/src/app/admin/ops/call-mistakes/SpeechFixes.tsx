@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FlaskConical } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
@@ -138,7 +139,10 @@ export function SpeechFixes() {
   ];
   return (
     <FixLogFold
+      id="rules-tried"
       title="Rules tried"
+      tone="materials"
+      icon={FlaskConical}
       error={heals.error}
       data={heals.data}
       info={

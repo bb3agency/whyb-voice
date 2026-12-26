@@ -2,12 +2,15 @@
 
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Bot, CircleAlert } from "lucide-react";
 
-import { MetricRow, StatusPill } from "@/components/admin/kit";
+import { StatusPill } from "@/components/admin/kit";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
+import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { configHref } from "@/app/admin/ops/config/configSections";
-import { PageStack, Panel, PanelSections } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { PageStack, Panel } from "@/components/console/panel";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowBody } from "@/components/console/rowValue";
 import {
   NoticeBox,
   ProblemNotice,
@@ -126,17 +129,8 @@ export function FleetSpendScreen() {
 
   return (
     <PageStack>
+      <CampaignTop list />
       <PageTop
-        summaryPending={!data && !board.error && "₹4,808 margin on ₹9,719 revenue. Every live client, worst margin first."}
-        summary={
-          <>
-            {data ? <MarginSentence data={data} /> : null}
-            Every live client, worst margin first.{" "}
-            <InfoTip label="Who is on this board">
-              Suspended and closed accounts are not included.
-            </InfoTip>
-          </>
-        }
         actions={
           <MonthField month={month} onChange={setMonth} />
         }
@@ -155,32 +149,22 @@ export function FleetSpendScreen() {
         <>
           <UnpricedNotice count={data.unpriced_rows} />
           <Totals data={data} />
-          <ClientTable data={data} />
-          {/* A footnote to the totals, never collapsed: these are the clients the figures
-              above do NOT include. */}
-          <UndecidableCard board={data} />
+          <Clients data={data} />
         </>
       )}
 
-      <VoiceCostModel board={data} />
+      <div className={OPEN_ALL_UNDER}>
+        <FoldGroup rows className={EVEN_ROWS}>
+          {data && !board.error ? (
+            <>
+              <NotCounted board={data} />
+              <Absorbed data={data} />
+            </>
+          ) : null}
+          <VoiceCostModel board={data} />
+        </FoldGroup>
+      </div>
     </PageStack>
-  );
-}
-
-/** The page's sentence: the margin first, then whether any client is losing money. */
-function MarginSentence({ data }: { data: FleetSpend }) {
-  const losers = data.tenants.filter((tenant) => losing(tenant.paid_margin_inr)).length;
-  return (
-    <>
-      <b>{formatINRExact(data.paid_margin_inr)} margin</b> on {formatINRExact(data.revenue_inr)} revenue.{" "}
-      {losers > 0 ? (
-        <>
-          <b>
-            {formatCountOf(losers, "client")} {losers === 1 ? "is" : "are"} losing money.
-          </b>{" "}
-        </>
-      ) : null}
-    </>
   );
 }
 
@@ -188,79 +172,80 @@ function losing(margin: string): boolean {
   return margin.trim().startsWith("-");
 }
 
+/** The month in four figures, the margin first: it is what the board is for. */
 function Totals({ data }: { data: FleetSpend }) {
   const negative = losing(data.paid_margin_inr);
   const trialCost = !isZeroMoney(data.trial_cost_inr);
   return (
-    <Panel>
-    <PanelSections>
-    <div>
-    <MetricRow>
-      {/* Margin first: it is what the board is for. */}
+    <div className={`grid grid-cols-2 gap-3 ${trialCost ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
       <Metric
         label="Margin"
+        // A tile that is losing money leaves the green, and says so in words too (F-18).
+        place={negative ? "sunrise" : "green"}
         tone={negative ? "danger" : "default"}
-        // Colour is never the only signal that a month is losing money (F-18).
         status={negative ? { tone: "stop", label: "Losing money" } : undefined}
         value={formatINRExact(data.paid_margin_inr)}
+        // null, not 0%: "nothing billed across the fleet" and "we made nothing" differ.
+        hint={data.paid_margin_pct === null ? "not billed yet" : `${data.paid_margin_pct}%`}
       />
-      {/* null, not 0%: "nothing billed across the fleet" and "we made nothing" differ. */}
-      <Metric
-        label="Margin %"
-        value={data.paid_margin_pct === null ? "not billed yet" : `${data.paid_margin_pct}%`}
-        hint={`${formatCountOf(data.clients, "live client")} counted.`}
-      />
-      <Metric label="Revenue" value={formatINRExact(data.revenue_inr)} />
+      <Metric label="Revenue" place="festival" value={formatINRExact(data.revenue_inr)} />
       <Metric
         label={trialCost ? "Our cost of paid calls" : "Our cost"}
+        place="sunrise"
         value={formatINRExact(data.paid_cost_inr)}
       />
-    </MetricRow>
+      {trialCost && <Metric label="Trials we pay for" place="evening" value={formatINRExact(data.trial_cost_inr)} />}
     </div>
-    {/* What we pay beside the margin, under its own name: seven equal figures gave the margin no
-        weight, and these must not be added to it. */}
-    <div className="space-y-3">
-    <h2 className="flex items-center gap-1 text-body font-semibold text-ink">
-      Outside the margin
-      <InfoTip label="Outside the margin">
-        <p>What we pay and bill to nobody, so none of it is in the margin.</p>
-        {trialCost && <p>Trial cost: calls made on a free trial.</p>}
-        <p>AI: {ASSISTANT_NAME}, AI tools, the standby model and reading details from each call.</p>
-        {!isZeroMoney(data.absorbed_other_inr) && (
-          <p>Other: forwarding checks, WhatsApp messages and voice notes.</p>
-        )}
-      </InfoTip>
-    </h2>
-    <MetricRow>
-      {trialCost && (
-        <Metric
-          label="Trial calls we cover"
-          value={formatINRExact(data.trial_cost_inr)}
-        />
-      )}
-      {/* Outside the margin: the assistant has no matching revenue (AbsorbedAiSpendOut). */}
-      <Metric
-        label="AI we absorb"
-        value={formatINRExact(data.ai_absorbed_inr)}
-      />
-      {/* The same absorbed line each client's Spend screen shows ("all in"); hidden at zero. */}
-      {!isZeroMoney(data.absorbed_other_inr) && (
-        <Metric
-          label="Other costs we absorb"
-          value={formatINRExact(data.absorbed_other_inr)}
-        />
-      )}
-    </MetricRow>
+  );
+}
+
+/** What we pay beside the margin, under its own name: none of it may be added to the figures above. */
+function Absorbed({ data }: { data: FleetSpend }) {
+  const other = !isZeroMoney(data.absorbed_other_inr);
+  return (
+    <FoldSection
+      id="absorbed"
+      title="Other costs we absorb"
+      tone="script"
+      icon={Bot}
+      value={[`AI ${formatINRExact(data.ai_absorbed_inr)}`, other ? `other ${formatINRExact(data.absorbed_other_inr)}` : null].filter(Boolean).join(", ")}
+    >
+      <RowBody className="space-y-4">
+        <p className="text-body text-ink-muted">What we pay and bill to nobody, so none of it is in the margin.</p>
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+          <Cost label="AI we absorb" value={data.ai_absorbed_inr}>
+            {ASSISTANT_NAME}, AI tools, the standby model and reading details from each call.
+          </Cost>
+          {/* The same absorbed line each client's Spend screen shows ("all in"); hidden at zero. */}
+          {other && (
+            <Cost label="Other costs" value={data.absorbed_other_inr}>
+              Forwarding checks, WhatsApp messages and voice notes.
+            </Cost>
+          )}
+          {!isZeroMoney(data.trial_cost_inr) && (
+            <Cost label="Trials we pay for" value={data.trial_cost_inr}>
+              Calls made on a free trial.
+            </Cost>
+          )}
+        </dl>
+      </RowBody>
+    </FoldSection>
+  );
+}
+
+function Cost({ label, value, children }: { label: string; value: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-body text-ink-muted">{label}</dt>
+      <dd>
+        <span className="block text-body font-semibold tabular-nums text-ink">{formatINRExact(value)}</span>
+        <span className="block text-meta text-ink-muted">{children}</span>
+      </dd>
     </div>
-    </PanelSections>
-    </Panel>
   );
 }
 
 const num = "whitespace-nowrap tabular-nums";
-
-/** The columns that answer "which client is costing us money"; the rest wait behind a button. */
-const FIRST_COLUMNS: ReadonlySet<string> = new Set(["client", "revenue", "cost", "margin", "pct"]);
 
 function marginWithShare(tenant: FleetTenant) {
   return (
@@ -276,12 +261,11 @@ function marginWithShare(tenant: FleetTenant) {
 }
 
 /**
- * One row per client, linking to the screen that says WHERE that margin came from. The
- * whole row is the link (one target, UX-DOCTRINE §4). Columns drop away by width rather than
- * forcing a min-width, so the board never scrolls the page sideways on a phone: the client,
- * the revenue, the cost and the margin with its % always stay.
+ * One line for each client, linking to the screen that says WHERE that margin came from: the figures
+ * that answer "which client is costing us money", each beside its own name. Everything else about each
+ * month is a press away, in a table.
  */
-function ClientTable({ data }: { data: FleetSpend }) {
+function Clients({ data }: { data: FleetSpend }) {
   const [every, setEvery] = useState(false);
   if (data.tenants.length === 0) {
     return (
@@ -290,6 +274,87 @@ function ClientTable({ data }: { data: FleetSpend }) {
       </Panel>
     );
   }
+  return (
+    <div className="flex flex-col gap-3">
+      <Panel>
+        {every ? (
+          <EveryColumn data={data} />
+        ) : (
+          <ul aria-label="Every live client's month" className="-mx-(--panel-x) -my-(--panel-y) divide-y divide-line">
+            {data.tenants.map((tenant) => (
+              <ClientLine
+                key={tenant.tenant_id}
+                tenant={tenant}
+                month={data.month}
+                sameName={data.tenants.some((other) => other !== tenant && other.name === tenant.name)}
+              />
+            ))}
+          </ul>
+        )}
+      </Panel>
+      <div className="flex items-center justify-between gap-3 pl-0.5">
+        <p className="text-meta text-ink-muted">
+          {formatCountOf(data.clients, "live client")}, worst margin first.
+          <InfoTip label="who is on this board" align="start" afterWords>
+            Suspended and closed accounts are not included.
+          </InfoTip>
+        </p>
+        <button type="button" className={`${SECONDARY_BUTTON_SM} shrink-0`} onClick={() => setEvery((was) => !was)}>
+          {every ? "Show fewer" : "Every column"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ClientLine({ tenant, month, sameName }: { tenant: FleetTenant; month: string; sameName: boolean }) {
+  const negative = losing(tenant.paid_margin_inr);
+  const figures = [
+    ["Revenue", tenant.revenue_inr],
+    ["Cost", tenant.paid_cost_inr],
+    ["Margin", tenant.paid_margin_inr],
+  ] as const;
+  return (
+    <li className="relative flex flex-wrap items-center gap-x-4 gap-y-1 px-(--panel-x) py-3 text-body lg:flex-nowrap">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 max-lg:basis-[60%]">
+        <span className="min-w-0">
+          <Link
+            href={withMonth(`/admin/tenants/${tenant.tenant_id}/spend`, month)}
+            className="font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 after:transition-colors after:duration-(--duration-fast) hover:after:bg-ink/[0.03] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
+          >
+            {tenant.name}
+          </Link>
+          {sameName ? <span className="block text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{tenant.slug}</span> : null}
+        </span>
+        {negative && <StatusPill tone="stop">Losing money</StatusPill>}
+        {/* D-840: usage rows with no cost, shown rather than silently counted as free. */}
+        {tenant.unpriced_rows > 0 && <StatusPill tone="warn">{formatCount(tenant.unpriced_rows)} not priced</StatusPill>}
+      </div>
+      <dl className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 max-lg:order-last max-lg:basis-full lg:gap-x-6">
+        {figures.map(([label, value]) => (
+          <div key={label} className="flex items-baseline gap-1.5 lg:min-w-36 lg:justify-end">
+            <dt className="text-meta text-ink-muted">{label}</dt>
+            <dd className={`${num} ${label === "Margin" ? `font-semibold ${negative ? "text-danger" : "text-ink"}` : "text-ink"}`}>
+              {formatINRExact(value)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <span
+        className={`shrink-0 text-right lg:min-w-20 ${num} ${tenant.paid_margin_pct === null ? "text-meta text-ink-muted" : `font-semibold ${negative ? "text-danger" : "text-success"}`}`}
+      >
+        {marginPctLabel(tenant.paid_margin_pct, tenant.trial_in_month)}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * Every figure of each client's month. The whole row is the link (one target, UX-DOCTRINE §4). The
+ * phone's cards have room for all of them, and where the table scrolls sideways the client stays in
+ * view.
+ */
+function EveryColumn({ data }: { data: FleetSpend }) {
   const columns: DataColumn<FleetTenant>[] = [
     {
       id: "client",
@@ -315,31 +380,16 @@ function ClientTable({ data }: { data: FleetSpend }) {
     { id: "cost", header: "Our cost", align: "right", cell: (tenant) => <span className={`${num} text-ink-muted`}>{formatINRExact(tenant.paid_cost_inr)}</span> },
     {
       id: "margin",
-      header: "Margin",
+      header: "Margin, %",
       align: "right",
-      cell: (tenant) => (
-        // A losing row keeps its other cells in ink: the margin alone turns red, and the chip
-        // under the client's name says why.
-        <span className={`${num} font-semibold ${losing(tenant.paid_margin_inr) ? "text-danger" : ""}`}>
-          {formatINRExact(tenant.paid_margin_inr)}
-        </span>
-      ),
-    },
-    {
-      id: "pct",
-      header: "Margin %",
-      align: "right",
-      cell: (tenant) => (
-        <span className={`${num} text-ink-muted`}>
-          {marginPctLabel(tenant.paid_margin_pct, tenant.trial_in_month)}
-        </span>
-      ),
+      // Its share stands under it, or the last column is off the edge at 1440px. A losing row keeps its other cells in ink: the margin alone turns red, and the chip
+      // under the client's name says why.
+      cell: marginWithShare,
     },
     {
       id: "trial",
       header: "Trial cost we cover",
       align: "right",
-      hideBelow: "md",
       cell: (tenant) => (
         <span className={`${num} text-ink-muted`}>
           {isZeroMoney(tenant.trial_cost_inr) && !tenant.trial_in_month ? "—" : formatINRExact(tenant.trial_cost_inr)}
@@ -350,7 +400,6 @@ function ClientTable({ data }: { data: FleetSpend }) {
       id: "ai",
       header: "AI we absorb",
       align: "right",
-      hideBelow: "md",
       cell: (tenant) => (
         <span className={`${num} text-ink-muted`}>
           {formatINRExact(tenant.ai_absorbed_inr)}
@@ -368,15 +417,14 @@ function ClientTable({ data }: { data: FleetSpend }) {
       id: "absorbed-other",
       header: "Other we absorb",
       align: "right",
-      hideBelow: "lg",
       cell: (tenant) => (
         <span className={`${num} text-ink-muted`}>
           {isZeroMoney(tenant.absorbed_other_inr) ? "—" : formatINRExact(tenant.absorbed_other_inr)}
         </span>
       ),
     },
-    { id: "plan", header: "Plan", hideBelow: "lg", cell: (tenant) => <span className="text-ink-muted">{planLabel(tenant.plan_tier)}</span> },
-    { id: "calls", header: "Calls", align: "right", hideBelow: "md", cell: (tenant) => (
+    { id: "plan", header: "Plan", cell: (tenant) => <span className="text-ink-muted">{planLabel(tenant.plan_tier)}</span> },
+    { id: "calls", header: "Calls", align: "right", cell: (tenant) => (
       <span className={`block text-right ${num}`}>
         {formatCount(tenant.calls)}
         <span className="block text-meta text-ink-muted">{formatDecimal(tenant.minutes_used)} min</span>
@@ -387,7 +435,6 @@ function ClientTable({ data }: { data: FleetSpend }) {
       id: "unpriced",
       header: "Not priced",
       align: "right",
-      hideBelow: "lg",
       cell: (tenant) => (
         <span className={`${num} text-ink-muted`}>
           {tenant.unpriced_rows > 0 ? (
@@ -401,46 +448,24 @@ function ClientTable({ data }: { data: FleetSpend }) {
       ),
     },
   ];
-  // Asked for, a column shows at every width: the phone's cards have room for all of them, and
-  // where the table scrolls sideways the client stays in view.
-  // The five that answer the question lead, so the margin is on screen before anybody scrolls.
-  // The margin's share stands under the margin there, or the last column is off the edge at 1440px.
-  const shown = every
-    ? columns
-        .filter((column) => column.id !== "pct")
-        .map((column) => ({
-          ...column,
-          ...(column.id === "margin" ? { header: "Margin, %", cell: marginWithShare } : {}),
-          hideBelow: undefined,
-          pin: column.id === "client" ? ("left-0" as const) : undefined,
-        }))
-    : columns.filter(
-        (column) => FIRST_COLUMNS.has(column.id) || (column.id === "unpriced" && data.unpriced_rows > 0),
-      );
+  const shown = columns.map((column) => ({
+    ...column,
+    pin: column.id === "client" ? ("left-0" as const) : undefined,
+  }));
   return (
-    <Section
-      panel
-      title="Each client's month"
-      action={
-        <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setEvery((was) => !was)}>
-          {every ? "Show fewer" : "Every column"}
-        </button>
-      }
-    >
-      <DataTable
-        rows={data.tenants}
-        columns={shown}
-        getRowId={(tenant) => tenant.tenant_id}
-        label="Every live client's month"
-      />
-    </Section>
+    <DataTable
+      rows={data.tenants}
+      columns={shown}
+      getRowId={(tenant) => tenant.tenant_id}
+      label="Every live client's month"
+    />
   );
 }
 
 /**
  * THE CLIENTS THE TOTALS LEAVE OUT, named with the server's own reason. A board that silently
  * walked 59 of 60 clients under-reports revenue and says nothing. Renders NOTHING when the
- * list is empty, which is normal: an always-present "0 problems" card trains an operator to
+ * list is empty, which is normal: an always-present "0 problems" row trains an operator to
  * stop reading this spot.
  */
 /**
@@ -470,29 +495,37 @@ export function UnpricedNotice({ count }: { count: number }) {
   );
 }
 
-function UndecidableCard({ board }: { board: FleetSpend }) {
+function NotCounted({ board }: { board: FleetSpend }) {
   const rows = board.undecidable ?? [];
   if (rows.length === 0) return null;
   return (
-    <Section
-      panel
-      title={`${formatCount(rows.length)} ${rows.length === 1 ? "client is" : "clients are"} not in the totals above`}
-      description="Their month could not be priced. All other figures are complete."
+    <FoldSection
+      id="not-counted"
+      title="Not counted"
+      tone="details"
+      icon={CircleAlert}
+      value={`${formatCountOf(rows.length, "client")} could not be priced`}
+      aside="Look"
     >
-      <ul className="divide-y divide-line">
-        {rows.map((row) => (
-          <li key={row.tenant_id} className="py-3 first:pt-0 last:pb-0">
-            <Link
-              href={withMonth(`/admin/tenants/${row.tenant_id}/spend`, board.month)}
-              // The press area grows on touch without taking height from the words.
-              className="relative rounded-sm text-body font-semibold text-ink underline-offset-2 [overflow-wrap:anywhere] after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-            >
-              {row.name}
-            </Link>
-            <p className="mt-1 text-meta text-ink-muted">{row.reason}</p>
-          </li>
-        ))}
-      </ul>
-    </Section>
+      <RowBody className="space-y-3">
+        <p className="text-body text-ink-muted">
+          {rows.length === 1 ? "This client is" : "These clients are"} not in the totals above: their month could not be priced. All other figures are complete.
+        </p>
+        <ul className="divide-y divide-line">
+          {rows.map((row) => (
+            <li key={row.tenant_id} className="py-3 first:pt-0 last:pb-0">
+              <Link
+                href={withMonth(`/admin/tenants/${row.tenant_id}/spend`, board.month)}
+                // The press area grows on touch without taking height from the words.
+                className="relative rounded-sm text-body font-semibold text-ink underline-offset-2 [overflow-wrap:anywhere] after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              >
+                {row.name}
+              </Link>
+              <p className="mt-1 text-meta text-ink-muted">{row.reason}</p>
+            </li>
+          ))}
+        </ul>
+      </RowBody>
+    </FoldSection>
   );
 }

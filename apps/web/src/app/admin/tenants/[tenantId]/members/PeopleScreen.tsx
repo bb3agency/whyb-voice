@@ -8,16 +8,16 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
 import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { PageColumns } from "@/components/console/panel";
+import { RowBody } from "@/components/console/rowValue";
 import { Section } from "@/components/console/section";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON,
   Skeleton,
   formatCount,
   formatISTStamp,
@@ -26,7 +26,7 @@ import { useAdminAccess } from "@/app/admin/access";
 import { useInvite, useTenant, useTenantInvitations } from "@/lib/api/admin";
 import { ROLE_COPY } from "@/lib/api/members";
 import { useTenantMembers } from "@/lib/api/tenantMembers";
-import { useCopilotSurface } from "@/lib/copilot/registry";
+import { useRowSurface } from "@/app/c/[slug]/agents/rowSurface";
 import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 
@@ -34,6 +34,7 @@ import { WhatsAppAlertsPanel } from "../WhatsAppAlertsPanel";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { useLanded } from "@/app/admin/useLanded";
 
+import { RowTop } from "../clientRows";
 import { InviteRow } from "./InviteRow";
 import { MemberRow } from "./MemberRow";
 
@@ -69,7 +70,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
    * the inputs here change who can do what, mint a live credential, or are a confirmation
    * whose whole purpose is that a human typed it.
    */
-  useCopilotSurface({
+  useRowSurface({
     route: "/admin/tenants/{id}/members",
     title: "Team",
     realm: "admin",
@@ -139,7 +140,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
   const inviteAction = (
     <button
       type="button"
-      className={PRIMARY_BUTTON}
+      className={SECONDARY_BUTTON}
       disabled={!inviteWrite.allowed}
       onClick={() => setInviting(true)}
     >
@@ -149,24 +150,18 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
   );
 
   return (
-    <PageStack>
-      <PageTop
-        summary={
-          canSignIn !== undefined && waiting !== undefined ? (
-            <>
-              <b>{formatCount(canSignIn)}</b> can sign in, <b>{formatCount(waiting)}</b>{" "}
-              unused {waiting === 1 ? "invite" : "invites"}.
-            </>
-          ) : (
-            "Who can sign in to this account, and the unused invites."
-          )
-        }
-        actions={inviteAction}
-      />
-
-      <Panel className="empty:hidden">
+    <RowBody>
+      <RowTop actions={inviteAction}>
+        {canSignIn !== undefined && waiting !== undefined ? (
+          <>
+            <b>{formatCount(canSignIn)}</b> can sign in, <b>{formatCount(waiting)}</b>{" "}
+            unused {waiting === 1 ? "invite" : "invites"}.
+          </>
+        ) : (
+          "Who can sign in to this account, and the unused invites."
+        )}
         <RestrictionNote reason={write.reason} />
-      </Panel>
+      </RowTop>
 
       {/* The owner's WhatsApp consent is a fact about a person on this account, recorded
           here when it was given off-screen (onboarding call, signed form). */}
@@ -271,7 +266,7 @@ export function PeopleScreen({ tenantId }: { tenantId: string }) {
           onClose={() => setInviting(false)}
         />
       )}
-    </PageStack>
+    </RowBody>
   );
 }
 

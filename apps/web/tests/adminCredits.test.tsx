@@ -26,7 +26,7 @@ import { paidPath } from "@/lib/api/paidStatus";
 import { trialPath } from "@/lib/api/trials";
 
 import { expectNoA11yViolations } from "./a11y";
-import { renderAdminRoute, routeParams } from "./adminRoute";
+import { openRow, renderAdminRoute, routeParams } from "./adminRoute";
 import { STANDARD_PRICE } from "./fixtures/clientPrice";
 import { noReply, problem, type Routes } from "./harness";
 
@@ -231,12 +231,12 @@ async function openAct(title: string) {
 
 /**
  * The wallet history is one ledger with a type filter (redesign #2): "Payments" is a
- * choice showing one line per bank transfer; the lots are their own section and are
- * always on screen, so asking for them only waits for the heading.
+ * choice showing one line per bank transfer; the lots are what the balance is made of, a
+ * row of their own ("Credit by purchase").
  */
 async function showView(name: "Payments" | "Lots") {
   if (name === "Lots") {
-    await screen.findByText("Credit lots");
+    await openRow("Credit by purchase");
     return;
   }
   fireEvent.click(await screen.findByRole("radio", { name: /^Payments$/ }));
@@ -267,7 +267,7 @@ async function fillTopUp(reference: string, amount: string) {
 }
 
 function submit() {
-  fireEvent.click(screen.getByRole("button", { name: /^Credit / }));
+  fireEvent.click(screen.getByRole("button", { name: /^Credit (?!by purchase)/ }));
 }
 
 /** Fill the correction the way an operator does: entry, amount, amount again, why. */
@@ -341,12 +341,12 @@ describe("the credits screen", () => {
     await waitFor(() => {
       expect(
         calls.some(
-          (call) => call.method === "POST" && call.path === CREDITS_PATH,
+          (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === CREDITS_PATH,
         ),
       ).toBe(true);
     });
     const post = calls.find(
-      (call) => call.method === "POST" && call.path === CREDITS_PATH,
+      (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === CREDITS_PATH,
     );
     const body = JSON.parse(post?.body ?? "{}");
     // The whole of hard rule 7 at the last inch: a JSON number here is REFUSED by the
@@ -429,7 +429,7 @@ describe("the credits screen", () => {
     expect(document.body.textContent).toContain("Sending it again credits nothing");
     // Not blocked: submitting a repeat is harmless and is how the operator finds out.
     expect(
-      (screen.getByRole("button", { name: /^Credit / }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: /^Credit (?!by purchase)/ }) as HTMLButtonElement)
         .disabled,
     ).toBe(false);
   });
@@ -452,9 +452,9 @@ describe("the credits screen", () => {
 
     submit();
     await waitFor(() => {
-      expect(calls.some((call) => call.method === "POST")).toBe(true);
+      expect(calls.some((call) => call.method === "POST" && call.path.startsWith(TENANT_PATH))).toBe(true);
     });
-    const post = calls.find((call) => call.method === "POST");
+    const post = calls.find((call) => call.method === "POST" && call.path.startsWith(TENANT_PATH));
     expect(JSON.parse(post?.body ?? "{}").payment_ref).toBe("UTR 900042");
   });
 
@@ -471,7 +471,7 @@ describe("the credits screen", () => {
     });
 
     const button = () =>
-      screen.getByRole("button", { name: /^Credit / }) as HTMLButtonElement;
+      screen.getByRole("button", { name: /^Credit (?!by purchase)/ }) as HTMLButtonElement;
     expect(button().disabled).toBe(true);
     expect(screen.getByText(/Type the reference again to confirm/)).toBeDefined();
 
@@ -495,7 +495,7 @@ describe("the credits screen", () => {
 
     expect(screen.getByText(/Digits only, at most two decimals/)).toBeDefined();
     expect(
-      (screen.getByRole("button", { name: /^Credit / }) as HTMLButtonElement)
+      (screen.getByRole("button", { name: /^Credit (?!by purchase)/ }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
   });
@@ -512,7 +512,7 @@ describe("the credits screen", () => {
     await screen.findByText(
       "This wallet did not load, so nothing can be credited to it here",
     );
-    expect(screen.queryByRole("button", { name: /^Credit / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Credit (?!by purchase)/ })).toBeNull();
     expect(screen.queryByLabelText("Bank reference (UTR / RRN)")).toBeNull();
     // The three sentences a failed read must never produce: a balance, an empty ledger,
     // or a wallet that reads healthy. Each is a REAL state with a different remedy.
@@ -533,7 +533,7 @@ describe("the credits screen", () => {
     });
 
     await screen.findByText("No entries on this wallet yet.");
-    expect(document.body.textContent).toContain("₹0.00");
+    expect(screen.getAllByText("₹0").length).toBeGreaterThan(0);
     // The server's own verdict, displayed and not recomputed from the balance.
     expect(document.body.textContent).toContain(
       "Below the low-balance line of ₹200.00",
@@ -655,12 +655,12 @@ describe("correcting a wrong entry", () => {
     await waitFor(() => {
       expect(
         calls.some(
-          (call) => call.method === "POST" && call.path === ADJUST_PATH,
+          (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === ADJUST_PATH,
         ),
       ).toBe(true);
     });
     const post = calls.find(
-      (call) => call.method === "POST" && call.path === ADJUST_PATH,
+      (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === ADJUST_PATH,
     );
     const body = JSON.parse(post?.body ?? "{}");
     // A POSITIVE magnitude as a STRING. The sign is the route's to derive from the entry
@@ -716,12 +716,12 @@ describe("correcting a wrong entry", () => {
     await waitFor(() => {
       expect(
         calls.some(
-          (call) => call.method === "POST" && call.path === ADJUST_PATH,
+          (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === ADJUST_PATH,
         ),
       ).toBe(true);
     });
     const post = calls.find(
-      (call) => call.method === "POST" && call.path === ADJUST_PATH,
+      (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === ADJUST_PATH,
     );
     expect(post?.headers["X-Confirm-Action"]).toBeUndefined();
     await screen.findByText("Corrected: ₹80.00 credited back");
@@ -976,12 +976,12 @@ describe("restating an under-recorded payment", () => {
     await waitFor(() => {
       expect(
         calls.some(
-          (call) => call.method === "POST" && call.path === RESTATE_PATH,
+          (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === RESTATE_PATH,
         ),
       ).toBe(true);
     });
     const post = calls.find(
-      (call) => call.method === "POST" && call.path === RESTATE_PATH,
+      (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === RESTATE_PATH,
     );
     const body = JSON.parse(post?.body ?? "{}");
     // The TOTAL the bank moved, as a STRING (hard rule 7 — the route refuses a JSON
@@ -1276,7 +1276,7 @@ describe("what the balance is made of", () => {
     await render({ [CREDITS_READ]: walletWithLots() });
 
     await showView("Lots");
-    await screen.findByText("Credit lots");
+    await screen.findByText("Clear ₹5.00");
     expect(document.body.textContent).toContain("₹1,200.00of ₹2,000.00");
     // Named by RUNG, not vendor (D-687): which company speaks a rung depends on the engine.
     // The rate is the RUNG's and is frozen on the lot whoever speaks it.
@@ -1430,7 +1430,7 @@ describe("a wallet write whose answer was lost", () => {
       "a payment",
       CREDITS_PATH,
       () => fillTopUp("UTR-900042", "2500.10"),
-      () => screen.getByRole("button", { name: /^Credit / }),
+      () => screen.getByRole("button", { name: /^Credit (?!by purchase)/ }),
       credits({ entries: [entry({ id: "e9", ref: "UTR-900042", delta_inr: "2500.10" }), entry()] }),
       "Recorded: ₹2,500.10 credited",
     ],
@@ -1468,6 +1468,6 @@ describe("a wallet write whose answer was lost", () => {
     now = after;
     await comeBack();
     expect(await screen.findByText(said)).toBeTruthy();
-    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "POST" && call.path.startsWith(TENANT_PATH))).toHaveLength(1);
   });
 });

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import NewClientPage from "@/app/admin/new/page";
 import { KycReviewPanel } from "@/app/admin/tenants/[tenantId]/kyc/KycReviewPanel";
-import { TenantSectionNav } from "@/app/admin/tenants/[tenantId]/TenantShell";
+import TenantSpendPage from "@/app/admin/tenants/[tenantId]/spend/page";
 import ViewAsStartPage from "@/app/admin/view-as/page";
 import { HaltStrip } from "@/components/admin/haltStrip";
 import { useBillingMonth, withMonth } from "@/components/monthField";
@@ -14,7 +14,8 @@ import { currentISTMonth } from "@/lib/api/invoice";
 import type { AdminKyc, KycReviewItem } from "@/lib/api/kycReview";
 import { pageMemory } from "@/lib/pageMemory";
 
-import { renderAdminPage } from "./harness";
+import { renderAdminRoute, routeParams } from "./adminRoute";
+import { renderAdminPage, stillLoading, type Routes } from "./harness";
 
 /** Where one operator page hands over to the next: the next page knows which client, which month and which step. */
 
@@ -86,20 +87,23 @@ describe("the billing month", () => {
     }
   });
 
-  it("goes with the operator from Spend to Invoice, and to no page that has none", async () => {
+  it("is one month for a client's spend and its invoice", async () => {
     window.history.replaceState(null, "", "/?month=2026-01");
-    const { TENANT_SECTIONS, tenantSectionHref } = await import("@/app/admin/tenants/[tenantId]/tenantSections");
-    const navigation = await import("next/navigation");
-    const path = vi.spyOn(navigation, "usePathname").mockReturnValue(`/admin/tenants/${TENANT}/spend`);
-    renderAdminPage(<TenantSectionNav tenantId={TENANT} />, {});
-    const pages = within(screen.getByRole("list", { name: "Money" }));
-    for (const { path: at, label } of TENANT_SECTIONS.filter((s) => ["/credits", "/commercials", "/spend", "/invoice"].includes(s.path))) {
-      const month = at === "/spend" || at === "/invoice" ? "?month=2026-01" : "";
-      expect(pages.getByRole("link", { name: label }).getAttribute("href")).toBe(
-        `${tenantSectionHref(TENANT, { path: at, label })}${month}`,
-      );
-    }
-    path.mockRestore();
+    const routes: Routes = {
+      [ADMIN_ME_PATH]: ME,
+      [`/v1/admin/tenants/${TENANT}`]: CLIENT,
+      [`/v1/admin/tenants/${TENANT}/spend?month=2026-01`]: stillLoading(),
+      [`/v1/admin/tenants/${TENANT}/invoice?month=2026-01`]: stillLoading(),
+      [`/v1/admin/tenants/${TENANT}/spend?month=2026-02`]: stillLoading(),
+      [`/v1/admin/tenants/${TENANT}/invoice?month=2026-02`]: stillLoading(),
+    };
+    const { calls } = await renderAdminRoute(<TenantSpendPage params={routeParams({ tenantId: TENANT })} />, routes);
+    fireEvent.change(await screen.findByLabelText("Billing month"), { target: { value: "2026-02" } });
+    await waitFor(() => {
+      const asked = calls.map((call) => call.path);
+      expect(asked).toContain(`/v1/admin/tenants/${TENANT}/spend?month=2026-02`);
+      expect(asked).toContain(`/v1/admin/tenants/${TENANT}/invoice?month=2026-02`);
+    });
   });
 });
 

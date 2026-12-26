@@ -348,11 +348,7 @@ function NewClientForm({ asked }: { asked: string | null }) {
     <PageStack>
       <PageTop
         summary={
-          created ? (
-            <b>{created.name} is ready.</b>
-          ) : (
-            "Creates the account and invites the owner."
-          )
+          created ? <b>{created.name} is ready.</b> : undefined
         }
         back={created ? BACK_TO_CLIENTS : undefined}
         actions={created ? <MadeActions id={created.id} onAnother={addAnother} open={openClient} /> : undefined}

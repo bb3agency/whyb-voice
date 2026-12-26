@@ -556,7 +556,7 @@ async def assert_erasable(session: AsyncSession, *, tenant_id: UUID) -> None:
             "tenant_not_closed",
             "This client's account is still open, so its data cannot be erased.",
             remediation=(
-                "Close the account first on the Account state screen — erasing the data "
+                "Close the account first, under Account on the client's page — erasing the data "
                 "of a client we are still contracted to would be an outage, not an "
                 "offboarding."
             ),

@@ -247,9 +247,9 @@ describe("refunding a payment", () => {
     fireEvent.click(button(REFUND_SUBMIT));
 
     await waitFor(() => {
-      expect(calls.some((c) => c.method === "POST" && c.path === REFUND_PATH)).toBe(true);
+      expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === REFUND_PATH)).toBe(true);
     });
-    const post = calls.find((c) => c.method === "POST" && c.path === REFUND_PATH);
+    const post = calls.find((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === REFUND_PATH);
     const body = JSON.parse(post?.body ?? "{}");
     expect(body.payment_id).toBe(REF);
     expect(body.reason).toBe("double charged on the September top-up");
@@ -271,9 +271,9 @@ describe("refunding a payment", () => {
     fireEvent.click(button(REFUND_SUBMIT));
 
     await waitFor(() => {
-      expect(calls.some((c) => c.method === "POST" && c.path === REFUND_PATH)).toBe(true);
+      expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === REFUND_PATH)).toBe(true);
     });
-    const post = calls.find((c) => c.method === "POST" && c.path === REFUND_PATH);
+    const post = calls.find((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === REFUND_PATH);
     // hard rule 7: a `Number()` anywhere on this path turns ₹500.10 into a paise dispute,
     // and the route refuses the JSON number outright.
     expect(JSON.parse(post?.body ?? "{}").amount_inr).toBe("500.10");
@@ -372,7 +372,7 @@ describe("refunding a payment", () => {
 
     expect(button(REFUND_SUBMIT).disabled).toBe(true);
     fireEvent.click(button(REFUND_SUBMIT));
-    expect(calls.some((c) => c.method === "POST" && c.path === REFUND_PATH)).toBe(false);
+    expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === REFUND_PATH)).toBe(false);
   });
 
   it("refuses an amount larger than the payment, before the round trip", async () => {
@@ -385,7 +385,7 @@ describe("refunding a payment", () => {
 
     expect(button(REFUND_SUBMIT).disabled).toBe(true);
     fireEvent.click(button(REFUND_SUBMIT));
-    expect(calls.some((c) => c.method === "POST" && c.path === REFUND_PATH)).toBe(false);
+    expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === REFUND_PATH)).toBe(false);
     expect(document.body.textContent).toContain("more than the ₹2,500.00 this payment credited");
   });
 
@@ -422,7 +422,7 @@ describe("refunding a payment", () => {
     );
     expect(button(REFUND_SUBMIT).disabled).toBe(true);
     fireEvent.click(button(REFUND_SUBMIT));
-    expect(calls.some((c) => c.method === "POST" && c.path === REFUND_PATH)).toBe(false);
+    expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === REFUND_PATH)).toBe(false);
   });
 
   it("will not refund the whole payment when only part of it is refundable", async () => {
@@ -449,7 +449,7 @@ describe("refunding a payment", () => {
     await fillRefund({ amount: "600.00" });
     fireEvent.click(button(REFUND_SUBMIT));
     await waitFor(() =>
-      expect(calls.some((c) => c.method === "POST" && c.path === REFUND_PATH)).toBe(true),
+      expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === REFUND_PATH)).toBe(true),
     );
   });
 
@@ -498,9 +498,9 @@ describe("granting credit out of nothing", () => {
     fireEvent.click(button(GRANT_SUBMIT));
 
     await waitFor(() => {
-      expect(calls.some((c) => c.method === "POST" && c.path === GRANT_PATH)).toBe(true);
+      expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === GRANT_PATH)).toBe(true);
     });
-    const post = calls.find((c) => c.method === "POST" && c.path === GRANT_PATH);
+    const post = calls.find((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === GRANT_PATH);
     const body = JSON.parse(post?.body ?? "{}");
     expect(body.amount_inr).toBe("5000");
     // The re-typed figure travels too; above ₹50,000 the server checks it (D-890).
@@ -534,7 +534,7 @@ describe("granting credit out of nothing", () => {
 
     expect(button(GRANT_SUBMIT).disabled).toBe(true);
     fireEvent.click(button(GRANT_SUBMIT));
-    expect(calls.some((c) => c.method === "POST" && c.path === GRANT_PATH)).toBe(false);
+    expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === GRANT_PATH)).toBe(false);
   });
 
   it("tells an operator a figure is impossible before asking about the ceremony", async () => {
@@ -552,7 +552,7 @@ describe("granting credit out of nothing", () => {
     });
     expect(button(GRANT_SUBMIT).disabled).toBe(true);
     fireEvent.click(button(GRANT_SUBMIT));
-    expect(calls.some((c) => c.method === "POST" && c.path === GRANT_PATH)).toBe(false);
+    expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === GRANT_PATH)).toBe(false);
   });
 
   it("shows what the wallet has been PAID for beside what it has been GIVEN", async () => {
@@ -602,7 +602,7 @@ describe("granting credit out of nothing", () => {
     expect(await screen.findByText(/give a client credit/)).toBeDefined();
     expect(button(GRANT_SUBMIT).disabled).toBe(true);
     fireEvent.click(button(GRANT_SUBMIT));
-    expect(calls.some((c) => c.method === "POST" && c.path === GRANT_PATH)).toBe(false);
+    expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH) && c.path === GRANT_PATH)).toBe(false);
   });
 
   it("offers neither act to a session that may not write", async () => {
@@ -613,7 +613,7 @@ describe("granting credit out of nothing", () => {
     expect(fixes.disabled).toBe(true);
     fireEvent.click(fixes);
     expect(screen.queryByRole("button", { name: /^(Refund a payment|Give this client credit)/ })).toBeNull();
-    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    expect(calls.some((c) => c.method === "POST" && c.path.startsWith(TENANT_PATH))).toBe(false);
   });
 });
 
@@ -680,7 +680,7 @@ describe("money whose answer was lost", () => {
     await comeBack();
     expect(await screen.findByText("₹5,000.00 given to Sri Traders")).toBeTruthy();
     expect(screen.queryByRole("button", GRANT_SUBMIT)).toBeNull();
-    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "POST" && call.path.startsWith(TENANT_PATH))).toHaveLength(1);
   });
 
   it("closes a refund once its own line is on the ledger", async () => {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import CommercialsPage from "@/app/admin/tenants/[tenantId]/commercials/page";
-import TenantDetailPage from "@/app/admin/tenants/[tenantId]/page";
+import TenantMoneyPage from "@/app/admin/tenants/[tenantId]/money/page";
 import type { Margin, TenantSummary } from "@/lib/api/admin";
 import {
   commercialTermsPath,
@@ -11,7 +11,7 @@ import {
   type PlanRow,
 } from "@/lib/api/commercials";
 
-import { renderAdminRoute, routeParams } from "./adminRoute";
+import { renderAdminRoute, renderAdminRow, routeParams } from "./adminRoute";
 import {
   WHATSAPP_NEVER_ASKED,
   adminOverviewSummaryReads,
@@ -191,8 +191,8 @@ function legacyTerms(): Omit<CommercialTerms, "in_effect" | "history"> & {
 
 describe("the console reads the deprecated rung names when the API has not moved yet", () => {
   it("still splits the margin's cost by rung", async () => {
-    const { container } = await renderAdminRoute(
-      <TenantDetailPage params={routeParams({ tenantId: TENANT })} />,
+    const { container } = await renderAdminRow("Cost and margin",
+      <TenantMoneyPage params={routeParams({ tenantId: TENANT })} />,
       {
         [`${TENANT_PATH}/owner-status`]: OWNER_JOINED,
         [`${TENANT_PATH}/business-type`]: noReply(),

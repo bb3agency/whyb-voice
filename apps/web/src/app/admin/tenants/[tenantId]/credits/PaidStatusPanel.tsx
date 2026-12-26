@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { BadgeIndianRupee } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
-import { StatusPill } from "@/components/console/statusPill";
-import { Section } from "@/components/console/section";
 import {
   FIELD,
   NoticeBox,
@@ -35,6 +34,8 @@ import { useMakePaid, usePaidStatus, type MakePaidResult, type PaidStatus } from
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
+import { ClientRow, shortDay } from "../clientRows";
+import { ROW } from "../tenantSections";
 import { Field, describedBy } from "./fields";
 import { LandedReceipt, moneyInDoubt } from "./Landed";
 
@@ -61,7 +62,7 @@ const TRIAL_LINE: Record<PaidStatus["trial"], string> = {
  * rest of this screen means. The write is `billing:comp`: an operator sees why the form
  * is closed to them rather than a button that is missing.
  */
-export function PaidStatusPanel({
+export function PaidStatusRow({
   tenantId,
   clientName,
 }: {
@@ -72,43 +73,45 @@ export function PaidStatusPanel({
   const write = useAdminAccess("billing:comp", "make a client account paid");
   const [open, setOpen] = useState(false);
 
-  if (status.isLoading) {
-    return (
-      <Section panel headingLevel={3} title="Paid account">
-        <Skeleton rows={1} />
-      </Section>
-    );
-  }
   // While the form is open it stays, with its receipt, whatever a later read says.
-  if (!status.data || (status.isError && !open)) {
-    return (
-      <Section panel headingLevel={3} title="Paid account">
-        <ProblemNotice what="The paid status did not load." error={status.error} onRetry={() => status.refetch()} />
-      </Section>
-    );
-  }
-  const state = status.data;
+  const failed = status.isError && !open;
+  const state = failed ? undefined : status.data;
+  const makePaid = (label?: string) => (
+    <button
+      type="button"
+      className={SECONDARY_BUTTON_SM}
+      aria-label={label}
+      disabled={write.reason !== null}
+      onClick={() => setOpen(true)}
+    >
+      Make paid
+    </button>
+  );
 
   return (
-    <Section
-      panel
-      headingLevel={3}
+    <>
+    <ClientRow
+      id={ROW.paid}
       title="Paid account"
-      action={
-        state.paid ? (
-          <StatusPill tone="ok">Paid</StatusPill>
-        ) : (
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            disabled={write.reason !== null}
-            onClick={() => setOpen(true)}
-          >
-            Make paid
-          </button>
-        )
+      tone="settings"
+      icon={BadgeIndianRupee}
+      failed={failed}
+      value={
+        state
+          ? state.paid
+            ? `Since ${state.paid_at ? shortDay(state.paid_at) : "an unrecorded date"}`
+            : "Not paid yet"
+          : null
       }
+      done={state?.paid === true}
+      action={state && !state.paid && write.reason === null ? makePaid("Make this account paid") : undefined}
     >
+    {failed ? (
+      <ProblemNotice what="The paid status did not load." error={status.error} onRetry={() => status.refetch()} />
+    ) : !state ? (
+      <Skeleton rows={1} />
+    ) : (
+    <>
       {state.paid ? (
         <p className="text-body text-ink">
           Paid since {state.paid_at ? formatIST(state.paid_at, { year: true }) : "an unrecorded date"}, through{" "}
@@ -120,12 +123,17 @@ export function PaidStatusPanel({
           {clientName} has not paid yet. {TRIAL_LINE[state.trial]}
         </p>
       )}
+      {!state.paid && <div className={write.reason === null ? "mt-3 sm:hidden" : "mt-3"}>{makePaid()}</div>}
       {!state.paid && write.reason ? (
         <div className="mt-3">
           <RestrictionNote reason={write.reason} />
         </div>
       ) : null}
+    </>
+    )}
+    </ClientRow>
 
+      {state && (
       <Drawer
         open={open}
         onClose={() => setOpen(false)}
@@ -141,7 +149,8 @@ export function PaidStatusPanel({
           onClose={() => setOpen(false)}
         />
       </Drawer>
-    </Section>
+      )}
+    </>
   );
 }
 

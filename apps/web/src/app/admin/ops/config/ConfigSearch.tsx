@@ -2,16 +2,21 @@
 
 import { ArrowRight, X } from "lucide-react";
 
+import { BESIDE_TABS } from "@/app/admin/ops/OpenRow";
 import { modelName } from "@/app/admin/ops/modelNames";
 import { MonoValue } from "@/app/admin/ops/opsLanguage";
+import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { SearchField } from "@/components/arc/search-field";
+import { InfoTip } from "@/components/console/infoTip";
 import { Panel } from "@/components/console/panel";
+import { EVEN_ROWS, RowBody, RowValue } from "@/components/console/rowValue";
 import { FilterChip, SECONDARY_BUTTON_SM } from "@/components/ui";
 import type { ConfigList } from "@/lib/api/opsConfig";
 import { useInrLlmPrices, useModelPrices } from "@/lib/api/opsModelPricing";
 import { useSecrets } from "@/lib/api/opsSecrets";
 
 import { SettingsList } from "./ConfigSection";
+import { sectionLook } from "./sectionRows";
 import {
   filterAcrossSections,
   matchTargets,
@@ -30,8 +35,8 @@ type Access = { allowed: boolean; reason: string | null };
  * Find anything on the configuration screen: a setting (its name, key, variable,
  * description, section or value), a section, a panel (by its title, what it holds and the
  * names it lists, such as a model id), or a credential by its name. "Edited from default"
- * narrows the settings to what somebody changed, "Not set" to the ones with no value. While a filter is on, the screen shows the
- * matches instead of one section, and each match jumps to its place.
+ * narrows the settings to what somebody changed, "Not set" to the ones with no value. While a filter is on, only the
+ * rows that hold a match are drawn, opened on what was found, and each place jumps to where it is.
  */
 export function ConfigSearchBar({
   filter,
@@ -44,12 +49,12 @@ export function ConfigSearchBar({
   onChange: (next: ConfigFilter) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <>
       {/* Filtered on every keystroke: the index is local, so there is nothing to debounce. */}
       <SearchField
         label="Search settings, panels and credentials"
         hideLabel
-        className="w-full min-w-0 sm:w-auto sm:flex-1"
+        className={`${BESIDE_TABS} sm:w-64`}
         value={filter.query}
         onValueChange={(query) => onChange({ ...filter, query })}
         placeholder="Search settings"
@@ -57,18 +62,27 @@ export function ConfigSearchBar({
         autoCapitalize="off"
         slashToFocus
       />
-      <FilterChip
-        label="Edited from default"
-        active={filter.changedOnly}
-        onClick={() => onChange({ ...filter, changedOnly: !filter.changedOnly })}
-      />
-      <FilterChip
-        label="Not set"
-        count={unset}
-        active={filter.unsetOnly === true}
-        onClick={() => onChange({ ...filter, unsetOnly: !filter.unsetOnly })}
-      />
-    </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterChip
+          label="Edited from default"
+          active={filter.changedOnly}
+          onClick={() => onChange({ ...filter, changedOnly: !filter.changedOnly })}
+        />
+        <FilterChip
+          label="Not set"
+          count={unset}
+          active={filter.unsetOnly === true}
+          onClick={() => onChange({ ...filter, unsetOnly: !filter.unsetOnly })}
+        />
+        <InfoTip label="Platform configuration">
+          <p>Each change needs a reason. Stored keys are never shown.</p>
+          <p>
+            Settings and vendor keys you can change without the server. Most changes reach every live agent within
+            seconds; a row that needs a restart says so. Keys can be replaced, never shown.
+          </p>
+        </InfoTip>
+      </div>
+    </>
   );
 }
 
@@ -123,7 +137,15 @@ export function ConfigSearchResults({
   const targets = filter.changedOnly || filter.unsetOnly
     ? []
     : matchTargets(searchTargets(config, credentialKeys, { model_pricing: models.names }), filter.query);
-  const labels = new Map(screenSections(servedSections(config)).map((s) => [s.id, s.label]));
+  // One row for each section that holds a match, in the order the rows stand in without a search.
+  const found = screenSections(servedSections(config))
+    .map(({ id, label }) => ({
+      id,
+      label,
+      fields: groups.find((group) => group.section.id === id)?.fields ?? [],
+      places: targets.filter((target) => target.section === id),
+    }))
+    .filter((row) => row.fields.length + row.places.length > 0);
   const nothing = settings === 0 && targets.length === 0;
   const suggestion = nothing && filter.query.trim() ? suggestedSection(config, filter.query) : null;
 
@@ -173,46 +195,47 @@ export function ConfigSearchResults({
           </div>
         )}
       </Panel>
-      {targets.length > 0 && (
-        <Panel>
-          <section aria-labelledby="config-search-places" className="space-y-2">
-            <h3 id="config-search-places" className="text-body font-semibold text-ink">
-              Sections, panels and credentials
-            </h3>
-            <ul className="divide-y divide-line">
-              {targets.map((target) => (
-                <li key={target.anchor}>
-                  <TargetRow
-                    target={target}
-                    sectionLabel={labels.get(target.section) ?? target.section}
-                    onJump={onJump}
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
-        </Panel>
-      )}
-      {groups.map(({ section, fields }) => (
-        <Panel key={section.id}>
-          <section aria-labelledby={`config-search-${section.id}`} className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 id={`config-search-${section.id}`} className="text-body font-semibold text-ink">
-                {section.label}
-              </h3>
-              <button
-                type="button"
-                className={SECONDARY_BUTTON_SM}
-                onClick={() => onJump(section.id, sectionAnchor(section.id))}
+      {found.length > 0 && (
+        <FoldGroup rows className={EVEN_ROWS}>
+          {found.map(({ id, label, fields, places }) => {
+            const { icon, tone } = sectionLook(id);
+            return (
+              // `found` opens it while the search lasts, over whatever the person had folded.
+              <FoldSection
+                key={id}
+                id={sectionAnchor(id)}
+                found
+                title={label}
+                tone={tone}
+                icon={icon}
+                value={<RowValue>{resultSummary(fields.length, places.length)}</RowValue>}
               >
-                Open section
-                <ArrowRight aria-hidden className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <SettingsList fields={fields} access={access} />
-          </section>
-        </Panel>
-      ))}
+                <RowBody className="space-y-4">
+                  {places.length > 0 && (
+                    <ul className="divide-y divide-line" aria-label={`Places in ${label}`}>
+                      {places.map((target) => (
+                        <li key={target.anchor}>
+                          <TargetRow target={target} sectionLabel={label} onJump={onJump} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {fields.length > 0 && <SettingsList fields={fields} access={access} />}
+                  <button
+                    type="button"
+                    className={SECONDARY_BUTTON_SM}
+                    aria-label={`Open section: ${label}`}
+                    onClick={() => onJump(id, sectionAnchor(id))}
+                  >
+                    Open section
+                    <ArrowRight aria-hidden className="h-3.5 w-3.5" />
+                  </button>
+                </RowBody>
+              </FoldSection>
+            );
+          })}
+        </FoldGroup>
+      )}
     </section>
   );
 }

@@ -417,7 +417,7 @@ UNCHANGED_CONDITIONS: tuple[tuple[str, str, str], ...] = (
         "the client's own monthly spend cap",
     ),
     (
-        "apps/web/src/app/admin/tenants/[tenantId]/lifecycle/page.tsx",
+        "apps/web/src/app/admin/tenants/[tenantId]/lifecycle/LifecycleScreen.tsx",
         "Incoming calls are still answered",
         "a suspended account",
     ),

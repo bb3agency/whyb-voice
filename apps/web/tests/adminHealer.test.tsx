@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { ToastProvider } from "@/components/arc/toast";
@@ -301,11 +301,32 @@ async function settle() {
   }
 }
 
+/** The problem's own row, opened: what to do about it is inside. */
 function row(title: string): HTMLElement {
-  const li = screen.getByText(title, { selector: "p" }).closest("li");
-  if (!li) throw new Error(`no row for ${title}`);
+  const li = screen
+    .getAllByText((_, element) => element?.tagName === "P" && (element.textContent ?? "").startsWith(title))
+    .map((said) => said.closest("li"))
+    .find((each) => each?.querySelector("h3 [aria-expanded]"));
+  const name = li?.querySelector<HTMLElement>("h3 [aria-expanded]");
+  if (!li || !name) throw new Error(`no row for ${title}`);
+  if (name.getAttribute("aria-expanded") === "false") fireEvent.click(name);
   return li;
 }
+
+/** One line of a list inside a row of the page. */
+function line(title: string): HTMLElement {
+  const li = screen.getByText(title, { selector: "p" }).closest("li");
+  if (!li) throw new Error(`no line for ${title}`);
+  return li;
+}
+
+/** What a folded row of the page says beside its name. */
+function rowText(name: string): string {
+  return screen.getByRole("button", { name }).closest("[data-fold-row] > div")?.textContent ?? "";
+}
+
+// A row of the page remembers being open; each test starts on a page nobody has touched.
+beforeEach(() => window.localStorage.clear());
 
 async function menu(title: string): Promise<HTMLElement> {
   const button = within(row(title)).getByRole("button", { name: `More actions for ${title}` });
@@ -321,11 +342,14 @@ describe("the problems", () => {
   it("names the client, agent, mistake, place, line, calls and why, with one button", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
-    expect(screen.getAllByRole("link", { name: "Sri Clinic" })[0]!.getAttribute("href")).toBe(
+    // Folded, the line says whose it is, what went wrong and when, and nothing to press but the row.
+    const name = screen.getByRole("button", { name: "Sri Clinic" });
+    expect(name.closest("li")?.textContent).toBe("Sri ClinicSaid the same line again, Anjali29 Nov");
+    const mistake = row("Said the same line again");
+    expect(within(mistake).getByRole("link", { name: "Sri Clinic" }).getAttribute("href")).toBe(
       `/admin/tenants/${CLIENT.id}`,
     );
-    expect(screen.getAllByText("Anjali").length).toBeGreaterThan(0);
-    const mistake = row("Said the same line again");
+    expect(within(mistake).getAllByText("Anjali").length).toBeGreaterThan(0);
     for (const said of [
       "Campaign “Diabetes camp”. 4 calls, last 29 Nov",
       "Step 2: Shall I book a visit for you?",
@@ -342,18 +366,30 @@ describe("the problems", () => {
     const paging = { ...OVERVIEW.paging, whatsapp_available: false, whatsapp_reason: "no_provider_configured" };
     await renderAdminRoute(<OpsHealerPage />, routes({ "/v1/ops/healer": { ...OVERVIEW, paging } }));
     await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Alarms reach you by" }));
     expect(screen.getByText("WhatsApp is not set up yet.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Set up WhatsApp" }).getAttribute("href")).toContain("setting=whatsapp_provider");
     expect(screen.getByText("no_provider_configured").closest("details")?.open).toBe(false);
+    // The folded row says it too.
+    expect(rowText("Alarms reach you by")).toContain("Email");
+    expect(rowText("Alarms reach you by")).toContain("Add WhatsApp");
+  });
+
+  it("says in red on the folded row that alarms reach nobody", async () => {
+    const paging = { ...OVERVIEW.paging, whatsapp_enabled: false, email_set: false };
+    await renderAdminRoute(<OpsHealerPage />, routes({ "/v1/ops/healer": { ...OVERVIEW, paging } }));
+    await settle();
+    expect(rowText("Alarms reach you by")).toContain("Nobody is told");
+    fireEvent.click(screen.getByRole("button", { name: "Alarms reach you by" }));
+    expect(screen.getByRole("link", { name: "Set the email" })).toBeTruthy();
   });
 
   it("counts only what needs a person, and folds the waits and the healer's own work", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
-    const top = screen.getByText(/problems need/).closest("p")!;
-    expect(top.textContent).toContain("2 problems need you now, 1 waits for something else.");
-    expect(within(top).getAllByText(/./, { selector: "b" })[0]!.textContent).toBe("2");
-    expect(top.textContent).toContain("Pip repaired 1 and closed 1 more.");
+    expect(screen.getByRole("region", { name: "Needs you" }).textContent).toMatch(/^Needs you2/);
+    expect(rowText("Waiting for something else")).toContain("1");
+    expect(rowText("What Pip changed")).toContain("1 in 7 days");
     for (const fold of ["Waiting for something else", "Pip is on these"]) {
       expect(screen.getByRole("button", { name: fold }).getAttribute("aria-expanded")).toBe("false");
     }
@@ -387,7 +423,6 @@ describe("the problems", () => {
       }),
     );
     await settle();
-    expect(screen.getByText("Nothing needs you now")).toBeTruthy();
     expect(screen.getByText("Nothing needs you now.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Waiting for something else" })).toBeNull();
   });
@@ -438,7 +473,11 @@ describe("the problems", () => {
       routes({ "/v1/ops/healer/incidents?open_only=true&limit=51": { items: problems } }),
     );
     await settle();
-    expect(screen.getByText(/most recent open problems; there are more/)).toBeTruthy();
+    expect(screen.getByText(/most recent open problems are listed; there are more/)).toBeTruthy();
+    // The first few, and all of them when asked.
+    expect(screen.getAllByRole("button", { name: "Every client" })).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: `Show all ${HEALER_LIST_LIMIT}` }));
+    expect(screen.getAllByRole("button", { name: "Every client" })).toHaveLength(HEALER_LIST_LIMIT);
   });
 
   it("keeps the meaning, the code and every step behind Details, read only when asked", async () => {
@@ -494,7 +533,7 @@ describe("the problems", () => {
     fireEvent.click(within(row("The voice platform wallet is low")).getByRole("button", { name: "Mark as handled" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Mark as handled" }));
     expect(await screen.findByText("“The voice platform wallet is low” is closed")).toBeTruthy();
-    await waitFor(() => expect(document.activeElement?.textContent).toBe("Needs you now"));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Needs you"));
   });
 
   it("says which problem is checked again, and when", async () => {
@@ -568,11 +607,11 @@ describe("what came of the healer's work", () => {
     expect(
       screen.getByText(/1 repaired, 0 undone, 0 came back, 1 closed without a repair/, { selector: "p" }),
     ).toBeTruthy();
-    const repaired = row("Background jobs failed after every retry");
+    const repaired = line("Background jobs failed after every retry");
     expect(repaired.textContent).toContain("Repaired");
     expect(repaired.textContent).toContain("Ran the failed jobs again.");
     expect(within(repaired).getByText("What happened")).toBeTruthy();
-    const closed = row("Said too much in one turn");
+    const closed = line("Said too much in one turn");
     expect(closed.textContent).toContain("Closed");
     expect(closed.textContent).toContain("handled by the speech rules");
     expect(closed.textContent).toContain("Sri Clinic, Anjali, campaign “Diabetes camp”.");
@@ -586,6 +625,7 @@ describe("what came of the healer's work", () => {
     );
     await settle();
     expect(screen.queryByText("Problem 6")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "What Pip changed" }));
     fireEvent.click(screen.getByRole("button", { name: "Show all 8" }));
     expect(screen.getByText("Problem 7")).toBeTruthy();
   });
@@ -593,8 +633,10 @@ describe("what came of the healer's work", () => {
   it("says each scheduled check in one line, a failed one with why and the button", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes());
     await settle();
-    expect(row("Agent settings check").textContent).toContain("336 runs, nothing to fix. Last 19 Dec");
-    const failed = row("Phone number check");
+    expect(line("Agent settings check").textContent).toContain("336 runs, nothing to fix. Last 19 Dec");
+    expect(rowText("Scheduled checks")).toContain("1 failed");
+    fireEvent.click(screen.getByRole("button", { name: "Scheduled checks" }));
+    const failed = line("Phone number check");
     expect(failed.textContent).toContain("Last run failed");
     expect(failed.textContent).toContain("Missing the Plivo account id and the Plivo token.");
     expect(within(failed).getByRole("link", { name: "Open Credentials and keys" })).toBeTruthy();
@@ -604,7 +646,9 @@ describe("what came of the healer's work", () => {
     await renderAdminRoute(<OpsHealerPage />, routes({ "/v1/ops/healer/results?limit=50": problem(500) }));
     await settle();
     expect(screen.queryByText("Scheduled checks")).toBeNull();
-    expect(screen.getByText(/problems need/)).toBeTruthy();
+    // The row that failed stands open on its reason.
+    expect(screen.getByRole("button", { name: "What Pip changed" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("region", { name: "Needs you" })).toBeTruthy();
   });
 });
 
@@ -621,9 +665,9 @@ describe("the healer's set-up", () => {
   it("says a switched-off healer first, above every problem", async () => {
     await renderAdminRoute(<OpsHealerPage />, routes({ "/v1/ops/healer": { ...OVERVIEW, enabled: false } }));
     await settle();
-    expect(screen.getByText("Pip is not repairing anything")).toBeTruthy();
+    expect(rowText("What Pip may fix alone")).toContain("Switched off");
     const notice = screen.getByText("The auto-healer is switched off");
-    const problems = screen.getByRole("heading", { name: "Needs you now" });
+    const problems = screen.getByRole("heading", { name: "Needs you" });
     expect(notice.compareDocumentPosition(problems) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -695,9 +739,10 @@ describe("the healer's set-up", () => {
     await settle();
     expect(screen.queryByText("A held line is passed on by the agent itself")).toBeNull();
     expect(
-      screen.getByRole("button", { name: "What Pip can fix on its own" }).getAttribute("aria-expanded"),
+      screen.getByRole("button", { name: "What Pip may fix alone" }).getAttribute("aria-expanded"),
     ).toBe("false");
-    expect(screen.getByText("1 switched off")).toBeTruthy();
+    // The one that acts by itself is paused; the other only ever tells a person.
+    expect(rowText("What Pip may fix alone")).toContain("0 of 1 on");
   });
 
   it("the API contract carries the board on every incident", () => {
@@ -751,7 +796,9 @@ describe("an open problem's status page notice", () => {
       }),
     );
     await settle();
+    expect(rowText("Public status page")).toContain("1 notice on it");
     const live = row("Calls are failing for many clients");
+    expect(within(live).getByText("On the status page", { selector: "[data-pill] *, [data-pill]" })).toBeTruthy();
     expect(live.textContent).toContain("Calls are not connecting for some customers");
     expect(within(live).getByRole("link", { name: "See it" }).getAttribute("href")).toBe("https://whybvoice.com/status");
     await choose("Calls are failing for many clients", "Take it off the status page");

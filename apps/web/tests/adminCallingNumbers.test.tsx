@@ -46,11 +46,13 @@ describe("the calling numbers board", () => {
       [`POST ${markFiledPath(TENANT)}`]: board().clients[0],
     });
     expect(await screen.findByText("Sri Traders")).toBeTruthy();
-    expect(screen.getByText("Not filed")).toBeTruthy();
+    // The one still to file has its tick box; the filed one says when, and under which receipt.
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.getByText("1 to file")).toBeTruthy();
     expect(screen.getByText(/ACK-1/)).toBeTruthy();
     expect(screen.getByText(/Register these before/)).toBeTruthy();
 
-    const mark = screen.getByRole("button", { name: "Mark filed" });
+    const mark = screen.getByRole("button", { name: /^Mark (\d+ )?filed$/ });
     await waitFor(() => expect(screen.getByLabelText("Reference").matches(":disabled")).toBe(false));
     expect(mark.matches(":disabled")).toBe(true);
     expect(screen.getByText("Type the reference first.")).toBeTruthy();
@@ -105,15 +107,15 @@ describe("the calling numbers board", () => {
     await waitFor(() => expect(first.matches(":disabled")).toBe(false));
     fireEvent.click(first);
     fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "ACK-1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Mark filed" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Mark (\d+ )?filed$/ }));
     await waitFor(() => expect(screen.queryAllByRole("checkbox")).toHaveLength(1));
     expect((screen.getByLabelText("Reference") as HTMLInputElement).value).toBe("");
 
     fireEvent.change(screen.getByLabelText("Reference"), { target: { value: "ACK-2" } });
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Mark filed" }).matches(":disabled")).toBe(false),
+      expect(screen.getByRole("button", { name: /^Mark (\d+ )?filed$/ }).matches(":disabled")).toBe(false),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Mark filed" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Mark (\d+ )?filed$/ }));
     await waitFor(() => expect(calls.filter((call) => call.method === "POST")).toHaveLength(2));
     const second = JSON.parse(calls.filter((call) => call.method === "POST")[1]?.body ?? "{}");
     expect(second.numbers).toEqual(["+919848022338"]);
@@ -127,7 +129,7 @@ describe("the calling numbers board", () => {
     expect(await screen.findByText("Sri Traders")).toBeTruthy();
     // Said once at the top, and no grey form under each client.
     expect(await screen.findAllByText(/mark calling numbers filed/)).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: "Mark filed" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Mark (\d+ )?filed$/ })).toBeNull();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(calls.some((call) => call.method === "POST")).toBe(false);
   });

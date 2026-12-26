@@ -12,7 +12,7 @@ import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantDetailPage from "@/app/admin/tenants/[tenantId]/page";
 import type { KbSource, Margin, TenantSummary } from "@/lib/api/admin";
 
-import { routeParams } from "./adminRoute";
+import { openRow, routeParams } from "./adminRoute";
 import { noReply, problem, stubApi, type Routes } from "./harness";
 import { OWNER_JOINED } from "./businessProfileFixture";
 import {
@@ -184,6 +184,7 @@ async function renderScreen(): Promise<RenderResult> {
       </QueryClientProvider>,
     );
   });
+  await openRow("Knowledge to approve");
   return result;
 }
 

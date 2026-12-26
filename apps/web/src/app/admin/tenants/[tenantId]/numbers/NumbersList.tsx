@@ -22,13 +22,12 @@
  *
  * ## Hierarchy (UX §1)
  *
- * The list is the screen: each row is where an operator says who answers a number, and a
- * number nobody answers says so on its own row and in the page's sentence. The number they
- * already publish is folded under it. Beside it stands how many calls they may have at once,
- * with the client's request for more. Adding a number is the header's action and opens in a drawer
- * (`AddNumber`).
+ * The list stands under the client's agents: each row is where an operator says who answers a number, and a
+ * number nobody answers says so on its own row. The number they already publish and how many calls
+ * they may have at once are rows under it (`AgentsTab`). Adding a number is the header's action and
+ * opens in a drawer (`AddNumber`).
  *
- * ## Two things this screen must not get wrong
+ * ## Two things this list must not get wrong
  *
  * 1. **The going-live gate is a legal fact** and the screen prints the server's own
  *    refusal rather than composing a cheerier one.
@@ -46,8 +45,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
 import { GiveUpDialog } from "@/components/admin/giveUpDialog";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { Panel } from "@/components/console/panel";
 import {
   PRIMARY_BUTTON,
   ProblemNotice,
@@ -66,12 +64,11 @@ import {
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { useLanded } from "@/app/admin/useLanded";
 
+import { HeaderActions } from "../clientRows";
 import { AddNumberDrawer } from "./AddNumber";
-import { CallLinesPanel } from "./CallLinesPanel";
-import { ForwardingCard } from "./ForwardingCard";
 import { NumberRow } from "./NumberRow";
 
-export function NumbersScreen({ tenantId }: { tenantId: string }) {
+export function NumbersList({ tenantId }: { tenantId: string }) {
   const tenant = useTenant(tenantId);
   const held = useTenantNumberCosts(tenantId);
   // The agents are read through impersonation, the same D-22 split every admin tenant
@@ -103,7 +100,6 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
   const [adding, setAdding] = useState(addOn !== null);
 
   const inUse = held.data?.filter((number) => !number.released);
-  const silent = inUse?.filter((number) => !number.answers).length ?? 0;
 
   const addAction = (
     <button
@@ -119,40 +115,16 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
   );
 
   return (
-    <PageStack>
-      <PageTop
-        summary={
-          <>
-            {inUse && inUse.length > 0 ? (
-              <>
-                <b>{inUse.length}</b> {inUse.length === 1 ? "number" : "numbers"}
-                {silent > 0 ? (
-                  <>
-                    , <b>{silent}</b> that nobody answers
-                  </>
-                ) : null}
-                .{" "}
-              </>
-            ) : null}
-            Give this client a number, then choose which agent answers it.
-          </>
-        }
-        actions={addAction}
-      />
-
-      <RestrictionNote reason={write.reason} />
-      {accounts.error != null && (
-        <Panel>
-          <ProblemNotice what="The voice platforms did not load." error={accounts.error} onRetry={() => void accounts.refetch()} />
-        </Panel>
-      )}
-
-      <PageColumns
-        side={
-          // How many calls this client may have at once (F7), counted by the dial gate.
-          <CallLinesPanel tenantId={tenantId} canWrite={write.allowed} />
-        }
-      >
+    <>
+      <HeaderActions>{addAction}</HeaderActions>
+      {write.reason || accounts.error != null ? (
+        <div className="mb-3 space-y-3">
+          <RestrictionNote reason={write.reason} />
+          {accounts.error != null && (
+            <ProblemNotice what="The voice platforms did not load." error={accounts.error} onRetry={() => void accounts.refetch()} />
+          )}
+        </div>
+      ) : null}
       {held.error && !held.data ? (
         <Panel>
           <ProblemNotice what="The numbers did not load." error={held.error} onRetry={() => held.refetch()} />
@@ -170,7 +142,7 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
         />
         </Panel>
       ) : (
-        <Panel>
+        <Panel className="py-0!">
         <ul aria-label="Numbers" className="divide-y divide-line">
           {held.data.map((number) => (
             <NumberRow
@@ -190,9 +162,6 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
         </ul>
         </Panel>
       )}
-      {/* The client's existing published number and its forwarding findings (D-746). */}
-      <ForwardingCard tenantId={tenantId} />
-      </PageColumns>
 
       {adding && accounts.data && (
         <AddNumberDrawer
@@ -232,6 +201,6 @@ export function NumbersScreen({ tenantId }: { tenantId: string }) {
           </p>
         </GiveUpDialog>
       )}
-    </PageStack>
+    </>
   );
 }

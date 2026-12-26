@@ -1,4 +1,4 @@
-"""The admin Voice response time report (D-770): the voice platform's per-call reply times,
+"""The admin Response time report (D-770): the voice platform's per-call reply times,
 read across every client through `call_reply_scan` and aggregated per call.
 
 Fixtures carry spread on purpose: identical samples make every statistic the same number,

@@ -315,7 +315,7 @@ describe("the nav entry that reaches this screen", () => {
   function entry(container: HTMLElement): HTMLElement | null {
     return (
       Array.from(container.querySelectorAll<HTMLElement>("a, button")).find(
-        (node) => node.textContent?.trim() === "Admin accounts",
+        (node) => node.textContent?.trim() === "Admins",
       ) ?? null
     );
   }

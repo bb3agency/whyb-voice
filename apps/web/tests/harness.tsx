@@ -493,6 +493,13 @@ export function stubApi(routes: Routes): ApiCall[] {
         // WHAT THE ADMIN MENU AND ITS TABS COUNT, answered "nothing waits" by default. A test about
         // the alerts or the health board names the route itself.
         if (scoped === "GET /v1/ops/alerts?days=7") return jsonResponse({ open_by_severity: {}, episodes: [] });
+        // The counts on New numbers and Numbers to file, over every To review page.
+        if (scoped === "GET /v1/admin/new-numbers") return jsonResponse({ clients: [], total: 0 });
+        if (scoped === "GET /v1/admin/calling-number-filings")
+          return jsonResponse({ alarm: false, alarm_from: "2027-01-01", clients: [], enforced_from: "2027-01-01" });
+        // The Checks tab's count, over every Call quality page.
+        if (scoped.startsWith("GET /v1/admin/qa-samples?status=waiting"))
+          return jsonResponse({ clients: [], items: [], limit: 50, offset: 0, total: 0, waiting_total: 0 });
         if (scoped === "GET /v1/admin/client-health") return jsonResponse({ accounts: [], computed_at: "2026-12-26T04:00:00Z" });
         // The operations screen's engine-health panel, answered "answering" by default; a
         // test about an outage names the route itself.

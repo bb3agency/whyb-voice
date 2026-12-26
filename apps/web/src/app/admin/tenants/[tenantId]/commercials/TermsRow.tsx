@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FileSignature } from "lucide-react";
 
 import { StatusPill } from "@/components/admin/kit";
 import { useActionFeedback } from "@/components/arc/feedback";
@@ -8,33 +9,32 @@ import { Section } from "@/components/console/section";
 import {
   Fact,
   NoticeBox,
-  PRIMARY_BUTTON,
   ProblemNotice,
   RestrictionNote,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatIST,
   formatCount,
 } from "@/components/ui";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { Drawer } from "@/components/console/drawer";
-import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
+import { useRowSurface } from "@/app/c/[slug]/agents/rowSurface";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
-import { adminSession, useTenant } from "@/lib/api/admin";
+import { adminSession } from "@/lib/api/admin";
 import {
   termsStateCopy,
   useCommercialTerms,
   useRecordTerms,
   type PlanRow,
 } from "@/lib/api/commercials";
-import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { InfoTip } from "@/components/console/infoTip";
 
+import { ClientRow, RowParts, shortDay } from "../clientRows";
 import { FoldedPanel } from "../FoldedPanel";
-import { PlatformFeePanel } from "./PlatformFeePanel";
+import { ROW } from "../tenantSections";
 import { TermsForm } from "./TermsForm";
 import { money, rate, secondOverageRate } from "./termsFormat";
 
@@ -46,15 +46,11 @@ import { money, rate, secondOverageRate } from "./termsFormat";
  * July would silently rewrite a bill already paid. There is no edit control anywhere: the
  * drawer always records a new agreement and the API refuses a row dated into a closed month.
  *
- * The billing MOTION is read off the client's directory row rather than off `plans`, so it is
- * answerable — and changeable — when the agreement read fails; it sits outside that read.
- *
  * §52 on every branch: loading is a skeleton, failure is a refusal, and neither is a number,
  * a state or an empty state. A failed read must never render as "no terms" — that is also a
  * real, actionable state — and it withholds the write.
  */
-export function CommercialsScreen({ tenantId }: { tenantId: string }) {
-  const tenant = useTenant(tenantId).data;
+export function TermsRow({ tenantId, clientName }: { tenantId: string; clientName: string }) {
   const terms = useCommercialTerms(adminSession(), tenantId);
   // Hoisted: a successful write invalidates the read, and a mutation held in a form that
   // the re-read remounts would lose its own receipt.
@@ -70,99 +66,102 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
   const [open, setOpen] = useState(false);
   const inEffect = terms.data?.in_effect ?? null;
 
-  if (!tenant)
-    return (
-      <Panel>
-        <Skeleton rows={6} />
-      </Panel>
-    );
+  const agree = () => {
+    // The last agreement's answer is not about the one about to be typed.
+    resetIfSettled(save);
+    setOpen(true);
+  };
+  const said = terms.data ? termsStateCopy(terms.data.state) : null;
 
   return (
-    <PageStack>
-      <PageTop
-        summary="Fee, limits and model surcharge. Each change is a new dated agreement."
-        actions={
-          terms.data ? (
-            <button
-              type="button"
-              className={PRIMARY_BUTTON}
-              disabled={write.reason !== null}
-              onClick={() => {
-                // The last agreement's answer is not about the one about to be typed.
-                resetIfSettled(save);
-                setOpen(true);
-              }}
-            >
-              Agree new terms
+    <>
+      <ClientRow
+        id={ROW.terms}
+        title="Terms"
+        tone="materials"
+        icon={FileSignature}
+        failed={terms.isError && !terms.data}
+        value={
+          terms.data
+            ? inEffect
+              ? inEffect.effective_from
+                ? `Since ${shortDay(inEffect.effective_from)}`
+                : "Always in effect"
+              : "None recorded"
+            : null
+        }
+        chip={said && said.tone !== "ok" ? said.label : undefined}
+        chipTone={said?.tone}
+        action={
+          terms.data && write.reason === null ? (
+            <button type="button" className={SECONDARY_BUTTON_SM} onClick={agree}>
+              New terms
             </button>
           ) : undefined
         }
-      />
-
-      {terms.data && write.reason && (
-        <Panel>
-          <RestrictionNote reason={write.reason} />
-        </Panel>
-      )}
-
-      {/* Two equal halves rather than a side column: the terms and the fee are as long as each other. */}
-      <div className="@container">
-      <div className="grid grid-cols-1 gap-(--panel-gap,1.25rem) @4xl:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
-      {terms.error && (
-        <Panel>
-          <ProblemNotice what="The client's terms did not load." error={terms.error} onRetry={() => terms.refetch()} />
-        </Panel>
-      )}
-
-      {terms.isLoading ? (
-        <Panel>
-          <Skeleton rows={5} />
-        </Panel>
-      ) : !terms.data ? (
-        /* WITHHELD, not merely unpopulated: recording terms while the current agreement is
-           unreadable writes a ceiling and a rate without knowing what they supersede. */
-        <Panel>
-        <NoticeBox
-          tone="warn"
-          title="Cannot record terms while the current agreement is unreadable"
+        hint="Limits and model surcharge. Each change is a new dated agreement."
+      >
+        <RowParts>
+          {terms.error && (
+            <div>
+              <ProblemNotice what="The client's terms did not load." error={terms.error} onRetry={() => terms.refetch()} />
+            </div>
+          )}
+          {terms.isLoading ? (
+            <Skeleton rows={5} />
+          ) : !terms.data ? (
+            /* WITHHELD, not merely unpopulated: recording terms while the current agreement is
+               unreadable writes a ceiling and a rate without knowing what they supersede. */
+            <div>
+              <NoticeBox
+                tone="warn"
+                title="Cannot record terms while the current agreement is unreadable"
+              >
+                <p className="mt-1 text-meta opacity-90">
+                  New terms would replace an agreement nobody can see. Try again above.
+                </p>
+              </NoticeBox>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <TermsFacts inEffect={inEffect} />
+              <InEffect row={inEffect} state={terms.data.state} />
+              <button
+                type="button"
+                className={`${SECONDARY_BUTTON_SM} ${write.reason === null ? "sm:hidden" : ""}`}
+                disabled={write.reason !== null}
+                onClick={agree}
+              >
+                Agree new terms
+              </button>
+              <RestrictionNote reason={write.reason} />
+            </div>
+          )}
+          {terms.data && terms.data.history.length > 0 && (
+            <History rows={terms.data.history} inEffectId={inEffect?.id ?? null} />
+          )}
+        </RowParts>
+      </ClientRow>
+      {terms.data && (
+        <Drawer
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Agree new terms"
+          description={clientName}
+          width="lg"
         >
-          <p className="mt-1 text-meta opacity-90">
-            New terms would replace an agreement nobody can see. Try again above.
-          </p>
-        </NoticeBox>
-        </Panel>
-      ) : (
-        <>
-          <TermsFacts inEffect={inEffect} />
-          <InEffect row={inEffect} state={terms.data.state} />
-          <Drawer
-            open={open}
-            onClose={() => setOpen(false)}
-            title="Agree new terms"
-            description={tenant.name}
-            width="lg"
-          >
-            <TermsForm
-              key={inEffect?.id ?? "none"}
-              save={save}
-              onRecorded={() => setOpen(false)}
-              status={saveFeedback.status}
-              inEffect={inEffect}
-              confirmation={terms.data.loosening_confirmation}
-              write={write}
-            />
-          </Drawer>
-        </>
+          <TermsForm
+            key={inEffect?.id ?? "none"}
+            save={save}
+            onRecorded={() => setOpen(false)}
+            status={saveFeedback.status}
+            inEffect={inEffect}
+            confirmation={terms.data.loosening_confirmation}
+            write={write}
+          />
+        </Drawer>
       )}
-      </div>
-      <PlatformFeePanel tenantId={tenantId} />
-      </div>
-      </div>
-
-      {/* As broad as the page: eight columns of one price history, read across. */}
-      {terms.data && <History rows={terms.data.history} inEffectId={inEffect?.id ?? null} />}
-    </PageStack>
+    </>
   );
 }
 
@@ -172,7 +171,7 @@ export function CommercialsScreen({ tenantId }: { tenantId: string }) {
  * absent allowance and an allowance of zero are different terms.
  */
 function TermsFacts({ inEffect }: { inEffect: PlanRow | null }) {
-  useCopilotSurface({
+  useRowSurface({
     route: "/admin/tenants/{id}/commercials",
     title: "Commercial terms",
     realm: "admin",
@@ -207,9 +206,7 @@ function StateBanner({ state }: { state: string }) {
 function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
   if (!row)
     return (
-      <Panel>
-        <StateBanner state={state} />
-      </Panel>
+      <StateBanner state={state} />
     );
   // Unset terms are ABSENT, never zero: a rate of ₹0 is free minutes, an unset rate is a
   // plan that quotes none.
@@ -234,7 +231,6 @@ function InEffect({ row, state }: { row: PlanRow | null; state: string }) {
 
   return (
     <Section
-      panel
       headingLevel={3}
       title="In effect now"
       info="Unset is not zero: ₹0 means free minutes, unset means no rate quoted."

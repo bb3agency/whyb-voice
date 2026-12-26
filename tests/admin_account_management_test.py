@@ -382,7 +382,7 @@ async def test_the_trail_page_is_bounded(limit: int) -> None:
 #: The readiness screen's rule → remedy-screen table, as a path.
 _RULE_SCREENS_TSX = (
     Path(__file__).resolve().parents[1]
-    / "apps/web/src/app/admin/tenants/[tenantId]/readiness/page.tsx"
+    / "apps/web/src/app/admin/tenants/[tenantId]/readiness/ReadinessScreen.tsx"
 )
 
 

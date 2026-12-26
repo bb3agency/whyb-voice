@@ -1,6 +1,7 @@
 "use client";
 
-import { InfoTip } from "@/components/console/infoTip";
+import { PhoneForwarded } from "lucide-react";
+
 import { StatusPill } from "@/components/console/statusPill";
 import {
   CARRIER_LABEL,
@@ -12,12 +13,13 @@ import { Fact, ProblemNotice, Skeleton, formatIST, formatPhone } from "@/compone
 import { useAdminForwarding, type ForwardedLine } from "@/lib/api/forwarding";
 import { lookup } from "@/lib/lookup";
 
-import { FoldedPanel } from "../FoldedPanel";
+import { ClientRow } from "../clientRows";
+import { ROW } from "../tenantSections";
 
 /**
  * THE CLIENT'S EXISTING NUMBER, as an operator sees it (D-746): the published number, how it
  * forwards, whether the last test found it working, and the two findings a test records.
- * Read-only; the client runs the test from their own account. So it is folded behind its verdict, and opens itself when the forward is broken or has gone quiet.
+ * Read-only; the client runs the test from their own account. The folded row says its verdict.
  */
 /** A line's state in words; one this page does not know reads as not checked rather than ending the page. */
 function statusOf(status: ForwardedLine["status"]) {
@@ -27,36 +29,43 @@ function statusOf(status: ForwardedLine["status"]) {
 /** Label over a short value, two to a row on a phone and four beside the page's side column. */
 const FACT_GRID = "grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3 py-4 first:pt-0 last:pb-0";
 
+/** Their own number as a row: what the last test found, and a chip where callers may not get through. */
+export function ForwardingRow({ tenantId }: { tenantId: string }) {
+  const forwarding = useAdminForwarding(tenantId);
+  const lines = forwarding.data?.lines ?? null;
+  // The worst of them: one number that does not ring is not hidden behind one that does.
+  const broken = lines?.find((line) => line.status === "not_working");
+  const quiet = lines?.find((line) => line.quiet_since);
+  const first = broken ?? quiet ?? lines?.[0];
+  return (
+    <ClientRow
+      id={ROW.ownNumber}
+      title="Their own number"
+      tone="agent"
+      icon={PhoneForwarded}
+      failed={forwarding.isError && !forwarding.data}
+      value={
+        first && lines
+          ? `${statusOf(first.status).text}${lines.length > 1 ? `, and ${lines.length - 1} more` : ""}`
+          : lines
+            ? "None set up"
+            : null
+      }
+      chip={broken ? statusOf(broken.status).text : quiet ? "No calls lately" : undefined}
+      chipTone={broken ? statusOf(broken.status).tone : "warn"}
+      hint="The number the client already publishes, forwarded to their WHYB Voice number."
+      info="The client sets the forward on their own phone. The test call rings it from our side and records which number arrived and whether two calls at once got through."
+    >
+      <ForwardingCard tenantId={tenantId} />
+    </ClientRow>
+  );
+}
+
 export function ForwardingCard({ tenantId }: { tenantId: string }) {
   const forwarding = useAdminForwarding(tenantId);
   const data = forwarding.data;
-  const lines = data?.lines ?? null;
-  const first = lines?.[0];
   return (
-    <FoldedPanel
-      title="Existing number"
-      subtitle={
-        first ? (
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <StatusPill tone={statusOf(first.status).tone}>{statusOf(first.status).text}</StatusPill>
-            {first.quiet_since ? <StatusPill tone="warn">No calls lately</StatusPill> : null}
-            {lines.length > 1 ? `and ${lines.length - 1} more` : null}
-          </span>
-        ) : lines ? (
-          "None set up"
-        ) : undefined
-      }
-      defaultOpen={
-        forwarding.isError || (lines?.some((line) => line.status === "not_working" || line.quiet_since) ?? false)
-      }
-    >
-      <p className="mb-3 text-body text-ink-muted">
-        The number the client already publishes, forwarded to their WHYB Voice number.{" "}
-        <InfoTip label="Existing number">
-          The client sets the forward on their own phone. The test call rings it from our side and records which number
-          arrived and whether two calls at once got through.
-        </InfoTip>
-      </p>
+    <>
       {forwarding.isLoading ? (
         <Skeleton rows={3} label="Loading the client's existing number" />
       ) : forwarding.error || !data ? (
@@ -85,7 +94,7 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
                       "Not set yet"
                     )}
                   </Fact>
-                  {/* With one number the title already says this. */}
+                  {/* With one number the row already says this. */}
                   {data.lines.length > 1 && (
                     <Fact label="Forwarding">
                       <StatusPill tone={status.tone}>{status.text}</StatusPill>
@@ -116,6 +125,6 @@ export function ForwardingCard({ tenantId }: { tenantId: string }) {
           </dl>
         </div>
       )}
-    </FoldedPanel>
+    </>
   );
 }

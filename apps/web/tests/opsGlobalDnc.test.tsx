@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -295,10 +295,19 @@ describe("the platform-wide do-not-call list", () => {
 
   it("says once that the listed numbers are never dialled", async () => {
     const { container } = renderAdminPage(<GlobalDncPage />, routes());
-    // While the list is read the line's length is held by a sentence of the same words.
-    await waitFor(() => expect(container.querySelector('[data-slot="page-top"] b')).not.toBeNull());
-    expect(container.textContent).toContain("never called for any client");
-    expect(container.textContent).not.toContain("Numbers WHYB Voice never dials for any client");
+    await screen.findByRole("list", { name: "Numbers never called for any client" });
+    expect(container.textContent?.match(/never called for any client/gi)).toHaveLength(1);
+    expect(container.textContent).toContain("1 number.");
+  });
+
+  it("sorts by the day a number was added, the newest first until asked otherwise", async () => {
+    const older = entry({ id: "0192f0aa-7777-7000-8000-000000000002", phone_e164: "+919812349999", added_at: "2026-07-01T09:00:00Z" });
+    renderAdminPage(<GlobalDncPage />, routes({ [LIST_PATH]: [entry(), older] }));
+    const list = await screen.findByRole("list", { name: "Numbers never called for any client" });
+    const first = () => within(list).getAllByRole("listitem")[0]?.textContent;
+    expect(first()).toContain("+91 98765 43210");
+    fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), { target: { value: "oldest" } });
+    expect(first()).toContain("+91 98123 49999");
   });
 
   it("offers Release on a row the CLIENT surface calls unremovable", async () => {

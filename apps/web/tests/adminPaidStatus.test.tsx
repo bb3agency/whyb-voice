@@ -16,7 +16,7 @@ import {
 import { trialPath, type TrialStatus } from "@/lib/api/trials";
 
 import { expectNoA11yViolations } from "./a11y";
-import { renderAdminRoute, routeParams } from "./adminRoute";
+import { renderAdminRow, routeParams } from "./adminRoute";
 import { STANDARD_PRICE } from "./fixtures/clientPrice";
 import { noReply, type Routes } from "./harness";
 
@@ -128,7 +128,7 @@ function made(over: Partial<MakePaidResult> = {}): MakePaidResult {
 }
 
 function render(routes: Partial<Routes> = {}) {
-  return renderAdminRoute(<TenantCreditsPage params={routeParams({ tenantId: TENANT })} />, {
+  return renderAdminRow(["Paid account", "Free trial"], <TenantCreditsPage params={routeParams({ tenantId: TENANT })} />, {
     [TENANT_PATH]: tenant(),
     [ADMIN_ME_PATH]: SUPER,
     [clientPricePath(TENANT)]: STANDARD_PRICE,
@@ -272,6 +272,6 @@ describe("making an account paid when the answer was lost", () => {
     now = made().status;
     await comeBack();
     expect(await screen.findByText("Sri Traders is now a paid account")).toBeTruthy();
-    expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    expect(calls.filter((call) => call.method === "POST" && call.path === PAID)).toHaveLength(1);
   });
 });

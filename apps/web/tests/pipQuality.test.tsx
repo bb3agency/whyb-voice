@@ -25,11 +25,33 @@ function routes(over: Routes = {}): Routes {
   };
 }
 
+/** The tables stand in folded rows. */
+async function openRow(title: string) {
+  const head = await screen.findByRole("button", { name: title });
+  if (head.getAttribute("aria-expanded") === "false") fireEvent.click(head);
+  return head.closest("section") as HTMLElement;
+}
+
 describe("Pip quality (D-937)", () => {
+  it("says what each folded row holds, and opens it", async () => {
+    renderAdminPage(<PipQualityPage />, routes());
+    const review = await openRow("Answers to review");
+    expect(review.textContent).toContain("It missed the booking");
+    expect((await openRow("By area")).textContent).toContain("Leads is rated low1 low");
+    expect(screen.getByText(/6 of 10 answers did the job/)).toBeTruthy();
+    expect((await openRow("By tool")).textContent).toContain("1 tool");
+    expect(screen.getByRole("table", { name: "Pip's scores by tool" })).toBeTruthy();
+    expect((await openRow("Why people rated it down")).textContent).toContain("1 reason");
+    const limits = await openRow("Limits and backups");
+    expect(limits.textContent).toContain("2 hit the daily limit, 1 on backup");
+    expect(within(limits).getByText("Proposals accepted")).toBeTruthy();
+  });
+
   it("shows the server's scores by area with the low ones flagged", async () => {
     const { container } = renderAdminPage(<PipQualityPage />, routes());
 
-    const areas = await screen.findByRole("table", { name: "Pip's scores by area" });
+    await openRow("By area");
+    const areas = screen.getByRole("table", { name: "Pip's scores by area" });
     const leads = within(areas)
       .getAllByRole("row")
       .find((row) => (row.textContent ?? "").includes("Leads"));
@@ -44,7 +66,7 @@ describe("Pip quality (D-937)", () => {
   it("links each low score to example answers, ids only", async () => {
     const { container } = renderAdminPage(<PipQualityPage />, routes());
 
-    await screen.findByRole("table", { name: "Pip's scores by area" });
+    await openRow("Answers to review");
     expect(container.textContent).toContain("0192f0aa-2222-7000-8000-0000000000b1");
     expect(container.textContent).toContain("it missed the booking");
     expect(screen.getByRole("link", { name: "Open the client" }).getAttribute("href")).toBe(
@@ -52,12 +74,12 @@ describe("Pip quality (D-937)", () => {
     );
     expect(screen.getByRole("button", { name: "Copy the answer's id" })).toBeTruthy();
     expect(container.textContent).toContain("Of 10 answers: 9 Google");
-    expect(container.textContent).toContain("1 area is low.");
+    expect(container.textContent).toContain("1 low");
   });
 
   it("switches between the client Pip and the admin Pip, and between windows", async () => {
     const { calls } = renderAdminPage(<PipQualityPage />, routes());
-    await screen.findByRole("table", { name: "Pip's scores by area" });
+    await screen.findByRole("button", { name: "By area" });
 
     fireEvent.click(screen.getByRole("radio", { name: "Admin Pip" }));
     await waitFor(() =>

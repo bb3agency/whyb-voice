@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import ReplyTimesPage from "@/app/admin/ops/reply-times/page";
@@ -32,12 +32,40 @@ function rowOf(table: HTMLElement, text: string): string[] {
     .map((cell) => cell.textContent ?? "");
 }
 
+/** Every part is a row, folded until it is pressed. */
+async function openPart(name: string): Promise<HTMLElement> {
+  const row = await screen.findByRole("button", { name });
+  expect(row.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(row);
+  return row;
+}
+
+/** What the folded row says beside its name. */
+function rowText(name: string): string {
+  return screen.getByRole("button", { name }).closest("[data-fold-row] > div")?.textContent ?? "";
+}
+
+// A row remembers being open; each test starts on a page nobody has touched.
+beforeEach(() => window.localStorage.clear());
+
 describe("the voice response time report", () => {
+  it("says on each folded row what is in it", async () => {
+    renderAdminPage(<ReplyTimesPage />, routes());
+    await screen.findByRole("button", { name: "By client" });
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(rowText("By client")).toContain("3 slow calls");
+    expect(rowText("Slowest calls")).toMatch(/\d s, \d+ \w+/);
+    expect(rowText("Where the wait goes")).toMatch(/Mostly .+, \d\.\d s/);
+    expect(rowText("By call setting")).toContain("2 settings");
+    expect(rowText("More figures")).toContain("10 of 14 calls timed");
+  });
+
+
   it("leads with calls over the console target and the server's own figures", async () => {
     const { container } = renderAdminPage(<ReplyTimesPage />, routes());
 
-    await screen.findByRole("table", { name: "Reply times by client" });
-    expect(container.textContent).toContain("3 of 10 calls are over target");
+    await openPart("More figures");
+    expect(container.textContent).toContain("Calls over target3 of 10");
     expect(container.textContent).toContain("Target 1.6 s");
     expect(container.textContent).toContain("Target 2.2 s");
     // Seconds with one decimal, as a caller feels a wait; never recomputed.
@@ -94,17 +122,21 @@ describe("the voice response time report", () => {
   it("leaves the first word out when no call timed it", async () => {
     renderAdminPage(<ReplyTimesPage />, routes());
 
-    await screen.findByRole("table", { name: "Reply times by client" });
+    await screen.findByRole("button", { name: "By client" });
     expect(screen.queryByRole("heading", { name: "First word" })).toBeNull();
   });
 
-  it("opens a folded part from its jump", async () => {
+  it("opens the part a link names", async () => {
     renderAdminPage(<ReplyTimesPage />, routes());
 
     const day = await screen.findByRole("button", { name: "By day" });
     expect(day.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(screen.getByRole("link", { name: "By day" }));
+    act(() => {
+      window.location.hash = "reply-day";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
     expect(day.getAttribute("aria-expanded")).toBe("true");
+    window.location.hash = "";
   });
 
   it("splits the figures by the settings each call ran on", async () => {
@@ -121,7 +153,7 @@ describe("the voice response time report", () => {
   it("leads with the wait for an answer and keeps the first sound beside it (D-902)", async () => {
     const { container } = renderAdminPage(<ReplyTimesPage />, routes());
 
-    await screen.findByRole("table", { name: "Reply times by client" });
+    await openPart("More figures");
     expect(container.textContent).toContain("Usual wait");
     expect(container.textContent).toContain("Usual first sound");
     expect(container.textContent).toContain("0.8 s");
@@ -153,7 +185,7 @@ describe("the voice response time report", () => {
       routes({ [WINDOW_PATH(7)]: replyTimeReport({ split_by_turn_detection: [], split_by_agent: [] }) }),
     );
 
-    await screen.findByRole("table", { name: "Reply times by client" });
+    await openPart("Where the wait goes");
     expect(container.textContent).toContain("No turns timed step by step in this window");
   });
 
@@ -174,9 +206,9 @@ describe("the voice response time report", () => {
         hearing_processing_typical_ms: 74,
       }),
     });
-    renderAdminPage(<ReplyTimesPage />, routes({ [WINDOW_PATH(7)]: timed }));
+    const { container: across } = renderAdminPage(<ReplyTimesPage />, routes({ [WINDOW_PATH(7)]: timed }));
 
-    const across = await screen.findByRole("region", { name: "Across every client" });
+    await openPart("More figures");
     expect(across.textContent).toContain("Model alone");
     expect(across.textContent).toContain("412 ms");
     expect(across.textContent).toContain("9 calls timed");
@@ -187,15 +219,16 @@ describe("the voice response time report", () => {
   });
 
   it("leaves the providers' own timings out on calls no provider timed", async () => {
-    renderAdminPage(<ReplyTimesPage />, routes());
+    const { container: across } = renderAdminPage(<ReplyTimesPage />, routes());
 
-    const across = await screen.findByRole("region", { name: "Across every client" });
+    await openPart("More figures");
     expect(across.textContent).not.toContain("Model alone");
   });
 
   it("shows a withheld slow figure as a dash, never as zero", async () => {
     renderAdminPage(<ReplyTimesPage />, routes());
 
+    await openPart("By client");
     const table = await screen.findByRole("table", { name: "Reply times by client" });
     const cells = rowOf(table, "Sri Dental");
     expect(cells).toContain("—");
@@ -204,6 +237,7 @@ describe("the voice response time report", () => {
 
   it("shows a few figures at a time, and every one of them by the choice above the tables", async () => {
     renderAdminPage(<ReplyTimesPage />, routes());
+    await openPart("By client");
     const table = await screen.findByRole("table", { name: "Reply times by client" });
     const heads = () => within(table).getAllByRole("columnheader").map((head) => head.textContent);
     expect(heads()).toEqual(["Client", "Over target", "Calls", "Usual wait", "Slow wait"]);
@@ -218,7 +252,7 @@ describe("the voice response time report", () => {
       <ReplyTimesPage />,
       routes({ [WINDOW_PATH(7)]: replyTimeReport({ overall: figures({ calls_answer_measured: 0, calls_over_target: 0 }) }) }),
     );
-    await screen.findByRole("table", { name: "Reply times by client" });
+    await openPart("More figures");
     expect(container.textContent).toContain("No call has an answer time yet.");
     expect(container.textContent).not.toContain("0 of 0");
   });
@@ -226,6 +260,7 @@ describe("the voice response time report", () => {
   it("links a slow call to the client's own call screen through view-as", async () => {
     renderAdminPage(<ReplyTimesPage />, routes());
 
+    await openPart("Slowest calls");
     const table = await screen.findByRole("table", { name: "Slowest calls" });
     const link = within(table).getAllByRole("link")[0];
     expect(decodeURIComponent(link.getAttribute("href") ?? "")).toContain(`/calls/${SLOW_CALL_ID}`);
@@ -262,7 +297,9 @@ describe("the voice response time report", () => {
     fireEvent.click(await screen.findByRole("button", { name: "By agent" }));
     await screen.findByRole("table", { name: "Reply times by agent" });
     expect(container.textContent).toContain("These figures cover only the most recent calls");
-    expect(container.textContent).toContain("of 80");
+    expect(rowText("By agent")).toContain("80 agents");
+    fireEvent.click(screen.getByRole("button", { name: "About by agent" }));
+    expect(document.body.textContent).toContain("agents with the most calls over target, of 80");
   });
 
   it("asks the API for the window the control picks", async () => {
@@ -271,7 +308,7 @@ describe("the voice response time report", () => {
       routes({ [WINDOW_PATH(30)]: replyTimeReport({ window_days: 30 }) }),
     );
 
-    await screen.findByRole("table", { name: "Reply times by client" });
+    await screen.findByRole("button", { name: "By client" });
     fireEvent.click(screen.getByRole("radio", { name: "30 days" }));
     await waitFor(() => {
       expect(calls.some((call) => call.path === WINDOW_PATH(30))).toBe(true);

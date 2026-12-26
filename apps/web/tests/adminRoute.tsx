@@ -1,7 +1,10 @@
-import { act } from "@testing-library/react";
-import { Suspense, type ReactElement } from "react";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { Suspense, type ReactElement, type ReactNode } from "react";
 
-import { renderAdminPage, type ClientPageRender, type Routes } from "./harness";
+import { ClientRows, ClientTab } from "@/app/admin/tenants/[tenantId]/clientRows";
+import { currentISTMonth } from "@/lib/api/invoice";
+
+import { renderAdminPage, stillLoading, type ClientPageRender, type Routes } from "./harness";
 
 /**
  * `renderAdminPage`, for the admin screens that take a `params` PROMISE.
@@ -30,12 +33,70 @@ import { renderAdminPage, type ClientPageRender, type Routes } from "./harness";
  * is a diagnosis nobody should have to make twice. Awaiting an async `act` around the
  * render lets the params promise settle before the test looks.
  */
+/**
+ * What the OTHER rows of one client's tab read for their folded line. A page of one client is a tab of
+ * rows, and a test is about one of them: its neighbours are left loading, which says nothing on screen,
+ * and a test that is about one names its route, which wins over this.
+ */
+export function neighbourRows(routes: Routes): Routes {
+  const tenant = Object.keys(routes)
+    .map((key) => /\/v1\/admin\/(?:tenants|organizations|numbers\/tenants)\/([^/?]+)/.exec(key)?.[1])
+    .find((id) => id !== undefined);
+  if (tenant === undefined) return {};
+  const month = currentISTMonth();
+  const paths = [
+    `tenants/${tenant}`,
+    ...["platform-fee", "margin", "commercial-terms", "client-price", "paid", "trial", "wallet"].map((part) => `tenants/${tenant}/${part}`),
+    ...[`invoice?month=${month}`, `spend?month=${month}`, "credits?limit=50"].map((part) => `tenants/${tenant}/${part}`),
+    ...["lead-fields", "kyc", "regulated-caller", "readiness"].map((part) => `tenants/${tenant}/${part}`),
+    ...["business-profile", "profile", "members", "invitations", "activity?limit=25&offset=0", "feature-flags", "closure", "whatsapp-alerts"].map((part) => `tenants/${tenant}/${part}`),
+    ...["call-lines", "call-handling", "llm-defaults"].map((part) => `organizations/${tenant}/${part}`),
+    `numbers/tenants/${tenant}`,
+    "numbers/accounts",
+    "me",
+    `forwarding/tenants/${tenant}?limit=5`,
+  ].map((path) => `/v1/admin/${path}`);
+  return Object.fromEntries(
+    [...paths, "/v1/agents", "/v1/compliance/kyc", "/v1/billing/caps", "/v1/campaigns/numbers", "/v1/campaigns/templates"].map((path) => [`GET ${path}`, stillLoading()]),
+  );
+}
+
+/** One row alone, open, in the tab it belongs to: for a test of a row's own file. */
+export function OpenRow({ tenantId, tab, id, children }: { tenantId: string; tab: string; id: string; children: ReactNode }) {
+  return (
+    <ClientTab tenantId={tenantId} tab={tab} at="" opens={[id]}>
+      <ClientRows>{children}</ClientRows>
+    </ClientTab>
+  );
+}
+
+/** Opens one of a tab's rows by its name, as a press on the folded line does. */
+export async function openRow(name: string): Promise<void> {
+  const button = await screen.findByRole("button", { name });
+  if (button.getAttribute("aria-expanded") === "true") return;
+  await act(async () => {
+    fireEvent.click(button);
+  });
+}
+
+/** `renderAdminRoute`, and then the named rows of the tab opened. */
+export async function renderAdminRow(rows: string | string[], ui: ReactElement, routes: Routes): Promise<ClientPageRender> {
+  const result = await renderAdminRoute(ui, routes);
+  for (const row of [rows].flat()) await openRow(row);
+  return result;
+}
+
 export async function renderAdminRoute(
   ui: ReactElement,
   routes: Routes,
 ): Promise<ClientPageRender> {
   let result!: ClientPageRender;
   await act(async () => {
+    // Into the test's own table and not a copy of it: a test changes an answer by writing to it. The
+    // verb's own key is looked up first, so a route named by its path alone must have no such rival.
+    for (const [key, answer] of Object.entries(neighbourRows(routes))) {
+      if (!Object.hasOwn(routes, key) && !Object.hasOwn(routes, key.slice("GET ".length))) routes[key] = answer;
+    }
     result = renderAdminPage(<Suspense fallback={null}>{ui}</Suspense>, routes);
   });
   return result;

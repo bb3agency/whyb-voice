@@ -15,7 +15,7 @@ import { displayValue } from "./configControl";
  * section from a key's prefix.
  */
 
-/** A section in the screen's menu. */
+/** A section, as one row of the screen. */
 export interface ScreenSection {
   id: string;
   label: string;
@@ -25,7 +25,7 @@ export interface ScreenSection {
 /** Vendor credentials and key management: `platform:secrets`, not part of the settings read. */
 export const CREDENTIALS_SECTION: ScreenSection = {
   id: "credentials",
-  label: "Credentials and keys",
+  label: "Keys",
   hint: "Vendor keys the platform signs in with. A stored key can be replaced, never shown.",
 };
 
@@ -60,10 +60,28 @@ export function servedSections(config: ConfigList): ConfigSection[] {
   return orphaned ? [...config.sections, UNFILED] : config.sections;
 }
 
-/** The menu: the served sections then credentials, or the fallback then credentials. */
+/**
+ * A shorter name for a row than the server's own. The search still finds the section by the longer one,
+ * which is what a runbook or an older note calls it.
+ */
+const ROW_NAMES: Record<string, string> = {
+  telephony: "Phone lines",
+  "calling-limits": "Calling limits",
+  "language-models": "AI models",
+  billing: "Prices and costs",
+  security: "Security",
+  infrastructure: "Server",
+};
+
+/** What the screen calls a served section. */
+export function sectionLabel(section: Pick<ConfigSection, "id" | "label">): string {
+  return lookup(ROW_NAMES, section.id) ?? section.label;
+}
+
+/** The rows: the served sections then credentials, or the fallback then credentials. */
 export function screenSections(served: ConfigSection[] | undefined): ScreenSection[] {
   const settings = served ?? [SETTINGS_FALLBACK];
-  return [...settings.map(({ id, label, hint }) => ({ id, label, hint })), CREDENTIALS_SECTION];
+  return [...settings.map((section) => ({ id: section.id, label: sectionLabel(section), hint: section.hint })), CREDENTIALS_SECTION];
 }
 
 /** The settings of one section, in the order the server sent them. */
@@ -168,7 +186,7 @@ export function filterAcrossSections(
     .map((section) => ({
       section,
       fields: fieldsIn(section, config).filter((field) =>
-        matchesFilter(field, filter, section.label),
+        matchesFilter(field, filter, `${section.label} ${sectionLabel(section)}`),
       ),
     }))
     .filter((group) => group.fields.length > 0);
@@ -354,7 +372,7 @@ export function searchTargets(
       kind: "section",
       anchor: sectionAnchor(section.id),
       section: section.id,
-      title: section.label,
+      title: sectionLabel(section),
       detail: section.hint,
       words: [section.label, section.hint, ...section.subsections.map((sub) => sub.label)],
     });
@@ -382,7 +400,7 @@ export function searchTargets(
     section: CREDENTIALS_SECTION.id,
     title: CREDENTIALS_SECTION.label,
     detail: CREDENTIALS_SECTION.hint,
-    words: [CREDENTIALS_SECTION.label, "credentials", "keys", "api key", "secret", "vendor key", "rotate", "key management"],
+    words: [CREDENTIALS_SECTION.label, "credentials and keys", "credentials", "keys", "api key", "secret", "vendor key", "rotate", "key management"],
   });
   for (const key of credentialKeys ?? []) {
     targets.push({

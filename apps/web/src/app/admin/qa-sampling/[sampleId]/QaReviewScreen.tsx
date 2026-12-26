@@ -156,7 +156,7 @@ export function QaReviewScreen({ sampleId }: { sampleId: string }) {
   return (
     <PageStack>
       <PageTop
-        back={{ href: queueHref, label: "Call quality checks" }}
+        back={{ href: queueHref, label: "Call quality" }}
         title={sample?.tenant_name ?? "This call"}
         summary={
           call && sample
@@ -199,6 +199,7 @@ export function QaReviewScreen({ sampleId }: { sampleId: string }) {
              now stands, so a race resolves to the verdict the server stored, never the one
              this browser sent. */
           verdict={review.data?.verdict ?? detail.data.sample.verdict}
+          reviewedAt={review.data?.reviewed_at ?? detail.data.sample.reviewed_at}
           status={reviewFeedback.status}
           error={review.error}
           onRecord={(verdict) => reviewFeedback.run(verdict)}
@@ -212,6 +213,7 @@ export function QaReviewScreen({ sampleId }: { sampleId: string }) {
 function Review({
   data,
   verdict,
+  reviewedAt,
   status,
   error,
   onRecord,
@@ -219,6 +221,7 @@ function Review({
 }: {
   data: QaSampleDetail;
   verdict: QaVerdict | null;
+  reviewedAt: string | null;
   status: FeedbackStatus;
   error: unknown;
   onRecord: (verdict: QaVerdict) => void;
@@ -237,7 +240,7 @@ function Review({
               <WhatToCheck />
               <div>
                 {verdict ? (
-                  <Recorded data={data} verdict={verdict} next={next} />
+                  <Recorded data={data} verdict={verdict} reviewedAt={reviewedAt} next={next} />
                 ) : (
                   <VerdictForm status={status} error={error} onRecord={onRecord} />
                 )}
@@ -398,10 +401,12 @@ function VerdictForm({
 function Recorded({
   data,
   verdict,
+  reviewedAt,
   next,
 }: {
   data: QaSampleDetail;
   verdict: QaVerdict;
+  reviewedAt: string | null;
   next: ReactNode;
 }) {
   const { sample, call } = data;
@@ -417,6 +422,7 @@ function Recorded({
           </span>
         </p>
         <p className="mt-1 text-meta text-ink-muted">{recorded.meaning}</p>
+        {reviewedAt ? <p className="mt-1 text-meta text-ink-muted">Reviewed {formatIST(reviewedAt)}</p> : null}
       </div>
       {followUp && (
         <div>

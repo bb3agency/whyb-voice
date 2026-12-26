@@ -1,23 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useIsFetching } from "@tanstack/react-query";
 import Link from "next/link";
+import { Ear, Globe, Languages, MessageSquareQuote, Volume2 } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
+import { FoldGroup, FoldSection, NOT_LOADED } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
-import { FoldPanel } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { EVEN_ROWS, OPEN_ALL_UNDER } from "@/components/console/rowValue";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
-  FIELD,
-  FIELD_HINT,
-  FIELD_LABEL,
+  FIELD_INLINE,
   PRIMARY_BUTTON,
   ProblemNotice,
   SECONDARY_BUTTON,
   Skeleton,
+  formatCount,
+  formatCountOf,
 } from "@/components/ui";
 import { callWordsKeys } from "@/lib/api/callWords";
 import {
@@ -69,14 +73,71 @@ function useLandOnFold(landed: number) {
   }, [landed]);
 }
 
-/** One language's standing and its one next step. */
-function LanguageRow({ row, first }: { row: LanguageSummary; first: boolean }) {
+/**
+ * What stands in a row, and nothing before the row is first opened. `FoldSection` hides its body and
+ * tells nobody, so the attribute is watched.
+ */
+function WhenOpened({ onOpen, children }: { onOpen: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    const fold = box.current?.parentElement;
+    if (!fold || opened) return undefined;
+    const read = () => {
+      if (fold.hidden) return;
+      setOpened(true);
+      onOpen();
+    };
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(fold, { attributes: true, attributeFilter: ["hidden"] });
+    return () => watch.disconnect();
+  }, [opened, onOpen]);
+  return <div ref={box}>{opened ? children : null}</div>;
+}
+
+/** The one next step of the language that needs one first, beside the page's name. */
+function NextStep({ row }: { row: LanguageSummary }) {
+  if (row.review_left === 0) {
+    return (
+      <Link href={reviewHref(row.language, true)} className={PRIMARY_BUTTON}>
+        Publish {row.name}
+      </Link>
+    );
+  }
+  return (
+    <Link
+      href={reviewHref(row.language)}
+      className={PRIMARY_BUTTON}
+      aria-label={`Review ${row.name}, ${row.review_left} left`}
+    >
+      Review {row.name}
+    </Link>
+  );
+}
+
+/** Every language clients can choose, on its row's one line. */
+function languagesLine(inUse: readonly LanguageSummary[]): string {
+  const only = inUse.length === 1 ? inUse[0]! : null;
+  if (only) {
+    return only.review_left > 0
+      ? `${only.name}, ${only.review_total - only.review_left} of ${only.review_total} checked`
+      : `${only.name}, all checked`;
+  }
+  const left = inUse.filter((row) => row.review_left > 0);
+  return left.length === 0
+    ? `${inUse.length} in use, all checked`
+    : `${inUse.length} in use, ${left.map((row) => row.name).join(", ")} still to check`;
+}
+
+/** One language's standing and what can be done with it. */
+function LanguageRow({ row }: { row: LanguageSummary }) {
   const done = row.review_total - row.review_left;
   const stamp = reviewStamp(row);
   return (
     <li className="flex flex-wrap items-center gap-x-6 gap-y-3 py-4 first:pt-0 last:pb-0">
       <div className="min-w-0 flex-1 basis-56">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-heading text-ink">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body font-semibold text-ink">
           {row.name}
           {row.review_left === 0 ? <StatusPill tone="ok">All checked</StatusPill> : null}
         </p>
@@ -92,7 +153,7 @@ function LanguageRow({ row, first }: { row: LanguageSummary; first: boolean }) {
         {row.unpublished_changes > 0 ? (
           <Link
             href={reviewHref(row.language, true)}
-            className={row.review_left === 0 && first ? PRIMARY_BUTTON : SECONDARY_BUTTON}
+            className={SECONDARY_BUTTON}
             aria-label={`Publish ${row.name}`}
           >
             Publish
@@ -101,7 +162,7 @@ function LanguageRow({ row, first }: { row: LanguageSummary; first: boolean }) {
         {row.review_left > 0 ? (
           <Link
             href={reviewHref(row.language)}
-            className={first ? PRIMARY_BUTTON : SECONDARY_BUTTON}
+            className={SECONDARY_BUTTON}
             aria-label={done === 0 ? undefined : `Carry on, ${row.review_left} left in ${row.name}`}
           >
             {done === 0 ? `Review ${row.name}` : `Carry on, ${row.review_left} left`}
@@ -115,7 +176,7 @@ function LanguageRow({ row, first }: { row: LanguageSummary; first: boolean }) {
 /**
  * Ops > How agents speak (D-1137): the words agents use, the fixed lines callers hear, how each
  * language sounds and what the call checks listen for. The way to go through a language is its
- * review (`review/ReviewScreen`); the folds here are for finding one thing and correcting it.
+ * review (`review/ReviewScreen`); the rows here are for finding one thing and correcting it.
  */
 export function HowAgentsSpeakScreen() {
   const access = useAdminAccess("ops:manage", "change how agents speak");
@@ -134,7 +195,7 @@ export function HowAgentsSpeakScreen() {
   useLandOnFold([view.data, lines.data, listening && !readingWords].filter(Boolean).length);
   const inUse = list.data?.languages.filter((row) => row.in_use) ?? [];
   const later = list.data?.languages.filter((row) => !row.in_use) ?? [];
-  // With no language on offer at all the card above says it once for every one.
+  // With no language on offer at all the line under the rows says it once for every one.
   const waits = inUse.length > 0 && later.some((row) => row.language === language);
   const next = inUse.find((row) => row.review_left > 0 || row.unpublished_changes > 0);
 
@@ -146,14 +207,21 @@ export function HowAgentsSpeakScreen() {
     ) : (
       <Skeleton rows={4} label="Loading the words" />
     );
-  const unchecked = (kinds: readonly EntryKind[]) => {
-    const left = view.data?.entries.filter((e) => kinds.includes(e.kind) && e.status === "needs_review").length ?? 0;
-    return left > 0 ? `${left} not checked` : null;
-  };
+  const toCheck = (kinds: readonly EntryKind[]) =>
+    view.data?.entries.filter((e) => kinds.includes(e.kind) && e.status === "needs_review").length ?? null;
+  const unread = view.error != null && !view.data;
+  const wordsLeft = toCheck(["swap"]);
+  const soundLeft = toCheck(SOUND_KINDS);
+  const words = view.data?.entries.filter((e) => e.kind === "swap" && e.status !== "retired").length;
+  const said = lines.data?.lines.filter((group) => group.languages.some((row) => row.language === language)).length;
+  const notPublished = inUse.reduce((sum, row) => sum + row.unpublished_changes, 0);
+  const openListening = useCallback(() => setListening(true), []);
+  const reviewable = view.data && !view.data.in_use && view.data.review_left > 0 ? view.data : null;
 
   return (
-    <PageStack rows>
-      <PageTop summary="The words and lines agents say, in each language. Check them once, then publish." />
+    <PageStack className="relative">
+      <CampaignTop list />
+      <PageTop actions={next && !access.refused ? <NextStep row={next} /> : undefined} />
       {access.refused ? (
         <Panel>
           <Refused reason={access.reason} />
@@ -168,101 +236,124 @@ export function HowAgentsSpeakScreen() {
         </Panel>
       ) : (
         <>
-          <Panel>
-            {inUse.length > 0 ? (
-              <ul className="divide-y divide-line">
+          {/* With no language there is nothing to choose, and no words to list. */}
+          {language !== null ? (
+            <label className="block sm:w-fit lg:absolute lg:-top-13 lg:right-0" htmlFor="speak-language">
+              <span className="sr-only">Show the words in</span>
+              <select
+                id="speak-language"
+                value={language}
+                onChange={(e) => setPicked(e.target.value)}
+                aria-describedby={waits ? "speak-language-waits" : undefined}
+                className={`${FIELD_INLINE} max-sm:w-full`}
+              >
                 {inUse.map((row) => (
-                  <LanguageRow key={row.language} row={row} first={row.language === next?.language} />
+                  <option key={row.language} value={row.language}>
+                    {row.name}
+                  </option>
                 ))}
-              </ul>
-            ) : (
-              <p className="text-body text-ink-muted">Clients cannot choose a language yet.</p>
-            )}
-          </Panel>
+                {later.length > 0 ? (
+                  <optgroup label="Clients cannot choose yet">
+                    {later.map((row) => (
+                      <option key={row.language} value={row.language}>
+                        {row.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
+              </select>
+            </label>
+          ) : null}
 
           <div className="flex min-w-0 flex-col gap-3">
-            {/* With no language there is nothing to choose, and no words to list. */}
-            {language !== null ? (
-              <>
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-                    <label className="block w-full sm:w-72" htmlFor="speak-language">
-                      <span className={FIELD_LABEL}>Show the words in</span>
-                      <select
-                        id="speak-language"
-                        value={language}
-                        onChange={(e) => setPicked(e.target.value)}
-                        aria-describedby={waits ? "speak-language-waits" : undefined}
-                        className={FIELD}
-                      >
-                        {inUse.map((row) => (
-                          <option key={row.language} value={row.language}>
-                            {row.name}
-                          </option>
-                        ))}
-                        {later.length > 0 ? (
-                          <optgroup label="Clients cannot choose yet">
-                            {later.map((row) => (
-                              <option key={row.language} value={row.language}>
-                                {row.name}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ) : null}
-                      </select>
-                    </label>
-                    {view.data && !view.data.in_use && view.data.review_left > 0 ? (
-                      <Link href={reviewHref(view.data.language)} className={SECONDARY_BUTTON}>
-                        Review {view.data.name}
-                      </Link>
-                    ) : null}
-                  </div>
-                  {waits ? (
-                    <p id="speak-language-waits" className={FIELD_HINT}>
-                      Clients cannot choose {view.data?.name ?? "it"} yet.
-                    </p>
-                  ) : null}
-                </div>
-                <FoldPanel
-                  id="words"
-                  title="Words agents use"
-                  hint="The everyday word for a formal one."
-                  aside={unchecked(["swap"])}
-                  defaultOpen={false}
+            <div className={OPEN_ALL_UNDER}>
+              <FoldGroup rows className={EVEN_ROWS}>
+                {language !== null ? (
+                  <>
+                    <FoldSection
+                      id="words"
+                      title="Words agents use"
+                      tone="script"
+                      icon={Languages}
+                      hint="The everyday word for a formal one."
+                      value={unread ? NOT_LOADED : words === undefined ? null : `${formatCount(words)} everyday ${words === 1 ? "word" : "words"}`}
+                      aside={wordsLeft ? `${wordsLeft} to check` : undefined}
+                      done={wordsLeft === 0}
+                    >
+                      {entries(["swap"])}
+                    </FoldSection>
+                    <FoldSection
+                      id="lines"
+                      title="Lines callers hear"
+                      tone="details"
+                      icon={MessageSquareQuote}
+                      hint="The same sentence on every call."
+                      value={lines.error != null && !lines.data ? NOT_LOADED : said === undefined ? null : formatCountOf(said, "line")}
+                      aside={unwritten ? `${unwritten} ${unwritten === 1 ? "needs" : "need"} your words` : undefined}
+                      done={unwritten === 0}
+                    >
+                      <LinesSection key={language} language={language} enabled />
+                    </FoldSection>
+                    <FoldSection
+                      id="sound"
+                      title="How it sounds"
+                      tone="materials"
+                      icon={Volume2}
+                      hint="Openings, short words, numbers and sample calls."
+                      value={unread ? NOT_LOADED : "Openings, numbers, sample calls"}
+                      aside={soundLeft ? `${soundLeft} to check` : undefined}
+                      done={soundLeft === 0}
+                    >
+                      {entries(SOUND_KINDS)}
+                    </FoldSection>
+                  </>
+                ) : null}
+                <FoldSection
+                  id="listening"
+                  title="What we listen for"
+                  tone="settings"
+                  icon={Ear}
+                  hint="Word lists behind the call checks, in every language."
+                  value="Word lists behind the checks"
                 >
-                  {entries(["swap"])}
-                </FoldPanel>
-                <FoldPanel
-                  id="lines"
-                  title="Lines callers hear"
-                  hint="The same sentence on every call."
-                  aside={unwritten ? `${unwritten} ${unwritten === 1 ? "needs" : "need"} your words` : null}
-                  defaultOpen={false}
-                >
-                  <LinesSection key={language} language={language} enabled />
-                </FoldPanel>
-                <FoldPanel
-                  id="sound"
-                  title="How it sounds"
-                  hint="Openings, short words, numbers and sample calls."
-                  aside={unchecked(SOUND_KINDS)}
-                  defaultOpen={false}
-                >
-                  {entries(SOUND_KINDS)}
-                </FoldPanel>
-              </>
+                  <WhenOpened onOpen={openListening}>
+                    <ListeningSection enabled />
+                  </WhenOpened>
+                </FoldSection>
+                {inUse.length > 0 ? (
+                  <FoldSection
+                    id="languages"
+                    title="Languages"
+                    tone="add"
+                    icon={Globe}
+                    hint="Check a language once, then publish it. Nothing changes for callers before that."
+                    value={languagesLine(inUse)}
+                    aside={notPublished > 0 ? `${notPublished} not published` : undefined}
+                    done={next === undefined}
+                  >
+                    <ul className="divide-y divide-line">
+                      {inUse.map((row) => (
+                        <LanguageRow key={row.language} row={row} />
+                      ))}
+                    </ul>
+                  </FoldSection>
+                ) : null}
+              </FoldGroup>
+            </div>
+            {inUse.length === 0 || waits || reviewable ? (
+              <p id="speak-language-waits" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-meta text-ink-muted">
+                {inUse.length === 0
+                  ? "Clients cannot choose a language yet."
+                  : waits
+                    ? `Clients cannot choose ${view.data?.name ?? "it"} yet.`
+                    : null}
+                {reviewable ? (
+                  <Link href={reviewHref(reviewable.language)} className={TEXT_ACTION}>
+                    Review {reviewable.name}
+                  </Link>
+                ) : null}
+              </p>
             ) : null}
-            <FoldPanel
-              id="listening"
-              title="Advanced: what the system listens for"
-              hint="Word lists behind the call checks, in every language."
-              defaultOpen={false}
-              onOpenChange={(open) => {
-                if (open) setListening(true);
-              }}
-            >
-              {listening ? <ListeningSection enabled /> : null}
-            </FoldPanel>
           </div>
         </>
       )}

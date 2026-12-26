@@ -3,7 +3,7 @@ what each answered call, lead and reached goal cost them (D-944).
 
 REPLY SPEED. The figure is the voice platform's answer time (`CallQuality.answer_ms_*`,
 D-902): the caller falling silent to the first word of the actual answer. Aggregated with the
-admin Voice response time screen's rules, imported rather than restated
+admin Response time screen's rules, imported rather than restated
 (`ops/reply_times.median_or_none` / `p90_or_none`): the typical wait is the median of the
 calls' own medians, the slow wait the 90th percentile of their p90s, withheld below
 `P90_MIN_CALLS` calls. A call with no answer time is not measured, never zero. Weeks are IST

@@ -183,7 +183,7 @@ const SHORT_LIST = 8;
 const NAMED = 3;
 
 /** A value saved here or on the server itself is the one in force. */
-function inForce(secret: PlatformSecret): boolean {
+export function inForce(secret: PlatformSecret): boolean {
   return secret.installed || secret.shadowed_by_env;
 }
 

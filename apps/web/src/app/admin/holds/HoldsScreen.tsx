@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 
-import { LIST_HEAD, StatusPill } from "@/components/admin/kit";
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, formatISTDate } from "@/components/ui";
+import { NAME_LINK, QueueList, QueueRow } from "@/app/admin/QueueRow";
+import { StatusPill } from "@/components/admin/kit";
+import { NoticeBox, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST } from "@/components/ui";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
@@ -28,7 +28,7 @@ import { noFill } from "@/lib/copilot/types";
  * when the client emailed to ask why nothing
  * worked, which is worst for the accounts that never complain and simply churn.
  *
- * - **The wait is the headline**, as a banded DURATION, never a date to subtract.
+ * - **The wait is on every row**, as a banded DURATION, never a date to subtract.
  * - **Every row ends in a control**: each rule names the screen that clears it, deduped by
  *   destination, and a rule this build does not know still sends the operator somewhere real.
  * - **Empty is the GOOD state**, and is said only when the server answered. A failed or
@@ -88,59 +88,41 @@ export function HoldsScreen() {
     apply: noFill,
   });
 
-  const answered = !queue.isLoading && !queue.error && queue.data !== undefined;
-
   return (
     <PageStack>
-      {/* The count an operator carries away, "how many, and is anything rotting", derived from
-          the rows rather than read off the first one, so it holds if the order ever changes. */}
       <PageTop
-        summaryPending={queue.isLoading && "3 accounts waiting. Longest wait: 13 days. These clients cannot call out until we act."}
         status={
-          answered && breaching.length > 0 ? (
-            <StatusPill tone="stop">{breaching.length} waiting over a week</StatusPill>
-          ) : undefined
-        }
-        summary={
-          queue.isLoading ? undefined : (
-          <>
-            {answered && rows.length > 0 ? (
-              <>
-                <b>
-                  {rows.length} {rows.length === 1 ? "account" : "accounts"} waiting
-                </b>
-                . Longest wait: <b>{waitedFor(longestWait(rows), now)}</b>.{" "}
-              </>
-            ) : null}
-            {answered && rows.length === 0 ? null : "These clients cannot call out until we act. "}
-            <InfoTip label="this list">
-              The longest wait comes first. A row leaves when its hold is cleared.
-            </InfoTip>
-          </>
-          )
+          <InfoTip label="held accounts" align="start">
+            These clients cannot call out until we act. The longest wait comes first. A row leaves when its hold is cleared.
+          </InfoTip>
         }
       />
-
-      <Panel>
-        {queue.isLoading ? (
-          <Skeleton rows={4} />
-        ) : queue.error ? (
-          <ProblemNotice
-            error={queue.error}
-            what="Held accounts did not load."
-            note="Someone may still be waiting."
-            onRetry={() => void queue.refetch()}
-          />
-        ) : !answered ? (
-          <NoticeBox tone="warn" title="Held accounts did not load">
-            <p>Someone may still be waiting.</p>
-          </NoticeBox>
-        ) : rows.length === 0 ? (
-          <EmptyState message="Nobody is waiting on us." />
-        ) : (
-          <HoldList rows={rows} now={now} />
-        )}
-      </Panel>
+      {queue.isLoading || queue.error || queue.data === undefined || rows.length === 0 ? (
+        <Panel>
+          {queue.isLoading ? (
+            <Skeleton rows={4} />
+          ) : queue.error ? (
+            <ProblemNotice
+              error={queue.error}
+              what="Held accounts did not load."
+              note="Someone may still be waiting."
+              onRetry={() => void queue.refetch()}
+            />
+          ) : queue.data === undefined ? (
+            <NoticeBox tone="warn" title="Held accounts did not load">
+              <p>Someone may still be waiting.</p>
+            </NoticeBox>
+          ) : (
+            <EmptyState message="Nobody is waiting on us." />
+          )}
+        </Panel>
+      ) : (
+        <QueueList label="Accounts held on us">
+          {rows.map((row) => (
+            <HoldRow key={row.tenant_id} row={row} now={now} sameName={rows.some((other) => other !== row && other.name === row.name)} />
+          ))}
+        </QueueList>
+      )}
     </PageStack>
   );
 }
@@ -152,38 +134,7 @@ function longestWait(rows: HeldTenant[]): string {
   ).signed_up_at;
 }
 
-/** The heads and each row are separate grids, so no track may be `auto`: it would be sized from
- *  each row's own button and the heads would stand beside their columns. */
-const GRID = "md:grid md:grid-cols-[minmax(0,1.2fr)_10rem_minmax(0,1.2fr)_10rem] md:items-start md:gap-5";
-
-/**
- * A list rather than a table: each row is a short work item (who, how long, why, the next
- * step) that has to read on a phone without a sideways scroll. The column header is for the
- * wide layout only; on a phone each row stacks.
- */
-function HoldList({ rows, now }: { rows: HeldTenant[]; now: number }) {
-  return (
-    <div>
-      <div
-        aria-hidden
-        className={`hidden border-b border-line pb-2 ${LIST_HEAD} ${GRID}`}
-      >
-        <span>Client</span>
-        <span>Waiting</span>
-        <span>Held on</span>
-        <span>Next step</span>
-      </div>
-      <ul aria-label="Accounts held on us" className="divide-y divide-line">
-        {rows.map((row) => (
-          <HoldRow key={row.tenant_id} row={row} now={now} />
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
-  const band = waitBand(row.signed_up_at, now);
+function HoldRow({ row, now, sameName }: { row: HeldTenant; now: number; sameName: boolean }) {
   // Two rules can share a remedy (`kyc_missing` and `kyc_not_verified`), so destinations
   // are deduped by href rather than offering the same page twice.
   const remedies = new Map<string, string>();
@@ -191,76 +142,40 @@ function HoldRow({ row, now }: { row: HeldTenant; now: number }) {
     const copy = holdRule(rule);
     if (copy) remedies.set(copy.screen(row.tenant_id), copy.cta);
   }
-  const unknown = row.holds.filter((rule) => holdRule(rule) === null);
+  // A rule this build cannot name still has an account behind it: send the operator somewhere real
+  // rather than inventing a remedy.
+  const unknown = row.holds.some((rule) => holdRule(rule) === null);
+  if (unknown) remedies.set(`/admin/tenants/${row.tenant_id}`, "Open the account");
+  const signedUp = `Signed up ${formatIST(row.signed_up_at, { year: true })} IST, ${planLabel(row.plan_tier)}`;
 
   return (
-    <li className={`space-y-2.5 py-4 last:pb-0 max-md:first:pt-0 md:space-y-0 ${GRID}`}>
-      <div className="min-w-0">
-        <Link
-          href={`/admin/tenants/${row.tenant_id}`}
-          className="block w-fit max-w-full rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-my-2.5 touch:py-2.5"
-        >
-          {row.name}
-        </Link>
-        <div className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-          /c/{row.slug} · {planLabel(row.plan_tier)}
-        </div>
-      </div>
-      <div>
-        <WaitCell row={row} band={band} now={now} />
-      </div>
-      <ul className="space-y-2">
-        {row.holds.map((rule) => {
-          const copy = holdRule(rule);
-          return (
-            <li key={rule} className="text-meta">
-              <span className="text-body text-ink [overflow-wrap:anywhere]">{copy?.label ?? rule}</span>
-              {copy ? null : <div className="text-ink-muted">Unknown hold. Open the account.</div>}
-            </li>
-          );
-        })}
-      </ul>
-      <div className="flex flex-wrap gap-2 md:flex-col md:items-start">
-        {[...remedies].map(([href, cta]) => (
-          <Link key={href} href={href} aria-label={`${cta}: ${row.name}`} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
-            {cta}
-            <ArrowRight aria-hidden className="h-3.5 w-3.5" />
+    <QueueRow
+      name={
+        <>
+          <Link href={`/admin/tenants/${row.tenant_id}`} className={NAME_LINK}>
+            {row.name}
           </Link>
-        ))}
-        {/* A rule this build cannot name still has an account behind it: send the operator
-            somewhere real rather than inventing a remedy. */}
-        {unknown.length > 0 && (
-          <Link
-            href={`/admin/tenants/${row.tenant_id}`}
-            aria-label={`Open the account: ${row.name}`}
-            className={`${SECONDARY_BUTTON_SM} max-w-full`}
-          >
-            Open the account
-            <ArrowRight aria-hidden className="h-3.5 w-3.5" />
-          </Link>
-        )}
-      </div>
-    </li>
-  );
-}
-
-function WaitCell({
-  row,
-  band,
-  now,
-}: {
-  row: HeldTenant;
-  band: ReturnType<typeof waitBand>;
-  now: number;
-}) {
-  // The duration is the fact; the signup day under it is its evidence. In plain ink: how many are
-  // over a week is said once, in red, at the top.
-  return (
-    <div title={`Signed up ${formatIST(row.signed_up_at)} IST`}>
-      <span className={`text-body text-ink ${band === "stop" ? "font-semibold" : ""}`}>
-        {waitedFor(row.signed_up_at, now)}
-      </span>
-      <div className="text-meta text-ink-muted">Signed up {formatISTDate(row.signed_up_at)}</div>
-    </div>
+          {/* Two branches with one name are told apart by their address, or the wrong one is opened. */}
+          {sameName ? <span className="block text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{row.slug}</span> : null}
+        </>
+      }
+      about={`${row.holds.map((rule) => holdRule(rule)?.label ?? rule).join(", ")}${unknown ? ". Unknown hold. Open the account." : ""}`}
+      state={
+        <span title={signedUp}>
+          <span className="sr-only">Waiting </span>
+          <StatusPill tone={waitBand(row.signed_up_at, now)}>{waitedFor(row.signed_up_at, now)}</StatusPill>
+          <span className="sr-only">. {signedUp}</span>
+        </span>
+      }
+      action={
+        <span className="flex flex-wrap justify-end gap-2">
+          {[...remedies].map(([href, cta]) => (
+            <Link key={href} href={href} aria-label={`${cta}: ${row.name}`} className={SECONDARY_BUTTON_SM}>
+              {cta}
+            </Link>
+          ))}
+        </span>
+      }
+    />
   );
 }

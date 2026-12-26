@@ -1,11 +1,12 @@
 "use client";
 
 import { KeepRoom } from "@/components/arc/waiting";
-import { ServiceLogo } from "@/components/console/serviceLogo";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { CreditCard, GitCompare, History, ReceiptText, RefreshCw, Scale } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "@/app/c/[slug]/campaigns/FoldSection";
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
 import { LeaveDraftDialog } from "@/components/admin/leaveDraft";
 import { Refused } from "@/components/admin/readFailure";
@@ -15,10 +16,9 @@ import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { PageStack, Panel } from "@/components/console/panel";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowBody, RowValue } from "@/components/console/rowValue";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
-import { Section, TEXT_DANGER_LOOK } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { FileDrop } from "@/components/fileDrop";
 import { lookup } from "@/lib/lookup";
@@ -31,8 +31,8 @@ import {
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
-  SECONDARY_BUTTON,
   PRIMARY_BUTTON_SM,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
   formatCountOf,
@@ -87,8 +87,8 @@ const TEXT_LINK =
  * the payment alarms, the reconciliation, recent payments and every client's disputes.
  * Refunds stay on each client's credits page.
  *
- * Disputes come first after the set-up: an open dispute has a respond-by date and money
- * held against it, while reconciliation runs on its own every day.
+ * The disputes that want an answer stand first and open: each has a respond-by date and money
+ * held against it. Everything else is a row, because it runs by itself or is read when asked for.
  */
 export function PaymentsScreen() {
   const access = useAdminAccess("org:read", "see payments");
@@ -97,7 +97,9 @@ export function PaymentsScreen() {
   const [showRecent, setShowRecent] = useState(false);
   const recent = useRecentPayments(showRecent && !access.refused);
   const [showClosed, setShowClosed] = useState(false);
-  const disputes = useDisputes(showClosed, !access.refused);
+  const disputes = useDisputes(false, !access.refused);
+  // Every settled dispute there ever was: read when somebody asks for it.
+  const every = useDisputes(true, showClosed && !access.refused);
   const reconcile = useRunReconciliation();
   // The refusal and the counts are both printed under the section.
   const reconcileFeedback = useActionFeedback(reconcile, { errorDisplay: "inline" });
@@ -112,7 +114,7 @@ export function PaymentsScreen() {
     toast({
       kind: "info",
       title: `${inDoubt.tenant_name ?? "The client"}: the dispute is not open any more`,
-      description: "Show resolved disputes says how it ended.",
+      description: "Older disputes says how it ended.",
     });
     setInDoubt(null);
   }, [settled, inDoubt, toast]);
@@ -135,328 +137,374 @@ export function PaymentsScreen() {
     status.data.webhook_secret_set &&
     status.data.provider_orders_available &&
     (!status.data.mode || !status.data.key_id_mode || status.data.mode === status.data.key_id_mode);
-  const owed = (disputes.data ?? []).filter(
-    (d) => d.status === "open" || (d.status === "under_review" && d.action_required),
-  );
-  const firstDue = owed.reduce<string | null>(
-    (soonest, d) => (d.respond_by && (soonest === null || Date.parse(d.respond_by) < Date.parse(soonest)) ? d.respond_by : soonest),
-    null,
-  );
+  const owed = (disputes.data ?? []).filter(needsAnswer);
+  // The bank is deciding these, or has.
+  const older = (every.data ?? disputes.data ?? []).filter((d) => !needsAnswer(d));
+  const alarms = status.data?.alarms ?? [];
+  const live = status.data?.mode === "live";
+  const loadRecent = () => {
+    setShowRecent(true);
+    openFold("recent-payments");
+  };
 
   return (
     <PageStack>
-      <PageTop
-        summaryPending={status.isLoading && "Razorpay is taking payments in live mode. 1 dispute needs an answer by 24 Dec."}
-        summary={
-          <>
-            {status.data ? (
-              status.data.online_payments_available ? (
-                <>
-                  Razorpay is taking payments
-                  {status.data.mode ? (
-                    <>
-                      {" "}
-                      in <b>{status.data.mode}</b> mode
-                    </>
-                  ) : (
-                    ", mode not known"
-                  )}
-                  .{" "}
-                </>
-              ) : (
-                <>
-                  <b>Payments are not available.</b>{" "}
-                </>
-              )
-            ) : null}
-            {owed.length > 0 ? (
-              <>
-                <b>
-                  {owed.length} {owed.length === 1 ? "dispute needs" : "disputes need"} an answer
-                </b>
-                {firstDue ? (isLate(firstDue) ? <>. The first was due {formatIST(firstDue)}</> : <> by {formatIST(firstDue)}</>) : null}.{" "}
-              </>
-            ) : null}
-            Refunds are on each client&apos;s Credits page.
-          </>
-        }
-      />
-
       <RestrictionNote reason={operator.reason} />
 
-      {/* The disputes carry a bank's deadline, so they lead; the set-up and the nightly check
-          stand beside them. */}
-      <PageColumns
-        side={
-          <>
-      <Section
-        panel
-      title={
-        <span className="inline-flex items-center gap-2 align-middle">
-          <ServiceLogo service="razorpay" className="h-5 w-5" />
-          Razorpay set-up
-        </span>
-      }
-    >
-        {status.isLoading ? (
-          <Skeleton rows={3} label="Reading the payment set-up" />
-        ) : status.data ? (
-          <div className="space-y-4">
-            <NoticeBox
-              tone={status.data.online_payments_available ? "ok" : "warn"}
-              title={
-                status.data.online_payments_available
-                  ? status.data.mode
-                    ? `Taking payments in ${status.data.mode} mode`
-                    : "Taking payments. Mode not known"
-                  : "Payments are not available"
-              }
-            >
-              {status.data.unavailable_reason && <p>Reason: {status.data.unavailable_reason}</p>}
-              {status.data.mode && status.data.key_id_mode && status.data.mode !== status.data.key_id_mode && (
-                <p>The key id belongs to {status.data.key_id_mode} mode, not {status.data.mode}.</p>
-              )}
-            </NoticeBox>
-            {/* Read once, while setting Razorpay up. It opens by itself while a piece is missing. */}
-            <Disclosure
-              variant="inline"
-              headingLevel={3}
-              title="Keys and webhook"
-              defaultOpen={!setUpDone}
-              showLabel=""
-              hideLabel=""
-            >
-              <div className="space-y-4">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-              <Fact label="Key id">
-                {status.data.key_id_set ? `Set (${status.data.key_id_mode ?? "unknown mode"})` : "Not set"}
-              </Fact>
-              <Fact label="Key secret">{status.data.key_secret_set ? "Set" : "Not set"}</Fact>
-              <Fact label="Webhook secret">{status.data.webhook_secret_set ? "Set" : "Not set"}</Fact>
-              <Fact label="Orders">
-                {status.data.provider_orders_available ? "Can be created" : "Cannot be created"}
-              </Fact>
-            </dl>
-                <div>
-                  <p className="flex items-center gap-1 text-meta text-ink-muted">
-                    Webhook URL
-                    <InfoTip label="the webhook URL">
-                      Register this address in the Razorpay dashboard, with the events below ticked.
-                    </InfoTip>
-                  </p>
-                  {/* One line that shortens: what is used is the copy, not the reading. */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="min-w-0 truncate font-mono text-meta text-ink"
-                      title={`${WEBHOOK_HOST}${status.data.webhook_path}`}
-                    >
-                      {`${WEBHOOK_HOST}${status.data.webhook_path}`}
-                    </span>
-                    <CopyButton value={`${WEBHOOK_HOST}${status.data.webhook_path}`} label="Copy webhook URL" />
-                  </div>
-                </div>
-                <Disclosure
-                  variant="inline"
-                  headingLevel={4}
-                  title="Events to tick in the Razorpay dashboard"
-                  showLabel=""
-                  hideLabel=""
-                >
-                  <ul className="space-y-1 font-mono text-meta text-ink-muted">
-                    {status.data.subscribed_events.map((event) => (
-                      <li key={event}>{event}</li>
-                    ))}
-                  </ul>
-                </Disclosure>
-              </div>
-            </Disclosure>
-          </div>
-        ) : (
-          <ProblemNotice error={status.error} what="The payment set-up did not load." onRetry={() => void status.refetch()} />
-        )}
-      </Section>
-
-      <Section
-        panel
-        title="Reconciliation"
-        info="Runs daily. Compares Razorpay's payments and refunds with the ledger, credits a payment whose webhook was lost, and raises an alarm for anything it cannot explain."
-        description="Checks Razorpay against our records daily."
-      >
-        <div className="space-y-4">
-          <div className="flex">
-            <ActionButton
-              variant="secondary-sm"
-              className="max-sm:w-full"
-              status={reconcileFeedback.status}
-              disabled={!operator.allowed}
-              pendingLabel="Running…"
-              successLabel="Reconciled"
-              onClick={() => reconcileFeedback.run()}
-            >
-              Run reconciliation now
-            </ActionButton>
-          </div>
-          <ProblemNotice error={reconcile.error} />
-          {reconcile.data && (
-            <SettingRows>
-              <SettingRow
-                label="Checked"
-                value={`${formatCountOf(reconcile.data.payments_seen, "payment")} and ${formatCountOf(reconcile.data.refunds_seen, "refund")} over ${formatCountOf(reconcile.data.window_days, "day")}`}
-              />
-              <SettingRow label="Credited late" value={reconcile.data.credited_late.join(", ") || "None"} />
-              <SettingRow
-                label="Refunds recorded late"
-                value={reconcile.data.refunds_recorded_late.join(", ") || "None"}
-              />
-              <SettingRow
-                label="Disputes recorded late"
-                value={(reconcile.data.disputes_recorded_late ?? []).join(", ") || "None"}
-              />
-              <SettingRow label="Unexplained" value={reconcile.data.unexplained.join(", ") || "None"} />
-              <SettingRow
-                label="Settlements"
-                value={`${formatCount(reconcile.data.settlements)}, ${formatINRExact(reconcile.data.settled_inr)}`}
-              />
-            </SettingRows>
-          )}
-          {status.data && status.data.alarms.length > 0 && (
-            <div>
-              <h3 className="text-body font-semibold text-ink">Payment alarms, last 7 days</h3>
-              <ul className="mt-2 divide-y divide-line">
-                {status.data.alarms.map((alarm) => (
-                  <li
-                    key={`${alarm.code}-${alarm.last_seen_at}`}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 text-meta last:pb-0"
-                  >
-                    <span className="min-w-0 text-ink">
-                      {sentenceCase(alarm.code.replace(/\./g, " "))}
-                      <span className="block font-mono text-ink-muted [overflow-wrap:anywhere]">{alarm.code}</span>
-                    </span>
-                    <span className="text-ink-muted">
-                      {sentenceCase(alarm.severity)}
-                      {alarm.open ? ", still open" : ""}. {formatCountOf(alarm.occurrences, "time")}, last{" "}
-                      {formatIST(alarm.last_seen_at)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      </Section>
-
-          </>
-        }
-      >
-      <KeepRoom name="payments.disputes">
-      <Section
-        panel
-        title="Disputes"
-        description="Chargebacks. Answer by the due date, or the bank decides alone."
-      >
+      {/* A dispute carries the bank's deadline, so it stands over everything else and never folds. */}
+      <KeepRoom name="payments.disputes" className="empty:hidden">
         {disputes.isLoading ? (
-          <Skeleton rows={2} label="Loading disputes" />
-        ) : disputes.data && disputes.data.length > 0 ? (
-          <>
-            <ul aria-label="Disputes" className="divide-y divide-line">
-              {disputes.data.map((d) => (
-                <DisputeRow key={d.dispute_id} dispute={d} canAct={operator.allowed} onDoubt={setInDoubt} />
-              ))}
-            </ul>
-            {disputes.data.length >= DISPUTES_LIMIT && (
-              <p className="mt-2 text-meta text-ink-muted">
-                The newest {DISPUTES_LIMIT} are shown. Older ones are in the Razorpay dashboard.
-              </p>
-            )}
-          </>
-        ) : disputes.data ? (
-          <EmptyState message={showClosed ? "No disputes." : "No open disputes."} />
-        ) : (
-          <ProblemNotice error={disputes.error} what="Disputes did not load." onRetry={() => void disputes.refetch()} />
-        )}
-        {/* At the foot, and only under a list that loaded: it adds rows to that list. */}
-        {disputes.data ? (
-          <label className="mt-3 flex min-h-8 w-fit items-center gap-2 text-meta text-ink-muted touch:min-h-11">
-            <input
-              type="checkbox"
-              checked={showClosed}
-              onChange={(e) => setShowClosed(e.target.checked)}
-            />
-            Show resolved disputes
-          </label>
+          <Panel>
+            <Skeleton rows={2} label="Loading disputes" />
+          </Panel>
+        ) : !disputes.data ? (
+          <Panel>
+            <ProblemNotice error={disputes.error} what="Disputes did not load." onRetry={() => void disputes.refetch()} />
+          </Panel>
+        ) : owed.length > 0 ? (
+          <ul aria-label="Disputes" className="flex flex-col gap-3">
+            {owed.map((d) => (
+              <li key={d.dispute_id}>
+                <Panel>
+                  <OpenDispute dispute={d} canAct={operator.allowed} onDoubt={setInDoubt} />
+                </Panel>
+              </li>
+            ))}
+          </ul>
         ) : null}
-      </Section>
       </KeepRoom>
 
-      <Section
-        panel
-      title={
-        <span className="inline-flex items-center gap-2 align-middle">
-          <ServiceLogo service="razorpay" className="h-5 w-5" />
-          Recent payments
-        </span>
-      }
-      description="Read live from Razorpay when you ask for it."
-    >
-        {showRecent ? (
-          recent.data ? (
-            recent.data.length === 0 ? (
-              <EmptyState message="No payments in the last three days." />
-            ) : (
-              <>
-                <ul aria-label="Recent payments" className="divide-y divide-line">
-                  {recent.data.map((p) => (
-                    <li
-                      key={p.payment_id}
-                      className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0 text-meta text-ink-muted">
-                        <p className="text-body font-semibold text-ink">{sentenceCase(p.status)}</p>
-                        <p>
-                          {formatIST(new Date(p.created_at * 1000).toISOString())}
-                        </p>
-                        <p>
-                          {p.method ? (lookup(METHODS, p.method) ?? sentenceCase(p.method)) : "Method not given"}
-                          {p.international ? ", international" : ""}
-                        </p>
-                        <p className="font-mono [overflow-wrap:anywhere]">{p.payment_id}</p>
-                      </div>
-                      <div className="shrink-0 text-right text-meta text-ink-muted">
-                        <p className="text-body font-semibold tabular-nums text-ink">{formatINRExact(p.amount_inr)}</p>
-                        {/* Razorpay's row carries our order's client id and no name, so it links. */}
-                        {p.tenant_id ? (
-                          <Link href={`/admin/tenants/${encodeURIComponent(p.tenant_id)}/credits`} className={TEXT_LINK}>
-                            Open their credits
-                          </Link>
-                        ) : (
-                          "No order record"
-                        )}
-                      </div>
-                    </li>
+      <div className={OPEN_ALL_UNDER}>
+        <FoldGroup rows className={EVEN_ROWS}>
+          <FoldSection
+            id="razorpay"
+            title="Razorpay"
+            tone="materials"
+            icon={CreditCard}
+            // Open by itself while a piece is missing, since until then no client can pay, and folded
+            // again as this person had left it once there is none.
+            found={status.data !== undefined && !setUpDone}
+            done={setUpDone && live}
+            aside={
+              status.data?.online_payments_available
+                ? !setUpDone
+                  ? "Finish the set-up"
+                  : live
+                    ? undefined
+                    : status.data.mode
+                      ? `${sentenceCase(status.data.mode)} mode`
+                      : "Mode not known"
+                : undefined
+            }
+            value={
+              status.isLoading ? undefined : !status.data ? (
+                NOT_LOADED
+              ) : status.data.online_payments_available ? (
+                live ? "Taking payments in live mode" : "Taking payments"
+              ) : (
+                <RowValue chip="Not taking payments" tone="stop" />
+              )
+            }
+          >
+            <RowBody>
+              {status.isLoading ? (
+                <Skeleton rows={3} label="Reading the payment set-up" />
+              ) : status.data ? (
+                <div className="space-y-4">
+                  <NoticeBox
+                    tone={status.data.online_payments_available ? "ok" : "warn"}
+                    title={
+                      status.data.online_payments_available
+                        ? status.data.mode
+                          ? `Taking payments in ${status.data.mode} mode`
+                          : "Taking payments. Mode not known"
+                        : "Payments are not available"
+                    }
+                  >
+                    {status.data.unavailable_reason && <p>Reason: {status.data.unavailable_reason}</p>}
+                    {status.data.mode && status.data.key_id_mode && status.data.mode !== status.data.key_id_mode && (
+                      <p>The key id belongs to {status.data.key_id_mode} mode, not {status.data.mode}.</p>
+                    )}
+                  </NoticeBox>
+                  <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
+                    <Fact label="Key id">
+                      {status.data.key_id_set ? `Set (${status.data.key_id_mode ?? "unknown mode"})` : "Not set"}
+                    </Fact>
+                    <Fact label="Key secret">{status.data.key_secret_set ? "Set" : "Not set"}</Fact>
+                    <Fact label="Webhook secret">{status.data.webhook_secret_set ? "Set" : "Not set"}</Fact>
+                    <Fact label="Orders">
+                      {status.data.provider_orders_available ? "Can be created" : "Cannot be created"}
+                    </Fact>
+                  </dl>
+                  <div>
+                    <p className="flex items-center gap-1 text-meta text-ink-muted">
+                      Webhook URL
+                      <InfoTip label="the webhook URL">
+                        Register this address in the Razorpay dashboard, with the events below ticked.
+                      </InfoTip>
+                    </p>
+                    {/* One line that shortens: what is used is the copy, not the reading. */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="min-w-0 truncate font-mono text-meta text-ink"
+                        title={`${WEBHOOK_HOST}${status.data.webhook_path}`}
+                      >
+                        {`${WEBHOOK_HOST}${status.data.webhook_path}`}
+                      </span>
+                      <CopyButton value={`${WEBHOOK_HOST}${status.data.webhook_path}`} label="Copy webhook URL" />
+                    </div>
+                  </div>
+                  <Disclosure
+                    variant="inline"
+                    headingLevel={3}
+                    title="Events to tick in the Razorpay dashboard"
+                    showLabel=""
+                    hideLabel=""
+                  >
+                    <ul className="space-y-1 font-mono text-meta text-ink-muted">
+                      {status.data.subscribed_events.map((event) => (
+                        <li key={event}>{event}</li>
+                      ))}
+                    </ul>
+                  </Disclosure>
+                </div>
+              ) : (
+                <ProblemNotice error={status.error} what="The payment set-up did not load." onRetry={() => void status.refetch()} />
+              )}
+            </RowBody>
+          </FoldSection>
+
+          <FoldSection
+            id="older-disputes"
+            title="Older disputes"
+            tone="script"
+            icon={History}
+            value={
+              disputes.data
+                ? (older.length > 0 ? olderWords(older) : null) ?? (every.data ? "None" : owed.length > 0 ? "Won, lost and closed" : "None to answer now")
+                : undefined
+            }
+          >
+            <RowBody className="space-y-3">
+              {older.length > 0 ? (
+                <ul aria-label="Older disputes" className="divide-y divide-line">
+                  {older.map((d) => (
+                    <OlderDispute key={d.dispute_id} dispute={d} />
                   ))}
                 </ul>
-                {recent.data.length >= RECENT_PAYMENTS_LIMIT && (
-                  <p className="mt-2 text-meta text-ink-muted">
-                    The newest {RECENT_PAYMENTS_LIMIT} are shown. Older ones are in the Razorpay
-                    dashboard.
-                  </p>
-                )}
-              </>
-            )
-          ) : recent.isLoading ? (
-            <Skeleton rows={3} label="Reading Razorpay" />
-          ) : (
-            <ProblemNotice error={recent.error} what="Recent payments did not load." onRetry={() => void recent.refetch()} />
-          )
-        ) : (
-          <button type="button" className={`${SECONDARY_BUTTON} max-sm:w-full`} onClick={() => setShowRecent(true)}>
-            Load the last three days
-          </button>
-        )}
-      </Section>
-      </PageColumns>
+              ) : every.data ? (
+                <EmptyState message="No older disputes." />
+              ) : null}
+              {(every.data ?? disputes.data ?? []).length >= DISPUTES_LIMIT && (
+                <p className="text-meta text-ink-muted">
+                  The newest {DISPUTES_LIMIT} are shown. Older ones are in the Razorpay dashboard.
+                </p>
+              )}
+              {every.data ? null : every.isLoading ? (
+                <Skeleton rows={2} label="Loading resolved disputes" />
+              ) : every.error ? (
+                <ProblemNotice error={every.error} what="Resolved disputes did not load." onRetry={() => void every.refetch()} />
+              ) : (
+                <button type="button" className={`${SECONDARY_BUTTON_SM} max-sm:w-full`} onClick={() => setShowClosed(true)}>
+                  Show resolved disputes
+                </button>
+              )}
+            </RowBody>
+          </FoldSection>
+
+          <FoldSection
+            id="recent-payments"
+            title="Recent payments"
+            tone="details"
+            icon={ReceiptText}
+            value={
+              recent.data
+                ? `${formatCountOf(recent.data.length, "payment")}${recent.data.length >= RECENT_PAYMENTS_LIMIT ? ", the newest" : " in the last three days"}`
+                : showRecent && !recent.isLoading
+                  ? NOT_LOADED
+                  : "Read live from Razorpay"
+            }
+            action={
+              showRecent ? undefined : (
+                <button type="button" className={SECONDARY_BUTTON_SM} onClick={loadRecent}>
+                  Load 3 days
+                </button>
+              )
+            }
+          >
+            <RowBody className="space-y-3">
+              {showRecent ? (
+                recent.data ? (
+                  recent.data.length === 0 ? (
+                    <EmptyState message="No payments in the last three days." />
+                  ) : (
+                    <>
+                      <ul aria-label="Recent payments" className="divide-y divide-line">
+                        {recent.data.map((p) => (
+                          <li
+                            key={p.payment_id}
+                            className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0"
+                          >
+                            <div className="min-w-0 text-meta text-ink-muted">
+                              <p className="text-body font-semibold text-ink">{sentenceCase(p.status)}</p>
+                              <p>
+                                {formatIST(new Date(p.created_at * 1000).toISOString())}
+                              </p>
+                              <p>
+                                {p.method ? (lookup(METHODS, p.method) ?? sentenceCase(p.method)) : "Method not given"}
+                                {p.international ? ", international" : ""}
+                              </p>
+                              <p className="font-mono [overflow-wrap:anywhere]">{p.payment_id}</p>
+                            </div>
+                            <div className="shrink-0 text-right text-meta text-ink-muted">
+                              <p className="text-body font-semibold tabular-nums text-ink">{formatINRExact(p.amount_inr)}</p>
+                              {/* Razorpay's row carries our order's client id and no name, so it links. */}
+                              {p.tenant_id ? (
+                                <Link href={`/admin/tenants/${encodeURIComponent(p.tenant_id)}/credits`} className={TEXT_LINK}>
+                                  Open their credits
+                                </Link>
+                              ) : (
+                                "No order record"
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      {recent.data.length >= RECENT_PAYMENTS_LIMIT && (
+                        <p className="mt-2 text-meta text-ink-muted">
+                          The newest {RECENT_PAYMENTS_LIMIT} are shown. Older ones are in the Razorpay
+                          dashboard.
+                        </p>
+                      )}
+                    </>
+                  )
+                ) : recent.isLoading ? (
+                  <Skeleton rows={3} label="Reading Razorpay" />
+                ) : (
+                  <ProblemNotice error={recent.error} what="Recent payments did not load." onRetry={() => void recent.refetch()} />
+                )
+              ) : (
+                <p className="text-body text-ink-muted">Nothing is read from Razorpay until you press Load 3 days.</p>
+              )}
+              <p className="text-meta text-ink-muted">Refunds are on each client&apos;s Credits page.</p>
+            </RowBody>
+          </FoldSection>
+
+          <FoldSection
+            id="reconciliation"
+            title="Match with our records"
+            tone="settings"
+            icon={GitCompare}
+            hint="Runs daily. Compares Razorpay's payments and refunds with the ledger, credits a payment whose webhook was lost, and raises an alarm for anything it cannot explain."
+            aside={
+              reconcile.data && reconcile.data.unexplained.length > 0
+                ? `${formatCount(reconcile.data.unexplained.length)} not explained`
+                : alarms.length > 0
+                  ? formatCountOf(alarms.length, "alarm")
+                  : undefined
+            }
+            value={
+              reconcile.error
+                ? "Did not run"
+                : reconcile.data && reconcile.data.unexplained.length === 0
+                  ? "Every day, all matched"
+                  : status.data
+                    ? alarms.length > 0
+                      ? "Every day"
+                      : "Every day, no alarm in 7 days"
+                    : "Every day"
+            }
+            action={
+              <ActionButton
+                variant="secondary-sm"
+                status={reconcileFeedback.status}
+                disabled={!operator.allowed}
+                pendingLabel="Running…"
+                successLabel="Done"
+                onClick={() => {
+                  openFold("reconciliation");
+                  reconcileFeedback.run();
+                }}
+              >
+                <RefreshCw aria-hidden className="size-3.5" />
+                Run now
+              </ActionButton>
+            }
+          >
+            <RowBody className="space-y-4">
+              <p className="text-body text-ink-muted">Checks Razorpay against our records daily.</p>
+              <ProblemNotice error={reconcile.error} />
+              {reconcile.data && (
+                <SettingRows>
+                  <SettingRow
+                    label="Checked"
+                    value={`${formatCountOf(reconcile.data.payments_seen, "payment")} and ${formatCountOf(reconcile.data.refunds_seen, "refund")} over ${formatCountOf(reconcile.data.window_days, "day")}`}
+                  />
+                  <SettingRow label="Credited late" value={reconcile.data.credited_late.join(", ") || "None"} />
+                  <SettingRow
+                    label="Refunds recorded late"
+                    value={reconcile.data.refunds_recorded_late.join(", ") || "None"}
+                  />
+                  <SettingRow
+                    label="Disputes recorded late"
+                    value={(reconcile.data.disputes_recorded_late ?? []).join(", ") || "None"}
+                  />
+                  <SettingRow label="Unexplained" value={reconcile.data.unexplained.join(", ") || "None"} />
+                  <SettingRow
+                    label="Settlements"
+                    value={`${formatCount(reconcile.data.settlements)}, ${formatINRExact(reconcile.data.settled_inr)}`}
+                  />
+                </SettingRows>
+              )}
+              {status.data && status.data.alarms.length > 0 && (
+                <div>
+                  <h3 className="text-body font-semibold text-ink">Payment alarms, last 7 days</h3>
+                  <ul className="mt-2 divide-y divide-line">
+                    {status.data.alarms.map((alarm) => (
+                      <li
+                        key={`${alarm.code}-${alarm.last_seen_at}`}
+                        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2.5 text-meta last:pb-0"
+                      >
+                        <span className="min-w-0 text-ink">
+                          {sentenceCase(alarm.code.replace(/\./g, " "))}
+                          <span className="block font-mono text-ink-muted [overflow-wrap:anywhere]">{alarm.code}</span>
+                        </span>
+                        <span className="text-ink-muted">
+                          {sentenceCase(alarm.severity)}
+                          {alarm.open ? ", still open" : ""}. {formatCountOf(alarm.occurrences, "time")}, last{" "}
+                          {formatIST(alarm.last_seen_at)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </RowBody>
+          </FoldSection>
+        </FoldGroup>
+      </div>
     </PageStack>
   );
+}
+
+/** Waiting on us: the bank wants an answer, or more evidence. */
+function needsAnswer(dispute: Dispute): boolean {
+  return dispute.status === "open" || (dispute.status === "under_review" && dispute.action_required);
+}
+
+/** "1 with the bank, 1 won, 1 lost". */
+function olderWords(older: Dispute[]): string {
+  const of = (status: string) => older.filter((d) => d.status === status).length;
+  const rest = older.length - of("under_review") - of("won") - of("lost");
+  return [
+    [of("under_review"), "with the bank"],
+    [of("won"), "won"],
+    [of("lost"), "lost"],
+    [rest, "closed"],
+  ]
+    .filter(([count]) => count !== 0)
+    .map(([count, word]) => `${count} ${word}`)
+    .join(", ");
 }
 
 /** The bank's date has gone by. */
@@ -472,7 +520,7 @@ const DISPUTE_TONE: Record<string, "warn" | "stop" | "neutral" | "ok"> = {
   closed: "neutral",
 };
 
-function DisputeRow({
+function OpenDispute({
   dispute,
   canAct,
   onDoubt,
@@ -511,14 +559,10 @@ function DisputeRow({
   const [kind, setKind] = useState(EVIDENCE_KINDS[0]?.value ?? "billing_proof");
   const [files, setFiles] = useState<File[]>([]);
   const [tooMany, setTooMany] = useState<string | null>(null);
-  // The bank is deciding while a dispute is under review; it takes no answer then unless it asks
-  // for more evidence.
-  const open =
-    dispute.status === "open" || (dispute.status === "under_review" && dispute.action_required);
   const formId = `dispute-${dispute.dispute_id}`;
   const full = files.length >= EVIDENCE_MAX_FILES;
   // A half-written contest is the operator's work: leaving the page asks first.
-  const dirty = open && responding && (summary.trim() !== "" || files.length > 0);
+  const dirty = responding && (summary.trim() !== "" || files.length > 0);
   useUnsavedGuard(dirty);
   // Opening and closing the form each remove the button that was pressed.
   const wasResponding = useRef(false);
@@ -569,60 +613,72 @@ function DisputeRow({
   };
 
   return (
-    <li className="py-4 first:pt-0 last:pb-0">
-      <div className="flex items-start justify-between gap-4 text-body font-semibold text-ink">
-        <p ref={nameRef} tabIndex={-1} className="min-w-0 outline-none [overflow-wrap:anywhere]">
-          <Link href={`/admin/tenants/${dispute.tenant_id}/credits`} className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
-            {dispute.tenant_name ?? dispute.tenant_id}
-          </Link>
-        </p>
-        <p className="shrink-0 tabular-nums">{formatINRExact(dispute.amount_inr)}</p>
-      </div>
-      <p className="mt-1 flex flex-wrap items-center gap-2 text-meta text-ink">
-        <StatusPill tone={lookup(DISPUTE_TONE, dispute.status) ?? "neutral"}>{sentenceCase(dispute.status)}</StatusPill>
-        {dispute.action_required && <StatusPill tone="warn">More evidence asked for</StatusPill>}
-        {open && dispute.respond_by
-          ? isLate(dispute.respond_by)
-            ? `Answer was due ${formatIST(dispute.respond_by)}`
-            : `Respond by ${formatIST(dispute.respond_by)}`
-          : null}
-      </p>
-      <div className="mt-1.5 text-meta text-ink-muted">
-        <p>
-          {[
-            dispute.reason_code ? `Reason: ${dispute.reason_code.replace(/_/g, " ")}.` : "",
-            Number(dispute.hold_inr) > 0 ? `${formatINRExact(dispute.hold_inr)} held.` : "",
-          ].join(" ")}
-        </p>
-        <p className="[overflow-wrap:anywhere]">
-          Payment <span className="font-mono">{dispute.payment_id}</span>
-        </p>
-      </div>
-      {/* Both go while a contest is written: left alone, Accept slid under the pointer that had just
-          pressed Contest. Cancel brings them back. */}
-      {open && canAct && !responding && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch">
-          <button
-            ref={contestRef}
-            type="button"
-            className={PRIMARY_BUTTON_SM}
-            aria-expanded={false}
-            aria-controls={formId}
-            onClick={() => setResponding(true)}
-          >
-            Contest
-          </button>
-          <ActionButton
-            variant="secondary-sm"
-            className={`${TEXT_DANGER_LOOK} [&:not(:disabled)]:border-danger/50! max-sm:w-full`}
-            disabled={acceptFeedback.status === "pending"}
-            onClick={() => setAccepting(true)}
-          >
-            Accept and refund
-          </ActionButton>
+    <>
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
+        <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center self-start rounded-[9px] bg-danger-soft text-danger">
+          <Scale className="size-4.25" />
+        </span>
+        <div className="min-w-0 flex-1 basis-52">
+          <h2 ref={nameRef} tabIndex={-1} className="text-body font-semibold text-ink outline-none [overflow-wrap:anywhere]">
+            <CreditsLink dispute={dispute} /> disputes <span className="whitespace-nowrap tabular-nums">{formatINRExact(dispute.amount_inr)}</span>
+          </h2>
+          <p className="text-body text-ink-muted [overflow-wrap:anywhere]">
+            {dispute.reason_code ? <span>{`${sentenceCase(dispute.reason_code)}. `}</span> : null}
+            {dispute.respond_by ? (
+              <span className={isLate(dispute.respond_by) ? "text-danger" : "font-emphasis text-ink"}>
+                {isLate(dispute.respond_by)
+                  ? `Answer was due ${formatIST(dispute.respond_by)}.`
+                  : `Answer by ${formatIST(dispute.respond_by)}.`}
+              </span>
+            ) : null}
+            {Number(dispute.hold_inr) > 0 ? <span>{` ${formatINRExact(dispute.hold_inr)} held.`}</span> : null}
+            <InfoTip label="disputes" afterWords>
+              A chargeback. Answer by the due date, or the bank decides alone.
+            </InfoTip>
+          </p>
+          {dispute.kept_numbers > 0 ? (
+            <p className="text-body text-ink-muted">
+              Only this dispute keeps the wallet below zero, so we keep the client&apos;s numbers and pay their rent until it is decided.
+            </p>
+          ) : null}
+          <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
+            Payment <span className="font-mono">{dispute.payment_id}</span>
+          </p>
+          {dispute.status !== "open" || dispute.action_required ? (
+            <p className="mt-1 flex flex-wrap gap-2">
+              {dispute.status !== "open" && (
+                <StatusPill tone={lookup(DISPUTE_TONE, dispute.status) ?? "neutral"}>{sentenceCase(dispute.status)}</StatusPill>
+              )}
+              {dispute.action_required && <StatusPill tone="warn">More evidence asked for</StatusPill>}
+            </p>
+          ) : null}
         </div>
-      )}
-      {open && canAct && responding && (
+        {/* Both go while a contest is written: left alone, Accept slid under the pointer that had just
+            pressed Contest. Cancel brings them back. */}
+        {canAct && !responding && (
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:flex-col max-sm:items-stretch">
+            <ActionButton
+              variant="secondary-sm"
+              className="max-sm:order-last max-sm:w-full"
+              disabled={acceptFeedback.status === "pending"}
+              onClick={() => setAccepting(true)}
+            >
+              Accept and refund
+            </ActionButton>
+            <button
+              ref={contestRef}
+              type="button"
+              className={PRIMARY_BUTTON_SM}
+              aria-expanded={false}
+              aria-controls={formId}
+              onClick={() => setResponding(true)}
+            >
+              Contest
+            </button>
+          </div>
+        )}
+      </div>
+      {canAct && responding && (
         <div id={formId} className="mt-4 space-y-4 border-t border-line pt-4">
           <label className="block">
             <span className={FIELD_LABEL}>Summary for the bank</span>
@@ -724,6 +780,32 @@ function DisputeRow({
           </p>
         </ConfirmDialog>
       )}
+    </>
+  );
+}
+
+function CreditsLink({ dispute }: { dispute: Dispute }) {
+  return (
+    <Link href={`/admin/tenants/${dispute.tenant_id}/credits`} className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+      {dispute.tenant_name ?? dispute.tenant_id}
+    </Link>
+  );
+}
+
+/** One the bank is deciding or has decided: what it was, with nothing to press. */
+function OlderDispute({ dispute }: { dispute: Dispute }) {
+  return (
+    <li className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 text-body first:pt-0">
+      <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere] sm:w-52">
+        <CreditsLink dispute={dispute} />
+      </span>
+      <span className="min-w-0 flex-1 basis-60 text-meta text-ink-muted [overflow-wrap:anywhere]">
+        {dispute.reason_code ? `${sentenceCase(dispute.reason_code)}. ` : ""}
+        {Number(dispute.hold_inr) > 0 ? `${formatINRExact(dispute.hold_inr)} held. ` : ""}
+        Payment <span className="font-mono">{dispute.payment_id}</span>
+      </span>
+      <StatusPill tone={lookup(DISPUTE_TONE, dispute.status) ?? "neutral"}>{sentenceCase(dispute.status)}</StatusPill>
+      <span className="tabular-nums text-ink sm:min-w-24 sm:text-right">{formatINRExact(dispute.amount_inr)}</span>
     </li>
   );
 }

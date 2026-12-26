@@ -8,13 +8,14 @@
  */
 
 import { useState } from "react";
+import { Archive, Trash2 } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { RowMenu, type MenuItem } from "@/components/arc/menu";
 import { useToast } from "@/components/arc/toast";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
+import { Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
   FIELD,
@@ -22,12 +23,10 @@ import {
   FIELD_LABEL,
   ProblemNotice,
   RestrictionNote,
-  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
   formatIST,
 } from "@/components/ui";
-import { HAIRLINE_LIST } from "@/components/admin/kit";
 import { CampaignStatusPill, campaignStatusWord } from "@/app/c/[slug]/campaigns/campaignStatus";
 import { useAdminAccess } from "@/app/admin/access";
 import {
@@ -41,15 +40,13 @@ import {
 import { useLanded } from "@/app/admin/useLanded";
 import type { CampaignSummary } from "@/lib/api/campaigns";
 
+import { ClientTab } from "../clientRows";
+
 /** `archive.MIN_REASON_CHARS` / `MAX_REASON_CHARS`; the server refuses outside them. */
 export const MIN_REASON = 3;
 export const MAX_REASON = 280;
 
 type Act = "archive" | "delete";
-
-/** Name, then state and date, then buttons: fixed tracks, so every row starts them at the same x. */
-const ROW =
-  "grid gap-x-6 gap-y-2 py-3 text-body md:grid-cols-[minmax(0,1fr)_13rem_10.5rem] md:items-center";
 
 /** What happened, in one line, including whether the client was told. */
 export function actOutcome(act: "archive" | "restore" | "delete", result: AdminCampaignAct): string {
@@ -106,6 +103,31 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
     setReason("");
     setConfirming({ act, campaign });
   };
+  const menuFor = (campaign: CampaignSummary): MenuItem[] => [
+    ...(archived
+      ? []
+      : [
+          {
+            id: "archive",
+            label: "Archive",
+            detail: "The client is told, with your reason.",
+            icon: <Archive aria-hidden className="h-4 w-4" />,
+            onSelect: () => open("archive", campaign),
+          },
+        ]),
+    ...(campaign.status === "draft" && !campaign.launched_at
+      ? [
+          {
+            id: "delete",
+            label: "Delete",
+            detail: "A draft that never called.",
+            tone: "danger" as const,
+            icon: <Trash2 aria-hidden className="h-4 w-4" />,
+            onSelect: () => open("delete", campaign),
+          },
+        ]
+      : []),
+  ];
   const confirm = () => {
     if (!confirming) return;
     const { act, campaign } = confirming;
@@ -119,9 +141,8 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
   };
 
   return (
-    <PageStack>
-      <PageTop summary="Archive a campaign, restore it, or delete a draft that never called. The client is told why." />
-      <Panel className="space-y-4">
+    <ClientTab tenantId={tenantId} tab="Campaigns" at="/campaigns">
+      <div className="space-y-3">
       <RestrictionNote reason={write.reason} />
 
       <SegmentedControl
@@ -138,6 +159,7 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
         ]}
       />
 
+      <Panel className={page.data?.items.length ? "py-0!" : ""}>
       {page.error ? (
         <ProblemNotice what="The campaigns did not load." error={page.error} onRetry={() => page.refetch()} />
       ) : page.isLoading || !page.data ? (
@@ -145,64 +167,49 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
       ) : page.data.items.length === 0 ? (
         <EmptyState message={archived ? "No archived campaigns." : "No campaigns yet."} />
       ) : (
-        <ul className={HAIRLINE_LIST}>
+        <ul aria-label="Campaigns" className="divide-y divide-line">
           {page.data.items.map((campaign) => (
-            <li key={campaign.id} className={ROW}>
-              <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">{campaign.name}</span>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:flex-col md:items-start">
+            <li key={campaign.id} className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-body sm:flex-nowrap">
+              <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere] max-sm:flex-1 max-sm:basis-1/2 sm:w-1/3">
+                {campaign.name}
+              </span>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-sm:order-last max-sm:w-full sm:flex-1">
                 <CampaignStatusPill status={campaign.status} pauseReason={campaign.pause_reason} />
-                <span className="text-meta text-ink-muted">
+                <span className="text-ink-muted sm:ml-auto">
                   {campaign.archived_at
                     ? `Archived ${formatIST(campaign.archived_at)}`
                     : `Created ${formatIST(campaign.created_at)}`}
                 </span>
-              </div>
-              <div className="flex flex-wrap gap-2 md:justify-end">
-                {campaign.status === "draft" && !campaign.launched_at && (
-                  <button
-                    type="button"
-                    className={SECONDARY_BUTTON_SM}
-                    aria-label={`Delete ${campaign.name}`}
-                    disabled={!write.allowed}
-                    onClick={() => open("delete", campaign)}
-                  >
-                    Delete
-                  </button>
-                )}
-                {archived ? (
-                  <ActionButton
-                    variant="secondary-sm"
-                    status={restore.variables === campaign.id ? restoreFeedback.status : "idle"}
-                    pendingLabel="Restoring…"
-                    successLabel="Restored"
-                    aria-label={`Restore ${campaign.name}`}
-                    disabled={!write.allowed || restore.isPending}
-                    onClick={() =>
-                      restore.mutate(campaign.id, {
-                        onSuccess: (result) => report(campaign, "restore", result),
-                      })
-                    }
-                  >
-                    Restore
-                  </ActionButton>
-                ) : (
-                  <button
-                    type="button"
-                    className={SECONDARY_BUTTON_SM}
-                    aria-label={`Archive ${campaign.name}`}
-                    disabled={!write.allowed}
-                    onClick={() => open("archive", campaign)}
-                  >
-                    Archive
-                  </button>
-                )}
-              </div>
+              </span>
+              {archived ? (
+                <ActionButton
+                  variant="secondary-sm"
+                  className="shrink-0"
+                  status={restore.variables === campaign.id ? restoreFeedback.status : "idle"}
+                  pendingLabel="Restoring…"
+                  successLabel="Restored"
+                  aria-label={`Restore ${campaign.name}`}
+                  disabled={!write.allowed || restore.isPending}
+                  onClick={() =>
+                    restore.mutate(campaign.id, {
+                      onSuccess: (result) => report(campaign, "restore", result),
+                    })
+                  }
+                >
+                  Restore
+                </ActionButton>
+              ) : null}
+              {/* The rest of what may be done to it, each with its reason asked in a dialog. Without the
+                  right there is nothing to choose, and why is said over the list. */}
+              {write.allowed && menuFor(campaign).length > 0 && (
+                <RowMenu label={campaign.name} items={menuFor(campaign)} />
+              )}
             </li>
           ))}
         </ul>
       )}
-
       </Panel>
+      </div>
 
       {confirming && (
         <ConfirmDialog
@@ -239,6 +246,6 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
           </label>
         </ConfirmDialog>
       )}
-    </PageStack>
+    </ClientTab>
   );
 }

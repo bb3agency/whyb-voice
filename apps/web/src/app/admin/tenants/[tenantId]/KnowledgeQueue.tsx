@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { BookOpen } from "lucide-react";
 
 import { lookup } from "@/lib/lookup";
 
@@ -27,10 +28,14 @@ import {
   useKbPreview,
   useTenantKbQueue,
   type KbSource,
+  type TenantSummary,
 } from "@/lib/api/admin";
 import { wordsFor } from "@/lib/plainWords";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { ClientRow, RowParts } from "./clientRows";
+import { useKnowledgeWaits } from "./HealthSummary";
+import { ROW } from "./tenantSections";
 
 /**
  * The knowledge an operator decides on for this client, and what is on its way live.
@@ -57,6 +62,42 @@ const SOURCE_KIND: Readonly<Record<string, string>> = {
   text: "Typed",
   call_corpus: "From calls",
 };
+
+/** The queue as a row: the documents by name, and how many wait. */
+export function KnowledgeRow({ tenant }: { tenant: TenantSummary }) {
+  const queue = useTenantKbQueue(tenant.slug);
+  const approved = useTenantKbQueue(tenant.slug, "approved");
+  const flagged = useKnowledgeWaits(tenant);
+  const waiting = queue.data;
+  const goingLive = unpublishedSources(approved.data ?? []).length;
+  return (
+    <ClientRow
+      id={ROW.knowledge}
+      title="Knowledge to approve"
+      tone="task"
+      icon={BookOpen}
+      failed={(queue.isError && !waiting) || (approved.isError && !approved.data)}
+      value={
+        waiting === undefined
+          ? null
+          : waiting.length > 0
+            ? waiting.map((source) => source.name).join(", ")
+            : approved.data === undefined
+              ? null
+              : goingLive > 0
+                ? `${goingLive} going live`
+                : "Nothing waits"
+      }
+      // The health board can know of waiting knowledge that this list does not show.
+      chip={waiting?.length ? String(waiting.length) : flagged ? "Waiting on us" : undefined}
+      chipTone="warn"
+      hint="Their agents answer without it until somebody here approves it."
+      info="This is the client's knowledge, shared by all its agents. Only knowledge an operator added, or a page an operator linked, waits here: what the client's own people add goes live on its own. Approving makes a source live for every agent."
+    >
+      <KnowledgeQueue tenantId={tenant.id} slug={tenant.slug} />
+    </ClientRow>
+  );
+}
 
 export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: string }) {
   const queue = useTenantKbQueue(slug);
@@ -117,19 +158,14 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
   });
 
   return (
-    <div className="flex flex-col gap-(--panel-gap,1.25rem)">
+    <RowParts>
         {decide.error && !approving && rejecting !== decide.variables?.sourceId && (
           <Panel>
             <ProblemNotice error={decide.error} />
           </Panel>
         )}
 
-        <Section
-          panel
-          headingLevel={3}
-          title="Knowledge awaiting approval"
-          info="This is the client's knowledge, shared by all its agents. Only knowledge an operator added, or a page an operator linked, waits here: what the client's own people add goes live on its own. Approving makes a source live for every agent."
-        >
+        <div>
           {kbWrite.reason && (
             <div className="mb-3">
               <RestrictionNote reason={kbWrite.reason} />
@@ -313,7 +349,7 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
           ) : (
             <EmptyState message="Nothing awaiting approval." />
           )}
-        </Section>
+        </div>
 
         {approving && (
           <ConfirmDialog
@@ -367,6 +403,6 @@ export function KnowledgeQueue({ tenantId, slug }: { tenantId: string; slug: str
             </ul>
           </Section>
         ) : null}
-    </div>
+    </RowParts>
   );
 }

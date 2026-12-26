@@ -444,7 +444,7 @@ async def start(
             raise ProblemError.conflict(
                 "new_number_already_given",
                 "This client already has its number on another platform.",
-                remediation="Give that number up on the client's Numbers page first.",
+                remediation="Give that number up under Agents and numbers first.",
             )
     await session.execute(
         text(
@@ -467,7 +467,7 @@ async def change_engine(session: AsyncSession, *, tenant_id: UUID, engine: Engin
         raise ProblemError.conflict(
             "new_number_already_under_way",
             "This client's documents were sent already, or it has its number.",
-            remediation="Finish it there, or give that number up on its Numbers page first.",
+            remediation="Finish it there, or give that number up under Agents and numbers first.",
         )
     await start(session, tenant_id=tenant_id, engine=engine)
     return await read_journey(session, tenant_id=tenant_id)

@@ -426,10 +426,67 @@ describe("payments page", () => {
     // The bank's date has gone by, so it is not asked for as if it were still to come.
     expect(within(row).getByText(/Answer was due 20 Oct/)).toBeTruthy();
     expect(within(row).getByText("₹390.00")).toBeTruthy();
-    expect(within(row).getByText("Reason: chargeback. ₹390.00 held.")).toBeTruthy();
+    expect(row.textContent).toContain("Chargeback. ");
+    expect(within(row).getByText("₹390.00 held.")).toBeTruthy();
+    expect(row.textContent).toContain("Payment pay_1");
     fireEvent.click(screen.getByRole("button", { name: "Accept and refund" }));
     // The client paid us, so the money goes back to the client and not to a customer of theirs.
     expect(await screen.findByText(/₹390.00 goes back to Sri Clinic through their bank/)).toBeTruthy();
+  });
+
+  const PAY_ME = { user_id: "admin-1", realm: "admin", role: "superadmin", permissions: ["org:read", "admin:tenants"], impersonating: false };
+  const READY = { ...STATUS, key_id_mode: "live", online_payments_available: true, provider_orders_available: true, unavailable_reason: null };
+  const OPEN_LIST = "/v1/admin/payments/disputes?limit=200&include_closed=false";
+  const row = (name: string) => screen.getByRole("button", { name }).closest("section")!;
+
+  it("folds a finished set-up, and opens one with a piece missing by itself", async () => {
+    const { unmount } = renderAdminPage(<PaymentsScreen />, { "/v1/admin/me": PAY_ME, "/v1/admin/payments/status": READY, [OPEN_LIST]: [] });
+    expect((await screen.findAllByText("Taking payments in live mode")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Razorpay" }).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Razorpay" }));
+    expect(within(row("Razorpay")).getByRole("button", { name: "Copy webhook URL" })).toBeTruthy();
+    unmount();
+    window.localStorage.clear();
+    renderAdminPage(<PaymentsScreen />, { "/v1/admin/me": PAY_ME, "/v1/admin/payments/status": STATUS, [OPEN_LIST]: [] });
+    // The state is on the row whether or not it is open.
+    expect(await screen.findByText("Not taking payments")).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Razorpay" }).getAttribute("aria-expanded")).toBe("true"));
+    window.localStorage.clear();
+  });
+
+  it("reads the resolved disputes only when they are asked for", async () => {
+    const lost = {
+      tenant_id: "t2", tenant_name: "Godavari Motors", dispute_id: "disp_2", payment_id: "pay_2", amount_inr: "500.00", hold_inr: "0",
+      status: "lost", phase: "chargeback", reason_code: "goods_not_received", respond_by: null, action_required: false, created_at: "2026-09-09T00:00:00Z",
+    };
+    const every = "/v1/admin/payments/disputes?limit=200&include_closed=true";
+    const { calls } = renderAdminPage(<PaymentsScreen />, { "/v1/admin/me": PAY_ME, "/v1/admin/payments/status": READY, [OPEN_LIST]: [], [every]: [lost] });
+    expect(await screen.findByText("None to answer now")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Older disputes" }));
+    expect(calls.some((c) => c.path === every)).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Show resolved disputes" }));
+    const item = within(await screen.findByRole("list", { name: "Older disputes" })).getByRole("listitem");
+    expect(item.textContent).toContain("Goods not received. Payment pay_2");
+    expect(within(item).getByText("₹500.00")).toBeTruthy();
+    expect(screen.getByText("1 lost")).toBeTruthy();
+    window.localStorage.clear();
+  });
+
+  it("runs the match from its row, and opens the row on what it found", async () => {
+    const found = {
+      payments_seen: 4, refunds_seen: 1, window_days: 3, credited_late: [], refunds_recorded_late: [], disputes_recorded_late: [],
+      unexplained: ["pay_9"], settlements: 2, settled_inr: "1200.00",
+    };
+    renderAdminPage(<PaymentsScreen />, {
+      "/v1/admin/me": PAY_ME, "/v1/admin/payments/status": READY, [OPEN_LIST]: [], "POST /v1/admin/payments/reconcile": found,
+    });
+    const run = await screen.findByRole("button", { name: "Run now" });
+    await waitFor(() => expect(run.matches(":disabled")).toBe(false));
+    fireEvent.click(run);
+    expect(await screen.findByText("1 not explained")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Match with our records" }).getAttribute("aria-expanded")).toBe("true");
+    expect(within(row("Match with our records")).getByText("pay_9")).toBeTruthy();
+    window.localStorage.clear();
   });
 
   it("says what became of a dispute accepted with the answer lost, and sends nothing twice", async () => {
@@ -481,7 +538,7 @@ describe("payments page", () => {
       "/v1/admin/payments/disputes?limit=200&include_closed=false": [],
       "/v1/admin/payments/recent?limit=50": payments,
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Load the last three days" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Load 3 days" }));
     expect(await screen.findByText(/The newest 50 are shown/)).toBeTruthy();
     // The amount stands in its own column, and the day and method are said in words.
     const paid = within(screen.getByRole("list", { name: "Recent payments" })).getAllByRole("listitem")[0]!;

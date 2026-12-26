@@ -216,7 +216,7 @@ describe("marking calling numbers filed", () => {
     numbers = [...numbers, "+914049001234"];
     await comeBack();
     expect((await screen.findByRole("checkbox", { name: /4900 1234|40490 01234/ }) as HTMLInputElement).checked).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Mark filed" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark 1 filed" }));
     await waitFor(() => expect(calls.some((call) => call.method === "POST")).toBe(true));
     const sent = JSON.parse(calls.find((call) => call.method === "POST")?.body ?? "{}") as { numbers: string[] };
     expect(sent.numbers).toEqual(["+919848022338"]);

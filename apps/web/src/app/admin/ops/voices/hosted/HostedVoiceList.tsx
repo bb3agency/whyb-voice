@@ -3,12 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 
-import { LIST_HEAD, ROW_HOVER, StatusPill } from "@/components/admin/kit";
+import { ROW_HOVER, StatusPill } from "@/components/admin/kit";
 import { ChipGroup } from "@/components/arc/chip-group";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { VoicePreviewButton } from "@/components/voicePreviewButton";
-import { ProblemNotice, SECONDARY_BUTTON_SM, ToggleSwitch, formatCount } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON_SM, ToggleSwitch, formatCount, formatCountOf } from "@/components/ui";
 import { adminSession } from "@/lib/api/admin";
 import {
   HOSTED_STATE,
@@ -21,25 +21,22 @@ import { lookup } from "@/lib/lookup";
 
 import { metaLine, type TierFilter } from "./voiceFilters";
 
-/** The tier filter both voice lists share: "All tiers", Clear, Studio, each with its count when given. */
+/** The tier filter of the platform's full list: "All tiers", Clear, Studio. */
 export function TierChips({
   value,
   onChange,
-  countOf,
 }: {
   value: TierFilter;
   onChange: (tier: TierFilter) => void;
-  countOf?: (tier: TierFilter) => number;
 }) {
-  const named = (word: string, tier: TierFilter) => (countOf ? `${word} ${formatCount(countOf(tier))}` : word);
   return (
     <ChipGroup
       mode="single"
       label="Tier"
-      allLabel={countOf ? named("All", "all") : "All tiers"}
+      allLabel="All tiers"
       chips={[
-        { value: "clear", label: named("Clear", "clear") },
-        { value: "studio", label: named("Studio", "studio") },
+        { value: "clear", label: "Clear" },
+        { value: "studio", label: "Studio" },
       ]}
       value={value === "all" ? null : value}
       onChange={(next) => onChange(next === "clear" || next === "studio" ? next : "all")}
@@ -54,7 +51,7 @@ export const agentVoiceHref = (tenantId: string, agentId: string) =>
 /** How many rows a list shows before "Show more": enough to scan, few enough to stay quick. */
 export const PAGE_SIZE = 25;
 
-/** On the page itself fewer come first: the set-up cards under the list are work to do too. */
+/** On the page itself fewer come first: the set-up under the list is work to do too. */
 const SHOWN_FIRST = 10;
 
 /**
@@ -69,6 +66,13 @@ export function usedBy(usage: HostedVoice["used_by"]): string {
     usage.not_published ? `${formatCount(usage.not_published)} not published` : null,
   ].filter((part): part is string => part !== null);
   return `${formatCount(usage.total)} ${usage.total === 1 ? "agent" : "agents"}: ${parts.join(", ")}`;
+}
+
+/** The same on a row's one line: how many take calls with it now. The drawer has the rest. */
+export function usedShort(usage: HostedVoice["used_by"]): string {
+  if (usage.total === 0) return "Not used yet";
+  if (usage.live > 0) return formatCountOf(usage.live, "live agent");
+  return `${formatCountOf(usage.total, "agent")}, none live`;
 }
 
 /** Why Archive cannot be pressed, or null. The server refuses it too (`voice_in_use`). */
@@ -96,8 +100,9 @@ export function switchBlocked(voice: HostedVoice): string | null {
 }
 
 /**
- * The offered voices, one compact row each: play, name and facts, tier, use, and the Offered
- * switch. Everything else about a voice is in its detail (`VoiceDrawer`), opened from its name.
+ * Voices, one line each: play, name and facts, tier, use, and the Offered switch. Everything else
+ * about a voice is in its detail (`VoiceDrawer`), which the row opens. The rows run from edge to edge
+ * of the card or row they stand in.
  */
 export function HostedVoiceList({
   voices,
@@ -105,6 +110,7 @@ export function HostedVoiceList({
   emptyAction,
   onClearFilters,
   onOpen,
+  label = "Voices",
 }: {
   voices: HostedVoice[];
   empty: ReactNode;
@@ -112,35 +118,30 @@ export function HostedVoiceList({
   /** Set while filters narrow the list: an empty list is then "nothing matches", with a way back. */
   onClearFilters?: () => void;
   onOpen: (voiceId: string) => void;
+  label?: string;
 }) {
   const [shown, setShown] = useState(SHOWN_FIRST);
   if (voices.length === 0) {
-    return onClearFilters ? (
-      <EmptyState variant="filtered" message={empty} onClear={onClearFilters} />
-    ) : (
-      <EmptyState message={empty} action={emptyAction} />
+    return (
+      <div className="px-(--panel-x) py-(--panel-y)">
+        {onClearFilters ? (
+          <EmptyState variant="filtered" message={empty} onClear={onClearFilters} />
+        ) : (
+          <EmptyState message={empty} action={emptyAction} />
+        )}
+      </div>
     );
   }
   const visible = voices.slice(0, shown);
   return (
     <div>
-      <div
-        aria-hidden
-        className={`hidden grid-cols-[2.75rem_minmax(0,1fr)_6rem_11rem_4rem] items-center gap-3 border-b border-line pb-2 md:grid ${LIST_HEAD}`}
-      >
-        <span />
-        <span>Voice</span>
-        <span>Tier</span>
-        <span>Used by</span>
-        <span className="text-right">Offered</span>
-      </div>
-      <ul className="divide-y divide-line" aria-label="Voices">
+      <ul className="divide-y divide-line" aria-label={label}>
         {visible.map((voice) => (
           <VoiceRow key={voice.voice_id} voice={voice} onOpen={onOpen} />
         ))}
       </ul>
       {voices.length > shown && (
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 text-meta text-ink-muted">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-(--panel-x) py-3 text-meta text-ink-muted">
           <span className="tabular-nums">
             Showing {formatCount(shown)} of {formatCount(voices.length)}
           </span>
@@ -194,7 +195,6 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
   useEffect(() => {
     if (refused) said.current?.scrollIntoView?.({ block: "nearest" });
   }, [refused]);
-  const { tier } = tierText(voice);
   const blocked = switchBlocked(voice);
   const meta = metaLine(voice);
   const metaId = `meta-${voice.voice_id.replace(/[^A-Za-z0-9_-]/g, "-")}`;
@@ -202,39 +202,21 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
   return (
     <li
       aria-label={voice.label}
-      className={`grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2.5 last:pb-0 md:grid-cols-[2.75rem_minmax(0,1fr)_6rem_11rem_4rem] ${ROW_HOVER}`}
+      className={`relative grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-(--panel-x) py-2.5 touch:grid-cols-[2.75rem_minmax(0,1fr)_auto] md:min-h-14 md:grid-cols-[2.25rem_9rem_minmax(0,1fr)_4.5rem_8.5rem_auto_1rem] ${ROW_HOVER}`}
     >
-      <PlayCell voice={voice} />
-      <div className="min-w-0">
-        <button
-          type="button"
-          onClick={() => onOpen(voice.voice_id)}
-          aria-describedby={metaId}
-          // A finger's 44px lies over the lines around the name instead of pushing them away.
-          className="relative max-w-full rounded-sm text-left text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-3 touch:after:content-['']"
-        >
-          {voice.label}
-          {/* The arrow lies in room held by the name's last word, as `InfoTip afterWords` does. */}
-          <span aria-hidden className="pr-[1.125rem] text-ink-faint">
-            {"\u2060"}
-          </span>
-          <ChevronRight aria-hidden className="-ml-3.5 inline-block h-3.5 w-3.5 align-[-2px] text-ink-faint" />
-        </button>
-        <p id={metaId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
-          {meta && <span>{meta}</span>}
-          {/* On a phone the tier and use columns fold into this line. */}
-          <span className="md:hidden">
-            {tier}
-            {" · "}
-            {usedBy(voice.used_by)}
-          </span>
-          <VoicePills voice={voice} />
-        </p>
-      </div>
-      {/* The platform band is the same on every Clear row, so it is in the detail, not here. */}
-      <p className="hidden text-body text-ink md:block">{tier}</p>
-      <p className="hidden text-body tabular-nums text-ink-muted md:block">{usedBy(voice.used_by)}</p>
-      <div className="flex justify-end">
+      <span className="relative z-raised flex [&_button]:rounded-lg!">
+        <PlayCell voice={voice} />
+      </span>
+      <button
+        type="button"
+        onClick={() => onOpen(voice.voice_id)}
+        aria-describedby={metaId}
+        // The whole row opens the voice; what else can be pressed stands above it.
+        className="max-w-full justify-self-start text-left text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand"
+      >
+        {voice.label}
+      </button>
+      <div className="relative z-raised order-3 flex justify-end md:order-5">
         <ToggleSwitch
           label={
             <span className="sr-only">
@@ -248,11 +230,34 @@ function VoiceRow({ voice, onOpen }: { voice: HostedVoice; onOpen: (voiceId: str
           onChange={(on) => setStateFeedback.run({ voice_id: voice.voice_id, state: on ? "enabled" : "disabled" })}
         />
       </div>
+      <p id={metaId} className="order-4 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted max-md:col-span-2 max-md:col-start-2 md:order-2 md:text-body">
+        {meta && <span>{meta}</span>}
+        <VoicePills voice={voice} />
+      </p>
+      <p className="order-5 flex items-center gap-2 max-md:col-span-2 max-md:col-start-2 md:order-3 md:justify-self-end">
+        <TierPill voice={voice} />
+        <span className="text-meta text-ink-muted md:hidden">{usedShort(voice.used_by)}</span>
+      </p>
+      <p className="hidden text-right text-body tabular-nums text-ink-muted md:order-4 md:block">{usedShort(voice.used_by)}</p>
+      <ChevronRight aria-hidden className="hidden h-4 w-4 text-ink-faint md:order-6 md:block" />
       {refused && (
-        <div ref={said} className="col-span-full scroll-mb-4 pt-1">
+        <div ref={said} className="relative z-raised order-7 col-span-full scroll-mb-4 pt-1">
           <ProblemNotice error={setState.error} what={`${voice.label} was not changed`} />
         </div>
       )}
     </li>
+  );
+}
+
+/** Clear and Studio on a colour each, to tell them apart down a list. */
+function TierPill({ voice }: { voice: HostedVoice }) {
+  const { tier } = tierText(voice);
+  return (
+    <span
+      data-place={voice.rung === "studio" ? "evening" : voice.rung ? "sea" : undefined}
+      className={`shrink-0 whitespace-nowrap rounded-[7px] px-2 py-0.5 text-meta font-semibold ${voice.rung ? "bg-(--place-tint) text-(--place)" : "bg-ink/[0.05] text-ink-muted"}`}
+    >
+      {tier}
+    </span>
   );
 }

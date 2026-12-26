@@ -172,9 +172,13 @@ function sidebarLinkNames(container: HTMLElement): string[] {
   );
 }
 
+/** The one button that closes and opens the panel; each console says it in its own words. */
+const toggleOf = (open: boolean) =>
+  screen.getByRole("button", { name: open ? /^(Collapse sidebar|Close the menu)$/ : /^(Expand sidebar|Open the menu)$/ });
+
 function collapse(): void {
   act(() => {
-    screen.getByLabelText("Collapse sidebar").click();
+    toggleOf(true).click();
   });
 }
 
@@ -206,17 +210,16 @@ describe.each([
     await renderShell();
     collapse();
     // `getByLabelText` resolves an accessible name, so this fails if the label is deleted
-    // rather than faded — the one control a person must always be able to find. A client's is in the
-    // account menu in the top bar, which the panel's width never touches.
-    const account = screen.queryByRole("button", { name: "Your account: Acme" });
-    if (account) await act(async () => fireEvent.click(account));
-    expect(account ? await screen.findByRole("menuitem", { name: "Sign out" }) : screen.getByLabelText("Sign out")).toBeTruthy();
+    // rather than faded — the one control a person must always be able to find. It is in the account
+    // menu in the top bar, which the panel's width never touches.
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Your account/ })));
+    expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeTruthy();
   });
 
   it("offers one toggle whose state and name follow the panel", async () => {
     stubDesktopViewport();
     await renderShell();
-    const toggle = screen.getByLabelText("Collapse sidebar");
+    const toggle = toggleOf(true);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
 
     collapse();
@@ -224,10 +227,10 @@ describe.each([
     // The SAME element, renamed — not a second button that appeared while the first was
     // removed, which is what the two shells used to do and is a pop in the middle of the
     // gesture.
-    const expanded = screen.getByLabelText("Expand sidebar");
+    const expanded = toggleOf(false);
     expect(expanded).toBe(toggle);
     expect(expanded.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByLabelText("Collapse sidebar")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Collapse sidebar|Close the menu)$/ })).toBeNull();
   });
 
   it("changes the panel's width classes when it collapses", async () => {
@@ -320,7 +323,7 @@ describe.each([
     stubDesktopViewport();
     const container = await renderShell();
     const brand = container.querySelector<HTMLElement>("header [data-header-brand]");
-    const toggle = screen.getByLabelText("Collapse sidebar");
+    const toggle = toggleOf(true);
     expect(brand?.textContent).toContain(name);
     expect(toggle.closest("aside")).toBeTruthy();
     const dressed = brand?.className;
@@ -330,7 +333,7 @@ describe.each([
     expect(container.querySelector("header [data-header-brand]")).toBe(brand);
     expect(brand?.textContent).toContain(name);
     expect(brand?.className).toBe(dressed);
-    expect(screen.getByLabelText("Expand sidebar")).toBe(toggle);
+    expect(toggleOf(false)).toBe(toggle);
   });
 
   it("is in the panel only as the phone drawer's own heading", async () => {

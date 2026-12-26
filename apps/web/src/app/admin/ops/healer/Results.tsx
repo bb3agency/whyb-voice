@@ -4,7 +4,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { EmptyState } from "@/components/console/emptyState";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { Skeleton, formatCount, formatIST, type NoticeTone } from "@/components/ui";
 import { Why } from "@/components/why";
@@ -34,7 +34,8 @@ export function Results({ query }: { query: Query }) {
   const { data } = query;
   const items = data?.items ?? [];
   return (
-    <Section panel title={`What ${ASSISTANT_NAME} changed`} description={data && <Counts data={data} />}>
+    <>
+      {data && <p className="mb-3 text-meta text-ink-muted"><Counts data={data} /></p>}
       {query.error != null && (
         <ReadFailure
           error={query.error}
@@ -63,7 +64,7 @@ export function Results({ query }: { query: Query }) {
           )}
         </>
       )}
-    </Section>
+    </>
   );
 }
 
@@ -105,24 +106,15 @@ function ResultRow({ result }: { result: HealerResult }) {
 }
 
 /** The scheduled checks, each as one line however often it ran, failing ones first. */
-export function Checks({ query }: { query: Query }) {
-  const { data } = query;
-  // A failed read is already said beside the results, which come from the same one.
-  if (!data && !query.isLoading) return null;
-  return (
-    <Section panel title="Scheduled checks">
-      {!data ? (
-        <Skeleton rows={3} label="Loading the scheduled checks" />
-      ) : data.checks.length === 0 ? (
-        <EmptyState align="start" message={`No check ran in the last ${data.days} days.`} />
-      ) : (
-        <ul className="divide-y divide-line">
-          {data.checks.map((check) => (
-            <CheckRow key={check.playbook} check={check} />
-          ))}
-        </ul>
-      )}
-    </Section>
+export function Checks({ data }: { data: HealerResults }) {
+  return data.checks.length === 0 ? (
+    <EmptyState align="start" message={`No check ran in the last ${data.days} days.`} />
+  ) : (
+    <ul className="divide-y divide-line">
+      {data.checks.map((check) => (
+        <CheckRow key={check.playbook} check={check} />
+      ))}
+    </ul>
   );
 }
 

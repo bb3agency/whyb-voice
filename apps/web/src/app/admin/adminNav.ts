@@ -126,12 +126,14 @@ export const ADMIN_NAV: NavGroup[] = [
       {
         href: "/admin/kyc-reviews",
         label: "Identity reviews",
+        tab: "Identity",
         permission: "admin:tenants",
         action: "open the identity review queue",
       },
       {
         href: "/admin/holds",
         label: "Held accounts",
+        tab: "Held",
         permission: "org:read",
         action: "open the hold queue",
       },
@@ -140,6 +142,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // proof is due within seven days.
         href: "/admin/call-complaints",
         label: "Call complaints",
+        tab: "Complaints",
         permission: "admin:tenants",
         action: "answer call complaints",
       },
@@ -156,6 +159,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // (`compliance/a2p_filing_routes.py`); marking filed asks `admin:tenants` on the page.
         href: "/admin/calling-numbers",
         label: "Calling numbers",
+        tab: "Numbers to file",
         permission: "org:read",
         action: "open the calling numbers to file",
       },
@@ -231,7 +235,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // Its own screen: somebody paged about a slow call will not scroll the platform switches
         // to find it.
         href: "/admin/ops/reply-times",
-        label: "Voice response time",
+        label: "Response time",
         tab: "Response time",
         permission: "ops:manage",
         action: "read the voice response-time report",
@@ -246,6 +250,7 @@ export const ADMIN_NAV: NavGroup[] = [
       {
         href: "/admin/qa-sampling",
         label: "Call quality checks",
+        tab: "Checks",
         permission: "org:read",
         action: "open the call quality checks",
       },
@@ -254,6 +259,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // behind one fixed. `ops:manage`, as both routes (`agents/call_mistake_routes.py`).
         href: "/admin/ops/call-mistakes",
         label: "Call mistakes",
+        tab: "Mistakes",
         permission: "ops:manage",
         action: "read and mark the call mistakes",
       },
@@ -295,6 +301,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // (D-946). `ops:manage`, as every route it calls (`ops/voice_comparison_routes.py`).
         href: "/admin/ops/voice-comparison",
         label: "Voice comparison",
+        tab: "Comparison",
         permission: "ops:manage",
         action: "run the blind voice comparison",
         hideUnlessAllowed: true,
@@ -320,6 +327,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // `runbooks/dnc-complaint.md` and does not scroll a screen of platform switches.
         href: "/admin/ops/dnc",
         label: "Do-not-call list",
+        tab: "Do not call",
         permission: "ops:manage",
         action: "change the platform-wide do-not-call list",
       },
@@ -361,6 +369,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // Hidden, not locked, for anyone without the permission. See `hideUnlessAllowed`.
         href: "/admin/ops/config",
         label: "Platform configuration",
+        tab: "Configuration",
         permission: "platform:config",
         action: "change platform configuration or save vendor credentials",
         hideUnlessAllowed: true,
@@ -381,6 +390,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // (`apps/api/ops/maintenance_routes.py`).
         href: "/admin/ops/maintenance",
         label: "Planned maintenance",
+        tab: "Maintenance",
         permission: "ops:manage",
         action: "schedule or end a platform maintenance window",
       },
@@ -390,6 +400,7 @@ export const ADMIN_NAV: NavGroup[] = [
         // "open Admin accounts and add her" is a sentence one operator says to another.
         href: "/admin/operators",
         label: "Admin accounts",
+        tab: "Admins",
         permission: "admin:operators",
         action: "manage who may use this console",
       },

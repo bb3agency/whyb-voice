@@ -76,7 +76,7 @@ export function StudioVoicesCard({ onRefresh, refreshing }: { onRefresh: () => v
 
   if (studio.error != null) {
     return (
-      <Section panel title="Studio voices">
+      <Section headingLevel={3} title="Studio voices">
         <ReadFailure
           error={studio.error}
           what="Whether Studio is ready did not load."
@@ -120,7 +120,7 @@ export function StudioVoicesCard({ onRefresh, refreshing }: { onRefresh: () => v
   return (
     <Panel as="section" className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-heading text-ink">Studio voices</h2>
+        <h3 className="text-body font-semibold text-ink">Studio voices</h3>
         <StatusPill tone={data.ready ? "ok" : "warn"}>{data.ready ? "Ready" : "Not ready"}</StatusPill>
         <InfoTip label="Studio voices">{data.explanation}</InfoTip>
         <p className="w-full text-meta tabular-nums text-ink-muted sm:ml-auto sm:w-auto">

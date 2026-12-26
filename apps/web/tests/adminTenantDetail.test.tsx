@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { TENANT_STATUS_TONE } from "@/app/admin/tenants/[tenantId]/statePill";
+import TenantMoneyPage from "@/app/admin/tenants/[tenantId]/money/page";
 import TenantDetailPage from "@/app/admin/tenants/[tenantId]/page";
 import TenantAgentsPage from "@/app/admin/tenants/[tenantId]/agents/page";
 import type { KbSource, Margin, TenantSummary } from "@/lib/api/admin";
@@ -25,7 +26,7 @@ import type { Routes } from "./harness";
 import { OWNER_JOINED } from "./businessProfileFixture";
 
 import { browserOffline, noReply, problem, stubApi } from "./harness";
-import { renderAdminRoute, routeParams } from "./adminRoute";
+import { openRow, renderAdminRoute, routeParams } from "./adminRoute";
 import {
   WHATSAPP_NEVER_ASKED,
   adminAccountFactReads,
@@ -232,6 +233,13 @@ function render(routes: Partial<Routes> = {}) {
   );
 }
 
+function renderMoney(routes: Partial<Routes> = {}) {
+  return renderAdminRoute(<TenantMoneyPage params={routeParams({ tenantId: TENANT })} />, {
+    ...healthy(),
+    ...routes,
+  });
+}
+
 describe("the client detail screen", () => {
   it("does not report an empty approval queue when the queue could not be read", async () => {
     const { container } = await render({
@@ -242,6 +250,7 @@ describe("the client detail screen", () => {
       }),
     });
 
+    await openRow("Knowledge to approve");
     await screen.findByText("The knowledge queue is unavailable.");
 
     expect(container.textContent).not.toContain("Nothing awaiting approval");
@@ -280,17 +289,16 @@ describe("the client detail screen", () => {
       );
     });
 
+    await openRow("Knowledge to approve");
     const card = (
-      await within(result.container).findByRole("heading", {
-        name: "Knowledge awaiting approval",
-      })
+      await within(result.container).findByRole("heading", { name: "Knowledge to approve" })
     ).closest("section");
     expect(card, "the knowledge card should render").not.toBeNull();
     // A paused read is refused (ProblemNotice carries role="alert"), never reported as an
     // empty queue.
     expect(within(card!).queryByText("Nothing awaiting approval.")).toBeNull();
     expect(
-      within(card!).getByRole("alert"),
+      within(card!).getAllByRole("alert")[0],
       "a paused queue must refuse, not fall silent or claim emptiness",
     ).toBeTruthy();
   });
@@ -320,6 +328,7 @@ describe("the client detail screen", () => {
   it("says an empty list is empty when the SERVER says so", async () => {
     const { container } = await render();
 
+    await openRow("Knowledge to approve");
     await screen.findByText("Nothing awaiting approval.");
 
     // The counterpart to the four tests above: with 200s in hand the screen must state
@@ -338,6 +347,7 @@ describe("the client detail screen", () => {
       [ME_PATH]: me(["org:read", "billing:read", "agents:read"]),
       [QUEUE_PATH]: [source()],
     });
+    await openRow("Knowledge to approve");
 
     // The gate answers only once `/v1/admin/me` has, so the sentence settles the render.
     await screen.findAllByText(/does not have permission to/);
@@ -374,6 +384,7 @@ describe("the client detail screen", () => {
       [QUEUE_PATH]: [source()],
       [`POST ${decidePath}`]: { ok: true },
     });
+    await openRow("Knowledge to approve");
 
     // Stage one: the quiet trigger opens the confirmation and sends NOTHING.
     const open = await screen.findByRole("button", { name: /^Reject .*…$/ });
@@ -430,6 +441,7 @@ describe("the client detail screen", () => {
 
   it("keeps the writes live for a session that holds the permission", async () => {
     await render({ [QUEUE_PATH]: [source()] });
+    await openRow("Knowledge to approve");
 
     // The negative test above is only meaningful if the gate can ever be open — an
     // always-disabled console would pass it and be useless.
@@ -507,10 +519,11 @@ describe("the client detail screen", () => {
       free_minutes: 1000,
       minutes_used: 0,
     };
-    await render({
+    await renderMoney({
       [`${TENANT_PATH}/spend?month=${currentISTMonth()}`]: spend,
       [`${TENANT_PATH}/trial`]: trial,
     });
+    await openRow("Cost and margin");
 
     const card = (await screen.findByText(`Usage for ${formatBillingMonth(currentISTMonth())}`)).closest("section");
     expect(card).not.toBeNull();
@@ -533,9 +546,10 @@ describe("the client detail screen", () => {
   // read-only" assertion moved with it, to adminTenantLayout.test.tsx.
 
   it("formats margin money without ever parsing it, and keeps 'not billed yet' out of 0%", async () => {
-    const { container } = await render({
+    const { container } = await renderMoney({
       [MARGIN_PATH]: margin({ margin_pct: null, paid_margin_pct: null }),
     });
+    await openRow("Cost and margin");
 
     await screen.findByText("₹10,15,900.00");
 
@@ -578,7 +592,7 @@ describe("the client detail screen", () => {
     const title = await screen.findByText("This account is closed.");
     expect(container.textContent).toContain("Nobody at the client can sign in");
     const banner = within(title.closest("[data-notice]") as HTMLElement);
-    expect(banner.getByRole("link", { name: "Closing the account" }).getAttribute("href")).toBe(
+    expect(banner.getByRole("link", { name: "Close the account" }).getAttribute("href")).toBe(
       `/admin/tenants/${TENANT}/closure`,
     );
     // THE COUNTDOWN IS NOT REPEATED HERE. `days_remaining` is computed server-side on one
@@ -632,7 +646,7 @@ describe("the client's health summary", () => {
 
   it("does not call an account healthy while its line incidents are unread", async () => {
     render();
-    await screen.findByText("Last calls");
+    await screen.findByText("Latest calls");
     expect(screen.queryByText("Nothing is wrong with this account right now.")).toBeNull();
   });
 
@@ -666,6 +680,9 @@ describe("the client's health summary", () => {
       },
     });
     expect(await screen.findByText(/3 failed deliveries/)).toBeTruthy();
+    // Said on the folded line, with the button that fixes it.
+    expect(screen.getByText("Broken now")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Fix deliveries" })).toBeTruthy();
     expect(screen.queryByText("Nothing is wrong with this account right now.")).toBeNull();
   });
 
@@ -688,6 +705,7 @@ describe("the client's health summary", () => {
         ],
       },
     });
+    // The cause is on the folded line; the row's body says what it means.
     expect(await screen.findByText("Needs to accept the updated agreements")).toBeTruthy();
     expect(screen.getByText("On free trial: test calls only")).toBeTruthy();
     expect(screen.getByText("Waiting on client")).toBeTruthy();
@@ -714,6 +732,7 @@ describe("the client's health summary", () => {
         ],
       },
     });
+    await openRow("Client step needed");
     expect(await screen.findByText("Needs to accept the updated agreements")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Check identity" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Open the account/ })).toBeNull();
@@ -740,10 +759,10 @@ describe("the client's health summary", () => {
     expect(screen.queryByText("Nothing is wrong with this account right now.")).toBeNull();
   });
 
-  it("offers pausing and paying as links to the screens that confirm them", async () => {
+  // Pausing is in the header's menu, with the layout (adminTenantLayout.test.tsx).
+  it("offers paying as a link to the screen that confirms it", async () => {
     render();
-    const pause = await screen.findByRole("link", { name: /Suspend the account/ });
-    expect(pause.getAttribute("href")).toBe(`/admin/tenants/${TENANT}/lifecycle`);
+    await screen.findByText("Latest calls");
     const pay = screen.getAllByRole("link", { name: /Record a payment/ });
     // With the form open: the page it leads to has a button of the same name.
     expect(pay.map((link) => link.getAttribute("href"))).toEqual([`/admin/tenants/${TENANT}/credits?act=record`]);
@@ -787,7 +806,8 @@ describe("an account given a business type by default (D-722)", () => {
       [`${TENANT_PATH}/business-type`]: unconfirmed,
       [`POST ${confirmPath}`]: businessType(),
     });
-    expect(await screen.findByText("Business type not confirmed")).toBeTruthy();
+    expect(await screen.findByText("Shop, food or produce, suggested")).toBeTruthy();
+    await openRow("Business type");
     expect(screen.getByText(/sells chilli powder/)).toBeTruthy();
     const select = screen.getByLabelText("Business type") as HTMLSelectElement;
     expect(select.value).toBe("retail");
@@ -813,7 +833,8 @@ describe("an account given a business type by default (D-722)", () => {
         return { ...businessType(), business_type_label: "" };
       },
     });
-    const confirm = (await screen.findByRole("button", { name: "Confirm" })) as HTMLButtonElement;
+    // The folded row confirms the suggestion by itself.
+    const confirm = (await screen.findByRole("button", { name: "Confirm Shop, food or produce" })) as HTMLButtonElement;
     await vi.waitFor(() => expect(confirm.disabled).toBe(false));
     fireEvent.click(confirm);
     expect(await screen.findByText(/Business type confirmed as Shop, food or produce/)).toBeTruthy();
@@ -821,7 +842,7 @@ describe("an account given a business type by default (D-722)", () => {
 
   it("says nothing for an account whose type somebody chose", async () => {
     await render();
-    await screen.findByText("Last calls");
-    expect(screen.queryByText("Business type not confirmed")).toBeNull();
+    await screen.findByText("Latest calls");
+    expect(screen.queryByRole("button", { name: "Business type" })).toBeNull();
   });
 });

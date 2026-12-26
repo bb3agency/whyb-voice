@@ -1,17 +1,19 @@
 "use client";
 
 import { Refused } from "@/components/admin/readFailure";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ListPlus } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
+import { lastCallWords } from "@/app/admin/lastCall";
 import { useLanded } from "@/app/admin/useLanded";
 import { forbiddenReason, isForbidden } from "@/app/admin/withheld";
-import { MonoValue, dncSourceCopy } from "@/app/admin/ops/opsLanguage";
-import { DataTable, type DataColumn } from "@/components/console/dataTable";
+import { dncSourceCopy } from "@/app/admin/ops/opsLanguage";
 import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
+import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
@@ -21,6 +23,7 @@ import { SearchField } from "@/components/arc/search-field";
 import { useToast } from "@/components/arc/toast";
 import { CopyButton } from "@/components/interior/copy-button";
 import {
+  FIELD_INLINE,
   PRIMARY_BUTTON,
   ProblemNotice,
   Skeleton,
@@ -43,6 +46,7 @@ import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { noFill } from "@/lib/copilot/types";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 
+import { BESIDE_TABS, ROW_END, ROW_LINE, ROW_LIST, ROW_NAME, ROW_WORDS, RowsFoot, SortRows } from "../OpenRow";
 import { useNextRow } from "../useNextRow";
 import { ReleaseConfirm, SuppressForm } from "./dncDrawers";
 
@@ -110,6 +114,8 @@ export function DncScreen() {
   // A number released from the search's own answer leaves no row behind, only the search.
   const search = useArrivalFocus<HTMLInputElement>();
   const [query, setQuery] = useState("");
+  // The server sends the newest first.
+  const [sort, setSort] = useState<Sort>("newest");
   // Past the list's ceiling a miss in the filter below is no answer, so the server is asked.
   const lookup = useFindGlobally();
   // The answer and any failure are shown in place under the search, so no toast.
@@ -132,7 +138,7 @@ export function DncScreen() {
     () => (rows && digits ? rows.filter((entry) => entry.phone_e164.replace(/\D/g, "").includes(digits)) : rows),
     [rows, digits],
   );
-  const next = useNextRow((shown ?? []).map(entryId), leavingId, () => setLeavingId(null));
+  const next = useNextRow((shown ?? []).map((entry) => entry.id), leavingId, () => setLeavingId(null));
   const missed = shown !== undefined && shown.length === 0 && digits !== "";
   const whole = isWholeNumber(query);
   // Past the ceiling a whole number is asked of the server by itself: the miss above is no answer.
@@ -245,39 +251,39 @@ export function DncScreen() {
     releasing.current = formatPhone(entry.phone_e164);
     setReleasingId(entry.id);
   };
-  const columns = buildColumns(write.allowed, openRelease, next.control);
+  const list = (entries: readonly GlobalDncEntry[], label: string) => (
+    <ul className={ROW_LIST} aria-label={label}>
+      {entries.map((entry) => (
+        <NumberRow
+          key={entry.id}
+          entry={entry}
+          arrival={next.control(entry.id)}
+          // Not gated on `entry.removable`: see `NumberRow`.
+          onRelease={write.allowed ? () => openRelease(entry) : null}
+        />
+      ))}
+    </ul>
+  );
 
   return (
-    <PageStack>
+    // The search is pulled up onto the row of tabs over the page, and stands against this box.
+    <PageStack className="relative">
+      <CampaignTop list />
       <PageTop
-        summaryPending={entries.isLoading && "12 numbers are never called for any client."}
-        summary={
-          <>
-            {rows && rows.length > 0 ? (
-              <>
-                {truncated ? "At least " : null}
-                <b>{formatCount(truncated ? DNC_LIST_LIMIT : rows.length)}</b>{" "}
-                {!truncated && rows.length === 1 ? "number is" : "numbers are"}{" "}
-                never called for any client.{" "}
-              </>
-            ) : entries.isLoading ? null : (
-              // Said once: with the count above it, this sentence repeated it.
-              "Numbers WHYB Voice never dials for any client. "
-            )}
-            Checked before every call, above each client&apos;s own list; no client can add or
-            remove one.
-          </>
-        }
         actions={
           <button
             type="button"
             onClick={openAdding}
             disabled={!write.allowed}
             title={write.reason ?? undefined}
+            aria-label="Add numbers"
             className={PRIMARY_BUTTON}
           >
-            <ListPlus aria-hidden className="h-4 w-4" />
-            Add numbers
+            <ListPlus aria-hidden className="h-4 w-4 max-sm:hidden" />
+            {/* Beside the page's name on a phone, where there is room for one word. */}
+            <span>
+              Add<span className="max-sm:hidden"> numbers</span>
+            </span>
           </button>
         }
       />
@@ -290,115 +296,114 @@ export function DncScreen() {
 
       {/* An account that may not read it has been told so above; there is no list to go under a title. */}
       {barred ? null : (
-        <Section
-          panel
-          title="Never called for any client"
-          action={
-            // The page's own line has the total; this says what the search or the ceiling left of it.
-            truncated ? (
-              <span>{`Showing the ${formatCount(DNC_LIST_LIMIT)} most recently added`}</span>
-            ) : rows && shown && digits ? (
-              <span>{`${formatCount(shown.length)} of ${formatCount(rows.length)}`}</span>
-            ) : undefined
-          }
-        >
+        <div className="flex min-w-0 flex-col gap-3">
+          {rows && rows.length > 0 ? (
+            <SearchField
+              ref={search.ref}
+              label="Find a number"
+              hideLabel
+              inputMode="tel"
+              autoComplete="off"
+              value={query}
+              onValueChange={changeQuery}
+              placeholder="Find a number"
+              className={`${BESIDE_TABS} sm:w-72`}
+            />
+          ) : null}
           {entries.error != null && (
             // An operator who cannot see the list is the one most likely to assume it is empty.
-            <ProblemNotice
-              error={entries.error}
-              what="The platform-wide list did not load."
-              note="This does not mean the list is empty. Numbers on it are still never called."
-              onRetry={() => void entries.refetch()}
-            />
+            <Panel>
+              <ProblemNotice
+                error={entries.error}
+                what="The platform-wide list did not load."
+                note="This does not mean the list is empty. Numbers on it are still never called."
+                onRetry={() => void entries.refetch()}
+              />
+            </Panel>
           )}
 
           {entries.isLoading ? (
-            <Skeleton rows={5} label="Loading the platform-wide list" />
+            <Panel>
+              <Skeleton rows={5} label="Loading the platform-wide list" />
+            </Panel>
           ) : !rows || !shown ? null : rows.length === 0 ? (
-            <div ref={next.empty} tabIndex={-1} className="outline-none">
-              <EmptyState
-                align="start"
-                message="No number is on the list."
-                hint="Clients' own do-not-call lists are separate and are not shown here."
-              />
-            </div>
-          ) : (
-            <>
-              <div className="pb-3">
-                <SearchField
-                  ref={search.ref}
-                  label="Find a number"
-                  hideLabel
-                  inputMode="tel"
-                  autoComplete="off"
-                  value={query}
-                  onValueChange={changeQuery}
-                  placeholder="Find a number"
-                  className="max-w-xs"
+            <Panel>
+              <div ref={next.empty} tabIndex={-1} className="outline-none">
+                <EmptyState
+                  align="start"
+                  message="No number is on the list."
+                  hint="Clients' own do-not-call lists are separate and are not shown here."
                 />
               </div>
+            </Panel>
+          ) : (
+            <>
               {lookup.error ? (
-                <div className="pb-3">
+                <Panel>
                   <ProblemNotice
                     error={lookup.error}
                     what="The whole list could not be searched"
                     onRetry={() => lookup.mutate(query)}
                   />
-                </div>
+                </Panel>
               ) : null}
               {shown.length === 0 ? (
-                <div className="space-y-3">
-                  {/* Present from the first miss, so the answer that replaces its words is read out. */}
-                  <div ref={answer.ref} role="status" tabIndex={-1} className="outline-none">
-                    <p className="text-body font-semibold text-ink">{said.message}</p>
-                    {said.hint ? <p className="mt-1 text-meta text-ink-muted">{said.hint}</p> : null}
-                  </div>
-                  {found ? (
-                    <DataTable
-                      rows={[found]}
-                      columns={columns}
-                      getRowId={entryId}
-                      label="The number found"
-                      className="-mb-2"
-                    />
-                  ) : (
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      {truncated && !whole && digits.length >= 10 && lookup.data === undefined ? (
-                        <ActionButton
-                          variant="secondary"
-                          status={lookupFeedback.status}
-                          pendingLabel="Searching…"
-                          onClick={() => lookup.mutate(query, { onSuccess: answer.arrive })}
-                        >
-                          Search the whole list
-                        </ActionButton>
-                      ) : null}
-                      <button
-                        type="button"
-                        className={TEXT_ACTION}
-                        onClick={() => {
-                          changeQuery("");
-                          search.arrive();
-                        }}
-                      >
-                        Clear search
-                      </button>
+                <>
+                  <Panel className="space-y-3">
+                    {/* Present from the first miss, so the answer that replaces its words is read out. */}
+                    <div ref={answer.ref} role="status" tabIndex={-1} className="outline-none">
+                      <p className="text-body font-semibold text-ink">{said.message}</p>
+                      {said.hint ? <p className="mt-1 text-meta text-ink-muted">{said.hint}</p> : null}
                     </div>
-                  )}
-                </div>
+                    {found ? null : (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        {truncated && !whole && digits.length >= 10 && lookup.data === undefined ? (
+                          <ActionButton
+                            variant="secondary"
+                            status={lookupFeedback.status}
+                            pendingLabel="Searching…"
+                            onClick={() => lookup.mutate(query, { onSuccess: answer.arrive })}
+                          >
+                            Search the whole list
+                          </ActionButton>
+                        ) : null}
+                        <button
+                          type="button"
+                          className={TEXT_ACTION}
+                          onClick={() => {
+                            changeQuery("");
+                            search.arrive();
+                          }}
+                        >
+                          Clear search
+                        </button>
+                      </div>
+                    )}
+                  </Panel>
+                  {found ? list([found], "The number found") : null}
+                </>
               ) : (
-                <DataTable
-                  rows={shown}
-                  columns={columns}
-                  getRowId={entryId}
-                  label="Numbers never called for any client"
-                  partialNote={truncated ? "Sorted within the most recently added only." : undefined}
-                  className="-mb-2"
-                />
+                list(sort === "newest" ? shown : [...shown].reverse(), "Numbers never called for any client")
               )}
+              <RowsFoot>
+                <p>
+                  Never called for any client.{" "}
+                  {truncated
+                    ? `The ${formatCount(DNC_LIST_LIMIT)} most recently added are listed.`
+                    : digits
+                      ? `${formatCount(shown.length)} of ${formatCount(rows.length)} shown.`
+                      : `${formatCountOf(rows.length, "number")}.`}{" "}
+                  <InfoTip label="this list">
+                    Checked before every call, above each client&apos;s own list; no client can add or remove one.
+                  </InfoTip>
+                </p>
+                {shown.length > 1 ? (
+                  <SortRows value={sort} options={SORTS} onChange={setSort} className={FIELD_INLINE} />
+                ) : null}
+              </RowsFoot>
             </>
           )}
-        </Section>
+        </div>
       )}
 
       <Drawer
@@ -470,84 +475,63 @@ function searchAnswer(
   };
 }
 
-function entryId(entry: GlobalDncEntry): string {
-  return entry.id;
-}
-
 /** A source this build cannot name still shows its raw value: a suppression an operator cannot explain is one they will be asked to. */
 function sourceLabel(entry: GlobalDncEntry): string {
   return entry.source ? dncSourceCopy(entry.source).label : "No source recorded";
 }
 
-/*
+type Sort = "newest" | "oldest";
+const SORTS: Record<Sort, string> = { newest: "Newest first", oldest: "Oldest first" };
+
+/**
  * `entry.removable` does NOT gate Remove. It is `is_removable()`'s answer about CLIENTS
  * and is false on every row this endpoint returns; global suppressions are removed by
  * operations, through this router. A session without `ops:manage` is not offered the
  * menu at all — a Remove that 403s teaches an operator our compliance rules are a bug.
  */
-function buildColumns(
-  mayRelease: boolean,
-  onRelease: (entry: GlobalDncEntry) => void,
+function NumberRow({
+  entry,
+  arrival,
+  onRelease,
+}: {
+  entry: GlobalDncEntry;
   /** Where focus goes when the row before this one was released. */
-  arrival: (id: string) => ((element: HTMLElement | null) => void) | undefined,
-): DataColumn<GlobalDncEntry>[] {
-  const columns: DataColumn<GlobalDncEntry>[] = [
-    {
-      id: "number",
-      header: "Number",
-      cell: (entry) => (
-        <div ref={arrival(entry.id)} tabIndex={-1} className="min-w-0 outline-none">
-          <span className="inline-flex items-center gap-1.5">
-            <MonoValue className="whitespace-nowrap tabular-nums text-ink">
-              {formatPhone(entry.phone_e164)}
-            </MonoValue>
-            <CopyButton value={entry.phone_e164} label={`Copy ${formatPhone(entry.phone_e164)}`} />
-          </span>
-          <p className="mt-0.5 text-meta text-ink-muted sm:hidden">
-            {sourceLabel(entry)} · {formatIST(entry.added_at, { year: true })}
-          </p>
+  arrival: ((element: HTMLElement | null) => void) | undefined;
+  onRelease: (() => void) | null;
+}) {
+  const number = formatPhone(entry.phone_e164);
+  return (
+    <li className={ROW_LINE}>
+      <div className={ROW_WORDS}>
+        <div ref={arrival} tabIndex={-1} className={`${ROW_NAME} flex items-center gap-1 outline-none sm:w-52`}>
+          <span className="whitespace-nowrap tabular-nums">{number}</span>
+          <CopyButton value={entry.phone_e164} label={`Copy ${number}`} />
         </div>
-      ),
-    },
-    {
-      id: "source",
-      header: "Source",
-      hideBelow: "sm", card: "none",
-      // Told by a regulator is amber, our own decision grey: the first is answerable to someone outside.
-      cell: (entry) => (
-        <StatusPill tone={entry.source === "regulator" ? "warn" : "neutral"} wrap>
-          {sourceLabel(entry)}
-        </StatusPill>
-      ),
-    },
-    {
-      id: "added",
-      header: "Added",
-      hideBelow: "sm", card: "none",
-      sort: { value: (entry) => entry.added_at, kind: "time", first: "desc" },
-      cell: (entry) => (
-        <span className="whitespace-nowrap text-meta text-ink-muted">{formatIST(entry.added_at, { year: true })}</span>
-      ),
-    },
-  ];
-  if (!mayRelease) return columns;
-  return [
-    ...columns,
-    {
-      id: "actions",
-      header: "Actions",
-      renderHeader: () => null,
-      align: "right",
-      // In a phone's card the menu stands in the title's own line: a labelled line of its own
-      // made each number half as tall again.
-      card: "block",
-      className: "max-sm:absolute max-sm:right-1 max-sm:top-1 max-sm:pt-0!",
-      cell: (entry) => (
+        <span className="min-w-0 sm:flex-1">
+          {/* Told by a regulator is amber, our own decision grey: the first is answerable to someone outside. */}
+          <StatusPill tone={entry.source === "regulator" ? "warn" : "neutral"} wrap>
+            {sourceLabel(entry)}
+          </StatusPill>
+        </span>
+        <span className={`${ROW_END} max-sm:ml-auto`}>
+          <span className="sr-only">Added </span>
+          {lastCallWords(entry.added_at)}
+        </span>
+      </div>
+      {onRelease ? (
         <RowMenu
-          label={formatPhone(entry.phone_e164)}
-          items={[{ id: "release", label: "Remove…", tone: "danger", onSelect: () => onRelease(entry) }]}
+          label={number}
+          items={[
+            {
+              id: "release",
+              label: "Remove…",
+              detail: `Added ${formatIST(entry.added_at, { year: true })}`,
+              tone: "danger",
+              onSelect: onRelease,
+            },
+          ]}
         />
-      ),
-    },
-  ];
+      ) : null}
+    </li>
+  );
 }

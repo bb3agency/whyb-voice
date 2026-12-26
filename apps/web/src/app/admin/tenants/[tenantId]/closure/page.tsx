@@ -2,13 +2,10 @@
 
 import { use } from "react";
 
-import { ClosureScreen } from "./ClosureScreen";
+import { AccountTab } from "../account/AccountTab";
 
-export default function ClosurePage({
-  params,
-}: {
-  params: Promise<{ tenantId: string }>;
-}) {
+/** The closure address: its row of the tab, open and in view. */
+export default function ClosurePage({ params }: { params: Promise<{ tenantId: string }> }) {
   const { tenantId } = use(params);
-  return <ClosureScreen tenantId={tenantId} />;
+  return <AccountTab tenantId={tenantId} at="/closure" />;
 }

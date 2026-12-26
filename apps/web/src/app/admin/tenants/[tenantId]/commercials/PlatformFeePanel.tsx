@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { CalendarDays } from "lucide-react";
 
 import { StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
 import {
   FIELD,
   FIELD_LABEL,
@@ -25,12 +25,17 @@ import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import {
   feeMonth,
   feeStatusCopy,
+  oldestUnpaid,
   useAdminPlatformFee,
   useRecordFeePayment,
   useSetFeeWaiver,
   type AdminPlatformFee,
   type PlatformFeeCharge,
 } from "@/lib/api/platformFee";
+import { formatPayableINR } from "@/lib/numberDisplay";
+
+import { ClientRow } from "../clientRows";
+import { ROW } from "../tenantSections";
 
 /**
  * The monthly platform fee for ONE client (D-707).
@@ -40,13 +45,22 @@ import {
  * waive the fee with a reason (audited), withdraw a waiver, and record a fee the client
  * paid by bank transfer (audited). Every status is the server's word.
  */
-export function PlatformFeePanel({ tenantId }: { tenantId: string }) {
+export function PlatformFeeRow({ tenantId }: { tenantId: string }) {
   const fee = useAdminPlatformFee(adminSession(), tenantId);
+  const data = fee.data;
+  const newest = data?.charges[0];
+  const owed = data ? oldestUnpaid(data) : null;
   return (
-    <Section
-      panel
-      headingLevel={3}
-      title="Monthly platform fee"
+    <ClientRow
+      id={ROW.fee}
+      title="Monthly fee"
+      tone="results"
+      icon={CalendarDays}
+      failed={fee.isError && !data}
+      value={data ? feeLine(data) : null}
+      chip={data?.outbound_paused ? "Outgoing calls paused" : owed ? `${monthName(owed.period)} not paid` : undefined}
+      chipTone={data?.outbound_paused ? "stop" : "warn"}
+      done={newest?.status === "paid" && owed === null}
       info="Set for all clients in Billing, Prices. Paid apart from calling credit. Unpaid past its grace period, outgoing calls pause; incoming calls carry on."
     >
       {fee.isLoading ? (
@@ -56,8 +70,28 @@ export function PlatformFeePanel({ tenantId }: { tenantId: string }) {
       ) : (
         <FeeDetail tenantId={tenantId} fee={fee.data} />
       )}
-    </Section>
+    </ClientRow>
   );
+}
+
+/** "December" from "2026-12". */
+function monthName(period: string): string {
+  return feeMonth(period).replace(/ \d{4}$/, "");
+}
+
+/** "₹999, December paid", or why nothing is charged. */
+function feeLine(fee: AdminPlatformFee): string {
+  if (fee.waiver) return "Waived for this client";
+  if (!fee.enabled) return "Off for every client";
+  if (!fee.amount_inr) return "No amount set, so nobody is charged";
+  if (fee.exemption === "trial") return "Not charged on a free trial";
+  const newest = fee.charges[0];
+  return [
+    formatPayableINR(fee.amount_inr),
+    newest && `${monthName(newest.period)} ${newest.status === "overdue" ? "overdue" : feeStatusCopy(newest.status).label.toLowerCase()}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 function FeeDetail({ tenantId, fee }: { tenantId: string; fee: AdminPlatformFee }) {

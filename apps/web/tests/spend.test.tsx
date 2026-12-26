@@ -939,13 +939,14 @@ describe("the operator's half", () => {
     await screen.findByText("Vasavi Dental");
     // Worst margin first is the SERVER's order and is rendered as sent — a second sort
     // here would be a second opinion about priority.
-    const rows = container.querySelectorAll("tbody tr");
-    expect(
-      within(rows[0] as HTMLElement).getByText("Vasavi Dental"),
-    ).toBeTruthy();
+    const rows = within(screen.getByRole("list", { name: "Every live client's month" })).getAllByRole("listitem");
+    expect(within(rows[0]!).getByText("Vasavi Dental")).toBeTruthy();
     // Colour is the one signal the a11y sweep cannot check and a colour-blind operator may
     // not have.
-    expect(within(rows[0] as HTMLElement).getByText("Losing money")).toBeTruthy();
+    expect(within(rows[0]!).getByText("Losing money")).toBeTruthy();
+    // Every figure stands beside its own name.
+    expect(rows[0]!.textContent).toMatch(/Revenue₹.*Cost₹.*Margin/);
+    expect(container.querySelector("tbody")).toBeNull();
   });
 
   it("keeps a trial client off the losing list and shows the trial cost on its own", async () => {
@@ -978,9 +979,9 @@ describe("the operator's half", () => {
       [TTS_ROUTE]: TTS_MEASURED,
     });
     await screen.findByText("Raghava Organics");
-    expect(tileValue(container, "Trial calls we cover")).toBe("₹13.80");
+    expect(tileValue(container, "Trials we pay for")).toBe("₹13.80");
     expect(container.textContent).not.toContain("Losing money");
-    const row = container.querySelector("tbody tr") as HTMLElement;
+    const row = screen.getByText("Raghava Organics").closest("li")!;
     expect(within(row).getByText("Free trial")).toBeTruthy();
   });
 
@@ -1003,7 +1004,7 @@ describe("the operator's half", () => {
     });
     await screen.findByText("Vasavi Dental");
     fireEvent.click(screen.getByRole("button", { name: "Every column" }));
-    expect(screen.getByText("AI we absorb", { selector: "p" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Other costs we absorb" }).closest("section")!.textContent).toContain("AI ₹0.81");
     const rows = container.querySelectorAll("tbody tr");
     expect(within(rows[0] as HTMLElement).getByText("3 actions")).toBeTruthy();
   });
@@ -1014,7 +1015,7 @@ describe("the operator's half", () => {
       [TTS_ROUTE]: TTS_MEASURED,
     });
     await screen.findByText("Vasavi Dental");
-    expect(screen.queryByText("Other costs we absorb", { selector: "p" })).toBeNull();
+    expect(screen.queryByText("Forwarding checks, WhatsApp messages and voice notes.")).toBeNull();
     unmount();
 
     const absorbing = {
@@ -1028,7 +1029,9 @@ describe("the operator's half", () => {
     });
     await screen.findByText("Vasavi Dental");
     fireEvent.click(screen.getByRole("button", { name: "Every column" }));
-    expect(tileValue(rendered.container, "Other costs we absorb")).toBe("₹1.10");
+    const row = screen.getByRole("button", { name: "Other costs we absorb" }).closest("section")!;
+    expect(row.textContent).toContain("other ₹1.10");
+    expect(within(row).getByText("Forwarding checks, WhatsApp messages and voice notes.")).toBeTruthy();
     const rows = rendered.container.querySelectorAll("tbody tr");
     expect(within(rows[0] as HTMLElement).getAllByText("₹1.10").length).toBeGreaterThan(0);
   });
@@ -1067,9 +1070,13 @@ describe("the operator's half", () => {
     // operator to reconcile a fleet revenue that is quietly short.
     expect(text).toContain("not in the totals above");
     // The other clients are still on the board. That is the whole point.
-    expect(container.querySelectorAll("tbody tr").length).toBe(
+    expect(within(screen.getByRole("list", { name: "Every live client's month" })).getAllByRole("listitem")).toHaveLength(
       FLEET.tenants.length,
     );
+    // Folded, the row still says how many and asks to be opened.
+    const notCounted = screen.getByRole("button", { name: "Not counted" });
+    expect(notCounted.getAttribute("aria-expanded")).toBe("false");
+    expect(notCounted.closest("section")!.textContent).toContain("1 client could not be priced");
   });
 
   it("renders nothing about undecidable clients when there are none", async () => {
@@ -1308,6 +1315,8 @@ describe("the voice vendors' bill on the money board", () => {
     expect(container.textContent).toContain(
       "these calls count as ₹0",
     );
+    // Said on the folded row too: inside, nobody would see it.
+    expect(within(screen.getByRole("button", { name: "Voice cost model" }).closest("section")!).getByText("A price is missing")).toBeTruthy();
   });
 
   it("says what the measured speaking rate costs on each voice, and where there is no price", async () => {

@@ -328,6 +328,12 @@ async function openVoice(label: string): Promise<HTMLElement> {
   return screen.findByRole("dialog", { name: label });
 }
 
+/** What each company's voices still need stands in the folded row under the list. */
+async function openReady(): Promise<void> {
+  const head = await screen.findByRole("button", { name: "Ready to use" });
+  if (head.getAttribute("aria-expanded") === "false") fireEvent.click(head);
+}
+
 async function openAdd(): Promise<HTMLElement> {
   fireEvent.click(await screen.findByRole("button", { name: "Add voices" }));
   return screen.findByRole("dialog", { name: "Add voices" });
@@ -390,8 +396,8 @@ describe("the voices page picks its screen from the server's answer", () => {
   it("shows the hosted screen when the voice platform hosts the voices", async () => {
     renderAdminPage(<VoicesPage />, routes());
 
-    expect(await screen.findByRole("heading", { name: "Offered voices" })).toBeTruthy();
-    expect(screen.getByRole("listitem", { name: "Anjali" })).toBeTruthy();
+    expect(await screen.findByRole("listitem", { name: "Anjali" })).toBeTruthy();
+    expect(screen.getByText(/Clients can choose 2 of 4 voices/)).toBeTruthy();
   });
 
   it("prints the server's sentence and never reads the Studio voices when voices are not hosted", async () => {
@@ -402,7 +408,7 @@ describe("the voices page picks its screen from the server's answer", () => {
 
     await screen.findByText("No voices to manage here");
     expect(screen.getByText(NOT_HOSTED.note)).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Offered voices" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Voices" })).toBeNull();
     expect(calls.some((c) => c.path === OPS_STUDIO_VOICES_PATH)).toBe(false);
   });
 
@@ -423,7 +429,7 @@ describe("the voices page picks its screen from the server's answer", () => {
       routes({ [HOSTED_VOICES_PROBE_PATH]: problem(503, { title: "Upstream unavailable", kind: "unavailable" }) }),
     );
     expect(await screen.findByText(/Upstream unavailable/)).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Offered voices" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Voices" })).toBeNull();
   });
 });
 
@@ -433,7 +439,7 @@ describe("the offered voices list", () => {
 
     const anjali = within(await screen.findByRole("listitem", { name: "Anjali" }));
     expect(anjali.queryByText(/engine:anjali/)).toBeNull();
-    expect(anjali.getByText("Telugu accent")).toBeTruthy();
+    expect(anjali.getByText("Telugu")).toBeTruthy();
     // A missing preview is a small badge, not a paragraph.
     expect(within(row("Kavya")).getByText("No preview")).toBeTruthy();
     expect(calls.some((c) => c.path === ALL_PATH)).toBe(false);
@@ -448,16 +454,20 @@ describe("the offered voices list", () => {
     await screen.findByRole("listitem", { name: "Anjali" });
     expect(screen.queryByRole("listitem", { name: "Old voice" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Studio 1$/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Studio ?1$/ }));
     expect(screen.getByRole("listitem", { name: "Meera" })).toBeTruthy();
     expect(screen.queryByRole("listitem", { name: "Anjali" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^All / }));
-    fireEvent.change(screen.getByLabelText("Search offered voices by name"), { target: { value: "kav" } });
+    fireEvent.click(screen.getByRole("radio", { name: /^All ?3$/ }));
+    // Search and the rarer filters wait behind a button each.
+    expect(screen.queryByRole("searchbox", { name: "Search offered voices by name" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Find a voice" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search offered voices by name" }), { target: { value: "kav" } });
     expect(screen.getByRole("listitem", { name: "Kavya" })).toBeTruthy();
     expect(screen.queryByRole("listitem", { name: "Anjali" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove filter “kav”" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByRole("combobox", { name: "State" }), { target: { value: "archived" } });
     expect(screen.getByRole("listitem", { name: "Old voice" })).toBeTruthy();
     expect(screen.queryByRole("listitem", { name: "Anjali" })).toBeNull();
@@ -515,8 +525,25 @@ describe("the offered voices list", () => {
   it("says how many archived voices are left out, with one press to see them", async () => {
     renderAdminPage(<VoicesPage />, routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [voice(), ARCHIVED] }) }));
     await screen.findByRole("listitem", { name: "Anjali" });
-    fireEvent.click(screen.getByRole("button", { name: "Show 1 archived" }));
-    expect(screen.getByRole("listitem", { name: "Old voice" })).toBeTruthy();
+    expect(screen.queryByRole("listitem", { name: "Old voice" })).toBeNull();
+    const head = screen.getByRole("button", { name: "Archived" });
+    expect(head.closest("section")!.textContent).toContain("1 voice");
+    fireEvent.click(head);
+    const archived = within(screen.getByRole("list", { name: "Archived voices" }));
+    expect(archived.getByRole("listitem", { name: "Old voice" })).toBeTruthy();
+  });
+
+  it("lets go of the search's words when its box is closed", async () => {
+    renderAdminPage(<VoicesPage />, routes());
+    await screen.findByRole("listitem", { name: "Anjali" });
+    const find = screen.getByRole("button", { name: "Find a voice" });
+    fireEvent.click(find);
+    const box = screen.getByRole("searchbox", { name: "Search offered voices by name" });
+    expect(document.activeElement).toBe(box);
+    fireEvent.change(box, { target: { value: "kav" } });
+    expect(screen.queryByRole("listitem", { name: "Anjali" })).toBeNull();
+    fireEvent.click(find);
+    expect(screen.getByRole("listitem", { name: "Anjali" })).toBeTruthy();
   });
 
   it("names the voice a refusal is about", async () => {
@@ -532,6 +559,7 @@ describe("the offered voices list", () => {
   it("names an archived voice's state as archived, never as offered", async () => {
     renderAdminPage(<VoicesPage />, routes({ [HOSTED_VOICES_PROBE_PATH]: hosted({ voices: [ARCHIVED] }) }));
     await screen.findByText("No voice matches these filters.");
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByRole("combobox", { name: "State" }), { target: { value: "archived" } });
 
     const drawer = await openVoice("Old voice");
@@ -579,7 +607,7 @@ describe("the offered voices list", () => {
       }),
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Refresh" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh the voices" }));
     expect(await screen.findByText(sentence)).toBeTruthy();
     expect(calls.some((c) => c.method === "POST" && c.path === OPS_VOICES_REFRESH_PATH)).toBe(true);
   });
@@ -739,10 +767,12 @@ describe("one voice's detail", () => {
     );
 
     await screen.findByRole("listitem", { name: "Ravi" });
-    expect(within(row("Ravi")).getAllByText("2 agents: 1 live, 1 ready").length).toBeGreaterThan(0);
-    expect(within(row("Anjali")).getAllByText("Not in use").length).toBeGreaterThan(0);
+    expect(within(row("Ravi")).getAllByText("1 live agent").length).toBeGreaterThan(0);
+    expect(within(row("Anjali")).getAllByText("Not used yet").length).toBeGreaterThan(0);
 
+    // The row says how many take calls; the drawer has every one by use.
     const drawer = await openVoice("Ravi");
+    expect(within(drawer).getByText(/2 agents: 1 live, 1 ready/)).toBeTruthy();
     const archive = within(drawer).getByRole("button", { name: /Archive/ }) as HTMLButtonElement;
     expect(archive.disabled).toBe(true);
     expect(
@@ -1015,7 +1045,9 @@ describe("Studio setup", () => {
   it("makes the next step the primary link, and refreshes the voices from its own row", async () => {
     renderAdminPage(<VoicesPage />, routes({ [`GET ${OPS_STUDIO_VOICES_PATH}`]: STUDIO_OFF }));
 
+    await openReady();
     expect(await screen.findByText("Not ready")).toBeTruthy();
+    expect(screen.getByText("Studio is not ready")).toBeTruthy();
     expect(screen.getByText("2 of 4 done")).toBeTruthy();
     const studio = within(screen.getByRole("heading", { name: "Studio voices" }).closest("section")!);
     expect(studio.getByRole("link", { name: "Open prices" }).getAttribute("href")).toContain("engine_minute_price");
@@ -1023,8 +1055,29 @@ describe("Studio setup", () => {
   });
 });
 
+describe("the Ready to use row", () => {
+  const line = async () => (await screen.findByRole("button", { name: "Ready to use" })).closest("[data-fold-row] > div")!.textContent;
+
+  it("names who is on and who is off while it is folded", async () => {
+    renderAdminPage(<VoicesPage />, routes());
+    await waitFor(async () => expect(await line()).toContain("Studio, Sarvam. Gnani, Koyal and Mayna off"));
+    expect(within(screen.getByRole("button", { name: "Ready to use" }).closest("section")!).getByRole("img", { name: "Done" })).toBeTruthy();
+  });
+
+  it("says on the folded row what did not load, and what is wrong", async () => {
+    const failing = renderAdminPage(<VoicesPage />, routes({ [OPS_MAYNA_HEARING_PATH]: problem(500, { title: "Down" }) }));
+    await waitFor(async () => expect(await line()).toContain("Mayna did not load"));
+    failing.unmount();
+    renderAdminPage(<VoicesPage />, routes({ [OPS_GNANI_VOICES_PATH]: { ...GNANI_OFF, enabled: true } }));
+    await waitFor(async () => expect(await line()).toContain("Gnani is not complete"));
+  });
+});
+
 describe("Gnani voices", () => {
-  const card = async () => (await screen.findByRole("heading", { name: "Gnani voices" })).closest("section")!;
+  const card = async () => {
+    await openReady();
+    return (await screen.findByRole("heading", { name: "Gnani voices" })).closest("section")!;
+  };
 
   it("lists what is missing in order, and has no switch to press until nothing is", async () => {
     renderAdminPage(<VoicesPage />, routes());
@@ -1094,6 +1147,7 @@ describe("Gnani voices", () => {
 
   it("has a card of its own for Koyal, which asks for the speech account and says what GST adds", async () => {
     renderAdminPage(<VoicesPage />, routes());
+    await openReady();
     const koyal = within((await screen.findByRole("heading", { name: "Koyal voices" })).closest("section")!);
     expect(koyal.getByText("1 of 5 done")).toBeTruthy();
     expect(koyal.getByRole("link", { name: "Open the id" }).getAttribute("href")).toContain("plivo_speech_auth_id");
@@ -1124,9 +1178,10 @@ describe("the filters, as functions", () => {
     expect(findByVoiceId(list, "not-there")).toBeNull();
   });
 
-  it("says an engine voice's tag is an accent and an own-key voice's is its language", () => {
-    expect(metaLine(voice())).toBe("Telugu accent");
-    expect(metaLine(STUDIO)).toBe("Telugu · Feminine");
+  it("says a voice's gender, language and tones in one short line", () => {
+    expect(metaLine(voice())).toBe("Telugu");
+    expect(metaLine(STUDIO)).toBe("Feminine, Telugu");
+    expect(metaLine(voice({ gender_tag: "female", tones: ["calm", "warm"] }))).toBe("Female, Telugu, calm, warm");
   });
 });
 
@@ -1146,8 +1201,10 @@ describe("accessibility", () => {
 });
 
 describe("the Mayna hearing card", () => {
-  const card = async () =>
-    within((await screen.findByRole("heading", { name: "Mayna hearing" })).closest("section")!);
+  const card = async () => {
+    await openReady();
+    return within((await screen.findByRole("heading", { name: "Mayna hearing" })).closest("section")!);
+  };
   const SWITCH: ConfigField = {
     ...TEST_ACCOUNTS_FIELD,
     key: "mayna_hearing_enabled",

@@ -11,19 +11,23 @@ import {
   RestrictionNote,
   SECONDARY_BUTTON,
   Skeleton,
+  formatINRExact,
 } from "@/components/ui";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, History, Layers, Plus } from "lucide-react";
 
 import { LeaveDraftDialog } from "@/components/admin/leaveDraft";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { Drawer } from "@/components/console/drawer";
-import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { Panel } from "@/components/console/panel";
+import { RowBody } from "@/components/console/rowValue";
+import { useBillingMonth } from "@/components/monthField";
 import { useAdminAccess } from "@/app/admin/access";
+import { PanelBoundary } from "@/app/admin/PanelBoundary";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { ActionButton } from "@/components/arc/feedback";
 import { adminSession, useTenant } from "@/lib/api/admin";
 import {
+  creditReasonLabel,
   useCredits,
   useRecordAdjustment,
   useRecordRestatement,
@@ -34,23 +38,31 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 
+import { ClientRow, ClientRows, ClientTab, HeaderActions, RowParts, shortDay } from "../clientRows";
+import { PlatformFeeRow } from "../commercials/PlatformFeePanel";
+import { TermsRow } from "../commercials/TermsRow";
+import { InvoiceRow } from "../invoice/InvoiceScreen";
+import { MonthMoneyRow } from "../MonthMoney";
+import { SpendCapRow } from "../SpendCapPanel";
+import { SpendRow } from "../spend/SpendScreen";
+import { ROW } from "../tenantSections";
 import { ACT_TITLE, type Act } from "./acts";
 import { CorrectionForm } from "./CorrectionForm";
 import { GrantPanel } from "./GrantPanel";
-import { PaidStatusPanel } from "./PaidStatusPanel";
-import { PricePanel } from "./PricePanel";
+import { PaidStatusRow } from "./PaidStatusPanel";
+import { PriceRow } from "./PricePanel";
 import { RecordForm } from "./RecordForm";
 import { RefundPanel } from "./RefundPanel";
 import { RestatementForm } from "./RestatementForm";
-import { TrialCallPanel, TrialPanel } from "./TrialPanel";
-import { WalletHistory } from "./WalletHistory";
-import { CorrectionCard, LedgerUnreadable, WalletSummary } from "./WalletSummary";
+import { TrialRow } from "./TrialPanel";
+import { CreditLots, WalletHistory } from "./WalletHistory";
+import { CorrectionCard, LedgerUnreadable, WalletFigures } from "./WalletSummary";
 
 /**
- * CREDITS — keep this client's wallet right: see what is on it, record money that arrived,
- * and repair a wrong entry by appending one.
+ * MONEY: keep this client's wallet right (see what is on it, record money that arrived, and repair a
+ * wrong entry by appending one), and beside it what it pays, on what terms, and what it earns us.
  *
- * The wallet and its history are the screen; every write opens in a drawer over it, one at
+ * Every write on the wallet opens in a drawer over the rows, one at
  * a time, so the ledger an operator is about to append to stays in view behind the form.
  * Each form keeps its double keying, its typed confirmation and its blast radius above its
  * button exactly as before — moving a control into a drawer changes where it is, never what
@@ -65,7 +77,7 @@ import { CorrectionCard, LedgerUnreadable, WalletSummary } from "./WalletSummary
  * invalidates the read, and a mutation held in a form the re-read remounts would lose its
  * own receipt at the moment the write landed.
  */
-export function CreditsScreen({ tenantId }: { tenantId: string }) {
+export function MoneyTab({ tenantId, at }: { tenantId: string; at: string }) {
   // The tenant layout has already resolved this read; a cache hit.
   const tenant = useTenant(tenantId).data;
   const ledger = useCredits(adminSession(), tenantId);
@@ -84,8 +96,11 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
   const asked = useSearchParams()?.get("act") ?? null;
   const [act, setAct] = useState<Act | null>(asked === "record" ? { kind: "record" } : null);
   // Out of the address once opened, or a reload would open the form again over a finished payment.
+  // The header's menu asks for it from this tab too.
   useEffect(() => {
-    if (asked !== null) window.history.replaceState(null, "", window.location.pathname);
+    if (asked === null) return;
+    if (asked === "record") setAct((now) => now ?? { kind: "record" });
+    window.history.replaceState(null, "", window.location.pathname);
   }, [asked]);
   /** Opens a write. What the last one answered belongs to it, and would sit above an empty form. */
   const open = (next: Act) => {
@@ -97,35 +112,8 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
 
   const state = ledgerState(ledger, act !== null);
 
-  /*
-   * THE SCREEN, DECLARED TO THE ASSISTANT: who and what is on the wallet. The top-up form
-   * pushes its own surface (with its money fields read-only) while its drawer is open; this
-   * one is what is left when no write is open.
-   */
-  useCopilotSurface({
-    route: "/admin/tenants/{id}/credits",
-    title: "Credits",
-    realm: "admin",
-    fields: [],
-    facts:
-      state.status === "read"
-        ? [
-            { key: "client", label: "Client", value: tenant?.name ?? "not read yet" },
-            { key: "balance_inr", label: "Calling credit on the ledger now (₹)", value: state.wallet.balance_inr },
-            { key: "paid_inr", label: "Paid for, lifetime (₹)", value: state.wallet.paid_inr },
-            { key: "granted_inr", label: "Given, lifetime (₹)", value: state.wallet.granted_inr },
-            { key: "is_low", label: "Below the low-balance line", value: state.wallet.is_low ? "yes" : "no" },
-          ]
-        : [
-            { key: "client", label: "Client", value: tenant?.name ?? "not read yet" },
-            {
-              key: "wallet",
-              label: "The wallet",
-              value: state.status === "unreadable" ? "could not be read" : "still loading",
-            },
-          ],
-    apply: noFill,
-  });
+  // One month for the spend and the invoice: a month chosen in one is the month of the other.
+  const [month, setMonth] = useBillingMonth();
 
   // Tests render this page without the tenant layout; the layout owns the real guards.
   if (!tenant)
@@ -136,38 +124,43 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
     );
   const clientName = tenant.name;
 
-  // The balance and its minutes are the header's and the first panel's, so not said here again.
   // A reason means the answer is in and it is no; while it is awaited nothing is greyed.
   const refused = write.reason !== null;
+  const wallet = state.status === "read" ? state.wallet : null;
+  const withheld = state.status === "unreadable";
   return (
-    <PageStack>
-      <PageTop
-        summary="Every line is permanent. Fix a mistake by adding an entry."
-        actions={
-          state.status === "read" ? (
-            <>
-              <button
-                type="button"
-                className={SECONDARY_BUTTON}
-                disabled={refused}
-                onClick={() => open({ kind: "choose" })}
-              >
-                Fix or adjust
-              </button>
-              <button
-                type="button"
-                className={PRIMARY_BUTTON}
-                disabled={refused}
-                onClick={() => open({ kind: "record" })}
-              >
-                Record a payment
-              </button>
-            </>
-          ) : undefined
-        }
-      />
+    <ClientTab
+      tenantId={tenantId}
+      tab="Money"
+      at={at}
+      // A client the limit has stopped is why somebody opens this address.
+      opens={at === "/spend" && tenant.capped ? [ROW.limit, ROW.spend] : undefined}
+    >
+      {/* First, so that a row opened on arrival is what the assistant is told about. */}
+      <WalletSurface clientName={clientName} state={state} />
+      {wallet && (
+        <HeaderActions>
+          <button
+            type="button"
+            className={SECONDARY_BUTTON}
+            disabled={refused}
+            onClick={() => open({ kind: "choose" })}
+          >
+            Fix or adjust
+          </button>
+          <button
+            type="button"
+            className={PRIMARY_BUTTON}
+            disabled={refused}
+            onClick={() => open({ kind: "record" })}
+          >
+            <Plus aria-hidden className="h-4 w-4" />
+            Record a payment
+          </button>
+        </HeaderActions>
+      )}
 
-      {state.status === "read" && refused && (
+      {wallet && refused && (
         <Panel>
           <RestrictionNote reason={write.reason} />
         </Panel>
@@ -178,80 +171,141 @@ export function CreditsScreen({ tenantId }: { tenantId: string }) {
           <ProblemNotice what="The credit history did not load." error={ledger.error} onRetry={() => ledger.refetch()} />
         </Panel>
       )}
+      {withheld && <LedgerUnreadable />}
 
-      {state.status === "loading" ? (
-        <Panel>
-          <Skeleton rows={6} />
-        </Panel>
-      ) : state.status === "unreadable" ? (
-        <LedgerUnreadable />
-      ) : (
-        <>
-          <PageColumns
-            mixed
-            side={
-              <InOrder place={4}>
-                <TrialPanel tenantId={tenantId} clientName={clientName} />
-              </InOrder>
-            }
-          >
-            <InOrder place={1}>
-              <WalletSummary wallet={state.wallet} tenant={tenant} />
-            </InOrder>
-            <InOrder place={2}>
-              <PricePanel
-                tenantId={tenantId}
-                clientName={clientName}
-                heldInr={state.wallet.lots.length > 0 ? state.wallet.balance_inr : null}
-              />
-            </InOrder>
-            <InOrder place={3}>
-              <PaidStatusPanel tenantId={tenantId} clientName={clientName} />
-            </InOrder>
-            <InOrder place={5}>
-              <TrialCallPanel tenantId={tenantId} clientName={clientName} />
-            </InOrder>
-          </PageColumns>
-          {/* As broad as the page: seven columns, and a bank reference that must be read whole. */}
-          <WalletHistory wallet={state.wallet} onAct={refused ? null : open} />
+      <PanelBoundary title="The figures">
+        <WalletFigures wallet={wallet} tenant={tenant} />
+      </PanelBoundary>
 
-          <Drawer
-            open={act !== null}
-            onClose={() => setAct(null)}
-            title={act ? ACT_TITLE[act.kind] : ""}
-            description={clientName}
-            width="lg"
-          >
-            {act && act.kind !== "choose" && act.kind !== "record" && (
-              <BackToChoices onBack={() => open({ kind: "choose" })} />
+      <ClientRows>
+        <ClientRow
+          id={ROW.history}
+          title="Wallet history"
+          tone="settings"
+          icon={History}
+          failed={withheld}
+          value={wallet ? lastEntry(wallet) : null}
+          hint="Every line is permanent. Fix a mistake by adding an entry."
+        >
+          <RowParts>
+            {wallet ? (
+              <WalletHistory wallet={wallet} onAct={refused ? null : open} />
+            ) : withheld ? null : (
+              <Skeleton rows={6} />
             )}
-            {act && (
-              <ActBody
-                act={act}
-                onClose={() => setAct(null)}
-                wallet={state.wallet}
-                tenantId={tenantId}
-                clientName={clientName}
-                onAct={open}
-                mutations={{ save, correct, restate }}
-                statuses={{
-                  save: saveFeedback.status,
-                  correct: correctFeedback.status,
-                  restate: restateFeedback.status,
-                }}
-                access={{ write, amend, uprate }}
-              />
-            )}
-          </Drawer>
-        </>
+            {/* On every branch: it depends on no read, and the operator most likely to need it is
+                the one who has just credited the wrong account and come back to a screen that
+                will not load. */}
+            <CorrectionCard />
+          </RowParts>
+        </ClientRow>
+        <ClientRow
+          id="credit-by-purchase"
+          title="Credit by purchase"
+          tone="add"
+          icon={Layers}
+          failed={withheld}
+          value={wallet ? (wallet.lots.length === 0 ? "None open" : `${wallet.lots.length} open, oldest first`) : null}
+          hint="What the balance is made of."
+        >
+          <RowBody>{wallet ? <CreditLots wallet={wallet} /> : withheld ? null : <Skeleton rows={3} />}</RowBody>
+        </ClientRow>
+        {/* What is given or sold to a client is not decided over a wallet nobody can see. */}
+        {!withheld && (
+          <>
+            <PriceRow
+              tenantId={tenantId}
+              clientName={clientName}
+              heldInr={wallet && wallet.lots.length > 0 ? wallet.balance_inr : null}
+              ready={wallet !== null}
+            />
+            <PaidStatusRow tenantId={tenantId} clientName={clientName} />
+          </>
+        )}
+        <PlatformFeeRow tenantId={tenantId} />
+        <TermsRow tenantId={tenantId} clientName={clientName} />
+        <SpendCapRow tenantId={tenantId} slug={tenant.slug} directoryCapped={tenant.capped} />
+        <SpendRow tenantId={tenantId} month={month} onMonth={setMonth} />
+        <MonthMoneyRow tenantId={tenantId} />
+        <InvoiceRow tenantId={tenantId} month={month} onMonth={setMonth} />
+        {!withheld && <TrialRow tenantId={tenantId} clientName={clientName} />}
+      </ClientRows>
+
+      {wallet && (
+        <Drawer
+          open={act !== null}
+          onClose={() => setAct(null)}
+          title={act ? ACT_TITLE[act.kind] : ""}
+          description={clientName}
+          width="lg"
+        >
+          {act && act.kind !== "choose" && act.kind !== "record" && (
+            <BackToChoices onBack={() => open({ kind: "choose" })} />
+          )}
+          {act && (
+            <ActBody
+              act={act}
+              onClose={() => setAct(null)}
+              wallet={wallet}
+              tenantId={tenantId}
+              clientName={clientName}
+              onAct={open}
+              mutations={{ save, correct, restate }}
+              statuses={{
+                save: saveFeedback.status,
+                correct: correctFeedback.status,
+                restate: restateFeedback.status,
+              }}
+              access={{ write, amend, uprate }}
+            />
+          )}
+        </Drawer>
       )}
-
-      {/* On every branch: it depends on no read, and the operator most likely to need it is
-          the one who has just credited the wrong account and come back to a screen that
-          will not load. */}
-      <CorrectionCard />
-    </PageStack>
+    </ClientTab>
   );
+}
+
+/** "Last: a call, ₹96.50, 14 Dec": the newest line of the wallet. */
+function lastEntry(wallet: Credits): string {
+  const newest = wallet.entries[0];
+  if (!newest) return "No entries yet";
+  const calls = newest.reason === "usage";
+  const words = calls ? "a call" : creditReasonLabel(newest.reason).toLowerCase();
+  const amount = formatINRExact(calls ? newest.delta_inr.replace(/^-/, "") : newest.delta_inr);
+  return `Last: ${words}, ${amount}, ${shortDay(newest.occurred_at)}`;
+}
+
+/**
+ * THE WALLET, DECLARED TO THE ASSISTANT: who and what is on it. An open row declares itself over this
+ * one, and the top-up form pushes its own surface (with its money fields read-only) while its drawer
+ * is open.
+ */
+function WalletSurface({ clientName, state }: { clientName: string; state: LedgerState }) {
+  useCopilotSurface({
+    route: "/admin/tenants/{id}/credits",
+    title: "Credits",
+    realm: "admin",
+    fields: [],
+    facts:
+      state.status === "read"
+        ? [
+            { key: "client", label: "Client", value: clientName },
+            { key: "balance_inr", label: "Calling credit on the ledger now (₹)", value: state.wallet.balance_inr },
+            { key: "paid_inr", label: "Paid for, lifetime (₹)", value: state.wallet.paid_inr },
+            { key: "granted_inr", label: "Given, lifetime (₹)", value: state.wallet.granted_inr },
+            { key: "is_low", label: "Below the low-balance line", value: state.wallet.is_low ? "yes" : "no" },
+          ]
+        : [
+            { key: "client", label: "Client", value: clientName },
+            {
+              key: "wallet",
+              label: "The wallet",
+              value: state.status === "unreadable" ? "could not be read" : "still loading",
+            },
+          ],
+    apply: noFill,
+  });
+  return null;
 }
 
 /**

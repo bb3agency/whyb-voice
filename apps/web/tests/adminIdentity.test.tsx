@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminLayout from "@/app/admin/layout";
@@ -72,17 +72,6 @@ const TENANTS_PATH = "/v1/admin/tenants";
 function directoryPage(rows = [tenant()]) {
   return { rows, total: rows.length, limit: 25, offset: 0 };
 }
-
-/**
- * The widest the sidebar's identity line can be and still be READ.
- *
- * 255px panel (`sidebarPanelClass`), less the footer's `px-3` (24px), the identity row's
- * `p-1.5` (12px), the 36px glyph and the 12px gap, leaves the label ~171px; `text-xs`
- * averages about 5.5px a character. So ~30 characters is where the clip starts, and the
- * line that produced this rule — `superadmin · signed in across every client`, 42 — was
- * cut at "acros…".
- */
-const IDENTITY_LINE_MAX_CHARS = 30;
 
 function me(over: Partial<AdminMe> = {}): AdminMe {
   return {
@@ -212,11 +201,11 @@ describe("the admin nav, once the console knows who it is", () => {
     // the screen until it is asked for, and a press asks for it as hover and focus do.
     const entry = operationsEntry(container)!;
     const described = document.getElementById(entry.getAttribute("aria-describedby") ?? "");
-    expect(described?.textContent).toMatch(/to open Operations, Alerts, Auto-healer or Voice response time\. Ask a super admin/);
+    expect(described?.textContent).toMatch(/to open Operations, Alerts, Auto-healer or Response time\. Ask a super admin/);
     expect(described?.hidden).toBe(true);
     expect(screen.queryByRole("tooltip")).toBeNull();
     fireEvent.click(entry);
-    expect((await screen.findByRole("tooltip")).textContent).toMatch(/to open Operations, Alerts, Auto-healer or Voice response time\. Ask a super admin/);
+    expect((await screen.findByRole("tooltip")).textContent).toMatch(/to open Operations, Alerts, Auto-healer or Response time\. Ask a super admin/);
   });
 
   it("does NOT hide the entry it refuses", async () => {
@@ -257,12 +246,12 @@ describe("the admin nav, once the console knows who it is", () => {
     );
 
     await waitFor(() =>
-      expect(navEntry(container, "Platform configuration")?.tagName).toBe("A"),
+      expect(navEntry(container, "Configuration")?.tagName).toBe("A"),
     );
     // The first screen of Settings, so the menu opens it too.
     expect(navEntry(container, "Settings")?.getAttribute("href")).toBe("/admin/ops/config");
     expect(
-      navEntry(container, "Platform configuration")?.getAttribute("href"),
+      navEntry(container, "Configuration")?.getAttribute("href"),
     ).toBe("/admin/ops/config");
   });
 
@@ -283,7 +272,7 @@ describe("the admin nav, once the console knows who it is", () => {
       expect(operationsEntry(container)?.getAttribute("aria-disabled")).toBe("true"),
     );
     expect(operationsEntry(container)?.tagName).toBe("BUTTON");
-    expect(navEntry(container, "Platform configuration")).toBeNull();
+    expect(navEntry(container, "Configuration")).toBeNull();
     // Its neighbours among the tabs are there, closed.
     expect(navEntry(container, "Switch engine")?.getAttribute("aria-disabled")).toBe("true");
     expect(container.querySelector('a[href="/admin/ops/config"]')).toBeNull();
@@ -351,7 +340,7 @@ describe("the admin nav, once the console knows who it is", () => {
   });
 
   it("names the role the server reported, and never one it did not", async () => {
-    const { container } = renderAdminPage(
+    renderAdminPage(
       <AdminLayout>
         <p>screen</p>
       </AdminLayout>,
@@ -359,67 +348,31 @@ describe("the admin nav, once the console knows who it is", () => {
     );
 
     // The console's own word for the tier, as on Admin accounts, never the code's.
-    expect(await screen.findByText("Super admin")).toBeTruthy();
-    expect(container.querySelector("[data-realm-marker='admin']")?.textContent).toBe("Super adminasha@example.com");
+    const account = await screen.findByRole("button", { name: "Your account: Super admin, asha@example.com" });
+    expect(account.closest("header")).toBeTruthy();
+    await act(async () => fireEvent.click(account));
+    const menu = await screen.findByRole("menu", { name: "Your account" });
+    expect(menu.textContent).toContain("Super admin");
+    // An address is read whole: it wraps and is never cut.
+    expect(within(menu).getByText("asha@example.com").className).toContain("[overflow-wrap:anywhere]");
+    // The version is a fact of the console an operator reads out, so it went where the account did.
+    expect(menu.textContent).toMatch(/v\d+\.\d+/);
+    expect(within(menu).getByRole("menuitem", { name: "Sign out" })).toBeTruthy();
   });
 
-  /**
-   * THE LINE HAS TO BE READABLE, NOT MERELY PRESENT (founder, 9 Sep 2026).
-   *
-   * It read `${role} · signed in across every client` inside a `truncate` in a fixed
-   * 255px panel, and what an operator actually saw was **"superadmin · signed in acros…"**
-   * — cut mid-word, with no `title`, no tooltip and no wrap, on the one line in the shell
-   * that says what this session can reach. A truncated value nobody can read is not
-   * information the screen is showing; it is information the screen is pretending to show.
-   *
-   * The fix was the COPY, so the guard is on the copy. jsdom implements no layout and
-   * cannot measure a clip, so what is decidable here is the property that made the clip
-   * inevitable: the line's length against the width the label actually has. That width is
-   * arithmetic, not a guess — 255px panel, less the footer's `px-3` (24), the identity
-   * row's `p-1.5` (12), the 36px glyph and the 12px gap = 171px, and `text-xs` averages
-   * ~5.5px a character. Anything past ~30 characters is cut, so 30 is the ceiling pinned
-   * here, for both the role and the no-role spelling.
-   *
-   * It also pins the sentence NOT ending mid-word, which is the specific insult: a cut
-   * that lands on a word boundary at least leaves a phrase.
-   */
-  it("says what this session reaches in a line that FITS the sidebar", async () => {
-    const { container } = renderAdminPage(
+  it("says the account could not be read, and still offers the way out", async () => {
+    renderAdminPage(
       <AdminLayout>
         <p>screen</p>
       </AdminLayout>,
-      shell({ [ADMIN_ME_PATH]: SUPERADMIN }),
+      shell({ [ADMIN_ME_PATH]: problem(503, { title: "Service unavailable", retryable: true }) }),
     );
-    await waitFor(() => expect(container.textContent).toContain("Super admin"));
-
-    const line = [...container.querySelectorAll("span:not(:has(*))")]
-      .map((el) => el.textContent ?? "")
-      .find((text) => text.startsWith("Super admin"));
-    expect(
-      line,
-      "the identity line no longer names the role",
-    ).toBeTruthy();
-    expect(line!.length).toBeLessThanOrEqual(IDENTITY_LINE_MAX_CHARS);
-
-    // The no-role spelling is the same line with the same ceiling: it renders whenever
-    // `/v1/admin/me` has not answered, which is every first paint.
-    const { container: blank } = renderAdminPage(
-      <AdminLayout>
-        <p>screen</p>
-      </AdminLayout>,
-      shell({
-        [ADMIN_ME_PATH]: problem(503, {
-          title: "Service unavailable",
-          retryable: true,
-        }),
-      }),
-    );
-    await waitFor(() => expect(blank.textContent).toContain("Operator console"));
-    const fallback = [...blank.querySelectorAll("span")]
-      .map((el) => el.textContent ?? "")
-      .find((text) => /^[A-Z][a-z]+ clients?$/.test(text));
-    expect(fallback, "the no-role identity line is missing").toBeTruthy();
-    expect(fallback!.length).toBeLessThanOrEqual(IDENTITY_LINE_MAX_CHARS);
+    const account = await screen.findByRole("button", { name: "Your account" });
+    await act(async () => fireEvent.click(account));
+    const menu = await screen.findByRole("menu", { name: "Your account" });
+    await waitFor(() => expect(menu.textContent).toContain("Account not read"));
+    expect(menu.textContent).not.toMatch(/admin/i);
+    expect(within(menu).getByRole("menuitem", { name: "Sign out" })).toBeTruthy();
   });
 
   it("asks for its identity ONCE for the whole shell, with no tenant attached", async () => {
@@ -435,7 +388,7 @@ describe("the admin nav, once the console knows who it is", () => {
     );
     expect(operationsEntry(container)?.tagName).toBe("BUTTON");
     const identity = calls.filter((call) => call.path === ADMIN_ME_PATH);
-    // The sidebar and the identity footer both read it; one request answers both.
+    // The sidebar and the account menu both read it; one request answers both.
     expect(identity).toHaveLength(1);
     // The whole point of the endpoint: no impersonation, so no client is entered and no
     // `admin:impersonate` is spent to find out who we are.

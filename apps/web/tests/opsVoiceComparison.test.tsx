@@ -141,9 +141,21 @@ describe("Ops > Voice comparison", () => {
       <VoiceComparisonPage />,
       routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, gnani_ready: false } }),
     );
+    // Two of the three can be compared, so the row stays folded and names the third.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Set-up" }).closest("section")!.textContent).toContain("Sarvam, Cartesia readyGnani not ready"));
+    expect(screen.queryByRole("link", { name: "Open the Gnani key" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Set-up" }));
     const link = await screen.findByRole("link", { name: "Open the Gnani key" });
     expect(link.getAttribute("href")).toContain("gnani_api_key");
     expect(screen.queryByRole("link", { name: "Open the Sarvam key" })).toBeNull();
+  });
+
+  it("opens the set-up by itself while there are too few voices to compare", async () => {
+    renderAdminPage(
+      <VoiceComparisonPage />,
+      routes({ [COMPARISON_SETUP_PATH]: { ...COMPARISON_SETUP, sarvam_ready: true, cartesia_ready: false, gnani_ready: false } }),
+    );
+    expect(await screen.findByRole("link", { name: "Open the Cartesia key" })).toBeTruthy();
   });
 
   it("stands the reader on the new round's title once it starts", async () => {
@@ -182,7 +194,7 @@ describe("Ops > Voice comparison", () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Telugu test" }));
     const pair = await screen.findByRole("region", { name: "Pair 1 of 3" });
     for (const [group, score] of [["Voice A: how natural?", "4"], ["Voice B: how natural?", "2"]] as const) {
       fireEvent.click(within(within(pair).getByRole("group", { name: group })).getByLabelText(score));
@@ -201,7 +213,7 @@ describe("Ops > Voice comparison", () => {
       <VoiceComparisonPage />,
       routes({ [roundPath(ROUND_ID)]: { ...COMPARISON_ROUND, rated: 1, trials: [{ ...trial!, rated: true }] } }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Telugu test" }));
     expect(await screen.findByRole("button", { name: "Save this pair" })).toBeTruthy();
     expect(screen.queryByText("Rate every pair first.")).toBeNull();
     expect(screen.getByRole("button", { name: "Pair 1, rated" })).toBeTruthy();
@@ -218,7 +230,7 @@ describe("Ops > Voice comparison", () => {
     const [first] = COMPARISON_ROUND.trials;
     const trials = [1, 2].map((position) => ({ ...first!, id: `0192f0aa-0000-7000-8000-00000000c00${position}`, position }));
     renderAdminPage(<VoiceComparisonPage />, routes({ [roundPath(ROUND_ID)]: { ...COMPARISON_ROUND, pairs: 2, trials } }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Telugu test" }));
     const score = (pair: HTMLElement) =>
       within(within(pair).getByRole("group", { name: "Voice A: how natural?" })).getByLabelText("4") as HTMLInputElement;
     fireEvent.click(score(await screen.findByRole("region", { name: "Pair 1 of 2" })));
@@ -244,7 +256,7 @@ describe("Ops > Voice comparison", () => {
 
   it("names no voice and no provider on a pair before the round is finished", async () => {
     renderAdminPage(<VoiceComparisonPage />, routes());
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Telugu test" }));
     const pair = await screen.findByRole("region", { name: "Pair 1 of 1" });
     expect(
       within(pair).getByRole("button", { name: "Play Voice A" }),
@@ -267,7 +279,7 @@ describe("Ops > Voice comparison", () => {
 
   it("rates a pair with both scores and the preference", async () => {
     const page = renderAdminPage(<VoiceComparisonPage />, routes());
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Telugu test" }));
     const pair = await screen.findByRole("region", { name: "Pair 1 of 1" });
     fireEvent.click(
       within(
@@ -316,7 +328,7 @@ describe("Ops > Voice comparison", () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Telugu test" }));
     const pair = await screen.findByRole("region", { name: "Pair 1 of 1" });
     const button = within(pair).getByRole("button", { name: "Play Voice A" });
     fireEvent.click(button);
@@ -393,7 +405,7 @@ describe("Ops > Voice comparison", () => {
         [`${roundPath(ROUND_ID)}/summary`]: SUMMARY,
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Telugu test" }));
     const table = await screen.findByRole("table", {
       name: "Each voice, revealed",
     });
@@ -404,7 +416,7 @@ describe("Ops > Voice comparison", () => {
 
   it("holds Save and next, with its reason, until both scores and a choice are in", async () => {
     const page = renderAdminPage(<VoiceComparisonPage />, routes());
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Telugu test" }));
     const pair = await screen.findByRole("region", { name: "Pair 1 of 1" });
     const save = within(pair).getByRole("button", { name: "Save and next" });
     expect(save.getAttribute("aria-disabled")).toBe("true");
@@ -438,7 +450,7 @@ describe("Ops > Voice comparison", () => {
         [`${roundPath(ROUND_ID)}/export`]: problem(503, { title: "Export unavailable", status: 503 }),
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Telugu test" }));
     const download = await screen.findByRole("button", { name: "Export CSV" });
     fireEvent.click(download);
     expect(download.getAttribute("aria-busy")).toBe("true");
@@ -457,7 +469,7 @@ describe("Ops > Voice comparison", () => {
       window.innerWidth = width;
     };
     renderAdminPage(<VoiceComparisonPage />, routes());
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open Telugu test" }));
     const pair = await screen.findByRole("region", { name: "Pair 1 of 1" });
     const sides = within(pair)
       .getByRole("button", { name: "Play Voice A" })

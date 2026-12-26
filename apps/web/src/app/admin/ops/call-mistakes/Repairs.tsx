@@ -2,12 +2,14 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
+import { ClipboardCheck, ScrollText } from "lucide-react";
 
 import { configHref } from "@/app/admin/ops/config/configSections";
+import { FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { FoldPanel } from "@/components/console/foldPanel";
-import { Section, TEXT_ACTION_SM } from "@/components/console/section";
+import { RowValue } from "@/components/console/rowValue";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import {
   PRIMARY_BUTTON_SM,
   SECONDARY_BUTTON_SM,
@@ -33,7 +35,10 @@ import { useClientNames } from "../useClientNames";
 
 import { Fact, RuleBox } from "./Fact";
 
-/** What the page says under the panel's title: how much of the work is left for a person. */
+/** The row that holds what a person decides. A mistake's own link opens it (`#said_again`). */
+export const WAITING_ROW = "waiting";
+
+/** What the row says first when it is open: how much of the work is left for a person. */
 function leftLine(data: Repairs): string {
   const { found, fixed, waiting } = data.totals;
   const seen = `${formatCountOf(found, "mistake")} found in ${data.window_days} days`;
@@ -66,19 +71,22 @@ export function repairsLine(data: Repairs): string {
 export function RepairsPanel({ data }: { data: Repairs }) {
   // A press that ends a row takes its button with it; the reader is put on the panel.
   const { ref, arrive } = useArrivalFocus<HTMLDivElement>();
-  const title = data.asks.length > 0 ? "Waiting for you" : "Nothing is waiting for you";
+  const waiting = data.asks.length;
   const filled = data.asks.findIndex((ask) => ask.proposal !== null);
   return (
-    <div
-      ref={ref}
-      tabIndex={-1}
-      role="group"
-      aria-label={title}
-      className="rounded-card outline-none focus-visible:ring-2 focus-visible:ring-brand"
-    >
-    <Section
-      panel
-      title={title}
+    <FoldSection
+      id={WAITING_ROW}
+      title="Waiting for you"
+      tone="compliance"
+      icon={ClipboardCheck}
+      value={
+        <RowValue chip={waiting > 0 ? formatCount(waiting) : data.on ? null : "Repairs off"}>
+          {waiting > 0 ? data.asks.map((ask) => ask.label).join(", ") : "Nothing"}
+        </RowValue>
+      }
+      done={waiting === 0 && data.on}
+      // What a person has to decide is the one part here that is work, so it stands open.
+      defaultOpen={waiting > 0}
       info={
         <>
           <p>{repairsLine(data)}</p>
@@ -93,24 +101,31 @@ export function RepairsPanel({ data }: { data: Repairs }) {
         </>
       }
     >
-      <p className="text-body text-ink-muted">{leftLine(data)}</p>
-      {data.on ? null : (
-        <p className="mt-1 text-body text-ink">
-          Automatic repairs are off, so nothing new is tried.{" "}
-          <Link href={configHref("healer")} className="font-emphasis underline underline-offset-2">
-            Open the healer&apos;s settings
-          </Link>
-        </p>
-      )}
-      {data.asks.length > 0 ? (
-        <ul className="mt-1.5 divide-y divide-line" aria-label="Mistakes waiting for you">
-          {data.asks.map((ask, at) => (
-            <AskRow key={ask.kind} ask={ask} filled={at === filled} onDecided={arrive} />
-          ))}
-        </ul>
-      ) : null}
-    </Section>
-    </div>
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="group"
+        aria-label={waiting > 0 ? "Waiting for you" : "Nothing is waiting for you"}
+        className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4"
+      >
+        <p className="text-body text-ink-muted">{leftLine(data)}</p>
+        {data.on ? null : (
+          <p className="mt-1 text-body text-ink">
+            Automatic repairs are off, so nothing new is tried.{" "}
+            <Link href={configHref("healer")} className="font-emphasis underline underline-offset-2">
+              Open the healer&apos;s settings
+            </Link>
+          </p>
+        )}
+        {waiting > 0 ? (
+          <ul className="mt-1.5 divide-y divide-line" aria-label="Mistakes waiting for you">
+            {data.asks.map((ask, at) => (
+              <AskRow key={ask.kind} ask={ask} filled={at === filled} onDecided={arrive} />
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </FoldSection>
   );
 }
 
@@ -119,7 +134,7 @@ export function SharedRules({ rules }: { rules: readonly SharedRule[] }) {
   const { ref, arrive } = useArrivalFocus<HTMLUListElement>();
   if (rules.length === 0) return null;
   return (
-    <FoldPanel title="Rules every agent has" aside={formatCount(rules.length)} defaultOpen={false}>
+    <FoldSection id="shared-rules" title="Rules every agent has" tone="settings" icon={ScrollText} value={formatCountOf(rules.length, "rule")}>
       <ul
         ref={ref}
         tabIndex={-1}
@@ -130,7 +145,7 @@ export function SharedRules({ rules }: { rules: readonly SharedRule[] }) {
           <SharedRuleRow key={rule.kind} rule={rule} onTaken={arrive} />
         ))}
       </ul>
-    </FoldPanel>
+    </FoldSection>
   );
 }
 

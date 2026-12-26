@@ -77,6 +77,8 @@ function openSection(id: string) {
   nav.params = new URLSearchParams(`section=${id}`);
 }
 beforeEach(() => {
+  // A row of the configuration remembers being open.
+  window.localStorage.clear();
   nav.params = new URLSearchParams();
 });
 

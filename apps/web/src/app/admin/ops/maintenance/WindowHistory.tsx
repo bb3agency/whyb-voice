@@ -1,9 +1,13 @@
 "use client";
 
-import { Panel } from "@/components/console/panel";
+import { History } from "lucide-react";
+
+import { lastCallWords } from "@/app/admin/lastCall";
+import { FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
+import { RowBody, RowValue } from "@/components/console/rowValue";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { formatIST } from "@/components/ui";
+import { formatCount, formatIST } from "@/components/ui";
 import type { MaintenanceWindow } from "@/lib/api/maintenance";
 
 import { StatePill, stateCopy } from "./windowState";
@@ -44,23 +48,33 @@ const COLUMNS: DataColumn<MaintenanceWindow>[] = [
 ];
 
 export function WindowHistory({ history }: { history: MaintenanceWindow[] }) {
+  const last = history.map((row) => row.starts_at).sort().at(-1);
   return (
-    <Panel as="section" className="space-y-3">
-      <h2 id="maintenance-history" className="text-heading text-ink">
-        Recent windows
-      </h2>
+    <FoldSection
+      id="maintenance-history"
+      title="Recent windows"
+      tone="results"
+      icon={History}
+      value={
+        <RowValue>
+          {last === undefined ? "None yet" : `${formatCount(history.length)}, last ${lastCallWords(last)}`}
+        </RowValue>
+      }
+    >
       {history.length === 0 ? (
         <EmptyState align="start" message="No windows yet. Called-off windows are listed here too." />
       ) : (
-        <DataTable
-          rows={history}
-          columns={COLUMNS}
-          getRowId={(row) => row.id}
-          label="Recent maintenance windows"
-          // Its last row brings room of its own, as a table ending any panel does.
-          className="-mb-2"
-        />
+        <RowBody>
+          <DataTable
+            rows={history}
+            columns={COLUMNS}
+            getRowId={(row) => row.id}
+            label="Recent maintenance windows"
+            // Its last row brings room of its own, as a table ending any panel does.
+            className="-mb-2"
+          />
+        </RowBody>
       )}
-    </Panel>
+    </FoldSection>
   );
 }

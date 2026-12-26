@@ -137,7 +137,7 @@ SAMPLE_TURNS: tuple[tuple[Speaker, str], ...] = (
 )
 
 #: How the call went, in the shape the real engine reports it (`CallQuality`), so the
-#: post-call pipeline and the Voice response time report have figures offline. Spread
+#: post-call pipeline and the Response time report have figures offline. Spread
 #: rather than flat, so a statistic that reads them moves when its arithmetic breaks.
 _SAMPLE_QUALITY: Final[CallQuality] = CallQuality(
     turns=3,

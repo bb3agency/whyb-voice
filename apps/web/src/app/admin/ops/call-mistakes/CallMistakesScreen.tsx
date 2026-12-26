@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CircleSlash, ClipboardCheck, Ear, EarOff, Hourglass, ListChecks, ShieldCheck, Wrench, type LucideIcon } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { WriteFailure } from "@/app/admin/writeFailure";
+import { FoldGroup, FoldSection, NOT_LOADED, openFold, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { FoldPanel } from "@/components/console/foldPanel";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { OPEN_ALL_UNDER, RowValue } from "@/components/console/rowValue";
 import { StatusPill } from "@/components/console/statusPill";
 import { ModalDialog } from "@/components/modalDialog";
 import {
@@ -49,28 +50,46 @@ import { AgentCell } from "./AgentCell";
 import { REACHING, boardSummary, factLine, workLine } from "./boardWords";
 import { FixLogFold } from "./FixLogFold";
 import { MistakeList } from "./MistakeList";
-import { RepairsPanel, SharedRules, repairsLine } from "./Repairs";
+import { RepairsPanel, SharedRules, WAITING_ROW, repairsLine } from "./Repairs";
 import { SpeechFixes } from "./SpeechFixes";
 
-/** Everything callers do not hear today, folded: good news first, then what nobody can judge. */
-const FOLDS: readonly { state: PlatformMistakeState; title: string; info: string }[] = [
+/** Everything callers do not hear today: good news first, then what nobody can judge. */
+const FOLDS: readonly { state: PlatformMistakeState; title: string; info: string; tone: FoldTone; icon: LucideIcon }[] = [
   {
     state: "stopped",
-    title: "Stopped before callers heard them",
-    info: "The call loop reads every sentence before it is spoken, and drops these or asks again.",
+    tone: "add",
+    icon: ShieldCheck,
+    title: "Stopped in time",
+    info: "Stopped before callers heard them. The call loop reads every sentence before it is spoken, and drops these or asks again.",
   },
   {
     state: "quiet",
+    tone: "progress",
+    icon: EarOff,
     title: "Not heard any more",
     info: "Heard before, and not on enough calls in a row since. Configuration sets how many is enough.",
   },
   {
     state: "no_calls",
+    tone: "details",
+    icon: Hourglass,
     title: "Too few calls to judge",
     info: "Heard on earlier calls, which do not say what callers hear today.",
   },
-  { state: "never_seen", title: "Never heard", info: "Looked for on every call, and no call has shown them." },
+  {
+    state: "never_seen",
+    tone: "people",
+    icon: CircleSlash,
+    title: "Never heard",
+    info: "Looked for on every call, and no call has shown them.",
+  },
 ];
+
+/** The row that holds the mistakes callers still hear, and the one for a state newer than this page. */
+const HEARD_ROW = "still-heard";
+const OTHERS_ROW = "others";
+const rowOf = (state: PlatformMistakeState) =>
+  REACHING.has(state) ? HEARD_ROW : FOLDS.some((fold) => fold.state === state) ? `state-${state}` : OTHERS_ROW;
 
 /** The kind a link names (`#said_again`), as the healer's item links here. */
 function useLinkedKind(ready: boolean): string | null {
@@ -88,7 +107,7 @@ function useLinkedKind(ready: boolean): string | null {
 /**
  * Ops > Call mistakes (D-949): what callers still hear agents get wrong, worst first, worked
  * out from the calls on the engine in use. Nothing pressed here moves a state: the server reads
- * each from the calls (`agents/mistake_board`). What callers do not hear today is folded.
+ * each from the calls (`agents/mistake_board`). Each part is a row that says what it holds.
  */
 export function CallMistakesScreen() {
   const access = useAdminAccess("ops:manage", "read and note the call mistakes");
@@ -105,11 +124,12 @@ export function CallMistakesScreen() {
 
   useEffect(() => {
     if (!linked || !linkedState || !repairsRead) return;
+    openFold(document.getElementById(`decide-${linked}`) ? WAITING_ROW : rowOf(linkedState));
     let frame = 0;
     const land = () => {
       // What has to be decided about it, where something has, before how often it is heard.
       const row = document.getElementById(`decide-${linked}`) ?? document.getElementById(linked);
-      // The fold holding it opens a render later, and a hidden row takes neither scroll nor focus.
+      // The row holding it opens a render later, and a hidden row takes neither scroll nor focus.
       if (!row || row.closest("[hidden]")) {
         frame = requestAnimationFrame(land);
         return;
@@ -190,72 +210,88 @@ export function CallMistakesScreen() {
             <Panel>
               <Skeleton rows={5} label="Loading the call mistakes" />
             </Panel>
-          ) : (
-            <>
-              {repairs.error ? (
-                <Panel>
-                  <ReadFailure
-                    error={repairs.error}
-                    what="The repairs did not load."
-                    onRetry={() => void repairs.refetch()}
-                  />
-                </Panel>
-              ) : !repairs.data ? (
-                <Panel>
-                  <Skeleton rows={2} label="Loading the repairs" />
-                </Panel>
-              ) : (
-                <RepairsPanel data={repairs.data} />
-              )}
-              {reaching.length > 0 ? (
-                <Section
-                  panel
-                  title="Callers still hear these"
-                  info={
-                    <p>
-                      Worst first. A mistake leaves this list once {formatCountOf(data.enough_calls, "call")} in a row,
-                      for each client that had it, do not show it.
-                    </p>
-                  }
-                >
-                  <MistakeList
-                    rows={reaching}
-                    label="Mistakes callers still hear"
-                    checkedCalls={data.checked_calls}
-                    onNote={setNoting}
-                  />
-                </Section>
-              ) : null}
-            </>
-          )}
-          {/* Folds stand as close as they do on every page of folds. */}
-          <div className="flex min-w-0 flex-col gap-3">
-            {data
-              ? FOLDS.map(({ state, title, info }) => {
-                  const rows = data.items.filter((row) => row.state === state);
-                  if (rows.length === 0) return null;
-                  return (
-                    <FoldPanel
-                      key={state}
-                      title={title}
-                      info={<p>{info}</p>}
-                      aside={formatCount(rows.length)}
-                      defaultOpen={false}
-                      reveal={linkedState === state ? 1 : 0}
+          ) : null}
+          <div className={OPEN_ALL_UNDER}>
+            <FoldGroup rows className="sm:[&>[data-fold-row]>div>h2]:min-w-60">
+              {data ? (
+                <>
+                  {repairs.data && !repairs.error ? (
+                    <RepairsPanel data={repairs.data} />
+                  ) : (
+                    <FoldSection
+                      key={repairs.error ? "failed" : "reading"}
+                      id={WAITING_ROW}
+                      title="Waiting for you"
+                      tone="compliance"
+                      icon={ClipboardCheck}
+                      value={repairs.error ? <RowValue chip={NOT_LOADED} tone="stop" /> : null}
+                      defaultOpen={Boolean(repairs.error)}
                     >
-                      <MistakeList rows={rows} label={title} checkedCalls={data.checked_calls} onNote={setNoting} />
-                    </FoldPanel>
-                  );
-                })
-              : null}
-            {data && unplaced.length > 0 ? (
-              <FoldPanel title="Others" aside={formatCount(unplaced.length)} defaultOpen={false}>
-                <MistakeList rows={unplaced} label="Others" checkedCalls={data.checked_calls} onNote={setNoting} />
-              </FoldPanel>
-            ) : null}
-            <SharedRules rules={repairs.data?.shared_rules ?? []} />
-            <ScriptFixes />
-            <SpeechFixes />
+                      {repairs.error ? (
+                        <ReadFailure
+                          error={repairs.error}
+                          what="The repairs did not load."
+                          onRetry={() => void repairs.refetch()}
+                        />
+                      ) : (
+                        <Skeleton rows={2} label="Loading the repairs" />
+                      )}
+                    </FoldSection>
+                  )}
+                  {reaching.length > 0 ? (
+                    <FoldSection
+                      id={HEARD_ROW}
+                      title="Callers still hear these"
+                      tone="test"
+                      icon={Ear}
+                      value={
+                        <RowValue chip={formatCount(reaching.length)} tone="stop">
+                          {reaching.map((row) => row.label).join(", ")}
+                        </RowValue>
+                      }
+                      info={
+                        <p>
+                          Worst first. A mistake leaves this list once {formatCountOf(data.enough_calls, "call")} in a row,
+                          for each client that had it, do not show it.
+                        </p>
+                      }
+                    >
+                      <MistakeList
+                        rows={reaching}
+                        label="Mistakes callers still hear"
+                        checkedCalls={data.checked_calls}
+                        onNote={setNoting}
+                      />
+                    </FoldSection>
+                  ) : null}
+                  {FOLDS.map(({ state, title, info, tone, icon }) => {
+                    const rows = data.items.filter((row) => row.state === state);
+                    if (rows.length === 0) return null;
+                    return (
+                      <FoldSection
+                        key={state}
+                        id={rowOf(state)}
+                        title={title}
+                        tone={tone}
+                        icon={icon}
+                        info={<p>{info}</p>}
+                        value={formatCountOf(rows.length, "kind")}
+                      >
+                        <MistakeList rows={rows} label={title} checkedCalls={data.checked_calls} onNote={setNoting} />
+                      </FoldSection>
+                    );
+                  })}
+                  {unplaced.length > 0 ? (
+                    <FoldSection id={OTHERS_ROW} title="Others" tone="task" icon={ListChecks} value={formatCountOf(unplaced.length, "kind")}>
+                      <MistakeList rows={unplaced} label="Others" checkedCalls={data.checked_calls} onNote={setNoting} />
+                    </FoldSection>
+                  ) : null}
+                </>
+              ) : null}
+              <SharedRules rules={repairs.data?.shared_rules ?? []} />
+              <ScriptFixes />
+              <SpeechFixes />
+            </FoldGroup>
           </div>
         </>
       )}
@@ -434,10 +470,13 @@ function ScriptFixes() {
   const ours = fixes.data?.items.filter((row) => row.with_team && row.still_heard).length ?? 0;
   return (
     <FixLogFold
+      id="script-fixes"
       title="Script fixes"
+      tone="script"
+      icon={Wrench}
       error={fixes.error}
       data={fixes.data}
-      owed={ours > 0 ? <StatusPill tone="stop">{formatCount(ours)} with our team</StatusPill> : null}
+      owed={ours > 0 ? `${formatCount(ours)} with our team` : null}
       info={
         <p>
           Pip rewrites the script line that causes a mistake and puts it on calls at once. One with our team is in an

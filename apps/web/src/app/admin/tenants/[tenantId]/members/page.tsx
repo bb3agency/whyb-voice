@@ -2,10 +2,10 @@
 
 import { use } from "react";
 
-import { PeopleScreen } from "./PeopleScreen";
+import { AccountTab } from "../account/AccountTab";
 
-/** The route is chrome only (UX-DOCTRINE §6, D-196): the screen is `PeopleScreen`. */
+/** The members address: its row of the tab, open and in view. */
 export default function TenantMembersPage({ params }: { params: Promise<{ tenantId: string }> }) {
   const { tenantId } = use(params);
-  return <PeopleScreen tenantId={tenantId} />;
+  return <AccountTab tenantId={tenantId} at="/members" />;
 }

@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { Tag } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { Drawer } from "@/components/console/drawer";
-import { Section } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
 import {
   ProblemNotice,
   RestrictionNote,
@@ -17,52 +16,64 @@ import {
 } from "@/components/ui";
 import { Why } from "@/components/why";
 import { useClientPrice, type ClientPrice } from "@/lib/api/clientPrice";
+import { formatPayableINR } from "@/lib/numberDisplay";
 
+import { ClientRow } from "../clientRows";
+import { ROW } from "../tenantSections";
 import { EndPriceForm, SetPriceForm } from "./PriceForms";
 
 /**
  * WHAT THIS CLIENT PAYS FOR A MINUTE (D-1183): the standard price, or the one agreed with them.
  * It prices every rupee of credit they buy or are given, so it is said beside the wallet.
  */
-export function PricePanel({
+export function PriceRow({
   tenantId,
   clientName,
   heldInr,
+  ready,
 }: {
   tenantId: string;
   clientName: string;
   /** The credit in their open purchases, or null when they hold none. */
   heldInr: string | null;
+  /** Whether what they hold has been read: a price is not changed before it is known. */
+  ready: boolean;
 }) {
   const price = useClientPrice(tenantId);
   const write = useAdminAccess("admin:tenants", "set this client's price");
   const [open, setOpen] = useState<"set" | "end" | null>(null);
 
-  if (price.isLoading) {
-    return (
-      <Section panel headingLevel={3} title="Price a minute">
-        <Skeleton rows={2} />
-      </Section>
-    );
-  }
   // While a form is open it stays, with its receipt, whatever a later read says.
-  if (!price.data || (price.isError && open === null)) {
-    return (
-      <Section panel headingLevel={3} title="Price a minute">
-        <ProblemNotice what="This client's price did not load." error={price.error} onRetry={() => price.refetch()} />
-      </Section>
-    );
-  }
-  const state = price.data;
-  const set = state.special ? state.history[0] : undefined;
+  const failed = price.isError && open === null;
+  const state = failed ? undefined : price.data;
+  const set = state?.special ? state.history[0] : undefined;
+  const mayChange = state !== undefined && ready && !state.not_available && !write.reason;
 
   return (
-    <Section
-      panel
-      headingLevel={3}
+    <>
+    <ClientRow
+      id={ROW.price}
       title="Price a minute"
-      action={<StatusPill tone={state.special ? "ok" : "neutral"}>{state.special ? "Special" : "Standard"}</StatusPill>}
+      tone="test"
+      icon={Tag}
+      failed={failed}
+      value={state?.voices.map((voice) => `${voice.label} ${formatPayableINR(voice.pays_inr_per_min)}`).join(", ")}
+      chip={state?.special ? "Special" : undefined}
+      chipTone="ok"
+      action={
+        mayChange ? (
+          <button type="button" className={SECONDARY_BUTTON_SM} aria-label="Change the price a minute" onClick={() => setOpen("set")}>
+            Change
+          </button>
+        ) : undefined
+      }
     >
+    {failed ? (
+      <ProblemNotice what="This client's price did not load." error={price.error} onRetry={() => price.refetch()} />
+    ) : !state ? (
+      <Skeleton rows={2} />
+    ) : (
+    <>
       <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {state.voices.map((voice) => (
           <div key={voice.voice}>
@@ -74,6 +85,8 @@ export function PricePanel({
           </div>
         ))}
       </dl>
+
+      {!state.special && <p className="mt-3 text-body text-ink-muted">The standard price.</p>}
 
       {set && (
         <p className="mt-3 text-body text-ink-muted">
@@ -94,7 +107,7 @@ export function PricePanel({
         <div className="mt-3">
           <RestrictionNote reason={write.reason} />
         </div>
-      ) : (
+      ) : mayChange ? (
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setOpen("set")}>
             {state.special ? "Change the price" : "Set a special price"}
@@ -105,11 +118,15 @@ export function PricePanel({
             </button>
           )}
         </div>
-      )}
+      ) : null}
 
       {/* The price in force is said above, so it is not among the earlier ones. */}
       {state.history.length > (set ? 1 : 0) && <PriceHistory history={set ? state.history.slice(1) : state.history} />}
 
+    </>
+    )}
+    </ClientRow>
+      {state && (
       <Drawer
         open={open !== null}
         onClose={() => setOpen(null)}
@@ -130,7 +147,8 @@ export function PricePanel({
           <EndPriceForm tenantId={tenantId} clientName={clientName} price={state} onClose={() => setOpen(null)} />
         )}
       </Drawer>
-    </Section>
+      )}
+    </>
   );
 }
 

@@ -1,11 +1,9 @@
 "use client";
 
-
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { WaitingFigures, WaitingTable } from "@/components/arc/waiting";
-import { InfoTip } from "@/components/console/infoTip";
-import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
@@ -24,7 +22,8 @@ import { asText } from "@/lib/copilot/types";
 
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
 
-import { OverTargetSummary, ReplyTimesReport } from "./ReplyTimesReport";
+import { BESIDE_TABS } from "../OpenRow";
+import { ReplyTimesReport } from "./ReplyTimesReport";
 
 /**
  * The console half of `GET /v1/ops/reply-times` (D-770): how long callers waited for the
@@ -41,7 +40,7 @@ export function ReplyTimesScreen() {
 
   useCopilotSurface({
     route: "/admin/ops/reply-times",
-    title: "Voice response time",
+    title: "Response time",
     realm: "admin",
     saves: "view",
     fields: [
@@ -157,39 +156,23 @@ export function ReplyTimesScreen() {
     },
   });
 
-  const pending = !access.refused && !data && report.error == null;
   return (
-    <PageStack>
-      <PageTop
-        summaryPending={pending && "Callers usually wait 1.3 s. 3 of 10 calls are over target."}
-        summary={
-          <>
-            {data && !data.empty_reason ? (
-              <OverTargetSummary report={data} />
-            ) : pending ? null : (
-              "How long callers waited for an answer, and where the wait went."
-            )}{" "}
-            <InfoTip label="What a wait is">
-              <p>A wait runs from the caller stopping to the first word of the real answer.</p>
-              <p>A filler line such as &ldquo;one moment&rdquo; does not end it.</p>
-            </InfoTip>
-          </>
-        }
-        actions={
-          access.refused ? undefined : (
-            <SegmentedControl
-              fill
-              label="Window"
-              value={String(days)}
-              onValueChange={(value) => setDays(Number(value))}
-              options={WINDOW_CHOICES.map((choice) => ({
-                value: String(choice),
-                label: windowLabel(choice),
-              }))}
-            />
-          )
-        }
-      />
+    // The choice of window is pulled up onto the row of tabs over the page, and stands against this box.
+    <PageStack className="relative">
+      <CampaignTop list />
+      {access.refused ? null : (
+        <SegmentedControl
+          fill
+          label="Window"
+          className={BESIDE_TABS}
+          value={String(days)}
+          onValueChange={(value) => setDays(Number(value))}
+          options={WINDOW_CHOICES.map((choice) => ({
+            value: String(choice),
+            label: windowLabel(choice),
+          }))}
+        />
+      )}
 
       {access.refused ? (
         <Panel>

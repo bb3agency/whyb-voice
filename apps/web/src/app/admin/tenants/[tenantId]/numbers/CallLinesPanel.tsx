@@ -15,12 +15,14 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { PhoneCall } from "lucide-react";
 
 import { SavedNote } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { NumberField } from "@/components/arc/number-field";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { RowBody } from "@/components/console/rowValue";
+import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { ModalDialog } from "@/components/modalDialog";
 import { FIELD, NoticeBox, ProblemNotice, SECONDARY_BUTTON, Skeleton, formatIST } from "@/components/ui";
@@ -32,10 +34,38 @@ import {
   type CallLines,
 } from "@/lib/api/callLines";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+import { useAdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+
+import { ClientRow } from "../clientRows";
+import { ROW } from "../tenantSections";
 
 /** The query the bell's and the email's link carry (`core/console_links.CALL_LINES_FOCUS_QUERY`). */
 const FOCUS = "call-lines";
+
+/** Calls at once, as a row: the limit, and what the client asked for, which waits on us. */
+export function CallLinesRow({ tenantId }: { tenantId: string }) {
+  const state = useCallLines(tenantId);
+  const write = useAdminAccess("admin:tenants", "record, attach or release a number");
+  const asked = state.data?.open_request;
+  return (
+    <ClientRow
+      id={ROW.callLines}
+      title="Calls at once"
+      tone="people"
+      icon={PhoneCall}
+      failed={state.isError && !state.data}
+      value={
+        state.data
+          ? `${state.data.call_lines}${asked ? `, asked for ${asked.wanted_lines ?? "more"}` : ""}`
+          : null
+      }
+      chip={asked ? "Answer them" : undefined}
+    >
+      <CallLinesPanel tenantId={tenantId} canWrite={write.allowed} />
+    </ClientRow>
+  );
+}
 
 export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWrite: boolean }) {
   const state = useCallLines(tenantId);
@@ -65,8 +95,8 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
   }, [focused, data, canWrite]);
 
   return (
-    <div id={FOCUS} ref={anchor} className="scroll-mt-24">
-      <Section panel headingLevel={3} title="Calls at once">
+    <div ref={anchor} className="scroll-mt-24">
+      <RowBody>
         {state.error && !data ? (
           <ProblemNotice what="Calls at once did not load." error={state.error} onRetry={() => void state.refetch()} />
         ) : state.isLoading || !data ? (
@@ -180,7 +210,7 @@ export function CallLinesPanel({ tenantId, canWrite }: { tenantId: string; canWr
             )}
           </div>
         )}
-      </Section>
+      </RowBody>
     </div>
   );
 }

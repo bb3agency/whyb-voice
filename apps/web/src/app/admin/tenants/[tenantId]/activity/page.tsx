@@ -2,13 +2,10 @@
 
 import { use } from "react";
 
-import { ActivityScreen } from "./ActivityScreen";
+import { AccountTab } from "../account/AccountTab";
 
-export default function TenantActivityPage({
-  params,
-}: {
-  params: Promise<{ tenantId: string }>;
-}) {
+/** The activity address: its row of the tab, open and in view. */
+export default function TenantActivityPage({ params }: { params: Promise<{ tenantId: string }> }) {
   const { tenantId } = use(params);
-  return <ActivityScreen tenantId={tenantId} />;
+  return <AccountTab tenantId={tenantId} at="/activity" />;
 }

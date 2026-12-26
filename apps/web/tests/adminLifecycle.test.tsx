@@ -96,7 +96,7 @@ describe("the account state screen", () => {
     });
 
     await waitFor(() => {
-      expect(screen.queryByRole("button", { name: /Suspend/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Suspend" })).toBeNull();
     });
     expect(container.textContent).not.toContain("Currently active");
   });
@@ -104,7 +104,7 @@ describe("the account state screen", () => {
   it("says what suspending does — and what it deliberately does not touch", async () => {
     const { container } = await render();
 
-    await screen.findByRole("button", { name: /Suspend/ });
+    await screen.findByRole("button", { name: "Suspend" });
     expect(container.textContent).toContain(
       "Stops outgoing calls and campaigns",
     );
@@ -123,7 +123,7 @@ describe("the account state screen", () => {
     });
 
     const button = (await screen.findByRole("button", {
-      name: /Suspend/,
+      name: "Suspend",
     })) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     fireEvent.click(button);
@@ -134,11 +134,11 @@ describe("the account state screen", () => {
     });
     await waitFor(() => {
       expect(
-        (screen.getByRole("button", { name: /Suspend/ }) as HTMLButtonElement)
+        (screen.getByRole("button", { name: "Suspend" }) as HTMLButtonElement)
           .disabled,
       ).toBe(false);
     });
-    fireEvent.click(screen.getByRole("button", { name: /Suspend/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Suspend" }));
     await waitFor(() => {
       expect(
         calls.some(
@@ -168,7 +168,7 @@ describe("the account state screen", () => {
     });
 
     const button = (await screen.findByRole("button", {
-      name: /Reactivate/,
+      name: "Reactivate",
     })) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
     fireEvent.click(button);
@@ -196,9 +196,9 @@ describe("the account state screen", () => {
       },
     });
     fireEvent.change(await screen.findByLabelText("Why"), { target: { value: "non-payment" } });
-    fireEvent.click(screen.getByRole("button", { name: /Suspend/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Suspend" }));
 
-    const back = await screen.findByRole("button", { name: /Reactivate/ });
+    const back = await screen.findByRole("button", { name: "Reactivate" });
     expect(screen.getByText("Suspended. Outgoing calls stop from the next call, and the client is emailed.")).toBeTruthy();
     // The tick belongs to the move just made, not to the button for the opposite one.
     expect(back.getAttribute("data-status")).toBe("idle");
@@ -217,13 +217,13 @@ describe("the account state screen", () => {
     });
 
     await screen.findByText("This account is closed");
-    expect(screen.queryByRole("button", { name: /Reactivate/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reactivate" })).toBeNull();
     // NOT "cannot be reopened", which is what this said before D-546 and was true of this
     // screen while reading as true of the product. The undo exists; it is one click away.
     expect(container.textContent).toContain("This screen cannot reopen it");
     // Two of them, and deliberately: the header sentence names the screen for an account
     // in any state, and the closed notice names it again where the operator is standing.
-    const links = screen.getAllByRole("link", { name: /Closing the account/ });
+    const links = screen.getAllByRole("link", { name: /Close the account/ });
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) {
       expect(link.getAttribute("href")).toBe(
@@ -244,7 +244,7 @@ describe("the account state screen", () => {
     fireEvent.change(await screen.findByLabelText("Why"), {
       target: { value: "chargeback" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Suspend/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Suspend" }));
 
     await waitFor(() => {
       expect(container.textContent).toContain("Already suspended");
@@ -267,8 +267,10 @@ describe("the account state screen", () => {
      */
     const { container } = await render();
 
-    await screen.findByRole("button", { name: /Suspend/ });
-    for (const button of screen.getAllByRole("button")) {
+    await screen.findByRole("button", { name: "Suspend" });
+    // In this row: the one that closes it is a row of its own.
+    const row = document.getElementById("account-state") as HTMLElement;
+    for (const button of row.querySelectorAll("button")) {
       expect(button.textContent ?? "").not.toMatch(/clos/i);
     }
     expect(container.querySelector("option[value='churned']")).toBeNull();
@@ -288,7 +290,7 @@ describe("the account state screen", () => {
 
   it("offers one move from active and one from suspended, with no pointless choice", async () => {
     await render();
-    await screen.findByRole("button", { name: /Suspend/ });
+    await screen.findByRole("button", { name: "Suspend" });
     // The other option of the old dropdown was the state the account was already in.
     expect(screen.queryByLabelText("New state")).toBeNull();
   });
@@ -305,7 +307,7 @@ describe("the account state screen", () => {
     fireEvent.change(await screen.findByLabelText("Why"), {
       target: { value: "non-payment" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Suspend/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Suspend" }));
     await waitFor(() => {
       expect(
         calls.some(
@@ -322,7 +324,7 @@ describe("the account state screen", () => {
 
   it("keeps Suspend one click — the reversible move takes no typed word", async () => {
     await render();
-    await screen.findByRole("button", { name: /Suspend/ });
+    await screen.findByRole("button", { name: "Suspend" });
     expect(screen.queryByLabelText(/to confirm/)).toBeNull();
   });
 
@@ -330,7 +332,7 @@ describe("the account state screen", () => {
     await render({ [ADMIN_ME_PATH]: { ...ME, permissions: ["org:read"] } });
 
     const button = (await screen.findByRole("button", {
-      name: /Suspend/,
+      name: "Suspend",
     })) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.getByText(/change an account's state/)).toBeDefined();

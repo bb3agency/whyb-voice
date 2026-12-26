@@ -1,9 +1,9 @@
 "use client";
 
 import { adminAccess, identityAnswerPending, useAdminMe } from "@/app/admin/access";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { Refused } from "@/components/admin/readFailure";
 import { PageStack, Panel } from "@/components/console/panel";
-import { PageTop } from "@/components/console/pageTop";
 import { Skeleton } from "@/components/ui";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
@@ -61,8 +61,8 @@ export default function OperatorsPage() {
   // admin, and the operator would watch it populate and then be replaced by a refusal.
   if (pending) {
     return (
-      <PageStack rows>
-        <PageTop summaryPending />
+      <PageStack>
+        <CampaignTop list />
         <Panel>
           <Skeleton rows={4} label="Checking whether you may manage admin accounts…" />
         </Panel>
@@ -72,7 +72,7 @@ export default function OperatorsPage() {
 
   if (access.refused) {
     return (
-      <PageStack rows>
+      <PageStack>
         <Panel>
           <Refused reason={ONLY_SUPER_ADMINS} />
         </Panel>

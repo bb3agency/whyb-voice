@@ -937,7 +937,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "call_thinking_repeat_ms": AppliesRule(
         LIVE_AGENTS, f"saving it moves every live agent onto it{_NOW}"
     ),
-    # Read on every load of the Voice response time report (D-770, D-896).
+    # Read on every load of the Response time report (D-770, D-896).
     "reply_time_typical_target_ms": AppliesRule(LIVE),
     "reply_time_slow_target_ms": AppliesRule(LIVE),
     # Read on every load of the admin reply-speed-by-language screen (D-944).

@@ -37,10 +37,11 @@ const planned = (path: string, engine: NumberEngine | null) =>
   engine === null ? path : `${path}?engine=${engine}`;
 
 /** Every client's place, planned for `engine` where none was chosen for it. */
-export function useJourneys(engine: NumberEngine | null): UseQueryResult<ClientJourneys> {
+export function useJourneys(engine: NumberEngine | null, enabled = true): UseQueryResult<ClientJourneys> {
   return useQuery({
     queryKey: [...BOARD_KEY, "list", engine],
     queryFn: () => apiRequest<ClientJourneys>(adminSession(), planned(NEW_NUMBERS_PATH, engine)),
+    enabled,
   });
 }
 

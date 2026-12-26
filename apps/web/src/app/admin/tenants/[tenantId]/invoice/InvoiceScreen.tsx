@@ -1,18 +1,21 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { Printer } from "lucide-react";
+import { Printer, ReceiptText } from "lucide-react";
 
 import { InvoiceDocument } from "@/components/invoiceDocument";
-import { PRIMARY_BUTTON, ProblemNotice, Skeleton } from "@/components/ui";
-import { MonthField, useBillingMonth } from "@/components/monthField";
-import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { useInvoice, type AdminInvoice } from "@/lib/api/invoice";
+import { ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { MonthField } from "@/components/monthField";
+import { PageColumns, Panel } from "@/components/console/panel";
+import { currentISTMonth, useInvoice, type AdminInvoice } from "@/lib/api/invoice";
 import { useTenant } from "@/lib/api/admin";
-import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
+import { useRowSurface } from "@/app/c/[slug]/agents/rowSurface";
+import { formatBillingMonth } from "@/lib/billingMonth";
 import { PRINT_FAILED, usePrintDocument } from "@/lib/printDocument";
+
+import { ClientRow, RowTop } from "../clientRows";
+import { ROW } from "../tenantSections";
 
 /**
  * INVOICE — this client's statement for a month, and why it is not a tax invoice.
@@ -28,8 +31,27 @@ import { PRINT_FAILED, usePrintDocument } from "@/lib/printDocument";
  * fixed-height box that scrolls internally, so the browser's print would carry the sidebar
  * and only the visible part of the sheet.
  */
-export function InvoiceScreen({ tenantId }: { tenantId: string }) {
-  const [month, setMonth] = useBillingMonth();
+export function InvoiceRow(props: MonthProps) {
+  const invoice = useInvoice(props.tenantId, props.month);
+  const data = invoice.data;
+  return (
+    <ClientRow
+      id={ROW.invoice}
+      title="Invoice"
+      tone="materials"
+      icon={ReceiptText}
+      failed={invoice.isError && !data}
+      value={data ? `${formatBillingMonth(data.month).replace(` ${currentISTMonth().slice(0, 4)}`, "")}, ${data.invoice_number ?? "draft"}` : null}
+      hint="This client's statement for a billing month."
+    >
+      <InvoiceScreen {...props} />
+    </ClientRow>
+  );
+}
+
+type MonthProps = { tenantId: string; month: string; onMonth: (month: string) => void };
+
+function InvoiceScreen({ tenantId, month, onMonth }: MonthProps) {
   const invoice = useInvoice(tenantId, month);
   const tenantName = useTenant(tenantId).data?.name;
   const data = invoice.data;
@@ -43,7 +65,7 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
    * question worth asking here — "why is this not a tax invoice" — in the server's words.
    * The month is read-only: it decides which statement is on the paper about to print.
    */
-  useCopilotSurface({
+  useRowSurface({
     route: "/admin/tenants/{id}/invoice",
     title: "Invoice",
     realm: "admin",
@@ -97,12 +119,11 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
   });
 
   return (
-    <PageStack>
-      <PageTop
-        summary="This client's statement for a billing month."
+    <>
+      <RowTop
         actions={
           <>
-            <MonthField month={month} onChange={setMonth} />
+            <MonthField month={month} onChange={onMonth} />
             <button
               type="button"
               // Disabled until there is a statement: printing a skeleton or an error box
@@ -114,7 +135,7 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
                   title: `${tenantName ?? "Statement"} ${month}`,
                 })
               }
-              className={PRIMARY_BUTTON}
+              className={SECONDARY_BUTTON}
             >
               <Printer aria-hidden className="h-4 w-4" />
               Print or save as PDF
@@ -125,17 +146,13 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
       />
 
       {invoice.error && (
-        <Panel>
-          <ProblemNotice what="The invoice did not load." error={invoice.error} onRetry={() => invoice.refetch()} />
-        </Panel>
+        <ProblemNotice what="The invoice did not load." error={invoice.error} onRetry={() => invoice.refetch()} />
       )}
 
       {/* A skeleton is not a document and a failure is not a ₹0.00 invoice. */}
       {!data ? (
         invoice.error ? null : (
-          <Panel>
-            <Skeleton rows={8} />
-          </Panel>
+          <Skeleton rows={8} />
         )
       ) : (
         <SheetWithNote note={data.document_blockers.length > 0 ? <DocumentBlockers data={data} /> : null}>
@@ -147,7 +164,7 @@ export function InvoiceScreen({ tenantId }: { tenantId: string }) {
           </div>
         </SheetWithNote>
       )}
-    </PageStack>
+    </>
   );
 }
 

@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import clsx from "clsx";
-import { Check, Download, Pause, Play } from "lucide-react";
+import { Check, ChevronRight, Download, KeyRound, Pause, Play } from "lucide-react";
 
 import { configHref } from "@/app/admin/ops/config/configSections";
+import { FoldGroup, FoldSection, NOT_LOADED } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ActionButton, useActionFeedback, useAsyncAction } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageColumns } from "@/components/console/panel";
+import { InfoTip } from "@/components/console/infoTip";
+import { ListCard } from "@/components/console/listTools";
+import { Panel } from "@/components/console/panel";
+import { EVEN_ROWS, RowValue } from "@/components/console/rowValue";
 import { Section, TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
@@ -19,7 +23,6 @@ import {
   FIELD_LABEL,
   ProblemNotice,
   SECONDARY_BUTTON,
-  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
   formatCountOf,
@@ -88,8 +91,7 @@ export function VoiceComparisonScreen({
   onCancel?: () => void;
 }) {
   return (
-    // The set-up is three yes-or-no lines: it stands beside the work, not above it.
-    <PageColumns side={<SetupCard enabled={enabled} />}>
+    <>
       {roundId ? (
         <RoundPanel key={roundId} roundId={roundId} />
       ) : (
@@ -98,7 +100,10 @@ export function VoiceComparisonScreen({
           <RoundsCard enabled={enabled} onOpen={onOpen} />
         </>
       )}
-    </PageColumns>
+      <FoldGroup rows className={EVEN_ROWS}>
+        <SetupRow enabled={enabled} />
+      </FoldGroup>
+    </>
   );
 }
 
@@ -119,13 +124,44 @@ function Refusal({ error, what }: { error: unknown; what: string }) {
   ) : null;
 }
 
+/** What a round is, and that nothing on this page reaches a client. */
+const ABOUT = "Hear Cartesia, Sarvam and Gnani on the same lines, blind. No client is affected.";
+
 // --- set-up ---------------------------------------------------------------------------
 
-function SetupCard({ enabled }: { enabled: boolean }) {
+/** Which companies' voices can be compared now; open by itself while there are too few to compare. */
+function SetupRow({ enabled }: { enabled: boolean }) {
   const setup = useComparisonSetup(enabled);
   const data = setup.data;
+  const companies = data
+    ? [
+        { name: "Sarvam", ready: data.sarvam_ready, credential: "sarvam_api_key" },
+        { name: "Cartesia", ready: data.cartesia_ready, credential: "cartesia_api_key" },
+        { name: "Gnani", ready: data.gnani_ready, credential: "gnani_api_key" },
+      ]
+    : [];
+  const ready = companies.filter((each) => each.ready).map((each) => each.name);
+  const missing = companies.filter((each) => !each.ready).map((each) => each.name);
   return (
-    <Section panel title="Set-up">
+    <FoldSection
+      // Keyed on the first answer, so what it says decides whether the row stands open.
+      key={setup.error ? "failed" : data ? "read" : "reading"}
+      id="set-up"
+      title="Set-up"
+      tone="settings"
+      icon={KeyRound}
+      value={
+        setup.error ? (
+          <RowValue chip={NOT_LOADED} tone="stop" />
+        ) : data ? (
+          <RowValue chip={missing.length > 0 ? `${missing.join(", ")} not ready` : null}>
+            {ready.length > 0 ? `${ready.join(", ")} ready` : "None ready"}
+          </RowValue>
+        ) : null
+      }
+      done={data !== undefined && !setup.error && missing.length === 0}
+      defaultOpen={Boolean(setup.error) || (data !== undefined && ready.length < 2)}
+    >
       {setup.error ? (
         <ReadFailure
           error={setup.error}
@@ -137,9 +173,9 @@ function SetupCard({ enabled }: { enabled: boolean }) {
       ) : (
         <>
           <ul className="-my-2 divide-y divide-line">
-            <ProviderReady name="Sarvam" ready={data.sarvam_ready} credential="sarvam_api_key" />
-            <ProviderReady name="Cartesia" ready={data.cartesia_ready} credential="cartesia_api_key" />
-            <ProviderReady name="Gnani" ready={data.gnani_ready} credential="gnani_api_key" />
+            {companies.map((each) => (
+              <ProviderReady key={each.name} {...each} />
+            ))}
           </ul>
           {data.steps.length > 0 && (
             <ol className="mt-4 list-decimal space-y-1 border-t border-line pl-5 pt-3 text-body text-ink-muted">
@@ -150,7 +186,7 @@ function SetupCard({ enabled }: { enabled: boolean }) {
           )}
         </>
       )}
-    </Section>
+    </FoldSection>
   );
 }
 
@@ -451,36 +487,59 @@ function NewRoundForm({
 
 function RoundsCard({ enabled, onOpen }: { enabled: boolean; onOpen: (id: string) => void }) {
   const rounds = useComparisonRounds(enabled);
+  const all = rounds.data?.rounds;
+  if (rounds.error || !all || all.length === 0) {
+    return (
+      <Panel>
+        {rounds.error ? (
+          <ReadFailure error={rounds.error} what="The rounds did not load." onRetry={() => void rounds.refetch()} />
+        ) : !all ? (
+          <Skeleton rows={2} label="Loading the rounds" />
+        ) : (
+          <EmptyState align="start" message="No rounds yet." hint={ABOUT} />
+        )}
+      </Panel>
+    );
+  }
+  const finished = all.filter((round) => round.finished_at).length;
   return (
-    <Section panel title="Rounds">
-      {rounds.error ? (
-        <ReadFailure error={rounds.error} what="The rounds did not load." onRetry={() => void rounds.refetch()} />
-      ) : !rounds.data ? (
-        <Skeleton rows={2} label="Loading the rounds" />
-      ) : rounds.data.rounds.length === 0 ? (
-        <EmptyState align="start" message="No rounds yet." />
-      ) : (
-        <ul className="-my-2.5 divide-y divide-line">
-          {rounds.data.rounds.map((round) => (
-            <li key={round.id} className="flex items-center gap-4 py-2.5">
-              <div className="min-w-0 flex-1">
-                <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{round.title}</p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-muted">
-                  {formatIST(round.created_at)}
-                  <span>
-                    {round.rated} of {round.pairs} rated
-                  </span>
-                  {round.finished_at ? <StatusPill tone="ok">Finished</StatusPill> : null}
-                </p>
-              </div>
-              <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => onOpen(round.id)}>
-                Open
+    <div className="flex min-w-0 flex-col gap-3">
+      <ListCard>
+        <ul aria-label="Rounds" className="divide-y divide-line">
+          {all.map((round) => (
+            <li
+              key={round.id}
+              className="relative flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 px-(--panel-x) py-2.5 transition-colors duration-(--duration-fast) hover:bg-ink/[0.03] sm:flex-nowrap"
+            >
+              {/* The whole row opens the round. */}
+              <button
+                type="button"
+                aria-label={`Open ${round.title}`}
+                onClick={() => onOpen(round.id)}
+                className="min-w-0 text-left text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand max-sm:flex-1 max-sm:basis-[calc(100%-8rem)] sm:w-1/3"
+              >
+                {round.title}
               </button>
+              <span className="min-w-0 flex-1 text-body text-ink-muted max-sm:order-last max-sm:basis-full max-sm:text-meta">
+                {formatIST(round.created_at)}
+              </span>
+              {round.finished_at ? (
+                <StatusPill tone="ok">Finished</StatusPill>
+              ) : (
+                <StatusPill tone="warn">
+                  {round.rated} of {round.pairs} rated
+                </StatusPill>
+              )}
+              <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-ink-faint max-sm:hidden" />
             </li>
           ))}
         </ul>
-      )}
-    </Section>
+      </ListCard>
+      <p className="text-meta text-ink-muted">
+        {formatCountOf(all.length, "round")}, {finished} finished.
+        <InfoTip label="Rounds">{ABOUT}</InfoTip>
+      </p>
+    </div>
   );
 }
 

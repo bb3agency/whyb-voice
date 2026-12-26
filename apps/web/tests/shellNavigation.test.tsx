@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import AdminLayout from "@/app/admin/layout";
 import ClientRealmLayout from "@/app/c/[slug]/layout";
-import { ADMIN_REALM_IDENTITY_CLASS } from "@/components/realmChrome";
+import { ADMIN_REALM_MARK } from "@/app/admin/AdminAccountMenu";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import { MAIN_CONTENT_ID } from "@/components/ui";
 import { HOLDS_PATH } from "@/lib/api/holds";
@@ -440,34 +440,26 @@ describe("the two consoles do not look like each other", () => {
   });
 
   it("still tells the two shells apart without reading a word", async () => {
-    // The identity block is what survives the rail's removal, and it is now the shell's
-    // ONLY realm marker that is not a word — so it is asserted harder than it was, on
-    // both the treatment and the absence of that treatment in the client shell.
+    // The operator's mark at the end of the bar is the shell's ONLY realm marker that is not a
+    // word, so both its treatment and the absence of that treatment in the client shell are held.
     //
-    // ASSERTED AGAINST THE ONE DEFINITION, NOT AGAINST A COLOUR. This read
-    // `.bg-slate-900.text-white`, a second copy of `ADMIN_REALM_IDENTITY_CLASS`'s value
-    // living in a test — so when the founder asked for that near-black slab to go, the
-    // test failed on the RE-SKIN rather than on the property, which is the one thing it
-    // must not do. What it guards is "an operator can tell the two shells apart without
-    // reading a word", and that is true of whatever treatment the constant currently
-    // holds. Keyed on `data-realm-marker`, a NAME for the thing, because keying on the
-    // first class in the constant matched `border` — which every nav link carries too.
+    // ASSERTED AGAINST THE ONE DEFINITION, NOT AGAINST A COLOUR: what is guarded is "an operator can
+    // tell the two shells apart without reading a word", whatever treatment the constant holds, and a
+    // re-skin must not fail it. Keyed on `data-realm-marker`, a NAME for the thing.
     const admin = await renderAdminShell("/admin");
-    const identity = admin.querySelector("[data-realm-marker='admin']");
-    expect(
-      identity,
-      "the admin identity block is dressed like a client's",
-    ).toBeTruthy();
+    const marker = admin.querySelector("header [data-realm-marker='admin']");
+    expect(marker, "the operator's mark is dressed like a client's").toBeTruthy();
     // The operator's own tier, which no client account has.
-    await waitFor(() => expect(identity?.textContent).toContain("Super admin"));
-    expect(
-      identity?.className,
-      "the marker carries no treatment, so the two shells look alike",
-    ).toContain(ADMIN_REALM_IDENTITY_CLASS);
+    await waitFor(() => expect(marker?.getAttribute("aria-label")).toContain("Super admin"));
+    const disc = marker!.querySelector("span")!;
+    expect(disc.className, "the marker carries no treatment, so the two shells look alike").toContain(ADMIN_REALM_MARK);
+    // On every width, phones included: there the words "Operator console" may have no room.
+    expect(`${marker!.className} ${marker!.parentElement!.className}`).not.toMatch(/\bhidden\b/);
 
     cleanup();
     const client = await renderClientShell("/c/acme");
     expect(client.querySelector("[data-realm-marker='admin']")).toBeNull();
+    for (const part of ADMIN_REALM_MARK.split(" ")) expect(accountButton(client)!.innerHTML).not.toContain(part);
   });
 });
 

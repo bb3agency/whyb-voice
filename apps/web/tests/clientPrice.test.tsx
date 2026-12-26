@@ -3,11 +3,12 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH } from "@/app/admin/access";
-import { PricePanel } from "@/app/admin/tenants/[tenantId]/credits/PricePanel";
+import { PriceRow } from "@/app/admin/tenants/[tenantId]/credits/PricePanel";
+import { ROW } from "@/app/admin/tenants/[tenantId]/tenantSections";
 import { clientPricePath, comparePrices, priceTyped, type ClientPrice } from "@/lib/api/clientPrice";
 
 import { expectNoA11yViolations } from "./a11y";
-import { renderAdminRoute } from "./adminRoute";
+import { OpenRow, renderAdminRoute } from "./adminRoute";
 import { SPECIAL_PRICE, STANDARD_PRICE } from "./fixtures/clientPrice";
 import { noReply, problem, type Routes } from "./harness";
 
@@ -16,7 +17,12 @@ const PATH = clientPricePath(TENANT);
 const NAME = "Sri Clinic";
 
 function show(routes: Partial<Routes> = {}, heldInr: string | null = "2500.00", permissions = ["admin:tenants", "billing:read"]) {
-  return renderAdminRoute(<PricePanel tenantId={TENANT} clientName={NAME} heldInr={heldInr} />, {
+  const row = (
+    <OpenRow tenantId={TENANT} tab="Money" id={ROW.price}>
+      <PriceRow tenantId={TENANT} clientName={NAME} heldInr={heldInr} ready />
+    </OpenRow>
+  );
+  return renderAdminRoute(row, {
     [ADMIN_ME_PATH]: { realm: "admin", user_id: "u1", role: "superadmin", permissions },
     [PATH]: STANDARD_PRICE,
     ...routes,
@@ -50,7 +56,7 @@ afterEach(() => focusManager.setFocused(undefined));
 describe("a client's price per minute", () => {
   it("says the standard price while no other is agreed", async () => {
     await show();
-    expect(await screen.findByText("Standard")).toBeTruthy();
+    expect(await screen.findByText("The standard price.")).toBeTruthy();
     expect(screen.getByText("₹4.50")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Back to standard" })).toBeNull();
   });
@@ -241,7 +247,7 @@ describe("a client's price per minute", () => {
     expect(screen.queryByRole("button", { name: "Set a special price" })).toBeNull();
     first.unmount();
     await show({}, null, ["billing:read"]);
-    await screen.findByText("Standard");
+    await screen.findByText("The standard price.");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Set a special price" })).toBeNull());
   });
 

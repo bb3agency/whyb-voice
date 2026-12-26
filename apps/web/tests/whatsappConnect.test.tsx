@@ -406,8 +406,10 @@ describe("Admin > Clients' WhatsApp", () => {
         impersonating: false,
       },
     });
-    expect(await screen.findByText("of 10 used")).toBeTruthy();
-    expect(screen.getByText("3")).toBeTruthy();
+    // Said on the row itself; the bar and what raises the limit are inside, open here (`everyRowOpen`).
+    const week = await screen.findByRole("button", { name: "New clients this week" });
+    expect(week.closest("[data-fold-row]")?.textContent).toContain("3 of Meta's 10");
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuetext")).toBe("3 of 10");
     // The client opens; the number's own verified name is the same, so it is not said again.
     expect(screen.getAllByText("Lakshmi Traders")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Lakshmi Traders" }).getAttribute("href")).toBe("/admin/tenants/t1");

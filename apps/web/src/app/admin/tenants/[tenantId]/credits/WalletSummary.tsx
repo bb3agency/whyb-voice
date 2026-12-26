@@ -1,83 +1,68 @@
 "use client";
 
-import { minutesLine } from "@/components/admin/credit";
-import { NoticeBox, formatCount, formatINRExact, formatIST } from "@/components/ui";
+import { sentenceCase } from "@/components/admin/kit";
+import { NoticeBox, formatINRExact } from "@/components/ui";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
 import { Panel } from "@/components/console/panel";
 import { Why } from "@/components/why";
-import type { TenantSummary } from "@/lib/api/admin";
+import { useMargin, type TenantSummary } from "@/lib/api/admin";
 import type { Credits } from "@/lib/api/credits";
-import { isZeroMoney } from "@/lib/api/spend";
+import { isZeroMoney, marginPctLabel } from "@/lib/api/spend";
+import { formatPayableINR } from "@/lib/numberDisplay";
 
 import { FoldedPanel } from "../FoldedPanel";
 
 /**
  * THE WALLET AT A GLANCE: the balance as the SERVER computed it (never re-derived from the
- * deltas), and beside it the two lifetime figures the founder's guardrail keeps apart —
- * what this wallet has been PAID for and what it has been GIVEN.
+ * deltas), beside it the two lifetime figures the founder's guardrail keeps apart (what this
+ * wallet has been PAID for and what it has been GIVEN), and what this month leaves us.
  */
-export function WalletSummary({
-  wallet,
-  tenant,
-}: {
-  wallet: Credits;
-  /** The directory row, for the minutes left: credit is stated minutes first (founder,
-   * 10 Oct 2026), and the row carries the wallet's own per-quality runway. */
-  tenant: TenantSummary;
-}) {
-  const newest = wallet.entries.length > 0 ? wallet.entries[0] : null;
-  const minutes = minutesLine(tenant);
-  const balance = wallet.balance_inr.trim();
-  const spent = balance.startsWith("-") || isZeroMoney(balance);
+export function WalletFigures({ wallet, tenant }: { wallet: Credits | null; tenant: TenantSummary }) {
+  const margin = useMargin(tenant.id);
+  const balance = wallet?.balance_inr.trim() ?? "";
+  const spent = wallet !== null && (balance.startsWith("-") || isZeroMoney(balance));
+  const losing = margin.data?.paid_margin_inr?.trim().startsWith("-") === true;
+  const amount = (value: string | undefined) => (value === undefined ? "—" : formatPayableINR(value));
   return (
-    <Panel>
     <section aria-label="Wallet" className="space-y-4">
-      {/* A column wide enough for each figure to stay on one line; the columns wrap whole. Squeezed,
-          a balance broke mid-number ("₹1,00 / 0.00", founder, 3 Nov 2026). */}
-      <MetricRow className="sm:[--figure-min:14rem]">
-          <Metric
-            label="Credit left"
-            value={
-              minutes ? (
-                // One voice to a line: the pair at figure size ran over four.
-                tenant.minutes_left?.map((tier) => (
-                  <span key={tier.voice_tier} className="block whitespace-nowrap text-heading">
-                    {tier.label} {formatCount(tier.minutes)} min
-                  </span>
-                ))
-              ) : tenant.plan_tier === "managed" ? (
-                "Moving to credits"
-              ) : (
-                "—"
-              )
-            }
-            flashValue={minutes}
-            hint={
-              tenant.minutes_left === null && tenant.credit_inr !== null
-                ? "Not quoted during a trial: the calling is on us."
+      <MetricRow className="gap-3! border-b-0 pb-0!">
+        <Metric
+          place="green"
+          label="Credit left"
+          value={amount(wallet?.balance_inr)}
+          tone={spent ? "danger" : wallet?.is_low ? "warn" : "default"}
+          hint={
+            tenant.minutes_left === null && tenant.credit_inr !== null
+              ? "No minutes during a trial: the calling is on us."
+              : undefined
+          }
+        />
+        <Metric place="festival" label="Paid so far" value={amount(wallet?.paid_inr)} />
+        <Metric place="evening" label="Given free" value={amount(wallet?.granted_inr)} />
+        <Metric
+          place="sea"
+          label="Margin this month"
+          tone={losing ? "danger" : "default"}
+          status={losing ? { tone: "stop", label: "Losing money" } : undefined}
+          value={margin.data?.paid_margin_pct == null ? "—" : `${margin.data.paid_margin_pct}%`}
+          // Nothing billed yet and nothing made are different facts, so no 0% is written for either.
+          hint={
+            margin.isError
+              ? "Did not load"
+              : margin.data && margin.data.paid_margin_pct == null
+                ? sentenceCase(marginPctLabel(null, margin.data.trial_in_month))
                 : undefined
-            }
-          />
-          <Metric
-            label="Balance"
-            value={formatINRExact(wallet.balance_inr)}
-            tone={spent ? "danger" : wallet.is_low ? "warn" : "default"}
-            hint={
-              newest
-                ? `Newest entry ${formatIST(newest.occurred_at, { year: true })}`
-                : "No entries yet."
-            }
-          />
-          <Metric label="Paid for, lifetime" value={formatINRExact(wallet.paid_inr)} />
-          <Metric label="Given, lifetime" value={formatINRExact(wallet.granted_inr)} />
+          }
+        />
       </MetricRow>
 
       {/* `is_low` is the SERVER's verdict (`billing.service.LOW_BALANCE_INR`), displayed and
           never computed here: a console that decided what counts as low would eventually
           disagree with the gate that actually stops the dialling. EVERY client,
           and BOTH directions (D-551, D-577) — guarded by `tests/credit_stop_copy_test.py`. */}
-      {wallet.is_low && (
+      {wallet?.is_low && (
+        <Panel>
         <NoticeBox
           tone="warn"
           title={`Below the low-balance line of ${formatINRExact(wallet.low_balance_threshold_inr)}`}
@@ -87,9 +72,9 @@ export function WalletSummary({
           At zero or below, outgoing calls are refused and the agents stop answering incoming
           ones. Record the payment and both start again.
         </NoticeBox>
+        </Panel>
       )}
     </section>
-    </Panel>
   );
 }
 
@@ -126,7 +111,7 @@ export function LedgerUnreadable() {
 /**
  * WHICH remedy, for which mistake — named where an operator looks for it, which is after
  * the mistake. On every branch (it depends on no read), word for word, with the three cases behind
- * the closed panel; the rule itself is said once, under the page's title: the
+ * the closed panel; the rule itself is said once, behind the history's ⓘ: the
  * instinct on finding a wrong credit is to look for an edit or a delete, there is none
  * (`scripts/check_ledger_immutability.py`), and it carries the guarded credit-stop
  * sentence. The duplicate case belongs to the reconciliation script, because a duplicate is

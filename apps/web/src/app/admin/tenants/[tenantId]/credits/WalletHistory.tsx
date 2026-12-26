@@ -3,7 +3,6 @@
 import { EmptySketch } from "@/components/console/emptySketch";
 import { useState } from "react";
 
-import { Section } from "@/components/console/section";
 import { formatINRExact, formatIST } from "@/components/ui";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
@@ -22,14 +21,12 @@ import {
 } from "@/lib/api/credits";
 import type { CreditLot } from "@/lib/api/creditLots";
 
-import { FoldedPanel } from "../FoldedPanel";
 import type { Act } from "./acts";
 import { LotOrigin, LotRates } from "./lots";
 
 /**
- * THE WALLET, THREE WAYS — the ledger's rows, the bank transfers behind them, and the
- * priced lots the balance is made of. Peer views of one wallet, so one segmented control
- * (D-655) rather than three stacked cards; the ledger opens first because it is the record
+ * THE WALLET'S RECORD — the ledger's rows and the bank transfers behind them. Peer views of one
+ * wallet, so one segmented control (D-655); the ledger opens first because it is the record
  * every write on this screen appends to.
  *
  * Each row's menu opens the act that repairs THAT row with it pre-selected; the act's own
@@ -40,7 +37,7 @@ import { LotOrigin, LotRates } from "./lots";
  * one filter that groups rather than narrows: a restated payment is two ledger rows and one
  * bank transfer, and the transfer is what reconciliation keys on — so that filter shows one
  * line per transfer, with its restate and refund actions. The lots are not history (they
- * are what the balance is made of now) and have their own section below.
+ * are what the balance is made of now) and have a row of their own.
  */
 type Filter = "all" | "payments" | "usage" | "adjustment" | "refund" | "grant";
 
@@ -63,8 +60,7 @@ export function WalletHistory({
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   return (
-    <div className="flex flex-col gap-(--panel-gap,1.25rem)">
-      <Section panel headingLevel={3} title="Wallet history" description="Every entry on this client's wallet, newest first.">
+    <div>
         <SegmentedControl
           label="Filter the history"
           // Six short words wrap on a phone: in a row that scrolls, two of them were out of sight.
@@ -78,15 +74,6 @@ export function WalletHistory({
         ) : (
           <LedgerView wallet={wallet} onAct={onAct} reason={filter === "all" ? null : filter} />
         )}
-      </Section>
-      <FoldedPanel
-        title="Credit lots"
-        subtitle={`What the balance is made of. ${
-          wallet.lots.length === 0 ? "None open." : `${wallet.lots.length} open, the oldest spent first.`
-        }`}
-      >
-        <LotsView wallet={wallet} />
-      </FoldedPanel>
     </div>
   );
 }
@@ -314,7 +301,8 @@ function PaymentsView({ wallet, onAct }: { wallet: Credits; onAct: ((act: Act) =
   );
 }
 
-function LotsView({ wallet }: { wallet: Credits }) {
+/** What the balance is made of now, which is not history. */
+export function CreditLots({ wallet }: { wallet: Credits }) {
   const lots = wallet.lots;
   const columns: DataColumn<CreditLot>[] = [
     {

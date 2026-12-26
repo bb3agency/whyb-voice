@@ -1,14 +1,13 @@
 "use client";
 
-import { useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
+import { BadgeCheck } from "lucide-react";
 
+import { useActionFeedback } from "@/components/arc/feedback";
+import { InfoTip } from "@/components/console/infoTip";
 import { Disclosure, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
-import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
 import { Term } from "@/lib/glossary";
-import { useRecordKyc, useTenant, useTenantKyc } from "@/lib/api/admin";
+import { useRecordKyc, useTenantKyc } from "@/lib/api/admin";
 import {
   KYC_STATUS_COPY,
   documentKindLabel,
@@ -17,12 +16,16 @@ import {
   type KycRecord,
 } from "@/lib/api/kyc";
 import { useAdminTenantKyc } from "@/lib/api/kycReview";
+import { useRegulatedCaller } from "@/lib/api/regulatedCaller";
 
 import { SavedNote, StatusPill } from "@/components/admin/kit";
-import { FactList, SubHeading } from "./FactList";
+import { ClientRow, RowParts } from "../clientRows";
+import { FoldedPanel } from "../FoldedPanel";
+import { ROW } from "../tenantSections";
+import { FactList } from "./FactList";
 import { KycRecordForm } from "./KycRecordForm";
-import { DigiLockerPanel, KycReviewPanel, ReviewPill, awaitsDecision } from "./KycReviewPanel";
-import { RegulatedCallerPanel } from "./RegulatedCallerPanel";
+import { DigiLockerPanel, KycReviewPanel, awaitsDecision, kycStatusLabel } from "./KycReviewPanel";
+import { RegulatedCallerPanel, owesACheck } from "./RegulatedCallerPanel";
 import { recordStamp } from "./kycDraft";
 
 /**
@@ -33,65 +36,73 @@ import { recordStamp } from "./kycDraft";
  * admin-realm read of a tenant's KYC, because `org:read` keeps it visible in a read-only
  * session, and the write is `admin:tenants` with the tenant in the PATH.
  *
- * The client's submission and the decision on it are the page; our own record and the DigiLocker
- * switch stand beside it, each behind the fact it holds today.
+ * The client's submission and the decision on it come first; our own record, the finance licence and
+ * the DigiLocker switch are under it, each behind the fact it holds today.
  */
-export function KycScreen({ tenantId }: { tenantId: string }) {
-  const tenant = useTenant(tenantId).data;
-  const slug = tenant?.slug ?? "";
+export function IdentityRow({ tenantId, tenantName, slug }: { tenantId: string; tenantName: string; slug: string }) {
   // Held here, not in the form: a successful write remounts the form by its key, and a
   // mutation held inside it would take the confirmation of the write down with it.
   const save = useRecordKyc(tenantId);
   const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
   const record = useTenantKyc(slug);
   const review = useAdminTenantKyc(tenantId);
+  const licenceRead = useRegulatedCaller(tenantId);
+  const licence = licenceRead.data;
   const write = useAdminAccess("admin:tenants", "record an identity verification");
-
-  // The tenant layout resolves this before mounting the page.
-  if (!tenant) return null;
+  const sent = review.data;
+  const waits = sent !== undefined && awaitsDecision(sent);
+  const verified = record.data?.is_verified === true;
+  // What stops their calls and is not the decision itself: said while folded, one at a time.
+  const also =
+    licence && owesACheck(licence)
+      ? "Licence to check"
+      : licenceRead.isError && !licence
+        ? "Licence did not load"
+        : sent?.digilocker_required && sent.digilocker_outstanding
+          ? "Waits for DigiLocker"
+          : undefined;
 
   return (
-    <PageStack>
-      <PageTop
-        // The client's own submission only: our check says its state in its own card.
-        status={review.data && <ReviewPill status={review.data.status} />}
-        summary={
-          <>
-            {review.data && awaitsDecision(review.data) ? <b>Their papers wait for your decision. </b> : null}
-            {record.data?.is_verified ? (
-              // New papers can wait beside a check that already passed.
-              review.data && awaitsDecision(review.data) ? (
-                "They can already get a number."
-              ) : (
-                <>
-                  <Term id="kyc" audience="operator" /> is done, so they can get a number.
-                </>
-              )
-            ) : (
-              <>
-                <Term id="kyc" audience="operator" /> is needed before they get a number.
-              </>
-            )}
-          </>
-        }
-      />
-
-      <PageColumns
-        side={
-          <>
-      <Section
-        panel
-        headingLevel={3}
-        title="Our identity check"
-        description="Verified unlocks numbers, and outgoing calls on self-serve and trial."
-        info={
-          <p>
-            Saving replaces what is on file. Any status but Verified also clears who checked it
-            and when.
-          </p>
-        }
-      >
-        <div className="space-y-4">
+    <ClientRow
+      id={ROW.identity}
+      title="Identity"
+      tone="progress"
+      icon={BadgeCheck}
+      failed={(review.isError && !sent) || (record.isError && !record.data)}
+      value={
+        sent === undefined || record.data === undefined
+          ? null
+          : waits
+            ? `Papers wait for your decision${verified ? ". They can already get a number" : ""}`
+            : verified
+              ? "Done, so they can get a number"
+              : `${kycStatusLabel(sent.status)}. Needed before they get a number`
+      }
+      chip={waits ? "Decide" : also}
+      chipTone="warn"
+      done={verified && !waits && also === undefined}
+      owed={waits}
+      hint={
+        <>
+          <Term id="kyc" audience="operator" /> is needed before they get a number.
+        </>
+      }
+    >
+      <RowParts>
+        <KycReviewPanel tenantId={tenantId} tenantName={tenantName} access={write} />
+        <FoldedPanel
+          title="Our identity check"
+          subtitle={record.data ? <OurPill record={record.data} /> : undefined}
+          defaultOpen={record.isError && !record.data}
+        >
+          <div className="space-y-4">
+            <p className="text-body text-ink-muted">
+              Verified unlocks numbers, and outgoing calls on self-serve and trial.{" "}
+              <InfoTip label="our identity check">
+                Saving replaces what is on file. Any status but Verified also clears who checked it
+                and when.
+              </InfoTip>
+            </p>
           {record.isLoading ? (
             <Skeleton rows={4} />
           ) : !record.data ? (
@@ -123,7 +134,7 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
                   key={recordStamp(record.data)}
                   save={save}
                   status={saveFeedback.status}
-                  tenantName={tenant.name}
+                  tenantName={tenantName}
                   record={record.data}
                   write={write}
                 />
@@ -143,20 +154,17 @@ export function KycScreen({ tenantId }: { tenantId: string }) {
             </>
           )}
         </div>
-      </Section>
-            <RegulatedCallerPanel tenantId={tenantId} access={write} />
-            <DigiLockerPanel tenantId={tenantId} access={write} />
-          </>
-        }
-      >
-        <KycReviewPanel tenantId={tenantId} tenantName={tenant.name} access={write} />
-      </PageColumns>
-    </PageStack>
+        </FoldedPanel>
+        <RegulatedCallerPanel tenantId={tenantId} access={write} />
+        <DigiLockerPanel tenantId={tenantId} access={write} />
+      </RowParts>
+    </ClientRow>
   );
 }
 
-/** Our verdict in a few words, on our own card. `is_verified` is the server's predicate, never recomputed. */
+/** Our verdict in a few words, on our own part. `is_verified` is the server's predicate, never recomputed. */
 function OurPill({ record }: { record: KycRecord }) {
+  if (!record.recorded) return <>Nothing on file</>;
   const status = record.status;
   const copy = status !== null && isKnownKycStatus(status) ? KYC_STATUS_COPY[status] : null;
   return (
@@ -174,7 +182,6 @@ function OnFile({ record }: { record: KycRecord }) {
   if (!record.recorded) {
     return (
       <div>
-        <SubHeading>Nothing on file</SubHeading>
         <p className="text-body text-ink-muted">
           Normal for a new account. Calls treat it as unverified.
         </p>
@@ -183,9 +190,6 @@ function OnFile({ record }: { record: KycRecord }) {
   }
   return (
     <div>
-      <div className="mb-3">
-        <OurPill record={record} />
-      </div>
       <FactList
         rows={[
           { label: "Entity type", value: entityTypeLabel(record.entity_type) },

@@ -9,11 +9,12 @@ import {
   useAdminAccess,
   useAdminMe,
 } from "@/app/admin/access";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { Refused } from "@/components/admin/readFailure";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { useComparisonRounds, useComparisonSetup } from "@/lib/api/opsVoiceComparison";
-import { PRIMARY_BUTTON, formatCountOf } from "@/components/ui";
+import { useComparisonRounds } from "@/lib/api/opsVoiceComparison";
+import { PRIMARY_BUTTON } from "@/components/ui";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 
 import { VoiceComparisonScreen } from "./VoiceComparisonScreen";
@@ -49,12 +50,8 @@ export default function VoiceComparisonPage() {
     ],
   });
 
-  // The same queries the screen reads, so the sentence costs no request of its own.
-  const setupRead = useComparisonSetup(ready);
-  const roundsRead = useComparisonRounds(ready);
-  const setup = setupRead.data;
-  const rounds = roundsRead.data?.rounds;
-  const finished = rounds?.filter((round) => round.finished_at).length ?? 0;
+  // The same query the list reads, so it costs no request of its own.
+  const rounds = useComparisonRounds(ready).data?.rounds;
 
   // The open round is in the address, so a reload keeps it and the browser's Back returns to the list.
   const router = useRouter();
@@ -67,6 +64,8 @@ export default function VoiceComparisonPage() {
 
   return (
     <PageStack>
+      {/* It folds away the line above the name, which holds the way back from a round. */}
+      {roundId === null ? <CampaignTop list /> : null}
       <PageTop
         back={roundId !== null ? { href: ROUTE, label: "All rounds" } : undefined}
         actions={
@@ -76,23 +75,6 @@ export default function VoiceComparisonPage() {
               New round
             </button>
           ) : undefined
-        }
-        summaryPending={(identityLoading || setupRead.isLoading || roundsRead.isLoading) && "Ready to compare. 4 rounds so far, 3 finished."}
-        summary={
-          <>
-            {setup && rounds ? (
-              <>
-                {[setup.sarvam_ready, setup.cartesia_ready, setup.gnani_ready].filter(Boolean).length > 1
-                  ? "Ready to compare. "
-                  : ""}
-                <b>
-                  {formatCountOf(rounds.length, "round")}
-                </b>{" "}
-                so far, {finished} finished.{" "}
-              </>
-            ) : null}
-            Hear Cartesia, Sarvam and Gnani on the same lines, blind. No client is affected.
-          </>
         }
       />
       {access.refused ? (

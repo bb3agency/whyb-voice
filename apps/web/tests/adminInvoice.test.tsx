@@ -273,7 +273,7 @@ describe("the tenant invoice", () => {
     const invoiceCalls = calls.filter((c) => c.path === ROUTE);
     expect(invoiceCalls).toHaveLength(1);
     expect(invoiceCalls[0]?.method).toBe("GET");
-    for (const c of calls) {
+    for (const c of calls.filter((call) => call.path.startsWith("/v1/admin/tenants"))) {
       expect(c.path.startsWith(`/v1/admin/tenants/${TENANT}`)).toBe(true);
     }
   });

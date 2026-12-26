@@ -73,7 +73,7 @@ export function ScrubForm({
   const confirmed = confirmationMatches(confirmation, draft.scrubRef.trim(), "exact");
 
   return (
-    <Section panel title={`Record a scrub of “${campaign.name}”`}>
+    <Section headingLevel={3} title={`Record a scrub of “${campaign.name}”`}>
       <form
         className="space-y-4"
         noValidate

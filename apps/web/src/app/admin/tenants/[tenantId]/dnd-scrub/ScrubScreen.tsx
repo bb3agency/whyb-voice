@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ShieldBan } from "lucide-react";
 
 import {
   FIELD,
@@ -17,9 +18,7 @@ import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { hasOpenDrafts } from "@/lib/useUnsavedGuard";
 import { EmptyState } from "@/components/console/emptyState";
-import { InfoTip } from "@/components/console/infoTip";
-import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { PageColumns, Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
 import { Term } from "@/lib/glossary";
 import { useTenant } from "@/lib/api/admin";
@@ -34,6 +33,8 @@ import type { CampaignSummary } from "@/lib/api/campaigns";
 
 import { WriteReceipt } from "@/components/admin/writeEnd";
 
+import { ClientRow, RowParts } from "../clientRows";
+import { ROW } from "../tenantSections";
 import { ScrubForm } from "./ScrubForm";
 import { ScrubResult, scrubResultTitle } from "./ScrubResult";
 
@@ -50,7 +51,53 @@ import { ScrubResult, scrubResultTitle } from "./ScrubResult";
  * midnight, and `is_current` is the SERVER's verdict — never `expires_at > now` computed
  * here, because only the server may say whether a late-recorded run satisfies the gate.
  */
-export function ScrubScreen({ tenantId }: { tenantId: string }) {
+export function ScrubRow({ tenantId, slug }: { tenantId: string; slug: string }) {
+  const campaigns = useTenantCampaigns(slug);
+  const scrubbable = campaigns.data?.filter(needsPreferenceScrub).length;
+  return (
+    <ClientRow
+      id={ROW.scrub}
+      title="DND scrub"
+      tone="people"
+      icon={ShieldBan}
+      failed={campaigns.isError && !campaigns.data}
+      value={
+        scrubbable === undefined
+          ? null
+          : scrubbable === 0
+            ? "Not needed now"
+            : `${scrubbable} promotional ${scrubbable === 1 ? "campaign needs" : "campaigns need"} one each day`
+      }
+      hint={
+        <>
+          Record a provider&apos;s <Term id="dnd" /> scrub of one promotional campaign. It
+          opens that campaign&apos;s launch gate until midnight IST.
+        </>
+      }
+      info={
+        <>
+          <p>
+            It is not the platform-wide do-not-call list (that one is on{" "}
+            <Link href="/admin/ops/dnc" className="font-semibold underline">
+              Messages, Do-not-call list
+            </Link>
+            ) and it is not the client&apos;s own suppression list.
+          </p>
+          <p>
+            It is a per-campaign scrub run by a provider against the national register,
+            recorded against the campaign it was run for. Only promotional campaigns are
+            scoped by the register; transactional and service traffic is not, and no
+            scrub is offered for them.
+          </p>
+        </>
+      }
+    >
+      <ScrubScreen tenantId={tenantId} />
+    </ClientRow>
+  );
+}
+
+function ScrubScreen({ tenantId }: { tenantId: string }) {
   const tenant = useTenant(tenantId).data;
   const slug = tenant?.slug ?? "";
   const campaigns = useTenantCampaigns(slug);
@@ -68,34 +115,9 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
   const selected = scrubbable.find((campaign) => campaign.id === campaignId) ?? null;
 
   return (
-    <PageStack>
-      <PageTop
-        title="National DND scrub"
-        summary={
-          <>
-            Record a provider&apos;s <Term id="dnd" /> scrub of one promotional campaign. It
-            opens that campaign&apos;s launch gate until midnight IST.{" "}
-            <InfoTip label="what this is not">
-              <p>
-                It is not the platform-wide do-not-call list (that one is on{" "}
-                <Link href="/admin/ops/dnc" className="font-semibold underline">
-                  ops, under do-not-call
-                </Link>
-                ) and it is not the client&apos;s own suppression list.
-              </p>
-              <p>
-                It is a per-campaign scrub run by a provider against the national register,
-                recorded against the campaign it was run for. Only promotional campaigns are
-                scoped by the register; transactional and service traffic is not, and no
-                scrub is offered for them.
-              </p>
-            </InfoTip>
-          </>
-        }
-      />
-
+    <RowParts>
       {campaigns.error && (
-        <Panel>
+        <div>
           {/* Withheld, not empty: "no campaign needs a scrub" is also a real state, and an
               operator who reads it over a failed read believes there is nothing to unblock. */}
           <ProblemNotice
@@ -104,13 +126,11 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
             onRetry={() => campaigns.refetch()}
             note="This is not the same as having none."
           />
-        </Panel>
+        </div>
       )}
 
       {campaigns.isLoading ? (
-        <Panel>
-          <Skeleton rows={4} />
-        </Panel>
+        <Skeleton rows={4} />
       ) : !campaigns.data ? null : scrubbable.length === 0 ? (
         <Panel>
         <EmptyState
@@ -180,7 +200,7 @@ export function ScrubScreen({ tenantId }: { tenantId: string }) {
           )}
         </>
       )}
-    </PageStack>
+    </RowParts>
   );
 }
 

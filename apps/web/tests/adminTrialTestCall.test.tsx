@@ -9,7 +9,7 @@ import { LEDGER_LIMIT, creditsPath, type Credits } from "@/lib/api/credits";
 import { paidPath } from "@/lib/api/paidStatus";
 import { trialPath, trialTestCallPath, type TrialStatus } from "@/lib/api/trials";
 
-import { renderAdminRoute, routeParams } from "./adminRoute";
+import { renderAdminRow, routeParams } from "./adminRoute";
 import { STANDARD_PRICE } from "./fixtures/clientPrice";
 import { problem, type Routes } from "./harness";
 
@@ -97,7 +97,7 @@ const AGENTS = [
 ];
 
 function render(routes: Partial<Routes> = {}) {
-  return renderAdminRoute(<TenantCreditsPage params={routeParams({ tenantId: TENANT })} />, {
+  return renderAdminRow("Free trial", <TenantCreditsPage params={routeParams({ tenantId: TENANT })} />, {
     [TENANT_PATH]: tenant(),
     [ADMIN_ME_PATH]: OPERATOR,
     [clientPricePath(TENANT)]: STANDARD_PRICE,

@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Gauge } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { WriteReceipt } from "@/components/admin/writeEnd";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { InfoTip } from "@/components/console/infoTip";
-import { Section, TEXT_ACTION } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
+import { TEXT_ACTION } from "@/components/console/section";
 import { Why } from "@/components/why";
 import {
   Disclosure,
@@ -24,6 +24,10 @@ import { useAdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { useCaps } from "@/lib/api/caps";
 import { useRecomputeSpendCap, viewAsSession } from "@/lib/api/admin";
+import { formatPayableINR } from "@/lib/numberDisplay";
+
+import { ClientRow } from "./clientRows";
+import { ROW } from "./tenantSections";
 
 
 /**
@@ -70,7 +74,7 @@ import { useRecomputeSpendCap, viewAsSession } from "@/lib/api/admin";
  * It only checks the cap again (founder, 23 Dec 2026), but the check can start or stop their
  * outgoing calls, so it is asked. The tenant-bound header the route demands goes with the request.
  */
-export function SpendCapPanel({
+export function SpendCapRow({
   tenantId,
   slug,
   directoryCapped,
@@ -91,11 +95,20 @@ export function SpendCapPanel({
   const data = caps.data;
 
   return (
-    <Section
-      panel
-      headingLevel={3}
+    <ClientRow
+      id={ROW.limit}
       title="Spending limit"
-      action={data ? <StatusPill tone={data.capped ? "stop" : "ok"}>{data.capped ? "Limit reached" : "Not reached"}</StatusPill> : undefined}
+      tone="task"
+      icon={Gauge}
+      failed={caps.isError}
+      value={
+        data && !caps.isError
+          ? `${data.effective_cap_spend_inr === null ? "No limit" : formatPayableINR(data.effective_cap_spend_inr)}, used ${formatPayableINR(data.spend_used_inr)}`
+          : null
+      }
+      chip={data?.capped ? "Limit reached" : data && directoryCapped ? "The client list disagrees" : undefined}
+      chipTone={data?.capped ? "stop" : "warn"}
+      done={data?.capped === false && !directoryCapped}
     >
       {caps.error ? (
         <>
@@ -183,7 +196,7 @@ export function SpendCapPanel({
           )}
           {/* "Raise the ceiling first" says where. Only OUR ceiling is ours to move:
               `PUT /v1/billing/caps` is client-realm and stays that way. */}
-          <Link href={`/admin/tenants/${tenantId}/commercials`} className={`${TEXT_ACTION} mt-1`}>
+          <Link href={`/admin/tenants/${tenantId}/commercials#${ROW.terms}`} className={`${TEXT_ACTION} mt-1`}>
             Change our limit
           </Link>
           </div>
@@ -268,7 +281,7 @@ export function SpendCapPanel({
           )}
         </div>
       )}
-    </Section>
+    </ClientRow>
   );
 }
 

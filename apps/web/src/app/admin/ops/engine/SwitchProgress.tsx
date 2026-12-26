@@ -36,6 +36,7 @@ export function SwitchProgress({
   heading,
   goBack,
   onGoBack,
+  headingLevel = 2,
 }: {
   run: SwitchRun;
   /** Takes focus when a switch has just been started. */
@@ -43,7 +44,10 @@ export function SwitchProgress({
   /** The engine this switch left, when it is still there to go back to. */
   goBack: SwitchEngine | null;
   onGoBack: (engine: SwitchEngine) => void;
+  /** 3 inside a row that has a name of its own. */
+  headingLevel?: 2 | 3;
 }) {
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   const pause = usePauseSwitch();
   // No toast and no "Done": the mark beside the title and the button itself both turn over.
   const pauseFeedback = useActionFeedback(pause, { errorDisplay: "inline" });
@@ -58,14 +62,14 @@ export function SwitchProgress({
   return (
     <section aria-labelledby="engine-switch-run" className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h2
+        <Heading
           id="engine-switch-run"
           ref={heading}
           tabIndex={-1}
           className="scroll-mt-20 rounded-sm text-heading text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4"
         >
           {run.from_label} to {engineInSentence(run.to_label)}
-        </h2>
+        </Heading>
         {run.status === "done" && failures.length > 0 ? (
           <StatusPill tone="warn">{`${formatCount(failures.length)} not moved`}</StatusPill>
         ) : (
@@ -107,7 +111,7 @@ export function SwitchProgress({
             waitingFor={
               goBack.ready
                 ? null
-                : `${goBack.label} is not ready. What it needs is listed under Other engines.`
+                : `${goBack.label} is not ready. What it needs is on its own row below.`
             }
             onClick={() => onGoBack(goBack)}
           >

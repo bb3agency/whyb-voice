@@ -253,12 +253,13 @@ export default function AdminClientsPage() {
           // Gated on `admin:tenants` from the identity read: a dead control rather than a link to
           // a form that will refuse the submission.
           create.allowed ? (
-            <Link href="/admin/new" className={PRIMARY_BUTTON}>
+            // The bar over the page has it from `sm` up; a phone's bar has no room for it.
+            <Link href="/admin/new" className={`${PRIMARY_BUTTON} sm:hidden`}>
               <Plus aria-hidden className="h-4 w-4" />
               New client
             </Link>
           ) : (
-            <button type="button" disabled className={PRIMARY_BUTTON}>
+            <button type="button" disabled className={`${PRIMARY_BUTTON} sm:hidden`}>
               <Plus aria-hidden className="h-4 w-4" />
               New client
             </button>

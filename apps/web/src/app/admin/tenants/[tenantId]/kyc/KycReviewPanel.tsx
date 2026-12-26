@@ -1,9 +1,9 @@
 "use client";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { PanelSections, Panel } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
-import { StatusPill } from "@/components/console/statusPill";
+import { PanelSections } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -74,15 +74,11 @@ export function KycReviewPanel({
   // A re-read that failed over an answer we have keeps the review and the reason typed in it.
   if (kyc.error && !kyc.data)
     return (
-      <Panel>
-        <ProblemNotice what="The client's documents did not load." error={kyc.error} onRetry={() => void kyc.refetch()} />
-      </Panel>
+      <ProblemNotice what="The client's documents did not load." error={kyc.error} onRetry={() => void kyc.refetch()} />
     );
   if (!kyc.data)
     return (
-      <Panel>
-        <Skeleton rows={6} label="Loading the verification review" />
-      </Panel>
+      <Skeleton rows={6} label="Loading the verification review" />
     );
   return <ReviewCard tenantId={tenantId} tenantName={tenantName} record={kyc.data} access={access} />;
 }
@@ -100,15 +96,9 @@ export function awaitsDecision(record: AdminKyc): boolean {
 }
 
 /** The status as the KYC page's own pill names it; a status this build does not know, as itself. */
-function kycStatusLabel(status: string | null): string {
+export function kycStatusLabel(status: string | null): string {
   if (status === null) return "Nothing on file";
   return isKnownKycStatus(status) ? KYC_STATUS_COPY[status].label : status;
-}
-
-/** Where the client's submission stands, beside the page's title. */
-export function ReviewPill({ status }: { status: string | null }) {
-  const known = status !== null && isKnownKycStatus(status) ? KYC_STATUS_COPY[status] : null;
-  return <StatusPill tone={known?.tone ?? "neutral"}>{kycStatusLabel(status)}</StatusPill>;
 }
 
 function ReviewCard({
@@ -153,17 +143,25 @@ function ReviewCard({
   const documentReview = record.kyc_path === "manual";
 
   return (
-    <Section panel headingLevel={3} title="What the client sent">
+    <>
       <PanelSections>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-body sm:grid-cols-3">
-        <Fact label="Checked by">
-          {record.kyc_path === "digilocker" ? "DigiLocker" : record.kyc_path === "manual" ? "Document review" : "—"}
-        </Fact>
-        <Fact label="Legal name">{record.legal_business_name ?? "—"}</Fact>
-        <Fact label="GST">{record.gst_registered === null ? "—" : record.gst_registered ? `Yes, ${record.gstin ?? ""}` : "No"}</Fact>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-body sm:grid-cols-4">
+        <Fact label="Business">{record.legal_business_name ?? "—"}</Fact>
         <Fact label="Owner">{record.owner_name ?? "—"}</Fact>
         <Fact label="Owner ID">
           {record.owner_id_type ? `${lookup(ID_TYPE_LABEL, record.owner_id_type) ?? record.owner_id_type} ${record.owner_id_masked ?? ""}` : "—"}
+        </Fact>
+        {record.verified_name && (
+          <Fact label="DigiLocker name">
+            <span className={record.name_match === false ? "font-semibold text-danger" : undefined}>
+              {record.verified_name}
+              {record.name_match === false ? ". Does not match the owner" : record.name_match ? ". Matches" : ""}
+            </span>
+          </Fact>
+        )}
+        <Fact label="GST">{record.gst_registered === null ? "—" : record.gst_registered ? `Yes, ${record.gstin ?? ""}` : "No"}</Fact>
+        <Fact label="Checked by">
+          {record.kyc_path === "digilocker" ? "DigiLocker" : record.kyc_path === "manual" ? "Document review" : "—"}
         </Fact>
         {record.owner_pan_checked && (
           <Fact label="PAN check">
@@ -176,14 +174,6 @@ function ReviewCard({
               .join(", ")}
           </Fact>
         )}
-        {record.verified_name && (
-          <Fact label="DigiLocker name">
-            <span className={record.name_match === false ? "font-semibold text-danger" : undefined}>
-              {record.verified_name}
-              {record.name_match === false ? ". Does not match the owner" : record.name_match ? ". Matches" : ""}
-            </span>
-          </Fact>
-        )}
         <Fact label="Pledge">
           {record.pledge_accepted_version === null
               ? "Not accepted"
@@ -194,7 +184,7 @@ function ReviewCard({
       </dl>
 
       <div>
-      <h4 className="text-body font-semibold text-ink">Files</h4>
+      <h3 className="text-body font-semibold text-ink">Files</h3>
       {record.documents.length === 0 ? (
         <p className="text-body text-ink-muted">No files on record.</p>
       ) : (
@@ -282,17 +272,11 @@ function ReviewCard({
               <span>PAN details matched at Income Tax (PAN, full name and date of birth)</span>
             </label>
           )}
-          <label className="block">
-            <span className={FIELD_LABEL}>Reason (required to reject; shown to the client)</span>
-            <textarea className={FIELD} value={reason} disabled={!access.allowed} onChange={(event) => setReason(event.target.value)} rows={2} maxLength={500} />
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <ActionButton
-              disabled={!access.allowed || (documentReview && !panChecked)}
-              onClick={() => setDeciding("approve")}
-            >
-              Approve
-            </ActionButton>
+          <div className="flex flex-wrap items-end gap-x-2 gap-y-3">
+            <label className="block min-w-0 flex-1 basis-80">
+              <span className={FIELD_LABEL}>Reason (required to reject; shown to the client)</span>
+              <textarea className={`${FIELD} block`} value={reason} disabled={!access.allowed} onChange={(event) => setReason(event.target.value)} rows={1} maxLength={500} />
+            </label>
             <ActionButton
               variant="secondary"
               disabled={!access.allowed || !reason.trim()}
@@ -300,10 +284,17 @@ function ReviewCard({
             >
               Reject
             </ActionButton>
-            {access.allowed && documentReview && !panChecked && (
-              <span className="text-meta text-ink-muted">Tick the PAN check before you approve.</span>
-            )}
+            <ActionButton
+              disabled={!access.allowed || (documentReview && !panChecked)}
+              onClick={() => setDeciding("approve")}
+            >
+              <Check aria-hidden className="h-4 w-4" />
+              Approve
+            </ActionButton>
           </div>
+          {access.allowed && documentReview && !panChecked && (
+            <p className="text-meta text-ink-muted">Tick the PAN check before you approve.</p>
+          )}
           <p className={FIELD_HINT}>{FILE_GOES}</p>
         </div>
       )}
@@ -345,7 +336,7 @@ function ReviewCard({
           <p>{FILE_GOES}</p>
         </ConfirmDialog>
       )}
-    </Section>
+    </>
   );
 }
 

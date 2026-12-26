@@ -63,12 +63,36 @@ describe("the operator's list of new numbers", () => {
     await expectNoA11yViolations(list, "the list of new numbers");
   });
 
+  it("keeps each client's numbers, and when it was told, on its line", async () => {
+    renderAdminPage(<NewNumbersPage />, board());
+    const kiran = (await screen.findByText("Kiran Estates")).closest("li")!;
+    expect(kiran.textContent).toMatch(/Old number \+91/);
+    expect(kiran.textContent).toMatch(/New number \+91/);
+    expect(within(kiran).getByText(/^Told \d+ \w+/)).toBeTruthy();
+  });
+
+  it("offers the backup beside the engine in use, and says which it is behind the (i)", async () => {
+    renderAdminPage(
+      <NewNumbersPage />,
+      board(JOURNEYS, {
+        "/v1/admin/numbers/accounts": [{ ...account("pipecat", "our own call loop"), in_use: true }, account("bolna", "Bolna")],
+        [`${NEW_NUMBERS_PATH}?engine=bolna`]: { clients: [], total: 0 },
+      }),
+    );
+    const choice = await screen.findByRole("radiogroup", { name: "Get new numbers on" });
+    expect(within(choice).getByRole("radio", { name: "Our own call loop" }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "About new numbers" }));
+    expect(await screen.findByText(/The backup is Bolna\./)).toBeTruthy();
+    fireEvent.click(within(choice).getByRole("radio", { name: "Backup" }));
+    expect(await screen.findByText("No client has a number to replace.")).toBeTruthy();
+  });
+
   it("writes to the clients not told yet, by their ids, after a confirmation", async () => {
     const { calls } = renderAdminPage(
       <NewNumbersPage />,
       board(JOURNEYS, { [`POST ${NEW_NUMBERS_PATH}/tell`]: { told: 2, passed_over: 0 } }),
     );
-    fireEvent.click(await ready("Write to all 2"));
+    fireEvent.click(await ready("Write to both"));
     const dialog = await screen.findByRole("dialog", { name: "Write to 2 clients?" });
     expect(calls.some((call) => call.method === "POST")).toBe(false);
     fireEvent.click(within(dialog).getByRole("button", { name: "Write to them" }));
@@ -191,8 +215,8 @@ describe("the operator's list of new numbers", () => {
       board([waiting, choosing], { [`${NEW_NUMBERS_PATH}/t1?engine=pipecat`]: detailOf(waiting) }),
     );
     expect(await screen.findByText(/went by themselves and are being checked/)).toBeTruthy();
-    expect(screen.getByText(/It can choose its number/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Write to the client: Asha Motors" })).toBeTruthy();
+    expect(screen.getByText(/it can choose its number/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Write to them: Asha Motors" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Get its number: Asha Motors" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Documents: Sri Clinic" }));
     expect(await screen.findByText(/^Sent by itself/)).toBeTruthy();
@@ -225,7 +249,7 @@ describe("the operator's list of new numbers", () => {
         }),
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Send its documents: Sri Clinic" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send documents: Sri Clinic" }));
     const send = await screen.findByRole("button", { name: "Send to Bolna" });
     expect(send.matches(":disabled")).toBe(true);
   });
@@ -244,7 +268,7 @@ describe("the operator's list of new numbers", () => {
         [`PUT ${path}/application`]: journey("t1", "Sri Clinic", "number"),
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Send its documents: Sri Clinic" }));
+    fireEvent.click(await screen.findByRole("button", { name: "File documents: Sri Clinic" }));
     const drawer = await screen.findByRole("dialog", { name: "Documents" });
     expect(await within(drawer).findByText("What to give Exotel")).toBeTruthy();
     expect(within(drawer).getByRole("button", { name: "Copy gst number" })).toBeTruthy();

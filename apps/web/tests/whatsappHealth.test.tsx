@@ -256,6 +256,8 @@ describe("Admin > Clients' WhatsApp", () => {
       "/v1/admin/me": admin,
     });
     expect(await screen.findByText("Ended 15 Jan 2020")).toBeTruthy();
+    // On the folded row too: nobody opens one that looks fine.
+    expect(screen.getByText("API version ended")).toBeTruthy();
     unmount();
     renderAdminPage(<WhatsAppAdminPage />, {
       "/v1/admin/whatsapp": { ...ADMIN_WHATSAPP, graph_version_expires: near },
@@ -279,8 +281,9 @@ describe("Admin > Clients' WhatsApp", () => {
         impersonating: false,
       },
     });
-    expect(await screen.findAllByText(/Up to 250 new chats a day/)).toBeTruthy();
-    expect(screen.getByText("High")).toBeTruthy();
+    expect(await screen.findByText("Quality high")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: `About ${ADMIN_WHATSAPP.clients[0].name}` }));
+    expect(await screen.findByText(/Up to 250 new chats a day/)).toBeTruthy();
     expect(screen.queryByText(/TIER_/)).toBeNull();
   });
 });

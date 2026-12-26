@@ -100,10 +100,15 @@ afterEach(() => vi.unstubAllGlobals());
 describe("How agents speak", () => {
   it("says how much of each language is checked, with one main button", async () => {
     renderAdminPage(<HowAgentsSpeakPage />, routes());
-    const carryOn = await screen.findByRole("link", { name: "Carry on, 5 left in Telugu" });
+    const carryOn = await screen.findByRole("link", { name: "Review Telugu, 5 left" });
     expect(carryOn.getAttribute("href")).toBe("/admin/ops/how-agents-speak/review/te-IN");
+    // Every language stands in its row, which says what is left and what is not published.
+    const head = screen.getByRole("button", { name: "Languages" });
+    expect(head.closest("section")!.textContent).toMatch(/not published/);
+    fireEvent.click(head);
     expect(screen.getByText(/3 of 8 checked/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Publish Telugu" }).getAttribute("href")).toContain("publish=1");
+    expect(screen.getByRole("link", { name: "Carry on, 5 left in Telugu" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Review Hindi" })).toBeTruthy();
   });
 
@@ -119,8 +124,22 @@ describe("How agents speak", () => {
     await fold("How it sounds");
     expect(await screen.findByText("Opening lines")).toBeTruthy();
     expect(calls.some((c) => c.path === CALL_WORDS_PATH)).toBe(false);
-    await fold("Advanced: what the system listens for");
+    await fold("What we listen for");
     expect(await screen.findByText("1 list needs your words")).toBeTruthy();
+  });
+
+  it("says what each folded row holds and what is left in it", async () => {
+    renderAdminPage(<HowAgentsSpeakPage />, routes());
+    const rowText = (name: string) => screen.getByRole("button", { name }).closest("section")!.firstElementChild!.textContent;
+    await waitFor(() => expect(rowText("Words agents use")).toMatch(/\d+ everyday word/));
+    await waitFor(() => expect(rowText("Lines callers hear")).toMatch(/\d+ line/));
+    expect(rowText("How it sounds")).toMatch(/\d+ to check/);
+  });
+
+  it("says on the folded rows that their words did not load", async () => {
+    renderAdminPage(<HowAgentsSpeakPage />, routes({ [STYLE]: problem(500, { title: "Down" }) }));
+    const head = await screen.findByRole("button", { name: "Words agents use" });
+    await waitFor(() => expect(head.closest("section")!.textContent).toContain("Did not load"));
   });
 
   it("tells a session without ops:manage that it may not change the words", async () => {

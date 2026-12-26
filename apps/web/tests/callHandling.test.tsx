@@ -683,7 +683,7 @@ describe("a client's call handling defaults, from the operator console", () => {
   });
   const routes = (permissions: string[]) => ({
     [ADMIN_ME_PATH]: operator(permissions),
-    [`/v1/admin/tenants/${TENANT}`]: { id: TENANT, name: "Sri Stores", slug: "acme" },
+    [`/v1/admin/tenants/${TENANT}`]: { id: TENANT, name: "Sri Stores", slug: "acme", status: "active" },
     [ADMIN_PATH]: organization({ turn_silence_ms: 500, turn_silence_ms_effective: 500 }),
   });
 

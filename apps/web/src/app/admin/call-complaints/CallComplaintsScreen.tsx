@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { CheckCheck, Webhook } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { NAME_LINK, QueueList, QueueRow } from "@/app/admin/QueueRow";
+import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { StatusPill } from "@/components/admin/kit";
 import { Refused } from "@/components/admin/readFailure";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageTop } from "@/components/console/pageTop";
-import { FoldPanel } from "@/components/console/foldPanel";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageStack, Panel } from "@/components/console/panel";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowBody } from "@/components/console/rowValue";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { FileDrop } from "@/components/fileDrop";
 import { CopyButton } from "@/components/interior/copy-button";
@@ -19,6 +21,7 @@ import {
   MonoValue,
   type NoticeTone,
   ProblemNotice,
+  PRIMARY_BUTTON_SM,
   SECONDARY_BUTTON_SM,
   Skeleton,
   formatIST,
@@ -73,7 +76,7 @@ function dueTone(complaint: AdminComplaint, now: number): NoticeTone {
 
 /**
  * Call complaints: what a phone company forwarded about a client's calls (TRAI's UCC process).
- * The ones that owe proof are the page, soonest deadline first; the answered ones fold under them. Each complaint opens to the consent we recorded
+ * The ones that owe proof are the page, soonest deadline first; the answered ones are a row under them. Each complaint opens to the consent we recorded
  * for the complainant at that business and the proof upload. We never write the proof: a person
  * makes it from the client's own record of the opt-in.
  */
@@ -109,64 +112,62 @@ export function CallComplaintsScreen() {
 
   const owed = (complaints.data ?? []).filter((c) => AWAITING_PROOF.has(c.status));
   const answered = (complaints.data ?? []).filter((c) => !AWAITING_PROOF.has(c.status));
-  const firstDue = owed.reduce<string | null>(
-    (soonest, c) => (soonest === null || Date.parse(c.proof_due_at) < Date.parse(soonest) ? c.proof_due_at : soonest),
-    null,
-  );
+  const closed = answered.filter((c) => c.status === "accepted").length;
+  const inFold = [
+    answered.length - closed > 0 ? `${answered.length - closed} proof sent` : null,
+    closed > 0 ? `${closed} closed` : null,
+  ].filter(Boolean);
 
   return (
     <PageStack>
-      <PageTop
-        summaryPending={complaints.isLoading}
-        summary={
-          complaints.isLoading ? undefined : (
-            <>
-              {owed.length > 0 && firstDue ? (
-                <>
-                  <b>
-                    {owed.length} {owed.length === 1 ? "complaint needs" : "complaints need"} proof.
-                  </b>{" "}
-                  The first {Date.parse(firstDue) <= now ? "was" : "is"} due <b>{formatIST(firstDue)}</b>.{" "}
-                </>
-              ) : (
-                "What phone companies pass on about our clients' calls. "
-              )}
-              <InfoTip label="call complaints">
-                A person complained to their phone company about a client&apos;s call. We have 7 days to send proof that they agreed to be called.
-              </InfoTip>
-            </>
-          )
-        }
-      />
-
-      <Panel>
-        {complaints.isLoading ? (
-          <Skeleton rows={4} label="Loading complaints" />
-        ) : owed.length > 0 ? (
-          <ul aria-label="Call complaints" className="divide-y divide-line">
-            {owed.map((c) => (
-              <ComplaintRow key={c.id} complaint={c} now={now} onSent={() => setSent(c.id)} />
-            ))}
-          </ul>
-        ) : complaints.data ? (
-          <EmptyState message={answered.length > 0 ? "No complaint needs proof." : "No complaints."} />
-        ) : (
-          <ProblemNotice error={complaints.error} what="Complaints did not load." onRetry={() => void complaints.refetch()} />
-        )}
-      </Panel>
-
-      {answered.length > 0 && (
-        <FoldPanel id="answered" title="Answered" aside={answered.length} hint="Proof sent, or closed." defaultOpen={false}>
-          <ul aria-label="Answered complaints" className="divide-y divide-line">
-            {answered.map((c) => (
-              <ComplaintRow key={c.id} complaint={c} now={now} />
-            ))}
-          </ul>
-        </FoldPanel>
+      {owed.length > 0 ? (
+        <QueueList label="Call complaints" before={<SevenDays />}>
+          {owed.map((c) => (
+            <ComplaintRow key={c.id} complaint={c} now={now} onSent={() => setSent(c.id)} />
+          ))}
+        </QueueList>
+      ) : (
+        <Panel className="space-y-3">
+          {complaints.isLoading ? (
+            <Skeleton rows={4} label="Loading complaints" />
+          ) : complaints.data ? (
+            <EmptyState message={answered.length > 0 ? "No complaint needs proof." : "No complaints."} />
+          ) : (
+            <ProblemNotice error={complaints.error} what="Complaints did not load." onRetry={() => void complaints.refetch()} />
+          )}
+          <SevenDays />
+        </Panel>
       )}
 
-      {setUp.allowed && <CallbackAddress />}
+      {answered.length > 0 || setUp.allowed ? (
+        <div className={OPEN_ALL_UNDER}>
+          <FoldGroup rows className={EVEN_ROWS}>
+            {answered.length > 0 && (
+              <FoldSection id="answered" title="Answered" tone="settings" icon={CheckCheck} value={inFold.join(", ")}>
+                <ul aria-label="Answered complaints" className="-mx-(--panel-x) -my-(--panel-y) divide-y divide-line">
+                  {answered.map((c) => (
+                    <ComplaintRow key={c.id} complaint={c} now={now} />
+                  ))}
+                </ul>
+              </FoldSection>
+            )}
+            {setUp.allowed && <CallbackAddress />}
+          </FoldGroup>
+        </div>
+      ) : null}
     </PageStack>
+  );
+}
+
+/** TRAI's limit, in sight on every state of the page: the days run whether or not anybody opened it. */
+function SevenDays() {
+  return (
+    <p className="text-meta text-ink-muted">
+      We have 7 days to send proof that they agreed to be called.
+      <InfoTip label="call complaints" afterWords>
+        A person complained to their phone company about a client&apos;s call.
+      </InfoTip>
+    </p>
   );
 }
 
@@ -185,40 +186,38 @@ function ComplaintRow({
   const owed = AWAITING_PROOF.has(complaint.status);
   const detailId = `complaint-${complaint.id}`;
   return (
-    <li className="py-3.5 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-ink">
-            <Link
-              href={`/admin/tenants/${complaint.tenant_id}`}
-              className="rounded-sm underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-            >
-              {complaint.tenant_name ?? complaint.tenant_id}
-            </Link>
-            <StatusPill tone={state.tone}>{state.label}</StatusPill>
-          </p>
-          <p className="mt-0.5 text-meta text-ink-muted">
-            Call from <span className="whitespace-nowrap tabular-nums">{formatPhone(complaint.from_number)}</span> to{" "}
-            <span className="whitespace-nowrap tabular-nums">{formatPhone(complaint.to_number)}</span>
-            {complaint.call_date ? ` on ${formatISTDate(complaint.call_date) ?? complaint.call_date}` : ""}
-          </p>
+    <QueueRow
+      name={
+        <Link href={`/admin/tenants/${complaint.tenant_id}`} className={NAME_LINK}>
+          {complaint.tenant_name ?? complaint.tenant_id}
+        </Link>
+      }
+      about={
+        <>
+          Call from <span className="whitespace-nowrap tabular-nums">{formatPhone(complaint.from_number)}</span> to{" "}
+          <span className="whitespace-nowrap tabular-nums">{formatPhone(complaint.to_number)}</span>
+          {complaint.call_date ? ` on ${formatISTDate(complaint.call_date) ?? complaint.call_date}` : ""}
           {complaint.rejection_reason && (
-            <p className="mt-1 text-meta text-ink">Proof refused: {complaint.rejection_reason}</p>
+            <span className="block text-meta text-ink">Proof refused: {complaint.rejection_reason}</span>
           )}
-        </div>
+        </>
+      }
+      state={<StatusPill tone={state.tone} wrap>{state.label}</StatusPill>}
+      action={
         <button
           ref={opener}
           type="button"
-          className={SECONDARY_BUTTON_SM}
+          className={owed && !open ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM}
           aria-expanded={open}
           aria-controls={detailId}
           onClick={() => setOpen((was) => !was)}
         >
           {open ? "Hide" : owed ? "Answer" : "Show"}
         </button>
-      </div>
+      }
+    >
       {open && (
-        <div id={detailId} className="mt-4 space-y-5 border-t border-line pt-4">
+        <div id={detailId} className="mt-3 space-y-5 border-t border-line pb-1.5 pt-4">
           <ComplaintDetail
             complaint={complaint}
             onSent={() => {
@@ -229,7 +228,7 @@ function ComplaintRow({
           />
         </div>
       )}
-    </li>
+    </QueueRow>
   );
 }
 
@@ -324,13 +323,15 @@ function CallbackAddress() {
     if (address) copy.current?.querySelector("button")?.focus();
   }, [address]);
   return (
-    // Done once for a carrier, so it stays folded under the work.
-    <FoldPanel
+    <FoldSection
       id="set-up"
       title="Set up"
+      tone="settings"
+      icon={Webhook}
+      value="Where the phone company sends complaints"
       hint="The address the phone company sends complaints to."
-      defaultOpen={false}
     >
+      <RowBody>
       {address ? (
         <SettingRows>
           <SettingRow
@@ -359,6 +360,7 @@ function CallbackAddress() {
           {show.error ? <ProblemNotice error={show.error} what="The address could not be shown." /> : null}
         </div>
       )}
-    </FoldPanel>
+      </RowBody>
+    </FoldSection>
   );
 }

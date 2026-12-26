@@ -2,7 +2,7 @@
 
 Written onto `agents.voice_settings` by `service.publish_agent` from the config it sent, and
 copied onto each call when its row is first written (`workers/pipeline._upsert_call_row`),
-so the admin Voice response time screen can split reply times by what a call actually ran
+so the admin Response time screen can split reply times by what a call actually ran
 on (`ops/reply_times.py`). Read off the CONFIG, not the console, for the reason the voice
 mirror is: the config is what the engine was handed.
 

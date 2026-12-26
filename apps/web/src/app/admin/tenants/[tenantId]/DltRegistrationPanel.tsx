@@ -78,7 +78,7 @@ export function DltRegistrationPanel({ tenantId, write }: { tenantId: string; wr
 
   return (
     <Section
-      panel
+      headingLevel={3}
       title="Entity registration"
       description={
         <>

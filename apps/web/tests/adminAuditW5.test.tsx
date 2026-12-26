@@ -1,17 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import CallingNumbersPage from "@/app/admin/calling-numbers/page";
 import { ListeningSection } from "@/app/admin/ops/how-agents-speak/ListeningSection";
-import { AgentsScreen } from "@/app/admin/tenants/[tenantId]/agents/AgentsScreen";
+import { AgentsList } from "@/app/admin/tenants/[tenantId]/agents/AgentsList";
 import TenantLayout from "@/app/admin/tenants/[tenantId]/layout";
 import { MarginPanel } from "@/app/admin/tenants/[tenantId]/MarginPanel";
 import { LotOrigin } from "@/app/admin/tenants/[tenantId]/credits/lots";
 import { KnowledgeQueue } from "@/app/admin/tenants/[tenantId]/KnowledgeQueue";
-import { KycReviewPanel, ReviewPill } from "@/app/admin/tenants/[tenantId]/kyc/KycReviewPanel";
+import { KycReviewPanel, kycStatusLabel } from "@/app/admin/tenants/[tenantId]/kyc/KycReviewPanel";
 import type { AdminKyc } from "@/lib/api/kycReview";
 import { planLabel, useRevokeTenantInvitation, type Margin, type TenantSummary } from "@/lib/api/admin";
 import { FILING_BOARD_PATH, type FilingBoard } from "@/lib/api/callingNumberFilings";
@@ -20,7 +20,7 @@ import { CALL_WORDS_PATH } from "@/lib/api/callWords";
 import { renderAdminRoute, routeParams } from "./adminRoute";
 import { CALL_WORDS } from "./fixtures/callWords";
 import { agentRow } from "./fixtures/sharedReads";
-import { noReply, renderAdminPage, stubApi } from "./harness";
+import { renderAdminPage, stubApi } from "./harness";
 
 /**
  * Frontend audit W5 (8 Nov 2026), admin realm: wire codes printed where the console has a
@@ -106,7 +106,9 @@ describe("admin wire codes shown as the console's own words", () => {
       </TenantLayout>,
       { [ADMIN_ME_PATH]: ME, [`/v1/admin/tenants/${TENANT}`]: tenant() },
     );
-    expect(await screen.findByText(/\/c\/sri-traders · On credits \(signed up online\) · Real estate/)).toBeTruthy();
+    const facts = await screen.findByRole("list", { name: "About this client" });
+    expect(within(facts).getByText("On credits (signed up online)")).toBeTruthy();
+    expect(await within(facts).findByText(/^Real estate/)).toBeTruthy();
     expect(screen.queryByText(/self serve|real estate\b/)).toBeNull();
   });
 
@@ -120,14 +122,12 @@ describe("admin wire codes shown as the console's own words", () => {
   });
 
   it("names an agent's language rather than printing its tag", async () => {
-    renderAdminPage(<AgentsScreen tenantId={TENANT} />, {
+    renderAdminPage(<AgentsList tenantId={TENANT} />, {
       [ADMIN_ME_PATH]: ME,
       [`/v1/admin/tenants/${TENANT}`]: tenant(),
       "/v1/agents": [agentRow({ language_primary: "en-IN" })],
-      [`/v1/admin/organizations/${TENANT}/llm-defaults`]: noReply(),
     });
-    expect(await screen.findByText("Answers calls")).toBeTruthy();
-    expect(screen.getByText(/^English/)).toBeTruthy();
+    expect(await screen.findByText(/^Answers, English/)).toBeTruthy();
     expect(screen.queryByText(/en-IN/)).toBeNull();
   });
 });
@@ -222,7 +222,7 @@ describe("the KYC review card", () => {
     };
     renderAdminPage(
       <>
-        <ReviewPill status={kyc.status} />
+        <p>{kycStatusLabel(kyc.status)}</p>
         <KycReviewPanel
           tenantId={TENANT}
           tenantName="Sri Traders"

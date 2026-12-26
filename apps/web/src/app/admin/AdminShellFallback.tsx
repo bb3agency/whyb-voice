@@ -4,14 +4,12 @@ import { usePathname } from "next/navigation";
 
 import { adminPageHeading, adminPlace, menuEntries } from "@/app/admin/adminNav";
 import { AdminPlaceTabsShape } from "@/app/admin/AdminPlaceTabs";
-import { BrandIcon } from "@/components/brand";
 import { PageTopFrame } from "@/components/console/pageTop";
 import { PlaceIcon } from "@/components/console/placeMark";
 import { RouteLoading } from "@/components/console/routeLoading";
 import {
   HeaderBrand,
   SIDEBAR_FOOTER_CLASS,
-  SIDEBAR_IDENTITY_ROW_CLASS,
   SIDEBAR_ROW_CLASS,
   SidebarLabel,
   sidebarNavClass,
@@ -43,18 +41,16 @@ export function AdminShellFallback() {
 
   return (
     <div data-app-shell className="fixed inset-0 flex flex-col overflow-hidden bg-app font-sans">
-      <header className={`max-sm:[--spacing:4px] flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
+      <header className="max-sm:[--spacing:4px] flex h-14 shrink-0 items-center border-b border-line bg-surface">
         <HeaderBrand title="WHYB Voice admin" subtitle="Operator console" />
-        <div className="min-w-0 flex-1 px-4 lg:px-8">
-          <div className={`${SHELL_RAIL_CLASS} flex items-center gap-3`}>
-            <span className="shrink-0 sm:hidden">
-              <BrandIcon size={32} />
-            </span>
-            <span aria-hidden className="flex flex-1 items-center gap-3">
-              <span className={`h-9 w-9 lg:hidden ${GREY}`} />
-              <span className={`h-9 w-9 lg:w-52 ${GREY}`} />
-              <span className={`ml-auto h-9 w-9 ${GREY}`} />
-            </span>
+        <div className="min-w-0 flex-1 px-3 sm:px-4 lg:px-8">
+          <div aria-hidden className={`${SHELL_RAIL_CLASS} flex items-center gap-1 sm:gap-3`}>
+            <span className={`size-9 lg:hidden ${GREY}`} />
+            <span className="text-body font-semibold text-ink sm:hidden">Operator console</span>
+            <span className={`size-9 max-sm:ml-auto xl:h-9.5 xl:w-[28.75rem] ${GREY}`} />
+            <span className={`ml-auto h-9.5 w-55 max-sm:hidden ${GREY}`} />
+            <span className={`h-9 w-9 lg:w-28 max-sm:hidden ${GREY}`} />
+            <span className="size-8.5 shrink-0 rounded-full bg-ink/[0.06]" />
           </div>
         </div>
       </header>
@@ -77,10 +73,10 @@ export function AdminShellFallback() {
             })}
           </div>
           <div className={SIDEBAR_FOOTER_CLASS}>
-            <div className={SIDEBAR_IDENTITY_ROW_CLASS}>
-              <span className="h-9 w-9 shrink-0 rounded-full bg-ink/[0.06]" />
+            <span className={`${SIDEBAR_ROW_CLASS} mb-0`}>
+              <span className={`size-4 ${GREY}`} />
               <span className={`h-3 w-28 ${GREY}`} />
-            </div>
+            </span>
           </div>
         </aside>
         <main id={MAIN_CONTENT_ID} tabIndex={-1} className={SHELL_MAIN_CLASS}>

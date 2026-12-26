@@ -1,36 +1,40 @@
 "use client";
 
-import { PanelBoundary } from "@/app/admin/PanelBoundary";
-import { PanelSections } from "@/components/console/panel";
-import { formatINRExact } from "@/components/ui";
-import { useMargin } from "@/lib/api/admin";
+import { Scale } from "lucide-react";
 
-import { FoldedPanel } from "./FoldedPanel";
+import { PanelBoundary } from "@/app/admin/PanelBoundary";
+import { useMargin } from "@/lib/api/admin";
+import { formatPayableINR } from "@/lib/numberDisplay";
+
+import { ClientRow, RowParts } from "./clientRows";
 import { MarginPanel } from "./MarginPanel";
+import { ROW } from "./tenantSections";
 import { UsagePanel } from "./UsagePanel";
 
-/**
- * What this client costs us and what we keep, folded: Spend is the page for it, and the overview
- * answers "are they all right". A month below cost, or one that could not be read, opens itself.
- */
-export function MonthMoney({ tenantId }: { tenantId: string }) {
+/** What this client costs us this month and what we keep. A month below cost says so while folded. */
+export function MonthMoneyRow({ tenantId }: { tenantId: string }) {
   const margin = useMargin(tenantId);
   // Read gently: a malformed answer must reach the panel inside its boundary, not stop this one.
   const kept = typeof margin.data?.paid_margin_inr === "string" ? margin.data.paid_margin_inr : null;
   return (
-    <FoldedPanel
-      title="Cost and margin this month"
-      subtitle={kept === null ? undefined : `Margin ${formatINRExact(kept)}`}
-      defaultOpen={margin.isError || kept?.trim().startsWith("-") === true}
+    <ClientRow
+      id={ROW.month}
+      title="Cost and margin"
+      tone="progress"
+      icon={Scale}
+      failed={margin.isError && !margin.data}
+      value={kept === null ? null : `Margin ${formatPayableINR(kept)} this month`}
+      chip={kept?.trim().startsWith("-") ? "Below cost" : undefined}
+      chipTone="stop"
     >
-      <PanelSections>
+      <RowParts>
         <PanelBoundary title="Usage">
           <UsagePanel tenantId={tenantId} />
         </PanelBoundary>
         <PanelBoundary title="Margin">
           <MarginPanel tenantId={tenantId} />
         </PanelBoundary>
-      </PanelSections>
-    </FoldedPanel>
+      </RowParts>
+    </ClientRow>
   );
 }

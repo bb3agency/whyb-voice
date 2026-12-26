@@ -2,22 +2,33 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import {
+  BellRing,
+  CalendarCheck,
+  Globe,
+  Hourglass,
+  LoaderCircle,
+  Megaphone,
+  WandSparkles,
+  Wrench,
+} from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { configHref } from "@/app/admin/ops/config/configSections";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
+import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { KeepRoom } from "@/components/arc/waiting";
-import { PipMark } from "@/components/illustration/pip";
-import { FoldPanel } from "@/components/console/foldPanel";
-import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { PageStack, Panel } from "@/components/console/panel";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowValue } from "@/components/console/rowValue";
 import {
   MonoValue,
   NoticeBox,
   SECONDARY_BUTTON_SM,
   formatCount,
+  formatCountOf,
   Skeleton,
 } from "@/components/ui";
 import { Why } from "@/components/why";
@@ -29,112 +40,192 @@ import {
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
+import { ToolFold, Wrong } from "../ToolFold";
 import { Checks, Results } from "./Results";
-import { Problems } from "./Problems";
-import { StatusDialog } from "./StatusNotice";
+import { NeedsYou, useProblems } from "./Problems";
+import { STATUS_PAGE, StatusDialog } from "./StatusNotice";
 
 /**
  * The auto-healer, for the operator, as Pip's own repair work (D-776): the problems that need
- * a person now and the one button each takes, what came of its work over the last week, its
- * scheduled checks in a line each, and what each playbook may do. The kill switches are
- * console settings (`healer_enabled`, `healer_paused_playbooks`); this screen shows them and
- * links to where they are changed rather than being a second writer.
+ * a person now with the one button each takes, then a row each for what waits, what came of its work,
+ * its scheduled checks, what each playbook may do, where alarms go and what the public reads. The kill
+ * switches are console settings (`healer_enabled`, `healer_paused_playbooks`); this screen shows them
+ * and links to where they are changed rather than being a second writer.
  */
 export function HealerScreen() {
   const access = useAdminAccess("ops:manage", "read and steer the auto-healer");
   const ready = useMayRead(access);
   const overview = useHealerOverview(ready);
   const results = useHealerResults(ready);
-  const pending = !access.refused && (!ready || overview.isLoading || results.isLoading);
+  const problems = useProblems(ready);
+  const [posting, setPosting] = useState(false);
+  const { waiting, working } = problems;
+  if (access.refused || !ready) {
+    return (
+      <PageStack>
+        <Panel>
+          {access.refused ? <Refused reason={access.reason} /> : <Skeleton rows={4} label="Loading the auto-healer" />}
+        </Panel>
+      </PageStack>
+    );
+  }
+  const post = (
+    <button type="button" className={SECONDARY_BUTTON_SM} aria-label="Post a notice" onClick={() => setPosting(true)}>
+      <Megaphone aria-hidden className="h-4 w-4" />
+      {/* Beside the page's name on a phone, where there is room for one word. */}
+      <span>
+        Post<span className="max-sm:hidden"> a notice</span>
+      </span>
+    </button>
+  );
+  const notices = problems.items.filter((item) => item.public);
   return (
     <PageStack>
-      <PageTop
-        summaryPending={pending && "3 problems need you now, 2 wait for something else. In the last 7 days Pip repaired 12 and closed 4 more."}
-        summary={
-          <>
-            <PipMark size={18} className="mr-1.5 inline-block align-[-3px]" />
-            {overview.data && !overview.data.enabled && (
-              <>
-                <b>{ASSISTANT_NAME} is not repairing anything</b>: the auto-healer is switched off.{" "}
-              </>
-            )}
-            {overview.data && <Needs data={overview.data} />}
-            {results.data && (
-              <>
-                In the last {results.data.days} days {ASSISTANT_NAME} repaired{" "}
-                {formatCount(results.data.counts.repaired)} and closed {formatCount(results.data.counts.closed)} more.
-              </>
-            )}
-            {!pending && !overview.data && !results.data && `What ${ASSISTANT_NAME} repairs on its own, and what it needs you for.`}
-          </>
-        }
-      />
-      {access.refused ? (
+      <CampaignTop list />
+      <PageTop actions={post} />
+      {/* First: nothing else on the page says that no repair is running. */}
+      {overview.error != null ? (
         <Panel>
-          <Refused reason={access.reason} />
+          <ReadFailure
+            error={overview.error}
+            what="Whether the auto-healer is on did not load."
+            onRetry={() => void overview.refetch()}
+          />
         </Panel>
-      ) : !ready ? (
+      ) : overview.data && !overview.data.enabled ? (
         <Panel>
-          <Skeleton rows={4} label="Loading the auto-healer" />
+          <SwitchedOff />
         </Panel>
-      ) : (
-        <>
-          {/* Above the columns: on a phone the side one is last, and nothing else says that no
-              repair is running. */}
-          {overview.error != null ? (
-            <Panel>
-              <ReadFailure
-                error={overview.error}
-                what="Whether the auto-healer is on did not load."
-                onRetry={() => void overview.refetch()}
-              />
-            </Panel>
-          ) : overview.data && !overview.data.enabled ? (
-            <Panel>
-              <SwitchedOff />
-            </Panel>
-          ) : null}
-          {/* The problems are the work; what limits the healer and its week stand beside them. */}
-          <PageColumns
-            side={
-              <>
-                {overview.data && <SetUpNotices data={overview.data} />}
-                <KeepRoom name="healer.checks">
-                  <Checks query={results} />
-                </KeepRoom>
-                <StatusPost />
-              </>
-            }
-          >
-            <KeepRoom name="healer.problems" className="gap-(--panel-gap,1.25rem)">
-              <Problems />
-            </KeepRoom>
-            <KeepRoom name="healer.results">
-              <Results query={results} />
-            </KeepRoom>
-          </PageColumns>
+      ) : null}
+
+      <KeepRoom name="healer.problems">
+        <NeedsYou problems={problems} total={overview.error == null ? overview.data?.escalated_incidents : undefined} />
+      </KeepRoom>
+
+      {/* These follow a card with no tabs over them, so Open all goes under the rows. */}
+      <div className={OPEN_ALL_UNDER}>
+        <FoldGroup rows className={EVEN_ROWS}>
+          {waiting.length > 0 && (
+            <FoldSection
+              id="healer-waiting"
+              title="Waiting for something else"
+              tone="details"
+              icon={Hourglass}
+              value={formatCount(waiting.length)}
+              hint="Each is checked again when what it waits for changes. Nothing is being tried meanwhile."
+            >
+              <div className={LIST_IN_ROW}>{problems.rows(waiting)}</div>
+            </FoldSection>
+          )}
+          {working.length > 0 && (
+            <FoldSection
+              id="healer-working"
+              title={`${ASSISTANT_NAME} is on these`}
+              tone="settings"
+              icon={LoaderCircle}
+              value={formatCount(working.length)}
+            >
+              <div className={LIST_IN_ROW}>{problems.rows(working)}</div>
+            </FoldSection>
+          )}
+          <Changed query={results} />
+          <ScheduledChecks query={results} />
           {overview.data && <Playbooks data={overview.data} />}
-        </>
-      )}
+          {overview.data && <AlarmsReachYou paging={overview.data.paging} />}
+          <FoldSection
+            id="healer-status-page"
+            title="Public status page"
+            tone="people"
+            icon={Globe}
+            value={
+              !problems.incidents.data
+                ? null
+                : notices.length === 0
+                  ? "No notice on it"
+                  : `${formatCountOf(notices.length, "notice")} on it`
+            }
+            done={problems.incidents.data !== undefined && notices.length === 0}
+          >
+            <div className="space-y-3">
+              {notices.length > 0 && (
+                <ul className="space-y-1 text-body text-ink">
+                  {notices.map((item) => (
+                    <li key={item.id} className="[overflow-wrap:anywhere]">
+                      “{item.public_title}”
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-body text-ink-muted">
+                Post a notice to tell the public about something that is not in the list. Each problem&apos;s own menu
+                shows it there, changes it or takes it off.
+              </p>
+              <a href={STATUS_PAGE} target="_blank" rel="noopener" className={SECONDARY_BUTTON_SM}>
+                See the page
+              </a>
+            </div>
+          </FoldSection>
+        </FoldGroup>
+      </div>
+      {problems.dialog}
+      {posting && <StatusDialog incident={null} onClose={() => setPosting(false)} />}
     </PageStack>
   );
 }
 
-/** How many problems are the reader's to act on now, and how many only wait. */
-function Needs({ data }: { data: HealerOverview }) {
-  const yours = data.escalated_incidents;
-  const waiting = data.waiting_incidents;
+/** A list of rows inside an open row: from edge to edge, as the row round it already has its room. */
+const LIST_IN_ROW = "-mx-(--panel-x) -my-(--panel-y)";
+
+type ResultsQuery = ReturnType<typeof useHealerResults>;
+const readOf = (query: ResultsQuery) => (query.data ? "read" : query.error != null ? "failed" : "reading");
+
+/** What came of its work. A change that came back is said on the folded row. */
+function Changed({ query }: { query: ResultsQuery }) {
+  const counts = query.data?.counts;
   return (
-    <>
-      {yours === 0 ? (
-        <b>Nothing needs you now</b>
-      ) : (
-        <>
-          <b>{formatCount(yours)}</b> {yours === 1 ? "problem needs" : "problems need"} you now
-        </>
-      )}
-      {waiting > 0 && <>, {formatCount(waiting)} {waiting === 1 ? "waits" : "wait"} for something else</>}.{" "}
-    </>
+    <ToolFold
+      id="healer-changed"
+      title={`What ${ASSISTANT_NAME} changed`}
+      tone="results"
+      icon={WandSparkles}
+      read={readOf(query)}
+      value={
+        counts && query.data ? (
+          <RowValue chip={counts.came_back > 0 ? `${formatCount(counts.came_back)} came back` : null}>
+            {counts.repaired === 0 ? "Nothing" : formatCount(counts.repaired)} in {formatCountOf(query.data.days, "day")}
+          </RowValue>
+        ) : null
+      }
+    >
+      <Results query={query} />
+    </ToolFold>
+  );
+}
+
+function ScheduledChecks({ query }: { query: ResultsQuery }) {
+  const data = query.data;
+  // A failed read is already said on the row above, which comes from the same one.
+  if (!data) return null;
+  const failed = data.checks.filter((check) => check.state === "failed").length;
+  const off = data.checks.filter((check) => check.state === "off").length;
+  return (
+    <FoldSection
+      id="healer-checks"
+      title="Scheduled checks"
+      tone="settings"
+      icon={CalendarCheck}
+      value={
+        <RowValue
+          chip={failed > 0 ? `${formatCount(failed)} failed` : off > 0 ? `${formatCount(off)} off` : null}
+          tone={failed > 0 ? "stop" : "warn"}
+        >
+          {data.checks.length === 0 ? "None ran" : formatCount(data.checks.length)}
+        </RowValue>
+      }
+      done={data.checks.length > 0 && failed + off === 0}
+    >
+      <Checks data={data} />
+    </FoldSection>
   );
 }
 
@@ -200,21 +291,47 @@ function SwitchedOff() {
 
 const PAUSED_HREF = configHref("healer", { setting: "healer_paused_playbooks" });
 
-/** What limits the healer right now, in one panel; draws nothing when nothing does. */
-function SetUpNotices({ data }: { data: HealerOverview }) {
-  const paging = data.paging;
+/** Where an alarm goes when it cannot wait for somebody to open this page. */
+function AlarmsReachYou({ paging }: { paging: Paging }) {
   const whatsappReady =
     paging.whatsapp_available &&
     paging.whatsapp_enabled &&
     paging.founder_number_set &&
     paging.founder_number_from_console;
   const missing = whatsappMissing(paging);
-  const titleOf = (key: string) => data.playbooks.find((p) => p.key === key)?.title ?? key;
-  const forwarding = data.line_forwarding === "best_effort";
-  if (whatsappReady && !forwarding && data.unknown_paused.length === 0 && data.shadow.length === 0) return null;
+  const ways = [whatsappReady ? "WhatsApp" : null, paging.email_set ? "Email" : null].filter(Boolean);
   return (
-    <Panel className="flex flex-col gap-3">
-      {!whatsappReady && (
+    <FoldSection
+      id="healer-alarms"
+      title="Alarms reach you by"
+      tone="compliance"
+      icon={BellRing}
+      value={
+        <RowValue
+          chip={ways.length === 0 ? "Nobody is told" : whatsappReady ? null : "Add WhatsApp"}
+          tone={ways.length === 0 ? "stop" : "warn"}
+        >
+          {ways.length === 0 ? <Wrong>Nothing</Wrong> : ways.join(", ")}
+        </RowValue>
+      }
+      done={whatsappReady && paging.email_set}
+    >
+      {whatsappReady ? (
+        <div className="space-y-3">
+          <p className="text-body text-ink">
+            Alarm pages go to your WhatsApp{paging.email_set ? " and to the alert email" : ". No alert email is set"}.
+          </p>
+          <Link
+            href={configHref(
+              paging.email_set ? "healer" : "notifications",
+              { setting: paging.email_set ? "healer_founder_whatsapp" : "alerts_email" },
+            )}
+            className={SECONDARY_BUTTON_SM}
+          >
+            {paging.email_set ? "Change your number" : "Set the email"}
+          </Link>
+        </div>
+      ) : (
         <NoticeBox
           tone="warn"
           title={paging.email_set ? "Alarm pages reach you by email only" : "Alarm pages reach nobody"}
@@ -242,6 +359,17 @@ function SetUpNotices({ data }: { data: HealerOverview }) {
           )}
         </NoticeBox>
       )}
+    </FoldSection>
+  );
+}
+
+/** What limits the repairs right now; draws nothing when nothing does. */
+function RepairLimits({ data }: { data: HealerOverview }) {
+  const titleOf = (key: string) => data.playbooks.find((p) => p.key === key)?.title ?? key;
+  const forwarding = data.line_forwarding === "best_effort";
+  if (!forwarding && data.unknown_paused.length === 0 && data.shadow.length === 0) return null;
+  return (
+    <div className="mb-4 flex flex-col gap-3">
       {forwarding && (
         <NoticeBox tone="warn" title="A held line is passed on by the agent itself">
           <p>
@@ -278,34 +406,35 @@ function SetUpNotices({ data }: { data: HealerOverview }) {
           </p>
         </NoticeBox>
       )}
-    </Panel>
-  );
-}
-
-/** Used a few times a year. It asks the same question as a problem's own "Show on the status page". */
-function StatusPost() {
-  const [open, setOpen] = useState(false);
-  return (
-    <Section panel title="Status page">
-      <p className="text-body text-ink-muted">Tell the public about something that is not in the list.</p>
-      <button type="button" className={`${SECONDARY_BUTTON_SM} mt-3`} onClick={() => setOpen(true)}>
-        Post a notice
-      </button>
-      {open && <StatusDialog incident={null} onClose={() => setOpen(false)} />}
-    </Section>
+    </div>
   );
 }
 
 function Playbooks({ data }: { data: HealerOverview }) {
-  const off = data.playbooks.filter((p) => p.automatic && p.paused).length;
+  const automatic = data.playbooks.filter((p) => p.automatic);
+  const on = automatic.filter((p) => !p.paused).length;
+  const chip =
+    data.unknown_paused.length > 0
+      ? "Look"
+      : data.shadow.length > 0
+        ? `${formatCount(data.shadow.length)} only record`
+        : data.line_forwarding === "best_effort"
+          ? "Look"
+          : null;
   return (
-    <FoldPanel
-      title={`What ${ASSISTANT_NAME} can fix on its own`}
-      aside={
-        off > 0 ? <StatusPill tone="warn">{off} switched off</StatusPill> : data.playbooks.length
+    <FoldSection
+      id="healer-playbooks"
+      title={`What ${ASSISTANT_NAME} may fix alone`}
+      tone="agent"
+      icon={Wrench}
+      value={
+        <RowValue chip={chip}>
+          {!data.enabled ? <Wrong>Switched off</Wrong> : automatic.length === 0 ? "None" : `${formatCount(on)} of ${formatCount(automatic.length)} on`}
+        </RowValue>
       }
-      defaultOpen={false}
+      done={data.enabled && chip === null && on === automatic.length}
     >
+      <RepairLimits data={data} />
       <ul className="divide-y divide-line">
         {data.playbooks.map((p) => (
           <li key={p.key} className="space-y-1 py-3 first:pt-0 last:pb-0">
@@ -352,6 +481,6 @@ function Playbooks({ data }: { data: HealerOverview }) {
       <Link href={PAUSED_HREF} className={`${SECONDARY_BUTTON_SM} mt-3`}>
         Switch repairs on or off
       </Link>
-    </FoldPanel>
+    </FoldSection>
   );
 }

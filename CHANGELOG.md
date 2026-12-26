@@ -21,6 +21,9 @@ Calevate is now WHYB Voice, "We Help Your Business" (D-1127).
   once that are always its own, and up to 10 when lines are free, calls in and out together. A campaign
   shows how many it has now, why not more, and between which times it will most likely end, worked out
   from the calls already made. Before it starts it says how long it would take (D-1210).
+- **The admin console says it in fewer words too.** Every page is rows that say what is set and open
+  when pressed. One client's page has six tabs in place of a long list, Review and Quality say how many things wait,
+  and a failed read or something waiting is always in sight.
 - **A campaign held by old consent can go on.** Its notice leads to one short form where you confirm
   the day you asked those people again, so the list need not be made twice. Archiving a campaign says
   how many promised call-backs are called off.

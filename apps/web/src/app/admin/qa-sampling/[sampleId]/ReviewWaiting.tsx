@@ -12,7 +12,7 @@ export function ReviewWaiting({ queueHref = QUEUE }: { queueHref?: string }) {
   return (
     <PageStack>
       <PageTop
-        back={{ href: queueHref, label: "Call quality checks" }}
+        back={{ href: queueHref, label: "Call quality" }}
         titleControl={
           <>
             <span className="sr-only">Opening the call…</span>

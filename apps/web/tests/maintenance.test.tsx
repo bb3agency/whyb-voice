@@ -286,7 +286,7 @@ describe("the operator's screen", () => {
     });
     fireEvent.click(await mayPress("Call it off"));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Call it off" }));
-    expect(await screen.findByText("No window is planned or open.")).toBeTruthy();
+    expect(await screen.findByText(/^No window is planned or open\./)).toBeTruthy();
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Current window"));
   });
 

@@ -145,7 +145,7 @@ function TestAccounts({ facts, data, onSaved }: { facts: Facts; data: ClearCompa
   return (
     <section aria-label={`Test ${facts.name} on chosen accounts`} className="space-y-2 border-t border-line pt-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h3 className="text-body font-semibold text-ink">Test on chosen accounts</h3>
+        <h4 className="text-body font-semibold text-ink">Test on chosen accounts</h4>
         {/* One element: the button and its reason are two, and would be spread across the row. */}
         <div>
           <ActionButton
@@ -237,7 +237,7 @@ export function ClearCompanyCard({ company, onAdd }: { company: ClearCompanyKey;
 
   if (asked.error != null && !asked.data) {
     return (
-      <Section panel title={title}>
+      <Section headingLevel={3} title={title}>
         <ReadFailure
           error={asked.error}
           what={`Whether ${title} are ready did not load.`}
@@ -278,7 +278,7 @@ export function ClearCompanyCard({ company, onAdd }: { company: ClearCompanyKey;
       {/* The rest stays under it: the test accounts may be open, with a change half made. */}
       <ReadAgainFailed what={`${title} did not refresh.`} read={asked} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="text-heading text-ink">{title}</h2>
+        <h3 className="text-body font-semibold text-ink">{title}</h3>
         <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
         <InfoTip label={title}>
           More voices for the Clear level, at the same price to clients. Sarvam speaks

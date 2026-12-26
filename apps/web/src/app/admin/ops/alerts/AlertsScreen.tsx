@@ -1,25 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { MailWarning } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { lastCallWords } from "@/app/admin/lastCall";
+import { configHref } from "@/app/admin/ops/config/configSections";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { WriteFailure } from "@/app/admin/writeFailure";
 import { sentenceCase } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { DataTable, type DataColumn } from "@/components/console/dataTable";
-import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { Metric, MetricRow } from "@/components/console/metric";
-import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
+  FIELD_INLINE,
   MonoValue,
   NoticeBox,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
   formatCountOf,
@@ -48,8 +48,11 @@ import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { StatusPill } from "@/components/console/statusPill";
 
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
+import { BESIDE_TABS, OpenRow, ROW_END, ROW_LIST, RowsFoot, SortRows } from "../OpenRow";
 import { useClientRows } from "../useClientNames";
+import { useOpenRows } from "../useOpenRows";
 
 /**
  * Everything the platform has raised an alarm about, and whether any of it is still
@@ -67,7 +70,7 @@ import { useClientRows } from "../useClientNames";
  *   carries on. An episode ends only when the condition stops
  *   (`workers/alerts.sweep_alert_clears`); a code that is too loud is fixed in
  *   `alarm_severity.py`, in a reviewed diff.
- * - A recording alarm names calls, and its drawer can ask for each one's recording to be
+ * - A recording alarm names calls, and its row, once open, can ask for each one's recording to be
  *   copied again (D-808, D-809). That changes no row here: the episode ends when the sweep
  *   stops finding the calls.
  *
@@ -160,56 +163,10 @@ export function AlertsScreen() {
     },
   });
 
-  const open = data ? openCounts(data) : [];
-  const stillHappening = open.reduce((total, row) => total + row.total, 0);
-  const emailedKind = open.find((row) => row.severity === "page")?.total ?? 0;
   return (
-    <PageStack>
-      <PageTop
-        summaryPending={!access.refused && !data && report.error == null && "3 alarms are still happening, 1 urgent."}
-        summary={
-          <>
-            {data ? (
-              <>
-                {stillHappening === 0 ? (
-                  "Nothing is happening right now."
-                ) : (
-                  <>
-                    <b>{formatCountOf(stillHappening, "alarm")}</b> {stillHappening === 1 ? "is" : "are"} still
-                    happening{emailedKind > 0 ? `, ${formatCount(emailedKind)} urgent` : ""}.
-                  </>
-                )}{" "}
-              </>
-            ) : null}
-            Each row is one problem, however often it came. Only urgent ones are emailed.{" "}
-            <InfoTip label="How alarms are counted">
-              {SEVERITY_ORDER.map((severity) => (
-                <p key={severity}>
-                  <span className="font-semibold text-ink">{severityLabel(severity)}:</span>{" "}
-                  {lookup(SEVERITY_MEANINGS, severity)}
-                </p>
-              ))}
-              <p>An alarm counts as stopped once it has been quiet for an hour.</p>
-            </InfoTip>
-          </>
-        }
-        actions={
-          access.refused ? undefined : (
-            <SegmentedControl
-              fill
-              label="Window"
-              value={String(days)}
-              onValueChange={(value) => setDays(Number(value))}
-              options={WINDOW_CHOICES.map((choice) => ({
-                value: String(choice),
-                // The control is labelled "Window"; without "Last" all four fit across a phone.
-                label: windowLabel(choice),
-              }))}
-            />
-          )
-        }
-      />
-
+    // The choice of window is pulled up onto the row of tabs over the page, and stands against this box.
+    <PageStack className="relative">
+      <CampaignTop list />
       {access.refused ? (
         // Instead of the board, never beside it: a window picker over a red box would
         // describe an outage where a permission is working as designed.
@@ -218,19 +175,21 @@ export function AlertsScreen() {
         </Panel>
       ) : (
         <>
+          <SegmentedControl
+            fill
+            label="Window"
+            className={BESIDE_TABS}
+            value={String(days)}
+            onValueChange={(value) => setDays(Number(value))}
+            options={WINDOW_CHOICES.map((choice) => ({
+              value: String(choice),
+              // The control is labelled "Window"; without "Last" all four fit across a phone.
+              label: windowLabel(choice),
+            }))}
+          />
           {/* The row that must never be quiet: an alarm loud enough to email that did not
               email means the one mechanism that tells the operator failed. */}
-          {data !== undefined && data.open_unmailed_pages > 0 && (
-            <Panel>
-              <NoticeBox tone="stop" title="Some urgent alarms were not emailed">
-                <p>
-                  {formatCountOf(data.open_unmailed_pages, "urgent alarm")}{" "}
-                  {data.open_unmailed_pages === 1 ? "is" : "are"} still happening with no email sent. Look for
-                  &ldquo;Not sent&rdquo; below, and check the alert mailbox.
-                </p>
-              </NoticeBox>
-            </Panel>
-          )}
+          {data !== undefined && data.open_unmailed_pages > 0 && <NotEmailed count={data.open_unmailed_pages} />}
 
           {/* §52: in flight gets a skeleton; failed is the refusal and nothing else. */}
           {report.error != null ? (
@@ -254,6 +213,29 @@ export function AlertsScreen() {
   );
 }
 
+function NotEmailed({ count }: { count: number }) {
+  return (
+    <section
+      aria-label="Urgent alarms not emailed"
+      className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface px-(--panel-x) py-3"
+    >
+      <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-[9px] bg-danger-soft text-danger">
+        <MailWarning className="size-4.25" />
+      </span>
+      <p className="min-w-0 flex-1 basis-44 text-body font-semibold text-ink">
+        {formatCountOf(count, "urgent alarm")} {count === 1 ? "was" : "were"} not emailed{" "}
+        <InfoTip label="Alarms not emailed">
+          {count === 1 ? "It is" : "They are"} still happening. Their rows say &ldquo;Email not sent&rdquo;. Check that the
+          alert mailbox is right and that mail is going out.
+        </InfoTip>
+      </p>
+      <Link href={configHref("notifications", { setting: "alerts_email" })} className={SECONDARY_BUTTON_SM}>
+        Check the mailbox
+      </Link>
+    </section>
+  );
+}
+
 /** "7 days", and "1 day" rather than "1 days". */
 function windowLabel(days: number): string {
   return `${formatCount(days)} ${days === 1 ? "day" : "days"}`;
@@ -262,43 +244,35 @@ function windowLabel(days: number): string {
 const PARTIAL_NOTE =
   "Too many alarms for one page. Showing the latest and loudest.";
 
+type Sort = "loudest" | "times" | "newest" | "oldest";
+const SORTS: Record<Sort, string> = {
+  loudest: "Loudest first",
+  times: "Most times first",
+  newest: "Last seen first",
+  oldest: "Longest quiet first",
+};
+
+/** The server's own order is the loudest first. */
+function sorted(episodes: readonly AlertEpisode[], by: Sort): AlertEpisode[] {
+  const rows = [...episodes];
+  if (by === "times") rows.sort((a, b) => b.occurrences - a.occurrences);
+  if (by === "newest") rows.sort((a, b) => Date.parse(b.last_seen_at) - Date.parse(a.last_seen_at));
+  if (by === "oldest") rows.sort((a, b) => Date.parse(a.last_seen_at) - Date.parse(b.last_seen_at));
+  return rows;
+}
+
 /** The board, given a report that arrived — it cannot see `undefined`, so cannot claim from it. */
 function Board({ report }: { report: AlertReport }) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const counts = openCounts(report);
-  const openTotal = counts.reduce((total, row) => total + row.total, 0);
-  const opened = report.episodes.find((episode) => episode.id === openId);
-  const columns = useMemo(() => COLUMNS(setOpenId), []);
-
+  const opened = useOpenRows();
+  const [sort, setSort] = useState<Sort>("loudest");
+  // Counted over the whole table, so a list cut short cannot change it.
+  const happening = openCounts(report).filter((row) => row.total > 0);
+  const total = happening.reduce((sum, row) => sum + row.total, 0);
   return (
-    <>
-      {/* Drawn only while something is happening: three zeroes would say the page's first line again. */}
-      {openTotal > 0 && (
-        <Section panel title="Still happening">
-          <MetricRow className="grid-cols-3">
-            {counts.map((row) => (
-              <Metric
-                key={row.severity}
-                label={severityLabel(row.severity)}
-                value={formatCount(row.total)}
-                tone={
-                  row.total === 0
-                    ? "default"
-                    : row.severity === "page"
-                      ? "danger"
-                      : row.severity === "attention"
-                        ? "warn"
-                        : "default"
-                }
-              />
-            ))}
-          </MetricRow>
-        </Section>
-      )}
-
-      {/* The window the SERVER answered for, not the one the control asked for. */}
-      <Section panel title={`Alarms in the last ${windowLabel(report.window_days)}`}>
-        {report.episodes.length === 0 ? (
+    <div>
+      {!report.complete && <p className="mb-3 text-meta text-warn">{PARTIAL_NOTE}</p>}
+      {report.episodes.length === 0 ? (
+        <Panel>
           <EmptyState
             align="start"
             message={
@@ -311,36 +285,72 @@ function Board({ report }: { report: AlertReport }) {
               </>
             }
           />
-        ) : (
-          <>
-            {!report.complete && <p className="mb-3 text-meta text-warn">{PARTIAL_NOTE}</p>}
-            <DataTable
-              rows={report.episodes}
-              columns={columns}
-              getRowId={episodeId}
-              label={`Every alarm still happening, then every other alarm in the last ${windowLabel(report.window_days)}, loudest first`}
-              partialNote={report.complete ? undefined : "Sorted within the alarms on this page only."}
-              className="-mb-2"
+        </Panel>
+      ) : (
+        <ul
+          className={ROW_LIST}
+          // The window the SERVER answered for, not the one the control asked for.
+          aria-label={`Every alarm still happening, then every other alarm in the last ${windowLabel(report.window_days)}`}
+        >
+          {sorted(report.episodes, sort).map((episode) => (
+            <EpisodeRow
+              key={episode.id}
+              episode={episode}
+              open={opened.has(episode.id)}
+              onToggle={() => (opened.has(episode.id) ? opened.close(episode.id) : opened.open(episode.id))}
             />
-          </>
+          ))}
+        </ul>
+      )}
+      <RowsFoot>
+        <p>
+          {total === 0
+            ? report.episodes.some((episode) => episode.cleared_at === null)
+              ? null
+              : "Nothing is happening right now."
+            : `Still happening: ${happening.map((row) => `${formatCount(row.total)} ${severityLabel(row.severity).toLowerCase()}`).join(", ")}.`}{" "}
+          <InfoTip label="How alarms are counted">
+            <p>Each row is one problem, however often it came. Only urgent ones are emailed.</p>
+            {SEVERITY_ORDER.map((severity) => (
+              <p key={severity}>
+                <span className="font-semibold text-ink">{severityLabel(severity)}:</span>{" "}
+                {lookup(SEVERITY_MEANINGS, severity)}
+              </p>
+            ))}
+            <p>An alarm counts as stopped once it has been quiet for an hour.</p>
+          </InfoTip>
+        </p>
+        {report.episodes.length > 1 && (
+          <SortRows value={sort} options={SORTS} onChange={setSort} className={FIELD_INLINE} />
         )}
-      </Section>
-
-      <Drawer
-        open={opened !== undefined}
-        onClose={() => setOpenId(null)}
-        title={opened ? alarmWords(opened.code) : ""}
-        description={opened ? `${severityLabel(opened.severity)}. ${openLine(opened)}. ${opened.code}` : undefined}
-        initialFocus="container"
-      >
-        {opened && <EpisodeDetail episode={opened} />}
-      </Drawer>
-    </>
+      </RowsFoot>
+    </div>
   );
 }
 
-function episodeId(episode: AlertEpisode): string {
-  return episode.id;
+/**
+ * One alarm. Folded it says what it is, whether it is still happening, how often it came and when it was
+ * last seen; an alarm still happening also says how loud it is, and an urgent one whether its email went.
+ */
+function EpisodeRow({ episode, open, onToggle }: { episode: AlertEpisode; open: boolean; onToggle: () => void }) {
+  const happening = episode.cleared_at === null;
+  const unsent = episode.severity === "page" && !episode.emailed;
+  return (
+    <OpenRow title={alarmWords(episode.code)} open={open} onToggle={onToggle} body={<EpisodeDetail episode={episode} />}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:flex-1">
+        <StatusPill tone={happening ? severityTone(episode.severity) : "neutral"}>
+          {happening ? "Still happening" : "Stopped"}
+        </StatusPill>
+        {happening ? <span className="text-meta text-ink-muted">{severityLabel(episode.severity)}</span> : null}
+        {unsent ? <span className="text-meta font-semibold text-danger">Email not sent</span> : null}
+      </div>
+      <span className={`${ROW_END} sm:w-24`}>{formatCountOf(episode.occurrences, "time")}</span>
+      <span className={`${ROW_END} max-sm:ml-auto sm:w-24`}>
+        <span className="sr-only">Last seen </span>
+        {lastCallWords(episode.last_seen_at)}
+      </span>
+    </OpenRow>
+  );
 }
 
 /** Short forms a code writes in small letters. */
@@ -370,79 +380,6 @@ function EmailState({ episode }: { episode: AlertEpisode }) {
   return <span className="text-ink-muted">Not emailed</span>;
 }
 
-/*
- * One target per row (UX-DOCTRINE §4): the alarm code is a button stretched over the row,
- * and it opens the detail. "Still happening" is a word beside the code rather than a row
- * colour, because colour alone is not a status a screen reader can hear. Below `sm` the
- * dropped columns' facts stack under the code.
- */
-const COLUMNS = (open: (id: string) => void): DataColumn<AlertEpisode>[] => [
-  {
-    id: "alarm",
-    header: "Alarm",
-    cell: (episode) => (
-      <div className="min-w-0">
-        <button
-          type="button"
-          onClick={() => open(episode.id)}
-          className="rounded-sm text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          <span className="font-semibold text-ink [overflow-wrap:anywhere]">{alarmWords(episode.code)}</span>
-        </button>
-        {/* The code as it is: the runbook's alarm index is looked up by it. */}
-        <p className="text-meta text-ink-muted">
-          <MonoValue className="break-all">{episode.code}</MonoValue>
-        </p>
-        {/* Open episodes carry their severity's tone so the live ones stand out from the
-            stopped history below them; a stopped one is plain muted text. */}
-        {episode.cleared_at === null ? (
-          <p className="mt-0.5">
-            <StatusPill tone={severityTone(episode.severity)}>Still happening</StatusPill>
-          </p>
-        ) : (
-          <p className="mt-0.5 text-meta text-ink-muted">{openLine(episode)}</p>
-        )}
-        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta sm:hidden">
-          <SeverityPill severity={episode.severity} />
-          <span className="text-ink-muted">{formatCount(episode.occurrences)}×</span>
-          <EmailState episode={episode} />
-        </p>
-      </div>
-    ),
-  },
-  {
-    id: "kind",
-    header: "Kind",
-    hideBelow: "sm", card: "none",
-    cell: (episode) => <SeverityPill severity={episode.severity} />,
-  },
-  {
-    id: "times",
-    header: "Times",
-    align: "right",
-    hideBelow: "sm", card: "none",
-    sort: { value: (episode) => episode.occurrences, kind: "number", first: "desc" },
-    cell: (episode) => <span className="tabular-nums">{formatCount(episode.occurrences)}</span>,
-  },
-  {
-    id: "last",
-    header: "Last seen",
-    hideBelow: "md",
-    sort: { value: (episode) => episode.last_seen_at, kind: "time", first: "desc" },
-    cell: (episode) => <span className="text-meta text-ink-muted">{formatIST(episode.last_seen_at)}</span>,
-  },
-  {
-    id: "email",
-    header: "Email",
-    hideBelow: "sm", card: "none",
-    cell: (episode) => (
-      <span className="text-meta">
-        <EmailState episode={episode} />
-      </span>
-    ),
-  },
-];
-
 function EpisodeDetail({ episode }: { episode: AlertEpisode }) {
   // `ids` is optional on the generated type (omitted when a call site passed none).
   const recopy = recopyTargetsOf(episode);
@@ -453,6 +390,9 @@ function EpisodeDetail({ episode }: { episode: AlertEpisode }) {
   return (
     <div className="space-y-4">
       <dl className="divide-y divide-line text-body">
+        <DetailRow label="Kind" value={<SeverityPill severity={episode.severity} />} />
+        {/* The code as it is: the runbook's alarm index is looked up by it. */}
+        <DetailRow label="Code" value={<MonoValue className="break-all">{episode.code}</MonoValue>} />
         <DetailRow
           label="Where"
           value={
@@ -468,6 +408,7 @@ function EpisodeDetail({ episode }: { episode: AlertEpisode }) {
         <DetailRow label="Times" value={formatCount(episode.occurrences)} />
         <DetailRow label="Started" value={formatIST(episode.first_seen_at, { year: true })} />
         <DetailRow label="Last seen" value={formatIST(episode.last_seen_at)} />
+        <DetailRow label="Now" value={openLine(episode)} />
         <DetailRow label="Email" value={<EmailState episode={episode} />} />
         <DetailRow
           label="What happened"

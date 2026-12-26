@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import ClientHealthPage from "@/app/admin/health/page";
@@ -171,6 +171,9 @@ describe("the client health board", () => {
     expect(container.textContent).toContain("Prepaid wallet empty");
     // D-692 retired the DLT entity chain; the board must not ask for it.
     expect(container.textContent).not.toContain("DLT");
+    // The first step is on the folded row, the others inside it.
+    expect(screen.queryByRole("link", { name: /^Check identity: / })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sri Traders" }));
     expect(screen.getByRole("link", { name: /^Check identity: / })).toBeDefined();
     expect(screen.getByRole("link", { name: /^Open the account: / })).toBeDefined();
   });
@@ -285,6 +288,10 @@ describe("the client health board", () => {
     await screen.findByText("Broken Co");
     expect(container.textContent).toContain("2 accounts need attention");
     expect(container.textContent).toContain("1 broken now");
+    // Closed, a row says what is wrong with its client and how bad that is.
+    const line = screen.getByRole("button", { name: "Wobbling Co" }).closest("section")!.firstElementChild!.textContent;
+    expect(line).toContain("Knowledge waiting on us");
+    expect(line).toContain("Will break");
     const text = container.textContent ?? "";
     expect(text.indexOf("Broken Co")).toBeLessThan(text.indexOf("Wobbling Co"));
   });

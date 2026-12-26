@@ -142,6 +142,7 @@ describe("the operator's page for one client", () => {
     const base = "/v1/admin/tenants/t1";
     await renderAdminRoute(<TenantLeadDetailsPage params={routeParams({ tenantId: "t1" })} />, {
       [ADMIN_ME_PATH]: { realm: "admin", user_id: "op-1", role: "operator", permissions: ["org:read", "admin:tenants"] },
+      [base]: { id: "t1", name: "Sri Farms", slug: "sri-farms", status: "active" },
       [`${base}/lead-fields`]: leadFields({ jobs: [line({ fields: [field("produce", "Produce")] })] }),
       [`${base}/inbound-lines/l1/notes`]: notes([field("produce", "Produce")]),
       [`${base}/inbound-lines/l1/lead-suggestions`]: {

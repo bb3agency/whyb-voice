@@ -18,14 +18,14 @@ export function BusinessProfileSummary({ tenantId, slug }: { tenantId: string; s
   const profile = useAdminBusinessProfile(tenantId);
   if (profile.isPending) {
     return (
-      <Section panel headingLevel={3} title="Business details">
+      <Section panel headingLevel={3} title="What they told us">
         <Skeleton rows={3} />
       </Section>
     );
   }
   if (profile.isError) {
     return (
-      <Section panel headingLevel={3} title="Business details">
+      <Section panel headingLevel={3} title="What they told us">
         <ProblemNotice what="The business profile did not load." error={profile.error} onRetry={() => void profile.refetch()} />
       </Section>
     );
@@ -37,7 +37,7 @@ export function BusinessProfileSummary({ tenantId, slug }: { tenantId: string; s
     <Section
       panel
       headingLevel={3}
-      title="Business details"
+      title="What they told us"
       action={
         slug ? (
           <a href={viewAsHref(slug, "/settings/business")} className={TEXT_ACTION}>

@@ -7,7 +7,6 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RadioGroup } from "@/components/arc/radio-group";
 import { SavedNote } from "@/components/admin/kit";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { Panel } from "@/components/console/panel";
 import { FIELD, FIELD_LABEL, ProblemNotice, RestrictionNote, Skeleton, formatIST } from "@/components/ui";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useRegulatedCaller, useSetRegulatedCaller, type RegulatedCaller } from "@/lib/api/regulatedCaller";
@@ -20,7 +19,7 @@ import { FoldedPanel } from "../FoldedPanel";
 const REASON_MAX = 500;
 
 /** Nobody has checked, and something says this client may be regulated. */
-function owesACheck(state: RegulatedCaller): boolean {
+export function owesACheck(state: RegulatedCaller): boolean {
   return state.decision === null && (state.by_business_type || state.talks_about_money === true);
 }
 
@@ -41,15 +40,15 @@ export function RegulatedCallerPanel({ tenantId, access }: { tenantId: string; a
   const state = useRegulatedCaller(tenantId);
   if (state.error && !state.data)
     return (
-      <Panel>
+      <div>
         <ProblemNotice what="The licence check did not load." error={state.error} onRetry={() => void state.refetch()} />
-      </Panel>
+      </div>
+
     );
   if (!state.data)
     return (
-      <Panel>
-        <Skeleton rows={1} label="Loading the licence check" />
-      </Panel>
+      <Skeleton rows={1} label="Loading the licence check" />
+
     );
   return <RegulatedCallerCard tenantId={tenantId} state={state.data} access={access} />;
 }

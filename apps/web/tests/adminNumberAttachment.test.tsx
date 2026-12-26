@@ -186,7 +186,7 @@ describe("a number nobody answers says so, and the fix is on the row", () => {
       healthy([number({ agent_id: AGENT, agent_name: "Front desk", line_name: "Bookings", answers: true })]),
     );
 
-    expect(await screen.findByText("On the line Bookings.")).toBeTruthy();
+    expect(await screen.findByText("On Bookings")).toBeTruthy();
   });
 
   it("offers every agent, including one that only makes calls, plus the detach choice", async () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import { Clock } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { Section } from "@/components/console/section";
@@ -29,7 +30,9 @@ import {
   type TrialStatus,
 } from "@/lib/api/trials";
 
+import { ClientRow, RowParts, shortDay } from "../clientRows";
 import { CostBreakdownList, costSoFar, unpricedLine } from "../CostBreakdownList";
+import { ROW } from "../tenantSections";
 
 import { EndTrialForm } from "./EndTrialForm";
 import { StartTrialForm } from "./StartTrialForm";
@@ -55,7 +58,7 @@ import { TrialTestCall } from "./TrialTestCall";
  * whether an operator opens a second trial over a live one); "never given a trial" is stated
  * only because the server answered `null`.
  */
-export function TrialPanel({
+export function TrialRow({
   tenantId,
   clientName,
 }: {
@@ -94,18 +97,57 @@ export function TrialPanel({
     setMode(null);
   });
 
-  if (trial.isLoading) {
-    return (
-      <Section panel headingLevel={3} title="Trial period">
-        <Skeleton rows={2} />
-      </Section>
-    );
-  }
-
   // An open form stays, with its receipt, whatever a later read says.
-  if (trial.isError && mode === null) {
-    return (
-      <Section panel headingLevel={3} title="Trial period">
+  const failed = trial.isError && mode === null;
+  const state = trial.data ?? null;
+  const active = state?.active === true;
+  const startButton = (label: string, name?: string) => (
+    <button
+      type="button"
+      aria-label={name}
+      className={SECONDARY_BUTTON_SM}
+      disabled={write.reason !== null}
+      onClick={() => setMode("start")}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <>
+    <ClientRow
+      id={ROW.trial}
+      title="Free trial"
+      tone="settings"
+      icon={Clock}
+      failed={failed}
+      value={
+        failed || trial.isLoading
+          ? null
+          : state === null
+            ? "Never had one"
+            : active
+              ? `${formatCountOf(state.days_remaining ?? 0, "day")} left`
+              : `Ended ${state.ended_at ? shortDay(state.ended_at) : ""}`
+      }
+      chip={active ? "Running" : undefined}
+      chipTone="ok"
+      action={
+        failed || trial.isLoading || active || write.reason !== null
+          ? undefined
+          : startButton(state === null ? "Start trial" : "Start again", state === null ? "Start their trial" : "Start their trial again")
+      }
+      hint="Free days and test-call minutes, paid by us."
+      info={
+        <p>
+          A client that has not paid places test calls from the shared trial number and
+          nothing else until its first top-up, which ends the trial. For a client that has
+          paid, a trial only means that nothing is taken from its wallet.
+        </p>
+      }
+    >
+    {failed ? (
+      <>
         <ProblemNotice what="The trial did not load." error={trial.error} onRetry={() => trial.refetch()} />
         <NoticeBox
           className="mt-4"
@@ -114,45 +156,14 @@ export function TrialPanel({
         >
           <p>Whether they had one is unknown. Try again, and the button comes back.</p>
         </NoticeBox>
-      </Section>
-    );
-  }
-
-  const state = trial.data ?? null;
-  const active = state?.active === true;
-
-  return (
-    <Section
-      panel
-      headingLevel={3}
-      title="Trial period"
-      info={
-        <p>
-          A client that has not paid places test calls from the shared trial number and
-          nothing else until its first top-up, which ends the trial. For a client that has
-          paid, a trial only means that nothing is taken from its wallet.
-        </p>
-      }
-      action={
-        // Two buttons do not fit beside the title in this narrow column; they stand under the facts.
-        active ? undefined : (
-          <button
-            type="button"
-            className={SECONDARY_BUTTON_SM}
-            disabled={write.reason !== null}
-            onClick={() => setMode("start")}
-          >
-            Start trial
-          </button>
-        )
-      }
-    >
-      <p className="text-meta text-ink-muted">
-        Free days and test-call minutes, paid by us.
-      </p>
-
+      </>
+    ) : trial.isLoading ? (
+      <Skeleton rows={2} />
+    ) : (
+    <RowParts>
+    <div>
       {state === null ? (
-        <p className="mt-3 text-body text-ink-muted">{clientName} has never been given a trial.</p>
+        <p className="text-body text-ink-muted">{clientName} has never been given a trial.</p>
       ) : (
         <TrialFacts state={state} />
       )}
@@ -177,11 +188,18 @@ export function TrialPanel({
           </button>
         </div>
       )}
+      {!active && <div className={write.reason === null ? "mt-4 sm:hidden" : "mt-4"}>{startButton("Start trial")}</div>}
       {write.reason && (
         <div className="mt-3">
           <RestrictionNote reason={write.reason} />
         </div>
       )}
+
+    </div>
+    <TrialCallPanel tenantId={tenantId} clientName={clientName} />
+    </RowParts>
+    )}
+    </ClientRow>
 
       <Drawer
         open={mode !== null}
@@ -209,7 +227,7 @@ export function TrialPanel({
           />
         )}
       </Drawer>
-    </Section>
+    </>
   );
 }
 
@@ -222,7 +240,7 @@ export function TrialCallPanel({ tenantId, clientName }: { tenantId: string; cli
   const write = useAdminAccess("admin:tenants", "put this client on a trial");
   if (trial.data?.active !== true || !write.allowed) return null;
   return (
-    <Section panel headingLevel={3} title="Make a test call">
+    <Section headingLevel={3} title="Make a test call">
       <p className="-mt-2 mb-3 text-meta text-ink-muted">
         Ring your own phone from one of {clientName}&apos;s agents, the way the client&apos;s own test call
         does.
@@ -237,7 +255,7 @@ export function TrialCallPanel({ tenantId, clientName }: { tenantId: string; cli
  * to a day past its end date and `TrialState.is_active` reads the clock as well. */
 function TrialFacts({ state }: { state: TrialStatus }) {
   return (
-    <div className="mt-3 space-y-3">
+    <div className="space-y-3">
       <NoticeBox
         tone={state.active ? "ok" : "neutral"}
         title={

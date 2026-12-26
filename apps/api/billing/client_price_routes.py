@@ -399,7 +399,7 @@ async def set_client_price(
             raise ProblemError.business_rule(
                 "client_price_not_prepaid",
                 "This account is invoiced on its own terms, not from credit.",
-                remediation="Change its terms under Commercials instead.",
+                remediation="Change its terms under Money, Terms instead.",
             )
         before = await client_price_at(scoped, tenant_id=tenant_id, at=at)
         _refuse_price(

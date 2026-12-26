@@ -327,7 +327,7 @@ describe("readiness, as an operator reads it", () => {
 
     await screen.findByText("Ours to clear");
     expect(container.textContent).toContain("Theirs to clear");
-    expect(container.textContent).toContain("1 of 2 are ours to clear");
+    expect(container.textContent).toContain("1 for us, 1 for them");
     // The gate's own sentence, carried rather than paraphrased.
     expect(container.textContent).toContain("This account has no verification on file.");
     // And the row links to the screen that clears it.
@@ -382,7 +382,7 @@ describe("readiness, as an operator reads it", () => {
       },
     );
 
-    await screen.findByText(/Nothing is in the way/);
+    expect((await screen.findAllByText(/Nothing is in the way/)).length).toBeGreaterThan(0);
     expect(container.textContent).not.toContain("Ours to clear");
   });
 

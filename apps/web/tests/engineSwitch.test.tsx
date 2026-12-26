@@ -23,6 +23,15 @@ import { problem, renderAdminPage } from "./harness";
 const PATH = "/v1/ops/engine-switch";
 const NUMBERS = { [`${PATH}/numbers`]: SWITCH_NUMBERS };
 
+/** The row with this name, opened. */
+async function openRow(name: string): Promise<HTMLElement> {
+  const button = await screen.findByRole("button", { name });
+  if (button.getAttribute("aria-expanded") === "false") fireEvent.click(button);
+  const row = button.closest<HTMLElement>("[data-fold-row]");
+  if (!row) throw new Error(`${name} is not a row`);
+  return row;
+}
+
 describe("the engine switch screen", () => {
   it("builds the confirmations the API expects", () => {
     expect(switchConfirmation("bolna")).toBe("switch_engine:bolna");
@@ -41,9 +50,9 @@ describe("the engine switch screen", () => {
   it("says the engine in use is down and what the other one still needs", async () => {
     renderAdminPage(<EngineSwitchPage />, { [PATH]: ENGINE_SWITCH, ...NUMBERS });
     expect(await screen.findByText(/Bolna is not answering since/)).toBeTruthy();
-    const others = screen.getByRole("region", { name: "Other engines" });
+    const others = await openRow("Our own call loop");
     // Only the next thing to do, and the page where every step is done.
-    expect(within(others).getByText(/Next: Phone carrier. Missing the Plivo token/)).toBeTruthy();
+    expect(within(others).getByText(/steps done. Next: Phone carrier. Missing the Plivo token/)).toBeTruthy();
     expect(
       within(others).getByRole("link", { name: "Set up Our own call loop" }).getAttribute("href"),
     ).toBe("/admin/ops/engine/pipecat");
@@ -52,7 +61,9 @@ describe("the engine switch screen", () => {
 
   it("offers the other engine once it is ready", async () => {
     renderAdminPage(<EngineSwitchPage />, { [PATH]: PIPECAT_READY, ...NUMBERS });
-    const others = await screen.findByRole("region", { name: "Other engines" });
+    // The one other engine, and it is ready: it is what the calls would go to.
+    const others = await openRow("Our own call loop, the backup");
+    expect(others.textContent).toContain("Ready to take over");
     expect(
       within(others).getAllByRole("button", { name: "Switch to our own call loop" }),
     ).toHaveLength(1);
@@ -60,10 +71,29 @@ describe("the engine switch screen", () => {
 
   it("counts the clients still to move, and opens the list that says who", async () => {
     renderAdminPage(<EngineSwitchPage />, { [PATH]: ENGINE_SWITCH, ...NUMBERS });
-    const left = await screen.findByRole("region", { name: "2 clients not on a new number" });
-    expect(
-      within(left).getByRole("link", { name: "Open New numbers" }).getAttribute("href"),
-    ).toBe("/admin/new-numbers");
+    const left = await openRow("Numbers that would not move");
+    expect(within(left).getByText("2 clients not on a new number")).toBeTruthy();
+    for (const link of within(left).getAllByRole("link", { name: "Open New numbers" })) {
+      expect(link.getAttribute("href")).toBe("/admin/new-numbers");
+    }
+  });
+
+  it("keeps a switch that ended as a row, and opens it while agents are left behind", async () => {
+    const run = ENGINE_SWITCH.run;
+    if (!run) throw new Error("the fixture has no switch");
+    const ended = { ...run, status: "done" as const, finished_at: "2026-12-02T10:00:00Z" };
+    const { unmount } = renderAdminPage(<EngineSwitchPage />, { ...NUMBERS, [PATH]: { ...ENGINE_SWITCH, run: ended } });
+    const name = await screen.findByRole("button", { name: "Last move" });
+    expect(name.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Try again: Front desk" })).toBeTruthy();
+    unmount();
+    renderAdminPage(<EngineSwitchPage />, {
+      ...NUMBERS,
+      [PATH]: { ...ENGINE_SWITCH, run: { ...ended, moved: ended.total, failures: [] } },
+    });
+    const clean = await screen.findByRole("button", { name: "Last move" });
+    expect(clean.getAttribute("aria-expanded")).toBe("false");
+    expect(within(clean.closest<HTMLElement>("[data-fold-row]")!).getByRole("img", { name: "Done" })).toBeTruthy();
   });
 
   it("tries one agent again by its id", async () => {
@@ -176,7 +206,7 @@ describe("the engine switch screen", () => {
         engines: PIPECAT_READY.engines.map((e) => ({ ...e, selected: e.engine === "pipecat" })),
       },
     });
-    await screen.findByRole("region", { name: "2 clients not on a new number" });
+    await screen.findByRole("button", { name: "Numbers that would not move" });
     const reads = () => calls.filter((r) => r.method === "GET" && r.path === `${PATH}/numbers`).length;
     const before = reads();
     fireEvent.click(await screen.findByRole("button", { name: "Go back to our own call loop" }));

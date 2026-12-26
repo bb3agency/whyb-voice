@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Lock } from "lucide-react";
 
+import { ROW_END, ROW_LINE, ROW_NAME, ROW_WORDS } from "@/app/admin/ops/OpenRow";
 import { RowMenu, type RowMenuItem } from "@/components/arc/menu";
 import { TEXT_ACTION } from "@/components/console/section";
 import { formatIST } from "@/components/ui";
@@ -23,9 +24,19 @@ import { StatusPill } from "@/components/console/statusPill";
 /** A role as a badge, from the wire string, never from a guess about seniority. */
 function RoleBadge({ role }: { role: string }) {
   const copy = lookup(ROLE_COPY, role);
-  // The top tier is amber, not green: it means the most power, not that something is well.
-  // Fails visible: a tier this build has no word for still shows, with the wire string.
-  return <StatusPill tone={role === "superadmin" ? "warn" : "neutral"}>{copy?.label ?? role}</StatusPill>;
+  // The top tier has a colour of its own, neither green nor amber: it means the most power, not that
+  // something is well or wrong. Fails visible: a tier this build has no word for still shows, with
+  // the wire string.
+  return role === "superadmin" ? (
+    <span
+      data-place="evening"
+      className="shrink-0 whitespace-nowrap rounded-[7px] bg-(--place-tint) px-2 py-0.5 text-meta font-semibold text-(--place)"
+    >
+      {copy?.label ?? role}
+    </span>
+  ) : (
+    <StatusPill tone="neutral">{copy?.label ?? role}</StatusPill>
+  );
 }
 
 /** Which confirmation, if any, this row has open. */
@@ -33,7 +44,7 @@ type RowAction = "role" | "revoke" | "resend" | "stay" | "email";
 
 function LockLine({ children }: { children: string }) {
   return (
-    <p className="mt-2 flex items-start gap-2 text-meta text-ink-muted">
+    <p className="mt-1 flex items-start gap-2 text-meta text-ink-muted">
       <Lock aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
       {children}
     </p>
@@ -53,7 +64,7 @@ function Address({ email }: { email: string }) {
       aria-expanded={whole}
       aria-label={email}
       onClick={() => setWhole((was) => !was)}
-      className="flex max-w-full rounded-sm text-left text-meta text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:py-3"
+      className="flex max-w-full rounded-sm text-left text-body text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:-my-3 touch:py-3"
     >
       {whole || at < 1 ? (
         <WrapAddress>{email}</WrapAddress>
@@ -119,56 +130,59 @@ export function OperatorRow({
   ];
 
   return (
-    <li ref={row} className="py-3 text-body first:pt-0 last:pb-0">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="min-w-0 font-semibold text-ink [overflow-wrap:anywhere]">
-              {operator.name ?? "No name on file"}
-            </span>
-            {selfBlock !== null && <span className="text-meta text-ink-muted">(you)</span>}
-            <RoleBadge role={operator.role} />
-            {!operator.activated && (
-              <StatusPill tone="warn">Not joined yet</StatusPill>
-            )}
-            {operator.stay_signed_in && (
-              <span className="text-meta text-ink-muted">Stays signed in</span>
-            )}
-            {/* On your own row too: it grants nothing, and no setup or reset link arrives until then. */}
-            {operator.email_blocked && <StatusPill tone="warn">Emails to them bounce</StatusPill>}
-            {operator.email_blocked && restriction === null && (
-              <button
-                type="button"
-                className={`${TEXT_ACTION} mx-0`}
-                aria-label={`Send again: emails to ${label}`}
-                onClick={() => setOpen("email")}
-              >
-                Send again
-              </button>
+    <li ref={row} className={ROW_LINE}>
+      <div className="min-w-0 flex-1">
+        <div className={ROW_WORDS}>
+          <span className={`${ROW_NAME} sm:w-44`}>
+            {operator.name ?? "No name on file"}
+            {selfBlock !== null && <span className="font-normal text-ink-muted"> (you)</span>}
+          </span>
+          <div className="min-w-0 max-sm:basis-full sm:flex-1">
+            {operator.email ? (
+              <Address email={operator.email} />
+            ) : (
+              <span className="block text-body text-ink-muted">No address on file</span>
             )}
           </div>
-          {operator.email ? (
-            <Address email={operator.email} />
-          ) : (
-            <span className="block text-meta text-ink-muted">No address on file</span>
+          {operator.email_blocked && restriction === null && (
+            <button
+              type="button"
+              className={`${TEXT_ACTION} mx-0`}
+              aria-label={`Send again: emails to ${label}`}
+              onClick={() => setOpen("email")}
+            >
+              Send again
+            </button>
           )}
-          <span className="block text-meta text-ink-muted">Added {formatIST(operator.created_at)}</span>
-          {/* The lockout sentence where the controls would be: the API refuses both acts on
-              your own account outright, so a disabled control would never be available. */}
-          {selfBlock !== null ? (
-            <LockLine>{selfBlock}</LockLine>
-          ) : restriction !== null ? (
-            <LockLine>{restriction}</LockLine>
-          ) : (
-            target === null && (
-              <p className="mt-2 text-meta text-ink-muted">
-                Unknown role <span className="font-mono">{operator.role}</span>. Only removing their access works.
-              </p>
-            )
-          )}
+          <span className="flex flex-wrap items-center gap-1.5">
+            {/* On your own row too: it grants nothing, and no setup or reset link arrives until then. */}
+            {operator.email_blocked && <StatusPill tone="warn">Emails to them bounce</StatusPill>}
+            {operator.stay_signed_in && <StatusPill tone="neutral">Stays signed in</StatusPill>}
+            {!operator.activated && <StatusPill tone="warn">Not joined yet</StatusPill>}
+            <RoleBadge role={operator.role} />
+          </span>
+          <span className={`${ROW_END} max-sm:ml-auto sm:w-44`}>Added {formatIST(operator.created_at)}</span>
         </div>
-        {actionable && <RowMenu label={label} items={items} />}
+        {/* The lockout sentence where the controls would be: the API refuses both acts on
+            your own account outright, so a disabled control would never be available. */}
+        {selfBlock !== null ? (
+          <LockLine>{selfBlock}</LockLine>
+        ) : restriction !== null ? (
+          <LockLine>{restriction}</LockLine>
+        ) : (
+          target === null && (
+            <p className="mt-1 text-meta text-ink-muted">
+              Unknown role <span className="font-mono">{operator.role}</span>. Only removing their access works.
+            </p>
+          )
+        )}
       </div>
+      {actionable ? (
+        <RowMenu label={label} items={items} />
+      ) : (
+        // Its place, so that the roles stand one under another.
+        <span aria-hidden className="w-6 shrink-0 max-sm:hidden" />
+      )}
 
       {open === "role" && roleTo !== null && (
         <RoleChangePanel operator={operator} target={roleTo} onClose={close} />

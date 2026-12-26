@@ -15,6 +15,7 @@ import {
   ProblemNotice,
   RestrictionNote,
   Skeleton,
+  formatCountOf,
   formatINRExact,
   formatIST,
   formatISTStamp,
@@ -24,8 +25,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { Why } from "@/components/why";
-import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
+import { Panel } from "@/components/console/panel";
 import { useAdminAccess } from "@/app/admin/access";
 import { adminSession, useCachedTenant } from "@/lib/api/admin";
 import {
@@ -37,11 +37,11 @@ import {
 } from "@/lib/api/closure";
 import { useTenantErasures } from "@/lib/api/erasure";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
-import { useCopilotSurface } from "@/lib/copilot/registry";
+import { useRowSurface } from "@/app/c/[slug]/agents/rowSurface";
 import { noFill } from "@/lib/copilot/types";
 
-import { StatusPill } from "@/components/admin/kit";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
+import { RowParts } from "../clientRows";
 import { ErasurePanel } from "./ErasurePanel";
 
 /**
@@ -81,7 +81,7 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
    * fact because "why was this closed" is what an operator asking is here for, and it was
    * written by us.
    */
-  useCopilotSurface({
+  useRowSurface({
     route: "/admin/tenants/{id}/closure",
     title: "Closing the account",
     realm: "admin",
@@ -139,24 +139,18 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
 
   if (closure.isLoading)
     return (
-      <Panel>
-        <Skeleton rows={5} />
-      </Panel>
+      <Skeleton rows={5} />
     );
   // §52: "Not closed" printed over a 503, next to a Close button, is how an account gets
   // closed twice — or how an operator concludes a closure they filed never took. A re-read that
   // failed over an answer we have keeps the page, and the reason being typed on it.
   if (closure.error && !closure.data)
     return (
-      <Panel>
-        <ProblemNotice what="The closing record did not load." error={closure.error} onRetry={() => closure.refetch()} />
-      </Panel>
+      <ProblemNotice what="The closing record did not load." error={closure.error} onRetry={() => closure.refetch()} />
     );
   if (!closure.data)
     return (
-      <Panel>
-        <EmptyState message="This client's closure state was not found." />
-      </Panel>
+      <EmptyState message="This client's closure state was not found." />
     );
 
   // The erasure's own record is read apart from the closure's and can be ahead of it. Once it
@@ -170,36 +164,12 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
   const reopenable = record.closed_at != null && record.erased_at == null && record.restorable;
 
   return (
-    <PageStack>
+    <RowParts>
       {closure.error ? (
-        <Panel>
+        <div>
           <ProblemNotice what="The closing record did not refresh." error={closure.error} onRetry={() => closure.refetch()} />
-        </Panel>
+        </div>
       ) : null}
-      <PageTop
-        status={<ClosureStatus record={record} />}
-        summary={
-          record.closed_at == null
-            ? "End this client's relationship. It can be undone until their records are erased."
-            : undefined
-        }
-        actions={
-          reopenable ? (
-            <ActionButton
-              type="button"
-              status={restoreFeedback.status}
-              pendingLabel="Reopening…"
-              successLabel="Reopened"
-              disabled={!write.allowed}
-              onClick={() => restore.mutate()}
-            >
-              <Undo2 className="h-4 w-4" aria-hidden />
-              Reopen the account
-            </ActionButton>
-          ) : undefined
-        }
-      />
-
       {record.erased_at != null ? (
         <>
           <ErasedNotice erasedAt={record.erased_at} />
@@ -223,6 +193,17 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
                   </p>
                 </InfoTip>
               </p>
+              <ActionButton
+                type="button"
+                status={restoreFeedback.status}
+                pendingLabel="Reopening…"
+                successLabel="Reopened"
+                disabled={!write.allowed}
+                onClick={() => restore.mutate()}
+              >
+                <Undo2 className="h-4 w-4" aria-hidden />
+                Reopen the account
+              </ActionButton>
               <RestrictionNote reason={write.reason} />
               {restore.error != null && <ProblemNotice error={restore.error} />}
             </Panel>
@@ -248,22 +229,17 @@ export function ClosureScreen({ tenantId }: { tenantId: string }) {
           forfeitedInr={record.forfeited_credit_inr}
         />
       )}
-    </PageStack>
+    </RowParts>
   );
 }
 
-/** The state in a few words, off the server's clock. */
-function ClosureStatus({ record }: { record: Closure }) {
-  // The header's own tone for a closed client: settled, so grey, until there is a day to act by.
-  if (record.erased_at != null) return <StatusPill tone="neutral">Erased</StatusPill>;
+/** The state in a few words, off the server's clock. Null for an account nobody has closed. */
+export function closureWords(record: Closure): string | null {
+  if (record.erased_at != null) return "Erased";
   if (record.closed_at == null) return null;
-  const left =
-    record.days_remaining == null
-      ? null
-      : record.days_remaining === 0
-        ? "erasure due today"
-        : `${record.days_remaining} day${record.days_remaining === 1 ? "" : "s"} to undo`;
-  return <StatusPill tone={left ? "warn" : "neutral"}>{left ? `Closed · ${left}` : "Closed"}</StatusPill>;
+  if (record.days_remaining == null) return "Closed";
+  if (record.days_remaining === 0) return "Closed, erasure due today";
+  return `Closed, ${formatCountOf(record.days_remaining, "day")} to undo`;
 }
 
 /** Past the point of any undo. Said once, plainly, with nothing to press. */
@@ -288,14 +264,13 @@ function ErasedNotice({ erasedAt }: { erasedAt: string }) {
  * (what the client was told) and the whole days left (what makes it a decision).
  */
 function ClosedPanel({ record }: { record: Closure }) {
-  // The days left are in the chip beside the page's title; only what a count cannot say is here.
   const undo = !record.restorable
     ? "none. This close can no longer be undone"
     : record.days_remaining == null
       ? "no erasure is scheduled, so there is no deadline"
       : record.days_remaining === 0
         ? "due today. The next hourly sweep will file the erasure"
-        : null;
+        : formatCountOf(record.days_remaining, "day");
   return (
     <Panel>
     <NoticeBox
@@ -315,12 +290,10 @@ function ClosedPanel({ record }: { record: Closure }) {
           <dt className="inline font-semibold">Reason given to the client: </dt>
           <dd className="inline">{record.reason ?? "none recorded"}</dd>
         </div>
-        {undo && (
-          <div>
-            <dt className="inline font-semibold">Time left to undo: </dt>
-            <dd className="inline">{undo}</dd>
-          </div>
-        )}
+        <div>
+          <dt className="inline font-semibold">Time left to undo: </dt>
+          <dd className="inline">{undo}</dd>
+        </div>
       </dl>
       <p className="mt-2 text-meta">
         Nobody answers their numbers now. Each number we rent for them is released before its next

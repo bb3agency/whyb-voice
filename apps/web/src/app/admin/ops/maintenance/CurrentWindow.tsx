@@ -180,12 +180,15 @@ export function CurrentWindow({
   );
   const panel = (
     <Panel as="section" className="space-y-5">
-      <CurrentWindowHeading headingRef={headingRef}>
-        <StatePill tone={copy.tone}>{copy.label}</StatePill>
-        {current.forced && (
-          <StatePill tone="stop">Closed at the deadline, with work still running</StatePill>
-        )}
-      </CurrentWindowHeading>
+      <div className="space-y-1">
+        <CurrentWindowHeading headingRef={headingRef}>
+          <StatePill tone={copy.tone}>{copy.label}</StatePill>
+          {current.forced && (
+            <StatePill tone="stop">Closed at the deadline, with work still running</StatePill>
+          )}
+        </CurrentWindowHeading>
+        <p className="max-w-prose text-body text-ink">{copy.what}</p>
+      </div>
 
       {scheduled && facts}
 

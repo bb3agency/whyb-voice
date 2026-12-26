@@ -9,7 +9,7 @@ import { currentISTMonth } from "@/lib/api/invoice";
 import type { TenantSpend } from "@/lib/api/spend";
 
 import { problem, type Routes } from "./harness";
-import { renderAdminRoute, routeParams } from "./adminRoute";
+import { renderAdminRow, routeParams } from "./adminRoute";
 
 /**
  * The spend-cap panel on a client's Spend page (D-661 Money › Spend; it moved there from
@@ -149,7 +149,7 @@ function healthy(): Routes {
 }
 
 function render(routes: Partial<Routes> = {}) {
-  return renderAdminRoute(
+  return renderAdminRow("Spending limit", 
     <TenantSpendPage params={routeParams({ tenantId: TENANT })} />,
     {
       ...healthy(),
@@ -190,7 +190,7 @@ describe("the two ceilings, and which of them this console can move", () => {
       name: "Change our limit",
     });
     expect(ours.getAttribute("href")).toBe(
-      `/admin/tenants/${TENANT}/commercials`,
+      `/admin/tenants/${TENANT}/commercials#terms`,
     );
 
     // One link in the ceilings grid, not two.
@@ -378,7 +378,7 @@ describe("which flag the panel believes", () => {
       [CAPS_PATH]: caps({ capped: false }),
     });
 
-    await screen.findByText("Not reached");
+    await screen.findByText("The client list disagrees");
     expect(container.textContent).toContain(
       "The client list says reached",
     );

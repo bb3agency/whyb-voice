@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Megaphone } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { EmptyState } from "@/components/console/emptyState";
@@ -13,10 +14,9 @@ import {
   ProblemNotice,
   RestrictionNote,
   Skeleton,
+  formatCountOf,
   formatPhone,
 } from "@/components/ui";
-import { PageTop } from "@/components/console/pageTop";
-import { PageStack } from "@/components/console/panel";
 import { useFormValidation } from "@/components/formValidation";
 import { useAdminAccess } from "@/app/admin/access";
 import {
@@ -29,7 +29,9 @@ import {
 import { Term } from "@/lib/glossary";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { ClientRow, RowParts } from "./clientRows";
 import { DltRegistrationPanel } from "./DltRegistrationPanel";
+import { ROW } from "./tenantSections";
 import { StatusPill, sentenceCase } from "@/components/admin/kit";
 
 const LINK =
@@ -43,7 +45,7 @@ const state = (value: string) => sentenceCase(value);
 
 /**
  * The client's DLT records (numbers' registrar status, voice templates, the entity
- * registration), as the Campaign setup page's body. Since D-692 no launch gate asks for
+ * registration), as the Campaign setup row. Since D-692 no launch gate asks for
  * any of them: outbound needs verified KYC and the no-cold-calls pledge. The records stay
  * writable for clients who registered anyway, and the tables are kept (hard rule 8).
  *
@@ -55,7 +57,31 @@ const state = (value: string) => sentenceCase(value);
  * launch gate reads them — a client who could mark their own template approved would be
  * launching under a registration that does not exist.
  */
-export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: string }) {
+export function CampaignSetupRow({ tenantId, slug }: { tenantId: string; slug: string }) {
+  const numbers = useTenantNumbers(slug);
+  const templates = useTenantTemplates(slug);
+  const open = [
+    numbers.data && [numbers.data.filter((number) => number.dlt_status !== "registered").length, "number"] as const,
+    templates.data && [templates.data.filter((template) => template.status !== "approved").length, "template"] as const,
+  ].flatMap((each) => (each && each[0] > 0 ? [formatCountOf(each[0], each[1])] : []));
+  const read = numbers.data !== undefined && templates.data !== undefined;
+  return (
+    <ClientRow
+      id={ROW.setup}
+      title="Campaign setup"
+      tone="test"
+      icon={Megaphone}
+      failed={(numbers.isError && !numbers.data) || (templates.isError && !templates.data)}
+      value={read ? (open.length > 0 ? `${open.join(", ")} not registered` : "Nothing waits") : null}
+      done={read && open.length === 0}
+      hint="DLT records, for clients who registered. Not needed to call out."
+    >
+      <CampaignSetup tenantId={tenantId} slug={slug} />
+    </ClientRow>
+  );
+}
+
+function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: string }) {
   const numbers = useTenantNumbers(slug);
   const templates = useTenantTemplates(slug);
   const setDlt = useSetNumberDltStatus(tenantId);
@@ -77,29 +103,25 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
   const bodyField = templateValid.field("body", "Type the wording registered with the registrar.");
 
   return (
-    <PageStack>
+    <RowParts>
       {/* THE FOURTH PREREQUISITE, NOT RECORDED HERE: a promotional campaign is also held by
           `national_dnd_blocker`, per CAMPAIGN rather than per client, so it cannot be a
           field on this page — and three green prerequisites here would otherwise read as
           an open launch gate. */}
-      <PageTop
-        title="Campaign setup"
-        summary={
-          <>
-            DLT records, for clients who registered. Not needed to call out. A <b>promotional</b> campaign
-            also needs a{" "}
-            <Link href={`/admin/tenants/${tenantId}/dnd-scrub`} className={LINK}>
-              current DND scrub
-            </Link>
-            ; without one it stays held.
-          </>
-        }
-      />
-
-      <RestrictionNote reason={write.reason} />
+      <div className="space-y-3 text-body text-ink-muted">
+        <p>
+          DLT records, for clients who registered. Not needed to call out. A <b>promotional</b> campaign
+          also needs a{" "}
+          <Link href={`/admin/tenants/${tenantId}/dnd-scrub`} className={LINK}>
+            current DND scrub
+          </Link>
+          ; without one it stays held.
+        </p>
+        <RestrictionNote reason={write.reason} />
+      </div>
 
       <Section
-        panel
+        headingLevel={3}
         title="Numbers"
         description="Record what the registrar decided for each number."
         action={
@@ -151,7 +173,7 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
       </Section>
 
       <Section
-        panel
+        headingLevel={3}
         title="Voice templates"
         description={
           <>
@@ -219,7 +241,7 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
               );
             })}
           >
-            <h3 className="text-body font-semibold text-ink">Register a template</h3>
+            <h4 className="text-body font-semibold text-ink">Register a template</h4>
             <div className="space-y-4">
               <div>
                 <label htmlFor="template-classification" className={FIELD_LABEL}>
@@ -286,6 +308,6 @@ export function CampaignSetup({ tenantId, slug }: { tenantId: string; slug: stri
       </Section>
 
       <DltRegistrationPanel tenantId={tenantId} write={write} />
-    </PageStack>
+    </RowParts>
   );
 }

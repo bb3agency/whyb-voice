@@ -1,7 +1,10 @@
 import { needsUs } from "@/lib/api/clientHealth";
 import { useClientHealth, useHeldTenants } from "@/lib/api/admin";
 import { DEFAULT_WINDOW_DAYS, openCounts, useAlerts } from "@/lib/api/alerts";
+import { useFilingBoard } from "@/lib/api/callingNumberFilings";
+import { useJourneys } from "@/lib/api/newNumbers";
 import { useKycReviewQueue } from "@/lib/api/kycReview";
+import { DEFAULT_FILTERS, useQaQueue } from "@/lib/api/qaSamples";
 
 import { useAdminAccess } from "./access";
 
@@ -34,4 +37,22 @@ export function useMenuCounts(): Counts {
 export function useHealthCount(): number | undefined {
   const accounts = useClientHealth().data?.accounts;
   return Array.isArray(accounts) ? accounts.filter(needsUs).length : undefined;
+}
+
+/** The calls that wait for a reviewer, for the Checks tab. Only over the Call quality pages, whose first one
+ *  opens on this same read. */
+export function useChecksCount(): number | undefined {
+  return useQaQueue(DEFAULT_FILTERS).data?.waiting_total;
+}
+
+/** The clients whose new number waits on us, and those with numbers to file. Only over the To review pages,
+ *  whose own screens make the same two reads. */
+export function useReviewCounts(): Counts {
+  const mayNumbers = useAdminAccess("admin:tenants", "open the clients getting a new number").allowed;
+  const journeys = useJourneys(null, mayNumbers).data?.clients;
+  const filings = useFilingBoard().data?.clients;
+  return {
+    "/admin/new-numbers": Array.isArray(journeys) ? journeys.filter((client) => client.turn === "operator").length : undefined,
+    "/admin/calling-numbers": Array.isArray(filings) ? filings.filter((client) => client.unfiled > 0).length : undefined,
+  };
 }

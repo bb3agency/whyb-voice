@@ -145,7 +145,7 @@ FLAGS: Final[dict[str, FlagSpec]] = {
             "Show how long each part of a call took on this client's call detail screen. "
             "It would change nothing about how a call is placed, answered, metered or "
             "billed. Leave it off: no screen reads it yet. Our own view of call timings is "
-            "Ops, Voice response time."
+            "Ops, Response time."
         ),
         default=False,
         # NOTHING READS THIS, and the console says so beside the switch. It is declared
@@ -155,7 +155,7 @@ FLAGS: Final[dict[str, FlagSpec]] = {
         consumed_by=None,
         blocked_by=(
             "a decision that a client should see call timings at all. Our own call loop "
-            "measures them on every call and Ops, Voice response time shows them to operators; "
+            "measures them on every call and Ops, Response time shows them to operators; "
             "nothing on the client's call page reads this switch."
         ),
     ),

@@ -35,7 +35,14 @@ class AdminScreen:
 
 #: Sidebar order, top to bottom, and `group` the entry each screen is a tab of — `adminNav.ts`'s.
 ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
-    AdminScreen("/admin", "Clients", "Clients", "The client directory.", "admin:tenants"),
+    AdminScreen(
+        "/admin",
+        "Clients",
+        "Clients",
+        "The client directory. A client's own page has six tabs: Overview, Agents and numbers, "
+        "Campaigns, Money, Compliance and Account.",
+        "admin:tenants",
+    ),
     AdminScreen("/admin/new", "New client", "Clients", "Create a client account.", "admin:tenants"),
     AdminScreen(
         "/admin/health", "Client health", "Clients", "Accounts with something wrong.", "org:read"
@@ -105,7 +112,7 @@ ADMIN_SCREENS: Final[tuple[AdminScreen, ...]] = (
     ),
     AdminScreen(
         "/admin/ops/reply-times",
-        "Voice response time",
+        "Response time",
         "Operations",
         "Answer waits by client, agent, voice and day.",
         "ops:manage",

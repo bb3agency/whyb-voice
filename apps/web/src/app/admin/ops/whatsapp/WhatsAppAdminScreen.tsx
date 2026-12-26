@@ -13,16 +13,16 @@
 
 import Link from "next/link";
 import { Fragment } from "react";
+import { ChevronRight, Settings2, UserPlus, Webhook as WebhookIcon } from "lucide-react";
 
 import { sentenceCase } from "@/components/admin/kit";
 import { WaitingTable } from "@/components/arc/waiting";
 import { ChecklistRows, type ChecklistRow } from "@/components/console/checklist";
-import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
+import { InfoTip } from "@/components/console/infoTip";
+import { PageStack, Panel } from "@/components/console/panel";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowBody, RowValue } from "@/components/console/rowValue";
 import { CopyButton } from "@/components/interior/copy-button";
-import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   Skeleton,
@@ -33,6 +33,9 @@ import {
   type NoticeTone,
 } from "@/components/ui";
 import { useAdminAccess } from "@/app/admin/access";
+import { lastCallWords } from "@/app/admin/lastCall";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
+import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
 import { configHref } from "@/app/admin/ops/config/configSections";
 import { limitLabel, qualityLabel, useAdminWhatsApp, type AdminWhatsApp } from "@/lib/api/whatsapp";
@@ -41,6 +44,7 @@ import { API_BASE } from "@/lib/api/client";
 import { lookup } from "@/lib/lookup";
 
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
+import { ROW_END, ROW_LINE, ROW_LIST, ROW_NAME, ROW_WORDS } from "../OpenRow";
 
 /** A webhook silence longer than this, with clients connected, is worth a look. */
 const QUIET_HOURS = 24;
@@ -123,7 +127,6 @@ export function WhatsAppAdminScreen() {
   const report = useAdminWhatsApp(useMayRead(access));
   const data = report.data;
   const accounts = data?.clients.flatMap((c) => c.accounts) ?? [];
-  const quietFor = hoursSince(data?.last_event_at);
   const connected = accounts.filter((a) => a.status === "connected").length;
 
   useCopilotSurface({
@@ -145,24 +148,10 @@ export function WhatsAppAdminScreen() {
   });
 
   const rows: AccountRow[] = data?.clients.flatMap((client) => client.accounts.map((account) => ({ client, account }))) ?? [];
-  // This deployment's own API host, as on Payments: a written-in production address is wrong anywhere else.
-  const callback = data ? `${API_BASE}${data.callback_path}` : "";
 
   return (
     <PageStack>
-      <PageTop
-        summaryPending={!access.refused && report.isPending && "3 numbers connected."}
-        summary={
-          <>
-            {data ? (
-              <>
-                <b>{formatCountOf(connected, "number")}</b> connected.{" "}
-              </>
-            ) : null}
-            Each client&apos;s own WhatsApp, connected through WHYB Voice&apos;s Meta app.
-          </>
-        }
-      />
+      <CampaignTop list />
       {access.refused ? (
         <Panel>
           <Refused reason={access.reason} />
@@ -170,13 +159,9 @@ export function WhatsAppAdminScreen() {
       ) : report.isPending ? (
         <>
           <Panel>
-            <WaitingTable rows={4} columns={6} label="Reading clients' WhatsApp numbers" />
+            <WaitingTable rows={3} columns={4} label="Reading clients' WhatsApp numbers" />
           </Panel>
-          <div aria-hidden>
-            <PageColumns side={<Panel><Skeleton rows={6} /></Panel>}>
-              <Panel><Skeleton rows={4} /></Panel>
-            </PageColumns>
-          </div>
+          <Panel><Skeleton rows={3} /></Panel>
         </>
       ) : report.isError ? (
         <Panel>
@@ -184,82 +169,128 @@ export function WhatsAppAdminScreen() {
         </Panel>
       ) : data ? (
         <>
-          {/* Full width: the table beside the set-up panel scrolled sideways. */}
-          <Section panel title="Clients">
-            {rows.length === 0 ? (
+          {rows.length === 0 ? (
+            <Panel>
               <EmptyState
                 align="start"
                 message="No client has connected WhatsApp yet."
                 hint="A client connects its own number on its Integrations page."
               />
-            ) : (
-              <DataTable
-                label="Clients' WhatsApp numbers"
-                rows={rows}
-                getRowId={(row) => row.account.id}
-                columns={COLUMNS}
-                className="-mb-2"
-              />
-            )}
-          </Section>
-          <PageColumns
-            side={
-              <>
-                <Section
-                  panel
-                  title="New clients this week"
-                  description="Meta's limit on new businesses in any 7 days."
-                >
-                  <WeeklyLimit used={data.week_count} limit={data.weekly_limit} />
-                </Section>
-                <Section
-                  panel
-                  title="Webhooks"
-                  description="Meta tells us about template reviews, account problems and failed messages."
-                >
-                  <div className="space-y-2">
-                    <StatusPill
-                      tone={
-                        data.last_event_at === null
-                          ? connected > 0
-                            ? "warn"
-                            : "neutral"
-                          : quietFor !== null && quietFor > QUIET_HOURS && connected > 0
-                            ? "warn"
-                            : "ok"
-                      }
-                    >
-                      {data.last_event_at === null ? "Nothing received yet" : `Last heard ${formatIST(data.last_event_at)}`}
-                    </StatusPill>
-                    <div className="flex items-start gap-2">
-                      <p className="min-w-0 flex-1 text-meta text-ink-muted [overflow-wrap:anywhere]">
-                        <span className="block">Callback address</span>
-                        <Address url={callback} />
-                      </p>
-                      <CopyButton value={callback} label="Copy the callback address" />
-                    </div>
-                  </div>
-                </Section>
-              </>
-            }
-          >
-            <Panel>
-              <ChecklistRows heading="WHYB Voice's Meta set-up" headingLevel={2} rows={setupRows(data)} />
             </Panel>
-          </PageColumns>
+          ) : (
+            <ul className={ROW_LIST} aria-label="Clients' WhatsApp numbers">
+              {rows.map((row) => (
+                <NumberRow key={row.account.id} {...row} />
+              ))}
+            </ul>
+          )}
+          {/* These follow a card with no tabs over them, so Open all goes under the rows. */}
+          <div className={OPEN_ALL_UNDER}>
+            <FoldGroup rows className={EVEN_ROWS}>
+              <MetaSetUp data={data} />
+              <NewThisWeek used={data.week_count} limit={data.weekly_limit} />
+              <Webhook data={data} connected={connected} />
+            </FoldGroup>
+          </div>
         </>
       ) : null}
     </PageStack>
   );
 }
 
+/** Our own side of it. What ended or is missing is on the folded row: nobody opens a row that looks fine. */
+function MetaSetUp({ data }: { data: AdminWhatsApp }) {
+  const rows = setupRows(data);
+  const ready = rows.filter((row) => row.status === "done").length;
+  const missing = rows.filter((row) => row.status === "not_started" && row.id !== "graph").length;
+  const version = rows.find((row) => row.id === "graph")?.status;
+  const chip =
+    version === "blocked"
+      ? "API version ended"
+      : missing > 0
+        ? `${formatCount(missing)} missing`
+        : version === "not_started"
+          ? "API version ending"
+          : null;
+  return (
+    <FoldSection
+      id="whatsapp-setup"
+      title="Our Meta set-up"
+      tone="agent"
+      icon={Settings2}
+      value={
+        <RowValue chip={chip} tone={version === "blocked" ? "stop" : "warn"}>
+          {formatCount(ready)} of {formatCount(rows.length)} ready
+        </RowValue>
+      }
+      done={chip === null}
+    >
+      <RowBody>
+        <ChecklistRows heading="WHYB Voice's Meta set-up" headingLevel={3} rows={rows} />
+      </RowBody>
+    </FoldSection>
+  );
+}
+
+function NewThisWeek({ used, limit }: { used: number; limit: number }) {
+  return (
+    <FoldSection
+      id="whatsapp-week"
+      title="New clients this week"
+      tone="compliance"
+      icon={UserPlus}
+      hint="Meta's limit on new businesses in any 7 days."
+      value={
+        <RowValue chip={used >= limit ? "Limit reached" : null} tone="stop">
+          {formatCount(used)} of Meta&apos;s {formatCount(limit)}
+        </RowValue>
+      }
+    >
+      <WeeklyLimit used={used} limit={limit} />
+    </FoldSection>
+  );
+}
+
+function Webhook({ data, connected }: { data: AdminWhatsApp; connected: number }) {
+  const quietFor = hoursSince(data.last_event_at);
+  // A silence says something only while there is a number to hear about.
+  const quiet = connected > 0 && (quietFor === null || quietFor > QUIET_HOURS);
+  // This deployment's own API host, as on Payments: a written-in production address is wrong anywhere else.
+  const callback = `${API_BASE}${data.callback_path}`;
+  return (
+    <FoldSection
+      id="whatsapp-webhook"
+      title="Webhook"
+      tone="people"
+      icon={WebhookIcon}
+      hint="Meta tells us about template reviews, account problems and failed messages."
+      value={
+        <RowValue chip={quiet ? "Quiet" : null}>
+          {data.last_event_at === null ? "Nothing received yet" : `Last heard ${lastCallWords(data.last_event_at)}`}
+        </RowValue>
+      }
+      done={!quiet && data.last_event_at !== null}
+    >
+      <div className="space-y-3">
+        <p className="text-body text-ink">
+          {data.last_event_at === null ? "Nothing received yet." : `Last heard ${formatIST(data.last_event_at)}.`}
+          {quiet ? " With numbers connected, that is longer than it should be." : ""}
+        </p>
+        <div className="flex items-start gap-2">
+          <p className="min-w-0 flex-1 text-meta text-ink-muted [overflow-wrap:anywhere]">
+            <span className="block">Callback address</span>
+            <Address url={callback} />
+          </p>
+          <CopyButton value={callback} label="Copy the callback address" />
+        </div>
+      </div>
+    </FoldSection>
+  );
+}
+
 function WeeklyLimit({ used, limit }: { used: number; limit: number }) {
   return (
     <div className="space-y-2">
-      <p className="text-body text-ink">
-        <span className="text-figure tabular-nums">{formatCount(used)}</span>
-        <span className="text-ink-muted"> of {formatCount(limit)} used</span>
-      </p>
       <div
         role="progressbar"
         aria-label="New WhatsApp connections in the last 7 days"
@@ -267,7 +298,7 @@ function WeeklyLimit({ used, limit }: { used: number; limit: number }) {
         aria-valuemax={limit}
         aria-valuenow={Math.min(used, limit)}
         aria-valuetext={`${formatCount(used)} of ${formatCount(limit)}`}
-        className="h-1.5 overflow-hidden rounded-full bg-ink/[0.07]"
+        className="h-1.5 max-w-md overflow-hidden rounded-full bg-ink/[0.07]"
       >
         <div
           className={`h-full origin-left rounded-full ${used >= limit ? "bg-danger" : "bg-brand"}`}
@@ -276,6 +307,7 @@ function WeeklyLimit({ used, limit }: { used: number; limit: number }) {
       </div>
       <p className="text-meta text-ink-muted">
         {used >= limit ? "Limit reached. " : ""}
+        {formatCount(used)} of {formatCount(limit)} used.{" "}
         {limit <= 10 ? "Rises to 200 after Meta's verifications and app review." : "Meta's raised limit is in use."}
       </p>
     </div>
@@ -308,90 +340,55 @@ function keyLine(a: AccountRow["account"]): string {
   return a.token_expires_at ? `until ${formatISTDate(a.token_expires_at)}` : "no end date from Meta";
 }
 
-const COLUMNS: DataColumn<AccountRow>[] = [
-  {
-    id: "client",
-    header: "Client",
-    width: "grow",
-    cell: ({ client, account: a }) => (
-      <div className="min-w-0">
-        {/* One fact per line: joined with a separator, the narrow column wrapped right
-            after it. */}
-        <Link
-          href={`/admin/tenants/${client.tenant_id}`}
-          className="rounded-sm font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          {client.name}
-        </Link>
-        {a.verified_name === client.name ? null : (
-          <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">
-            {a.verified_name ? `Shown as ${a.verified_name}` : "Name not approved yet"}
-          </p>
-        )}
-        <p className="text-meta text-ink-muted tabular-nums">{a.display_phone_number ?? "No number yet"}</p>
-        {/* The three columns that have no room in a narrow table; a phone's card lists them itself. */}
-        <p className="mt-0.5 hidden text-meta text-ink-muted sm:max-xl:block">
-          {limitLabel(a.messaging_limit) ?? a.messaging_limit ?? "No daily limit from Meta yet"}. Key:{" "}
-          {keyLine(a)}. Templates: {templatesLine(a)}.
-        </p>
-        {(a.setup_error || a.account_alert || a.last_send_error) && (
-          <p className="mt-0.5 text-meta text-ink">
-            {[
-              a.setup_error && `Set-up: ${a.setup_error}`,
-              a.account_alert && `Meta: ${a.account_alert}`,
-              a.last_send_error && `Last failed send: ${a.last_send_error}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        )}
+/**
+ * One client's number; the whole row opens the client. What is wrong with it is said under it, and the
+ * three facts that only describe it (its daily limit, its key, its templates) behind the (i).
+ */
+function NumberRow({ client, account: a }: AccountRow) {
+  const status = lookup(STATUS, a.status) ?? { text: "Disconnected", tone: "neutral" as const };
+  const quality = qualityLabel(a.quality_rating);
+  const notes = [
+    // What callers see, only where it is not the client's own name.
+    a.verified_name === client.name ? null : a.verified_name ? `Shown as ${a.verified_name}` : "Name not approved yet",
+    a.setup_error && `Set-up: ${a.setup_error}`,
+    a.account_alert && `Meta: ${a.account_alert}`,
+    a.last_send_error && `Last failed send: ${a.last_send_error}`,
+  ].filter(Boolean);
+  const templates = a.templates_approved + a.templates_pending + a.templates_rejected;
+  return (
+    <li className={`relative ${ROW_LINE} hover:bg-ink/[0.02]`}>
+      <div className="min-w-0 flex-1">
+        <div className={ROW_WORDS}>
+          <Link
+            href={`/admin/tenants/${client.tenant_id}`}
+            className={`${ROW_NAME} rounded-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand sm:w-60`}
+          >
+            {client.name}
+          </Link>
+          <span className="min-w-0 text-body tabular-nums text-ink-muted max-sm:basis-full sm:flex-1">
+            {a.display_phone_number ?? "No number yet"}
+          </span>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <StatusPill tone={status.tone}>{status.text}</StatusPill>
+            {quality ? <StatusPill tone={quality.tone}>{quality.text}</StatusPill> : null}
+            {a.token_state === "invalid" || a.token_state === "expiring" ? (
+              <StatusPill tone={a.token_state === "invalid" ? "stop" : "warn"}>{a.token_state === "invalid" ? "Reconnect needed" : `Key ${keyLine(a)}`}</StatusPill>
+            ) : null}
+          </span>
+          <span className={`${ROW_END} relative inline-flex items-center gap-1`}>
+            {formatCountOf(templates, "template")}
+            <InfoTip label={client.name} align="end">
+              <p>Quality: {quality ? sentenceCase(quality.text.replace("Quality ", "")) : (a.quality_rating ?? "not rated yet")}.</p>
+              {/* A tier Meta adds that `limitLabel` cannot read is shown as Meta sent it, not hidden. */}
+              <p>Daily limit: {limitLabel(a.messaging_limit) ?? a.messaging_limit ?? "not set by Meta yet"}.</p>
+              <p>Meta key: {keyLine(a)}.</p>
+              <p>Templates: {templatesLine(a)}.</p>
+            </InfoTip>
+          </span>
+        </div>
+        {notes.length > 0 && <p className="mt-1 text-meta text-ink [overflow-wrap:anywhere]">{notes.join(" · ")}</p>}
       </div>
-    ),
-  },
-  // Second, because whether the client is connected is what this page is opened for.
-  {
-    id: "status",
-    header: "Status",
-    width: "fit",
-    cell: ({ account: a }) => {
-      const status = lookup(STATUS, a.status) ?? { text: "Disconnected", tone: "neutral" as const };
-      return <StatusPill tone={status.tone}>{status.text}</StatusPill>;
-    },
-  },
-  {
-    id: "quality",
-    header: "Quality",
-    width: "fit",
-    cell: ({ account: a }) => {
-      const quality = qualityLabel(a.quality_rating);
-      return quality ? <StatusPill tone={quality.tone}>{sentenceCase(quality.text.replace("Quality ", ""))}</StatusPill> : (a.quality_rating ?? "Not rated yet");
-    },
-  },
-  {
-    id: "limit",
-    header: "Daily limit",
-    width: "fit",
-    hideBelow: "xl",
-    // A tier Meta adds that `limitLabel` cannot read is shown as Meta sent it, not hidden.
-    cell: ({ account: a }) => limitLabel(a.messaging_limit) ?? a.messaging_limit ?? "Not set by Meta yet",
-  },
-  {
-    id: "key",
-    header: "Meta key",
-    width: "fit",
-    hideBelow: "xl",
-    cell: ({ account: a }) =>
-      a.token_state === "invalid" || a.token_state === "expiring" ? (
-        <StatusPill tone={a.token_state === "invalid" ? "stop" : "warn"}>{sentenceCase(keyLine(a))}</StatusPill>
-      ) : (
-        sentenceCase(keyLine(a))
-      ),
-  },
-  {
-    id: "templates",
-    header: "Templates",
-    className: "sm:min-w-28",
-    hideBelow: "xl",
-    cell: ({ account: a }) => templatesLine(a),
-  },
-];
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint" />
+    </li>
+  );
+}

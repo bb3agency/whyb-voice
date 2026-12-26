@@ -1,4 +1,3 @@
-import { sentenceCase } from "@/components/admin/kit";
 import type { HostedVoice } from "@/lib/api/opsHostedVoices";
 
 /**
@@ -91,13 +90,10 @@ export function findByVoiceId(voices: HostedVoice[], pasted: string): HostedVoic
   return voices.find((voice) => voice.vendor_id === id || voice.voice_id === id) ?? null;
 }
 
-/** "Indian English accent · Female · Calm, warm" — the facts a row prints under the name. */
+/** "Female, Telugu, calm": the facts a row prints beside the name. */
 export function metaLine(voice: HostedVoice): string {
-  const parts: string[] = [];
-  const accent = accentOf(voice);
-  if (accent) parts.push(voice.source === "engine" ? `${accent} accent` : accent);
   const gender = genderOf(voice);
-  if (gender) parts.push(sentenceCase(gender));
-  if (voice.tones.length) parts.push(sentenceCase(voice.tones.join(", ")));
-  return parts.join(" · ");
+  const accent = accentOf(voice);
+  const words = [gender, accent, ...voice.tones].filter((word): word is string => Boolean(word)).join(", ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

@@ -144,8 +144,19 @@ describe("announcements screen", () => {
     });
     expect(await screen.findByText(SHOWING.message)).toBeTruthy();
     expect(screen.getByText("Showing now")).toBeTruthy();
-    expect(screen.getByText("Heads up for every client")).toBeTruthy();
-    expect(screen.getByText(/until ended/)).toBeTruthy();
+    expect(screen.getByText("Until ended")).toBeTruthy();
+    // Its kind, who sees it and the hour are one press away.
+    fireEvent.click(screen.getByRole("button", { name: "About this announcement" }));
+    expect(await screen.findByText("Heads up for every client.")).toBeTruthy();
+    expect(screen.getByText(/to when it is ended, India time\./)).toBeTruthy();
+  });
+
+  it("names who sees one that is not for everybody, on its row", async () => {
+    renderAdminPage(<AnnouncementsScreen />, {
+      "/v1/admin/me": ME,
+      "/v1/admin/announcements": { items: [{ ...SHOWING, audience: "trial" }], total: 1 },
+    });
+    expect(await screen.findByText("Trial accounts")).toBeTruthy();
   });
 
   it("says when the list is only the newest slice of the total", async () => {

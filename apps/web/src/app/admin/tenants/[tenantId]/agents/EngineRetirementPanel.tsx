@@ -7,7 +7,6 @@ import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { HAIRLINE_LIST, StatusPill } from "@/components/admin/kit";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { Section } from "@/components/console/section";
 import { ProblemNotice, RestrictionNote, formatCount, type NoticeTone } from "@/components/ui";
 import {
   useCheckRetirement,
@@ -65,14 +64,11 @@ export function EngineRetirementPanel({
   const shown = run.data ?? check.data;
 
   return (
-    <Section
-      panel
-      headingLevel={3}
-      title="Agents set up the old way"
-      description="They take calls through a set-up of their own, not their line or campaign."
-      info="Agents published before lines existed. A check changes nothing. Moving keeps the same numbers, and callers hear no gap."
-    >
+    <>
       <div className="space-y-4">
+        <p className="text-body text-ink-muted">
+          They take calls through a set-up of their own, not their line or campaign.
+        </p>
         <RestrictionNote reason={write.reason} />
         <div className="flex flex-wrap gap-2">
           <ActionButton
@@ -116,7 +112,7 @@ export function EngineRetirementPanel({
           </p>
         </ConfirmDialog>
       )}
-    </Section>
+    </>
   );
 }
 

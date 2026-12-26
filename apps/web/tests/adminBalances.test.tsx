@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import BalancesPage from "@/app/admin/balances/page";
@@ -32,26 +32,42 @@ const routes = (data: unknown, more: Record<string, unknown> = {}, me: AdminMe =
   ...more,
 });
 const FAILS = () => new Response("{}", { status: 500 });
-const details = (name = "Google Gemini") => screen.findByRole("button", { name: `Details of ${name}` });
+/** Opens a row by its name and hands back all of it. */
+const openRow = async (name = "Google Gemini") => {
+  const button = await screen.findByRole("button", { name });
+  if (button.getAttribute("aria-expanded") !== "true") fireEvent.click(button);
+  return button.closest("section")!;
+};
+const WARNED = "Who is warned";
+const AT_META = "WhatsApp set-up";
+
+// A row remembers that it was open, per browser.
+beforeEach(() => window.localStorage.clear());
 
 describe("the balances page", () => {
   it("leads with the worst service a call needs, and says where the figure comes from", async () => {
     const low = service({ state: "very_low", left_text: "About ₹88", days_left: "1.9" });
     await renderAdminRoute(<BalancesPage />, routes(balances([low, service(UNKNOWN)])));
-    expect(await screen.findByText("Calls may stop soon.")).toBeTruthy();
-    const table = screen.getByRole("table", { name: "Outside services" });
-    expect(within(table).getAllByText("Very low").length).toBeGreaterThan(0);
-    expect(within(table).getByText("About ₹88")).toBeTruthy();
-    expect(within(table).getByText(/^Our estimate, /)).toBeTruthy();
-    const pay = within(table).getAllByRole("link", { name: /^Pay\. Open their billing/ })[0]!;
-    expect(pay.getAttribute("target")).toBe("_blank");
+    expect(await screen.findByText("Calls may stop soon")).toBeTruthy();
+    // Folded, the row says how long it lasts and what is left.
+    const folded = screen.getByRole("button", { name: "Google Gemini" }).closest("section")!;
+    expect(within(folded).getAllByText("About 1 day")[0]!.getAttribute("data-tone")).toBe("stop");
+    expect(within(folded).getAllByText("About ₹88").length).toBeGreaterThan(0);
+    const row = await openRow();
+    expect(within(row).getByText("Very low")).toBeTruthy();
+    expect(within(row).getByText("If it runs out: Every call stops.")).toBeTruthy();
+    expect(within(row).getByText(/^Our estimate, 20 Dec/)).toBeTruthy();
+    expect(within(row).getByRole("link", { name: /^Open their billing/ }).getAttribute("target")).toBe("_blank");
   });
 
   it("never calls what it does not know fine", async () => {
     await renderAdminRoute(<BalancesPage />, routes(balances([service(UNKNOWN)])));
-    expect(await screen.findByText("We cannot say.")).toBeTruthy();
+    expect(await screen.findByText("We cannot say")).toBeTruthy();
     expect(screen.queryByText("Fine")).toBeNull();
-    expect(screen.queryByText("Nothing is running out.")).toBeNull();
+    // No tick, and no figure made up.
+    const row = screen.getByRole("button", { name: "Our server" }).closest("section")!;
+    expect(within(row).queryByRole("img", { name: "Done" })).toBeNull();
+    expect(row.textContent).toContain("No figureNot known");
   });
 
   it("leads with a service calls need that nobody knows about, on the page and on the home card", async () => {
@@ -60,17 +76,18 @@ describe("the balances page", () => {
     const data = balances([service({}), unsure]);
     await renderAdminRoute(<BalancesPage />, routes(data));
     expect(await screen.findByText(said)).toBeTruthy();
-    expect(screen.queryByText("Nothing is running out.")).toBeNull();
     cleanup();
     await renderAdminRoute(<BalancesHomeCard />, routes(data));
     expect(await screen.findByText(said)).toBeTruthy();
     expect(screen.queryByText(/running out/)).toBeNull();
   });
 
-  it("still says nothing is running out when only a service calls do not need is unknown", async () => {
+  it("says nothing over the rows when only a service calls do not need is unknown", async () => {
     const aside = service({ ...UNKNOWN, needed_for_calls: false });
     await renderAdminRoute(<BalancesPage />, routes(balances([service({}), aside])));
-    expect(await screen.findByText("Nothing is running out.")).toBeTruthy();
+    const fine = (await screen.findByRole("button", { name: "Google Gemini" })).closest("section")!;
+    expect(within(fine).getByRole("img", { name: "Done" })).toBeTruthy();
+    expect(screen.queryByText(/We do not know|We cannot say|may stop/)).toBeNull();
   });
 
   it("says that calls have stopped, since when, and what they wait for", async () => {
@@ -79,8 +96,10 @@ describe("the balances page", () => {
       <BalancesPage />,
       routes(balances([out], { calls_stopped: { since: "2026-12-20T10:41:00Z", services: ["gemini"] } })),
     );
-    expect((await screen.findByRole("alert")).textContent).toContain("once Google Gemini is put right");
-    expect(screen.getByText("Calls have stopped.")).toBeTruthy();
+    const said = (await screen.findByRole("alert")).textContent;
+    expect(said).toContain("Calls have stopped. No calls since 20 Dec");
+    expect(said).toContain("Google Gemini has run out.");
+    expect(said).toContain("once Google Gemini is put right");
   });
 
   it("says a refused key is a key, not money", async () => {
@@ -97,11 +116,12 @@ describe("the balances page", () => {
   it("keeps the last good figure, and its age, when a service cannot be read", async () => {
     const stale = service({ known_by: "read", left_text: "₹8,420", read_failed_at: "2026-12-20T11:00:00Z" });
     await renderAdminRoute(<BalancesPage />, routes(balances([stale])));
-    expect(await screen.findByText("₹8,420")).toBeTruthy();
-    expect(screen.getByText("Could not be read.").parentElement!.textContent).toMatch(/From 20 Dec/);
+    expect(await screen.findByText(/^₹8,420, last read 20 Dec/)).toBeTruthy();
+    expect(screen.getByText("Could not be read", { selector: "[data-pill]" })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Done" })).toBeNull();
   });
 
-  it("offers one button for a service not set up, with its steps, its one key field and its address", async () => {
+  it("says a service is not set up, with its steps, its one key field and its address", async () => {
     const unset = service({
       ...UNKNOWN,
       key: "sarvam",
@@ -114,14 +134,22 @@ describe("the balances page", () => {
       },
     });
     await renderAdminRoute(<BalancesPage />, routes(balances([unset])));
-    fireEvent.click(await screen.findByRole("button", { name: "Set up Sarvam" }));
-    const drawer = await screen.findByRole("dialog");
+    expect((await screen.findAllByText("Set it up", { selector: "[data-pill]" })).length).toBe(1);
+    const drawer = await openRow("Sarvam");
     expect(within(drawer).getByText("Open Sarvam, then API keys.")).toBeTruthy();
     expect(drawer.textContent).toContain("https://api.example.com/hooks/v1/x");
     expect(within(drawer).getByRole("button", { name: /Copy webhook address/ })).toBeTruthy();
     const field = within(drawer).getByRole("link", { name: "Open the field for its key" });
     expect(field.getAttribute("href")).toContain("credential=sarvam_voice_api_key");
-    expect(screen.queryByRole("button", { name: "Details of Sarvam" })).toBeNull();
+  });
+
+  it("keeps the services not in use, whole, under one row", async () => {
+    const setup = { steps: ["Open Bolna, then API keys."], credential: null, setting: null, webhook_url: null };
+    await renderAdminRoute(<BalancesPage />, routes(balances([service({}), service({ ...UNKNOWN, key: "bolna", name: "Bolna", in_use: false, setup })])));
+    const row = await openRow("Not in use");
+    expect(row.textContent).toContain("1 service");
+    fireEvent.click(within(row).getByRole("heading", { name: "Bolna: set it up" }));
+    expect(within(row).getByText("Open Bolna, then API keys.")).toBeTruthy();
   });
 
   it("records a top-up with its day from the drawer", async () => {
@@ -130,14 +158,13 @@ describe("the balances page", () => {
       <BalancesPage />,
       routes(balances([service({})]), { [`POST ${path}`]: service({}) }),
     );
-    fireEvent.click(await details());
-    const drawer = await screen.findByRole("dialog");
-    fireEvent.click(within(drawer).getByRole("radio", { name: "Top-up" }));
+    const drawer = await openRow();
+    fireEvent.click(await within(drawer).findByRole("radio", { name: "Top-up" }));
     fireEvent.change(within(drawer).getByLabelText("Credit that landed, without tax"), { target: { value: "1000" } });
-    // A typed figure is not dropped without a question.
-    fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
-    expect(within(drawer).getByText(/Close without saving\?/)).toBeTruthy();
-    fireEvent.click(within(drawer).getByRole("button", { name: "Keep editing" }));
+    // A typed figure outlives the row being folded.
+    fireEvent.click(within(drawer).getByRole("button", { name: "Google Gemini" }));
+    await openRow();
+    expect((within(drawer).getByLabelText("Credit that landed, without tax") as HTMLInputElement).value).toMatch(/1,?000/);
     fireEvent.click(within(drawer).getByRole("button", { name: "Save the top-up" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === path)).toBe(true));
     const sent = JSON.parse(calls.find((c) => c.method === "POST" && c.path === path)!.body!) as Record<string, string>;
@@ -159,9 +186,8 @@ describe("the balances page", () => {
       <BalancesPage />,
       routes(balances([plan]), { [`POST ${path}`]: plan }),
     );
-    fireEvent.click(await details("Cartesia"));
-    const drawer = await screen.findByRole("dialog");
-    fireEvent.change(within(drawer).getByLabelText("A month"), { target: { value: "200" } });
+    const drawer = await openRow("Cartesia");
+    fireEvent.change(await within(drawer).findByLabelText("A month"), { target: { value: "200" } });
     fireEvent.click(within(drawer).getByRole("button", { name: "Save the allowance" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === path)).toBe(true));
     expect(JSON.parse(calls.find((c) => c.method === "POST" && c.path === path)!.body!)).toEqual({
@@ -183,9 +209,8 @@ describe("the balances page", () => {
       allowance: { used: "10", limit: "200", unit: "credits", resets_on: "2027-01-05" },
     });
     await renderAdminRoute(<BalancesPage />, routes(balances([before]), { [`POST ${path}`]: after }));
-    fireEvent.click(await details("Cartesia"));
-    const drawer = await screen.findByRole("dialog");
-    fireEvent.change(within(drawer).getByLabelText("A month"), { target: { value: "200" } });
+    const drawer = await openRow("Cartesia");
+    fireEvent.change(await within(drawer).findByLabelText("A month"), { target: { value: "200" } });
     fireEvent.change(within(drawer).getByLabelText("Used so far"), { target: { value: "10" } });
     fireEvent.click(within(drawer).getByRole("button", { name: "Save the allowance" }));
     await waitFor(() => expect(within(drawer).getByLabelText(/Renews on/).textContent).toContain("5 Jan 2027"));
@@ -198,20 +223,29 @@ describe("the balances page", () => {
       <BalancesPage />,
       routes(balances([warned]), { [`POST ${path}`]: warned }),
     );
-    fireEvent.click(await details());
+    await openRow();
     fireEvent.click(await screen.findByRole("button", { name: "Stop daily reminders" }));
     await waitFor(() => expect(calls.some((c) => c.path === path)).toBe(true));
   });
 
   it("lets an admin who may not see the figures set their own warnings", async () => {
     const { calls } = await renderAdminRoute(<BalancesPage />, routes(balances([]), {}, OPERATOR));
+    await openRow(WARNED);
     expect(await screen.findByRole("switch", { name: "Warn me by email" })).toBeTruthy();
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Google Gemini" })).toBeNull();
     expect(calls.some((c) => c.path === BALANCES_PATH)).toBe(false);
   });
 });
 
 describe("how I am warned", () => {
+  it("says on the row who is warned, how and from when", async () => {
+    await renderAdminRoute(<BalancesPage />, routes(balances([service({})])));
+    expect(await screen.findByText("You, by email, at 7 days")).toBeTruthy();
+    cleanup();
+    await renderAdminRoute(<BalancesPage />, routes(balances([service({})]), { [WARNINGS_PATH]: warnings({ email_on: false }) }));
+    expect(await screen.findByText("You are not warned")).toBeTruthy();
+  });
+
   it("adds a number and confirms it with the code", async () => {
     const number_masked = "+91 ••••• ••345";
     const { calls } = await renderAdminRoute(
@@ -221,6 +255,7 @@ describe("how I am warned", () => {
         [`POST ${WARNINGS_PATH}/number/confirm`]: warnings({ number_masked, number_confirmed: true, whatsapp_on: true }),
       }),
     );
+    await openRow(WARNED);
     fireEvent.change(await screen.findByLabelText("Your WhatsApp number"), { target: { value: "9000012345" } });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
     fireEvent.change(await screen.findByLabelText("Code from WhatsApp"), { target: { value: "123456" } });
@@ -237,6 +272,7 @@ describe("how I am warned", () => {
         [`DELETE ${WARNINGS_PATH}/number`]: warnings(),
       }),
     );
+    await openRow(WARNED);
     fireEvent.click(await screen.findByRole("button", { name: "Remove number" }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     const dialog = await screen.findByRole("dialog", { name: "Remove your number?" });
@@ -273,6 +309,7 @@ describe("how I am warned", () => {
         [`POST ${WARNINGS_PATH}/templates`]: warnings().whatsapp,
       }),
     );
+    await openRow(AT_META);
     fireEvent.click(await screen.findByRole("button", { name: "Send to Meta" }));
     await waitFor(() => expect(calls.some((c) => c.path === `${WARNINGS_PATH}/templates`)).toBe(true));
   });
@@ -284,6 +321,8 @@ describe("how I am warned", () => {
         [WARNINGS_PATH]: warnings({}, { state: "not_set_up", missing: ["whatsapp_cloud_account_id"] }),
       }),
     );
+    const row = await openRow(AT_META);
+    expect(row.textContent).toContain("1 setting missing");
     const link = await screen.findByRole("link", { name: "Fill in WhatsApp business account ID" });
     expect(link.getAttribute("href")).toContain("setting=whatsapp_cloud_account_id");
   });
@@ -291,6 +330,8 @@ describe("how I am warned", () => {
   it("says when the last warning did not arrive", async () => {
     const last_email = { at: "2026-12-20T10:00:00Z", state: "failed" as const };
     await renderAdminRoute(<BalancesPage />, routes(balances([]), { [WARNINGS_PATH]: warnings({ last_email }) }));
+    // On the folded row, and with its time inside.
+    expect(await screen.findByText("The last one did not arrive")).toBeTruthy();
     expect(await screen.findByText(/^Last warning did not arrive, 20 Dec/)).toBeTruthy();
   });
 
@@ -299,6 +340,7 @@ describe("how I am warned", () => {
       <BalancesPage />,
       routes(balances([]), { [`POST ${WARNINGS_PATH}/test`]: { email: "sent", whatsapp: "waiting_for_meta" } }),
     );
+    await openRow(WARNED);
     fireEvent.click(await screen.findByRole("button", { name: "Send me a test" }));
     expect(await screen.findByText("Email sent. WhatsApp is waiting for Meta.")).toBeTruthy();
   });

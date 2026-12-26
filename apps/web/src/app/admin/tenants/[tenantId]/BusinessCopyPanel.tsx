@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { Why } from "@/components/why";
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import {
   FIELD_INLINE,
@@ -26,7 +25,7 @@ import {
 } from "@/lib/api/businessCopy";
 import { lookup } from "@/lib/lookup";
 
-import { FoldedPanel } from "./FoldedPanel";
+import { ClientRow } from "./clientRows";
 
 const TRIGGER: Record<string, string> = {
   signup: "account created",
@@ -42,6 +41,34 @@ const TRIGGER: Record<string, string> = {
  * what that cost and who paid, why the last run wrote nothing if it did not, and a refresh
  * at our cost (`ops:manage`, audited), as "Suggest again" is for the business type.
  */
+export function BusinessCopyRow({ tenantId }: { tenantId: string }) {
+  const copy = useAdminBusinessCopy(tenantId);
+  const data = copy.data;
+  return (
+    <ClientRow
+      id="business-examples"
+      title="Business examples"
+      tone="generate"
+      icon={Sparkles}
+      failed={copy.isError && !data}
+      value={
+        data === undefined
+          ? null
+          : data.refreshing
+            ? "Being written"
+            : data.stop_reason
+              ? "The last try wrote nothing"
+              : data.generated_at
+                ? `Written ${formatIST(data.generated_at)}`
+                : "Not written yet"
+      }
+      hint="What the AI worked out about this business, and what we set by hand."
+    >
+      <BusinessCopyPanel tenantId={tenantId} />
+    </ClientRow>
+  );
+}
+
 export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
   const copy = useAdminBusinessCopy(tenantId);
   const refresh = useAdminRefreshBusinessCopy(tenantId);
@@ -59,31 +86,18 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
 
   if (copy.isError && !copy.data)
     return (
-      <Section panel headingLevel={3} title="Business examples">
-        <ProblemNotice what="The business examples did not load." error={copy.error} onRetry={() => void copy.refetch()} />
-      </Section>
+      <ProblemNotice what="The business examples did not load." error={copy.error} onRetry={() => void copy.refetch()} />
     );
   if (!copy.data)
     return (
-      <Section panel headingLevel={3} title="Business examples">
-        <Skeleton rows={2} label="Loading the business examples" />
-      </Section>
+      <Skeleton rows={2} label="Loading the business examples" />
     );
   const data = copy.data;
   // Pressing the row's button must not make a notice appear above it and push it away.
   const quiet = asked === "notice" || (!refresh.isPending && !refresh.isSuccess);
   const learning = !data.refreshing && !profileJudged(data) && quiet;
   return (
-    <FoldedPanel
-      title="Business examples"
-      subtitle={
-        data.stop_reason
-          ? "The last try wrote nothing."
-          : "What the AI worked out about this business, and what we set by hand."
-      }
-      // Nothing is judged yet, so there is something here for us to press.
-      defaultOpen={learning}
-    >
+    <div className="space-y-3">
       {/* Every account is re-judged once when the copy prompt changes; until then no
           capability is judged, and the rows below would be six unexplained blanks. */}
       {learning && (
@@ -181,7 +195,7 @@ export function BusinessCopyPanel({ tenantId }: { tenantId: string }) {
       </SettingRows>
       <ProblemNotice error={refresh.error} />
       <ProblemNotice error={setCapability.error} />
-    </FoldedPanel>
+    </div>
   );
 }
 

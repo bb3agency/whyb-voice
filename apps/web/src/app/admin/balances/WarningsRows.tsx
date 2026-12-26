@@ -4,18 +4,20 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { BellRing, MessageCircle } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { lookup } from "@/lib/lookup";
 import { configHref } from "@/app/admin/ops/config/configSections";
+import { FoldGroup, FoldSection, NOT_LOADED } from "@/app/c/[slug]/campaigns/FoldSection";
 import { FormEnd } from "@/components/admin/writeEnd";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { ActionRow, ActionRows } from "@/components/console/actionRow";
-import { Panel } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowBody, RowValue } from "@/components/console/rowValue";
+import { TEXT_ACTION } from "@/components/console/section";
 import { SettingRow, SettingRows } from "@/components/console/settingRow";
 import { StatusPill } from "@/components/console/statusPill";
 import { Why } from "@/components/why";
@@ -58,33 +60,66 @@ const WHATSAPP_STATE: Record<OwnWhatsApp["state"], { tone: NoticeTone; word: str
 /** A switch whose name is for a screen reader only: no gap is left where its words would stand. */
 const BARE_SWITCH = "[&>label]:gap-0";
 
-export function WarningsPanels() {
+export function WarningsRows({ lowDays }: { lowDays: number | null }) {
   const warnings = useMyWarnings();
   const manage = useAdminAccess("ops:manage", "send messages to Meta");
-  if (warnings.isPending) {
-    return (
-      <Panel>
-        <Skeleton rows={3} />
-      </Panel>
-    );
-  }
-  if (!warnings.data) {
-    return (
-      <Panel>
-        <ProblemNotice
-          error={warnings.error}
-          what="Your warnings did not load."
-          onRetry={() => void warnings.refetch()}
-        />
-      </Panel>
-    );
-  }
-  if (warnings.data.whatsapp.state === "ready") return <MyWarnings data={warnings.data} />;
+  const data = warnings.data;
+  const own = data?.whatsapp;
+  const meta = own ? lookup(WHATSAPP_STATE, own.state) : undefined;
   return (
-    <div className="grid grid-cols-1 gap-(--panel-gap) xl:grid-cols-2">
-      <MyWarnings data={warnings.data} />
-      <AtMeta own={warnings.data.whatsapp} maySend={manage.allowed} refusal={manage.refused ? manage.reason : null} />
+    <div className={OPEN_ALL_UNDER}>
+      <FoldGroup rows className={EVEN_ROWS}>
+        <FoldSection
+          id="who-is-warned"
+          title="Who is warned"
+          tone="details"
+          icon={BellRing}
+          hint="You hear once when a service is low, very low, out, and fine again. Very low and out repeat daily."
+          info="If nobody has a way on and calls stop, every admin is emailed."
+          value={data ? <WarnedNow data={data} lowDays={lowDays} /> : warnings.isPending ? undefined : NOT_LOADED}
+        >
+          <RowBody>
+            {data ? (
+              <MyWarnings data={data} />
+            ) : warnings.isPending ? (
+              <Skeleton rows={3} />
+            ) : (
+              <ProblemNotice error={warnings.error} what="Your warnings did not load." onRetry={() => void warnings.refetch()} />
+            )}
+          </RowBody>
+        </FoldSection>
+        {own && own.state !== "ready" ? (
+          <FoldSection
+            id="whatsapp-set-up"
+            title="WhatsApp set-up"
+            tone="settings"
+            icon={MessageCircle}
+            hint="Meta approves each message first. Sending starts by itself once it has. Email goes out meanwhile."
+            value={
+              <RowValue chip={meta?.word ?? "Not known"} tone={meta?.tone ?? "neutral"}>
+                {own.missing.length > 0 ? `${formatCountOf(own.missing.length, "setting")} missing` : "Warnings by WhatsApp"}
+              </RowValue>
+            }
+          >
+            <RowBody>
+              <AtMeta own={own} maySend={manage.allowed} refusal={manage.refused ? manage.reason : null} />
+            </RowBody>
+          </FoldSection>
+        ) : null}
+      </FoldGroup>
     </div>
+  );
+}
+
+/** "You, by email, at 7 days", and whether the last warning ever got there. */
+function WarnedNow({ data, lowDays }: { data: AdminWarnings; lowDays: number | null }) {
+  const ways = [data.email_on ? "email" : null, data.whatsapp_on && data.number_confirmed ? "WhatsApp" : null].filter(Boolean);
+  const lost = data.last_email?.state === "failed" || data.last_whatsapp?.state === "failed";
+  if (ways.length === 0) return <RowValue chip="You are not warned" />;
+  return (
+    <RowValue chip={lost ? "The last one did not arrive" : null} tone="stop">
+      {`You, by ${ways.join(" and ")}${lowDays === null ? "" : `, at ${formatCountOf(lowDays, "day")}`}`}
+    </RowValue>
   );
 }
 
@@ -99,16 +134,7 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
   const saving = setting.isPending;
   const codeReady = data.whatsapp.messages.some((m) => m.key === "admin_code" && m.status === "approved") && data.whatsapp.number_connected;
   return (
-    <Section
-      panel
-      title="Warn me"
-      info={
-        <>
-          <p>You hear once when a service is low, very low, out, and fine again. Very low and out repeat daily.</p>
-          <p>If nobody has a way on and calls stop, every admin is emailed.</p>
-        </>
-      }
-    >
+    <>
       <SettingRows className="[&>*:first-child]:pt-0">
         <SettingRow
           label="Email"
@@ -186,7 +212,7 @@ function MyWarnings({ data }: { data: AdminWarnings }) {
           {testing.data ? testWords(testing.data) : told(data)}
         </p>
       </div>
-    </Section>
+    </>
   );
 }
 
@@ -399,11 +425,7 @@ function AtMeta({ own, maySend, refusal }: { own: OwnWhatsApp; maySend: boolean;
   const submit = useActionFeedback(submitting, { errorDisplay: "inline" });
   const unsent = own.messages.some((m) => m.status === "not_sent");
   return (
-    <Section
-      panel
-      title="WhatsApp set-up"
-      info={<p>Meta approves each message first. Sending starts by itself once it has. Email goes out meanwhile.</p>}
-    >
+    <>
       <ActionRows label="What our WhatsApp still needs">
         {own.missing.map((key) => {
           const setting = lookup(SETTING_NAME, key);
@@ -453,7 +475,7 @@ function AtMeta({ own, maySend, refusal }: { own: OwnWhatsApp; maySend: boolean;
           </FormEnd>
         </div>
       ) : null}
-    </Section>
+    </>
   );
 }
 

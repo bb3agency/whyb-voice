@@ -49,7 +49,7 @@ export function AccountStateBanner({ tenantId, status }: { tenantId: string; sta
       <NoticeBox
         tone="stop"
         title="This account is closed."
-        action={<RowLink href={`/admin/tenants/${tenantId}/closure`}>Closing the account</RowLink>}
+        action={<RowLink href={`/admin/tenants/${tenantId}/closure`}>Close the account</RowLink>}
         info="Closing the account shows whether their records are erased yet and when they go. It is also the one way to reopen the account while nothing has been deleted."
       >
         Nobody at the client can sign in, and no call, campaign or publish runs.

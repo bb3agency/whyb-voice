@@ -4,6 +4,8 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useState } from "react";
 import { UserPlus } from "lucide-react";
 
+import { ROW_LIST, RowsFoot } from "@/app/admin/ops/OpenRow";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { forbiddenReason, isForbidden } from "@/app/admin/withheld";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
@@ -101,7 +103,7 @@ export function OperatorsScreen({
 
   if (isForbidden(list.error)) {
     return (
-      <PageStack rows>
+      <PageStack>
         <Panel>
           <Refused reason={forbiddenReason(list.error) ?? ONLY_SUPER_ADMINS} />
         </Panel>
@@ -110,32 +112,22 @@ export function OperatorsScreen({
   }
 
   return (
-    <PageStack rows>
+    <PageStack>
+      <CampaignTop list />
       <PageTop
-        summaryPending={list.isLoading && "4 people can sign in, 2 of them super admins. 1 has not used the setup link."}
-        summary={
-          operators ? (
-            <>
-              <b>
-                {formatCount(signIn.length)} {signIn.length === 1 ? "person" : "people"}
-              </b>{" "}
-              can sign in, {formatCount(supers)} of them {supers === 1 ? "a super admin" : "super admins"}.
-              {waiting > 0 ? ` ${formatCount(waiting)} ${waiting === 1 ? "has" : "have"} not used the setup link.` : ""}{" "}
-              <InfoTip label="this list">
-                People whose access was removed are not listed. Their names stay on what they decided.
-              </InfoTip>
-            </>
-          ) : undefined
-        }
         actions={
           <button
             type="button"
             className={PRIMARY_BUTTON}
             disabled={restriction !== null}
+            aria-label="Add admin"
             onClick={() => setAdding(true)}
           >
             <UserPlus aria-hidden className="h-4 w-4" />
-            Add admin
+            {/* Beside the page's name on a phone, where there is room for one word. */}
+            <span>
+              Add<span className="max-sm:hidden"> admin</span>
+            </span>
           </button>
         }
       />
@@ -150,21 +142,25 @@ export function OperatorsScreen({
         </NoticeBox>
       )}
 
-      <Panel>
-        {list.error != null && (
+      {list.error != null && (
+        <Panel>
           <ProblemNotice
             error={list.error}
             what="Admin accounts did not load."
             onRetry={() => void list.refetch()}
           />
-        )}
+        </Panel>
+      )}
 
-        {/* No "you are the only admin" fallback: wrong, it answers "who else can reach every
-            client's data" with a reassurance nobody checked. */}
-        {list.isLoading ? (
+      {/* No "you are the only admin" fallback: wrong, it answers "who else can reach every
+          client's data" with a reassurance nobody checked. */}
+      {list.isLoading ? (
+        <Panel>
           <Skeleton rows={3} />
-        ) : !operators ? null : operators.length ? (
-          <ul aria-label="Admin accounts" className="divide-y divide-line">
+        </Panel>
+      ) : !operators ? null : operators.length ? (
+        <div>
+          <ul aria-label="Admin accounts" className={ROW_LIST}>
             {operators.map((operator) => (
               <OperatorRow
                 key={operator.id}
@@ -174,13 +170,25 @@ export function OperatorsScreen({
               />
             ))}
           </ul>
-        ) : (
+          <RowsFoot>
+            <p>
+              {formatCount(signIn.length)} {signIn.length === 1 ? "person" : "people"} can sign in,{" "}
+              {formatCount(supers)} of them {supers === 1 ? "a super admin" : "super admins"}.
+              {waiting > 0 ? ` ${formatCount(waiting)} ${waiting === 1 ? "has" : "have"} not used the setup link.` : ""}{" "}
+              <InfoTip label="this list">
+                People whose access was removed are not listed. Their names stay on what they decided.
+              </InfoTip>
+            </p>
+          </RowsFoot>
+        </div>
+      ) : (
+        <Panel>
           <EmptyState
             message="No admin accounts are listed."
             hint="Reload the page. If still empty, treat it as an incident."
           />
-        )}
-      </Panel>
+        </Panel>
+      )}
 
       {adding && <AddOperatorDrawer onClose={() => setAdding(false)} />}
     </PageStack>

@@ -2,13 +2,10 @@
 
 import { use } from "react";
 
-import { KycScreen } from "./KycScreen";
+import { ComplianceTab } from "../compliance/ComplianceTab";
 
-export default function TenantKycPage({
-  params,
-}: {
-  params: Promise<{ tenantId: string }>;
-}) {
+/** The kyc address: its row of the tab, open and in view. */
+export default function TenantKycPage({ params }: { params: Promise<{ tenantId: string }> }) {
   const { tenantId } = use(params);
-  return <KycScreen tenantId={tenantId} />;
+  return <ComplianceTab tenantId={tenantId} at="/kyc" />;
 }

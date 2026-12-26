@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
+import { Building2 } from "lucide-react";
 
+import { lastCallWords } from "@/app/admin/lastCall";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { RowMenu, type RowMenuItem } from "@/components/arc/menu";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { AgentMark } from "@/components/console/agentMark";
 import { EmptyState } from "@/components/console/emptyState";
-import { FoldPanel } from "@/components/console/foldPanel";
-import { Section, TEXT_ACTION_SM } from "@/components/console/section";
+import { TEXT_ACTION_SM } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import {
   MonoValue,
   SECONDARY_BUTTON_SM,
@@ -34,6 +36,8 @@ import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
 
 import { ReadFailure } from "@/components/admin/readFailure";
+import { OpenRow, ROW_END, ROW_LIST } from "../OpenRow";
+import { useOpenRows } from "../useOpenRows";
 import { ActionLink } from "./actionLink";
 import { StatusNotice } from "./StatusNotice";
 
@@ -88,11 +92,12 @@ export function fixPrompt(incident: HealerIncident): string {
 
 /**
  * The open problems in three parts: what needs a person now, what waits for something else,
- * and what the healer is still working on. Only the first is open and counted at the top of
- * the page, so a wait never reads as work to do.
+ * and what the healer is still working on. The first is the page's own card and is counted there; the
+ * others are rows beside the healer's records (`useProblems` hands them over), so a wait never reads as
+ * work to do.
  */
-export function Problems() {
-  const incidents = useHealerIncidents();
+export function useProblems(ready: boolean) {
+  const incidents = useHealerIncidents(ready);
   const retry = useRetryIncident();
   const retryFeedback = useActionFeedback(retry, {
     errorTitle: "Could not ask for a fresh check",
@@ -115,89 +120,103 @@ export function Problems() {
     arrive();
   }, [resolveFeedback.status, arrive]);
 
-  const items = incidents.data?.items ?? [];
+  const items = incidents.data ? incidents.data.items : [];
   const inBucket = (bucket: HealerIncident["bucket"]) => items.filter((i) => i.bucket === bucket);
   const waiting = inBucket("waiting");
   const working = inBucket("working");
   // Everything else, so a bucket newer than this page is work to look at and never "Nothing needs you".
   const yours = items.filter((i) => !waiting.includes(i) && !working.includes(i));
-  const groups = (list: HealerIncident[]) => (
-    <Groups
+  const rows = (list: HealerIncident[]) => (
+    <ProblemRows
       items={list}
       retrying={retry.isPending}
       onRetry={(id) => retryFeedback.run(id)}
       onResolve={setResolving}
     />
   );
+  const dialog = resolving && (
+    <ConfirmDialog
+      title="Mark this as handled?"
+      confirmLabel="Mark as handled"
+      tone="primary"
+      pendingLabel="Marking…"
+      status={resolveFeedback.status}
+      error={resolve.error}
+      onCancel={() => {
+        resetIfSettled(resolve);
+        setResolving(null);
+      }}
+      onConfirm={() => resolveFeedback.run(resolving.id)}
+    >
+      “{resolving.problem}” closes. Any line it is holding is given back and any campaign it paused is
+      resumed, so do this only once the cause is fixed.
+    </ConfirmDialog>
+  );
+  return { incidents, items, yours, waiting, working, rows, headingRef, dialog };
+}
 
+/** How many problems show before "Show all". */
+const SHOWN_FIRST = 5;
+
+/** What needs a person now. `total` is the server's count, which the list may be cut short of. */
+export function NeedsYou({ problems, total }: { problems: ReturnType<typeof useProblems>; total: number | undefined }) {
+  const { incidents, yours, rows, headingRef } = problems;
+  const [all, setAll] = useState(false);
+  const waiting = total ?? yours.length;
   return (
-    <>
-      <Section
-        panel
-        title={
+    <section aria-labelledby="healer-needs-you" className={ROW_LIST}>
+      <div className="flex items-center justify-between gap-3 px-(--panel-x) py-3">
+        <h2 id="healer-needs-you" className="text-body font-semibold text-ink">
           <span ref={headingRef} tabIndex={-1} className="scroll-mt-24 outline-none">
-            Needs you now
+            Needs you
           </span>
-        }
-      >
-        {incidents.error != null && (
+        </h2>
+        {incidents.data && waiting > 0 ? <StatusPill tone="stop">{formatCount(waiting)}</StatusPill> : null}
+      </div>
+      {incidents.error != null && (
+        <div className={IN_CARD}>
           <ReadFailure
             error={incidents.error}
             what="The problems did not load."
             onRetry={() => void incidents.refetch()}
           />
-        )}
-        {incidents.isLoading ? (
-          <Skeleton rows={3} label="Loading problems" />
-        ) : !incidents.data ? null : yours.length === 0 ? (
+        </div>
+      )}
+      {!incidents.data ? (
+        incidents.error != null ? null : (
+          <div className={IN_CARD}>
+            <Skeleton rows={3} label="Loading problems" />
+          </div>
+        )
+      ) : yours.length === 0 ? (
+        <div className={IN_CARD}>
           <EmptyState align="start" message="Nothing needs you now." />
-        ) : (
-          groups(yours)
-        )}
-        {incidents.data?.more && (
-          <p className="mt-3 text-meta text-ink-muted">
-            Showing the {HEALER_LIST_LIMIT} most recent open problems; there are more.
-          </p>
-        )}
-      </Section>
-      {waiting.length > 0 && (
-        <FoldPanel
-          title="Waiting for something else"
-          aside={formatCount(waiting.length)}
-          info={<p>Each is checked again when what it waits for changes. Nothing is being tried meanwhile.</p>}
-          defaultOpen={false}
+        </div>
+      ) : (
+        rows(all ? yours : yours.slice(0, SHOWN_FIRST))
+      )}
+      {!all && yours.length > SHOWN_FIRST && (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="block min-h-11 w-full rounded-b-[11px] px-(--panel-x) py-2.5 text-left text-body font-semibold text-brand-strong hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
         >
-          {groups(waiting)}
-        </FoldPanel>
+          Show all {formatCount(yours.length)}
+        </button>
       )}
-      {working.length > 0 && (
-        <FoldPanel title={`${ASSISTANT_NAME} is on these`} aside={formatCount(working.length)} defaultOpen={false}>
-          {groups(working)}
-        </FoldPanel>
+      {incidents.data?.more && (
+        <p className="px-(--panel-x) py-2.5 text-meta text-ink-muted">
+          Only the {HEALER_LIST_LIMIT} most recent open problems are listed; there are more.
+        </p>
       )}
-      {resolving && (
-        <ConfirmDialog
-          title="Mark this as handled?"
-          confirmLabel="Mark as handled"
-          tone="primary"
-          pendingLabel="Marking…"
-          status={resolveFeedback.status}
-          error={resolve.error}
-          onCancel={() => {
-            resetIfSettled(resolve);
-            setResolving(null);
-          }}
-          onConfirm={() => resolveFeedback.run(resolving.id)}
-        >
-          “{resolving.problem}” closes. Any line it is holding is given back and any campaign it paused is
-          resumed, so do this only once the cause is fixed.
-        </ConfirmDialog>
-      )}
-    </>
+    </section>
   );
 }
 
-function Groups({
+const IN_CARD = "px-(--panel-x) py-(--panel-y)";
+
+/** One client's problems stand together, agent by agent. */
+function ProblemRows({
   items,
   ...row
 }: {
@@ -206,45 +225,30 @@ function Groups({
   onRetry: (id: string) => void;
   onResolve: (incident: HealerIncident) => void;
 }) {
+  const opened = useOpenRows();
   return (
-    <div className="divide-y divide-line">
-      {groupByClient(items).map((group) => (
-        <div key={group.key} className="space-y-3 py-4 first:pt-0 last:pb-0">
-          <h3 className="text-body font-semibold text-ink [overflow-wrap:anywhere]">
-            {group.client ? (
-              <Link
-                href={`/admin/tenants/${group.client.id}`}
-                className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                {group.client.name}
-              </Link>
-            ) : group.key === "platform" ? (
-              "Every client"
-            ) : (
-              "A client no longer here"
-            )}
-          </h3>
-          {group.agents.map((agent) => (
-            <div key={agent.key}>
-              {agent.id && (
-                <p className="flex min-w-0 items-center gap-2 text-meta font-semibold text-ink">
-                  <AgentMark id={agent.id} name={agent.name ?? "An agent"} />
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    {agent.name ?? "An agent no longer here"}
-                  </span>
-                </p>
-              )}
-              <ul className={agent.id ? "mt-1 sm:pl-[1.875rem]" : ""}>
-                {agent.items.map((incident) => (
-                  <ProblemRow key={incident.id} incident={incident} {...row} />
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
+    <ul className="divide-y divide-line">
+      {groupByClient(items).flatMap((group) =>
+        group.agents.flatMap((agent) =>
+          agent.items.map((incident) => (
+            <ProblemRow
+              key={incident.id}
+              incident={incident}
+              who={whoseProblem(group)}
+              open={opened.has(incident.id)}
+              onToggle={() => (opened.has(incident.id) ? opened.close(incident.id) : opened.open(incident.id))}
+              {...row}
+            />
+          )),
+        ),
+      )}
+    </ul>
   );
+}
+
+function whoseProblem(group: ClientGroup): string {
+  if (group.client) return group.client.name;
+  return group.key === "platform" ? "Every client" : "A client no longer here";
 }
 
 function calls(n: number): string {
@@ -265,13 +269,20 @@ function whereAndHowOften(incident: HealerIncident): string | null {
   return where ? `${where}. ${often}` : often;
 }
 
+/** Folded: whose it is, what went wrong and when. Open: why, what Pip found, and the buttons. */
 function ProblemRow({
   incident,
+  who,
+  open,
+  onToggle,
   retrying,
   onRetry,
   onResolve,
 }: {
   incident: HealerIncident;
+  who: string;
+  open: boolean;
+  onToggle: () => void;
   /** One check is asked for at a time: the rows share one write. */
   retrying: boolean;
   onRetry: (id: string) => void;
@@ -316,46 +327,84 @@ function ProblemRow({
       separated: true,
     });
   }
+  const agent = incident.agent_id ? (incident.agent_name ?? "An agent no longer here") : null;
   return (
-    <li className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3 first:pt-1.5 last:pb-0">
-      <div className="min-w-0 flex-1 basis-72 space-y-1 [overflow-wrap:anywhere]">
-        <p className="text-body font-semibold text-ink">{incident.problem}</p>
-        <p className="text-meta text-ink-muted">{whereAndHowOften(incident)}</p>
-        {place && place.script_lines.length > 0 && (
-          <ul className="space-y-1 border-l-2 border-line pl-3 text-meta text-ink">
-            {place.script_lines.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-            {place.more_lines > 0 && (
-              <li className="text-ink-muted">
-                and {place.more_lines} more {place.more_lines === 1 ? "line" : "lines"}
-              </li>
-            )}
-          </ul>
-        )}
-        <p className="text-body text-ink">{incident.why}</p>
-        {incident.finding && (
-          <p className="text-meta text-ink">
-            <span className="font-semibold">{ASSISTANT_NAME} found: </span>
-            {incident.finding}
-          </p>
-        )}
-        <StatusNotice incident={incident} editing={editing} onClose={() => setEditing(null)} />
-        <Why label="Details">
-          <p>{kind.meaning}</p>
-          <p>{kind.next_step}</p>
-          <Steps incidentId={incident.id} />
-          <p>
-            Found {formatIST(incident.opened_at)}. Ref <MonoValue>{incident.ref}</MonoValue>, code for
-            logs <MonoValue>{incident.trigger_code}</MonoValue>
-          </p>
-        </Why>
-      </div>
-      <div className="flex shrink-0 items-center gap-1">
-        {main}
-        <RowMenu label={incident.problem} items={more} />
-      </div>
-    </li>
+    <OpenRow
+      mark={
+        incident.agent_id ? (
+          <AgentMark id={incident.agent_id} name={agent ?? ""} />
+        ) : (
+          <span aria-hidden className="inline-flex size-5.5 shrink-0 items-center justify-center rounded-md bg-ink/[0.06] text-ink-muted">
+            <Building2 className="size-3.5" />
+          </span>
+        )
+      }
+      title={who}
+      nameClass="sm:w-44"
+      open={open}
+      onToggle={onToggle}
+      body={
+        <div className="space-y-3 [overflow-wrap:anywhere]">
+          <div className="space-y-1">
+            {agent || incident.client ? (
+              <p className="text-body text-ink">
+                {agent ? <span className="font-semibold">{agent}</span> : null}
+                {agent && incident.client ? ", " : null}
+                {incident.client ? (
+                  <Link
+                    href={`/admin/tenants/${incident.client.id}`}
+                    className="underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    {incident.client.name}
+                  </Link>
+                ) : null}
+              </p>
+            ) : null}
+            <p className="text-meta text-ink-muted">{whereAndHowOften(incident)}</p>
+          </div>
+          {place && place.script_lines.length > 0 && (
+            <ul className="space-y-1 border-l-2 border-line pl-3 text-meta text-ink">
+              {place.script_lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+              {place.more_lines > 0 && (
+                <li className="text-ink-muted">
+                  and {place.more_lines} more {place.more_lines === 1 ? "line" : "lines"}
+                </li>
+              )}
+            </ul>
+          )}
+          <p className="text-body text-ink">{incident.why}</p>
+          {incident.finding && (
+            <p className="text-meta text-ink">
+              <span className="font-semibold">{ASSISTANT_NAME} found: </span>
+              {incident.finding}
+            </p>
+          )}
+          <StatusNotice incident={incident} editing={editing} onClose={() => setEditing(null)} />
+          <div className="flex flex-wrap items-center gap-1">
+            {main}
+            <RowMenu label={incident.problem} items={more} align="start" />
+          </div>
+          <Why label="Details">
+            <p>{kind.meaning}</p>
+            <p>{kind.next_step}</p>
+            <Steps incidentId={incident.id} />
+            <p>
+              Found {formatIST(incident.opened_at)}. Ref <MonoValue>{incident.ref}</MonoValue>, code for
+              logs <MonoValue>{incident.trigger_code}</MonoValue>
+            </p>
+          </Why>
+        </div>
+      }
+    >
+      <p className={`min-w-0 text-body text-ink-muted [overflow-wrap:anywhere] max-sm:basis-full sm:flex-1 ${open ? "" : "sm:truncate"}`}>
+        {[incident.problem, agent].filter(Boolean).join(", ")}
+      </p>
+      {/* What the public reads now is never only inside a folded row. */}
+      {incident.public ? <StatusPill tone="info">On the status page</StatusPill> : null}
+      <span className={`${ROW_END} sm:w-24`}>{lastCallWords(incident.last_call_at ?? incident.last_seen_at ?? incident.opened_at)}</span>
+    </OpenRow>
   );
 }
 

@@ -1,7 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
-
 import { FoldPanel, FoldPanels } from "@/components/console/foldPanel";
 import { Panel } from "@/components/console/panel";
 import { SettingRows } from "@/components/console/settingRow";
@@ -29,13 +27,10 @@ type Access = { allowed: boolean; reason: string | null };
  * preparing an engine switch sets them before the switch.
  */
 export function ConfigSectionBody({
-  lead,
   section,
   config,
   access,
 }: {
-  /** The section's one line; the buttons that fold everything stand on it. */
-  lead: ReactNode;
   section: ConfigSection;
   config: ConfigList;
   access: Access;
@@ -45,12 +40,12 @@ export function ConfigSectionBody({
   const engine = config.fields.find((field) => field.key === "engine");
 
   const body = (
-    <>
+    <div className={PARTS}>
       {section.panels_before.map((id) => (
         <ConfigPanel key={id} id={id} access={access} config={config} />
       ))}
       {fields.length > 0 && (
-        <div className="flex min-w-0 flex-col gap-3">
+        <>
           {groups.map((group, index) => (
             <FoldPanel
               key={group.id}
@@ -77,7 +72,7 @@ export function ConfigSectionBody({
               <SettingsList fields={unused} access={access} label="Settings not used by the current engine" />
             </FoldPanel>
           )}
-        </div>
+        </>
       )}
       {fields.length === 0 && section.panels_before.length + section.panels_after.length === 0 && (
         // A statement from a read that ARRIVED.
@@ -90,27 +85,15 @@ export function ConfigSectionBody({
       {section.panels_after.map((id) => (
         <ConfigPanel key={id} id={id} access={access} config={config} />
       ))}
-    </>
-  );
-  // "Collapse all" and "Expand all" only where there is more than one group to fold.
-  if (groups.length + (unused.length > 0 ? 1 : 0) <= 1) {
-    return (
-      <>
-        {lead}
-        {body}
-      </>
-    );
-  }
-  return (
-    // The lead pulls itself up under its heading (`-mt-3`); beside the button the whole row does,
-    // or the line stands level with the button's top edge and away from its heading.
-    <div className={lead ? "-mt-3 min-w-0 [&_[data-lead]]:mt-0" : "min-w-0"}>
-      <FoldPanels header={lead}>
-        <div className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">{body}</div>
-      </FoldPanels>
     </div>
   );
+  // "Collapse all" and "Expand all" only where there is more than one group to fold.
+  if (groups.length + (unused.length > 0 ? 1 : 0) <= 1) return body;
+  return <FoldPanels>{body}</FoldPanels>;
 }
+
+/** The groups and panels of one open row: a hairline between them, not a box round each. */
+const PARTS = "flex min-w-0 flex-col divide-y divide-line *:py-4 *:first:pt-0 *:last:pb-0";
 
 /** With this many settings or fewer, a section's groups all open. */
 const SHORT_SECTION = 12;

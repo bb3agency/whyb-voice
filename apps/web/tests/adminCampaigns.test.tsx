@@ -88,8 +88,8 @@ describe("admin campaigns", () => {
     const { calls } = await render({
       [path]: { changed: true, status: "paused", client_notified: true },
     });
-    const rows = await screen.findAllByRole("button", { name: /^Archive / });
-    fireEvent.click(rows[1]);
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Renewals" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Archive/ }));
     const confirm = await screen.findByRole("button", { name: "Archive it" });
     expect((confirm as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Client asked us to stop" } });
@@ -107,9 +107,12 @@ describe("admin campaigns", () => {
     const { calls } = await render({
       [path]: { changed: true, status: "deleted", client_notified: true },
     });
-    const deletes = await screen.findAllByRole("button", { name: /^Delete / });
-    expect(deletes).toHaveLength(1);
-    fireEvent.click(deletes[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Renewals" }));
+    await screen.findByRole("menuitem", { name: /^Archive/ });
+    expect(screen.queryByRole("menuitem", { name: /^Delete/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Spring draft" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Delete/ }));
     fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Duplicate draft" } });
     fireEvent.click(screen.getByRole("button", { name: "Delete it" }));
     await screen.findByText("Deleted. The client was told.");
@@ -145,12 +148,11 @@ describe("admin campaigns", () => {
     expect(screen.getByRole("button", { name: /^Restore / })).toBeTruthy();
   });
 
-  it("disables every write without admin:tenants", async () => {
+  it("offers no write without admin:tenants, and says why", async () => {
     await render({}, ["org:read"]);
     await screen.findAllByText(/does not have permission to/);
-    for (const button of await screen.findAllByRole("button", { name: /^(Archive|Delete) / })) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-    }
+    await screen.findByText("Renewals");
+    expect(screen.queryByRole("button", { name: /^More actions for/ })).toBeNull();
   });
 
   it("says nothing changed when the campaign was already archived", () => {

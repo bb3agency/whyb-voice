@@ -2,14 +2,10 @@
 
 import { use } from "react";
 
-import { InvoiceScreen } from "./InvoiceScreen";
+import { MoneyTab } from "../credits/MoneyTab";
 
-/** Ops's copy of one client's statement (D-661 Money › Invoice). */
-export default function TenantInvoicePage({
-  params,
-}: {
-  params: Promise<{ tenantId: string }>;
-}) {
+/** The invoice address: its row of the tab, open and in view. */
+export default function TenantInvoicePage({ params }: { params: Promise<{ tenantId: string }> }) {
   const { tenantId } = use(params);
-  return <InvoiceScreen tenantId={tenantId} />;
+  return <MoneyTab tenantId={tenantId} at="/invoice" />;
 }

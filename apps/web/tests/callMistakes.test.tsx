@@ -454,8 +454,13 @@ function speechHeal(over: Partial<FleetSpeechHeal> = {}): FleetSpeechHeal {
   };
 }
 
-async function openNote(label: string, fold?: string) {
-  if (fold) fireEvent.click(await screen.findByRole("button", { name: fold }));
+/** What callers still hear stands in a folded row, as everything on the page does. */
+const HEARD = "Callers still hear these";
+const openRow = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+const rowText = (name: string) => screen.getByRole("button", { name }).closest("section")!.firstElementChild!.textContent;
+
+async function openNote(label: string, fold = HEARD) {
+  await openRow(fold);
   fireEvent.click(await screen.findByRole("button", { name: `Why? ${label}` }));
   fireEvent.click(screen.getByRole("button", { name: `Note a change: ${label}` }));
 }
@@ -647,6 +652,11 @@ describe("Ops > Call mistakes", () => {
       }),
     );
     expect(await screen.findByText("2 kinds of mistake still reach callers")).toBeTruthy();
+    // The closed row names them.
+    expect(rowText(HEARD)).toBe(
+      `${HEARD}Said the same line again, Said its last point again in other words2`,
+    );
+    await openRow(HEARD);
     const rows = within(screen.getByRole("list", { name: "Mistakes callers still hear" })).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain("Heard on 6 of 40 calls · 2 clients · last on 18 Dec 2026");
@@ -659,7 +669,7 @@ describe("Ops > Call mistakes", () => {
     expect(link.textContent).toBe("Open the call, line 9");
     expect(link.getAttribute("href")).toBe("/admin/view-as?slug=rytu&path=%2Fcalls%2Fcall-9");
 
-    fireEvent.click(screen.getByRole("button", { name: "Stopped before callers heard them" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stopped in time" }));
     expect(screen.getByText("Stopped 12 times before the caller heard it")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Not heard any more" }));
     expect(screen.getByText("Not heard since 18 Dec 2026, over 31 calls")).toBeTruthy();
@@ -670,6 +680,7 @@ describe("Ops > Call mistakes", () => {
       <CallMistakesPage />,
       adminRoutes({ [PLATFORM_MISTAKES_PATH]: board([row({ calls: 30, per_100_calls: 7.5 })], { checked_calls: 400 }) }),
     );
+    await openRow(HEARD);
     expect(await screen.findByText(/Heard on 30 of 400 calls · 7\.5 in 100/)).toBeTruthy();
   });
 
@@ -684,13 +695,34 @@ describe("Ops > Call mistakes", () => {
 
   it("says in one line what the healer found, with the whole count behind the note", async () => {
     renderAdminPage(<CallMistakesPage />, adminRoutes());
-    expect(await screen.findByRole("heading", { name: "Nothing is waiting for you" })).toBeTruthy();
+    await openRow("Waiting for you");
+    expect(rowText("Waiting for you")).toContain("Nothing");
     expect(screen.getByText("12 mistakes found in 30 days, 7 fixed by itself.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "About Nothing is waiting for you" }));
+    fireEvent.click(screen.getByRole("button", { name: /waiting for you$/, expanded: false }));
     expect(
       await screen.findByText("12 found in 30 days · 7 fixed by itself · 4 being worked on · 1 waiting for a person."),
     ).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Mistakes waiting for you" })).toBeNull();
+  });
+
+  it("says on the closed row that the repairs are off, or did not load", async () => {
+    const off = renderAdminPage(<CallMistakesPage />, adminRoutes({ [REPAIRS_PATH]: repairs({ on: false }) }));
+    await waitFor(() => expect(rowText("Waiting for you")).toContain("Repairs off"));
+    await openRow("Waiting for you");
+    expect(screen.getByRole("link", { name: "Open the healer's settings" })).toBeTruthy();
+    off.unmount();
+    window.localStorage.clear();
+    renderAdminPage(<CallMistakesPage />, adminRoutes({ [REPAIRS_PATH]: problem(500, { title: "Down" }) }));
+    expect(await screen.findByText("The repairs did not load.")).toBeTruthy();
+    expect(rowText("Waiting for you")).toContain("Did not load");
+  });
+
+  it("opens the row a mistake with something to decide stands in", async () => {
+    window.location.hash = "#said_again";
+    window.localStorage.setItem("whyb:fold:/admin/ops/call-mistakes:waiting", "closed");
+    renderAdminPage(<CallMistakesPage />, adminRoutes({ [REPAIRS_PATH]: repairs({ asks: [ask()] }) }));
+    await waitFor(() => expect(document.activeElement?.id).toBe("decide-said_again"));
+    expect(screen.getByRole("button", { name: "Waiting for you" }).getAttribute("aria-expanded")).toBe("true");
   });
 
   it("shows what was tried and puts the proposed rule in once it is confirmed", async () => {
@@ -820,6 +852,7 @@ describe("Ops > Call mistakes", () => {
         ]),
       }),
     );
+    await openRow(HEARD);
     const why = await screen.findByRole("button", { name: "Why? Said the same line again" });
     const panel = document.getElementById(why.getAttribute("aria-controls")!)!;
     expect(panel.hidden).toBe(true);

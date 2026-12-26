@@ -165,7 +165,7 @@ tokens last 3 days only).
    five minutes a charge starts and the client is emailed. In test mode Razorpay's debit
    follows its own pre-debit timing (25 h UPI, 36 h 5 min cards); the charge row stays
    "pending" until then. Withdraw the approval: `token.cancelled`, auto-recharge off.
-6. **Reconciliation.** `/admin/payments` → Run reconciliation. Expect nothing unexplained.
+6. **Reconciliation.** `/admin/payments` → Match with our records, Run now. Expect nothing unexplained.
 7. **Mode guard.** Set `razorpay_mode` to `live` with the test key: payments become
    unavailable (`payment_mode_mismatch`). Set it back.
 
@@ -194,7 +194,7 @@ are ours: `no_payment_provider`, `provider_not_implemented:<name>`, `no_publisha
 ### B2. A client says they paid and the balance did not move
 
 1. Find the payment in the Razorpay dashboard; note the payment id and order id.
-2. `/admin/payments` → Run reconciliation. It credits a captured payment of ours that the
+2. `/admin/payments` → Match with our records, Run now. It credits a captured payment of ours that the
    webhook missed, through the webhook's own code and onto the same ledger ref, so a late
    webhook cannot double it.
 3. If the reconciliation lists it as unexplained:
@@ -302,7 +302,7 @@ their OUTBOUND calling pauses; inbound is untouched; the client's screens say wh
 ### B7. Settlements
 
 Read only: the daily reconciliation counts and sums them in its log line and on the admin
-"Run reconciliation" result. Nothing in WHYB Voice acts on a settlement.
+"Match with our records" result. Nothing in WHYB Voice acts on a settlement.
 
 ### B8. Credit with no payment, and making an account paid (super admins only, D-890)
 

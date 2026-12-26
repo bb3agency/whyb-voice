@@ -16,7 +16,7 @@ import {
 } from "@/lib/api/trials";
 
 import { expectNoA11yViolations } from "./a11y";
-import { renderAdminRoute, routeParams } from "./adminRoute";
+import { renderAdminRow, routeParams } from "./adminRoute";
 import { STANDARD_PRICE } from "./fixtures/clientPrice";
 import { noReply, problem, type Routes } from "./harness";
 
@@ -135,7 +135,7 @@ function started(over: Partial<Trial> = {}): Trial {
 }
 
 function render(routes: Partial<Routes> = {}) {
-  return renderAdminRoute(
+  return renderAdminRow("Free trial", 
     <TenantCreditsPage params={routeParams({ tenantId: TENANT })} />,
     {
       [TENANT_PATH]: tenant(),

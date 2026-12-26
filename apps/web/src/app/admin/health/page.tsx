@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, CircleAlert, Hourglass, TrendingDown, TrendingUp, TriangleAlert, type LucideIcon } from "lucide-react";
 
-import { LIST_HEAD, StatusPill } from "@/components/admin/kit";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
+import { FoldGroup, FoldSection, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
+import { StatusPill } from "@/components/admin/kit";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { OPEN_ALL_UNDER, RowValue } from "@/components/console/rowValue";
 import { NOTICE_DOT } from "@/components/console/statusPill";
 import {
   NoticeBox,
@@ -17,6 +20,7 @@ import {
   formatCount,
   formatINRExact,
   formatIST,
+  type NoticeTone,
 } from "@/components/ui";
 import { useClientHealth } from "@/lib/api/admin";
 import {
@@ -34,6 +38,7 @@ import {
   type ClientHealth,
   type HealthSignal,
 } from "@/lib/api/clientHealth";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { Why } from "@/components/why";
@@ -143,25 +148,8 @@ export default function ClientHealthPage() {
 
   return (
     <PageStack>
+      <CampaignTop list />
       <PageTop
-        summaryPending={board.isLoading && "3 accounts need attention. Worked out 12 Dec, 11:30 am."}
-        summary={
-          board.isLoading ? undefined : (
-          <>
-            {/* The number an operator carries away is "how many, and how bad", and only from a
-                board that ARRIVED: over a failed read there is no headline at all. */}
-            {answered && rows.length > 0 ? (
-              <>
-                <b>{attentionHeadline(attention.length)}</b>.{" "}
-              </>
-            ) : null}
-            {board.data ? `Worked out ${formatIST(board.data.computed_at)}.` : ""}{" "}
-            <InfoTip label="this list">
-              The worst come first. A row leaves when its problem is fixed. Healthy clients are on Clients.
-            </InfoTip>
-          </>
-          )
-        }
         status={
           answered && rows.length > 0 ? (
             <>
@@ -175,127 +163,145 @@ export default function ClientHealthPage() {
         }
       />
 
-      <Panel>
-        {board.isLoading ? (
-          <Skeleton rows={4} />
-        ) : board.error ? (
-          /* Deliberately NOT the empty state: "every client is fine" is a claim about the
-             world, and a failed read is not evidence for it. */
-          <ProblemNotice
-            error={board.error}
-            what="Client health did not load."
-            note="Client status is unknown until it loads."
-            onRetry={() => void board.refetch()}
-          />
-        ) : !board.data ? (
-          /* A query PAUSED offline reports no error and no data: not the empty state either. */
-          <NoticeBox tone="warn" title="Client health did not load">
-            <p>Client status is unknown until it loads.</p>
-          </NoticeBox>
-        ) : rows.length === 0 ? (
-          <EmptyState
-            message="Every client looks healthy."
-            hint={
-              <Why inline label="What is checked?">
-                No account is silent, blocked, near its spending limit, failing deliveries, or waiting on
-                us to approve knowledge. This list fills up on its own.
-              </Why>
-            }
-          />
-        ) : (
-          <>
-            <div
-              aria-hidden
-              className={`hidden gap-5 border-b border-line pb-2 xl:grid ${COLUMNS} ${LIST_HEAD}`}
-            >
-              <span>Client</span>
-              <span>What is wrong</span>
-              <span>Calls this week</span>
-              <span>Next step</span>
-            </div>
-            <ul aria-label="Client health board" className="divide-y divide-line">
-              {rows.map((row) => (
-                <HealthRow key={row.tenant_id} row={row} />
-              ))}
-            </ul>
-          </>
-        )}
-      </Panel>
+      {answered && rows.length > 0 ? (
+        <div className={OPEN_ALL_UNDER}>
+          <FoldGroup rows className="sm:[&>[data-fold-row]>div>h2]:w-60">
+            {rows.map((row) => (
+              <HealthRow key={row.tenant_id} row={row} />
+            ))}
+          </FoldGroup>
+        </div>
+      ) : (
+        <Panel>
+          {board.isLoading ? (
+            <Skeleton rows={4} />
+          ) : board.error ? (
+            /* Deliberately NOT the empty state: "every client is fine" is a claim about the
+               world, and a failed read is not evidence for it. */
+            <ProblemNotice
+              error={board.error}
+              what="Client health did not load."
+              note="Client status is unknown until it loads."
+              onRetry={() => void board.refetch()}
+            />
+          ) : !board.data ? (
+            /* A query PAUSED offline reports no error and no data: not the empty state either. */
+            <NoticeBox tone="warn" title="Client health did not load">
+              <p>Client status is unknown until it loads.</p>
+            </NoticeBox>
+          ) : (
+            <EmptyState
+              message="Every client looks healthy."
+              hint={
+                <Why inline label="What is checked?">
+                  No account is silent, blocked, near its spending limit, failing deliveries, or waiting on
+                  us to approve knowledge. This list fills up on its own.
+                </Why>
+              }
+            />
+          )}
+        </Panel>
+      )}
+      {/* The number an operator carries away is "how many", and only from a board that ARRIVED:
+          over a failed read there is no count at all. */}
+      {board.data ? (
+        <p className="-mt-2 text-meta text-ink-muted">
+          {answered && rows.length > 0 ? `${attentionHeadline(attention.length)}. ` : ""}
+          Worked out {formatIST(board.data.computed_at)}.
+          <InfoTip label="this list">
+            The worst come first. A row leaves when its problem is fixed. Healthy clients are on Clients.
+          </InfoTip>
+        </p>
+      ) : null}
     </PageStack>
   );
 }
 
-/** One template for the heads and every row, with no `auto` track: an `auto` one is sized per
- *  grid, and the heads would stand beside their columns rather than over them. */
-const COLUMNS = "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_11.5rem_minmax(0,12rem)]";
+/** Where the row's line has room for a button too: Tailwind's `sm`. */
+const PHONE = "(max-width: 639px)";
 
+/** How bad it is, as the row's colour and sign. The chip says it in words. */
+const LOOKS: Partial<Record<NoticeTone, { tone: FoldTone; icon: LucideIcon }>> = {
+  stop: { tone: "test", icon: CircleAlert },
+  warn: { tone: "compliance", icon: TriangleAlert },
+};
+
+/**
+ * One client on one line: what is wrong with it, how bad that is, and the first step. Open, each thing
+ * wrong with its count and causes, the calls of the week, and every step.
+ */
 function HealthRow({ row }: { row: ClientHealth }) {
   const trend = trendClaim(row);
   const status = rowStatus(row.signals);
+  const phone = useMediaQuery(PHONE);
+  const steps = [...remedies(row)];
+  const step = ([href, cta]: [string, string]) => (
+    <Link key={href} href={href} aria-label={`${cta}: ${row.name}`} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
+      <span className="min-w-0">{cta}</span>
+      <ArrowRight aria-hidden className="h-3.5 w-3.5 shrink-0" />
+    </Link>
+  );
 
   return (
-    <li className={`grid grid-cols-1 gap-x-5 gap-y-3 py-4 last:pb-0 max-xl:first:pt-0 ${COLUMNS}`}>
-      <div className="min-w-0">
-        {/* Wrapped, not truncated: at 1024px this column is about 140px wide, and a cut-off
-            name or slug is the one fact the row exists to give. */}
-        <Link
-          href={`/admin/tenants/${row.tenant_id}`}
-          className="block rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:-my-2.5 touch:py-2.5"
-        >
-          {row.name}
-        </Link>
-        <div className="text-meta text-ink-muted [overflow-wrap:anywhere]">/c/{row.slug}</div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <StatusPill tone={status.tone}>{status.label}</StatusPill>
-          {row.on_trial && <StatusPill tone="neutral">{ON_TRIAL_LABEL}</StatusPill>}
+    <FoldSection
+      id={`client-${row.tenant_id}`}
+      title={row.name}
+      {...(LOOKS[status.tone] ?? { tone: "people", icon: Hourglass })}
+      value={
+        <RowValue chip={status.label} tone={status.tone}>
+          {row.signals.map(signalLabel).join(", ")}
+        </RowValue>
+      }
+      // On a phone the line has no room for it, so it stands first in the open row.
+      action={phone ? undefined : step(steps[0]!)}
+    >
+      <div className="grid grid-cols-1 gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <ul className="min-w-0 space-y-2">
+          {row.signals.map((signal) => (
+            <SignalCell key={signal.rule} signal={signal} row={row} />
+          ))}
+        </ul>
+        <div className="text-meta">
+          <p className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-muted [overflow-wrap:anywhere]">
+            /c/{row.slug}
+            {row.on_trial && <StatusPill tone="neutral">{ON_TRIAL_LABEL}</StatusPill>}
+          </p>
+          <span className="text-ink-muted">Calls this week: </span>
+          {/* An unearned basis prints the REASON we cannot say, never a dash and never a 0%
+              that reads as measured. */}
+          {trend.kind === "measured" ? (
+            <>
+              <span className="tabular-nums text-body font-semibold text-ink">
+                {formatCount(trend.to)},{" "}
+                <span className="font-normal text-ink-muted">was {formatCount(trend.from)}</span>
+              </span>
+              {/* A differential: arrow, word and colour together. Fewer calls is the bad
+                  direction on this board, so a drop is warn and a rise is success. */}
+              {trend.droppedPct === 0 ? (
+                <span className="ml-1.5 text-ink-muted">no change</span>
+              ) : (
+                <span
+                  className={`ml-1.5 inline-flex items-baseline gap-1 font-semibold ${trend.droppedPct > 0 ? "text-warn" : "text-success"}`}
+                >
+                  {trend.droppedPct > 0 ? (
+                    <TrendingDown aria-hidden className="h-3.5 w-3.5 shrink-0 self-center" />
+                  ) : (
+                    <TrendingUp aria-hidden className="h-3.5 w-3.5 shrink-0 self-center" />
+                  )}
+                  {trend.droppedPct > 0 ? `down ${trend.droppedPct}%` : `up ${Math.abs(trend.droppedPct)}%`}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-ink-muted">{trend.why}</span>
+          )}
+          <span className="mt-0.5 block text-ink-faint">Last call {formatIST(row.last_call_at)}</span>
         </div>
       </div>
-      <ul className="min-w-0 space-y-2">
-        {row.signals.map((signal) => (
-          <SignalCell key={signal.rule} signal={signal} row={row} />
-        ))}
-      </ul>
-      <div className="text-meta">
-        <span className="text-ink-muted xl:sr-only">Calls this week: </span>
-        {/* An unearned basis prints the REASON we cannot say, never a dash and never a 0%
-            that reads as measured. */}
-        {trend.kind === "measured" ? (
-          <>
-            <span className="tabular-nums text-body font-semibold text-ink">
-              {formatCount(trend.to)},{" "}
-              <span className="font-normal text-ink-muted">was {formatCount(trend.from)}</span>
-            </span>
-            {/* A differential: arrow, word and colour together. Fewer calls is the bad
-                direction on this board, so a drop is warn and a rise is success. */}
-            {trend.droppedPct === 0 ? (
-              <span className="ml-1.5 text-ink-muted xl:ml-0 xl:block">no change</span>
-            ) : (
-              <span
-                className={`ml-1.5 inline-flex items-baseline gap-1 font-semibold xl:ml-0 xl:flex ${trend.droppedPct > 0 ? "text-warn" : "text-success"}`}
-              >
-                {trend.droppedPct > 0 ? (
-                  <TrendingDown aria-hidden className="h-3.5 w-3.5 shrink-0 self-center" />
-                ) : (
-                  <TrendingUp aria-hidden className="h-3.5 w-3.5 shrink-0 self-center" />
-                )}
-                {trend.droppedPct > 0 ? `down ${trend.droppedPct}%` : `up ${Math.abs(trend.droppedPct)}%`}
-              </span>
-            )}
-          </>
-        ) : (
-          <span className="text-ink-muted xl:block">{trend.why}</span>
-        )}
-        <span className="mt-0.5 block text-ink-faint">Last call {formatIST(row.last_call_at)}</span>
+      <div className="mt-4 flex flex-wrap gap-2 empty:hidden">
+        {(phone ? steps : steps.slice(1)).map(step)}
       </div>
-      <div className="flex flex-wrap gap-2 xl:flex-col">
-        {[...remedies(row)].map(([href, cta]) => (
-          <Link key={href} href={href} aria-label={`${cta}: ${row.name}`} className={`${SECONDARY_BUTTON_SM} max-w-full`}>
-            <span className="min-w-0">{cta}</span>
-            <ArrowRight aria-hidden className="h-3.5 w-3.5 shrink-0" />
-          </Link>
-        ))}
-      </div>
-    </li>
+    </FoldSection>
   );
 }
 
@@ -325,6 +331,9 @@ function remedies(row: ClientHealth): Map<string, string> {
       found.set(causeHref(cause, row.tenant_id), causeCta(cause));
     }
   }
+  // The account itself is always one of them, last: the row's name opens the row.
+  const account = `/admin/tenants/${row.tenant_id}`;
+  if (!found.has(account)) found.set(account, "Open the account");
   return found;
 }
 

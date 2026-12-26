@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import HeldAccountsPage from "@/app/admin/holds/page";
@@ -149,11 +149,8 @@ describe("the hold queue", () => {
     expect(container.textContent).not.toContain("accounts waiting");
   });
 
-  it("derives the longest wait from the rows rather than from their order", async () => {
-    // The server orders oldest-first and this screen keeps that order. The headline is
-    // computed anyway, so it cannot quietly become wrong if the order ever changes —
-    // and the fixture is deliberately out of order to prove the computation happened.
-    const { container } = renderAdminPage(<HeldAccountsPage />, {
+  it("says how long each has waited, and marks the ones over a week", async () => {
+    renderAdminPage(<HeldAccountsPage />, {
       [HOLDS_PATH]: [
         tenant({
           tenant_id: "t-recent",
@@ -168,11 +165,12 @@ describe("the hold queue", () => {
       ],
     });
 
-    await screen.findByText("Old Co");
-    expect(container.textContent).toContain("2 accounts waiting");
-    // 23 days, not the 1 day of the first row.
-    expect(container.textContent).toContain("Longest wait: 23 days");
-    expect(container.textContent).toContain("1 waiting over a week");
+    const old = (await screen.findByText("Old Co")).closest("li")!;
+    const waited = within(old).getByText("23 days");
+    expect(waited.getAttribute("data-tone")).toBe("stop");
+    expect(old.textContent).toContain("Signed up ");
+    const recent = screen.getByText("Recent Co").closest("li")!;
+    expect(within(recent).getByText("1 day")).toBeTruthy();
   });
 
   it("renders no phone number and no reviewer prose", async () => {

@@ -9,7 +9,7 @@ import { renderAdminRoute } from "./adminRoute";
 
 /**
  * The recording alarms' one action (D-808): a `recording_copy_*` episode names calls, and
- * its drawer asks for each call's recording to be copied again. Pinned here: the button is
+ * its open row asks for each call's recording to be copied again. Pinned here: the button is
  * offered only on those alarms and only for a call named with its client, one per listed call
  * (`call_<n>` = `<tenant>:<call>`, D-809), each posts to its own client's call, and the
  * server's sentence is what the operator reads.
@@ -74,13 +74,18 @@ function routes(episodes: AlertEpisode[], extra: Record<string, unknown> = {}) {
   };
 }
 
-/** The row says the code in words; the code itself stands under it for the runbook. */
+/** The row says the code in words; the code itself is inside for the runbook. */
 const asWords = (code: string) => code.charAt(0).toUpperCase() + code.slice(1).replaceAll("_", " ");
 
-async function openDrawer(code: string): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole("button", { name: asWords(code) }));
-  expect(screen.getAllByText(code, { exact: false }).length).toBeGreaterThan(0);
-  return screen.findByRole("dialog");
+/** The row opens in place, and the runbook's code for the alarm is in it. */
+async function openRow(code: string): Promise<HTMLElement> {
+  const name = await screen.findByRole("button", { name: asWords(code) });
+  expect(name.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(name);
+  const row = name.closest("li");
+  if (!row) throw new Error("the alarm is not a row");
+  expect(within(row).getByText(code)).toBeTruthy();
+  return row;
 }
 
 describe("copying a missing recording again from its alarm", () => {
@@ -90,16 +95,16 @@ describe("copying a missing recording again from its alarm", () => {
       routes([episode({})], { [`POST ${RECOPY_PATH}`]: QUEUED }),
     );
 
-    const dialog = await openDrawer("recording_copy_at_risk");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Copy recording again" }));
+    const row = await openRow("recording_copy_at_risk");
+    fireEvent.click(within(row).getByRole("button", { name: "Copy recording again" }));
 
-    await waitFor(() => expect(within(dialog).getByText(QUEUED.note)).toBeTruthy());
+    await waitFor(() => expect(within(row).getByText(QUEUED.note)).toBeTruthy());
     const posts = calls.filter((call) => call.method === "POST");
     expect(posts.map((call) => call.path)).toEqual([RECOPY_PATH]);
     // On its way, so the same press is greyed; it stays, and keeps the focus.
     await waitFor(() =>
       expect(
-        within(dialog).getByRole("button", { name: /Copy recording again/ }).getAttribute("aria-disabled"),
+        within(row).getByRole("button", { name: /Copy recording again/ }).getAttribute("aria-disabled"),
       ).toBe("true"),
     );
   });
@@ -128,10 +133,10 @@ describe("copying a missing recording again from its alarm", () => {
       }),
     );
 
-    const dialog = await openDrawer("recording_copy_at_risk");
-    expect(within(dialog).getByRole("heading", { name: "Recordings of 2 calls" })).toBeTruthy();
-    const rows = within(dialog).getAllByRole("listitem");
-    expect(rows.map((row) => row.textContent)).toEqual([
+    const row = await openRow("recording_copy_at_risk");
+    expect(within(row).getByRole("heading", { name: "Recordings of 2 calls" })).toBeTruthy();
+    const rows = within(row).getAllByRole("listitem");
+    expect(rows.map((call) => call.textContent)).toEqual([
       expect.stringContaining(CALL),
       expect.stringContaining(OTHER_CALL),
     ]);
@@ -157,15 +162,15 @@ describe("copying a missing recording again from its alarm", () => {
         "/v1/admin/tenants?limit=100": { rows: [{ id: TENANT, slug: "sri-clinic", name: "Sri Clinic" }], total: 1 },
       }),
     );
-    const dialog = await openDrawer("recording_copy_at_risk");
-    const client = await within(dialog).findByRole("link", { name: "Sri Clinic" });
+    const row = await openRow("recording_copy_at_risk");
+    const client = await within(row).findByRole("link", { name: "Sri Clinic" });
     expect(client.getAttribute("href")).toBe(`/admin/tenants/${TENANT}`);
-    const call = within(dialog).getByRole("link", { name: `Call ${CALL}` });
+    const call = within(row).getByRole("link", { name: `Call ${CALL}` });
     expect(call.getAttribute("href")).toContain("sri-clinic");
     expect(call.getAttribute("href")).toContain(CALL);
-    expect(dialog.textContent?.split(CALL)).toHaveLength(2);
+    expect(row.textContent?.split(CALL)).toHaveLength(2);
     // Any other id the alarm carries is still there.
-    expect(dialog.textContent).toContain("agent=a-9");
+    expect(row.textContent).toContain("agent=a-9");
   });
 
   it("offers the one call a missing-copy alarm names", async () => {
@@ -180,9 +185,9 @@ describe("copying a missing recording again from its alarm", () => {
       ]),
     );
 
-    const dialog = await openDrawer("recording_copy_missing");
-    expect(within(dialog).getByRole("heading", { name: "Recording of this call" })).toBeTruthy();
-    expect(within(dialog).getAllByRole("button", { name: "Copy recording again" })).toHaveLength(1);
+    const row = await openRow("recording_copy_missing");
+    expect(within(row).getByRole("heading", { name: "Recording of this call" })).toBeTruthy();
+    expect(within(row).getAllByRole("button", { name: "Copy recording again" })).toHaveLength(1);
   });
 
   it("is not offered on an alarm that is not about a missing recording", async () => {
@@ -191,10 +196,10 @@ describe("copying a missing recording again from its alarm", () => {
       routes([episode({ code: "recording_copy_failed", severity: "attention" })]),
     );
 
-    const dialog = await openDrawer("recording_copy_failed");
-    expect(within(dialog).queryByRole("button", { name: "Copy recording again" })).toBeNull();
+    const row = await openRow("recording_copy_failed");
+    expect(within(row).queryByRole("button", { name: "Copy recording again" })).toBeNull();
     // Whose account it is, by name.
-    const client = within(within(dialog).getByText("Client").parentElement!).getByRole("link");
+    const client = within(within(row).getByText("Client").parentElement!).getByRole("link");
     expect(client.getAttribute("href")).toMatch(/^\/admin\/tenants\/.+/);
   });
 
@@ -205,7 +210,7 @@ describe("copying a missing recording again from its alarm", () => {
       routes([episode({ code: "recording_copy_missing", severity: "attention", ids: {} })]),
     );
 
-    const dialog = await openDrawer("recording_copy_missing");
-    expect(within(dialog).queryByRole("button", { name: "Copy recording again" })).toBeNull();
+    const row = await openRow("recording_copy_missing");
+    expect(within(row).queryByRole("button", { name: "Copy recording again" })).toBeNull();
   });
 });

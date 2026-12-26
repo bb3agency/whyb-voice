@@ -2,28 +2,43 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import {
+  AudioLines,
+  BarChart3,
+  Bot,
+  Building2,
+  CalendarDays,
+  Hourglass,
+  MessageCircle,
+  Ruler,
+  SlidersHorizontal,
+  Snail,
+  type LucideIcon,
+} from "lucide-react";
 
 import { configHref } from "@/app/admin/ops/config/configSections";
-import { FIELD_FLUSH } from "@/components/arc/field";
+import { FoldGroup, FoldSection, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
 import { DataTable } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { FoldPanel, FoldPanels } from "@/components/console/foldPanel";
 import { Metric, MetricRow } from "@/components/console/metric";
-import { PageStack, Panel, PanelSections } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { PageStack, Panel } from "@/components/console/panel";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowBody, RowValue } from "@/components/console/rowValue";
+import { TEXT_ACTION } from "@/components/console/section";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import {
-  Disclosure,
   NoticeBox,
-  SECONDARY_BUTTON_SM,
   formatCount,
   formatCountOf,
+  formatIST,
 } from "@/components/ui";
 import { Why } from "@/components/why";
 import {
   ANSWER_NOTE,
   EMPTY_COPY,
   RECOGNISER_NOTE,
+  SPLIT_STEPS,
+  TIER_LABELS,
+  formatDay,
   formatMs,
   formatSeconds,
   formatWait,
@@ -32,6 +47,7 @@ import {
 } from "@/lib/api/replyTimes";
 import { useKeptState } from "@/lib/keptState";
 import { lookup } from "@/lib/lookup";
+import { wordsFor } from "@/lib/plainWords";
 
 import {
   FIGURE_VIEWS,
@@ -61,47 +77,39 @@ function overTarget(value: number | null | undefined, target: number): boolean {
   return value !== null && value !== undefined && value > target;
 }
 
-/** The sentence at the top of the page, from the report that arrived. */
-export function OverTargetSummary({ report }: { report: ReplyTimeReport }) {
-  const overall = report.overall;
-  if (overall.calls_answer_measured === 0) return <>No call has an answer time yet.</>;
-  const over = overall.calls_over_target;
-  return (
-    <>
-      Callers usually wait <b>{formatWait(overall.answer_typical_ms)}</b>.{" "}
-      <span className={over > 0 ? "font-semibold text-danger" : undefined}>
-        {formatCount(over)} of {formatCountOf(overall.calls_answer_measured, "call")}{" "}
-        {over === 1 ? "is" : "are"} over target.
-      </span>
-    </>
-  );
-}
-
 /**
- * The breakdowns, in the order they answer "who waited": the clients and calls to open first
- * stand open, the rest are one press away.
+ * The breakdowns, in the order they answer "who waited". Each says on its folded row what it found.
+ * A link that names one by its id (`#reply-client`) opens it.
  */
-const PARTS = [
-  { id: "reply-client", label: "By client", open: true },
-  { id: "reply-slowest", label: "Slowest calls", open: true },
-  { id: "reply-agent", label: "By agent", open: false },
-  { id: "reply-split", label: "Where the wait goes", open: false },
-  { id: "reply-day", label: "By day", open: false },
-  { id: "reply-voice", label: "By voice", open: false },
-  { id: "reply-setting", label: "By call setting", open: false },
-] as const;
-type PartId = (typeof PARTS)[number]["id"];
+const PARTS = {
+  "reply-client": { label: "By client", tone: "settings", icon: Building2 },
+  "reply-slowest": { label: "Slowest calls", tone: "task", icon: Snail },
+  "reply-agent": { label: "By agent", tone: "agent", icon: Bot },
+  "reply-split": { label: "Where the wait goes", tone: "script", icon: Hourglass },
+  "reply-day": { label: "By day", tone: "people", icon: CalendarDays },
+  "reply-voice": { label: "By voice", tone: "test", icon: AudioLines },
+  "reply-setting": { label: "By call setting", tone: "settings", icon: SlidersHorizontal },
+} as const satisfies Record<string, { label: string; tone: FoldTone; icon: LucideIcon }>;
 
 /** The report, given one that arrived. Every figure is the server's. */
 export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
   const overall = report.overall;
   const empty = report.empty_reason ? lookup(EMPTY_COPY, report.empty_reason) : undefined;
-  // A press on a jump opens the part it goes to; a second press opens it again if it was folded since.
-  const [opened, setOpened] = useState<Partial<Record<PartId, number>>>({});
-
   const [view, setView] = useKeptState<FigureView>("ops.reply-times:view", "waits");
   const [splitView, setSplitView] = useState<SplitView>("steps");
-  const jump = (id: PartId) => setOpened((was) => ({ ...was, [id]: (was[id] ?? 0) + 1 }));
+  const over = overall.calls_over_target;
+  /** Which figures the tables show: one choice for them all, in reach in each open one. */
+  const choice = (
+    <div className="mb-3 flex flex-wrap items-start gap-x-4 gap-y-1">
+      <SegmentedControl
+        label="Figures in the tables"
+        value={view}
+        onValueChange={(value) => setView(FIGURE_VIEWS.find((one) => one.value === value)?.value ?? "waits")}
+        options={[...FIGURE_VIEWS]}
+      />
+      <Glossary columns={figureColumns(view)} />
+    </div>
+  );
 
   return (
     <PageStack className="pb-0">
@@ -114,257 +122,284 @@ export function ReplyTimesReport({ report }: { report: ReplyTimeReport }) {
       )}
 
       {empty ? (
-        <>
         <Panel>
           <EmptyState align="start" message={empty.message} hint={empty.hint} />
         </Panel>
-        {report.first_word && <FirstWord times={report.first_word} />}
-        </>
       ) : (
-        <>
-          <Panel>
-            <section aria-label="Across every client">
-              <PanelSections>
-                <MetricRow>
-                  <Metric
-                    label="Usual wait"
-                    value={formatWait(overall.answer_typical_ms)}
-                    tone={overTarget(overall.answer_typical_ms, report.typical_target_ms) ? "warn" : "default"}
-                    hint={`Target ${formatWait(report.typical_target_ms)} · ${formatCount(overall.calls_answer_measured)} of ${formatCountOf(overall.calls, "call")} timed`}
-                  />
-                  <Metric
-                    label="Slow wait"
-                    value={formatWait(overall.answer_slow_ms)}
-                    tone={overTarget(overall.answer_slow_ms, report.slow_target_ms) ? "warn" : "default"}
-                    hint={
-                      overall.answer_slow_ms == null
-                        ? "Needs ten calls with an answer time"
-                        : `Target ${formatWait(report.slow_target_ms)} · 9 calls in 10 were faster`
-                    }
-                  />
-                  <Metric
-                    label="Replies over 5 s"
-                    value={formatCount(overall.slow_reply_problems)}
-                    tone={overall.slow_reply_problems > 0 ? "warn" : "default"}
-                    hint="Calls with at least one"
-                  />
-                  <Metric
-                    label="Model errors"
-                    value={formatCount(overall.model_errors)}
-                    tone={overall.model_errors > 0 ? "warn" : "default"}
-                    hint={`${formatCountOf(overall.rescues, "turn")} saved by a backup model`}
-                  />
-                </MetricRow>
-                <Disclosure
-                  variant="inline"
-                  title="More figures"
-                  subtitle="First sound, the model's first word, longest wait, lookups, interruptions and silences."
-                >
-                  <MoreFigures report={report} />
-                </Disclosure>
-              </PanelSections>
-            </section>
-          </Panel>
-
-          {report.first_word && <FirstWord times={report.first_word} />}
-
-          <FoldPanels
-            header={
-              <>
-                {/* Below 1100px the seven buttons take two lines and push Collapse all onto a third. */}
-                <label className="block min-[68.75rem]:hidden sm:w-64" htmlFor="reply-jump">
-                  <span className="sr-only">Jump to</span>
-                  <select
-                    id="reply-jump"
-                    value=""
-                    className={FIELD_FLUSH}
-                    onChange={(event) => {
-                      const part = PARTS.find((one) => one.id === event.target.value);
-                      if (!part) return;
-                      jump(part.id);
-                      document.getElementById(part.id)?.scrollIntoView?.({ block: "start" });
-                    }}
-                  >
-                    <option value="" disabled>
-                      Jump to a part
-                    </option>
-                    {PARTS.map((part) => (
-                      <option key={part.id} value={part.id}>
-                        {part.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <nav aria-label="Parts of the report" className="flex flex-wrap gap-2 max-[68.75rem]:hidden">
-                  {PARTS.map((part) => (
-                    <a key={part.id} href={`#${part.id}`} className={SECONDARY_BUTTON_SM} onClick={() => jump(part.id)}>
-                      {part.label}
-                    </a>
-                  ))}
-                </nav>
-              </>
-            }
-          >
-            <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-              <SegmentedControl
-                label="Figures in the tables"
-                value={view}
-                onValueChange={(value) => setView(FIGURE_VIEWS.find((one) => one.value === value)?.value ?? "waits")}
-                options={[...FIGURE_VIEWS]}
-              />
-              <Glossary columns={figureColumns(view)} />
-            </div>
-            <Part id="reply-client" opened={opened["reply-client"]} hint="Most calls over target first.">
-              {report.by_client.length === 0 ? (
-                <EmptyState align="start" message={NONE_TIMED} />
-              ) : (
-                <DataTable
-                  rows={report.by_client}
-                  columns={clientColumns(view)}
-                  getRowId={(row) => row.tenant_id}
-                  label="Reply times by client"
-                  className="-mb-2"
-                />
-              )}
-            </Part>
-
-            <Part
-              id="reply-slowest"
-              opened={opened["reply-slowest"]}
-              hint="By each call's slow wait. Opening one views it as the client."
-            >
-              {report.worst_calls.length === 0 ? (
-                <EmptyState align="start" message="No measured calls in this window." />
-              ) : (
-                <DataTable
-                  rows={report.worst_calls}
-                  columns={callColumns(view)}
-                  getRowId={(row) => row.call_id}
-                  label="Slowest calls"
-                  className="-mb-2"
-                />
-              )}
-            </Part>
-
-            <Part
-              id="reply-agent"
-              opened={opened["reply-agent"]}
+        <section aria-label="Across every client">
+          <MetricRow className="gap-3! border-b-0! pb-0!">
+            <Metric
+              place="green"
+              label="Usual wait"
+              value={formatWait(overall.answer_typical_ms)}
+              tone={overTarget(overall.answer_typical_ms, report.typical_target_ms) ? "warn" : "default"}
+              hint={`Target ${formatWait(report.typical_target_ms)}`}
+            />
+            <Metric
+              place="festival"
+              label="Slow wait"
+              value={formatWait(overall.answer_slow_ms)}
+              tone={overTarget(overall.answer_slow_ms, report.slow_target_ms) ? "warn" : "default"}
               hint={
-                report.agents_total > report.by_agent.length
-                  ? `The ${formatCount(report.by_agent.length)} agents with the most calls over target, of ${formatCount(report.agents_total)}.`
-                  : "Most calls over target first."
+                overall.answer_slow_ms == null ? "Needs ten timed calls" : `Target ${formatWait(report.slow_target_ms)}`
               }
-            >
-              {report.by_agent.length === 0 ? (
-                <EmptyState align="start" message={NONE_TIMED} />
-              ) : (
-                <DataTable
-                  rows={report.by_agent}
-                  columns={agentColumns(view)}
-                  getRowId={(row) => `${row.tenant_id}:${row.agent_id ?? "none"}`}
-                  label="Reply times by agent"
-                  className="-mb-2"
-                />
-              )}
-            </Part>
+            />
+            <Metric place="sunrise" label="Over 5 s" value={formatCountOf(overall.slow_reply_problems, "call")} />
+            <Metric place="rose" label="Model errors" value={formatCount(overall.model_errors)} />
+          </MetricRow>
+          {overall.calls_answer_measured === 0 ? (
+            <p className="mt-3 text-meta text-ink-muted">No call has an answer time yet.</p>
+          ) : null}
+        </section>
+      )}
 
-            <Part
-              id="reply-split"
-              opened={opened["reply-split"]}
-              hint="Usual times over every timed turn. Steps overlap, so they do not add up to the wait."
-            >
-              {report.split_by_turn_detection.length === 0 ? (
-                <EmptyState
-                  align="start"
-                  message="No turns timed step by step in this window."
-                  hint="Each turn is timed from 27 Oct 2026, a few minutes after its call."
-                />
-              ) : (
-                <div className="space-y-6">
-                  <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-                    <SegmentedControl
-                      label="Steps to show"
-                      value={splitView}
-                      onValueChange={(value) => setSplitView(value === "inside" ? "inside" : "steps")}
-                      options={[...SPLIT_VIEWS]}
-                    />
-                    <Glossary columns={splitColumns(splitView)} />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="text-heading text-ink">By how the agent knows the caller has finished</h3>
+      {/* These follow the figures with no tabs over them, so Open all goes under the rows. */}
+      <div className={OPEN_ALL_UNDER}>
+        <FoldGroup rows className={EVEN_ROWS}>
+          {empty ? null : (
+            <>
+              <Part
+                id="reply-client"
+                value={slowestClient(report)}
+                chip={over > 0 ? formatCountOf(over, "slow call") : null}
+                hint="Most calls over target first."
+              >
+                {report.by_client.length === 0 ? (
+                  <EmptyState align="start" message={NONE_TIMED} />
+                ) : (
+                  <>
+                    {choice}
                     <DataTable
-                      rows={report.split_by_turn_detection}
-                      columns={modeSplitColumns(splitView)}
-                      getRowId={(row) => row.turn_detection}
-                      label="Where the wait goes, by how the agent knows the caller has finished"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="text-heading text-ink">By agent</h3>
-                    <DataTable
-                      rows={report.split_by_agent}
-                      columns={agentSplitColumns(splitView)}
-                      getRowId={(row) => `${row.tenant_id}:${row.agent_id ?? "none"}:${row.turn_detection}`}
-                      label="Where the wait goes, by agent"
+                      rows={report.by_client}
+                      columns={clientColumns(view)}
+                      getRowId={(row) => row.tenant_id}
+                      label="Reply times by client"
                       className="-mb-2"
                     />
+                  </>
+                )}
+              </Part>
+
+              <Part
+                id="reply-slowest"
+                value={slowestCall(report)}
+                hint="By each call's slow wait. Opening one views it as the client."
+              >
+                {report.worst_calls.length === 0 ? (
+                  <EmptyState align="start" message="No measured calls in this window." />
+                ) : (
+                  <>
+                    {choice}
+                    <DataTable
+                      rows={report.worst_calls}
+                      columns={callColumns(view)}
+                      getRowId={(row) => row.call_id}
+                      label="Slowest calls"
+                      className="-mb-2"
+                    />
+                  </>
+                )}
+              </Part>
+
+              <Part
+                id="reply-agent"
+                value={report.by_agent.length === 0 ? "None timed" : formatCountOf(report.agents_total, "agent")}
+                hint={
+                  report.agents_total > report.by_agent.length
+                    ? `The ${formatCount(report.by_agent.length)} agents with the most calls over target, of ${formatCount(report.agents_total)}.`
+                    : "Most calls over target first."
+                }
+              >
+                {report.by_agent.length === 0 ? (
+                  <EmptyState align="start" message={NONE_TIMED} />
+                ) : (
+                  <>
+                    {choice}
+                    <DataTable
+                      rows={report.by_agent}
+                      columns={agentColumns(view)}
+                      getRowId={(row) => `${row.tenant_id}:${row.agent_id ?? "none"}`}
+                      label="Reply times by agent"
+                      className="-mb-2"
+                    />
+                  </>
+                )}
+              </Part>
+
+              <Part
+                id="reply-split"
+                value={longestStep(report)}
+                hint="Usual times over every timed turn. Steps overlap, so they do not add up to the wait."
+              >
+                {report.split_by_turn_detection.length === 0 ? (
+                  <EmptyState
+                    align="start"
+                    message="No turns timed step by step in this window."
+                    hint="Each turn is timed from 27 Oct 2026, a few minutes after its call."
+                  />
+                ) : (
+                  <div className="space-y-6">
+                    <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
+                      <SegmentedControl
+                        label="Steps to show"
+                        value={splitView}
+                        onValueChange={(value) => setSplitView(value === "inside" ? "inside" : "steps")}
+                        options={[...SPLIT_VIEWS]}
+                      />
+                      <Glossary columns={splitColumns(splitView)} />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="text-heading text-ink">By how the agent knows the caller has finished</h3>
+                      <DataTable
+                        rows={report.split_by_turn_detection}
+                        columns={modeSplitColumns(splitView)}
+                        getRowId={(row) => row.turn_detection}
+                        label="Where the wait goes, by how the agent knows the caller has finished"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <h3 className="text-heading text-ink">By agent</h3>
+                      <DataTable
+                        rows={report.split_by_agent}
+                        columns={agentSplitColumns(splitView)}
+                        getRowId={(row) => `${row.tenant_id}:${row.agent_id ?? "none"}:${row.turn_detection}`}
+                        label="Where the wait goes, by agent"
+                        className="-mb-2"
+                      />
+                    </div>
                   </div>
-                </div>
-              )}
-            </Part>
+                )}
+              </Part>
 
-            <Part id="reply-day" opened={opened["reply-day"]} hint="Calls by the IST day they started.">
-              {report.by_day.length === 0 ? (
-                <EmptyState align="start" message={NONE_TIMED} />
-              ) : (
-                <DataTable
-                  rows={report.by_day}
-                  columns={dayColumns(view)}
-                  getRowId={(row) => row.day}
-                  label="Reply times by day"
-                  className="-mb-2"
-                  defaultSort={{ id: "day", direction: "desc" }}
-                />
-              )}
-            </Part>
+              <Part id="reply-day" value={slowestDay(report)} hint="Calls by the IST day they started.">
+                {report.by_day.length === 0 ? (
+                  <EmptyState align="start" message={NONE_TIMED} />
+                ) : (
+                  <>
+                    {choice}
+                    <DataTable
+                      rows={report.by_day}
+                      columns={dayColumns(view)}
+                      getRowId={(row) => row.day}
+                      label="Reply times by day"
+                      className="-mb-2"
+                      defaultSort={{ id: "day", direction: "desc" }}
+                    />
+                  </>
+                )}
+              </Part>
 
-            <Part id="reply-voice" opened={opened["reply-voice"]} hint="By the voice each call was billed on.">
-              {report.by_tier.length === 0 ? (
-                <EmptyState align="start" message={NONE_TIMED} />
-              ) : (
-                <DataTable
-                  rows={report.by_tier}
-                  columns={tierColumns(view)}
-                  getRowId={(row) => row.tier}
-                  label="Reply times by voice"
-                  className="-mb-2"
-                />
-              )}
-            </Part>
+              <Part id="reply-voice" value={eachVoice(report)} hint="By the voice each call was billed on.">
+                {report.by_tier.length === 0 ? (
+                  <EmptyState align="start" message={NONE_TIMED} />
+                ) : (
+                  <>
+                    {choice}
+                    <DataTable
+                      rows={report.by_tier}
+                      columns={tierColumns(view)}
+                      getRowId={(row) => row.tier}
+                      label="Reply times by voice"
+                      className="-mb-2"
+                    />
+                  </>
+                )}
+              </Part>
 
-            <Part
-              id="reply-setting"
-              opened={opened["reply-setting"]}
-              hint="Each call counts under the settings its agent had when it began."
+              <Part
+                id="reply-setting"
+                value={settingsCompared(report)}
+                hint="Each call counts under the settings its agent had when it began."
+              >
+                {report.by_setting.length === 0 ? (
+                  <EmptyState align="start" message="No calls in this window." />
+                ) : (
+                  <>
+                    {choice}
+                    <DataTable
+                      rows={report.by_setting}
+                      columns={settingColumns(view)}
+                      getRowId={(row) => `${row.setting}:${row.value}`}
+                      label="Reply times by call setting"
+                      className="-mb-2"
+                    />
+                  </>
+                )}
+              </Part>
+            </>
+          )}
+          {report.first_word && <FirstWord times={report.first_word} />}
+          {empty ? null : (
+            <FoldSection
+              id="reply-more"
+              title="More figures"
+              tone="results"
+              icon={BarChart3}
+              value={
+                <RowValue>
+                  {formatCount(overall.calls_answer_measured)} of {formatCountOf(overall.calls, "call")} timed
+                </RowValue>
+              }
             >
-              {report.by_setting.length === 0 ? (
-                <EmptyState align="start" message="No calls in this window." />
-              ) : (
-                <DataTable
-                  rows={report.by_setting}
-                  columns={settingColumns(view)}
-                  getRowId={(row) => `${row.setting}:${row.value}`}
-                  label="Reply times by call setting"
-                  className="-mb-2"
-                />
-              )}
-            </Part>
-          </FoldPanels>
-        </>
-      )}
-      <HowMeasured />
+              <RowBody>
+                <MoreFigures report={report} />
+              </RowBody>
+            </FoldSection>
+          )}
+          <HowMeasured report={report} />
+        </FoldGroup>
+      </div>
     </PageStack>
   );
+}
+
+/** The client with the most calls over target, when one stands out: the table's own order. */
+function slowestClient({ by_client: rows }: ReplyTimeReport): string {
+  const [first, second] = rows;
+  if (!first) return "None timed";
+  if (first.calls_over_target > (second?.calls_over_target ?? 0)) return `${first.client_name} is slowest`;
+  return formatCountOf(rows.length, "client");
+}
+
+function slowestCall({ worst_calls: [worst] }: ReplyTimeReport): string {
+  return worst ? `${formatWait(worst.answer_p90_ms)}, ${formatIST(worst.started_at).split(",")[0]}` : "None measured";
+}
+
+/** The step's own names are column heads; in a sentence each says what is being done. */
+const STEP_DOING: Record<string, string> = {
+  wait_before_decision_ms: "knowing they finished",
+  model_first_sentence_ms: "thinking",
+  voice_ms: "speaking",
+};
+
+/** The step the usual turn spends longest in, where most of the timed turns are. */
+function longestStep({ split_by_turn_detection: rows }: ReplyTimeReport): string {
+  const [most] = [...rows].sort((a, b) => b.turns_timed - a.turns_timed);
+  const [longest] = SPLIT_STEPS.filter((step) => step.view === "steps")
+    .map((step) => ({ doing: STEP_DOING[step.key] ?? step.label, ms: most?.[step.key] }))
+    .filter((step): step is { doing: string; ms: number } => typeof step.ms === "number")
+    .sort((a, b) => b.ms - a.ms);
+  if (!longest) return "Not timed yet";
+  return `Mostly ${longest.doing}, ${formatWait(longest.ms)}`;
+}
+
+function slowestDay({ by_day: rows }: ReplyTimeReport): string {
+  const [slowest] = rows
+    .filter((row) => row.answer_typical_ms != null)
+    .sort((a, b) => (b.answer_typical_ms ?? 0) - (a.answer_typical_ms ?? 0));
+  if (!slowest) return "None timed";
+  return rows.length === 1 ? formatDay(slowest.day) : `Slowest on ${formatDay(slowest.day)}`;
+}
+
+function eachVoice({ by_tier: rows }: ReplyTimeReport): string {
+  const timed = rows.filter((row) => row.answer_typical_ms != null);
+  if (timed.length === 0) return "None timed";
+  return timed.map((row) => `${wordsFor(TIER_LABELS, row.tier)} ${formatWait(row.answer_typical_ms)}`).join(", ");
+}
+
+function settingsCompared({ by_setting: rows }: ReplyTimeReport): string {
+  const settings = new Set(rows.map((row) => row.setting)).size;
+  return settings === 0 ? "None" : formatCountOf(settings, "setting");
 }
 
 /** What each figure of the chosen set means. */
@@ -387,7 +422,22 @@ function MoreFigures({ report }: { report: ReplyTimeReport }) {
   const slow = (ms: number | null | undefined, say: (ms: number | null | undefined) => string) =>
     ms == null ? undefined : `Slow ${say(ms)}`;
   return (
-    <MetricRow className="pt-2">
+    <MetricRow>
+      <Metric
+        label="Calls over target"
+        value={
+          overall.calls_answer_measured === 0
+            ? "—"
+            : `${formatCount(overall.calls_over_target)} of ${formatCount(overall.calls_answer_measured)}`
+        }
+        tone={overall.calls_over_target > 0 ? "warn" : "default"}
+        hint="More than one answer in ten was slow"
+      />
+      <Metric
+        label="Turns saved by a backup model"
+        value={formatCount(overall.rescues)}
+        hint="The first model gave no answer"
+      />
       <Metric
         label="Usual first sound"
         value={formatWait(overall.first_sound_typical_ms)}
@@ -436,9 +486,19 @@ function MoreFigures({ report }: { report: ReplyTimeReport }) {
   );
 }
 
-function HowMeasured() {
+function HowMeasured({ report }: { report: ReplyTimeReport }) {
   return (
-    <FoldPanel title="How this is measured" defaultOpen={false}>
+    <FoldSection
+      id="reply-how"
+      title="How this is measured"
+      tone="compliance"
+      icon={Ruler}
+      value={
+        <RowValue>
+          Targets {formatWait(report.typical_target_ms)} and {formatWait(report.slow_target_ms)}
+        </RowValue>
+      }
+    >
       <div className="max-w-prose space-y-3 text-body text-ink-muted">
         <p>{ANSWER_NOTE}</p>
         <p>
@@ -462,16 +522,23 @@ function HowMeasured() {
         </p>
         <p>{RECOGNISER_NOTE}</p>
       </div>
-    </FoldPanel>
+    </FoldSection>
   );
 }
 
 /** What passed before the agent's first word, which no turn counts. Our own call loop only. */
 function FirstWord({ times }: { times: FirstWordTimes }) {
   return (
-    <Section
-      panel
+    <FoldSection
+      id="reply-first-word"
       title="First word"
+      tone="test"
+      icon={MessageCircle}
+      value={
+        <RowValue chip={times.cold_starts > 0 ? formatCountOf(times.cold_starts, "slow start") : null}>
+          {formatWait(times.typical_ms)}
+        </RowValue>
+      }
       info={
         <>
           <p>
@@ -485,6 +552,7 @@ function FirstWord({ times }: { times: FirstWordTimes }) {
         </>
       }
     >
+      <RowBody>
       <MetricRow>
         <Metric
           label="Usual first word"
@@ -522,19 +590,32 @@ function FirstWord({ times }: { times: FirstWordTimes }) {
           }
         />
       </MetricRow>
-    </Section>
+      </RowBody>
+    </FoldSection>
   );
 }
 
 /**
- * One breakdown, named once in `PARTS` for its jump and its own heading. Each table ends its fold
- * with `-mb-2`: its last row already brings room of its own, and look.css trims it only in a `Section`.
+ * One breakdown, named once in `PARTS`. Each table ends its row with `-mb-2`: its last line already
+ * brings room of its own, and look.css trims it only in a `Section`.
  */
-function Part({ id, opened, hint, children }: { id: PartId; opened?: number; hint: ReactNode; children: ReactNode }) {
-  const part = PARTS.find((entry) => entry.id === id);
+function Part({
+  id,
+  value,
+  chip,
+  hint,
+  children,
+}: {
+  id: keyof typeof PARTS;
+  value: string;
+  chip?: string | null;
+  hint: ReactNode;
+  children: ReactNode;
+}) {
+  const { label, tone, icon } = PARTS[id];
   return (
-    <FoldPanel id={id} title={part?.label ?? ""} hint={hint} defaultOpen={part?.open} reveal={opened}>
-      {children}
-    </FoldPanel>
+    <FoldSection id={id} title={label} tone={tone} icon={icon} hint={hint} value={<RowValue chip={chip}>{value}</RowValue>}>
+      <RowBody>{children}</RowBody>
+    </FoldSection>
   );
 }

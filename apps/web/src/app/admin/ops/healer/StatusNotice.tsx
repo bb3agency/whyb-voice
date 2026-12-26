@@ -18,7 +18,7 @@ export const STATUS_COMPONENTS: { value: StatusComponentKey; label: string }[] =
 ];
 
 /** What the public reads, on the public site: this console runs on another host. */
-const STATUS_PAGE = siteUrl("/status");
+export const STATUS_PAGE = siteUrl("/status");
 
 type Post = { incidentId: string | null; title: string | null; component: StatusComponentKey };
 

@@ -347,7 +347,7 @@ ADMIN_KYC_REVIEW: Final = AdminActionTool(
     permission="admin:tenants",
     object_type="kyc_record",
     audit_action="kyc.reviewed",
-    where="on the client's Identity review page",
+    where="on the client's page, under Compliance, Identity",
     schema=action_schema(
         "admin_kyc_review",
         "Propose approving or rejecting the open client's business verification. Approving "
@@ -472,7 +472,7 @@ ADMIN_CALL_LINES_RAISE: Final = AdminActionTool(
     permission="admin:tenants",
     object_type="organization",
     audit_action="admin.call_lines_set",
-    where="on the client's page, under Calls at once",
+    where="on the client's page, under Agents and numbers, Calls at once",
     schema=action_schema(
         "admin_call_lines_raise",
         "Propose raising how many calls the open client may have at once, which also answers "
@@ -560,7 +560,7 @@ ADMIN_CALL_LINES_DECLINE: Final = AdminActionTool(
     permission="admin:tenants",
     object_type="call_line_request",
     audit_action="call_lines_request.declined",
-    where="on the client's page, under Calls at once",
+    where="on the client's page, under Agents and numbers, Calls at once",
     schema=action_schema(
         "admin_call_lines_decline",
         "Propose declining the open client's request for more calls at once, with the reason "
@@ -643,7 +643,7 @@ ADMIN_NUMBER_RELEASE: Final = AdminActionTool(
     permission="admin:tenants",
     object_type="phone_number",
     audit_action="number.released",
-    where="on the client's page, under Numbers",
+    where="on the client's page, under Agents and numbers",
     schema=action_schema(
         "admin_number_release",
         "Propose releasing one of the open client's phone numbers for good (take the id from "

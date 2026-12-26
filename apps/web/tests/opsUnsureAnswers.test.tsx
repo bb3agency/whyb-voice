@@ -10,7 +10,10 @@ import { ActionButton } from "@/components/arc/feedback";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem, TimeoutProblem, TransportProblem } from "@/lib/api/client";
 import { CARRIER_RECORDINGS_PATH } from "@/lib/api/carrierRecordings";
+import { CALL_CAPACITY_PATH } from "@/lib/api/callCapacity";
 import { PIPECAT_CLOUD_PATH } from "@/lib/api/pipecatCloud";
+
+import { capacityFixture } from "./fixtures/callCapacity";
 import { VENDOR_DELETIONS_PATH } from "@/lib/api/vendorDeletions";
 import { WEBHOOKS_PATH } from "@/lib/api/vendorWebhooks";
 
@@ -70,6 +73,7 @@ const opsRoutes = (over: Routes): Routes => ({
   [WEBHOOKS_PATH]: { webhooks: [] },
   [CARRIER_RECORDINGS_PATH]: { as_of: "2026-12-01T06:30:00Z", connected: true, recordings: [], total: 0 },
   [PIPECAT_CLOUD_PATH]: { runs_on: "own_server" },
+  [CALL_CAPACITY_PATH]: capacityFixture(),
   ...over,
 });
 

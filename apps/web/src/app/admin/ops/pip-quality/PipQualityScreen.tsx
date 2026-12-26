@@ -1,18 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { Gauge, LayoutGrid, MessageCircleWarning, ThumbsDown, Wrench } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
+import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { WaitingFigures, WaitingTable } from "@/components/arc/waiting";
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
-import { FoldPanel } from "@/components/console/foldPanel";
-import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
-import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel, PanelSections } from "@/components/console/panel";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { PageStack, Panel } from "@/components/console/panel";
+import { OPEN_ALL_UNDER, RowBody, RowValue } from "@/components/console/rowValue";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { CopyButton } from "@/components/interior/copy-button";
@@ -124,52 +125,28 @@ export function PipQualityScreen() {
     },
   });
 
-  const pending = !access.refused && !data && report.error == null;
   return (
-    <PageStack>
-      <PageTop
-        summaryPending={pending && "2 areas and 1 tool are low."}
-        summary={
-          <>
-            {data && data.questions > 0 ? (
-              <NeedsALook report={data} />
-            ) : pending ? null : (
-              "How Pip's answers went: done, rated, failed or slow."
-            )}{" "}
-            <InfoTip label="What these scores are">
-              <p>
-                An answer is done when an action it took is still in place, it opened a screen,
-                or the person gave it a thumbs up.
-              </p>
-              <p>
-                An action is undone when someone took it back, and failed when it did not go
-                through. A proposal is accepted when someone pressed its confirm button.
-              </p>
-              <p>Only answer ids are kept here, never what was said.</p>
-            </InfoTip>
-          </>
-        }
-        actions={
-          access.refused ? undefined : (
-            <>
-              <SegmentedControl
-                fill
-                label="Which Pip"
-                value={realm}
-                onValueChange={(value) => setRealm(value === "admin" ? "admin" : "client")}
-                options={REALM_OPTIONS}
-              />
-              <SegmentedControl
-                fill
-                label="Window"
-                value={String(days)}
-                onValueChange={(value) => setDays(Number(value))}
-                options={PIP_WINDOW_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} days` }))}
-              />
-            </>
-          )
-        }
-      />
+    <PageStack className="relative">
+      <CampaignTop list />
+      {access.refused ? null : (
+        // Level with the tabs where the page is wide enough for both.
+        <div className="flex gap-2 max-sm:[&>*]:min-w-0 max-sm:[&>*]:flex-auto xl:absolute xl:-top-13 xl:right-0">
+          <SegmentedControl
+            fill
+            label="Which Pip"
+            value={realm}
+            onValueChange={(value) => setRealm(value === "admin" ? "admin" : "client")}
+            options={REALM_OPTIONS}
+          />
+          <SegmentedControl
+            fill
+            label="Window"
+            value={String(days)}
+            onValueChange={(value) => setDays(Number(value))}
+            options={PIP_WINDOW_CHOICES.map((choice) => ({ value: String(choice), label: `${choice} days` }))}
+          />
+        </div>
+      )}
 
       {access.refused ? (
         <Panel>
@@ -181,12 +158,11 @@ export function PipQualityScreen() {
         </Panel>
       ) : !data ? (
         <>
-          <Panel className="space-y-6">
+          <Panel>
             <WaitingFigures label="Loading Pip's scores" />
-            <WaitingFigures />
           </Panel>
           <Panel>
-            <WaitingTable rows={6} columns={6} />
+            <WaitingTable rows={5} columns={3} />
           </Panel>
         </>
       ) : (
@@ -206,23 +182,6 @@ function LowPills({ figures }: { figures: PipQualityFigures }) {
         </StatusPill>
       ))}
     </span>
-  );
-}
-
-/** What needs a look, in the page's first line. */
-function NeedsALook({ report }: { report: PipQualityReport }) {
-  const areas = report.by_area.filter((row) => row.figures.low.length > 0).length;
-  const tools = report.by_tool.filter((row) => row.figures.low.length > 0).length;
-  if (areas === 0 && tools === 0) return <>No area or tool is low.</>;
-  return (
-    <>
-      <b>
-        {[areas > 0 ? formatCountOf(areas, "area") : null, tools > 0 ? formatCountOf(tools, "tool") : null]
-          .filter(Boolean)
-          .join(" and ")}
-      </b>{" "}
-      {areas + tools === 1 ? "is" : "are"} low.
-    </>
   );
 }
 
@@ -368,176 +327,238 @@ export function PipQualityReportView({ report }: { report: PipQualityReport }) {
       .filter((row) => row.figures.low.length > 0)
       .map((row) => ({ name: toolLabel(row.tool), figures: row.figures })),
   ];
-  const lowTools = report.by_tool.filter((row) => row.figures.low.length > 0).length;
-  const attempts = overall.actions_done + overall.actions_undone + overall.actions_failed;
+  const lowAreas = report.by_area.filter((row) => row.figures.low.length > 0);
+  const lowTools = report.by_tool.filter((row) => row.figures.low.length > 0);
+  const examples = lowGroups.flatMap((group) => group.figures.examples);
   return (
     <>
-      <Panel>
       {!report.complete && (
-        <p className="mb-4 text-meta text-ink-muted">
+        <p className="text-meta text-ink-muted">
           This window had more answers than one report reads; the newest are shown.
         </p>
       )}
-      <PanelSections>
-      <MetricRow label="Overall">
+      <section aria-label="Overall" className="grid grid-cols-2 gap-3 max-[18rem]:grid-cols-1 lg:grid-cols-4">
+        <Metric place="green" label="Did the job" value={formatShare(overall.done_share)} />
         <Metric
-          label="Ended with it done"
-          value={formatShare(overall.done_share)}
-          hint={`${formatCount(overall.done)} of ${formatCount(overall.answers)} answers`}
-        />
-        <Metric
+          place="sunrise"
           label="Thumbs down"
           value={formatShare(overall.thumbs_down_share)}
           tone={overall.low.includes("thumbs_down") ? "warn" : "default"}
-          hint={`${formatCount(overall.thumbs_up)} up · ${formatCount(overall.thumbs_down)} down`}
         />
         <Metric
+          place="garden"
           label="Actions failed"
           value={formatShare(overall.action_failure_share)}
           tone={overall.low.includes("action_failures") ? "warn" : "default"}
-          hint={`${formatCount(overall.actions_failed)} of ${formatCount(attempts)} · ${formatCount(overall.actions_undone)} undone`}
         />
-        <Metric
-          label="Usual first word"
-          value={formatWait(overall.first_token_typical_ms)}
-          hint={
-            [
-              overall.first_token_slow_ms == null ? null : `Slow ${formatWait(overall.first_token_slow_ms)}`,
-              overall.total_typical_ms == null ? null : `Whole answer ${formatWait(overall.total_typical_ms)}`,
-            ]
-              .filter(Boolean)
-              .join(" · ") || undefined
+        <Metric place="evening" label="First word" value={formatWait(overall.first_token_typical_ms)} />
+      </section>
+
+      {/* One left edge for what each row holds now. */}
+      <div className={OPEN_ALL_UNDER}>
+      <FoldGroup rows className="sm:[&>[data-fold-row]>div>h2]:min-w-60">
+        <FoldSection
+          id="review"
+          title="Answers to review"
+          tone="test"
+          icon={MessageCircleWarning}
+          value={
+            <RowValue chip={examples.length > 0 ? formatCount(examples.length) : null} tone="stop">
+              {examples.length === 0 ? "None" : capital(examples[0]!.note || WHY_LABELS[examples[0]!.why])}
+            </RowValue>
           }
-        />
-      </MetricRow>
-
-      <MetricRow label="Refusals and backups">
-        {report.refusals.length === 0 ? (
-          <Metric label="Questions refused" value="0" />
-        ) : (
-          report.refusals.map((row) => (
-            <Metric key={row.reason} label={reasonLabel(row.reason)} value={formatCount(row.count)} />
-          ))
-        )}
-        <Metric label="Permission refusals" value={formatCount(overall.permission_refusals)} />
-        <Metric
-          label="Backup model"
-          value={formatCount(overall.fell_back)}
-          hint={
-            report.by_provider.length === 0
-              ? "Answers it gave"
-              : `Of ${formatCountOf(overall.answers, "answer")}: ${report.by_provider
-                  .map((row) => `${formatCount(row.answers)} ${providerName(row.provider)}`)
-                  .join(", ")}`
-          }
-        />
-        <Metric
-          label="Proposals accepted"
-          value={`${formatCount(overall.proposals_accepted)} of ${formatCount(overall.proposals)}`}
-          hint={`${formatCount(overall.proposals_abandoned)} left open`}
-        />
-      </MetricRow>
-      </PanelSections>
-      </Panel>
-
-      {/* What to open next comes straight after the score; the tables behind it follow. */}
-      <Section panel title="Answers to review">
-        {lowGroups.length === 0 ? (
-          <p className="text-body text-ink-muted">No area or tool is low in this window.</p>
-        ) : (
-          <div className="space-y-4">
-            {lowGroups.map((group) => (
-              <div key={group.name}>
-                <h3 className="text-body font-semibold text-ink">{group.name}</h3>
-                <ul className="mt-1 divide-y divide-line">
-                  {group.figures.examples.map((example) => (
-                    <li key={example.turn_id} className="space-y-0.5 py-2 last:pb-0">
-                      <p className="text-body text-ink">
-                        {WHY_LABELS[example.why]}
-                        {example.note ? <>: &ldquo;{example.note}&rdquo;</> : null}
-                      </p>
-                      {/* From a tablet up the line is one row high: its controls lie over the room under it. */}
-                      <div className="flex flex-wrap items-baseline gap-x-3 text-meta text-ink-muted sm:-mb-2 sm:touch:-mb-3.5">
-                        {example.tenant_id ? (
-                          <Link href={`/admin/tenants/${example.tenant_id}`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
-                            {nameOf(example.tenant_id) ?? "Open the client"}
-                          </Link>
-                        ) : null}
-                        <span className="inline-flex min-w-0 items-baseline gap-1">
-                          <span className="min-w-0 [overflow-wrap:anywhere]">
-                            Answer <code>{example.turn_id}</code>
-                          </span>
-                          <CopyButton value={example.turn_id} label="Copy the answer's id" />
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-      </Section>
-
-      <Section
-        panel
-        title="By area"
-      >
-        <p className="mb-2 max-w-prose text-meta text-ink-muted">
-          Low means at least {formatShare(report.thumbs_down_low_share)} thumbs down over{" "}
-          {formatCount(report.min_votes)} votes, or {formatShare(report.action_failure_low_share)} of actions failing
-          over {formatCount(report.min_attempts)}.
-        </p>
-        {report.by_area.length === 0 ? (
-          <EmptyState align="start" message="No area had an answer in this window." />
-        ) : (
-          <DataTable
-            rows={report.by_area}
-            columns={AREA_COLUMNS}
-            getRowId={(row) => row.area}
-            label="Pip's scores by area"
-            className="-mb-2"
-          />
-        )}
-      </Section>
-
-      <div className="flex min-w-0 flex-col gap-3 empty:hidden">
-      <FoldPanel
-        title="By tool"
-        aside={
-          lowTools > 0 ? <StatusPill tone="warn">{lowTools} low</StatusPill> : formatCountOf(report.by_tool.length, "tool")
-        }
-        defaultOpen={false}
-      >
-        {report.by_tool.length === 0 ? (
-          <EmptyState align="start" message="No answer used a tool in this window." />
-        ) : (
-          <DataTable
-            rows={report.by_tool}
-            columns={TOOL_COLUMNS}
-            getRowId={(row) => row.tool}
-            label="Pip's scores by tool"
-            className="-mb-2"
-          />
-        )}
-      </FoldPanel>
-
-      {overall.reasons.length > 0 && (
-        <FoldPanel
-          title="Why people rated answers down"
-          aside={formatCountOf(overall.reasons.length, "reason")}
-          defaultOpen={false}
+          done={lowGroups.length === 0}
+          info={<p>Examples from each area and tool that is low. Only answer ids are kept here, never what was said.</p>}
         >
-          <ul className="space-y-1 text-body text-ink">
-            {overall.reasons.map((row) => (
-              <li key={row.reason}>
-                {reasonLabel(row.reason)}: {formatCount(row.count)}
-              </li>
-            ))}
-          </ul>
-        </FoldPanel>
-      )}
+          {lowGroups.length === 0 ? (
+            <p className="text-body text-ink-muted">No area or tool is low in this window.</p>
+          ) : (
+            <div className="space-y-4">
+              {lowGroups.map((group) => (
+                <div key={group.name}>
+                  <h3 className="text-body font-semibold text-ink">{group.name}</h3>
+                  <ul className="mt-1 divide-y divide-line">
+                    {group.figures.examples.map((example) => (
+                      <li key={example.turn_id} className="space-y-0.5 py-2 last:pb-0">
+                        <p className="text-body text-ink">
+                          {WHY_LABELS[example.why]}
+                          {example.note ? <>: &ldquo;{example.note}&rdquo;</> : null}
+                        </p>
+                        {/* From a tablet up the line is one row high: its controls lie over the room under it. */}
+                        <div className="flex flex-wrap items-baseline gap-x-3 text-meta text-ink-muted sm:-mb-2 sm:touch:-mb-3.5">
+                          {example.tenant_id ? (
+                            <Link href={`/admin/tenants/${example.tenant_id}`} className={`${TEXT_ACTION} ${ANY_LENGTH_LABEL}`}>
+                              {nameOf(example.tenant_id) ?? "Open the client"}
+                            </Link>
+                          ) : null}
+                          <span className="inline-flex min-w-0 items-baseline gap-1">
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                              Answer <code>{example.turn_id}</code>
+                            </span>
+                            <CopyButton value={example.turn_id} label="Copy the answer's id" />
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </FoldSection>
+
+        <FoldSection
+          id="areas"
+          title="By area"
+          tone="people"
+          icon={LayoutGrid}
+          value={
+            <RowValue chip={lowAreas.length > 0 ? `${formatCount(lowAreas.length)} low` : null}>
+              {lowAreas.length > 0
+                ? `${lowAreas.map((row) => areaLabel(row.area)).join(", ")} ${lowAreas.length === 1 ? "is" : "are"} rated low`
+                : formatCountOf(report.by_area.length, "area")}
+            </RowValue>
+          }
+          info={
+            <>
+              <p>
+                Low means at least {formatShare(report.thumbs_down_low_share)} thumbs down over{" "}
+                {formatCount(report.min_votes)} votes, or {formatShare(report.action_failure_low_share)} of actions failing
+                over {formatCount(report.min_attempts)}.
+              </p>
+              <p>
+                An answer is done when an action it took is still in place, it opened a screen,
+                or the person gave it a thumbs up.
+              </p>
+              <p>
+                An action is undone when someone took it back, and failed when it did not go
+                through. A proposal is accepted when someone pressed its confirm button.
+              </p>
+            </>
+          }
+        >
+          <RowBody className="space-y-3">
+            <Totals figures={overall} />
+            {report.by_area.length === 0 ? (
+              <EmptyState align="start" message="No area had an answer in this window." />
+            ) : (
+              <DataTable
+                rows={report.by_area}
+                columns={AREA_COLUMNS}
+                getRowId={(row) => row.area}
+                label="Pip's scores by area"
+                className="-mb-2"
+              />
+            )}
+          </RowBody>
+        </FoldSection>
+
+        <FoldSection
+          id="tools"
+          title="By tool"
+          tone="settings"
+          icon={Wrench}
+          value={
+            <RowValue chip={lowTools.length > 0 ? `${formatCount(lowTools.length)} low` : null}>
+              {formatCountOf(report.by_tool.length, "tool")}
+            </RowValue>
+          }
+        >
+          <RowBody>
+            {report.by_tool.length === 0 ? (
+              <EmptyState align="start" message="No answer used a tool in this window." />
+            ) : (
+              <DataTable
+                rows={report.by_tool}
+                columns={TOOL_COLUMNS}
+                getRowId={(row) => row.tool}
+                label="Pip's scores by tool"
+                className="-mb-2"
+              />
+            )}
+          </RowBody>
+        </FoldSection>
+
+        {overall.reasons.length > 0 && (
+          <FoldSection
+            id="reasons"
+            title="Why people rated it down"
+            tone="task"
+            icon={ThumbsDown}
+            value={formatCountOf(overall.reasons.length, "reason")}
+          >
+            <ul className="space-y-1 text-body text-ink">
+              {overall.reasons.map((row) => (
+                <li key={row.reason}>
+                  {reasonLabel(row.reason)}: {formatCount(row.count)}
+                </li>
+              ))}
+            </ul>
+          </FoldSection>
+        )}
+
+        <FoldSection id="limits" title="Limits and backups" tone="results" icon={Gauge} value={limitsLine(report)}>
+          <MetricRow label="Refusals and backups" className="border-b-0! pb-0!">
+            {report.refusals.length === 0 ? (
+              <Metric label="Questions refused" value="0" />
+            ) : (
+              report.refusals.map((row) => (
+                <Metric key={row.reason} label={reasonLabel(row.reason)} value={formatCount(row.count)} />
+              ))
+            )}
+            <Metric label="Permission refusals" value={formatCount(overall.permission_refusals)} />
+            <Metric
+              label="Backup model"
+              value={formatCount(overall.fell_back)}
+              hint={
+                report.by_provider.length === 0
+                  ? "Answers it gave"
+                  : `Of ${formatCountOf(overall.answers, "answer")}: ${report.by_provider
+                      .map((row) => `${formatCount(row.answers)} ${providerName(row.provider)}`)
+                      .join(", ")}`
+              }
+            />
+            <Metric
+              label="Proposals accepted"
+              value={`${formatCount(overall.proposals_accepted)} of ${formatCount(overall.proposals)}`}
+              hint={`${formatCount(overall.proposals_abandoned)} left open`}
+            />
+          </MetricRow>
+        </FoldSection>
+      </FoldGroup>
       </div>
     </>
+  );
+}
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** The counts behind the four figures at the top. */
+function Totals({ figures }: { figures: PipQualityFigures }) {
+  const attempts = figures.actions_done + figures.actions_undone + figures.actions_failed;
+  return (
+    <p className="max-w-prose text-body text-ink">
+      {formatCount(figures.done)} of {formatCountOf(figures.answers, "answer")} did the job.{" "}
+      {formatCount(figures.thumbs_up)} thumbs up, {formatCount(figures.thumbs_down)} down.{" "}
+      {formatCount(figures.actions_failed)} of {formatCountOf(attempts, "action")} failed,{" "}
+      {formatCount(figures.actions_undone)} undone.
+      {figures.first_token_slow_ms == null ? null : ` A slow first word takes ${formatWait(figures.first_token_slow_ms)}.`}
+      {figures.total_typical_ms == null ? null : ` The whole answer usually takes ${formatWait(figures.total_typical_ms)}.`}
+    </p>
+  );
+}
+
+/** What was refused and what the backup answered, on the row's one line. */
+function limitsLine({ refusals, overall }: PipQualityReport): string {
+  const limited = refusals.filter((row) => row.reason === "fair_use").reduce((sum, row) => sum + row.count, 0);
+  const refused = refusals.filter((row) => row.reason !== "fair_use").reduce((sum, row) => sum + row.count, 0);
+  return (
+    [
+      limited > 0 ? `${formatCount(limited)} hit the daily limit` : null,
+      refused > 0 ? `${formatCount(refused)} refused` : null,
+      overall.fell_back > 0 ? `${formatCount(overall.fell_back)} on backup` : null,
+    ]
+      .filter(Boolean)
+      .join(", ") || "None"
   );
 }

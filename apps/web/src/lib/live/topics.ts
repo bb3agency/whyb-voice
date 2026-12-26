@@ -589,6 +589,10 @@ export const STATIC_FAMILIES: Record<string, string> = {
     "addresses our email service stopped delivering to; its reports are kept per address, across accounts, so no account is in scope to announce it",
   "still-in-scripts":
     "what the last removal on this page answered, kept in this browser until it is dismissed; nothing is fetched",
+  "billing-address":
+    "changed only by the owner on this row, with an emailed code; each write answers with the address as it now stands, which becomes the read",
+  "ops/call-capacity":
+    "every client's calls on now, counted for the operator who has the row open; it reads on its own clock because a line fills or frees every few seconds",
   "admin/ops/pipecat-cloud":
     "our call loop's state as Pipecat Cloud reports it, read from their API when the panel opens and after each change it makes; nothing of ours announces a vendor's state",
   "admin/ops/loop-place":

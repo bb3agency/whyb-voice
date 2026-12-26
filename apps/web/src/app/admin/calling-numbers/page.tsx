@@ -2,19 +2,20 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Check, ClipboardCheck, PhoneCall } from "lucide-react";
 
 import { StatusPill } from "@/components/admin/kit";
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { todayIST } from "@/components/arc/ist-dates";
 import { EmptyState } from "@/components/console/emptyState";
+import { InfoTip } from "@/components/console/infoTip";
 import { PageTop } from "@/components/console/pageTop";
-import { FoldPanel } from "@/components/console/foldPanel";
 import { PageStack, Panel } from "@/components/console/panel";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowBody } from "@/components/console/rowValue";
+import { TEXT_ACTION } from "@/components/console/section";
 import {
-  FIELD,
-  FIELD_HINT,
-  FIELD_LABEL,
+  FIELD_INLINE,
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
@@ -26,6 +27,7 @@ import {
 import { FormEnd } from "@/components/admin/writeEnd";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useAdminAccess, type AdminAccess } from "@/app/admin/access";
+import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { useFilingBoard, useMarkFiled, type ClientFiling } from "@/lib/api/callingNumberFilings";
 
 /**
@@ -38,11 +40,19 @@ import { useFilingBoard, useMarkFiled, type ClientFiling } from "@/lib/api/calli
 export default function CallingNumbersPage() {
   const board = useFilingBoard();
   const write = useAdminAccess("admin:tenants", "mark calling numbers filed");
-  const description = "Numbers clients asked us to register.";
+  const top = (
+    <PageTop
+      status={
+        <InfoTip label="numbers to file" align="start">
+          Numbers clients asked us to register with the telephone company. Their calls do not wait for it.
+        </InfoTip>
+      }
+    />
+  );
   if (board.isLoading) {
     return (
       <PageStack>
-        <PageTop summaryPending />
+        {top}
         <Panel>
           <Skeleton rows={6} />
         </Panel>
@@ -52,7 +62,7 @@ export default function CallingNumbersPage() {
   if (!board.data) {
     return (
       <PageStack>
-        <PageTop summary={description} />
+        {top}
         <Panel>
           <ProblemNotice
             error={board.error ?? new Error("The calling numbers did not load.")}
@@ -64,28 +74,13 @@ export default function CallingNumbersPage() {
     );
   }
   const { clients, alarm, enforced_from } = board.data;
-  const late = clients.some((client) => client.unfiled > 0);
-  const toFile = clients.reduce((sum, client) => sum + client.unfiled, 0);
-  const lateClients = clients.filter((client) => client.unfiled > 0).length;
   const open = clients.filter((client) => client.unfiled > 0);
   const filed = clients.filter((client) => client.unfiled === 0);
   return (
     <PageStack>
-      <PageTop
-        summary={
-          <>
-            {toFile > 0 ? (
-              <>
-                <b>{formatCountOf(toFile, "number")} still to file</b>, for {formatCountOf(lateClients, "client")}.
-              </>
-            ) : (
-              description
-            )}
-          </>
-        }
-      />
+      {top}
       <RestrictionNote reason={write.reason} />
-      {alarm && late && (
+      {alarm && open.length > 0 && (
         <Panel>
           <NoticeBox tone="warn" title={`Register these before ${formatISTDate(enforced_from)}`}>
             Calls keep going, but unfiled numbers break the rule.
@@ -97,78 +92,59 @@ export default function CallingNumbersPage() {
           <EmptyState message="No client has authorised numbers yet." />
         </Panel>
       ) : (
-        <>
-          {open.length > 0 ? (
-            <ul aria-label="Clients' calling numbers" className="flex flex-col gap-(--panel-gap,1.25rem)">
-              {open.map((client) => (
-                <li key={client.tenant_id}>
-                  <Panel className="@container">
-                    <ClientRow client={client} write={write} />
-                  </Panel>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {/* Nothing left to do for these, so they are one line until somebody looks one up. */}
-          {filed.length > 0 ? (
-            <FoldPanel
-              id="all-filed"
-              title="Every number filed"
-              aside={`${filed.length} ${filed.length === 1 ? "client" : "clients"}`}
-              defaultOpen={false}
-            >
-              <ul aria-label="Clients with every number filed" className="divide-y divide-line">
-                {filed.map((client) => (
-                  <li key={client.tenant_id} className="py-(--panel-y,1.125rem) first:pt-0 last:pb-0">
-                    <ClientRow client={client} write={write} headingLevel={3} />
-                  </li>
-                ))}
-              </ul>
-            </FoldPanel>
-          ) : null}
-        </>
+        <div className={OPEN_ALL_UNDER}>
+          <FoldGroup rows className={EVEN_ROWS}>
+            {open.map((client, at) => (
+              <FoldSection
+                key={client.tenant_id}
+                id={`filing-${client.tenant_id}`}
+                title={client.name}
+                tone="test"
+                icon={PhoneCall}
+                value={`Authorised ${formatISTDate(client.authorised_on)}`}
+                aside={`${client.unfiled} to file`}
+                defaultOpen={at === 0}
+              >
+                <RowBody className="@container space-y-4">
+                  {/* Without the permission the list stands alone: the reason is said once, at the top. */}
+                  {write.reason === null ? <MarkFiled client={client} write={write} /> : <NumberList client={client} />}
+                  <NumbersLink client={client} />
+                </RowBody>
+              </FoldSection>
+            ))}
+            {/* Nothing left to do for these, so they are one row until somebody looks one up. */}
+            {filed.length > 0 ? (
+              <FoldSection id="all-filed" title="Every number filed" tone="settings" icon={ClipboardCheck} value={formatCountOf(filed.length, "client")} done>
+                <RowBody>
+                  <ul aria-label="Clients with every number filed" className="divide-y divide-line">
+                    {filed.map((client) => (
+                      <li key={client.tenant_id} className="@container space-y-3 py-(--panel-y,1.125rem) first:pt-0 last:pb-0">
+                        <h3 className="flex flex-wrap items-baseline gap-x-3 text-body font-semibold text-ink [overflow-wrap:anywhere]">
+                          {client.name}
+                          <span className="text-meta font-normal text-ink-muted">Authorised {formatISTDate(client.authorised_on)}</span>
+                        </h3>
+                        <NumberList client={client} />
+                        <NumbersLink client={client} />
+                      </li>
+                    ))}
+                  </ul>
+                </RowBody>
+              </FoldSection>
+            ) : null}
+          </FoldGroup>
+        </div>
       )}
     </PageStack>
   );
 }
 
-function ClientRow({
-  client,
-  write,
-  headingLevel = 2,
-}: {
-  client: ClientFiling;
-  write: AdminAccess;
-  headingLevel?: 2 | 3;
-}) {
-  const Heading = headingLevel === 3 ? "h3" : "h2";
+function NumbersLink({ client }: { client: ClientFiling }) {
   return (
-    <>
-      <Heading className="min-w-0 text-heading text-ink">
-        <Link
-          href={`/admin/tenants/${client.tenant_id}/numbers`}
-          className="rounded-sm underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
-        >
-          {client.name}
-        </Link>
-      </Heading>
-      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
-        {client.unfiled > 0 ? (
-          <StatusPill tone="warn">{client.unfiled} to file</StatusPill>
-        ) : (
-          <StatusPill tone="ok">All filed</StatusPill>
-        )}
-        Authorised {formatISTDate(client.authorised_on)}
-      </p>
-      <div className="mt-4">
-        {/* Without the permission the list stands alone: the reason is said once, at the top. */}
-        {client.unfiled > 0 && write.reason === null ? (
-          <MarkFiled client={client} write={write} />
-        ) : (
-          <NumberList client={client} />
-        )}
-      </div>
-    </>
+    <p>
+      <Link href={`/admin/tenants/${client.tenant_id}/numbers`} className={TEXT_ACTION} aria-label={`Open ${client.name}'s numbers`}>
+        Open their numbers
+      </Link>
+    </p>
   );
 }
 
@@ -181,26 +157,22 @@ function NumberList({
   tick?: { ticked: string[]; disabled: boolean; onToggle: (number: string, on: boolean) => void };
 }) {
   return (
-    <ul aria-label={`${client.name}: numbers`} className="divide-y divide-line text-body text-ink">
+    <ul aria-label={`${client.name}: numbers`} className="grid grid-cols-1 gap-x-10 gap-y-1 text-body text-ink @2xl:grid-cols-2">
       {client.numbers.map((n) => {
-        const row = "flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2";
+        const row = "flex min-h-8 flex-wrap items-center gap-x-2.5 gap-y-0.5 py-0.5 touch:min-h-11";
         const number = <span className="tabular-nums">{formatPhone(n.number)}</span>;
+        // A filed one has no box, and starts where the words of the others do.
+        const inset = tick && client.numbers.some((each) => !each.filed_on) ? "pl-7" : "";
         if (n.filed_on) {
           return (
-            <li key={n.number} className={row}>
+            <li key={n.number} className={`${row} ${inset}`}>
               {number}
-              <span className="ml-auto text-right text-meta text-ink-muted [overflow-wrap:anywhere]">
-                Filed {formatISTDate(n.filed_on)}
-                {n.filing_reference ? <span className="block">{n.filing_reference}</span> : null}
+              <span className="min-w-0 text-meta text-ink-muted [overflow-wrap:anywhere]">
+                {[`Filed ${formatISTDate(n.filed_on)}`, n.filing_reference].filter(Boolean).join(", ")}
               </span>
             </li>
           );
         }
-        const state = (
-          <span className="ml-auto">
-            <StatusPill tone="warn">Not filed</StatusPill>
-          </span>
-        );
         return tick ? (
           <li key={n.number}>
             <label className={`${row} cursor-pointer`}>
@@ -211,13 +183,12 @@ function NumberList({
                 onChange={(event) => tick.onToggle(n.number, event.target.checked)}
               />
               {number}
-              {state}
             </label>
           </li>
         ) : (
           <li key={n.number} className={row}>
             {number}
-            {state}
+            <StatusPill tone="warn">Not filed</StatusPill>
           </li>
         );
       })}
@@ -258,7 +229,7 @@ function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess
   return (
     <form
       noValidate
-      className="grid grid-cols-1 gap-x-8 gap-y-4 @3xl:grid-cols-2"
+      className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
         // The reference belongs to the filing just recorded; the numbers still unfiled were
@@ -276,21 +247,21 @@ function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess
       }}
     >
       <fieldset className="min-w-0">
-        <legend className={FIELD_LABEL}>Tick the numbers you filed</legend>
+        <legend className="sr-only">Tick the numbers you filed</legend>
         <NumberList client={client} tick={{ ticked, disabled: !write.allowed, onToggle: toggle }} />
       </fieldset>
-      <div className="min-w-0 space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <DatePicker
-          className="w-full"
-          label="Filed on (IST)"
-          value={filedOn || null}
-          max={todayIST()}
-          disabled={!write.allowed}
-          onChange={(day) => setFiledOn(day ?? "")}
-        />
-        <div>
-          <label htmlFor={referenceId} className={FIELD_LABEL}>
+      <FormEnd error={mark.error}>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <DatePicker
+            className="w-41 max-sm:w-full [&>div]:max-w-none"
+            label="Filed on (IST)"
+            hideLabel
+            value={filedOn || null}
+            max={todayIST()}
+            disabled={!write.allowed}
+            onChange={(day) => setFiledOn(day ?? "")}
+          />
+          <label htmlFor={referenceId} className="sr-only">
             Reference
           </label>
           <input
@@ -298,26 +269,25 @@ function MarkFiled({ client, write }: { client: ClientFiling; write: AdminAccess
             value={reference}
             maxLength={200}
             disabled={!write.allowed}
+            placeholder="Reference from the filing receipt"
             onChange={(event) => setReference(event.target.value)}
-            className={FIELD}
+            className={`${FIELD_INLINE} w-72 max-sm:w-full`}
           />
-          <span className={FIELD_HINT}>From the filing receipt.</span>
-        </div>
-      </div>
-        <FormEnd error={mark.error}>
           <ActionButton
             type="submit"
-            variant="secondary"
+            variant="primary-sm"
+            className="max-sm:w-full"
             status={feedback.status}
             pendingLabel="Saving…"
             successLabel="Marked filed"
             disabled={!write.allowed || waitingFor !== null}
             waitingFor={waitingFor}
           >
-            Mark filed
+            <Check aria-hidden className="size-3.5" />
+            {ticked.length > 0 ? `Mark ${ticked.length} filed` : "Mark filed"}
           </ActionButton>
-        </FormEnd>
-      </div>
+        </div>
+      </FormEnd>
     </form>
   );
 }

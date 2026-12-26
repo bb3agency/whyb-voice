@@ -4,6 +4,9 @@ import { useId, useState } from "react";
 import { Plus } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
+import { lastCallWords } from "@/app/admin/lastCall";
+import { BESIDE_TABS, ROW_END, ROW_LINE, ROW_LIST, ROW_WORDS, RowsFoot } from "@/app/admin/ops/OpenRow";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { RowMenu } from "@/components/arc/menu";
 import { StatusPill } from "@/components/admin/kit";
@@ -21,10 +24,10 @@ import {
   ProblemNotice,
   RestrictionNote,
   SECONDARY_BUTTON,
+  SECONDARY_BUTTON_SM,
   Skeleton,
   formatCount,
   formatIST,
-  formatISTDate,
   type NoticeTone,
 } from "@/components/ui";
 import {
@@ -57,7 +60,7 @@ import { useMadeRow } from "@/lib/useMadeRow";
 
 const STATE: Record<AdminAnnouncement["state"], { label: string; tone: NoticeTone }> = {
   showing: { label: "Showing now", tone: "ok" },
-  scheduled: { label: "Scheduled", tone: "neutral" },
+  scheduled: { label: "Scheduled", tone: "info" },
   finished: { label: "Finished", tone: "neutral" },
   ended: { label: "Ended early", tone: "neutral" },
 };
@@ -149,85 +152,74 @@ export function AnnouncementsScreen() {
   };
 
   const rows = list.data?.items;
-  const showing = rows?.filter((row) => row.state === "showing").length ?? 0;
-  const scheduled = rows?.filter((row) => row.state === "scheduled").length ?? 0;
   return (
-    <PageStack rows>
+    // The choice of list is pulled up onto the row of tabs over the page, and stands against this box.
+    <PageStack className="relative">
+      <CampaignTop list />
       <PageTop
-        summaryPending={list.isLoading && "1 current: 1 showing now, 0 scheduled."}
-        summary={
-          list.isLoading ? undefined : <>
-            {list.data && list.data.total > 0 ? (
-              <>
-                <b>
-                  {formatCount(list.data.total)} {view === "current" ? "current or scheduled" : "past"}
-                </b>
-                {/* Counted from the rows on screen, so said only when they are all of them. */}
-                {view === "current" && list.data.total === list.data.items.length
-                  ? `: ${formatCount(showing)} showing now, ${formatCount(scheduled)} scheduled`
-                  : ""}
-                .{" "}
-              </>
-            ) : (
-              "Messages to clients. "
-            )}
-            <InfoTip label="announcements">
-              A one-line message shown across the top of client consoles: news, planned work, or something urgent.
-            </InfoTip>
-          </>
-        }
         actions={
           <button
             type="button"
             className={PRIMARY_BUTTON}
             disabled={!write.allowed}
+            aria-label="New announcement"
             onClick={() => open({ mode: "create" })}
           >
             <Plus aria-hidden className="h-4 w-4" />
-            New announcement
+            {/* Beside the page's name on a phone, where there is room for one word. */}
+            <span>
+              New<span className="max-sm:hidden"> announcement</span>
+            </span>
           </button>
         }
       />
       <RestrictionNote reason={write.reason} />
 
-      <Panel className="space-y-4">
-        <SegmentedControl
-          label="Which announcements"
-          value={view}
-          onValueChange={(value) => {
-            setLimit(FIRST_ANNOUNCEMENTS);
-            setView(value as "current" | "past");
-          }}
-          options={[
-            { value: "current", label: "Current" },
-            { value: "past", label: "Past" },
-          ]}
-          className="w-full sm:w-auto"
-        />
+      <SegmentedControl
+        fill
+        label="Which announcements"
+        value={view}
+        onValueChange={(value) => {
+          setLimit(FIRST_ANNOUNCEMENTS);
+          setView(value as "current" | "past");
+        }}
+        options={[
+          { value: "current", label: "Current" },
+          { value: "past", label: "Past" },
+        ]}
+        className={BESIDE_TABS}
+      />
 
+      <div>
         {list.error ? (
-          <ReadFailure what="Announcements did not load." error={list.error} onRetry={() => void list.refetch()} />
+          <Panel>
+            <ReadFailure what="Announcements did not load." error={list.error} onRetry={() => void list.refetch()} />
+          </Panel>
         ) : !rows ? (
-          <Skeleton rows={3} label="Loading announcements…" />
+          <Panel>
+            <Skeleton rows={3} label="Loading announcements…" />
+          </Panel>
         ) : rows.length === 0 ? (
-          view === "current" ? (
-            <EmptyState
-              message="Nothing is being shown to clients."
-              hint="It shows at the top of every client page."
-              illustration={<EmptySketch rows={[{ title: "xxxxxxxxxxxxxxxxxxxxxxxx", meta: "xxxxxxxxxxxxx", pill: "xxxxxxx", tone: "brand" }]} />}
-              action={
-                write.allowed ? (
-                  <button type="button" className={SECONDARY_BUTTON} onClick={() => open({ mode: "create" })}>
-                    New announcement
-                  </button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <EmptyState message="No past announcements yet." hint="Announcements move here once they end." />
-          )
+          <Panel>
+            {view === "current" ? (
+              <EmptyState
+                message="Nothing is being shown to clients."
+                hint="It shows at the top of every client page."
+                illustration={<EmptySketch rows={[{ title: "xxxxxxxxxxxxxxxxxxxxxxxx", meta: "xxxxxxxxxxxxx", pill: "xxxxxxx", tone: "brand" }]} />}
+                action={
+                  write.allowed ? (
+                    <button type="button" className={SECONDARY_BUTTON} onClick={() => open({ mode: "create" })}>
+                      New announcement
+                    </button>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <EmptyState message="No past announcements yet." hint="Announcements move here once they end." />
+            )}
+          </Panel>
         ) : (
-          <ul aria-label="Announcements" className="divide-y divide-line">
+          <ul aria-label="Announcements" className={ROW_LIST}>
             {rows.map((row) => (
               <AnnouncementRow
                 key={row.id}
@@ -242,24 +234,29 @@ export function AnnouncementsScreen() {
             ))}
           </ul>
         )}
-        {rows && list.data && list.data.total > rows.length && (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-meta text-ink-muted">
-              The newest {formatCount(rows.length)} of {formatCount(list.data.total)} are shown.
+        {rows && list.data && rows.length > 0 ? (
+          <RowsFoot>
+            <p>
+              {list.data.total > rows.length
+                ? `The newest ${formatCount(rows.length)} of ${formatCount(list.data.total)} are shown.`
+                : "Shown across the top of client consoles."}{" "}
+              <InfoTip label="announcements">
+                A one-line message shown across the top of client consoles: news, planned work, or something urgent.
+              </InfoTip>
             </p>
-            {limit < MAX_ANNOUNCEMENTS ? (
+            {list.data.total > rows.length && limit < MAX_ANNOUNCEMENTS ? (
               <button
                 type="button"
-                className={SECONDARY_BUTTON}
+                className={SECONDARY_BUTTON_SM}
                 disabled={list.isPlaceholderData}
                 onClick={() => setLimit(MAX_ANNOUNCEMENTS)}
               >
                 {list.isPlaceholderData ? "Loading…" : "Show older"}
               </button>
             ) : null}
-          </div>
-        )}
-      </Panel>
+          </RowsFoot>
+        ) : null}
+      </div>
 
       <Drawer
         open={editing !== null}
@@ -362,29 +359,30 @@ function AnnouncementRow({
   const tone = TONE_OPTIONS.find((option) => option.value === row.tone);
   const live = row.state === "showing" || row.state === "scheduled";
   const until = row.state === "ended" ? row.ended_at : row.ends_at;
+  const everyone = row.audience === "all";
   return (
-    <li className="flex items-center gap-3 py-4 first:pt-0 last:pb-0">
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <p className="break-words text-body font-semibold text-ink">{row.message}</p>
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
-          <StatusPill tone={state.tone}>{state.label}</StatusPill>
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${tone?.dot ?? "bg-ink-faint"}`} />
-            {tone?.label ?? plainWords(row.tone)} for {row.audience === "tenant" ? audienceLabel(row) : audienceLabel(row).toLowerCase()}
-          </span>
-          <span>
-            {until ? `${formatISTDate(row.starts_at)} to ${formatISTDate(until)}` : `From ${formatISTDate(row.starts_at)}, until ended`}{" "}
-            <InfoTip label="when it shows">
-              {`${formatIST(row.starts_at)} to ${until ? formatIST(until) : "when it is ended"}, India time.`}
-            </InfoTip>
-          </span>
-        </p>
-        {row.link_url ? (
-          <p className="break-all text-meta text-ink-muted">
-            Link: {row.link_label ? `${row.link_label} → ` : ""}
-            {row.link_url}
-          </p>
-        ) : null}
+    <li className={ROW_LINE}>
+      <div className={ROW_WORDS}>
+        <p className="min-w-0 break-words text-body font-semibold text-ink max-sm:basis-full sm:flex-1">{row.message}</p>
+        {/* Who sees it, unless it is everybody. */}
+        {everyone ? null : <span className="min-w-0 text-body text-ink-muted [overflow-wrap:anywhere]">{audienceLabel(row)}</span>}
+        <StatusPill tone={state.tone}>{state.label}</StatusPill>
+        <span className={`${ROW_END} flex items-center justify-end gap-1 max-sm:ml-auto sm:w-36`}>
+          {whenWords(row, until)}
+          <InfoTip label="this announcement" align="end">
+            <p>
+              {tone?.label ?? plainWords(row.tone)} for{" "}
+              {row.audience === "tenant" ? audienceLabel(row) : audienceLabel(row).toLowerCase()}.
+            </p>
+            <p>{`${formatIST(row.starts_at)} to ${until ? formatIST(until) : "when it is ended"}, India time.`}</p>
+            {row.link_url ? (
+              <p className="break-all">
+                Link: {row.link_label ? `${row.link_label} → ` : ""}
+                {row.link_url}
+              </p>
+            ) : null}
+          </InfoTip>
+        </span>
       </div>
       {live && canWrite ? (
         <RowMenu
@@ -394,9 +392,19 @@ function AnnouncementRow({
             { id: "end", label: row.state === "scheduled" ? "Call it off" : "End now", tone: "danger", onSelect: onEnd, separated: true },
           ]}
         />
-      ) : null}
+      ) : (
+        // Its place, so that the days stand one under another.
+        <span aria-hidden className="w-6 shrink-0 max-sm:hidden" />
+      )}
     </li>
   );
+}
+
+/** The one day that matters to it now: when it goes, when it comes, or when it went. */
+function whenWords(row: AdminAnnouncement, until: string | null | undefined): string {
+  if (row.state === "scheduled") return `From ${lastCallWords(row.starts_at)}`;
+  if (row.state === "showing") return until ? `Until ${lastCallWords(until)}` : "Until ended";
+  return until ? `Ended ${lastCallWords(until)}` : "Ended";
 }
 
 /** Taken down before its start, so nobody was shown it. */

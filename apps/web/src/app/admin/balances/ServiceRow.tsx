@@ -1,25 +1,28 @@
 "use client";
 
-/** One service in full: how we know the figure, what a person can type, and when to warn. */
+/** One service as a row: what is left on its folded line, and under it how we know the figure, what a
+ *  person can type, and when to warn. */
 
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { Blocks, Cloud, CreditCard, ExternalLink, Mail, MessageCircle, Mic, Phone, PhoneCall, Server, Sparkles, AudioLines, Wallet, type LucideIcon } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { configHref } from "@/app/admin/ops/config/configSections";
+import { FoldSection, type FoldTone } from "@/app/c/[slug]/campaigns/FoldSection";
 import { BalanceChip } from "@/components/admin/balances";
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { Field } from "@/components/arc/field";
 import { todayIST } from "@/components/arc/ist-dates";
 import { MoneyInput } from "@/components/arc/money-input";
-import { Drawer } from "@/components/console/drawer";
+import { RowBody, RowValue } from "@/components/console/rowValue";
 import { FormEnd } from "@/components/admin/writeEnd";
 import { CopyButton } from "@/components/interior/copy-button";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { FIELD, FIELD_LABEL, RestrictionNote, SECONDARY_BUTTON, formatINRExact, formatIST, formatISTDate } from "@/components/ui";
 import {
+  daysLeft,
   lasts,
   useBalanceLevels,
   useCheckBalance,
@@ -47,18 +50,92 @@ const SAVE_WORD: Record<BalanceEntryKind, string> = {
   date: "Save the date",
 };
 
-export function ServiceDrawer({ service, onClose }: { service: ServiceBalance; onClose: () => void }) {
+const HOW_SURE: Record<Exclude<ServiceBalance["known_by"], "nothing">, string> = {
+  read: "Read from them",
+  told: "Told by them",
+  estimate: "Our estimate",
+  typed: "Typed by us",
+};
+
+/** The sign and colour a service is found by; one a newer server names has its kind's. */
+const LOOK: Record<string, { tone: FoldTone; icon: LucideIcon }> = {
+  plivo: { tone: "materials", icon: Phone },
+  gemini: { tone: "script", icon: Sparkles },
+  sarvam: { tone: "agent", icon: Mic },
+  cartesia: { tone: "test", icon: AudioLines },
+  resend: { tone: "task", icon: Mail },
+  server: { tone: "settings", icon: Server },
+  bolna: { tone: "materials", icon: PhoneCall },
+  pipecat_cloud: { tone: "materials", icon: Cloud },
+  whatsapp: { tone: "settings", icon: MessageCircle },
+  razorpay: { tone: "details", icon: CreditCard },
+};
+const KIND_LOOK: Record<ServiceBalance["kind"], { tone: FoldTone; icon: LucideIcon }> = {
+  money: { tone: "details", icon: Wallet },
+  allowance: { tone: "script", icon: Blocks },
+  date: { tone: "settings", icon: Server },
+};
+
+/** What is left, or that nobody knows. Never a zero for a figure we do not have, and one that could not
+ *  be read again says when it is from. */
+function left(s: ServiceBalance): string {
+  if (s.left_text) return s.read_failed_at && s.as_of ? `${s.left_text}, last read ${formatIST(s.as_of)}` : s.left_text;
+  if (s.kind === "date" && s.date) return `${s.state === "out" ? "Ended" : "Paid to"} ${formatISTDate(s.date)}`;
+  return "Not known";
+}
+
+/** The state that asks for somebody, worst first; null where the figure is fresh and fine. */
+function chip(s: ServiceBalance): { tone: "stop" | "warn" | "neutral"; word: string } | null {
+  if (s.state === "out") return { tone: "stop", word: s.why === "key_refused" ? "Key refused" : "Out" };
+  if (s.state === "very_low") return { tone: "stop", word: daysLeft(s) ?? "Very low" };
+  if (s.state === "low") return { tone: "warn", word: daysLeft(s) ?? "Low" };
+  // The last good figure stays on the line, and is not passed off as today's.
+  if (s.read_failed_at) return { tone: "warn", word: "Could not be read" };
+  if (s.setup) return { tone: "warn", word: "Set it up" };
+  if (s.state !== "fine") return { tone: s.needed_for_calls ? "warn" : "neutral", word: "Not known" };
+  return null;
+}
+
+export function ServiceRow({ service }: { service: ServiceBalance }) {
+  const { tone, icon } = lookup(LOOK, service.key) ?? lookup(KIND_LOOK, service.kind) ?? KIND_LOOK.money;
+  const says = chip(service);
+  return (
+    <FoldSection
+      id={`service-${service.key}`}
+      title={service.name}
+      tone={tone}
+      icon={icon}
+      done={says === null}
+      value={
+        <RowValue chip={says?.word} tone={says?.tone}>
+          {/* "Not known" stands once on the line, as its state. */}
+          {says?.word === left(service) ? "No figure" : left(service)}
+        </RowValue>
+      }
+    >
+      <ServiceBody service={service} />
+    </FoldSection>
+  );
+}
+
+/** Everything about one service, in its row here and under its name among those not in use. */
+export function ServiceBody({ service }: { service: ServiceBalance }) {
   const manage = useAdminAccess("ops:manage", "change balances");
   return (
-    <Drawer open onClose={onClose} title={service.name} description={`If it runs out: ${service.stops}`} initialFocus="container">
-      <div className="divide-y divide-line *:py-5 *:first:pt-0 *:last:pb-0">
-        {service.setup ? <SetUp name={service.name} setup={service.setup} /> : null}
-        <Facts service={service} mayWrite={manage.allowed} />
-        <RestrictionNote reason={manage.refused ? manage.reason : null} />
-        {manage.allowed && service.can_type.length > 0 ? <Record service={service} /> : null}
-        {manage.allowed ? <Levels service={service} /> : null}
+    <RowBody>
+      <p className="pb-4 text-body text-ink-muted">If it runs out: {service.stops}</p>
+      <div className="grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-2">
+        <div className="space-y-6">
+          {service.setup ? <SetUp name={service.name} setup={service.setup} /> : null}
+          <Facts service={service} mayWrite={manage.allowed} />
+        </div>
+        <div className="space-y-6">
+          <RestrictionNote reason={manage.refused ? manage.reason : null} />
+          {manage.allowed && service.can_type.length > 0 ? <Record service={service} /> : null}
+          {manage.allowed ? <Levels service={service} /> : null}
+        </div>
       </div>
-    </Drawer>
+    </RowBody>
   );
 }
 
@@ -135,7 +212,9 @@ function Facts({ service: s, mayWrite }: { service: ServiceBalance; mayWrite: bo
         <Row label="Lasts">{lasts(s) ?? "Not known"}</Row>
         {s.pace_inr_per_day ? <Row label="We spend">{formatINRExact(s.pace_inr_per_day)} a day</Row> : null}
         {s.date ? <Row label={s.kind === "date" ? "Ends" : "Renews"}>{formatISTDate(s.date)}</Row> : null}
-        <Row label="Figure from">{s.as_of ? formatIST(s.as_of) : "Never"}</Row>
+        <Row label="Figure from">
+          {s.as_of ? [s.known_by === "nothing" ? null : HOW_SURE[s.known_by], formatIST(s.as_of)].filter(Boolean).join(", ") : "Never"}
+        </Row>
         {s.read_failed_at ? (
           <Row label="Could not be read">
             <span className="text-danger">{formatIST(s.read_failed_at)}</span>

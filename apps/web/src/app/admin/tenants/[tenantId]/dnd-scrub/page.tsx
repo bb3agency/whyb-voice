@@ -2,13 +2,10 @@
 
 import { use } from "react";
 
-import { ScrubScreen } from "./ScrubScreen";
+import { ComplianceTab } from "../compliance/ComplianceTab";
 
-export default function PreferenceScrubPage({
-  params,
-}: {
-  params: Promise<{ tenantId: string }>;
-}) {
+/** The dnd scrub address: its row of the tab, open and in view. */
+export default function PreferenceScrubPage({ params }: { params: Promise<{ tenantId: string }> }) {
   const { tenantId } = use(params);
-  return <ScrubScreen tenantId={tenantId} />;
+  return <ComplianceTab tenantId={tenantId} at="/dnd-scrub" />;
 }

@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-import { SavedNote } from "@/components/admin/kit";
-import { Panel } from "@/components/console/panel";
+import { Store } from "lucide-react";
 
+import { SavedNote } from "@/components/admin/kit";
 import { useAdminAccess } from "@/app/admin/access";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { FIELD_INLINE, NoticeBox, ProblemNotice } from "@/components/ui";
+import { FIELD_INLINE, ProblemNotice } from "@/components/ui";
 import {
   useAdminBusinessType,
   useBusinessTypePoll,
@@ -16,16 +16,19 @@ import {
 } from "@/lib/api/businessType";
 import type { BusinessType } from "@/lib/businessTypes";
 
+import { ClientRow } from "./clientRows";
+import { ROW } from "./tenantSections";
+
 /**
- * "Business type not confirmed" (D-722), as one quiet bar: the line, the AI's suggestion,
- * and one row to choose, confirm or ask again. Why it matters sits behind the ⓘ. Nothing changes
- * until Confirm is pressed. "Suggest again" asks the AI once more (ops:manage, audited,
+ * "Business type not confirmed" (D-722), as a row: the AI's suggestion and its Confirm while folded,
+ * and inside it the list to choose from or to ask again. Why it matters sits behind the ⓘ. Nothing
+ * changes until Confirm is pressed. "Suggest again" asks the AI once more (ops:manage, audited,
  * our cost) and polls for the answer.
  *
  * Renders nothing while loading, for an account with a chosen type, or on a failed read:
  * the tenant page carries on without it.
  */
-export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
+export function BusinessTypeRow({ tenantId }: { tenantId: string }) {
   const state = useAdminBusinessType(tenantId);
   const confirm = useConfirmBusinessType(tenantId);
   const suggest = useSuggestBusinessTypeAgain(tenantId);
@@ -52,12 +55,12 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
     const sent = state.data.choices.find((option) => option.value === confirm.variables?.business_type);
     const label = sent?.label ?? state.data.business_type_label;
     return confirm.isSuccess ? (
-      <Panel>
+      <ClientRow id={ROW.businessType} title="Business type" tone="details" icon={Store} value={label} done owed>
         <SavedNote>
           Business type confirmed{label ? ` as ${label}` : ""}. Agents collect its lead
           details from the next call.
         </SavedNote>
-      </Panel>
+      </ClientRow>
     ) : null;
   }
 
@@ -66,22 +69,43 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
     askedAt !== null && !(pending.suggested_at && Date.parse(pending.suggested_at) >= askedAt);
   const waiting = unanswered && !gaveUp;
   return (
-    <Panel className="space-y-3">
-      <NoticeBox
-        tone="warn"
-        title="Business type not confirmed"
-        info={
-          <>
-            <p>
-              This account was set up as “{pending.given_label}” without anyone choosing it.
-            </p>
-            <p>
-              Until a type is confirmed, calls collect only the standard details: name, what
-              they want, preferred time, other number, language and notes.
-            </p>
-          </>
-        }
-      >
+    <ClientRow
+      id={ROW.businessType}
+      title="Business type"
+      tone="settings"
+      icon={Store}
+      value={pending.suggested_label ? `${pending.suggested_label}, suggested` : "Not confirmed"}
+      chip={!pending.suggested || !write.allowed ? "Not confirmed" : undefined}
+      chipTone="warn"
+      // What went wrong with a press on the folded row is said inside it.
+      owed={confirm.isError}
+      action={
+        write.allowed && pending.suggested ? (
+          <ActionButton
+            variant="secondary-sm"
+            status={confirmFeedback.status}
+            pendingLabel="Confirming…"
+            successLabel="Confirmed"
+            aria-label={`Confirm ${pending.suggested_label ?? "the suggestion"}`}
+            onClick={() => confirm.mutate({ business_type: pending.suggested as BusinessType })}
+          >
+            Confirm
+          </ActionButton>
+        ) : undefined
+      }
+      info={
+        <>
+          <p>
+            This account was set up as “{pending.given_label}” without anyone choosing it.
+          </p>
+          <p>
+            Until a type is confirmed, calls collect only the standard details: name, what
+            they want, preferred time, other number, language and notes.
+          </p>
+        </>
+      }
+    >
+      <div className="space-y-3 text-body text-ink-muted">
         <p>Calls collect standard details until you choose one.</p>
         <p>
           {unanswered && gaveUp ? (
@@ -149,9 +173,9 @@ export function BusinessTypeBanner({ tenantId }: { tenantId: string }) {
           )}
         </form>
         {!write.allowed && write.reason && <p className="mt-2">{write.reason}</p>}
-      </NoticeBox>
       <ProblemNotice error={confirm.error} />
       <ProblemNotice error={suggest.error} />
-    </Panel>
+      </div>
+    </ClientRow>
   );
 }

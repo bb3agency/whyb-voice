@@ -1,8 +1,8 @@
 "use client";
 
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
 import { WaitingTable } from "@/components/arc/waiting";
-import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
 import { NoticeBox } from "@/components/ui";
 import { useHostedVoices, type HostedVoices } from "@/lib/api/opsHostedVoices";
@@ -47,7 +47,7 @@ export default function VoicesPage() {
 
   return (
     <PageStack>
-      <PageTop summary="Clients choose only from the voices offered here." />
+      <CampaignTop list />
       {access.refused ? (
         // The refusal INSTEAD of the screen: a permission working as designed, not an outage.
         <Panel>

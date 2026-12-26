@@ -12,6 +12,7 @@ import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { AuditChainPanel } from "./AuditChainPanel";
+import { CallCapacityPanel } from "./CallCapacityPanel";
 import { CarrierRecordingsPanel } from "./CarrierRecordingsPanel";
 import { EngineDriftPanel } from "./EngineDriftPanel";
 import { engineHealthState, EngineHealthPanel, useEngineHealth } from "./EngineHealthPanel";
@@ -342,6 +343,10 @@ export function OpsSurface() {
           {/* Where vendors report to us: set up or not, last heard, last refused (D-1136). */}
           <PanelBoundary title="Webhooks">
             <WebhooksPanel access={mayRecover} />
+          </PanelBoundary>
+          {/* The lines every client shares, and who waits for one (D-1210). */}
+          <PanelBoundary title="Phone lines">
+            <CallCapacityPanel access={mayRecover} />
           </PanelBoundary>
           {/* Our call loop on Pipecat Cloud: instances, calls, secret set, logs. */}
           <PanelBoundary title="Call loop on Pipecat Cloud">

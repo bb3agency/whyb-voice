@@ -27,7 +27,7 @@ type View = "agents" | "calls" | "units";
 export function Breakdown({ data, tenantId }: { data: TenantSpend; tenantId: string }) {
   const [view, setView] = useState<View>("agents");
   return (
-    <Section panel headingLevel={3} title="Where it went">
+    <Section headingLevel={3} title="By agent, call and unit">
       <div className="pb-3">
         <SegmentedControl
           label="Break down by"

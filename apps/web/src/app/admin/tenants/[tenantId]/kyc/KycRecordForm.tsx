@@ -27,7 +27,7 @@ import {
   type KycRecordIn,
   type KycStatus,
 } from "@/lib/api/kyc";
-import { useCopilotSurface } from "@/lib/copilot/registry";
+import { useRowSurface } from "@/app/c/[slug]/agents/rowSurface";
 import { asText } from "@/lib/copilot/types";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { resetIfSettled } from "@/app/admin/resetIfSettled";
@@ -77,7 +77,7 @@ export function KycRecordForm({
    * value about a natural person and leaves as «NAME_1». `setDraft`, not `set`, because
    * `set` clears the refusal on screen and a fill must not.
    */
-  useCopilotSurface({
+  useRowSurface({
     route: "/admin/tenants/{id}/kyc",
     title: "Client KYC record",
     realm: "admin",

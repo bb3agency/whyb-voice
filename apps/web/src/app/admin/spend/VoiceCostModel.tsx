@@ -2,10 +2,12 @@
 
 import { formatBillingMonth } from "@/lib/billingMonth";
 import Link from "next/link";
+import { AudioLines } from "lucide-react";
 
 import { configHref } from "@/app/admin/ops/config/configSections";
-import { FoldPanel } from "@/components/console/foldPanel";
+import { FoldSection, NOT_LOADED } from "@/app/c/[slug]/campaigns/FoldSection";
 import { InfoTip } from "@/components/console/infoTip";
+import { RowBody } from "@/components/console/rowValue";
 import {
   ProblemNotice,
   Skeleton,
@@ -42,7 +44,7 @@ function ModelPricesLink({ children }: { children: string }) {
 /**
  * THE PLATFORM'S VOICE COST MODEL — a different question from the client table above
  * ("what does a minute of speech cost us" rather than "which client is losing money"), so it
- * is disclosed beneath the board with its headline fact in the closed state.
+ * is a row beneath the board with its headline fact on the folded line.
  *
  * Two reads, kept apart: the vendors' monthly bills (inside the board's month, because a plan
  * fee IS a month) and the measured speaking rate (the whole transcript archive, its own read,
@@ -52,16 +54,16 @@ export function VoiceCostModel({ board }: { board: FleetSpend | undefined }) {
   const query = useTtsSpeakingRate();
   const rate = query.data;
   const headline = query.error
-    ? "The speaking rate did not load."
+    ? NOT_LOADED
     : !rate
       ? <span className="text-shimmer">Reading every client&apos;s transcripts…</span>
       : rate.measured
-        ? `Speaking rate measured from ${formatCountOf(rate.calls, "call")} across ${formatCountOf(rate.clients, "client")}.`
-        : `Speaking rate not measured yet: ${formatCount(rate.calls)} of ${formatCount(rate.minimum_calls)} calls needed.`;
+        ? `Speaking rate measured from ${formatCountOf(rate.calls, "call")} across ${formatCountOf(rate.clients, "client")}`
+        : `Speaking rate not measured yet: ${formatCount(rate.calls)} of ${formatCount(rate.minimum_calls)} calls needed`;
 
   return (
-    <FoldPanel title="Voice cost model" hint={headline} defaultOpen={false}>
-      <div className="space-y-6">
+    <FoldSection id="voice-cost" title="Voice cost model" tone="materials" icon={AudioLines} value={headline} aside={warning(board, rate)}>
+      <RowBody className="space-y-6">
         <TtsPlanSection board={board} />
         <KoyalUsageSection days={board?.koyal_usage ?? []} />
         <section className="space-y-3">
@@ -74,9 +76,19 @@ export function VoiceCostModel({ board }: { board: FleetSpend | undefined }) {
             <SpeakingRate rate={rate} />
           )}
         </section>
-      </div>
-    </FoldPanel>
+      </RowBody>
+    </FoldSection>
   );
+}
+
+/** The first thing inside that makes a price wrong, said on the row: folded, nobody would see it. */
+function warning(board: FleetSpend | undefined, rate: TtsSpeakingRate | undefined): string | undefined {
+  if (rate?.fleet?.floor_above_refusal) return "Prices may lose money";
+  if (board?.tts_plan?.some((row) => !row.inr_per_1k_chars) || rate?.by_provider.some((row) => !row.price_attested || row.inr_per_1k_chars === null))
+    return "A price is missing";
+  const latest = (board?.koyal_usage ?? []).reduce<KoyalUsageDay | null>((last, day) => (last && last.day > day.day ? last : day), null);
+  if (latest?.apart) return "Counts differ";
+  return undefined;
 }
 
 /**

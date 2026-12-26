@@ -2,15 +2,10 @@
 
 import { use } from "react";
 
-import { CreditsScreen } from "./CreditsScreen";
+import { MoneyTab } from "./MoneyTab";
 
-/** A client's wallet (D-661 Money › Credits). The screen is `CreditsScreen`. */
-export default function CreditsPage({
-  params,
-}: {
-  // Next 15: `params` is a Promise, unwrapped with React's `use()` in a client component.
-  params: Promise<{ tenantId: string }>;
-}) {
+/** The credits address: its row of the tab, open and in view. */
+export default function TenantCreditsPage({ params }: { params: Promise<{ tenantId: string }> }) {
   const { tenantId } = use(params);
-  return <CreditsScreen tenantId={tenantId} />;
+  return <MoneyTab tenantId={tenantId} at="/credits" />;
 }

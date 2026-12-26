@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { focusManager } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { capacityFixture } from "./fixtures/callCapacity";
 import { OPS_INR_LLM_PRICES } from "./fixtures/opsInrLlmPrices";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -52,6 +53,7 @@ import { NUMBER_PRICING_PATH, type NumberPrice } from "@/lib/api/numberPricing";
 import { VENDOR_DELETIONS_PATH } from "@/lib/api/vendorDeletions";
 import { CARRIER_RECORDINGS_PATH } from "@/lib/api/carrierRecordings";
 import { WEBHOOKS_PATH } from "@/lib/api/vendorWebhooks";
+import { CALL_CAPACITY_PATH } from "@/lib/api/callCapacity";
 import { PIPECAT_CLOUD_PATH } from "@/lib/api/pipecatCloud";
 
 import { formatISTInput, istInputToInstant } from "@/components/ui";
@@ -221,6 +223,7 @@ function routes(
     // No stray recordings held at the phone company.
     [WEBHOOKS_PATH]: { webhooks: [] },
     [CARRIER_RECORDINGS_PATH]: { as_of: "2026-12-01T06:30:00Z", connected: true, recordings: [], total: 0 },
+    [CALL_CAPACITY_PATH]: capacityFixture(),
     [PIPECAT_CLOUD_PATH]: { runs_on: "own_server" },
     ...extra,
   };
@@ -2632,17 +2635,17 @@ describe("the platform configuration panel", () => {
     openSection("language-models");
     const first = renderAdminPage(<OpsConfigPage />, routes);
     await screen.findByText("azure_openai_model");
-    expect(screen.getByRole("heading", { name: "Language models and tiers" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "AI models" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Azure OpenAI" })).toBeTruthy();
     expect(screen.getByText("Model behind the Azure deployment")).toBeTruthy();
-    // Nothing fell through, so the menu does not offer "Other".
-    expect(screen.queryByRole("link", { name: "Other" })).toBeNull();
+    // Nothing fell through, so there is no "Other" row.
+    expect(screen.queryByRole("button", { name: "Other" })).toBeNull();
     first.unmount();
 
     openSection("security");
     renderAdminPage(<OpsConfigPage />, routes);
     await screen.findByText("first_party_auth_enabled");
-    expect(screen.getByRole("heading", { name: "Security and access" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Security" })).toBeTruthy();
   });
 
   it("keeps a setting filed under a section it was not sent, under Other", async () => {
@@ -2662,7 +2665,7 @@ describe("the platform configuration panel", () => {
       }),
     );
     await screen.findByText("brand_new_setting");
-    expect(screen.getByRole("link", { name: "Other" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Other" })).toBeTruthy();
   });
 
   /**
@@ -2850,7 +2853,9 @@ describe("the platform configuration panel", () => {
     });
     fireEvent.change(search, { target: { value: "bucket" } });
     expect(screen.getByRole("heading", { name: "Search results" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Infrastructure" })).toBeTruthy();
+    // The row that holds the match, opened on it; the rows without one are not drawn.
+    expect(screen.getByRole("button", { name: "Server" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Prices and costs" })).toBeNull();
     expect(screen.getByText("object_store_bucket")).toBeTruthy();
     expect(screen.queryByText("self_serve_inr_per_min")).toBeNull();
     expect(screen.getByRole("status").textContent).toContain("1 setting");
@@ -2865,7 +2870,7 @@ describe("the platform configuration panel", () => {
     expect(screen.getByRole("heading", { name: "Edited from default" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edited from default" }));
     expect(screen.queryByRole("heading", { name: "Edited from default" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Billing and pricing" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Prices and costs" })).toBeTruthy();
   });
 
   it("finds panels and credential names, jumps to the one picked and highlights it", async () => {
@@ -2875,10 +2880,9 @@ describe("the platform configuration panel", () => {
     });
 
     fireEvent.change(search, { target: { value: "sarvam" } });
-    const places = await screen.findByRole("heading", { name: "Sections, panels and credentials" });
-    const list = places.parentElement as HTMLElement;
-    await waitFor(() => expect(within(list).getByText("sarvam_api_key")).toBeTruthy());
-    expect(within(list).getByText("Model prices")).toBeTruthy();
+    const keys = await screen.findByRole("list", { name: "Places in Keys" });
+    expect(within(keys).getByText("sarvam_api_key")).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Places in AI models" })).getByText("Model prices")).toBeTruthy();
 
     fireEvent.change(search, { target: { value: "cartesia" } });
     await waitFor(() => expect(screen.getByText("cartesia_api_key")).toBeTruthy());
@@ -2901,6 +2905,38 @@ describe("the platform configuration panel", () => {
     await waitFor(() =>
       expect(document.getElementById("config-panel-model_pricing")?.dataset.searchHit).toBe("true"),
     );
+  });
+
+  it("says on each folded row what it holds and what is dead or missing in it, and mounts nothing", async () => {
+    const { calls } = renderAdminPage(
+      <OpsConfigPage />,
+      configRoutes(SUPERADMIN, {
+        [OPS_CONFIG_PATH]: configList({
+          fields: [
+            // Stored, and no longer accepted: the default runs in its place.
+            configField({ value: "6.00", source: "default", etag: '"3"' }),
+            configField({
+              key: "object_store_endpoint",
+              env_var: "OBJECT_STORE_ENDPOINT",
+              value: null,
+              etag: '"0"',
+              default: null,
+              kind: "string",
+              control: control("text"),
+              ...placed("infrastructure", "storage", "Object storage URL"),
+            }),
+          ],
+        }),
+      }),
+    );
+    const said = async (name: string) =>
+      (await screen.findByRole("button", { name })).closest("[data-fold-row] > div")?.textContent;
+    expect(await said("Prices and costs")).toContain("1 to reset");
+    expect(await said("Server")).toContain("1 not set");
+    await waitFor(async () => expect(await said("Keys")).toMatch(/\d of \d saved/));
+    expect(screen.queryByText("object_store_endpoint")).toBeNull();
+    // A folded row asks for nothing that is only inside it.
+    expect(calls.some((call) => call.path === `${OPS_SECRETS_PATH}/kek`)).toBe(false);
   });
 
   it("says plainly when nothing matches and suggests a section", async () => {
@@ -3250,8 +3286,12 @@ describe("the key-management panel", () => {
       configRoutes(OPERATOR),
     );
 
+    // Folded, the row says only that this account is not shown it.
+    const keys = await screen.findByRole("button", { name: "Keys" });
+    expect(keys.closest("[data-fold-row]")?.textContent).toBe("KeysNot shown to your account");
+    fireEvent.click(keys);
     await screen.findAllByText(/does not have permission to/);
-    expect(screen.getByText("Vendor credentials.")).toBeTruthy();
+    expect(await screen.findByText("Vendor credentials.")).toBeTruthy();
     expect(screen.getByText("Key management.")).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: /Re-lock every key/ }),

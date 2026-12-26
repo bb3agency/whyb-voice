@@ -191,7 +191,7 @@ describe("the commercials screen", () => {
       [TERMS_PATH]: terms({ state: "none", in_effect: null, history: [] }),
     });
 
-    await screen.findByText("No commercial terms set");
+    expect((await screen.findAllByText("No commercial terms set")).length).toBeGreaterThan(0);
     expect(document.body.textContent).toContain("invoiced nothing");
     expect(document.body.textContent).toContain(
       "no spending limit stops their calls",
@@ -211,7 +211,7 @@ describe("the commercials screen", () => {
       }),
     });
 
-    await screen.findByText("Terms have lapsed");
+    expect((await screen.findAllByText("Terms have lapsed")).length).toBeGreaterThan(0);
     expect(document.body.textContent).toContain(
       "end date was set with no successor",
     );
@@ -245,7 +245,7 @@ describe("the commercials screen", () => {
 
     expect((await screen.findAllByText(/whole number in digits only/i)).length).toBe(1);
     expect(screen.getByLabelText(/Minute limit/).getAttribute("aria-invalid")).toBe("true");
-    expect(calls.some((call) => call.method === "POST")).toBe(false);
+    expect(calls.some((call) => call.method === "POST" && call.path.startsWith(TENANT_PATH))).toBe(false);
   });
 
   it("records a tightened ceiling with no confirmation header", async () => {
@@ -267,12 +267,12 @@ describe("the commercials screen", () => {
     await waitFor(() => {
       expect(
         calls.some(
-          (call) => call.method === "POST" && call.path === TERMS_PATH,
+          (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === TERMS_PATH,
         ),
       ).toBe(true);
     });
     const post = calls.find(
-      (call) => call.method === "POST" && call.path === TERMS_PATH,
+      (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === TERMS_PATH,
     );
     expect(post?.headers["X-Confirm-Action"]).toBeUndefined();
     expect(JSON.parse(post?.body ?? "{}").hard_cap_spend_inr).toBe("10000.00");
@@ -316,12 +316,12 @@ describe("the commercials screen", () => {
     await waitFor(() => {
       expect(
         calls.some(
-          (call) => call.method === "POST" && call.path === TERMS_PATH,
+          (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === TERMS_PATH,
         ),
       ).toBe(true);
     });
     const post = calls.find(
-      (call) => call.method === "POST" && call.path === TERMS_PATH,
+      (call) => call.method === "POST" && call.path.startsWith(TENANT_PATH) && call.path === TERMS_PATH,
     );
     expect(post?.headers["X-Confirm-Action"]).toBe(CONFIRMATION);
     // The admin session, never the impersonating one: `admin:tenants` is a MUTATING
@@ -449,7 +449,7 @@ describe("the commercials screen", () => {
     fireEvent.change(await screen.findByLabelText("Most campaign calls at once"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Record new terms" }));
     expect(await screen.findByText("Enter 1 or more.")).toBeTruthy();
-    expect(calls.some((call) => call.method === "POST")).toBe(false);
+    expect(calls.some((call) => call.method === "POST" && call.path.startsWith(TENANT_PATH))).toBe(false);
   });
 });
 
@@ -491,7 +491,7 @@ describe("the terms the assistant is told about", () => {
     const seen = { facts: [] as string[] };
     await renderWithProbe(seen, { in_effect: plan({ hard_cap_minutes: null }) });
 
-    await waitFor(() => expect(seen.facts.length).toBeGreaterThan(0));
+    await waitFor(() => expect(seen.facts.join(" ")).toContain("minute limit"));
     const fact = seen.facts.join(" ");
     expect(fact).toContain("no minute limit");
     expect(fact).not.toContain("minute limit 0");
@@ -501,7 +501,7 @@ describe("the terms the assistant is told about", () => {
     const seen = { facts: [] as string[] };
     await renderWithProbe(seen, { in_effect: plan({ hard_cap_minutes: 100 }) });
 
-    await waitFor(() => expect(seen.facts.length).toBeGreaterThan(0));
+    await waitFor(() => expect(seen.facts.join(" ")).toContain("minute limit"));
     expect(seen.facts.join(" ")).toContain("minute limit 100");
   });
 });

@@ -1,14 +1,15 @@
 "use client";
 
 import { useState, type Ref } from "react";
+import { CalendarClock, Info } from "lucide-react";
 
 import { useAdminAccess } from "@/app/admin/access";
 import { useMayRead } from "@/app/admin/ops/useMayRead";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
+import { FoldGroup, FoldSection } from "@/app/c/[slug]/campaigns/FoldSection";
 import { ReadFailure, Refused } from "@/components/admin/readFailure";
-import { EmptyState } from "@/components/console/emptyState";
-import { FoldPanel } from "@/components/console/foldPanel";
-import { PageTop } from "@/components/console/pageTop";
 import { PageStack, Panel } from "@/components/console/panel";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowValue } from "@/components/console/rowValue";
 import { NoticeBox, PRIMARY_BUTTON, Skeleton } from "@/components/ui";
 import { useMaintenanceBoard, type MaintenanceBoard } from "@/lib/api/maintenance";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
@@ -16,7 +17,7 @@ import { useArrivalFocus } from "@/lib/useArrivalFocus";
 import { CurrentWindow } from "./CurrentWindow";
 import { ScheduleWindowDrawer } from "./windowForms";
 import { WindowHistory } from "./WindowHistory";
-import { CurrentWindowHeading, stateCopy } from "./windowState";
+import { CurrentWindowHeading } from "./windowState";
 
 /**
  * Planned maintenance: schedule one window, watch it drain, and end it.
@@ -38,17 +39,7 @@ export default function MaintenancePage() {
 
   return (
     <PageStack>
-      <PageTop
-        summaryPending={!access.refused && loading}
-        summary={
-          read?.current ? (
-            <span className="text-ink">{stateCopy(read.current.state).what}</span>
-          ) : (
-            "Close the client portals for planned work, then open them again."
-          )
-        }
-      />
-
+      <CampaignTop list />
       {access.reason !== null && (
         <Panel>
           <Refused reason={access.reason} />
@@ -99,19 +90,31 @@ export default function MaintenancePage() {
         </div>
       )}
 
-      {read !== undefined && <WindowHistory history={read.history} />}
-
-      <FoldPanel
-        title="A window never hangs up a call or deletes anything"
-        hint="Nor does it cancel a queued job or lock operators out."
-        defaultOpen={false}
-      >
-        <p className="text-body text-ink-muted">
-          The longest wait limits how long we wait before closing the portals. Work still
-          running then carries on. This console, the health checks and the reports of finished
-          calls stay open throughout.
-        </p>
-      </FoldPanel>
+      {/* These follow a card with no tabs over them, so Open all goes under the rows. */}
+      <div className={OPEN_ALL_UNDER}>
+        <FoldGroup rows className={EVEN_ROWS}>
+          {read !== undefined && <WindowHistory history={read.history} />}
+          <FoldSection
+            id="maintenance-what"
+            title="What a window does"
+            tone="compliance"
+            icon={Info}
+            value={<RowValue>Never hangs up a call or deletes anything</RowValue>}
+          >
+            <div className="max-w-prose space-y-2 text-body text-ink-muted">
+              <p>
+                It closes the client portals for planned work, and answers callers with a message. It never hangs up
+                a call or deletes anything. Nor does it cancel a queued job or lock operators out.
+              </p>
+              <p>
+                The longest wait limits how long we wait before closing the portals. Work still
+                running then carries on. This console, the health checks and the reports of finished
+                calls stay open throughout.
+              </p>
+            </div>
+          </FoldSection>
+        </FoldGroup>
+      </div>
     </PageStack>
   );
 }
@@ -129,18 +132,25 @@ function NoWindow({
 }) {
   const [scheduling, setScheduling] = useState(false);
   return (
-    <Panel as="section" className="space-y-2">
-      <CurrentWindowHeading headingRef={headingRef} />
-      <EmptyState
-        align="start"
-        message="No window is planned or open."
-        hint="Only one window can be planned at a time."
-        action={
-          <button type="button" className={PRIMARY_BUTTON} disabled={!mayAct} onClick={() => setScheduling(true)}>
-            Schedule a window
-          </button>
-        }
-      />
+    <Panel as="section">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
+        <span
+          aria-hidden
+          data-place="green"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-[9px] bg-(--place-tint) text-(--place)"
+        >
+          <CalendarClock className="size-4.5" />
+        </span>
+        <div className="min-w-0 flex-1 basis-52">
+          <CurrentWindowHeading headingRef={headingRef} />
+          <p className="text-body text-ink-muted">
+            No window is planned or open. Only one window can be planned at a time.
+          </p>
+        </div>
+        <button type="button" className={PRIMARY_BUTTON} disabled={!mayAct} onClick={() => setScheduling(true)}>
+          Schedule a window
+        </button>
+      </div>
       {scheduling && (
         <ScheduleWindowDrawer
           leadHours={leadHours}

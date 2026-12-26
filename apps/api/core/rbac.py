@@ -527,7 +527,7 @@ VIEW_AS_MUTATIONS: Mapping[Permission, str | None] = MappingProxyType(
         ),
         "billing:comp": (
             "Giving credit with no payment, or making an account paid, is a super admin's "
-            "act on the operator console (D-890). Do it from the client's Credits page."
+            "act on the operator console (D-890). Do it from the client's page, under Money."
         ),
         "platform:config": (
             "Platform configuration changes what EVERY client's platform does at the same "

@@ -1,5 +1,5 @@
 import { focusManager } from "@tanstack/react-query";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
@@ -82,15 +82,32 @@ describe("the alert board's words", () => {
     emailed_at: null,
   };
 
-  it("calls the loudest kind Urgent, and leaves whether it was emailed to its own column", async () => {
+  it("calls the loudest kind Urgent, and says on the folded row that its email did not go", async () => {
     renderAdminPage(<AlertsPage />, {
       [ADMIN_ME_PATH]: ME,
       "/v1/ops/alerts?days=7": { ...QUIET, episodes: [ALARM], open_by_severity: { page: 1 }, open_unmailed_pages: 1 },
     });
     expect((await screen.findAllByText("Urgent")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Not sent").length).toBeGreaterThan(0);
+    expect(screen.getByText("Email not sent")).toBeTruthy();
     expect(screen.queryByText("Emailed")).toBeNull();
-    expect(screen.getByText("Some urgent alarms were not emailed")).toBeTruthy();
+    expect(screen.getByText(/^1 urgent alarm was not emailed/)).toBeTruthy();
+    // The notice leads to the mailbox it talks about.
+    expect(screen.getByRole("link", { name: "Check the mailbox" }).getAttribute("href")).toBe(
+      "/admin/ops/config?section=notifications&setting=alerts_email",
+    );
+  });
+
+  it("sorts the alarms, the loudest first until somebody asks otherwise", async () => {
+    const often: AlertEpisode = { ...STOPPED, id: "0192f0aa-6666-7000-8000-0000000000e3", code: "backup_old", occurrences: 40 };
+    renderAdminPage(<AlertsPage />, {
+      [ADMIN_ME_PATH]: ME,
+      "/v1/ops/alerts?days=7": { ...QUIET, episodes: [ALARM, often], open_by_severity: { page: 1 } },
+    });
+    const names = () => screen.getAllByRole("heading", { level: 3 }).map((name) => name.textContent);
+    await screen.findByText("Backup old");
+    expect(names()).toEqual(["Webhook delivery failed", "Backup old"]);
+    fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), { target: { value: "times" } });
+    expect(names()).toEqual(["Backup old", "Webhook delivery failed"]);
   });
 
   it("draws no row of zeroes when nothing is happening", async () => {

@@ -135,12 +135,16 @@ describe("the QA sampling queue", () => {
 
   it("leads with the work and one button that starts it", async () => {
     const { container } = await renderAdminRoute(<QaSamplingPage />, { [QUEUE]: page([SAMPLE]) });
-    await screen.findByText("1 call waiting for review");
-    const start = screen.getByRole("link", { name: /Start reviewing/ });
+    const start = await screen.findByRole("link", { name: /Start reviewing/ });
     expect(start.getAttribute("href")).toBe("/admin/qa-sampling/s1");
-    // The draw's evidence: what makes 5% a claim somebody can check.
-    expect(container.textContent).toContain("Week of 3 Aug 2026");
-    expect(container.textContent).toContain("1 of 2 picked");
+    // How many wait, and of how many: the client's two picked calls.
+    expect(screen.getByRole("radio", { name: /^Waiting ?1$/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^Reviewed ?1$/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /^All ?2$/ })).toBeTruthy();
+    expect(container.textContent).toContain("1 call, week of 3 Aug 2026.");
+    // The draw's rule, behind the (i): what makes 5% a claim somebody can check.
+    fireEvent.click(screen.getByRole("button", { name: /How calls are picked/ }));
+    expect(await screen.findByText(/we pick about 5% of every client/)).toBeTruthy();
   });
 
   it("names the client on each of its calls, with that client's count in the client filter", async () => {
@@ -162,11 +166,20 @@ describe("the QA sampling queue", () => {
     });
     const row = await screen.findByRole("link", { name: /Raghava Organics, Orders/ });
     expect(within(row).getByText("Raghava Organics")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Client: All clients" }));
     fireEvent.focus(screen.getByRole("combobox", { name: "Client" }));
     expect(screen.getByRole("option", { name: /Raghava Organics.*2 of 3 to review/ })).toBeTruthy();
     expect(row.getAttribute("href")).toBe("/admin/qa-sampling/s2");
     // The slug path is not printed on the row.
     expect(row.textContent).not.toContain("/c/raghava");
+  });
+
+  it("heads each week's calls where several weeks stand together", async () => {
+    const older: QaSample = { ...SAMPLE, id: "s0", week_start: "2026-07-27", tenant_name: "Raghava Organics" };
+    await renderAdminRoute(<QaSamplingPage />, { [QUEUE]: page([older, SAMPLE]) });
+    const first = await screen.findByRole("region", { name: "Week of 27 Jul 2026" });
+    expect(within(first).getByText("Raghava Organics")).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Week of 3 Aug 2026" })).getByText("Sri Traders")).toBeTruthy();
   });
 
   it("reads the filters from the URL and sends them to the server", async () => {
@@ -187,9 +200,14 @@ describe("the QA sampling queue", () => {
       [nextWaitingPath({ client: "t1", week: "2026-08-03" })]: page([]),
     });
     await screen.findByText("Defect");
-    // By role, so it is on screen: a link that carries a verdict or a week opens "More filters".
+    // By role, so it is on screen: a link that carries a verdict or a week opens the filters.
     expect(await screen.findByRole("combobox", { name: "Verdict" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "More filters (2 on)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Filters, 2 on" })).toBeTruthy();
+    // Named on the button, though its box is closed.
+    expect(screen.getByRole("button", { name: "Client: Sri Traders" })).toBeTruthy();
+    // The server's counts leave out the week and the verdict, so only the list on screen has one.
+    expect(screen.getByRole("radio", { name: /^Reviewed ?1$/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Waiting" })).toBeTruthy();
     expect(calls.map((call) => call.path)).toContain(filtered);
     expect(filtered).toContain("tenant_id=t1");
     expect(filtered).toContain("verdict=defect");
@@ -202,22 +220,23 @@ describe("the QA sampling queue", () => {
 
   it("keeps verdict and week behind one button until they are asked for", async () => {
     await renderAdminRoute(<QaSamplingPage />, { [QUEUE]: page([SAMPLE]) });
-    await screen.findByText("1 call waiting for review");
+    await screen.findByRole("link", { name: /Sri Traders, Reception/ });
     expect(screen.queryByRole("combobox", { name: "Week picked" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     expect(screen.getByRole("combobox", { name: "Week picked" })).toBeTruthy();
     // A waiting call has no verdict to narrow by.
     expect(screen.queryByRole("combobox", { name: "Verdict" })).toBeNull();
   });
 
-  it("opens the verdict filter when reviewed calls are shown", async () => {
+  it("offers the verdict filter when reviewed calls are shown", async () => {
     await renderAdminRoute(<QaSamplingPage />, {
       [QUEUE]: page([SAMPLE]),
       [queuePath({ ...DEFAULT_FILTERS, status: "reviewed" })]: page([]),
       [NEXT]: page([SAMPLE]),
     });
-    await screen.findByText("1 call waiting for review");
-    fireEvent.click(screen.getByRole("radio", { name: "Reviewed" }));
+    await screen.findByRole("link", { name: /Sri Traders, Reception/ });
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Reviewed ?1$/ }));
     const verdict = await screen.findByRole("combobox", { name: "Verdict" });
     expect(verdict.matches(":disabled")).toBe(false);
   });
@@ -294,7 +313,7 @@ describe("the QA sampling queue", () => {
 
   it("carries no phone number and no transcript on the list", async () => {
     const { container } = await renderAdminRoute(<QaSamplingPage />, { [QUEUE]: page([SAMPLE]) });
-    await screen.findByText("1 call waiting for review");
+    await screen.findByRole("link", { name: /Sri Traders, Reception/ });
     expect(container.textContent).not.toContain("+91");
     expect(container.textContent).not.toContain("Namaskaram");
   });
@@ -305,7 +324,8 @@ describe("the QA sampling queue", () => {
         clients: [CLIENT, { ...CLIENT, tenant_id: "t2", tenant_name: "Raghava Organics", tenant_slug: "raghava" }],
       }),
     });
-    await screen.findByText("1 call waiting for review");
+    await screen.findByRole("link", { name: /Sri Traders, Reception/ });
+    fireEvent.click(screen.getByRole("button", { name: "Client: All clients" }));
     const box = screen.getByRole("combobox", { name: "Client" });
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: "ragh" } });

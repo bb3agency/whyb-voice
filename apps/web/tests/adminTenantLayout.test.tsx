@@ -1,12 +1,13 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import TenantLayout from "@/app/admin/tenants/[tenantId]/layout";
 import ClosurePage from "@/app/admin/tenants/[tenantId]/closure/page";
 import {
-  TENANT_SECTION_GROUPS,
+  TENANT_TABS,
   currentTenantSection,
+  currentTenantTab,
 } from "@/app/admin/tenants/[tenantId]/tenantSections";
 import type { TenantSummary } from "@/lib/api/admin";
 
@@ -79,7 +80,6 @@ describe("the client header", () => {
     expect(h1s[0].textContent).toBe("Sri Traders");
     expect(container.textContent).toContain("Suspended");
     expect(container.textContent).toContain("Limit reached");
-    expect(container.textContent).toContain(`/c/${SLUG}`);
     expect(screen.getByRole("heading", { level: 2, name: "Sub-page body" })).toBeTruthy();
   });
 
@@ -108,6 +108,32 @@ describe("the client header", () => {
   });
 });
 
+describe("the header's menu", () => {
+  const open = async (over: Partial<TenantSummary> = {}) => {
+    await render({ [`/v1/admin/tenants/${TENANT}`]: tenant(over) });
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Sri Traders" }));
+    return screen.findAllByRole("menuitem");
+  };
+
+  it("leads to what is done to the whole account, and says its web address", async () => {
+    const items = await open();
+    expect(items.map((item) => item.getAttribute("href")).filter(Boolean)).toEqual([
+      `${BASE}/credits?act=record`,
+      `${BASE}/lifecycle`,
+      `${BASE}/closure`,
+    ]);
+    expect(screen.getByText("Suspend the account")).toBeTruthy();
+    expect(screen.getByText(`/c/${SLUG}`)).toBeTruthy();
+  });
+
+  it("offers a closed account neither a payment nor a suspension", async () => {
+    await open({ status: "churned" });
+    expect(screen.queryByText("Record a payment")).toBeNull();
+    expect(screen.queryByText(/Suspend|Reactivate/)).toBeNull();
+    expect(screen.getByText("The closing record")).toBeTruthy();
+  });
+});
+
 describe("the tenant read belongs to the layout", () => {
   it("does not mount the sub-page while the client is loading", async () => {
     const { container } = await render({ [`/v1/admin/tenants/${TENANT}`]: stillLoading() });
@@ -133,23 +159,22 @@ describe("the tenant read belongs to the layout", () => {
 });
 
 describe("the section menu", () => {
-  it("links every group, then the open group's pages, and marks the open one", async () => {
+  it("links every tab and marks the open one", async () => {
     await render();
     const nav = await screen.findByRole("navigation", { name: "Client sections" });
     const links = [...nav.querySelectorAll("a")];
-    const groupLinks = TENANT_SECTION_GROUPS.map((group) =>
-      group.label === "Compliance" ? "/kyc" : group.items[0].path,
-    );
-    const compliance = TENANT_SECTION_GROUPS.find((group) => group.label === "Compliance");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(
-      [...groupLinks, ...(compliance?.items ?? []).map((s) => s.path)].map((p) => `${BASE}${p}`),
-    );
-    expect(links.map((a) => a.textContent).slice(0, TENANT_SECTION_GROUPS.length)).toEqual(
-      TENANT_SECTION_GROUPS.map((group) => group.label),
-    );
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(TENANT_TABS.map((tab) => `${BASE}${tab.path}`));
+    expect(links.map((a) => a.textContent)).toEqual([
+      "Overview",
+      "Agents and numbers",
+      "Campaigns",
+      "Money",
+      "Compliance",
+      "Account",
+    ]);
     const current = nav.querySelectorAll('[aria-current="true"]');
     expect(current).toHaveLength(1);
-    expect(current[0].textContent).toBe("Identity & approval");
+    expect(current[0].textContent).toBe("Compliance");
     // The sidebar owns "page"; the menu must not make a second claim.
     expect(nav.querySelector('[aria-current="page"]')).toBeNull();
   });
@@ -161,6 +186,9 @@ describe("the section menu", () => {
     expect(currentTenantSection(TENANT, `${BASE}/`)?.label).toBe("Overview");
     expect(currentTenantSection(TENANT, `${BASE}/no-such-page`)).toBeUndefined();
     expect(currentTenantSection(TENANT, "/admin/tenants/other/kyc")).toBeUndefined();
+    expect(currentTenantTab(TENANT, `${BASE}/agents/a1/prompt`)?.label).toBe("Agents and numbers");
+    expect(currentTenantTab(TENANT, `${BASE}/spend`)?.label).toBe("Money");
+    expect(currentTenantTab(TENANT, `${BASE}/account`)?.label).toBe("Account");
   });
 });
 

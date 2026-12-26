@@ -1,5 +1,7 @@
 "use client";
 
+import { ChartPie } from "lucide-react";
+
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
 import { sentenceCase } from "@/components/admin/kit";
@@ -14,12 +16,11 @@ import {
 } from "@/components/ui";
 import { InfoTip } from "@/components/console/infoTip";
 import { Metric, MetricRow } from "@/components/console/metric";
-import { MonthField, useBillingMonth } from "@/components/monthField";
-import { PageTop } from "@/components/console/pageTop";
-import { InOrder, PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
+import { MonthField } from "@/components/monthField";
+import { Panel, PanelSections } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
-import { planLabel, useTenant, viewAsSession } from "@/lib/api/admin";
-import { useCaps } from "@/lib/api/caps";
+import { useRowSurface } from "@/app/c/[slug]/agents/rowSurface";
+import { planLabel, useTenant } from "@/lib/api/admin";
 import {
   CHARGE_BASIS_COPY,
   isZeroMoney,
@@ -27,13 +28,15 @@ import {
   useTenantSpend,
   type TenantSpend,
 } from "@/lib/api/spend";
-import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
+import { formatBillingMonth } from "@/lib/billingMonth";
 import { lookup } from "@/lib/lookup";
+import { formatPayableINR } from "@/lib/numberDisplay";
 
 import { CostBreakdownList, costBreakdownFacts } from "../CostBreakdownList";
 import { FoldedPanel } from "../FoldedPanel";
-import { SpendCapPanel } from "../SpendCapPanel";
+import { ClientRow, RowParts, RowTop } from "../clientRows";
+import { ROW } from "../tenantSections";
 
 import { Breakdown } from "./SpendBreakdown";
 
@@ -49,7 +52,7 @@ const RESIDUAL_REASON: Record<string, string> = {
 };
 
 /**
- * SPEND — where this client's month made or lost us money, and the cap that can stop it.
+ * WHERE IT WENT — where this client's month made or lost us money.
  *
  * The operator's half of the exact computation the client reads at `/c/<slug>/spend`, so a
  * support call is two people looking at one attribution. Admin-realm by the response TYPE:
@@ -64,13 +67,30 @@ const RESIDUAL_REASON: Record<string, string> = {
  * `cost_currency_stated` is false only when a cost row converted a vendor figure in a
  * currency WE chose (OPERATIONS §2 gate 7). Attested INR rates assume nothing, so the
  * caveat appears only where it is true. No CLIENT-facing figure is affected.
- *
- * The spend cap lives here (D-661 Money › Spend): it is this client's money too, and its
- * recompute route binds its step-up to this tenant id, so it belongs on the client's own
- * pages rather than behind a picker on /admin/ops.
  */
-export function SpendScreen({ tenantId }: { tenantId: string }) {
-  const [month, setMonth] = useBillingMonth();
+export function SpendRow(props: MonthProps) {
+  const spend = useTenantSpend(props.tenantId, props.month);
+  const data = spend.data;
+  const top = data?.by_agent.slice(0, 2).map((agent) => `${agent.agent_name ?? "No agent"} ${formatPayableINR(agent.charged_inr)}`);
+  return (
+    <ClientRow
+      id={ROW.spend}
+      title="Where it went"
+      tone="details"
+      icon={ChartPie}
+      failed={spend.isError && !data}
+      value={top && (top.length > 0 ? top.join(", ") : `No calls in ${formatBillingMonth(props.month)}`)}
+      chip={data && data.unpriced_rows > 0 ? "Not all priced" : undefined}
+      chipTone="warn"
+    >
+      <SpendScreen {...props} />
+    </ClientRow>
+  );
+}
+
+type MonthProps = { tenantId: string; month: string; onMonth: (month: string) => void };
+
+function SpendScreen({ tenantId, month, onMonth }: MonthProps) {
   const spend = useTenantSpend(tenantId, month);
   const tenant = useTenant(tenantId).data;
   const data = spend.data;
@@ -81,7 +101,7 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
    * question a margin screen is asked without naming one. `cost_currency_stated` travels
    * WITH the cost figures, so a margin is never quoted from a model that missed the caveat.
    */
-  useCopilotSurface({
+  useRowSurface({
     route: "/admin/tenants/{id}/spend",
     title: "Spend and margin",
     realm: "admin",
@@ -168,75 +188,37 @@ export function SpendScreen({ tenantId }: { tenantId: string }) {
   });
 
   return (
-    <PageStack>
-      <PageTop
-        summary={
-          <>
-            {data && data.paid_margin_pct !== null ? (
-              <>
-                Margin <b>{marginPctLabel(data.paid_margin_pct, data.trial_in_month)}</b>.{" "}
-              </>
-            ) : null}
-            {tenant ? <CapState slug={tenant.slug} /> : null}
-          </>
-        }
-        actions={
-          <MonthField month={month} onChange={setMonth} />
-        }
-      />
-
-      <PageColumns
-        mixed
-        side={
-          // A client the cap has stopped is why the operator is here, so on a phone it comes first.
-          <InOrder place={tenant?.capped ? 1 : 6}>
-            {tenant && (
-              <SpendCapPanel tenantId={tenantId} slug={tenant.slug} directoryCapped={tenant.capped} />
-            )}
-          </InOrder>
-        }
-      >
-        {/* §52: a skeleton is not a margin and a failed read is not a ₹0.00 month. */}
-        <InOrder place={2}>
-          {data ? (
-            <Figures data={data} />
-          ) : (
-            <Panel>
-              {spend.error ? (
-                <ProblemNotice what="The spend did not load." error={spend.error} onRetry={() => void spend.refetch()} />
-              ) : (
-                <Skeleton rows={8} label="Loading this client's spend" />
-              )}
-            </Panel>
-          )}
-        </InOrder>
-        <InOrder place={3}>{data && <Breakdown data={data} tenantId={tenantId} />}</InOrder>
-        <InOrder place={4}>{data && <HowMade data={data} />}</InOrder>
-        <InOrder place={5}>
-          {data && (data.cost_all_in || data.ai_assist) && (
-            <FoldedPanel
-              title="Every cost, with the AI we absorb"
-              subtitle={data.cost_all_in ? `${formatINRExact(data.cost_all_in.total_inr)} in all. The AI is not in the margin above.` : undefined}
-            >
-              <div className="@container">
-                <div className="grid items-start gap-x-8 gap-y-5 @xl:grid-cols-2">
-                  <AllIn data={data} />
-                  <Absorbed data={data} />
-                </div>
+    <>
+      <RowTop actions={<MonthField month={month} onChange={onMonth} />} />
+      {/* §52: a skeleton is not a margin and a failed read is not a ₹0.00 month. */}
+      <RowParts>
+        {data ? (
+          <Figures data={data} />
+        ) : spend.error ? (
+          <div>
+            <ProblemNotice what="The spend did not load." error={spend.error} onRetry={() => void spend.refetch()} />
+          </div>
+        ) : (
+          <Skeleton rows={8} label="Loading this client's spend" />
+        )}
+        {data && <Breakdown data={data} tenantId={tenantId} />}
+        {data && <HowMade data={data} />}
+        {data && (data.cost_all_in || data.ai_assist) && (
+          <FoldedPanel
+            title="Every cost, with the AI we absorb"
+            subtitle={data.cost_all_in ? `${formatINRExact(data.cost_all_in.total_inr)} in all. The AI is not in the margin above.` : undefined}
+          >
+            <div className="@container">
+              <div className="grid items-start gap-x-8 gap-y-5 @xl:grid-cols-2">
+                <AllIn data={data} />
+                <Absorbed data={data} />
               </div>
-            </FoldedPanel>
-          )}
-        </InOrder>
-      </PageColumns>
-    </PageStack>
+            </div>
+          </FoldedPanel>
+        )}
+      </RowParts>
+    </>
   );
-}
-
-/** Whether the cap is stopping this client, from the read the panel below makes its verdict on. */
-function CapState({ slug }: { slug: string }) {
-  const caps = useCaps(viewAsSession(slug)).data;
-  if (!caps) return null;
-  return caps.capped ? <b>Outgoing calls are stopped by the spending limit.</b> : <>The spending limit is not stopping calls.</>;
 }
 
 function Figures({ data }: { data: TenantSpend }) {

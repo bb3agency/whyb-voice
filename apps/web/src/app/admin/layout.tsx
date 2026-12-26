@@ -1,32 +1,27 @@
 "use client";
 
-import { BuildStamp } from "@/components/UpdateWatcher";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Lock, Menu, ShieldCheck } from "lucide-react";
+import { Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { adminAccess, useAdminMe } from "@/app/admin/access";
 import { adminPageHeading, adminPlace, currentItem, menuEntries, type MenuEntry } from "@/app/admin/adminNav";
-import { AdminCommandPalette } from "@/app/admin/AdminCommandPalette";
 import { AdminPlaceTabs } from "@/app/admin/AdminPlaceTabs";
 import { AdminShellFallback, MENU_PART } from "@/app/admin/AdminShellFallback";
+import { AdminTopHeader } from "@/app/admin/AdminTopHeader";
 import { useMenuCounts } from "@/app/admin/menuCounts";
 import { Providers } from "@/app/providers";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ToastProvider } from "@/components/arc/toast";
 import { Tooltip } from "@/components/arc/tooltip";
 import { AuthPageFrame } from "@/components/authPage";
-import { BrandIcon } from "@/components/brand";
 import { NavDrawer } from "@/components/navDrawer";
 import {
   SIDEBAR_FOOTER_CLASS,
-  SIDEBAR_IDENTITY_ROW_CLASS,
   SIDEBAR_ROW_CLASS,
-  HeaderBrand,
   SidebarBrand,
-  SidebarCollapseRow,
   SidebarLabel,
   sidebarFadeClass,
   sidebarNavClass,
@@ -34,14 +29,11 @@ import {
   useCurrentRowInView,
   useSidebarCollapse,
 } from "@/components/sidebarCollapse";
-import { InfoTip } from "@/components/console/infoTip";
 import { FrameGuard } from "@/components/frameGuard";
 import { PageTopFrame } from "@/components/console/pageTop";
 import { PlaceIcon } from "@/components/console/placeMark";
 import { LookMarker } from "@/components/lookMarker";
-import { AdminCopilotDock } from "@/components/admin/adminCopilotDock";
 import { OfflineBanner } from "@/components/offline";
-import { ADMIN_REALM_IDENTITY_CLASS } from "@/components/realmChrome";
 import {
   Card,
   MAIN_CONTENT_ID,
@@ -54,18 +46,10 @@ import {
 import { LeaveGuard } from "@/components/leaveGuard";
 import { Why } from "@/components/why";
 import { MainFocus } from "@/lib/mainFocus";
-import { useHeldTenants, useTenant } from "@/lib/api/admin";
-import { callLinesPagePath, useOpenCallLineRequests } from "@/lib/api/callLines";
-import { ROLE_COPY } from "@/lib/api/adminOperators";
-import { waitBand } from "@/lib/api/holds";
-import { useKycReviewQueue } from "@/lib/api/kycReview";
-import { lookup } from "@/lib/lookup";
-import { NotificationCenter, type NotificationItem } from "@/components/arc/notification-center";
 import { ApiProblem } from "@/lib/api/client";
 import { useLook } from "@/lib/look";
 import { useTabTitle } from "@/lib/tabTitle";
 import { AdminIdleTimeoutModal } from "@/components/authn/adminIdleTimeoutModal";
-import { SidebarSignOut } from "@/components/authn/sidebarSignOut";
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
 import { BalancesStrip } from "@/components/admin/balances";
 import { HaltStrip } from "@/components/admin/haltStrip";
@@ -92,19 +76,13 @@ import {
  * code path. The one thing the two shells share is the design language, which is in
  * `globals.css` and `components/ui.tsx` and carries no session at all.
  *
- * It is built to feel like the client shell's SIBLING rather than its copy: the same
- * short sidebar, the same 72px sticky header, the same one-list-drives-the-title rule.
- * Three things are deliberately different, and each is a safety property rather than a
- * decoration:
- *
- * 1. **The medallion is `brand-strong`, not `brand`, and it is a shield.** An operator
- *    with cross-client reach must never be one glance away from believing they are
- *    inside a client's own dashboard — the same instinct behind D-22's impersonation
- *    banner, applied to the console they start from.
- * 2. **A persistent cross-client marker sits in the header**, at every route, saying
- *    what this session can see. The client shell's header carries the client's own
- *    notification bell; this one carries the fact that nothing here is one client.
- * 3. **The foot names the tier and the address, never a client.** See `IdentityFooter`.
+ * It is built to feel like the client shell's SIBLING rather than its copy: the same short
+ * sidebar and the same bar over it (`AdminTopHeader`). What is deliberately different is a safety
+ * property rather than a decoration: an operator with cross-client reach must never be one glance
+ * away from believing they are inside a client's own dashboard, the same instinct behind D-22's
+ * impersonation banner. The bar says "WHYB Voice admin, Operator console" where a client's says the
+ * business, and the operator's mark at its end is dark where a client's is green
+ * (`ADMIN_REALM_MARK`), which is seen before any word is read and is there on a phone too.
  *
  * The previous shell was `min-h-full` inside a `body` that `globals.css` gives
  * `overflow: hidden` — so a long admin table could not be scrolled to the bottom at all.
@@ -275,245 +253,38 @@ function Sidebar({
         </div>
       </nav>
 
-      <IdentityFooter isCollapsed={isCollapsed} onToggle={toggle} />
+      <MenuFoot isCollapsed={isCollapsed} onToggle={toggle} />
     </NavDrawer>
   );
 }
 
-/**
- * What this console knows about the session it is running in — the REALM, and now the
- * ROLE the server says it has.
- *
- * The role arrives from `GET /v1/admin/me` (`admin/routes.py`), which is what this block
- * was waiting for: until that route existed, `/v1/me` resolved through `current_any` and
- * reached the admin realm only when `X-Impersonate-Org` was present (`core/auth.py`), so
- * an admin token asking it was refused as a client token and there was no honest way to
- * print anything about the operator at all.
- *
- * Who it is stands as the server gives it: the tier in the console's own words (`ROLE_COPY`, as on
- * Admin accounts) and the address the account signs in with. There is no name to print. Until the
- * answer lands the line says the one thing that is true regardless: this session is not inside any
- * single client.
- */
-function IdentityFooter({ isCollapsed, onToggle }: { isCollapsed: boolean; onToggle: () => void }) {
-  // Same query key as the nav's, so this shares that request rather than adding one.
-  const me = useAdminMe().data;
-  const tier = me ? (lookup(ROLE_COPY, me.role)?.label ?? me.role) : "Operator console";
-  const reach = me?.email ?? "All clients";
-  const at = reach.lastIndexOf("@");
-
+/** The foot of the menu holds the one control that is about the menu. Who is signed in, the version and
+ *  the way out are in the operator's menu in the bar (`AdminAccountMenu`). */
+function MenuFoot({ isCollapsed, onToggle }: { isCollapsed: boolean; onToggle: () => void }) {
+  const Icon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
+  const label = isCollapsed ? "Open the menu" : "Close the menu";
   return (
-    <div className={SIDEBAR_FOOTER_CLASS}>
-      {/* The realm in the CHROME as well as in the words, and the shell's only realm marker that
-          is not a word. `components/realmChrome.tsx`. */}
-      <div
-        // NAMED, so the shell-distinguishability test keys on the MARKER rather than on
-        // whichever utility class sorts first in `ADMIN_REALM_IDENTITY_CLASS`.
-        data-realm-marker="admin"
-        title={isCollapsed ? `${tier}, ${reach}` : reach}
-        className={`${SIDEBAR_IDENTITY_ROW_CLASS} ${ADMIN_REALM_IDENTITY_CLASS}`}
-      >
-        <span
-          aria-hidden
-          // The glyph rides the row's own tint rather than a white wash: `bg-white/15` would be a
-          // near-invisible smudge in light mode and `text-white` unreadable on it.
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand-strong dark:bg-brand-strong/20 dark:text-brand-bright"
+    // Below `lg` the panel is a drawer, which has its own way to close.
+    <div className={`${SIDEBAR_FOOTER_CLASS} max-lg:hidden`}>
+      <Tooltip content={label} side="right" at="once" off={!isCollapsed}>
+        <button
+          type="button"
+          data-sidebar-collapse-toggle
+          onClick={onToggle}
+          aria-expanded={!isCollapsed}
+          className={`${SIDEBAR_ROW_CLASS} mb-0 w-full text-ink-muted transition-colors hover:bg-ink/[0.04] hover:text-ink`}
         >
-          <ShieldCheck className="h-4 w-4" />
-        </span>
-        {/* `<span className="block">` rather than `<p>`: `SidebarLabel` is a `<span>`, and
-            a `<p>` inside one is invalid markup the parser silently unnests. */}
-        <SidebarLabel isCollapsed={isCollapsed}>
-          <span className="block truncate text-body font-semibold">{tier}</span>
-          {/* An address too long for the line goes on after its @, never inside a word. */}
-          <span data-user-text className="flex flex-wrap text-meta text-ink-muted">
-            <span className="min-w-0 truncate">{at > 0 ? reach.slice(0, at) : reach}</span>
-            {at > 0 ? <span className="min-w-0 truncate">{reach.slice(at)}</span> : null}
-          </span>
-        </SidebarLabel>
-      </div>
-      {/* NOT gated on the identity read: an operator whose `/v1/admin/me` is failing is exactly the
-          one who most needs the way out. */}
-      <SidebarSignOut authn={adminAuthn} signInPath={ADMIN_SIGN_IN_PATH} isCollapsed={isCollapsed}>
-        <div className="flex items-center gap-1">
-          <div className="max-lg:hidden [&>div]:mt-0 [&>div]:pl-1.5">
-            <SidebarCollapseRow isCollapsed={isCollapsed} onToggle={onToggle}>
-              {null}
-            </SidebarCollapseRow>
-          </div>
-          <span className={`flex items-center pl-1.5 text-meta text-ink-faint ${isCollapsed ? "lg:hidden" : ""}`}>
-            Version
-            <InfoTip label="this version" align="start">
-              <BuildStamp />
-            </InfoTip>
-          </span>
-        </div>
-      </SidebarSignOut>
+          <Icon aria-hidden className="size-4 shrink-0" />
+          <SidebarLabel isCollapsed={isCollapsed}>{label}</SidebarLabel>
+        </button>
+      </Tooltip>
     </div>
   );
-}
-
-/**
- * The header's bell: everything waiting on an operator, one number, one list.
- *
- * Three queues feed it: held accounts (`admin/holds.py`), clients asking for more calls at
- * once (`tenancy/call_line_requests`, one row per client, linking to its control), and
- * identity checks waiting for a reviewer (`compliance/kyc_admin_routes.kyc_review_queue`).
- * All are things nobody opens unprompted, which is why they belong in shell chrome rather
- * than only in the sidebar.
- * Each reuses its screen's query key, so the bell adds no request of its own.
- *
- * "We do not know" is never shown as "none" (§52): a queue whose read failed marks the
- * badge `?` and says so in its row, and the badge counts only queues that answered. The
- * identity queue is not asked at all for an operator without `admin:tenants`, since that
- * request could only be refused.
- */
-function AttentionBell() {
-  const me = useAdminMe();
-  const mayReview = adminAccess(me, "admin:tenants", "open the identity review queue").allowed;
-  const held = useHeldTenants();
-  const reviews = useKycReviewQueue({ enabled: mayReview });
-  const lineRequests = useOpenCallLineRequests();
-
-  const queues: AttentionQueue[] = [
-    {
-      label: "Held accounts",
-      href: "/admin/holds",
-      count: held.data?.length,
-      late: held.data?.some((account) => isLate(account.signed_up_at)),
-      failed: held.error != null,
-    },
-    {
-      label: "Requests for more call lines",
-      href: null,
-      count: lineRequests.data?.length,
-      failed: lineRequests.error != null,
-    },
-    ...(mayReview
-      ? [
-          {
-            label: "Identity checks to review",
-            href: "/admin/kyc-reviews",
-            count: reviews.data?.length,
-            late: reviews.data?.some((review) => isLate(review.submitted_at)),
-            failed: reviews.error != null,
-          },
-        ]
-      : []),
-  ];
-  const failed = queues.some((q) => q.failed);
-  const allFailed = queues.every((q) => q.failed);
-  // A badge is a claim about every queue, so it waits until each one has answered (or
-  // failed, which the warn dot says) rather than showing a partial sum as the total.
-  const settled = queues.every((q) => q.failed || q.count !== undefined);
-  const total = queues.reduce((sum, q) => sum + (q.count ?? 0), 0);
-  const answered = queues.some((q) => q.count !== undefined);
-
-  return (
-    <NotificationCenter
-      heading="Waiting on us"
-      label={
-        failed
-          ? "Waiting on us: some lists did not load"
-          : settled && total > 0
-            ? `Waiting on us: ${total}`
-            : "Waiting on us"
-      }
-      state={allFailed ? "error" : answered || failed ? "ready" : "loading"}
-      errorText="These lists did not load."
-      onRetry={() => {
-        void held.refetch();
-        void lineRequests.refetch();
-        if (mayReview) void reviews.refetch();
-      }}
-      partial={failed && !allFailed}
-      count={settled ? total : undefined}
-      items={queues.flatMap<NotificationItem>((queue) =>
-        // A client asking for more lines is one row each, whose link opens that client's
-        // control at the number asked for: the operator acts from the bell, not a list.
-        queue.href === null && lineRequests.data && lineRequests.data.length > 0
-          ? lineRequests.data.map((ask) => ({
-              id: `call-lines:${ask.tenant_id}`,
-              title: `${ask.name} wants ${ask.wanted_lines ?? "more"} call ${ask.wanted_lines === 1 ? "line" : "lines"} (has ${ask.lines_at_request})`,
-              href: callLinesPagePath(ask.tenant_id),
-              tone: isLate(ask.created_at) ? "danger" : "warn",
-              at: ask.created_at,
-            }))
-          : [
-              {
-                id: queue.href ?? queue.label,
-                title: queue.label,
-                href: queue.href,
-                tone: queue.late
-                  ? "danger"
-                  : queue.failed || queue.count
-                    ? "warn"
-                    : "default",
-                meta: queue.failed
-                  ? "Could not read"
-                  : queue.count === undefined
-                    ? "…"
-                    : queue.count === 0
-                      ? "None"
-                      : `${queue.count} waiting`,
-              },
-            ],
-      )}
-    />
-  );
-}
-
-interface AttentionQueue {
-  label: string;
-  /** Null for a queue with no page of its own; its rows link to each client instead. */
-  href: string | null;
-  /** `undefined` until the queue answers. Never coalesced to 0: see `AttentionBell`. */
-  count: number | undefined;
-  /** Somebody in it has waited past the point `lib/api/holds` calls a breach. */
-  late?: boolean;
-  failed: boolean;
-}
-
-/** Red is kept for these: a red dot on everything that waits makes nothing stand out. */
-function isLate(since: string | null): boolean {
-  return since !== null && waitBand(since) === "stop";
 }
 
 /** `/admin/tenants/<id>/...` -> `<id>`, or null off a client's pages. */
 function tenantIdOf(pathname: string): string | null {
   return /^\/admin\/tenants\/([^/]+)/.exec(pathname)?.[1] ?? null;
-}
-
-/**
- * On a client's pages the header is a breadcrumb rather than the page title: the client's
- * name is the `h1`, printed by `tenants/[tenantId]/layout.tsx` beside its status and its
- * section menu, so a second heading here would name the page twice. `useTenant` shares
- * that layout's query key, so the crumb costs no request.
- */
-function TenantCrumb({ tenantId }: { tenantId: string }) {
-  const tenant = useTenant(tenantId);
-  // Under the WHYB look the page's own title is the large one, so this is only the way back.
-  const size = useLook() ? "text-body font-semibold" : "text-title";
-  return (
-    <nav aria-label="Breadcrumb" className={`flex min-w-0 items-center gap-1.5 ${size}`}>
-      <Link
-        href="/admin"
-        className="shrink-0 rounded-sm text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:min-h-11 touch:inline-flex touch:items-center max-[22rem]:touch:min-w-9 max-[22rem]:touch:justify-center"
-      >
-        {/* The narrowest phones have no room for the word beside the bell and Pip. */}
-        <ChevronLeft aria-hidden className="hidden h-5 w-5 max-[22rem]:block" />
-        <span className="max-[22rem]:sr-only">Clients</span>
-      </Link>
-      {tenant.data && (
-        <>
-          <ChevronRight aria-hidden className="hidden h-4 w-4 shrink-0 text-ink-faint sm:block" />
-          <span title={tenant.data.name} className="hidden truncate text-ink sm:block">
-            {tenant.data.name}
-          </span>
-        </>
-      )}
-    </nav>
-  );
 }
 
 /**
@@ -544,81 +315,6 @@ function AdminPageTop({ children }: { children: React.ReactNode }) {
     >
       {children}
     </PageTopFrame>
-  );
-}
-
-function TopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
-  const pathname = usePathname();
-  const look = useLook();
-  const tenantId = tenantIdOf(pathname);
-  // Find stands at the left as in the client console, unless this bar still holds the page's title.
-  const findFirst = look !== undefined || tenantId !== null;
-
-  return (
-    // Same rail as the client shell's header, for the same reason and in the same place —
-    // see `SHELL_RAIL_CLASS`. The strip is the window's; its contents are the page's.
-    <header className={`max-sm:[--spacing:4px] sticky top-0 z-header flex ${look ? "h-14" : "h-[72px]"} shrink-0 items-center border-b border-line bg-surface`}>
-      {/* "Operator console" stays in view whatever the sidebar does: it is the words that say which
-          of the two consoles this is, on hostnames that 404 each other's tree (D-177/P7.3). */}
-      <HeaderBrand title="WHYB Voice admin" subtitle="Operator console" />
-      <div className="min-w-0 flex-1 px-4 lg:px-8">
-        <div
-          className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-2 sm:gap-3`}
-        >
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
-            <span className="shrink-0 sm:hidden">
-              <BrandIcon size={32} />
-            </span>
-            <button
-              type="button"
-              onClick={onMenuToggle}
-              aria-label="Open navigation"
-              className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-muted hover:bg-ink/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 touch:h-11 touch:w-11 lg:hidden dark:hover:bg-white/5"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            {/* The screens themselves carry no `<h1>`: the title lives here, derived from the
-                nav, so it cannot say one thing in the sidebar and another on the page. A
-                client's pages are the exception — see `TenantCrumb`. */}
-            {findFirst && <AdminCommandPalette />}
-            {tenantId ? (
-              <TenantCrumb tenantId={tenantId} />
-            ) : look ? null : (
-              // Two lines rather than an ellipsis: beside the menu, search and bell a 375px
-              // header cut "Platform configuration" to "Platform configur…"; at 320px one word of it
-              // is wider than the title gets at the title size, hence the smaller size there.
-              <h1 className="line-clamp-2 min-w-0 text-heading leading-tight text-ink sm:text-title">
-                {adminPageHeading(adminPlace(pathname))}
-              </h1>
-            )}
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 lg:gap-3">
-            {!findFirst && <AdminCommandPalette />}
-            <FrameGuard
-              part="bell"
-              fallback={(retry) => (
-                <NotificationCenter
-                  heading="Waiting on us"
-                  label="Waiting on us: some lists did not load"
-                  state="error"
-                  errorText="These lists did not load."
-                  onRetry={retry}
-                  items={[]}
-                />
-              )}
-            >
-              <AttentionBell />
-            </FrameGuard>
-            {/* In the bar, as in the client console: a button floating over the page lay on the last
-                row's menu and switch, and stayed lit over the shade of an open phone menu. */}
-            <FrameGuard part="Pip">
-              <AdminCopilotDock />
-            </FrameGuard>
-          </div>
-        </div>
-      </div>
-    </header>
   );
 }
 
@@ -836,7 +532,7 @@ export default function AdminLayout({
                 <FrameGuard part="halt strip">
                   <HaltStrip />
                 </FrameGuard>
-                <TopHeader onMenuToggle={() => setIsMobileOpen(true)} />
+                <AdminTopHeader onMenuToggle={() => setIsMobileOpen(true)} />
                 <div className="flex min-h-0 flex-1">
                   <Sidebar isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
                   {/* `tabIndex={-1}`: a fragment target that is not focusable scrolls but

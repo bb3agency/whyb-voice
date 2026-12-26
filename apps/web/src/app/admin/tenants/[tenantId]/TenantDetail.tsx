@@ -1,32 +1,35 @@
 "use client";
 
+import Link from "next/link";
+import { Plus } from "lucide-react";
+
 import { useAdminAccess } from "@/app/admin/access";
 import { PanelBoundary } from "@/app/admin/PanelBoundary";
-import { InOrder, PageColumns, PageStack } from "@/components/console/panel";
-import { formatISTStamp } from "@/components/ui";
+import { PageColumns } from "@/components/console/panel";
+import { PRIMARY_BUTTON, formatISTStamp } from "@/components/ui";
 import { useTenant, useTenantKbQueue } from "@/lib/api/admin";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 import { holdRule } from "@/lib/api/holds";
 
 import { AccountStateBanner } from "./AccountStateBanner";
-import { BusinessCopyPanel } from "./BusinessCopyPanel";
-import { BusinessTypeBanner } from "./BusinessTypeBanner";
+import { BusinessCopyRow } from "./BusinessCopyPanel";
+import { BusinessTypeRow } from "./BusinessTypeBanner";
+import { ClientRows, ClientTab, HeaderActions } from "./clientRows";
+import { recordPaymentHref } from "./credits/acts";
 import { HoldsBanner } from "./HoldsBanner";
 import { NoOwnerBanner } from "./NoOwnerBanner";
 import { accountFacts, useAccountReads } from "./accountFacts";
-import { KnowledgeQueue, unpublishedSources } from "./KnowledgeQueue";
-import { CreditAndActivity, LastCalls, OverviewTop, WrongNow } from "./HealthSummary";
-import { MonthMoney } from "./MonthMoney";
+import { KnowledgeRow, unpublishedSources } from "./KnowledgeQueue";
+import { HealthLine, LastCalls, OverviewFigures, WrongRows } from "./HealthSummary";
 import { useUsageFacts } from "./UsagePanel";
 
 /**
  * One client's overview: is it working, and what is waiting on us.
  *
  * Primary job: *tell the operator where to go next.* Stops first (account state, then the
- * gates holding it), then this week's activity and this month's margin, then the knowledge
- * an operator still has to decide or publish. Everything
- * else is a section of the client layout (D-661) and is reached from its menu.
+ * gates holding it), then a row for each thing that is wrong and for the knowledge an operator
+ * still has to decide. Everything else is on another tab.
  *
  * The queue is READ through impersonation and DECIDED through the admin surface. That
  * split was D-22's ("no acting-as: mutations still go through admin surfaces") and it
@@ -50,7 +53,7 @@ import { useUsageFacts } from "./UsagePanel";
  * see `@/app/admin/access` for why the client realm's `useWriteAccess` cannot be used
  * here, and where the permission set is read from (`GET /v1/admin/me`).
  *
- * The client's name, state and section menu are the tenant layout's (`TenantShell.tsx`),
+ * The client's name, state and tabs are the tenant layout's (`TenantShell.tsx`),
  * which prints the page's `h1`; this screen starts at `h2`.
  *
  * ## Why the panels are eight files and not one
@@ -183,73 +186,48 @@ export function TenantDetail({ tenantId }: { tenantId: string }) {
   // that mounts the page alone, before its stub answers) paints nothing rather than a guess.
   if (!tenant) return null;
 
-  // Two columns: the account's record on the left, what is wrong and what to press on the right.
-  // What it costs us and what the AI made of the business are looked up, not watched: folded.
-  // `place` is the order on a phone, where what needs somebody comes before any figure.
   return (
-    <PageStack>
-      <PanelBoundary title="Health">
-        <OverviewTop tenant={tenant} />
+    <ClientTab tenantId={tenantId} tab="Overview" at="">
+      {/* A closed account takes no payment; its banner has its one link. */}
+      {tenant.status !== "churned" && tenant.plan_tier !== "managed" && (
+        <HeaderActions>
+          <Link href={recordPaymentHref(tenantId)} className={PRIMARY_BUTTON}>
+            <Plus aria-hidden className="h-4 w-4" />
+            Record a payment
+          </Link>
+        </HeaderActions>
+      )}
+      <PanelBoundary title="The figures">
+        <OverviewFigures tenant={tenant} />
       </PanelBoundary>
-
       {/* ABOVE the holds, because it outranks them: `check_dispatch` asks the account
           state before it asks any gate, so a suspended account is refused whether or not
           a hold is also open, and an operator told only about the hold would clear it and
           watch nothing change. */}
       <AccountStateBanner tenantId={tenantId} status={tenant.status} />
+      <HoldsBanner tenantId={tenantId} holds={tenant.holds} />
+      {/* Nobody can sign in to a closed account, so who has not joined it is no longer a question. */}
+      {tenant.status !== "churned" && <NoOwnerBanner tenantId={tenantId} slug={tenant.slug} />}
 
       <PageColumns
-        mixed
         side={
-          <>
-            <InOrder place={1}>
-              <PanelBoundary title="What is wrong now">
-                <WrongNow tenant={tenant} />
-              </PanelBoundary>
-            </InOrder>
-            <InOrder place={2}>
-              <HoldsBanner tenantId={tenantId} holds={tenant.holds} />
-            </InOrder>
-            <InOrder place={9}>
-              <MonthMoney tenantId={tenantId} />
-            </InOrder>
-          </>
-        }
-      >
-        {/* Nobody can sign in to a closed account, so who has not joined it is no longer a question. */}
-        {tenant.status !== "churned" && (
-          <InOrder place={3}>
-            <NoOwnerBanner tenantId={tenantId} slug={tenant.slug} />
-          </InOrder>
-        )}
-        {/* An account given a business type by default runs on neutral lead details until an
-            operator confirms one (D-722). */}
-        {tenant.status !== "churned" && (
-          <InOrder place={4}>
-            <BusinessTypeBanner tenantId={tenantId} />
-          </InOrder>
-        )}
-        <InOrder place={5}>
-          <PanelBoundary title="Credit and activity">
-            <CreditAndActivity tenant={tenant} />
-          </PanelBoundary>
-        </InOrder>
-        <InOrder place={6}>
-          <PanelBoundary title="Last calls">
+          <PanelBoundary title="Latest calls">
             <LastCalls tenant={tenant} />
           </PanelBoundary>
-        </InOrder>
-        <InOrder place={7}>
-          <PanelBoundary title="Knowledge">
-            <KnowledgeQueue tenantId={tenantId} slug={slug} />
-          </PanelBoundary>
-        </InOrder>
-        <InOrder place={10}>
-          <PanelBoundary title="Business examples">
-            <BusinessCopyPanel tenantId={tenantId} />
-          </PanelBoundary>
-        </InOrder>
+        }
+      >
+        <PanelBoundary title="What is wrong now">
+          <HealthLine tenant={tenant} />
+        </PanelBoundary>
+        <ClientRows>
+          <WrongRows tenant={tenant} />
+          <KnowledgeRow tenant={tenant} />
+          {/* An account given a business type by default runs on neutral lead details until an
+              operator confirms one (D-722). */}
+          {tenant.status !== "churned" && <BusinessTypeRow tenantId={tenantId} />}
+          <BusinessCopyRow tenantId={tenantId} />
+        </ClientRows>
       </PageColumns>
-    </PageStack>
+    </ClientTab>
   );
 }

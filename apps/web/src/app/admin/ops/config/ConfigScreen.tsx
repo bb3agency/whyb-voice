@@ -1,23 +1,26 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { identityAnswerPending, useAdminAccess, useAdminMe } from "@/app/admin/access";
-import { KeyManagementPanel, SecretsPanel } from "@/app/admin/ops/SecretsPanel";
-import { InfoTip } from "@/components/console/infoTip";
-import { PageTop } from "@/components/console/pageTop";
+import { KeyManagementPanel, SecretsPanel, inForce } from "@/app/admin/ops/SecretsPanel";
+import { Wrong } from "@/app/admin/ops/ToolFold";
+import { isForbidden } from "@/app/admin/withheld";
+import { CampaignTop } from "@/app/c/[slug]/campaigns/CampaignTop";
+import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "@/app/c/[slug]/campaigns/FoldSection";
 import { PageStack, Panel } from "@/components/console/panel";
-import { SettingsLayout, useActiveSection } from "@/components/console/settingsLayout";
+import { EVEN_ROWS, OPEN_ALL_UNDER, RowBody, RowValue } from "@/components/console/rowValue";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
-import { ProblemNotice, Skeleton } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatCount } from "@/components/ui";
 import { useOpsConfig, type ConfigList } from "@/lib/api/opsConfig";
+import { useSecrets } from "@/lib/api/opsSecrets";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
 
 import { ConfigSectionBody } from "./ConfigSection";
 import { ConfigSearchBar, ConfigSearchResults } from "./ConfigSearch";
-import { ConfigStatus } from "./ConfigStatus";
+import { StoreHealth, WhatChanged } from "./ConfigStatus";
 import { configState, type ConfigState } from "./configField";
 import { Withheld, WithheldSettings } from "./configPanels";
 import {
@@ -25,6 +28,7 @@ import {
   CONFIG_ROUTE,
   SETTINGS_FALLBACK,
   deepLinkAnchor,
+  fieldsIn,
   foundHref,
   isFiltering,
   isUnset,
@@ -32,7 +36,9 @@ import {
   sectionAnchor,
   servedSections,
   type ConfigFilter,
+  type ScreenSection,
 } from "./configSections";
+import { rowFacts, sectionLook } from "./sectionRows";
 
 type Access = ReturnType<typeof useAdminAccess>;
 
@@ -40,13 +46,17 @@ const NO_FILTER: ConfigFilter = { query: "", changedOnly: false };
 
 /**
  * PLATFORM CONFIGURATION — every setting this deployment can change without logging into
- * the server, and the vendor keys it signs in with, one subject per section (D-661).
+ * the server, and the vendor keys it signs in with, one row per subject (D-661).
  *
  * Job: find one setting, see its value and who set it, and change it safely.
  *
  * The sections, their order and which setting sits in which are SERVED with the settings
  * (`GET /v1/ops/config`), so this screen arranges and never guesses. Search and the
  * "differs from default" filter look across every section at once.
+ *
+ * A folded row says what its section holds and what in it is dead or missing. Its contents are mounted
+ * when it is first opened and kept from then on: together the panels read a dozen things nobody asked
+ * for, and a form half filled in has to survive a fold.
  *
  * Each section gates on ITS OWN permission: `platform:config` for the settings and prices,
  * `platform:secrets` for credentials. Nothing is mounted — and so nothing is requested — for
@@ -116,8 +126,16 @@ function ConfigFrame({
   const config = state?.status === "read" ? state.config : undefined;
   const served = config ? servedSections(config) : undefined;
   const sections = screenSections(served);
-  const active = useActiveSection(sections);
-  const spec = sections.find((section) => section.id === active);
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  const tell = useCallback((id: string, open: boolean) => {
+    setShown((was) => {
+      if (was.has(id) === open) return was;
+      const next = new Set(was);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const waiting = identityLoading || state?.status === "loading";
   const filtering = config !== undefined && isFiltering(filter);
   const jump = useJumpTo(() => setFilter(NO_FILTER), !waiting);
@@ -141,7 +159,13 @@ function ConfigFrame({
     fields: [],
     facts: [
       { key: "identity", label: "Has the permission check answered", value: identityLoading ? "not yet" : "yes" },
-      { key: "section", label: "Section open", value: filtering ? "search results" : (spec?.label ?? active) },
+      {
+        key: "section",
+        label: "Section open",
+        value: filtering
+          ? "search results"
+          : sections.filter(({ id }) => shown.has(id)).map(({ label }) => label).join(", ") || "none, every row is folded",
+      },
       {
         key: "platform_config",
         label: "Sections on platform:config — every section except credentials",
@@ -162,34 +186,22 @@ function ConfigFrame({
   });
 
   return (
-    <PageStack rows>
-      <PageTop
-        summary="Each change needs a reason. Stored keys are never shown."
-        status={
-          <InfoTip label="Platform configuration">
-            <p>
-              Settings and vendor keys you can change without the server. Most changes reach
-              every live agent within seconds; a row that needs a restart says so. Keys can be
-              replaced, never shown.
-            </p>
-          </InfoTip>
-        }
-      />
-      {config && problem && <Panel>{problem}</Panel>}
+    // The search is pulled up onto the row of tabs over the page, and stands against this box.
+    <PageStack className="relative">
+      <CampaignTop list />
       {config && (
-        <Panel className="space-y-3">
-          <ConfigSearchBar
-            filter={filter}
-            unset={config.fields.filter((field) => field.used_by_current_engine && isUnset(field)).length}
-            onChange={setFilter}
-          />
-          <ConfigStatus config={config} />
-        </Panel>
+        <ConfigSearchBar
+          filter={filter}
+          unset={config.fields.filter((field) => field.used_by_current_engine && isUnset(field)).length}
+          onChange={setFilter}
+        />
       )}
+      {config && problem && <Panel>{problem}</Panel>}
+      {config && <StoreHealth config={config} />}
 
       {waiting ? (
         <Panel>
-          <Skeleton rows={4} label="Loading the platform configuration…" />
+          <Skeleton rows={8} label="Loading the platform configuration…" />
         </Panel>
       ) : filtering && config ? (
         <ConfigSearchResults
@@ -201,53 +213,157 @@ function ConfigFrame({
           onJump={jump}
         />
       ) : (
-        <SettingsLayout
-          label="Configuration sections"
-          sections={sections.map(({ id, label }) => ({ id, label }))}
-          renderSection={(id) => (
-            <SectionContent
-              id={id}
-              hint={sections.find((section) => section.id === id)?.hint ?? null}
-              state={state}
-              config={config}
-              mayConfigure={mayConfigure}
-              maySecrets={maySecrets}
-              problem={problem}
-            />
+        <>
+          <div className={OPEN_ALL_UNDER}>
+            <FoldGroup rows className={EVEN_ROWS}>
+              {sections.map((section) =>
+                section.id === CREDENTIALS_SECTION.id ? (
+                  <KeysRow key={section.id} section={section} access={maySecrets} onShown={tell} />
+                ) : (
+                  <SettingsRow
+                    key={section.id}
+                    section={section}
+                    state={state}
+                    config={config}
+                    access={mayConfigure}
+                    problem={problem}
+                    onShown={tell}
+                  />
+                ),
+              )}
+            </FoldGroup>
+          </div>
+          {config && (
+            <FoldGroup rows className={EVEN_ROWS}>
+              <WhatChanged config={config} />
+            </FoldGroup>
           )}
-        />
+        </>
       )}
     </PageStack>
   );
 }
 
-function SectionContent({
-  id,
-  hint,
+type Shown = (id: string, open: boolean) => void;
+
+/**
+ * What an open row holds. The row hides its contents by an attribute and keeps that to itself, so this
+ * watches the attribute: nothing in here is mounted, or asks the server anything, before the first look.
+ */
+function RowContents({ id, onShown, children }: { id: string; onShown: Shown; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const row = box.current?.parentElement;
+    if (!row) return undefined;
+    const look = () => {
+      onShown(id, !row.hidden);
+      if (!row.hidden) setSeen(true);
+    };
+    look();
+    const folds = new MutationObserver(look);
+    folds.observe(row, { attributes: true, attributeFilter: ["hidden"] });
+    return () => {
+      folds.disconnect();
+      onShown(id, false);
+    };
+  }, [id, onShown]);
+  return <div ref={box}>{seen ? <RowBody className="flex min-w-0 flex-col gap-5">{children}</RowBody> : null}</div>;
+}
+
+/** One served section, or the whole of the settings where they could not be read or may not be. */
+function SettingsRow({
+  section: { id, label, hint },
   state,
   config,
-  mayConfigure,
-  maySecrets,
+  access,
   problem,
+  onShown,
 }: {
-  id: string;
-  hint: string | null;
+  section: ScreenSection;
   state: ConfigState | null;
   config: ConfigList | undefined;
-  mayConfigure: Access;
-  maySecrets: Access;
+  access: Access;
   problem: ReactNode;
+  onShown: Shown;
 }) {
-  const lead = hint ? <p data-lead="" className="-mt-3 text-body text-ink-muted">{hint}</p> : null;
+  const section = config ? servedSections(config).find((served) => served.id === id) : undefined;
+  const { icon, tone } = sectionLook(id);
+  const facts = config && section ? rowFacts(id, fieldsIn(section, config)) : null;
+  return (
+    <FoldSection
+      id={sectionAnchor(id)}
+      title={label}
+      tone={tone}
+      icon={icon}
+      hint={hint}
+      // Refused or failed: there is nothing else to look at, and the reason is inside.
+      defaultOpen={facts === null ? true : undefined}
+      value={
+        facts ? (
+          <RowValue chip={facts.chip} tone={facts.tone}>
+            {facts.value}
+          </RowValue>
+        ) : state?.status === "unreadable" ? (
+          <Wrong>{NOT_LOADED}</Wrong>
+        ) : (
+          "Not shown to your account"
+        )
+      }
+      done={facts?.done}
+    >
+      <RowContents id={id} onShown={onShown}>
+        {access.refused || state === null ? (
+          <WithheldSettings reason={access.reason} />
+        ) : state.status === "forbidden" ? (
+          <WithheldSettings reason={state.said ?? "Your admin role cannot see platform configuration."} />
+        ) : state.status === "unreadable" ? (
+          problem
+        ) : config && section ? (
+          <ConfigSectionBody section={section} config={config} access={access} />
+        ) : (
+          // Unreachable while the rows are built from the same read; said rather than blank.
+          <p className="text-body text-ink-muted">
+            {SETTINGS_FALLBACK.hint} This section is not in the list the platform served.
+          </p>
+        )}
+      </RowContents>
+    </FoldSection>
+  );
+}
 
-  if (id === CREDENTIALS_SECTION.id) {
-    // THE SHARPEST EDGE IN EITHER CONSOLE: the withheld cards say what each panel is for
-    // and nothing whatever about what is installed.
-    const why = maySecrets.reason ?? "Your admin account cannot save or replace credentials.";
-    return (
-      <div id={sectionAnchor(id)} className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
-        {lead}
-        {maySecrets.refused ? (
+/**
+ * The vendor keys, on a permission of their own. THE SHARPEST EDGE IN EITHER CONSOLE: refused, the row
+ * says what each panel is for and nothing whatever about what is installed.
+ */
+function KeysRow({ section: { id, label, hint }, access, onShown }: { section: ScreenSection; access: Access; onShown: Shown }) {
+  const keys = useSecrets(access.allowed);
+  const { icon, tone } = sectionLook(id);
+  const held = keys.data?.secrets;
+  const missing = held?.filter((key) => !inForce(key)).length ?? 0;
+  const why = access.reason ?? "Your admin account cannot save or replace credentials.";
+  return (
+    <FoldSection
+      id={sectionAnchor(id)}
+      title={label}
+      tone={tone}
+      icon={icon}
+      hint={hint}
+      value={
+        access.refused || isForbidden(keys.error) ? (
+          "Not shown to your account"
+        ) : held ? (
+          <RowValue chip={missing > 0 ? `${formatCount(missing)} missing` : null}>
+            {formatCount(held.length - missing)} of {formatCount(held.length)} saved
+          </RowValue>
+        ) : keys.error ? (
+          <Wrong>{NOT_LOADED}</Wrong>
+        ) : null
+      }
+      done={held !== undefined && missing === 0}
+    >
+      <RowContents id={id} onShown={onShown}>
+        {access.refused ? (
           <Withheld
             reason={why}
             holds={[
@@ -257,33 +373,12 @@ function SectionContent({
           />
         ) : (
           <>
-            <SecretsPanel access={maySecrets} />
-            <KeyManagementPanel access={maySecrets} />
+            <SecretsPanel access={access} />
+            <KeyManagementPanel access={access} />
           </>
         )}
-      </div>
-    );
-  }
-
-  const section = config ? servedSections(config).find((served) => served.id === id) : undefined;
-  return (
-    <div id={sectionAnchor(id)} className="flex min-w-0 flex-col gap-(--panel-gap,1.25rem)">
-      {config && section ? null : lead}
-      {mayConfigure.refused || state === null ? (
-        <WithheldSettings reason={mayConfigure.reason} />
-      ) : state.status === "forbidden" ? (
-        <WithheldSettings reason={state.said ?? "Your admin role cannot see platform configuration."} />
-      ) : state.status === "unreadable" ? (
-        <Panel>{problem}</Panel>
-      ) : config && section ? (
-        <ConfigSectionBody lead={lead} section={section} config={config} access={mayConfigure} />
-      ) : (
-        // Unreachable while the menu is built from the same read; said rather than blank.
-        <p className="text-body text-ink-muted">
-          {SETTINGS_FALLBACK.hint} This section is not in the list the platform served.
-        </p>
-      )}
-    </div>
+      </RowContents>
+    </FoldSection>
   );
 }
 
@@ -294,9 +389,9 @@ const FIND_TARGET_MS = 3000;
 const HIGHLIGHT = ["ring-2", "ring-brand", "ring-offset-2"];
 
 /**
- * A search result's jump: clear the search, open the section that holds the target, then
+ * A search result's jump: clear the search, open the row that holds the target, then
  * scroll to it and outline it briefly once it has rendered. The section is a URL param, so
- * Back returns to where the operator was.
+ * the place can be sent to somebody.
  *
  * A deep link from another screen (`configHref`: `?section=…&panel=…`, `&credential=…` or
  * `&setting=…`) lands through the same find, scroll and outline once the screen has read
@@ -307,11 +402,14 @@ function useJumpTo(clearSearch: () => void, ready: boolean): (section: string, a
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [target, setTarget] = useState<string | null>(null);
-  const deepLink = deepLinkAnchor(params);
+  const [target, setTarget] = useState<{ section: string; anchor: string } | null>(null);
+  // A link to a section alone lands on its row and opens it.
+  const section = params.get("section");
+  const deepLink = deepLinkAnchor(params) ?? (section ? sectionAnchor(section) : null);
   const [landed, setLanded] = useState<string | null>(null);
   const linked = ready && deepLink !== null && deepLink !== landed ? deepLink : null;
-  const anchor = target ?? linked;
+  const anchor = target?.anchor ?? linked;
+  const within = target?.section ?? section;
 
   useEffect(() => {
     if (anchor === null) return;
@@ -324,6 +422,9 @@ function useJumpTo(clearSearch: () => void, ready: boolean): (section: string, a
     let timer: ReturnType<typeof setTimeout> | undefined;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     const find = () => {
+      // Its row first: what is in a row that was never opened is not in the page yet.
+      const row = within === null ? null : document.getElementById(sectionAnchor(within));
+      if (row?.querySelector('h2 [aria-expanded="false"]')) openFold(sectionAnchor(within ?? ""));
       const element = document.getElementById(anchor);
       if (element) {
         // A setting only another engine reads is inside a closed fold.
@@ -356,7 +457,7 @@ function useJumpTo(clearSearch: () => void, ready: boolean): (section: string, a
       cancelAnimationFrame(frame);
       if (timer) clearTimeout(timer);
     };
-  }, [anchor, linked]);
+  }, [anchor, linked, within]);
 
   return (section, jumpTo) => {
     clearSearch();
@@ -364,6 +465,6 @@ function useJumpTo(clearSearch: () => void, ready: boolean): (section: string, a
     next.set("section", section);
     for (const name of ["panel", "credential", "setting"]) next.delete(name);
     router.push(`${pathname}?${next.toString()}`, { scroll: false });
-    setTarget(jumpTo);
+    setTarget({ section, anchor: jumpTo });
   };
 }

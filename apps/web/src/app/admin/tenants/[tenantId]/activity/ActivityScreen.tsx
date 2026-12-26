@@ -8,8 +8,7 @@ import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatIST } 
 import { DataTable, type DataColumn } from "@/components/console/dataTable";
 import { EmptyState } from "@/components/console/emptyState";
 import { InfoTip } from "@/components/console/infoTip";
-import { PageTop } from "@/components/console/pageTop";
-import { PageStack, Panel } from "@/components/console/panel";
+import { RowBody } from "@/components/console/rowValue";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { useTenant } from "@/lib/api/admin";
 import {
@@ -19,7 +18,7 @@ import {
   type ActivityEntry,
   type ActorType,
 } from "@/lib/api/adminAccount";
-import { useCopilotSurface } from "@/lib/copilot/registry";
+import { useRowSurface } from "@/app/c/[slug]/agents/rowSurface";
 import { noFill } from "@/lib/copilot/types";
 import { lookup } from "@/lib/lookup";
 import { plainWords } from "@/lib/plainWords";
@@ -165,7 +164,7 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
    * Counts and action names, not rows. The actor labels are NOT declared: they name
    * WHYB Voice staff, and a colleague's name has no business in a model conversation.
    */
-  useCopilotSurface({
+  useRowSurface({
     route: "/admin/tenants/{id}/activity",
     title: "Account activity",
     realm: "admin",
@@ -201,10 +200,8 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
   }
 
   return (
-    <PageStack>
-      <PageTop
-        summary={
-          <>
+    <RowBody className="space-y-3">
+      <p className="text-body text-ink-muted [&_b]:font-semibold [&_b]:text-ink">
             {page && everyone !== undefined && everyone > 0 ? (
               <>
                 <b>{formatCount(page.total)}</b>
@@ -232,11 +229,7 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
                 written.
               </p>
             </InfoTip>
-          </>
-        }
-      />
-
-      <Panel className="space-y-3">
+      </p>
       <SegmentedControl
         label="Acts by"
         labels
@@ -287,7 +280,6 @@ export function ActivityScreen({ tenantId }: { tenantId: string }) {
           nextLabel="Older"
         />
       )}
-      </Panel>
-    </PageStack>
+    </RowBody>
   );
 }

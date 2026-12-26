@@ -575,7 +575,7 @@ describe("the per-client language-model screen", () => {
   it("disables the controls, with the reason, for a session that may not write", async () => {
     await render({ [ADMIN_ME_PATH]: READ_ONLY, [DEFAULTS_PATH]: pinned() });
 
-    await screen.findByText(/does not have permission to/);
+    await screen.findByText(/does not have permission to change which model/);
     for (const radio of screen.getAllByRole("radio"))
       expect((radio as HTMLInputElement).disabled).toBe(true);
     expect(saveButton().disabled).toBe(true);

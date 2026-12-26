@@ -135,7 +135,7 @@ export function MaynaHearingCard() {
 
   if (asked.error != null && !asked.data) {
     return (
-      <Section panel title={TITLE}>
+      <Section headingLevel={3} title={TITLE}>
         <ReadFailure
           error={asked.error}
           what="Whether Mayna is ready did not load."
@@ -176,7 +176,7 @@ export function MaynaHearingCard() {
       {/* The rest stays under it: a move may be open, with its reason typed. */}
       <ReadAgainFailed what="Whether Mayna is ready did not refresh." read={asked} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h2 className="text-heading text-ink">{TITLE}</h2>
+        <h3 className="text-body font-semibold text-ink">{TITLE}</h3>
         <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
         <InfoTip label={TITLE}>
           Plivo&apos;s Mayna hears callers on Clear and Studio, at the same price to clients. Sarvam
