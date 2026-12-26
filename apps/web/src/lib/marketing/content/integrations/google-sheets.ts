@@ -81,7 +81,7 @@ export const page: IntegrationPageCopy = {
         },
         {
           kind: "p",
-          text: "It looks only for the number on that call, in the first 5,000 rows. Columns you did not name are not given to the agent.",
+          text: "It looks only for the number on that call. Columns you did not name are not given to the agent.",
         },
       ],
     },

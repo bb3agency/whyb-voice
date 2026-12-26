@@ -1494,6 +1494,52 @@ async def _sheet_at_once(
     return headers, [row[0] if row else "" for row in parts[1]]
 
 
+async def _row_further_down(
+    *,
+    spreadsheet_id: str,
+    worksheet: str,
+    column: int,
+    phone_e164: str,
+    token: str,
+    client: httpx.AsyncClient,
+) -> list[str] | ExecutionResult | None:
+    """The caller's row past the first `LOOKUP_MAX_ROWS`, found by reading only the column of
+    numbers and then that one row: a long list whole would not come back while somebody waits."""
+    letter, first = gsheets.column_letter(column), gsheets.LOOKUP_MAX_ROWS + 1
+    read = await _send(
+        gsheets.read_range(
+            spreadsheet_id=spreadsheet_id,
+            a1=f"{gsheets.a1_sheet(worksheet)}!{letter}{first}:{letter}",
+            token=token,
+        ),
+        client=client,
+        max_bytes=MAX_SHEET_BYTES,
+    )
+    if read.status_code == 400:
+        return None  # The tab ends where the first read did.
+    if read.status_code != 200:
+        return _sheet_failure(read)
+    body = _json(read)
+    if body is None:
+        return _refused("sheet_too_large")
+    at = gsheets.find_number(gsheets.rows_of(body), column=0, phone_e164=phone_e164)
+    if at is None:
+        return None
+    number = first + at
+    response = await _send(
+        gsheets.read_range(
+            spreadsheet_id=spreadsheet_id,
+            a1=f"{gsheets.a1_sheet(worksheet)}!A{number}:ZZ{number}",
+            token=token,
+        ),
+        client=client,
+    )
+    if response.status_code != 200:
+        return _sheet_failure(response)
+    found = gsheets.rows_of(_json(response))
+    return found[0] if found else None
+
+
 async def _sheet_lookup(
     *,
     spreadsheet_id: str,
@@ -1526,9 +1572,21 @@ async def _sheet_lookup(
     if column is None:
         return _refused("sheet_column_missing")
     index = gsheets.find_row(rows, column=column, phone_e164=call.caller_e164)
-    if index is None:
+    row = rows[index] if index is not None else None
+    if row is None and len(rows) >= gsheets.LOOKUP_MAX_ROWS:
+        further = await _row_further_down(
+            spreadsheet_id=spreadsheet_id,
+            worksheet=worksheet,
+            column=column,
+            phone_e164=call.caller_e164,
+            token=token,
+            client=client,
+        )
+        if isinstance(further, ExecutionResult):
+            return further
+        row = further
+    if row is None:
         return ExecutionResult(ok=True, payload={"found": False}, status="not_found")
-    row = rows[index]
     details: dict[str, str] = {}
     for header in return_headers:
         at = _header_index(headers, header)

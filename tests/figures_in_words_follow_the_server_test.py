@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 from annotated_types import Ge, Le
-from apps.api.actions import execution, in_call, pre_dial, schema, sheets
+from apps.api.actions import execution, in_call, pre_dial, schema
 from apps.api.actions.models import ACTION_KINDS
 from apps.api.admin.service import INVITE_TTL
 from apps.api.api_keys import service as api_keys
@@ -238,7 +238,6 @@ SAID: list[tuple[str, str]] = [
         f"{CONNECT}/google-calendar.ts",
         f"offers up to {_word(execution.FREE_SLOTS_OFFERED)} free times",
     ),
-    (f"{CONNECT}/google-sheets.ts", f"in the first {sheets.LOOKUP_MAX_ROWS:,} rows"),
     (f"{CONNECT}/hubspot.ts", f"up to {_word(pre_dial.PRE_DIAL_BUDGET_S)} seconds"),
     (
         f"{CONNECT}/your-own-api.ts",
