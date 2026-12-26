@@ -215,8 +215,8 @@ first-campaign hold that also did was removed by D-783). Read the two questions 
 **Where we deliberately go further** (teardown §9d table): HMAC-signed webhooks with
 timestamp + replay protection (they use a URL-path token and an *optional* header);
 outbox-backed delivery (publish retried up to `OUTBOX_MAX_ATTEMPTS` = 5 by the dispatcher,
-plus a per-delivery ladder of `WORKER_MAX_TRIES` = 3 attempts at 30s/120s — no longer a
-gap: the delivery worker raises `arq.Retry(defer=…)`, see §3.1 and the FLOWS §6 note), a
+plus a schedule of its own per delivery, 8 attempts over about 27½ hours
+(`integrations/service.WEBHOOK_RETRY_SCHEDULE`, WEBHOOKS §1.5)), a
 delivery log and **replay** (they fire
 once and can arrive with null fields); a **published, versioned** outbound payload schema
 (theirs is undocumented); **a direct lead-ingest endpoint** —
@@ -776,9 +776,9 @@ Queue-first, idempotent, replayable — the industry-standard shape, mapped to o
 3. **Persist-then-ack**: write the minimal event row + archive raw payload to object
    storage, ack 2xx < 500ms. Never process inline (hard rule 3).
 4. **Process async**: ARQ jobs keyed by event/call id; every side effect is an upsert
-   or guarded by processed-state; **3 attempts**, outbound deliveries waiting 30s
-   then 120s (`WORKER_MAX_TRIES` in `apps/api/core/queue.py`, `RETRY_BACKOFF_S` in
-   `apps/workers/outbound_webhooks.py`); retried for transport failures / 5xx / 408 /
+   or guarded by processed-state; **3 attempts** (`WORKER_MAX_TRIES` in
+   `apps/api/core/queue.py`), and 8 over about 27½ hours for a delivery to a client's own
+   system (`integrations/service.WEBHOOK_RETRY_SCHEDULE`); retried for transport failures / 5xx / 408 /
    425 / 429 only, any other 4xx stopping immediately as `rejected {code}`; DLQ +
    Sentry on exhaustion. ⚠ A plain `raise` in a worker is terminal on the first attempt
    under arq 0.28 — see the note in FLOWS §6 — so a job that wants the ladder must raise

@@ -1402,9 +1402,10 @@ authenticated Get Execution is the TRUTH → persist CallEvent + turns → enque
 per ROADMAP.
 Retry budget is **3 attempts** — `WORKER_MAX_TRIES` in `apps/api/core/queue.py`,
 the one number the ARQ worker and the delivery worker's exhaustion check both read.
-A client webhook delivery follows its own persisted schedule, 8 attempts over about a day
-(`integrations/service.WEBHOOK_RETRY_SCHEDULE`, WEBHOOKS §1.5); a Google Sheets append
-backs off **30s then 120s**; a failed recording copy waits 30s.
+A delivery to a client's own system (webhook, LeadSquared, Google Sheet) follows its own
+persisted schedule, 8 attempts over about 27½ hours
+(`integrations/service.WEBHOOK_RETRY_SCHEDULE`, WEBHOOKS §1.5); a failed recording copy waits
+30s.
 Only transport failures, 5xx, 408, 425 and 429 are retried; any other 4xx stops on the
 first attempt as `rejected {code}`. A worker earns a retry only by raising `arq.Retry`
 — a plain `raise` is terminal on the first attempt under arq 0.28.

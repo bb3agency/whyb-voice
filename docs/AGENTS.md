@@ -141,7 +141,8 @@ make web-check                # frontend: typecheck + lint + vitest + browser ax
   actions and caller lookups land
   on the api at `/v1/worker/engine-actions/**` and `/v1/worker/engine-lookups/**`.
 - `apps/workers` — ARQ jobs; idempotent, keyed by call_id; **3 attempts total** (i.e. 2
-  retries — `WORKER_MAX_TRIES`; outbound deliveries wait 30s then 120s) + DLQ. A job
+  retries — `WORKER_MAX_TRIES`; a delivery to a client's own system has its own schedule,
+  `integrations/service.WEBHOOK_RETRY_SCHEDULE`) + DLQ. A job
   earns a retry only by raising `arq.Retry`; a plain `raise` is terminal.
 - `packages/shared` — Pydantic models, VoiceEngine Protocol, normalized events. An agent
   never reveals its instructions (D-674): `whyb_shared.engine.CONFIDENTIALITY_RULE` is
