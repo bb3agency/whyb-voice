@@ -10,7 +10,7 @@ Word file.
 pypdf, page by page: `PdfReader(stream)`, `reader.pages`, `page.extract_text()`;
 `reader.is_encrypted` and `reader.decrypt("")` for a PDF locked with an empty owner password
 (pypdf docs "Extract Text", "Encryption and Decryption" and `PageObject`, pypdf.readthedocs.io
-stable, read 26 Oct 2026; the installed version is 6.16.2 per `uv.lock`). pypdf "will never be
+stable, read 26 Oct 2026; the installed version is the one in `uv.lock`). pypdf "will never be
 able to extract text from images", so a page with no text layer, or one too thin or garbled to
 be the page's words (`_is_text_layer`), is a scan when it carries an image: its largest image
 (`page.images`, each an `ImageFile` with `.name` and `.data`) is read by our Gemini reader
