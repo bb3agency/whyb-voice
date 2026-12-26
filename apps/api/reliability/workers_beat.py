@@ -45,22 +45,27 @@ async def last_tick() -> float | None:
     return None if kept is None else float(kept)
 
 
-async def look(*, since: float, silent: bool) -> bool:
+async def look(*, since: float, stopped: bool | None) -> bool | None:
     """Whether background work has stopped, telling the operator when it has and when it is back.
 
-    `since` is when this process began to look, so a store that lost the note is not read as work
-    that never ran. `silent` is the last answer, which stands while Redis cannot say: its own
-    alarms cover that."""
+    `stopped` is the last answer, None for a process that has none yet. It stands while there is
+    nothing to say it by: Redis unreachable (its own alarms cover that), or this process looking
+    for less than `SILENT_AFTER_S` (`since`), as a store that lost the note is not work that never
+    ran. Only a tick finished lately says "running". The first of them a process sees closes the
+    alarm, whoever raised it: the process that did may have been restarted since. That costs one
+    statement per start, and only the process whose statement finds it open says it is over."""
     try:
         ticked = await last_tick()
     except Exception as exc:
         log.warning("workers_beat_unread", extra={"error": type(exc).__name__})
-        return silent
-    heard = max(since, ticked or 0.0)
-    if time.time() - heard < SILENT_AFTER_S:
-        if silent:
+        return stopped
+    now = time.time()
+    if ticked is not None and now - ticked < SILENT_AFTER_S:
+        if stopped is not False:
             resolve_alert("WORKER_STALL", ALARM)
         return False
+    if now - since < SILENT_AFTER_S:
+        return stopped
     last = "none since this server started watching"
     if ticked is not None:
         last = datetime.fromtimestamp(ticked, UTC).astimezone(LOG_TIMEZONE).strftime("%d %b %H:%M")
@@ -74,9 +79,10 @@ async def look(*, since: float, silent: bool) -> bool:
 
 
 async def _watch() -> None:
-    since, silent = time.time(), False
+    since = time.time()
+    stopped: bool | None = None
     while True:
-        silent = await look(since=since, silent=silent)
+        stopped = await look(since=since, stopped=stopped)
         await asyncio.sleep(LOOK_EVERY_S)
 
 

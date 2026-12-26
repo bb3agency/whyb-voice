@@ -7,10 +7,17 @@ from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 import pytest
+from apps.api.core import alerting, transport
+from apps.api.core.queue import DEFAULT_QUEUE
 from apps.api.core.redis import get_redis
+from apps.api.core.settings import get_settings
+from apps.api.db.session import untenanted_session
 from apps.api.reliability import workers_beat
 from apps.workers import dispatcher
 from redis.exceptions import ConnectionError as RedisDown
+from sqlalchemy import text
+
+_OVER = f"over: {workers_beat.ALARM}"
 
 
 @pytest.fixture(autouse=True)
@@ -46,27 +53,44 @@ async def test_every_outbox_tick_notes_that_it_finished() -> None:
 async def test_a_stopped_worker_is_told_and_its_return_too(told: list[str]) -> None:
     long_ago = time.time() - 86_400
     await _noted(60)
-    assert await workers_beat.look(since=long_ago, silent=False) is False
+    assert await workers_beat.look(since=long_ago, stopped=False) is False
     assert told == []
 
     await _noted(workers_beat.SILENT_AFTER_S + 60)
-    assert await workers_beat.look(since=long_ago, silent=False) is True
+    assert await workers_beat.look(since=long_ago, stopped=False) is True
     assert len(told) == 1 and told[0].startswith(f"{workers_beat.ALARM}: ")
     assert "IST" in told[0]
 
     await _noted(0)
-    assert await workers_beat.look(since=long_ago, silent=True) is False
-    assert told[1:] == [f"over: {workers_beat.ALARM}"]
+    assert await workers_beat.look(since=long_ago, stopped=True) is False
+    assert await workers_beat.look(since=long_ago, stopped=False) is False
+    assert told[1:] == [_OVER]
 
 
-async def test_a_lost_note_is_not_a_stopped_worker_until_the_watch_is_as_old(
+async def test_an_api_started_while_the_worker_is_down_never_calls_it_back(
     told: list[str],
 ) -> None:
-    assert await workers_beat.look(since=time.time(), silent=False) is False
+    """Its ten minutes of patience are not news of the worker, whatever the note says."""
+    await _noted(workers_beat.SILENT_AFTER_S + 60)
+    assert await workers_beat.look(since=time.time(), stopped=None) is None
+    assert await workers_beat.look(since=time.time(), stopped=True) is True
+    await get_redis().delete(workers_beat.KEY)
+    assert await workers_beat.look(since=time.time(), stopped=None) is None
     assert told == []
+
     long_ago = time.time() - workers_beat.SILENT_AFTER_S - 1
-    assert await workers_beat.look(since=long_ago, silent=False) is True
+    assert await workers_beat.look(since=long_ago, stopped=None) is True
     assert "none since" in told[0]
+
+
+async def test_the_first_fresh_tick_a_new_process_sees_closes_the_alarm_once(
+    told: list[str],
+) -> None:
+    await _noted(0)
+    state = await workers_beat.look(since=time.time(), stopped=None)
+    assert state is False and told == [_OVER]
+    assert await workers_beat.look(since=time.time(), stopped=state) is False
+    assert told == [_OVER]
 
 
 async def test_an_unreachable_store_says_nothing_about_the_workers(
@@ -80,10 +104,70 @@ async def test_an_unreachable_store_says_nothing_about_the_workers(
             raise RedisDown("away")
 
     monkeypatch.setattr(workers_beat, "get_redis", Down)
-    for before in (True, False):
-        assert await workers_beat.look(since=0.0, silent=before) is before
+    for before in (True, False, None):
+        assert await workers_beat.look(since=0.0, stopped=before) is before
     await workers_beat.note_tick()
     assert told == []
+
+
+class _Mailbox:
+    name = "recorded"
+
+    def __init__(self) -> None:
+        self.subjects: list[str] = []
+
+    def send(self, *, to: str, subject: str, body: str, html: str | None = None) -> bool:
+        assert to == "ops@whyb.test"
+        self.subjects.append(subject)
+        return True
+
+
+async def _episodes() -> list[tuple[bool, bool]]:
+    async with untenanted_session() as session:
+        rows = await session.execute(
+            text(
+                "SELECT emailed, cleared_at IS NOT NULL FROM platform_alerts "
+                "WHERE code = :c ORDER BY first_seen_at"
+            ),
+            {"c": workers_beat.ALARM},
+        )
+        return [(bool(r[0]), bool(r[1])) for r in rows]
+
+
+async def test_the_mail_leaves_the_api_itself_and_a_new_api_process_closes_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Nothing here may wait for the worker that is down: no outbox row, no queued job."""
+    mailbox = _Mailbox()
+    monkeypatch.setattr(transport, "get_transport", lambda _purpose=None: mailbox)
+    monkeypatch.setattr(get_settings(), "alerts_email", "ops@whyb.test")
+
+    async def waiting() -> tuple[int, int]:
+        async with untenanted_session() as session:
+            rows = await session.scalar(text("SELECT count(*) FROM outbox_messages"))
+        return int(rows or 0), int(await get_redis().zcard(DEFAULT_QUEUE))
+
+    alerting.reset_alerts()
+    before, episodes = await waiting(), len(await _episodes())
+    long_ago = time.time() - 86_400
+    try:
+        await _noted(workers_beat.SILENT_AFTER_S + 60)
+        assert await workers_beat.look(since=long_ago, stopped=None) is True
+        assert alerting.flush_alerts(timeout=10.0)
+        assert len(mailbox.subjects) == 1
+        assert await waiting() == before
+        assert (await _episodes())[episodes:] == [(True, False)]
+
+        # The api restarts, the worker comes back, and two processes see it at once.
+        await _noted(0)
+        for _process in range(2):
+            assert await workers_beat.look(since=time.time(), stopped=None) is False
+        assert alerting.flush_alerts(timeout=10.0)
+        assert (await _episodes())[episodes:] == [(True, True)]
+        assert len(mailbox.subjects) == 2 and "Cleared" in mailbox.subjects[1]
+        assert await waiting() == before
+    finally:
+        alerting.reset_alerts()
 
 
 async def test_the_api_watches_outside_a_developers_machine(
