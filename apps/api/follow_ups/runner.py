@@ -1320,8 +1320,13 @@ async def _wait(session: AsyncSession, run: Run, step: d.WaitStep, now: datetime
         # Read again when the run wakes: a visit moved to a later day while it slept would
         # otherwise be spoken of as the old day's.
         day = await _lead_date(session, run.lead_id, step.until_field)
-        if day is None:
+        if day is None and started:
             return StepResult.go("next", "no_date")
+        if day is None:
+            # Taken off the lead while the run slept towards it, as for a visit called off: what
+            # comes next speaks of a day that is not coming. A new date is waited for (saving one
+            # wakes the run, `wake_for_changed_dates`) until the run's own days are over.
+            return StepResult.wait_until(now + timedelta(days=1))
         until = at_ist(day + timedelta(days=step.offset_days), step.at or "10:00")
         if until > now:
             return StepResult.wait_until(until)

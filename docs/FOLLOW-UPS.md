@@ -118,7 +118,7 @@ and its own fields, and says where to go next. A step with no `next` ends the ru
 | - | - | - |
 | `call` | `agent_id`, `wait_minutes` (0..1440, before the first try), `retries` (0..3), `retry_minutes` (15..1440) | `answered`, `not_reached` (every try ended without an answer) |
 | `decide` | branches on the call this run last placed (or, for `call_ended`, the call that started it): `on: {<outcome key>: step_id}` over the agent's business outcomes, plus `other` | one per outcome named, `other` |
-| `wait` | `minutes` / `hours` / `days`, or `until_field` + `offset_days` + `at` | `next` |
+| `wait` | `minutes` / `hours` / `days`, or `until_field` + `offset_days` + `at` (moved while the run waits: the new date counts; taken off the lead: the run waits for a new one until `max_days`) | `next` |
 | `whatsapp` | `template_id` (one of the client's approved templates), `values` (each blank: a lead field, the agent name, the business name, or fixed text) | `sent`, `not_sent` (no consent, blocked, not connected) |
 | `assign` | `user_id` (a teammate) | `next` |
 | `set_status` | `status` (`contacted`, `interested`, `hot`, `won`, `lost`) | `next` |

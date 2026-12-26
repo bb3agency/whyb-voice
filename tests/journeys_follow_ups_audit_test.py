@@ -364,6 +364,45 @@ async def test_a_visit_moved_later_while_the_run_sleeps_is_waited_for_again() ->
     assert (await _run(tenant_id, follow_up_id))["status"] == "done"
 
 
+async def test_a_visit_called_off_while_the_run_sleeps_is_not_spoken_of() -> None:
+    """The owner takes the date off the lead. The reminder behind the wait went out within
+    minutes; a new date is waited for instead."""
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await publish(
+        tenant_id,
+        steps=[
+            {
+                "id": "s1",
+                "kind": "wait",
+                "until_field": "visit_date",
+                "offset_days": -1,
+                "at": "09:30",
+                "next": None,
+            }
+        ],
+    )
+    visit = (datetime.now(UTC) + timedelta(days=5)).date()
+    lead_id, _p = await _lead(tenant_id, agent_id, data={"visit_date": visit.isoformat()})
+    run_id = await _start(tenant_id, follow_up_id, lead_id)
+    await runner.drive(tenant_id, run_id)
+
+    async def saved(data: str) -> dict[str, Any]:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE leads SET updated_at = now(), data = CAST(:d AS jsonb) WHERE id = :l"),
+                {"d": data, "l": lead_id},
+            )
+        await _tenant_tick(tenant_id, has_due=False, has_dates=False, slow=True)
+        await runner.drive(tenant_id, run_id)
+        return dict(await _run(tenant_id, follow_up_id))
+
+    assert (await saved("{}"))["status"] == "waiting"
+    again = visit + timedelta(days=2)
+    run = await saved(f'{{"visit_date": "{again.isoformat()}"}}')
+    assert (run["status"], run["step_id"]) == ("waiting", "s1")
+    assert run["wake_at"] == runner.at_ist(again - timedelta(days=1), "09:30")
+
+
 async def test_a_visit_moved_earlier_wakes_the_run_that_sleeps_until_the_old_day() -> None:
     tenant_id, agent_id = await _dialable_tenant()
     follow_up_id = await publish(
