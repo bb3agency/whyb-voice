@@ -60,6 +60,7 @@ company's support desk.
 | N11 | Daily summary (D-944) | once a day at 20:58 IST (or 08:02 IST for the day before, D-1048), only for an account whose owner turned it on, and not on a day with nothing in it | billing address + active owners | `workers/owner_digest.py`, `notifications/daily_summary.py` |
 | N12 | Campaign archived / deleted by our team | an operator archives a client's campaign or deletes a draft one (F-10) | billing address + active owners | `workers/campaign_archive_notice.py` |
 | N16 | Event destination paused | a client's server kept refusing the events we sent, so we stopped sending to it (D-1049) | billing address + active owners | `workers/webhooks_breaker.py` |
+| N20 | API key about to stop | a working API key used in the last 30 days lapses within 14 days, and again within 3 | billing address + active owners | `workers/api_key_expiry.py` |
 | N17 | Next step for a new number | an operator presses for the client's turn: start, one more certificate, confirm, choose who answers, move callers (D-1117) | billing address + active owners | `workers/new_numbers.py` |
 | N18 | Complaint about a call | the phone company forwards a complaint against the client's number | billing address + active owners | `workers/carrier_complaints.py` |
 
@@ -208,6 +209,7 @@ Footer reason lines:
 | N14 | While you were away: {n} alerts · {n} more alerts that waited | Alerts that waited | Each one, up to ten, then how many more. | Open your dashboard |
 | N15 | Sample alert from your AI agent | This is a sample | No call happened and nobody is waiting. | Open your alert settings |
 | N16 | We paused sending to {destination} | same | Since when, that nothing is lost, how to resume. The destination is named by host only. | Open Integrations |
+| N20 | Your API key “{key}” stops on {day} | “{key}” stops working on {day} | What stops that day, that Renew keeps the same key, that an unused one can be left. | Open API keys |
 | N17 | Your business needs a new phone number · One more paper for your phone number · Your new phone number is here · Choose who answers your new number · Your new number is answering | same | The one thing to do now, and our team's note when there is one. | Start · Send it · Confirm it · Choose who answers · Move your callers |
 | N18 | Someone complained about a call from your number | Someone complained about a call | Which number and day, that we stopped calls to them, the proof we need and by when. The complainant's number is not in the mail. | See it |
 

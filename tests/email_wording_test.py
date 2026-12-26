@@ -20,6 +20,7 @@ from apps.api.healer import notices
 from apps.api.tenancy.call_line_requests import LineRequest
 from apps.workers import (
     account_closure,
+    api_key_expiry,
     billing_address_code,
     call_line_requests,
     comp_notices,
@@ -177,6 +178,10 @@ EMAILS: Final[dict[str, tuple[Email, str | None]]] = {
             business=BUSINESS, destination="your Google Sheet", since=AT, slug="acme"
         ),
         "/c/acme/integrations",
+    ),
+    "api key": (
+        api_key_expiry.compose(business=BUSINESS, key="Our website", expires_at=AT, slug="acme"),
+        "/c/acme/integrations/developers",
     ),
     "digest": (
         kb_aggregation.compose_digest(

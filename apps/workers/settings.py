@@ -125,6 +125,16 @@ from apps.workers.agent_test_conversations import (
     run_agent_test_conversations,
 )
 from apps.workers.alerts import sweep_alert_clears
+from apps.workers.api_key_expiry import (
+    WARN_HOUR_IST as API_KEY_WARN_HOUR_IST,
+)
+from apps.workers.api_key_expiry import (
+    WARN_MINUTE as API_KEY_WARN_MINUTE,
+)
+from apps.workers.api_key_expiry import (
+    notify_api_key_expiring,
+    warn_expiring_api_keys,
+)
 from apps.workers.api_requests import (
     FLUSH_SECOND as API_REQUESTS_FLUSH_SECOND,
 )
@@ -789,6 +799,8 @@ FUNCTIONS: list[Any] = [
         deliver_outbound_webhook,
         # D-1049. The owner's notice that the breaker paused one of their destinations.
         notify_endpoint_paused,
+        # The owner's notice that an API key their software uses is about to stop.
+        notify_api_key_expiring,
         # A DPDP erasure is queued rather than run inline: it touches many rows and must
         # survive a request timing out halfway through.
         execute_deletion_request,
@@ -1028,6 +1040,7 @@ RESULT_WINDOW_S: Final[Mapping[str, int]] = {
     notify_account_closed.__name__: OUTBOX_RESULT_WINDOW_S,
     notify_campaign_archived.__name__: OUTBOX_RESULT_WINDOW_S,
     notify_endpoint_paused.__name__: OUTBOX_RESULT_WINDOW_S,
+    notify_api_key_expiring.__name__: OUTBOX_RESULT_WINDOW_S,
 }
 
 
@@ -1871,6 +1884,15 @@ CRON_JOBS = [
         traced_job(pause_failing_endpoints),
         walk=fleet_wide("one tenant_session per organization, one streak read per endpoint"),
         minute={BREAKER_SWEEP_MINUTE},
+        max_tries=WORKER_MAX_TRIES,
+    ),
+    # Daily: an API key in use that is about to lapse is announced to its owner, once and then
+    # once more. Idempotent (`enqueue_outbox_once`), so a retried tick promises nothing twice.
+    _cron(
+        traced_job(warn_expiring_api_keys),
+        walk=fleet_wide("one tenant_session per open organization, one indexed read"),
+        hour={API_KEY_WARN_HOUR_IST},
+        minute={API_KEY_WARN_MINUTE},
         max_tries=WORKER_MAX_TRIES,
     ),
     # D-1049. The events feed keeps 30 days; older rows go, daily, account by account.

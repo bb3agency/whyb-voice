@@ -167,6 +167,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "endpoint_paused_notice_exhausted": "attention",
     "endpoint_paused_notice_no_channel": "attention",
     "integration_events_sweep_incomplete": "attention",
+    "api_key_expiry_incomplete": "attention",
+    "api_key_expiry_notice_undelivered": "attention",
     "copilot_attachments_unavailable": "record",
     "copilot_pdf_unavailable": "record",
     "recording_unavailable": "record",
