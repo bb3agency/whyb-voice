@@ -147,6 +147,18 @@ async def test_a_trial_and_an_out_of_range_ask_are_refused() -> None:
     assert too_many.status_code == 422
 
 
+@pytest.mark.parametrize(("lines", "said"), [(1, "1 call at a time"), (3, "3 calls at a time")])
+async def test_a_trials_refusal_says_the_lines_the_console_gives_it(
+    monkeypatch: pytest.MonkeyPatch, lines: int, said: str
+) -> None:
+    monkeypatch.setattr(get_settings(), "trial_client_lines", lines)
+    trial, _agent, owner = await _tenant()
+    await _on_trial(trial)
+    async with _client() as client:
+        refused = await client.post(ASK, headers=owner, json={})
+    assert refused.json()["detail"].startswith(f"A free trial has {said}.")
+
+
 async def test_one_clients_request_is_invisible_to_another() -> None:
     a, _agent_a, owner_a = await _tenant()
     b, _agent_b, owner_b = await _tenant()

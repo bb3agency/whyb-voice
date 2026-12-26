@@ -19,7 +19,7 @@ import { Field } from "@/components/arc/field";
 import { NumberField } from "@/components/arc/number-field";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ModalDialog } from "@/components/modalDialog";
-import { FIELD, ProblemNotice, formatISTDay } from "@/components/ui";
+import { FIELD, ProblemNotice, formatISTDayShort } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { callsAtOnce, useAskForMoreLines, useMyCallLines, type MyCallLines } from "@/lib/api/callLines";
 import { useWriteAccess } from "@/lib/api/hooks";
@@ -41,12 +41,12 @@ export function AskForMoreLines({ session }: { session: Session }) {
 
   const request = data.request;
   if (request?.status === "open") {
-    const day = formatISTDay(request.created_at);
+    const day = formatISTDayShort(request.created_at);
     const asked = request.wanted_lines != null ? `Asked for ${request.wanted_lines}` : "Asked for more";
     return (
       <span role="status">
         {asked}
-        {day ? ` on ${day}` : ""}. We&apos;ll let you know.
+        {day ? ` on ${day}` : ""}. We will tell you here.
       </span>
     );
   }
@@ -90,7 +90,7 @@ function AskDialog({ session, data, onClose }: { session: Session; data: MyCallL
   const ask = useAskForMoreLines(session);
   const feedback = useActionFeedback(ask, {
     errorDisplay: "inline",
-    successToast: "Sent. We'll let you know.",
+    successToast: "Sent. We will tell you here.",
   });
   // Closed from the outcome, not a per-call onSuccess: only run raises the toast from its
   // own promise, which still settles after this dialog has unmounted (the tile swaps it for

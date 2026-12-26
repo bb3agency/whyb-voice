@@ -1,5 +1,7 @@
 "use client";
 
+import { useClientSession } from "@/lib/api/session";
+import { AskUs } from "@/components/askUs/AskUs";
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Check, Clock3 } from "lucide-react";
@@ -20,7 +22,6 @@ import {
   NoticeBox,
   ProblemNotice,
   RestrictionNote,
-  SECONDARY_BUTTON_SM,
   formatIST,
   istDateStamp,
   type NoticeTone,
@@ -56,7 +57,6 @@ import {
   type DigiLockerBack,
   type OutboundPledge,
 } from "@/lib/api/verifyBusiness";
-import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { takeDigiLockerReturn } from "@/lib/digilockerReturn";
 import { lookup } from "@/lib/lookup";
 import { useArrivalFocus } from "@/lib/useArrivalFocus";
@@ -831,16 +831,14 @@ function WhyAsked({ record }: { record: KycRecord }) {
  * upload would send them round in a circle.
  */
 function DigiLockerDown() {
+  const session = useClientSession();
   return (
     <div className="space-y-1 text-body text-ink">
       <p>DigiLocker is down for now.</p>
       <p className="text-ink-muted">A PAN upload cannot replace this check.</p>
-      <a
-        className={`${SECONDARY_BUTTON_SM} mt-2`}
-        href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent("DigiLocker check for our business")}`}
-      >
-        Contact us
-      </a>
+      <AskUs session={session} kind="identity_check" look="button" className="mt-2 block">
+        Ask us for another way
+      </AskUs>
     </div>
   );
 }

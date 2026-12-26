@@ -247,14 +247,14 @@ describe("the client's DLT registration on Verify your business", () => {
   });
 
   it("offers no control to change either status", async () => {
-    // There is no client-realm write, and there should never be one: the section has
-    // nothing to press under a clean read.
+    // There is no client-realm write, and there should never be one: all it offers is to ask us.
     await render(registration({ is_active: false, status: "suspended" }));
 
     await screen.findByText("Your DLT registration is not active yet.");
     const section = document.querySelector<HTMLElement>('section[aria-labelledby="dlt-heading"]');
     expect(section).not.toBeNull();
-    expect(within(section as HTMLElement).queryAllByRole("button")).toHaveLength(0);
+    const pressable = within(section as HTMLElement).queryAllByRole("button");
+    expect(pressable.map((each) => each.textContent)).toEqual(["Ask us what to do"]);
     expect(section?.querySelectorAll("form, input")).toHaveLength(0);
   });
 
@@ -268,7 +268,7 @@ describe("the client's DLT registration on Verify your business", () => {
     await screen.findByText("Your DLT registration is not active yet.");
     expect(container.textContent).toContain("Under appeal");
     expect(container.textContent).toContain(
-      "Ask us what this state means for your campaigns.",
+      "Ask us what to do",
     );
   });
 });

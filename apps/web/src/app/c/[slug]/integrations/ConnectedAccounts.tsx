@@ -21,10 +21,10 @@
  */
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { KeyRound, Plus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { AskUs } from "@/components/askUs/AskUs";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
@@ -57,7 +57,6 @@ import {
   type OAuthKind,
 } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
-import { useClientRealm } from "@/lib/api/session";
 
 import type { KeyKind } from "../agents/actions/params";
 import { EVEN_ROWS, OPEN_ALL_UNDER, RowValue } from "@/components/console/rowValue";
@@ -97,6 +96,8 @@ const SIGN_IN: { kind: OAuthKind; label: string; what: string; why?: string | st
   { kind: "zoho_crm", label: "Zoho CRM", what: "Find callers and save them as leads.", why: CRM_WHY },
   { kind: "hubspot", label: "HubSpot", what: "Find callers and save them as contacts.", why: CRM_WHY },
 ];
+/** Beside a service's name there is room for a button, and for "Asked on 26 Dec…" on a few short lines. */
+const ASKED_IN_A_BOX = "block max-w-36 text-meta text-ink-muted";
 const SIGN_IN_KINDS: readonly string[] = SIGN_IN.map((s) => s.kind);
 const WHATSAPP_KINDS: readonly string[] = ["aisensy", "interakt", "meta_cloud"];
 
@@ -142,7 +143,6 @@ export function ConnectedAccounts({
   /** The rows after the keys. */
   after?: ReactNode;
 }) {
-  const { href } = useClientRealm();
   const creds = useCredentials(session);
   const status = useConnectionsStatus(session);
   // "Connect WhatsApp" on a campaign and in this list names a row below.
@@ -474,12 +474,16 @@ export function ConnectedAccounts({
                       >
                         {open ? "Close" : "Manage"}
                       </button>
-                    ) : // Nothing to press while it cannot be connected: no dead button.
+                    ) : // What cannot be connected yet can be asked for.
                     s.available ? (
                       <ActionButton variant="secondary-sm" {...signInButton(s)} aria-label={`Connect ${s.label}`}>
                         Connect
                       </ActionButton>
-                    ) : null
+                    ) : (
+                      <AskUs session={session} kind="connect_service" subject={s.kind} label={`Ask us for ${s.label}`} look="button" className={ASKED_IN_A_BOX}>
+                        Ask us
+                      </AskUs>
+                    )
                   }
                   open={open}
                 >
@@ -512,9 +516,9 @@ export function ConnectedAccounts({
               icon={Plus}
               name="Need another?"
               action={
-                <Link href={href(`/c/${session.orgSlug}/help`)} className={SECONDARY_BUTTON_SM}>
+                <AskUs session={session} kind="connect_service" subject="other" label="Ask us for another service" look="button" className={ASKED_IN_A_BOX}>
                   Ask us
-                </Link>
+                </AskUs>
               }
             />
           </ServiceGrid>

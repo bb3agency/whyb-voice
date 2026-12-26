@@ -694,6 +694,11 @@ calls(id, tenant_id, agent_id, engine_call_id UNIQUE, direction, from_e164, to_e
   summary_source ENUM[engine,extraction], summary_state ENUM[pending,ready,failed,empty],
   headline TEXT (<= 90 chars, stored redacted), next_step TEXT (stored redacted),
   callback_requested BOOL, translation_state ENUM[pending,ready,failed,not_needed,unavailable],
+  notes_language TEXT NULL,            -- D-1221 (a7e3c9d15b42): the language this call's notes are
+                                       -- in now; NULL until they were put in one
+  notes_local JSONB NULL,              -- D-1221: the prose notes in that language when it is not
+                                       -- English, each with the md5 of the English it says. Erased
+                                       -- and aged out with `summary`
   campaign_id NULL → campaigns, lead_id NULL → leads,
   callback_of_call_id NULL → calls ON DELETE RESTRICT,   -- D-21 M2: the call this one
     -- follows up. Naming the parent is what BOUNDS the callback chain, and an unbounded
@@ -778,6 +783,9 @@ call_extractions(id, tenant_id, call_id, schema_version INT, data JSONB,
                                     -- field none of whose choices fitted (the field stays
                                     -- null). Caller words: erased with `data` by all three
                                     -- retention/erasure sweeps. CHECK: object or NULL.
+  data_said JSONB NULL,             -- D-1221: {field_key: the caller's own words} for each value
+                                    -- of `data` or `unlisted` that is a translation of them.
+                                    -- Erased with `data` by the same sweeps
   reread_attempts SMALLINT NOT NULL DEFAULT 0 (>= 0), reread_at NULL,
                                     -- D-841, migration e1d84b3c7a20: a reading that came
                                     -- back as a provider failure (`errors._model`) is read
@@ -796,6 +804,7 @@ call_extractions(id, tenant_id, call_id, schema_version INT, data JSONB,
 ```
 leads(id, tenant_id, agent_id, phone_e164, name, source ENUM[inbound_call,webhook,campaign,manual],
   status ENUM[new,contacted,interested,hot,won,lost], data JSONB,   -- keys per extraction schema
+  data_said JSONB NULL,   -- D-1221: as call_extractions.data_said, for the values this lead holds
   schema_version INT, first_call_id, last_call_id, call_count INT, is_repeat_caller BOOL,
   assigned_to NULL → users, deleted_at, UNIQUE(tenant_id, phone_e164, agent_id))
 -- INDEX ix_leads_tenant_recent (tenant_id, updated_at DESC, id DESC) WHERE deleted_at IS NULL
@@ -2096,6 +2105,8 @@ notification_deliveries(id, tenant_id, kind, channel IN (bell, phone, email, wha
                                                -- FORCE-RLS (D-1048); the alert gate's answer
                                                -- per alert, and bell items a job posted
 organizations.owner_digest_slot IN (evening, morning) DEFAULT evening  -- D-1048
+organizations.notes_language IN (the built languages) DEFAULT 'en-IN'  -- D-1221: what the account
+                                               -- reads its call notes in
 push_subscriptions(id, tenant_id, user_id FK users CASCADE, endpoint 1..2048, p256dh, auth,
   label <=60, paused_until, last_sent_at, created_at, updated_at, UNIQUE(tenant_id, endpoint))
                                                -- FORCE-RLS (D-1054); one Web Push device per
@@ -2237,6 +2248,7 @@ and `apps/api/db/registry.py` says whether it is tenant-scoped, global or append
 | `quality/models.py` | `qa_call_samples`, `qa_reports` |
 | `teach/models.py` | `agent_rule_proposals`, `call_test_case_drafts`, `kb_facts`, `kb_teachings` |
 | `tenancy/models.py` | `call_line_requests` |
+| `tenancy/models.py` | `client_requests` |
 | `whatsapp/models.py` | `whatsapp_accounts` (D-1162, migration `c8e4a1f6d2b9`, adds `wording`, the message the AI is writing for the owner, and to `whatsapp_templates` `header`, `footer`, `button`, `previous` and `approved_edits`; D-1148, migration `c3f8a1d6e2b7`, adds `signed_in_at`, `name_rejection`, `name_decided_at`, `last_charged_at`, `payment_error_at`, `send_block_code`, and `profile_pending`/`profile_error`: the business details typed before connecting, until Meta's profile takes them; `d5b8e1f3a962` adds `send_block_at` and `pin_set_at`; `b6d1f8a3c5e7` adds `restricted_until`, when Meta says a restriction ends, because it reports no end), `whatsapp_templates`, `caller_message_providers` (D-1152, migration `a4d7c2e9f156`: for a client on a pasted AiSensy, Interakt or Meta key, the name and language one of the two messages to callers has there; deleted with the key) |
 
 ## 10. Migration & Integrity Rules

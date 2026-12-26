@@ -43,6 +43,7 @@ from apps.api.callbacks import on_call
 from apps.api.callbacks.service import book as book_callback
 from apps.api.compliance.service import NO_CONSENT_RECORD_RULE
 from apps.api.core.logging import get_logger
+from apps.api.crm.note_language import callers_words, in_callers_words
 from apps.api.crm.outcomes import normalise, said_no_sql, unserved_sql
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
@@ -406,7 +407,9 @@ async def _matches_only_if(
         return False
     row = (
         await session.execute(
-            text("SELECT status, data FROM leads WHERE id = :lid AND deleted_at IS NULL"),
+            text(
+                "SELECT status, data, data_said FROM leads WHERE id = :lid AND deleted_at IS NULL"
+            ),
             {"lid": lead_id},
         )
     ).first()
@@ -415,9 +418,11 @@ async def _matches_only_if(
     if only_if.lead_status is not None and str(row[0]) not in only_if.lead_status:
         return False
     if only_if.field is not None:
-        data = row[1] if isinstance(row[1], dict) else {}
-        value = data.get(only_if.field.key)
-        if value is None or str(value).strip().lower() != only_if.field.equals.strip().lower():
+        # What the lead shows, or the caller's own words behind it (`crm/note_language`): a
+        # condition typed in the call's language still holds.
+        held = [d.get(only_if.field.key) for d in (row[1], row[2]) if isinstance(d, dict)]
+        wanted = only_if.field.equals.strip().lower()
+        if not any(value is not None and str(value).strip().lower() == wanted for value in held):
             return False
     return True
 
@@ -1341,7 +1346,7 @@ async def _template_values(session: AsyncSession, run: Run, step: d.WhatsAppStep
     lead = (
         await session.execute(
             text(
-                "SELECT l.name, l.data, a.name FROM leads l "
+                "SELECT l.name, l.data, a.name, l.data_said FROM leads l "
                 "LEFT JOIN agents a ON a.id = l.agent_id "
                 "WHERE l.id = :lid"
             ),
@@ -1353,7 +1358,8 @@ async def _template_values(session: AsyncSession, run: Run, step: d.WhatsAppStep
             text("SELECT name FROM organizations WHERE id = :tid"), {"tid": run.tenant_id}
         )
     ).scalar()
-    data = lead[1] if lead is not None and isinstance(lead[1], dict) else {}
+    # A message to the caller says their own words, not our English for them.
+    data = callers_words(lead[1], lead[3]) if lead is not None else {}
     values: list[str] = []
     for value in step.values:
         if value.source == "lead_field":
@@ -1583,7 +1589,7 @@ async def _send_whatsapp(run: Run, step: d.WhatsAppStep) -> StepResult:
 
 async def _run_action(run: Run, step: d.ActionStep) -> StepResult:
     from apps.api.actions import jobs, whatsapp
-    from apps.api.actions.execution import CallFacts, execute_action
+    from apps.api.actions.execution import MESSAGES_THE_CALLER, CallFacts, execute_action
     from apps.api.campaigns.job_ref import job_of_call
     from apps.api.db.session import tenant_session
 
@@ -1610,7 +1616,7 @@ async def _run_action(run: Run, step: d.ActionStep) -> StepResult:
             row = (
                 await session.execute(
                     text(
-                        "SELECT c.engine_call_id, c.direction, e.data FROM calls c "
+                        "SELECT c.engine_call_id, c.direction, e.data, e.data_said FROM calls c "
                         "LEFT JOIN call_extractions e ON e.call_id = c.id WHERE c.id = :cid"
                     ),
                     {"cid": run.last_call_id},
@@ -1627,7 +1633,11 @@ async def _run_action(run: Run, step: d.ActionStep) -> StepResult:
                 )
                 # What the call's reading captured fills the values the action collects, as it
                 # does for an action that runs after each call (`run_after_call_actions`).
-                read = row[2] if isinstance(row[2], dict) else {}
+                read = (
+                    callers_words(row[2], row[3])
+                    if tool.kind in MESSAGES_THE_CALLER
+                    else callers_words(row[2], None)
+                )
                 received = {k: v for k, v in read.items() if isinstance(v, str | int | float)}
         result = await execute_action(
             session, tool=tool, received=received, source="after_call", call=call
@@ -1824,7 +1834,10 @@ def _date_start_filter(follow_up: LiveFollowUp, now: datetime) -> tuple[list[str
             clauses.append("AND l.status = ANY(:only_status) ")
             params["only_status"] = list(only_if.lead_status)
         if only_if.field is not None:
-            clauses.append("AND lower(btrim(l.data->>:only_key)) = lower(btrim(:only_value)) ")
+            matched = in_callers_words(
+                "l", ":only_key", "lower(btrim({value})) = lower(btrim(:only_value))"
+            )
+            clauses.append(f"AND {matched} ")
             params["only_key"] = only_if.field.key
             params["only_value"] = only_if.field.equals
     again = follow_up.settings.again

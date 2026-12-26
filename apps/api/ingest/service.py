@@ -75,6 +75,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
 from apps.api.core.storable import storable
+from apps.api.crm.note_language import said_after
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.engine.dial_lines import LINES_BUSY_RULE
@@ -120,6 +121,15 @@ WINDOW_REFUSALS: frozenset[str] = frozenset(
 NO_FOLLOW_UP_RULE = "follow_up_off"
 #: The new-lead Follow-up's `starts_per_hour` is used up: the lead's run starts at its turn.
 FOLLOW_UP_TURN_RULE = "follow_up_turn"
+
+#: A detail the form answered is no longer a translation of what a caller said (D-1221).
+_SAID_AFTER_A_FORM = said_after(
+    held="leads.data_said",
+    held_data="leads.data",
+    new="NULL::jsonb",
+    new_data="EXCLUDED.data",
+    new_wins=True,
+)
 
 #: The lead arrived after hours on a "hold for me" plan and waits for the client (D-716).
 HELD_FOR_RELEASE_RULE = "held_for_release"
@@ -736,6 +746,7 @@ async def ingest_lead(
                 "ON CONFLICT (tenant_id, phone_e164, agent_id) DO UPDATE SET "
                 "  name = COALESCE(EXCLUDED.name, leads.name), "
                 "  data = leads.data || EXCLUDED.data, "
+                f"  data_said = {_SAID_AFTER_A_FORM}, "
                 "  updated_at = now() "
                 "RETURNING id"
             ),

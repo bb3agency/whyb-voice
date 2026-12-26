@@ -24,9 +24,14 @@ from whyb_shared.extraction import spell_business_name
 
 from apps.api.agents.assist_leg import account_assist_leg
 from apps.api.billing.ai_quota import new_assist_ref, require_ai_assist
+from apps.api.billing.models import ASSIST_FEATURE_CALL_LANGUAGE
 from apps.api.core.errors import ProblemError
+from apps.api.core.settings import get_settings
 from apps.api.crm import assist, service
+from apps.api.crm.note_language import ENGLISH, read_language
 from apps.api.db.session import tenant_session
+from apps.workers.call_notes import run_notes_pass
+from apps.workers.call_translation import meter_language_pass
 from apps.workers.extraction import run_assist
 
 
@@ -97,6 +102,7 @@ async def second_reading(session: AsyncSession, *, tenant_id: UUID, call_id: UUI
         service.redacted_summary(result.output.summary) or "",
         str(business_name) if business_name else None,
     )
+    summary = await _in_the_accounts_language(session, tenant_id, call_id, summary)
     return SecondReading(
         summary=summary,
         disclosure=result.capability.disclosure,
@@ -105,6 +111,31 @@ async def second_reading(session: AsyncSession, *, tenant_id: UUID, call_id: UUI
         fallback_reason=result.capability.fallback_reason,
         ref=ref,
     )
+
+
+async def _in_the_accounts_language(
+    session: AsyncSession, tenant_id: UUID, call_id: UUID, summary: str
+) -> str:
+    """The English summary in the account's language of notes (D-1221), at our cost; as it is
+    when the account reads English or the words did not come."""
+    language = await read_language(session, tenant_id)
+    api_key = get_settings().sarvam_api_key
+    if language == ENGLISH or not summary or not api_key:
+        return summary
+    done = await run_notes_pass(
+        {"summary": summary}, tag=language, api_key=api_key, business_name=""
+    )
+    if done.usage is not None:
+        async with tenant_session(tenant_id) as record:
+            await meter_language_pass(
+                record,
+                tenant_id,
+                call_id,
+                done.usage,
+                feature=ASSIST_FEATURE_CALL_LANGUAGE,
+                source="resummarise",
+            )
+    return done.words.get("summary", summary)
 
 
 __all__ = ["SecondReading", "check_readable", "second_reading"]

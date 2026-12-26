@@ -118,10 +118,15 @@ TEAM_ACTION_DESCRIPTION: Final = (
     "time."
 )
 TEAM_PROBLEM_PARAM: Final = "problem"
-TEAM_PROBLEM_DESCRIPTION: Final = (
-    "One or two plain sentences on what the caller needs help with, for a person who has "
-    "heard none of this call. Never include card numbers, passwords or codes."
-)
+
+
+def team_problem_description(notes_in: str) -> str:
+    """What the agent is asked to write to the team, in the account's language of notes."""
+    return (
+        f"One or two plain sentences in {notes_in} on what the caller needs help with, for a "
+        "person who has heard none of this call. Never include card numbers, passwords or codes."
+    )
+
 
 InCallOutcome = Literal["queued", "already_told", "unavailable"]
 
@@ -1233,7 +1238,6 @@ __all__ = [
     "OWNER_WHATSAPP_JOB",
     "TEAM_ACTION_DESCRIPTION",
     "TEAM_ACTION_NAME",
-    "TEAM_PROBLEM_DESCRIPTION",
     "TEAM_PROBLEM_PARAM",
     "AgentAlertsView",
     "Choice",
@@ -1268,6 +1272,7 @@ __all__ = [
     "save_job_rule",
     "stored_rule",
     "team_covers",
+    "team_problem_description",
     "tell_everyone",
     "verify_contact",
 ]

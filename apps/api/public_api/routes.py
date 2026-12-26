@@ -43,6 +43,7 @@ from apps.api.core.context import Principal, request_facts_var
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.crm.captured import captured_fields
+from apps.api.crm.note_language import shown_note
 from apps.api.crm.one_call import OneCallIn, place_one_call
 from apps.api.crm.service import redacted_summary
 from apps.api.db.session import tenant_session
@@ -302,7 +303,8 @@ _CALL_COLUMNS: Final = (
     "CASE WHEN direction <> 'inbound' THEN to_e164 WHEN caller_id_hidden THEN (SELECT "
     "pl.phone_e164 FROM leads pl WHERE pl.id = calls.lead_id AND pl.deleted_at IS NULL) "
     "ELSE from_e164 END, started_at, ended_at, "
-    "duration_s, outcome_tag, business_outcome, business_outcome_label, summary, next_step, "
+    "duration_s, outcome_tag, business_outcome, business_outcome_label, "
+    f"{shown_note('calls', 'summary')}, {shown_note('calls', 'next_step')}, "
     "callback_requested, not_placed_reason, created_at, summary_state"
 )
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { AskUs } from "@/components/askUs/AskUs";
+import { useClientSession } from "@/lib/api/session";
 import { useId, useState } from "react";
 
 import { ActionButton, useAsyncAction, useActionFeedback } from "@/components/arc/feedback";
@@ -49,10 +51,16 @@ export function SheetsUnavailable({
   remediation: string;
   footnote: string;
 }) {
+  const session = useClientSession();
   return (
     <div className="space-y-3">
       <NoticeBox tone="neutral" title={headline}>
         <p className="mt-1">{remediation}</p>
+        <p className="mt-2">
+          <AskUs session={session} kind="connect_service" subject="google_sheets">
+            Ask us to switch it on
+          </AskUs>
+        </p>
         <p className="mt-2 text-meta opacity-80">{footnote}</p>
       </NoticeBox>
     </div>
@@ -162,7 +170,7 @@ export function SheetsForm({
         headline={unavailable.message}
         remediation={
           unavailable.remediation ??
-          "Send to your own system, or ask us to switch it on."
+          "Send to your own system for now."
         }
         footnote="Nothing was created, so there is nothing to undo."
       />

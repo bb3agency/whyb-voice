@@ -46,7 +46,10 @@ def _provider(monkeypatch: pytest.MonkeyPatch, key: str | None = "k") -> None:
 
 
 async def _queued(call_id: UUID) -> list[dict[str, Any]]:
-    return await _outbox_rows(call_translation.JOB_NAME, {"call_id": str(call_id)})
+    """The jobs of the call's own language pass, without the ones that owe only the notes in
+    the account's language (`tests/notes_language_test.py`)."""
+    rows = await _outbox_rows(call_translation.JOB_NAME, {"call_id": str(call_id)})
+    return [row for row in rows if not row.get("notes_only")]
 
 
 async def _run_queued(call_id: UUID, *, attempt: int = 1) -> str:

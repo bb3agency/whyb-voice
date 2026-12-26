@@ -1,8 +1,9 @@
 "use client";
 
 
-import { NoticeBox, SECONDARY_BUTTON_SM } from "@/components/ui";
-import { SUPPORT_EMAIL } from "@/lib/companyFacts";
+import { AskUs } from "@/components/askUs/AskUs";
+import { NoticeBox } from "@/components/ui";
+import { useClientSession } from "@/lib/api/session";
 
 /**
  * Was the disclosure line played? — the one compliance fact this screen can prove.
@@ -20,23 +21,19 @@ export function DisclosureNotice({
   played: boolean | null | undefined;
   callId: string;
 }) {
+  const session = useClientSession();
   if (played === true) return null;
   if (played === false) {
-    // The subject carries the call's id (not the caller's number) so support can open it.
-    const subject = encodeURIComponent(`AI notice did not play, call ${callId}`);
     return (
       <NoticeBox
         tone="stop"
         title="The AI notice did not play"
-        info="Callers must be told they are speaking to an AI. Tell us and we check the agent."
+        info="Callers must be told they are speaking to an AI. Ask us and we check the agent."
         infoLabel="why this matters"
         action={
-          <a
-            className={SECONDARY_BUTTON_SM}
-            href={`mailto:${SUPPORT_EMAIL}?subject=${subject}`}
-          >
-            Tell us
-          </a>
+          <AskUs session={session} kind="ai_notice_check" subject={callId} look="button">
+            Ask us to check
+          </AskUs>
         }
       />
     );

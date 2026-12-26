@@ -82,6 +82,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
 from apps.api.core.redis import get_redis, release_lease
 from apps.api.core.storable import storable
+from apps.api.crm.note_language import callers_words, shown_note
 from apps.api.ingest.service import normalize_phone
 from apps.api.integrations.egress_guard import (
     EgressRefusedError,
@@ -200,10 +201,14 @@ def lead_values(params: list[dict[str, Any]], call: CallFacts) -> dict[str, Any]
     return out
 
 
+#: The kinds of action whose words reach the caller: they say what the caller said in the
+#: caller's own words (`leads.data_said`), where every other kind sends the account's language.
+MESSAGES_THE_CALLER: Final = frozenset({"whatsapp", "payment_link"})
+
 #: The details this agent captured about this caller on earlier calls. `leads` is unique on
 #: (tenant_id, phone_e164, agent_id) and RLS scopes the tenant, so this is one row or none.
 _LEAD_DATA_SQL = (
-    "SELECT data FROM leads WHERE agent_id = :aid AND phone_e164 = :phone "
+    "SELECT data, data_said FROM leads WHERE agent_id = :aid AND phone_e164 = :phone "
     "AND deleted_at IS NULL LIMIT 1"
 )
 
@@ -222,14 +227,18 @@ async def captured_values(
     }
     if not wanted:
         return {}
-    data: Any = None
+    row: Any = None
     if call.caller_e164:
-        data = (
+        row = (
             await session.execute(
                 text(_LEAD_DATA_SQL), {"aid": tool.agent_id, "phone": call.caller_e164}
             )
-        ).scalar_one_or_none()
-    stored: dict[str, Any] = data if isinstance(data, dict) else {}
+        ).one_or_none()
+    stored = (
+        callers_words(row[0], row[1] if tool.kind in MESSAGES_THE_CALLER else None)
+        if row is not None
+        else {}
+    )
     return {name: stored.get(key) for name, key in wanted.items()}
 
 
@@ -1808,7 +1817,10 @@ async def _call_note(session: AsyncSession, call: CallFacts) -> tuple[str, datet
 
     row = (
         await session.execute(
-            text("SELECT summary, COALESCE(started_at, created_at) FROM calls WHERE id = :id"),
+            text(
+                f"SELECT {shown_note('c', 'summary')}, COALESCE(c.started_at, c.created_at) "
+                "FROM calls c WHERE c.id = :id"
+            ),
             {"id": call.call_id},
         )
     ).first()

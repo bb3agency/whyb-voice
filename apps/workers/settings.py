@@ -238,6 +238,7 @@ from apps.workers.carrier_signing import KEEP_SECONDS as CARRIER_SIGNING_SECONDS
 from apps.workers.carrier_signing import keep_carrier_signing
 from apps.workers.client_actions import run_after_call_actions, run_client_action
 from apps.workers.client_health import refresh_client_health
+from apps.workers.client_requests import notify_client_request
 from apps.workers.comp_notices import notify_comp
 from apps.workers.company_training_draft import draft_company_training
 from apps.workers.copilot_jobs import run_copilot_job
@@ -874,6 +875,8 @@ FUNCTIONS: list[Any] = [
         # Every operator's email when a client asks for more calls at once, from the outbox
         # (`tenancy/call_line_requests.ask_for_more`).
         notify_call_lines_request,
+        # The same for anything else a client asked us for (`tenancy/client_requests.ask`).
+        notify_client_request,
         # The written erasure request to a voice platform that deletes no single call, from
         # the outbox the erasure job writes (`compliance/processor_erasure`).
         send_engine_erasure_request,

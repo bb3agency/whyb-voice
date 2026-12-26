@@ -83,6 +83,7 @@ from apps.api.crm.lens import (
     lead_row_clauses,
 )
 from apps.api.crm.live_calls import LIVE_STATE_SQL, RUNNING_SQL, live_state_params
+from apps.api.crm.note_language import ENGLISH, local_notes_sql, moment_name, note_in, shown_note
 from apps.api.crm.notes import OWNER_NOTE_KIND, note_bodies
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.crm.outcomes import said_no_sql
@@ -125,6 +126,7 @@ from apps.api.db.session import session_tenant
 from apps.api.db.transition import transition_status
 from apps.api.tenancy.business_copy import capabilities_for
 from apps.api.tenancy.business_profile import BUSINESS_LANGUAGE_SQL
+from apps.api.tenancy.client_requests import is_open
 from apps.api.tenancy.core_labels import core_labels
 
 # The SAME pass that produced `text_redacted` — see `redacted_summary`. Imported at
@@ -150,6 +152,16 @@ LEAD_STATUSES: tuple[str, ...] = get_args(LeadStatus)
 # click into a hung worker, so the read is bounded and says so when it hits the bound —
 # a silently truncated contact export is a worse failure than a refused one.
 MAX_EXPORT_ROWS = 20_000
+#: The same for an account we said yes to (`bigger_downloads`, D-1225). A file is built in memory,
+#: so this is a bound and not the account's whole history.
+MAX_EXPORT_ROWS_OPENED = 50_000
+
+
+async def export_row_limit(session: AsyncSession) -> int:
+    """The most rows one leads or calls file of the session's account may hold."""
+    opened = await is_open(session, "bigger_downloads")
+    return MAX_EXPORT_ROWS_OPENED if opened else MAX_EXPORT_ROWS
+
 
 #: The rail's whole latency budget, in milliseconds. Researched number, and the one
 #: `lead_facets` has always claimed to be inside; it is a ceiling on the SCREEN, not on
@@ -194,6 +206,9 @@ FACET_QUERY_COST_MS = 50
 #: take today. No shipped vertical template declares more than two enum fields, so this
 #: bound is twice what anything on the platform uses.
 MAX_FACET_FIELDS = FACET_RAIL_BUDGET_MS // FACET_QUERY_COST_MS
+#: The same for an account that asked for every filter and we said yes (`all_lead_filters`,
+#: D-1225): it has chosen a slower rail over a shorter one.
+MAX_FACET_FIELDS_OPENED = MAX_FACET_FIELDS * 4
 
 #: How many distinct values one facet may offer. Declared enum values are always shown;
 #: this bounds the UNDECLARED ones a client's data can also contain (a schema edited
@@ -303,7 +318,8 @@ async def list_calls(
                 "SELECT c.id, c.agent_id, a.name, c.direction, c.status, "
                 f"{_INBOUND_CALLER_COLUMN}, "
                 "c.to_e164, c.started_at, c.duration_s, c.outcome_tag, c.sentiment, "
-                "c.summary, c.lead_id, c.summary_state, c.headline, "
+                f"{shown_note('c', 'summary')}, c.lead_id, c.summary_state, "
+                f"{shown_note('c', 'headline')}, "
                 "(c.trial_call OR c.paid_test_call), "
                 f"{_CALLBACK_COLUMNS}, {_LEAD_NAME_COLUMN}, {credits_column}, "
                 "c.business_outcome, c.business_outcome_label, c.follow_up_state, c.created_at, "
@@ -789,6 +805,7 @@ async def get_call(
                 "c.next_step_by, c.goal_reason, c.goal_reached, "
                 "(SELECT g.goal FROM campaigns g WHERE g.id = c.campaign_id), "
                 f"{_LIST_NAME_COLUMN}, c.tenant_id, {_HOLDER_COLUMNS}, {_LIST_COLUMNS_COLUMN}, "
+                f"{local_notes_sql('c')}, "
                 "c.campaign_id IS NOT NULL "
                 f"FROM calls c JOIN agents a ON a.id = c.agent_id {_CALLBACK_JOIN} "
                 f"{_HOLDER_JOIN} "
@@ -893,6 +910,11 @@ async def get_call(
         inbound_line_id=row[54],
         started_at=row[7],
     )
+    notes = row[57]
+    in_theirs = note_in(notes, "summary", _shown_summary(row[11], row[15]))
+    # Another language's note already says where the call got to, in that language.
+    summary = in_theirs or summary_where(_shown_summary(row[11], row[15]), progress)
+    headline, next_step, goal_reason = row[16], row[26], row[47]
     return CallDetailOut(
         id=row[0],
         agent_id=row[1],
@@ -904,16 +926,13 @@ async def get_call(
         duration_s=row[8],
         outcome_tag=normalise_outcome(row[9]),
         sentiment=row[10],
-        summary=(
-            summary_where(_shown_summary(row[11], row[15]), progress)
-            if raw
-            else redacted_summary(summary_where(_shown_summary(row[11], row[15]), progress))
-        ),
+        summary=summary if raw else redacted_summary(summary),
+        notes_language=str(notes["language"]) if in_theirs else ENGLISH,
         lead_id=row[12],
         has_recording=bool(row[13]),
         disclosure_played=row[14],
         summary_state=_summary_state(row[11], row[15]),
-        headline=row[16],
+        headline=note_in(notes, "headline", headline) or headline,
         test_call=bool(row[17]),
         callback=_callback_out(row[18:23], key=row[44], next_try=row[45]),
         caller_id_hidden=bool(row[33]),
@@ -927,7 +946,8 @@ async def get_call(
         summary_local=row[23] if raw else redacted_summary(row[23]),
         summary_language=row[24],
         summary_source=row[25],
-        next_step=owner_step(row[26]) if row[26] else None,
+        next_step=note_in(notes, "next_step", next_step)
+        or (owner_step(next_step) if next_step else None),
         insights=insights_out(row[42]),
         callback_requested=row[27],
         translation_state=row[28],
@@ -966,7 +986,9 @@ async def get_call(
             CallGoalOut(
                 goal=str(row[49]),
                 reached=goal_verdict(row[48]),
-                reason=row[47] if row[48] else None,
+                reason=(note_in(notes, "goal_reason", goal_reason) or goal_reason)
+                if row[48]
+                else None,
             )
             if row[49]
             else None
@@ -995,6 +1017,7 @@ async def get_call(
             # in any version.
             labels={field.key: field.label for field in captured if field.core},
             types={field.key: field.type for field in captured},
+            notes=notes,
         ),
         # Per-field "confirm before acting" advisories (P4). NOT on the redaction switch:
         # the reasons are PII-free by construction (the flagged value lives in `extraction`
@@ -1043,6 +1066,7 @@ def _moments_out(
     labels: Mapping[str, str] | None = None,
     types: Mapping[str, str] | None = None,
     play_from: Mapping[int, int | None] | None = None,
+    notes: Any = None,
 ) -> list[CallMomentOut]:
     """The stored markers, on the SAME redaction switch as the transcript above, each in
     the owner's words (`_owner_moment_label`).
@@ -1080,7 +1104,13 @@ def _moments_out(
                     continue
                 if corrected != kind:
                     kind, item = corrected, {**item, "category": None}
-            label = _owner_moment_label({**item, "kind": kind}, label, labels or {}, types or {})
+            stored_name = str(item.get("label_redacted") or "")
+            theirs = moment_name(notes, stored_name)
+            label = (
+                theirs
+                if theirs != stored_name
+                else _owner_moment_label({**item, "kind": kind}, label, labels or {}, types or {})
+            )
             turn_idx = item.get("turn_idx")
             importance = item.get("importance")
             # A stored `at_ms` on a caller line is when the vendor wrote the line, after the
@@ -1139,6 +1169,7 @@ async def _call_moments(
             types=types,
             values=row[2] or {},
             turn_texts={int(t["idx"]): str(t.get("text") or "") for t in row[3] or []},
+            notes=row[5],
         )
     return out
 
@@ -1152,7 +1183,8 @@ _LEAD_CALL_MOMENTS_SQL = (
     "(SELECT jsonb_agg(jsonb_build_object('idx', t.idx, 'speaker', t.speaker, "
     "'start_ms', t.start_ms, 'approximate', t.start_approximate, 'text', t.text) "
     "ORDER BY t.idx) "
-    "FROM transcript_turns t WHERE t.call_id = r.call_id), c.engine_timeline "
+    "FROM transcript_turns t WHERE t.call_id = r.call_id), c.engine_timeline, "
+    f"{local_notes_sql('c')} "
     "FROM (SELECT DISTINCT ON (call_id) call_id, moments, data FROM call_extractions "
     "WHERE call_id = ANY(:ids) ORDER BY call_id, created_at DESC) r "
     "JOIN calls c ON c.id = r.call_id WHERE r.moments IS NOT NULL"
@@ -1170,6 +1202,7 @@ def _key_moments(
     types: Mapping[str, str] | None = None,
     values: Mapping[str, Any] | None = None,
     turn_texts: Mapping[int, str] | None = None,
+    notes: Any = None,
 ) -> list[CallMomentOut]:
     """A call's key moments as the call page and the lead page both show them: a captured
     marker only where the reading backs it on a caller line, and a quoted value only on a
@@ -1187,6 +1220,7 @@ def _key_moments(
         labels=labels,
         types=types,
         play_from={idx: t.play_from_ms for idx, t in times.items()},
+        notes=notes,
     )
 
 
@@ -1323,9 +1357,11 @@ _LEAD_COLUMNS = (
     # for every filter written against this projection. Both are index reads
     # (`calls_pkey`, `ix_scheduled_callbacks_lead_live`) on a page of at most 200 rows.
     "l.status_set_by, "
-    "(SELECT lc.headline FROM calls lc WHERE lc.id = l.last_call_id) AS last_call_headline, "
+    f"(SELECT {shown_note('lc', 'headline')} FROM calls lc WHERE lc.id = l.last_call_id) "
+    "AS last_call_headline, "
     "(SELECT lc.outcome_tag FROM calls lc WHERE lc.id = l.last_call_id) AS last_call_outcome, "
-    "(SELECT lc.next_step FROM calls lc WHERE lc.id = l.last_call_id) AS next_step, "
+    f"(SELECT {shown_note('lc', 'next_step')} FROM calls lc WHERE lc.id = l.last_call_id) "
+    "AS next_step, "
     "(SELECT min(sc.requested_at) FROM scheduled_callbacks sc WHERE sc.lead_id = l.id "
     " AND sc.tenant_id = l.tenant_id AND sc.status IN ('scheduled', 'dialing')) "
     "AS next_callback_at, "
@@ -1766,7 +1802,12 @@ async def lead_facets(
     in the data follow, by descending count.
     """
     facetable = lead_column_registry.facetable(lead_column_registry.available(fields))
-    chosen = facetable[:MAX_FACET_FIELDS]
+    most = (
+        MAX_FACET_FIELDS_OPENED
+        if len(facetable) > MAX_FACET_FIELDS and await is_open(session, "all_lead_filters")
+        else MAX_FACET_FIELDS
+    )
+    chosen = facetable[:most]
 
     facets: list[Facet] = []
     for column in chosen:
@@ -1853,9 +1894,7 @@ async def lead_facets(
         )
         facets.append(Facet(key=column.key, label=column.label, values=tuple(values)))
 
-    return FacetSet(
-        facets=tuple(facets), omitted_field_count=max(len(facetable) - MAX_FACET_FIELDS, 0)
-    )
+    return FacetSet(facets=tuple(facets), omitted_field_count=max(len(facetable) - most, 0))
 
 
 async def list_leads(
@@ -2602,22 +2641,24 @@ async def export_calls_csv(session: AsyncSession, filters: CallFilters) -> CallE
     `MAX_EXPORT_ROWS`. The summary is the redacted one, as on the screen: it is
     transcript-derived, and a full transcript has its own gated route."""
     where, params = call_where(filters)
-    params["limit"] = MAX_EXPORT_ROWS + 1
+    most = await export_row_limit(session)
+    params["limit"] = most + 1
     rows = (
         await session.execute(
             text(
                 f"SELECT c.started_at, c.direction, {_INBOUND_CALLER_COLUMN}, c.to_e164, a.name, "
-                "c.duration_s, c.status, c.outcome_tag, c.sentiment, c.summary, c.summary_state "
+                "c.duration_s, c.status, c.outcome_tag, c.sentiment, "
+                f"{shown_note('c', 'summary')}, c.summary_state "
                 f"FROM calls c JOIN agents a ON a.id = c.agent_id {where} "
                 "ORDER BY c.started_at DESC NULLS LAST, c.id DESC LIMIT :limit"
             ),
             params,
         )
     ).all()
-    if len(rows) > MAX_EXPORT_ROWS:
+    if len(rows) > most:
         raise ProblemError.business_rule(
             "call_export_too_large",
-            f"This export is over the {MAX_EXPORT_ROWS:,}-call limit for a single file.",
+            f"This export is over the {most:,}-call limit for a single file.",
             remediation="Pick a shorter date range or an outcome on the Calls screen and "
             "export again.",
         )
@@ -2720,7 +2761,8 @@ async def export_leads_csv(
     chosen = lead_column_registry.for_export(
         available, lead_column_registry.resolve(available, columns).columns
     )
-    params: dict[str, Any] = {"limit": MAX_EXPORT_ROWS + 1}
+    most = await export_row_limit(session)
+    params: dict[str, Any] = {"limit": most + 1}
     clauses = _lead_scope(
         params,
         search=search,
@@ -2748,13 +2790,13 @@ async def export_leads_csv(
             params,
         )
     ).all()
-    if len(rows) > MAX_EXPORT_ROWS:
+    if len(rows) > most:
         raise ProblemError.business_rule(
             "lead_export_too_large",
-            f"This export is over the {MAX_EXPORT_ROWS:,}-lead limit for a single file.",
+            f"This export is over the {most:,}-lead limit for a single file.",
             remediation=(
                 "Filter by status, search, or pick one agent on the Leads screen, then "
-                "export again. For everything at once, ask us for a full extract."
+                "export again."
             ),
         )
     # The ROW COUNT is reported alongside the bytes rather than recovered from them.
@@ -3920,7 +3962,9 @@ __all__ = [
     "LEAD_STATUSES",
     "MAX_CALLBACK_DEPTH",
     "MAX_EXPORT_ROWS",
+    "MAX_EXPORT_ROWS_OPENED",
     "MAX_FACET_FIELDS",
+    "MAX_FACET_FIELDS_OPENED",
     "MAX_FACET_VALUES",
     "MAX_LEAD_GROUPS",
     "MAX_PAGE",

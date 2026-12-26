@@ -33,6 +33,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.logging import get_logger
+from apps.api.crm.note_language import quote, quotes_shown
 from apps.api.crm.step_progress import Unanswered, stored_progress
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
@@ -697,7 +698,7 @@ async def recheck_open_gaps(session: AsyncSession) -> int:
 # --- read + mutate (client realm) --------------------------------------------
 
 
-def _row_to_out(row: object) -> KnowledgeGapOut:
+def _row_to_out(row: object, shown: dict[str, str]) -> KnowledgeGapOut:
     r = row  # a SQLAlchemy Row with the SELECT's labels
     return KnowledgeGapOut(
         id=r.id,  # type: ignore[attr-defined]
@@ -709,8 +710,8 @@ def _row_to_out(row: object) -> KnowledgeGapOut:
         signal=r.top_signal,  # type: ignore[attr-defined]
         occurrence_count=r.occurrence_count,  # type: ignore[attr-defined]
         call_count=r.call_count,  # type: ignore[attr-defined]
-        example_question=r.example_question_redacted,  # type: ignore[attr-defined]
-        example_answer=r.example_answer_redacted,  # type: ignore[attr-defined]
+        example_question=quote(shown, r.example_question_redacted) or "",  # type: ignore[attr-defined]
+        example_answer=quote(shown, r.example_answer_redacted) or "",  # type: ignore[attr-defined]
         first_seen_at=r.first_seen_at,  # type: ignore[attr-defined]
         last_seen_at=r.last_seen_at,  # type: ignore[attr-defined]
         resolution=r.resolution,  # type: ignore[attr-defined]
@@ -780,8 +781,12 @@ async def list_gaps(
             count_params,
         )
     ).one()
+    shown = await quotes_shown(
+        session,
+        [q for r in rows for q in (r.example_question_redacted, r.example_answer_redacted)],
+    )
     return KnowledgeGapListOut(
-        items=[_row_to_out(row) for row in rows],
+        items=[_row_to_out(row, shown) for row in rows],
         open_count=int(counts.open_count),
         total=int(counts.total),
     )

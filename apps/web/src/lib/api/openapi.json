@@ -7349,6 +7349,31 @@
         "title": "AnsweredIn",
         "type": "object"
       },
+      "AnsweredRequestOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "done",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "AnsweredRequestOut",
+        "type": "object"
+      },
       "AnswersIn": {
         "additionalProperties": false,
         "description": "The follow-up answers the owner gave. A question skipped is simply left out.",
@@ -7806,6 +7831,25 @@
           "engine_synced"
         ],
         "title": "ApplyScriptOut",
+        "type": "object"
+      },
+      "ApproveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "maxLength": 280,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          }
+        },
+        "title": "ApproveIn",
         "type": "object"
       },
       "ArchiveCampaignIn": {
@@ -11670,6 +11714,10 @@
             ],
             "title": "Not Placed Reason"
           },
+          "notes_language": {
+            "title": "Notes Language",
+            "type": "string"
+          },
           "outcome_tag": {
             "anyOf": [
               {
@@ -11865,6 +11913,7 @@
           "unclear_fields",
           "next_step_by",
           "goal",
+          "notes_language",
           "insights",
           "translation_state",
           "language",
@@ -21147,6 +21196,160 @@
         "title": "ClientReplyTimes",
         "type": "object"
       },
+      "ClientRequestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "older_credit_history",
+              "bigger_downloads",
+              "all_lead_filters",
+              "full_numbers",
+              "not_finance",
+              "email_block",
+              "connect_service",
+              "model_tier",
+              "phone_number",
+              "business_details",
+              "gst_details",
+              "dlt_registration",
+              "lead_ads_answers",
+              "identity_check",
+              "ai_notice_check",
+              "change_email",
+              "more_ai_help"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 280,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "subject": {
+            "default": "",
+            "maxLength": 320,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ClientRequestIn",
+        "type": "object"
+      },
+      "ClientRequestOut": {
+        "additionalProperties": false,
+        "description": "A request as its client sees it.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "older_credit_history",
+              "bigger_downloads",
+              "all_lead_filters",
+              "full_numbers",
+              "not_finance",
+              "email_block",
+              "connect_service",
+              "model_tier",
+              "phone_number",
+              "business_details",
+              "gst_details",
+              "dlt_registration",
+              "lead_ads_answers",
+              "identity_check",
+              "ai_notice_check",
+              "change_email",
+              "more_ai_help"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "done",
+              "declined"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "status",
+          "created_at",
+          "resolved_at",
+          "answer"
+        ],
+        "title": "ClientRequestOut",
+        "type": "object"
+      },
+      "ClientRequestsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/ClientRequestOut"
+            },
+            "title": "Requests",
+            "type": "array"
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "title": "ClientRequestsOut",
+        "type": "object"
+      },
       "ClientVoiceTuningIn": {
         "additionalProperties": false,
         "description": "Speed, loudness and emotion only (D-843). Every field optional: a field left out is\nkept, null clears it. `extra=\"forbid\"` is what refuses the operator-only fields.",
@@ -29208,6 +29411,22 @@
           "reason"
         ],
         "title": "DeclineIn",
+        "type": "object"
+      },
+      "DeclineRequestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 280,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "DeclineRequestIn",
         "type": "object"
       },
       "DefaultAgentOut": {
@@ -47518,6 +47737,14 @@
             "title": "Entries",
             "type": "array"
           },
+          "has_older": {
+            "title": "Has Older",
+            "type": "boolean"
+          },
+          "older_open": {
+            "title": "Older Open",
+            "type": "boolean"
+          },
           "payments": {
             "items": {
               "$ref": "#/components/schemas/WalletPaymentOut"
@@ -47528,7 +47755,9 @@
         },
         "required": [
           "entries",
-          "payments"
+          "payments",
+          "has_older",
+          "older_open"
         ],
         "title": "LedgerOut",
         "type": "object"
@@ -51582,6 +51811,65 @@
         "title": "NoteOut",
         "type": "object"
       },
+      "NotesLanguageChoice": {
+        "additionalProperties": false,
+        "description": "One language an account may read its notes in, by our tag and its plain name.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "name"
+        ],
+        "title": "NotesLanguageChoice",
+        "type": "object"
+      },
+      "NotesLanguageIn": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "maxLength": 20,
+            "minLength": 2,
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "NotesLanguageIn",
+        "type": "object"
+      },
+      "NotesLanguageOut": {
+        "additionalProperties": false,
+        "description": "The language what we write about calls is in (D-1221), and what it may be.",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/NotesLanguageChoice"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "choices"
+        ],
+        "title": "NotesLanguageOut",
+        "type": "object"
+      },
       "NotesOut": {
         "additionalProperties": false,
         "properties": {
@@ -51713,6 +52001,7 @@
               "announcement",
               "plan",
               "call_lines",
+              "client_request",
               "campaign",
               "posted",
               "milestone",
@@ -52708,6 +52997,117 @@
           "created_at"
         ],
         "title": "OpenCallLineRequestOut",
+        "type": "object"
+      },
+      "OpenClientRequestOut": {
+        "additionalProperties": false,
+        "description": "One request an operator has to answer.",
+        "properties": {
+          "admin_href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Href"
+          },
+          "answer_required": {
+            "title": "Answer Required",
+            "type": "boolean"
+          },
+          "asked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked By"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "how": {
+            "enum": [
+              "opens",
+              "applies",
+              "work"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "then": {
+            "title": "Then",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenant_id",
+          "name",
+          "kind",
+          "title",
+          "subject",
+          "note",
+          "asked_by",
+          "created_at",
+          "how",
+          "then",
+          "admin_href",
+          "answer_required"
+        ],
+        "title": "OpenClientRequestOut",
         "type": "object"
       },
       "OpenTeachingOut": {
@@ -93422,6 +93822,39 @@
         "x-whyb-permission": "org:read"
       }
     },
+    "/v1/admin/client-requests": {
+      "get": {
+        "description": "Every open request. Approving or declining one takes it off this list.",
+        "operationId": "list_open_client_requests_v1_admin_client_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OpenClientRequestOut"
+                  },
+                  "title": "Response List Open Client Requests V1 Admin Client Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What clients are asking us for, oldest first",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
     "/v1/admin/compliance/holds": {
       "get": {
         "description": "Every self-serve account that cannot dial until someone at WHYB Voice acts, oldest signup first: identity verification not recorded or not yet verified. Clearing the gate removes the account from this list. Read-only \u2014 the decision is recorded through the audited routes on each account.",
@@ -96393,6 +96826,144 @@
           }
         },
         "summary": "Decline a client's request for more calls at once, saying why",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/organizations/{org_id}/client-requests/{request_id}/approve": {
+      "post": {
+        "description": "Closes the open request. Where the kind opens something or makes a change, that happens in the same transaction. A kind that lifts a guard needs `X-Confirm-Action: approve_client_request:<request_id>` and a fresh second factor. 409 `client_request_not_open` when it was already answered.",
+        "operationId": "approve_client_request_v1_admin_organizations__org_id__client_requests__request_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-confirm-action",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Confirm-Action"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnsweredRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Say yes to what a client asked for, or mark it done",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "admin:tenants"
+      }
+    },
+    "/v1/admin/organizations/{org_id}/client-requests/{request_id}/decline": {
+      "post": {
+        "description": "Closes the open request; the client reads the reason on its bell. 409 `client_request_not_open` when it was already answered.",
+        "operationId": "decline_client_request_v1_admin_organizations__org_id__client_requests__request_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Org Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnsweredRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Say no to what a client asked for, and why",
         "tags": [
           "admin"
         ],
@@ -111184,6 +111755,25 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "description": "The entries older than this one. Refused with `older_credit_history_closed` until the account has asked for them and we have said yes.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The entries older than this one. Refused with `older_credit_history_closed` until the account has asked for them and we have said yes.",
+              "title": "Before"
+            }
           }
         ],
         "responses": {
@@ -117761,6 +118351,72 @@
           "campaigns"
         ],
         "x-whyb-permission": "leads:read"
+      }
+    },
+    "/v1/client-requests": {
+      "get": {
+        "description": "Every request still open, every answer of the last week, and each thing we have opened for the account. One for each kind and subject, the newest.",
+        "operationId": "list_my_requests_v1_client_requests_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRequestsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "What your account asked us for, and our answers",
+        "tags": [
+          "account"
+        ],
+        "x-whyb-permission": "org:read"
+      },
+      "post": {
+        "description": "Opens a request and tells WHYB Voice's operators. One request is open at a time for each kind and subject: asking again while it waits answers with that one (200) and tells nobody twice. Refused for a day after a no (`client_request_too_soon`).",
+        "operationId": "ask_for_something_v1_client_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRequestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Ask WHYB Voice for something only we can open or do",
+        "tags": [
+          "account"
+        ],
+        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/company-training": {
@@ -139903,6 +140559,72 @@
         "summary": "Choose the AI model tier this account's agents run by default",
         "tags": [
           "agents"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/organization/notes-language": {
+      "get": {
+        "description": "The language of what we write about calls: summaries, details, next steps, key moments. English for every account until its owner chooses another. A transcript stays as it was spoken, and nothing said or sent to a caller changes. New calls follow at once; calls of the last 30 days follow in the background, newest first.",
+        "operationId": "get_notes_language_v1_organization_notes_language_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesLanguageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The language this account reads its call notes in (D-1221)",
+        "tags": [
+          "crm"
+        ],
+        "x-whyb-permission": "org:read"
+      },
+      "put": {
+        "description": "The language of what we write about calls: summaries, details, next steps, key moments. English for every account until its owner chooses another. A transcript stays as it was spoken, and nothing said or sent to a caller changes. New calls follow at once; calls of the last 30 days follow in the background, newest first.",
+        "operationId": "set_notes_language_v1_organization_notes_language_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotesLanguageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesLanguageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Choose the language this account reads its call notes in (D-1221)",
+        "tags": [
+          "crm"
         ],
         "x-whyb-permission": "org:manage"
       }

@@ -189,6 +189,14 @@ def ops_alerts_link() -> str:
     return f"{ADMIN_CONSOLE_BASE}{ADMIN_OPS_ALERTS_PATH}"
 
 
+#: Where an operator answers what clients asked for (`tenancy/client_requests`).
+ADMIN_CLIENT_REQUESTS_PATH = "/admin/client-requests"
+
+
+def admin_client_requests_link() -> str:
+    return f"{ADMIN_CONSOLE_BASE}{ADMIN_CLIENT_REQUESTS_PATH}"
+
+
 #: Where an operator decides about the call mistakes the healer could not settle.
 ADMIN_CALL_MISTAKES_PATH = "/admin/ops/call-mistakes"
 ADMIN_HEALER_PATH = "/admin/ops/healer"
@@ -221,6 +229,7 @@ __all__ = [
     "ADMIN_BALANCES_PATH",
     "ADMIN_BOOTSTRAP_PATH",
     "ADMIN_CALL_MISTAKES_PATH",
+    "ADMIN_CLIENT_REQUESTS_PATH",
     "ADMIN_CONSOLE_BASE",
     "ADMIN_HEALER_PATH",
     "ADMIN_OPS_ALERTS_PATH",
@@ -240,6 +249,7 @@ __all__ = [
     "admin_call_lines_link",
     "admin_call_lines_path",
     "admin_call_mistakes_link",
+    "admin_client_requests_link",
     "admin_healer_link",
     "client_console_redirect",
     "console_base",

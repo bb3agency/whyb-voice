@@ -635,13 +635,17 @@ async def _forwarding_and_lines(session: AsyncSession, tenant_id: UUID) -> str:
 
 
 async def _more_lines(session: AsyncSession, tenant_id: UUID, state: CallLines) -> str:
-    """How the account gets more calls at once, as the Calls at once tile offers it: a trial
-    has one, the owner adds up to the self-serve limit, and past that WHYB Voice is asked."""
-    from apps.api.tenancy.call_line_requests import open_request_for, wanted_phrase
-    from apps.api.tenancy.call_lines import SELF_SERVE_LINES_MAX, SELF_SERVE_REFUSALS
+    """How the account gets more calls at once, as the Calls at once tile offers it: a trial has
+    its own number, the owner adds up to the self-serve limit, and past that WHYB Voice is asked."""
+    from apps.api.tenancy.call_line_requests import (
+        open_request_for,
+        trial_lines_sentence,
+        wanted_phrase,
+    )
+    from apps.api.tenancy.call_lines import SELF_SERVE_LINES_MAX
 
     if state.on_trial:
-        return SELF_SERVE_REFUSALS["on_trial"]
+        return trial_lines_sentence(state.lines, "add more")
     asked = await open_request_for(session, tenant_id=tenant_id)
     if asked is not None:
         return f"They have asked for {wanted_phrase(asked)}; WHYB Voice has not answered yet."

@@ -23,6 +23,7 @@ import { useKycReviewQueue } from "@/lib/api/kycReview";
 
 import { AdminAccountMenu } from "./AdminAccountMenu";
 import { AdminCommandPalette } from "./AdminCommandPalette";
+import { CLIENT_REQUESTS_HREF, useClientRequestQueue } from "./clientRequestQueue";
 import { useNewClient } from "./newClient";
 
 /**
@@ -266,9 +267,10 @@ function NewClientButton() {
 /**
  * The header's bell: everything waiting on an operator, one number, one list.
  *
- * Four queues feed it: held accounts (`admin/holds.py`), clients asking for more calls at
+ * Five queues feed it: held accounts (`admin/holds.py`), clients asking for more calls at
  * once (`tenancy/call_line_requests`, one row per client, linking to its control), call mistakes the
- * healer could not settle (`agents/mistakes_waiting`, one row each, D-1224), and
+ * healer could not settle (`agents/mistakes_waiting`, one row each, D-1224), what else clients
+ * asked us for (`clientRequestQueue`, one row per request, D-1225), and
  * identity checks waiting for a reviewer (`compliance/kyc_admin_routes.kyc_review_queue`).
  * All are things nobody opens unprompted, which is why they belong in shell chrome rather
  * than only in the sidebar.
@@ -285,6 +287,7 @@ function AttentionBell() {
   const held = useHeldTenants();
   const reviews = useKycReviewQueue({ enabled: mayReview });
   const lineRequests = useOpenCallLineRequests();
+  const asked = useClientRequestQueue(mayReview);
   const mayOps = adminAccess(me, "ops:manage", "decide about call mistakes").allowed;
   const mistakes = useWaitingMistakes(mayOps);
 
@@ -314,6 +317,7 @@ function AttentionBell() {
       : []),
     ...(mayReview
       ? [
+          asked.queue,
           {
             label: "Identity checks to review",
             href: "/admin/kyc-reviews",
@@ -349,13 +353,16 @@ function AttentionBell() {
         void lineRequests.refetch();
         if (mayOps) void mistakes.refetch();
         if (mayReview) void reviews.refetch();
+        if (mayReview) asked.refetch();
       }}
       partial={failed && !allFailed}
       count={settled ? total : undefined}
       items={queues.flatMap<NotificationItem>((queue) =>
         // A client asking for more lines is one row each, whose link opens that client's
         // control at the number asked for: the operator acts from the bell, not a list.
-        queue.href === null && lineRequests.data && lineRequests.data.length > 0
+        queue.href === CLIENT_REQUESTS_HREF && asked.rows && asked.rows.length > 0
+          ? asked.rows
+          : queue.href === null && lineRequests.data && lineRequests.data.length > 0
           ? lineRequests.data.map((ask) => ({
               id: `call-lines:${ask.tenant_id}`,
               title: `${ask.name} wants ${ask.wanted_lines ?? "more"} call ${ask.wanted_lines === 1 ? "line" : "lines"} (has ${ask.lines_at_request})`,

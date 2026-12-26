@@ -36,6 +36,7 @@ from whyb_shared.extraction import OutcomeTag, ascii_digits
 
 from apps.api.copilot.screens import CLIENT_SCREENS, Screen, spoken
 from apps.api.core.rbac import ROLE_PERMISSIONS
+from apps.api.crm.note_language import shown_note
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.crm.schemas import LeadStatus
 from apps.api.db.like import contains_pattern, escape_like
@@ -187,7 +188,7 @@ async def calls_of(session: AsyncSession, lead_ids: list[UUID], *, limit: int) -
             text(
                 "SELECT c.id, c.lead_id, l.name, right(l.phone_e164, 4) AS last4, c.direction, "
                 "COALESCE(c.started_at, c.created_at) AS at, c.outcome_tag, "
-                "c.business_outcome_label, c.headline FROM calls c "
+                f"c.business_outcome_label, {shown_note('c', 'headline')} AS headline FROM calls c "
                 "JOIN leads l ON l.id = c.lead_id "
                 "WHERE c.lead_id = ANY(:ids) AND c.erased_subject_ref IS NULL "
                 "AND l.deleted_at IS NULL "

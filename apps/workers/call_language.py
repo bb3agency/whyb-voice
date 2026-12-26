@@ -119,6 +119,14 @@ def _script_tag_of_language(tag: str) -> str | None:
     return None
 
 
+def written_in(text: str, tag: str) -> bool:
+    """Is `text` in the letters of the language `tag`? English is Latin letters alone."""
+    own = _script_tag_of_language(tag)
+    if own is None:
+        return bool(text.strip()) and not has_indic_script(text)
+    return any(_block_of(char) == own for char in text)
+
+
 def language_name(tag: str) -> str:
     language = find_language(tag)
     return language.english_name if language is not None else tag
@@ -185,7 +193,7 @@ def unfaithful(source: str, english: str) -> list[str]:
     return [shown for key, shown in must_keep(source).items() if key not in kept]
 
 
-def _script_words(language: str, tag: str) -> str:
+def script_words(language: str, tag: str) -> str:
     """How the call-language summary must be written: in the language's own script, named
     by its endonym, because "natural spoken Telugu" alone came back in Latin letters."""
     found = find_language(tag)
@@ -224,7 +232,7 @@ def _prompt(
         asks.append(
             f'"summary_local": the summary below, written in natural spoken {language} the '
             "way a person in India would say it, mixing in English words people actually "
-            f"use, {_script_words(language, tag)}. Same facts, nothing added: every name, "
+            f"use, {script_words(language, tag)}. Same facts, nothing added: every name, "
             "number, amount, date and time unchanged."
         )
     if want_summaries and (summary_local or romanised) and not summary_en:
@@ -240,14 +248,14 @@ def _prompt(
         summary_block = f"\nSummary:\n{summary_en or summary_local or romanised}\n"
     return (
         f"You are translating a phone call from {language} into English for a business owner."
-        f"{_name_line(business_name)}"
+        f"{name_line(business_name)}"
         "\nReturn ONLY a JSON object with these keys:\n- "
         + "\n- ".join(asks)
         + f"\n{summary_block}\nLines (one JSON object per line):\n{lines}\n"
     )
 
 
-def _name_line(business_name: str) -> str:
+def name_line(business_name: str) -> str:
     """The business's own spelling of its name, quoted as data; empty without one.
 
     A name written in Telugu or Hindi script is otherwise transliterated by ear, with
@@ -289,7 +297,7 @@ def _repair_prompt(
         form = (
             "in plain English: English words and English grammar"
             if key == "summary_en"
-            else f"in natural spoken {language}, {_script_words(language, tag)}"
+            else f"in natural spoken {language}, {script_words(language, tag)}"
         )
         asks.append(
             f'"{key}": the summary below, {form}, keeping exactly: '
@@ -303,7 +311,7 @@ def _repair_prompt(
     summary_block = f"\nSummary:\n{summary_source}\n" if summaries else ""
     return (
         f"You are correcting a translation of a phone call from {language} into English for a "
-        f"business owner.{_name_line(business_name)}"
+        f"business owner.{name_line(business_name)}"
         "\nAn earlier translation of each item below lost or changed a number or a placeholder. "
         'Write it again, keeping every value listed under "keep" exactly as written there: the '
         "same digits, and each bracketed placeholder unchanged. Translate meaning, not word by "
@@ -314,7 +322,7 @@ def _repair_prompt(
     )
 
 
-async def _ask(leg: chat.ChatLeg, prompt: str) -> chat.ChatOutcome:
+async def ask(leg: chat.ChatLeg, prompt: str) -> chat.ChatOutcome:
     """One request of the pass: temperature 0, a JSON answer, reasoning off."""
     return await chat.complete(
         leg,
@@ -327,7 +335,7 @@ async def _ask(leg: chat.ChatLeg, prompt: str) -> chat.ChatOutcome:
     )
 
 
-_PROVIDER_ERRORS: Final = (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError)
+PROVIDER_ERRORS: Final = (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError)
 _SUMMARY_KEYS: Final = ("summary_local", "summary_en")
 
 
@@ -344,7 +352,7 @@ async def run_language_pass(
     """Translate `turns` (idx, REDACTED text) into English and fill whichever summary is
     missing; with only `summary_romanised` (the call's language in Latin letters, which is
     neither), both are written from it. `business_name` is the business's own spelling of
-    its name, which the English must copy (`_name_line`). A summary that comes back in the
+    its name, which the English must copy (`name_line`). A summary that comes back in the
     wrong form is dropped rather than stored as the other: an English one that
     `reads_as_romanised`, or a call-language one in Latin letters where the language has its
     own script. A provider failure returns `failed=True` with whatever earlier chunks
@@ -435,8 +443,8 @@ async def run_language_pass(
                     business_name=business_name,
                 )
                 try:
-                    outcome = await _ask(leg, prompt)
-                except _PROVIDER_ERRORS as exc:
+                    outcome = await ask(leg, prompt)
+                except PROVIDER_ERRORS as exc:
                     log.warning("call_language_pass_failed", extra={"error": type(exc).__name__})
                     result.failed = True
                     if provider_health.key_refused(exc):
@@ -481,8 +489,8 @@ async def run_language_pass(
                     business_name=business_name,
                 )
                 try:
-                    outcome = await _ask(leg, prompt)
-                except _PROVIDER_ERRORS as exc:
+                    outcome = await ask(leg, prompt)
+                except PROVIDER_ERRORS as exc:
                     log.warning("call_language_repair_failed", extra={"error": type(exc).__name__})
                     result.failed = True
                 else:
@@ -592,9 +600,11 @@ def headline_from_summary(summary: str) -> str | None:
 
 __all__ = [
     "MAX_TOKENS",
+    "PROVIDER_ERRORS",
     "REASONING_EFFORT",
     "TURNS_PER_REQUEST",
     "LanguagePass",
+    "ask",
     "call_language",
     "caller_english",
     "differs",
@@ -604,9 +614,12 @@ __all__ = [
     "is_english",
     "language_name",
     "must_keep",
+    "name_line",
     "reads_as_romanised",
     "romanised_local",
     "run_language_pass",
+    "script_words",
     "unfaithful",
     "untranslated_turns",
+    "written_in",
 ]

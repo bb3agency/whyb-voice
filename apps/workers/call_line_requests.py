@@ -109,6 +109,22 @@ async def notify_call_lines_request(ctx: dict[str, Any], payload: dict[str, Any]
         return "no_account"
     if request is None or request.id != request_id:
         return "answered"
+    return await mail_operators(
+        operator_email(
+            business=str(org[0]),
+            slug=str(org[1]),
+            request=request,
+            asked_by=asked_by,
+            tenant_id=tenant_id,
+        ),
+        attempt=attempt,
+        tenant_id=tenant_id,
+        request_id=request_id,
+    )
+
+
+async def mail_operators(message: Email, *, attempt: int, tenant_id: UUID, request_id: UUID) -> str:
+    """One client's request to every live operator. Raises `arq.Retry` when nobody got it."""
     async with untenanted_session() as session:
         operators = [
             str(r[0])
@@ -125,13 +141,6 @@ async def notify_call_lines_request(ctx: dict[str, Any], payload: dict[str, Any]
     if not operators:
         alert("WORKER_DELIVERY", "call_lines_request_no_operator_email", tenant_id=str(tenant_id))
         return "no_operator"
-    message = operator_email(
-        business=str(org[0]),
-        slug=str(org[1]),
-        request=request,
-        asked_by=asked_by,
-        tenant_id=tenant_id,
-    )
     delivered = 0
     for address in operators:
         delivered += await _send(address, message)
@@ -151,4 +160,4 @@ async def notify_call_lines_request(ctx: dict[str, Any], payload: dict[str, Any]
     return "sent"
 
 
-__all__ = ["JOB_NAME", "notify_call_lines_request", "operator_email"]
+__all__ = ["JOB_NAME", "mail_operators", "notify_call_lines_request", "operator_email"]

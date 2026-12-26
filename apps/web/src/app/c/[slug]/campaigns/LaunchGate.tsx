@@ -28,7 +28,7 @@ import { complianceCardId } from "./campaignSections";
 import { LaunchConfirm } from "./LaunchConfirm";
 import { CONSENT_SOURCES } from "./choices";
 import { Why } from "@/components/why";
-import { ContactUs } from "../CallingOutNotice";
+import { AskForLicenceCheck } from "../CallingOutNotice";
 import {
   ANSWERS_ONLY_RULE,
   blockerNote,
@@ -156,7 +156,7 @@ export function LaunchGate({
           prompt={rewritePrompt(progress.data?.agent_name ?? "this campaign's agent")}
         />
       ) : blocker.rule === ANSWERS_ONLY_RULE ? (
-        <ContactUs />
+        <AskForLicenceCheck />
       ) : undefined;
     const link = blockerDestination(blocker.rule, at, campaignId, progress.data?.agent_id);
     const detail =
