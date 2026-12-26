@@ -442,9 +442,13 @@ def enqueued_but_not_registered(
     sites: Iterable[EnqueueSite] | None = None,
     registered: set[str] | None = None,
 ) -> list[str]:
-    """Shape 3: the enqueue succeeds and the job silently never runs."""
+    """Shape 3: the enqueue succeeds and the job silently never runs.
+
+    A cron registration does not answer an enqueue: arq registers it as `cron:<name>`, so a job that
+    is on the schedule and is also asked for by name must stand in `FUNCTIONS` as well.
+    """
     call_sites = list(enqueue_sites() if sites is None else sites)
-    known = (registered_functions() | registered_crons()) if registered is None else registered
+    known = registered_functions() if registered is None else registered
     return [
         f"{site.location} enqueues {site.job!r}, which no worker registers. arq accepts "
         "the enqueue, the outbox row reads `published`, and `Worker.run_job` drops the "
@@ -595,7 +599,10 @@ def main() -> int:
             "jobs registered and never enqueued or cronned",
             registered_but_never_enqueued(functions, crons, sites),
         ),
-        ("jobs enqueued by a name no worker answers to", enqueued_but_not_registered(sites, known)),
+        (
+            "jobs enqueued by a name no worker answers to",
+            enqueued_but_not_registered(sites, functions),
+        ),
         ("enqueue sites whose job name cannot be read", unresolvable_enqueue_sites(sites)),
         ("dynamic-site exemptions that no longer hold", stale_exemptions(sites)),
     )

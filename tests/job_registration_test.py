@@ -118,7 +118,7 @@ def test_an_enqueue_for_an_unregistered_name_is_caught() -> None:
     """`notify_hot_lead_whatsapp` as it actually shipped: the call site existed, the
     registration did not."""
     sites = check_job_wiring.enqueue_sites()
-    registered = check_job_wiring.registered_functions() | check_job_wiring.registered_crons()
+    registered = check_job_wiring.registered_functions()
     assert check_job_wiring.enqueued_but_not_registered(sites, registered) == []
 
     offenders = check_job_wiring.enqueued_but_not_registered(
@@ -129,6 +129,17 @@ def test_an_enqueue_for_an_unregistered_name_is_caught() -> None:
     assert offenders, offenders
     assert all("notify_hot_lead_whatsapp" in o for o in offenders), offenders
     assert all("no worker registers" in o for o in offenders), offenders
+
+
+def test_a_cron_registration_does_not_answer_an_enqueue() -> None:
+    """arq registers a cron as `cron:<name>`. `maintenance_tick` stood on the schedule alone while
+    the maintenance screen asked for it by name, so every window planned paged us for a dropped job
+    and the guard, which counted the schedule's names, passed it."""
+    assert "maintenance_tick" in check_job_wiring.registered_crons()
+    assert "maintenance_tick" in check_job_wiring.registered_functions()
+    site = EnqueueSite(job="apply_retention", key="x::y", location="x:1")
+    assert "apply_retention" in check_job_wiring.registered_crons()
+    assert check_job_wiring.enqueued_but_not_registered([site])
 
 
 def test_the_enqueue_scan_reads_the_outbox_call_sites() -> None:

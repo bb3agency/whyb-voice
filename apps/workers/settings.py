@@ -958,6 +958,9 @@ FUNCTIONS: list[Any] = [
         # first a client heard of a planned outage would be their dashboard refusing to
         # load. The whole point of a PLANNED window is that nobody is surprised by it.
         notify_maintenance,
+        # On the schedule too. `ops/maintenance_routes._nudge` asks for it by name when a window is
+        # planned, changed or ended, and a cron's registration answers no such enqueue.
+        maintenance_tick,
     )
 ]
 
