@@ -105,3 +105,10 @@ def test_a_row_of_a_price_list_is_one_line() -> None:
     assert serialise_row(["Item", "Open\nhours"], ["Idli", "Mon to Fri\n\n10 to 6"]) == (
         "Item: Idli; Open hours: Mon to Fri 10 to 6"
     )
+
+
+def test_a_whole_number_is_kept_as_one() -> None:
+    """FAILS IF: a budget is said back on the next call as "2500000.0"."""
+    budget = ExtractionField(key="budget", label="Budget", type="number")
+    assert repr(coerce_value(budget, 2500000.0)[0]) == "2500000"
+    assert coerce_value(budget, 2.5) == (2.5, None)

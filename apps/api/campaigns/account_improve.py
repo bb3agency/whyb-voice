@@ -310,7 +310,8 @@ def _script_shape(script: Any) -> tuple[int | None, int | None]:
     if not isinstance(script, dict) or script.get("raw_override") is not None:
         return None, None
     opening = str(script.get("opening_line") or "").split()
-    steps = script.get("steps")
+    # `stages` since 10 Oct 2026, `steps` before (`CallScript.schema_version`).
+    steps = script.get("stages") or script.get("steps")
     return (len(opening) or None), (len(steps) if isinstance(steps, list) and steps else None)
 
 
