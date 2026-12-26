@@ -215,10 +215,11 @@ SUBJECTS: dict[str, str] = {
     "otp_signup": f"Your {PRODUCT} sign-up code",
     "signup_existing_account": f"You already have a {PRODUCT} account",
     "password_changed": f"Your {PRODUCT} password was changed",
+    "google_linked": f"Google sign-in was added to your {PRODUCT} account",
 }
 
 #: The kinds that carry neither a code nor a link that signs anybody in.
-WITHOUT_SECRET: Final = frozenset({"password_changed"})
+WITHOUT_SECRET: Final = frozenset({"password_changed", "google_linked"})
 
 #: The longest name an invitation prints. Both names are typed by people we have not
 #: checked, and the mail goes to an address they chose.
@@ -342,6 +343,23 @@ def render(
             url=console_links.forgot_password_link(realm),
             note=(
                 "If this wasn't you, choose a new password straight away and reply to this email."
+            ),
+            reason=SECURITY_REASON,
+        )
+
+    if kind == "google_linked":
+        return product_email(
+            subject=subject,
+            preheader="If this was you, there is nothing to do.",
+            heading="Google can now sign you in",
+            lines=[
+                f"Someone opened your {PRODUCT} account with the Google account for this email "
+                "address. That Google account can sign in to it from now on.",
+                "If this was you, there is nothing to do.",
+            ],
+            note=(
+                "If this wasn't you, change the password of that Google account first, then reply "
+                "to this email."
             ),
             reason=SECURITY_REASON,
         )

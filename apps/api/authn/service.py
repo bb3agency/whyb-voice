@@ -843,7 +843,9 @@ async def confirm_password_reset(
             await revoke_subject_sessions(
                 session, realm=realm, subject_id=subject.subject_id, now=at
             )
-            await _tell_password_changed(session, realm=realm, to=subject.email)
+            await tell_account_changed(
+                session, kind="password_changed", realm=realm, to=subject.email
+            )
     if redeemed is None or redeemed.subject_id is None or redeemed.realm != realm:
         raise _bad_token()
     if subject is None:
@@ -1053,7 +1055,7 @@ async def change_password(
             except_session_id=rotated.session_id,
             now=at,
         )
-        await _tell_password_changed(session, realm=realm, to=subject.email)
+        await tell_account_changed(session, kind="password_changed", realm=realm, to=subject.email)
     await _audit(
         action="auth.password_changed",
         realm=realm,
@@ -1191,17 +1193,21 @@ async def enqueue_admin_setup_email(session: AsyncSession, *, to: str, token: st
     )
 
 
-async def _tell_password_changed(session: AsyncSession, *, realm: str, to: str) -> None:
-    """Tell a person their password was replaced, in the transaction that replaced it.
+async def tell_account_changed(
+    session: AsyncSession,
+    *,
+    kind: Literal["password_changed", "google_linked"],
+    realm: str,
+    to: str,
+) -> None:
+    """Tell a person the way into their account changed, in the transaction that changed it.
 
     The one word an owner gets when somebody else did it (OWASP Forgot Password Cheat Sheet).
     It carries no secret and no link that works by itself.
     """
     if to:
         await enqueue_outbox(
-            session,
-            job=AUTH_EMAIL_JOB,
-            payload={"kind": "password_changed", "realm": realm, "to": to},
+            session, job=AUTH_EMAIL_JOB, payload={"kind": kind, "realm": realm, "to": to}
         )
 
 
@@ -1331,4 +1337,5 @@ __all__ = [
     "sign_in",
     "sign_out",
     "sign_out_everywhere",
+    "tell_account_changed",
 ]

@@ -386,13 +386,26 @@ async def test_a_verified_google_email_links_to_the_existing_account(
     created = await registration.complete_signup(
         email=email, code=box.sent[0]["secret"], password=GOOD_PASSWORD, name=None, ip=None
     )
-    signed_in, _ = await _sign_in(monkeypatch, email=email.upper())
+    theirs = f"g-{uuid.uuid4().hex}"
+    signed_in, _ = await _sign_in(monkeypatch, email=email.upper(), sub=theirs)
     assert signed_in.subject_id == created.subject_id
     assert signed_in.linked is True
     # A PROVED account keeps its password and its sessions: only an unproved one is reclaimed.
     assert signed_in.reclaimed is False
     assert await has_password("client", created.subject_id)
     assert (await verify_session(token=created.session.token, realm="client")).session
+    # A new way into the account is told to its address once, not at every sign-in after.
+    again, _ = await _sign_in(monkeypatch, email=email, sub=theirs)
+    assert again.linked is False
+    async with untenanted_session() as session:
+        told = await session.scalar(
+            text(
+                "SELECT count(*) FROM outbox_messages WHERE payload->>'to' = :to "
+                "AND payload->>'kind' = 'google_linked'"
+            ),
+            {"to": email},
+        )
+    assert told == 1
 
 
 async def test_linking_google_reclaims_an_unproved_account(

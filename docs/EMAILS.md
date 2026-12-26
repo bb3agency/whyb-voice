@@ -39,7 +39,8 @@ company's support desk.
 | A8 | Administrator set-up | the first administrator (`scripts/bootstrap_admin.py`) or an operator added in the console | that administrator | SEC |
 | A9 | Account address changed | an operator, or an owner (D-1232), changes a client's billing (notice) address (`workers/account_closure.py`) | the PREVIOUS address | SEC |
 | A10 | Billing address code | an owner asks to change the account's billing address (`workers/billing_address_code.py`, D-1232) | the NEW address | SEC |
-| A11 | Password changed | a password is reset by link, or changed while signed in (`authn/service._tell_password_changed`) | the login's own address, both realms | SEC |
+| A11 | Password changed | a password is reset by link, or changed while signed in (`authn/service.tell_account_changed`) | the login's own address, both realms | SEC |
+| A12 | Google sign-in added | a Google account is linked to a login that existed before (`authn/google._link`) | the login's own address | SEC |
 
 ### Account and product (`NOT`)
 
@@ -176,6 +177,7 @@ Footer reason lines:
 | A5 | You already have a {Product} account | You already have an account | Someone tried to sign up with this address. Nothing new was created. Sign in as usual, or choose a new password. | Choose a new password | Works once, expires in one hour. Your account and password have not changed. |
 | A6 | Reset your {Product} password | Reset your password | Choose a new password with the button below. | Choose a new password | Works once, expires in one hour. If you didn't ask, your password has not changed. |
 | A11 | Your {Product} password was changed | Your password was changed | The password for your {Product} account was changed. Every other device was signed out. If this was you, there is nothing to do. | Choose a new password (the page that asks for a link; the email carries no key) | If this wasn't you, choose a new password straight away and reply to this email. |
+| A12 | Google sign-in was added to your {Product} account | Google can now sign you in | Someone opened your {Product} account with the Google account for this email address. That Google account can sign in to it from now on. If this was you, there is nothing to do. | (none) | If this wasn't you, change the password of that Google account first, then reply to this email. |
 | A8 | Set up your {Product} administrator account | Set up your administrator account | You have an administrator account on {Product}. Set a password to finish. | Set your password | Works once, expires in one hour; if it expires, ask for another. |
 | A9 | Your {Product} notice address changed | Your notice address changed | Account notices for {business} now go to a different address, so this is the last one sent here. | (none: the reader may no longer have access) | Reply or telephone us straight away; we will change it back and check who asked. Neither address is named. |
 | L3 | Your code for caller alerts | Confirm this address | Someone at {business} added this address. Enter this code on the Tell my team screen. | (code; expires in 30 minutes) | You can ignore this email. Nothing is sent here without the code. |
