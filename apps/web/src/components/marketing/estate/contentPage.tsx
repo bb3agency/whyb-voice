@@ -149,7 +149,7 @@ function Block({ block, card }: { block: ContentBlock; card: PublicRateCard | nu
             <li key={step.title} className="flex gap-x-4 print:break-inside-avoid">
               <span
                 aria-hidden
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-base font-semibold text-brand-strong tabular-nums"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-base font-semibold text-brand-strong tabular-nums dark:text-brand-bright"
               >
                 {index + 1}
               </span>
