@@ -185,6 +185,10 @@ async def test_a_stored_25_default_reads_not_ready_and_no_call_is_placed_on_it(
     with pytest.raises(ProblemError) as publish:
         own_model.refuse_unofferable_own_model(own_model.own_model_for(None))
     assert publish.value.code == own_model.OWN_MODEL_NOT_OFFERED
+    # The client who pressed "Call me" chose no model: the refusal says so in whole sentences.
+    said = [publish.value.title, publish.value.detail, publish.value.remediation]
+    assert not any("model" in str(part) for part in said)
+    assert all(str(part)[0].isupper() for part in said) and str(said[1]).endswith(".")
 
 
 def test_the_own_model_floor_prices_31_at_its_list_price() -> None:
