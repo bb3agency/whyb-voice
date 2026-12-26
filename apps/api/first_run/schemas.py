@@ -83,7 +83,7 @@ class BuildStepOut(Strict):
     #: `missing`, and on the notice step `off` (the owner switched the AI notice off) or
     #: `no_room` (the greeting leaves no room for it within the engine's limit).
     state: str
-    #: The chosen voice's name, on the voice step.
+    #: The chosen voice's name as clients read it ("Clear 2"), on the voice step.
     label: str | None
     #: The chosen voice's rung, on the voice step: `studio` first, `clear` when Studio cannot
     #: be used here (D-855).

@@ -910,11 +910,12 @@ RLS_EXEMPT_TENANT_COLUMNS = {
         "Read through `agents/hosted_voices.offered_hosted_voices`, which answers the "
         "same catalogue to every tenant. Mostly a cache, NOT a ledger: refreshed whole and "
         "not in APPEND_ONLY_TABLES. "
-        "⚠ ONE COLUMN IS NOT RE-DERIVABLE and that changes what a DELETE here means: "
-        "`curation_state` is an operator's decision about what this platform sells, not a "
-        "copy of the vendor's list, which is why a voice the vendor stops listing is "
-        "stamped `withdrawn_at` rather than deleted — a delete would silently un-curate a "
-        "voice that came back. Nothing here is still PII, a credential or tenant data."
+        "⚠ TWO COLUMNS ARE NOT RE-DERIVABLE and that changes what a DELETE here means: "
+        "`curation_state` is an operator's decision about what this platform sells, and "
+        "`client_number` the number clients know the voice by (D-1241), which is why a voice "
+        "the vendor stops listing is stamped `withdrawn_at` rather than deleted: a delete "
+        "would silently un-curate a voice that came back, and free its number for another. "
+        "Nothing here is still PII, a credential or tenant data."
     ),
     "platform_voice_comparison_rounds": (
         "platform-scoped, admin realm only (D-946). An operator's blind listening round "

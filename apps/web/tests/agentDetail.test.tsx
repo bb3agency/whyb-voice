@@ -187,32 +187,14 @@ function agent(over: Partial<Agent> = {}): Agent {
   };
 }
 
-/** One named voice as `GET /v1/agents/{id}/pending` returns it, catalogue entry and all. */
-function storedVoice(label: string): NonNullable<PendingState["voice"]["live"]> {
-  const id = `sonic-3.5:${label.toLowerCase()}`;
-  return {
-    voice_id: id,
-    provider: "cartesia",
-    voice_tier: "studio",
-    catalog: {
-      id,
-      label,
-      provider: "cartesia",
-      tts_model: "sonic-3.5",
-      speaker: label.toLowerCase(),
-      gender: null,
-      languages: ["te-IN"],
-      note: "",
-      verified: false,
-    },
-  };
+/** One named voice as `GET /v1/agents/{id}/pending` returns it to a client. */
+function storedVoice(name: string): NonNullable<PendingState["voice"]["live"]> {
+  return { voice_id: "byok:pavan", name, vendor_label: null, provider: null, voice_tier: "studio", catalog: null };
 }
 
-/** A stored voice the catalogue no longer describes, rendered by its raw id. */
-function legacyVoice(
-  voiceId: string,
-): NonNullable<PendingState["voice"]["live"]> {
-  return { voice_id: voiceId, provider: "cartesia", voice_tier: "studio", catalog: null };
+/** A stored voice nothing can name any more. */
+function legacyVoice(voiceId: string): NonNullable<PendingState["voice"]["live"]> {
+  return { voice_id: voiceId, name: null, vendor_label: null, provider: null, voice_tier: "studio", catalog: null };
 }
 
 /** No staged edit, and the engine holds the voice the row names: the state an agent spends
@@ -233,11 +215,11 @@ function settled(over: Partial<PendingState> = {}): PendingState {
     // credit lot to quote a next-minute rate from, so the voice fact prints no price.
     voice_tier_rates: [],
     voice: {
-      configured: storedVoice("Ananya"),
-      live: storedVoice("Ananya"),
+      configured: storedVoice("Studio 1"),
+      live: storedVoice("Studio 1"),
       republish_required: false,
       unnamed_note: null,
-      headline: "Callers hear Ananya.",
+      headline: "Callers hear Studio 1.",
     },
     engine_verification: {
       state: "applied",
@@ -631,7 +613,7 @@ describe("which voice callers are actually hearing", () => {
     // would be quoting a price this client is not on; the whole Fact is absent instead.
     await renderClientPage(page, routes());
 
-    await screen.findByRole("heading", { name: "Callers hear Ananya" });
+    await screen.findByRole("heading", { name: "Callers hear Studio 1" });
     expect(screen.queryByRole("button", { name: "About this rate" })).toBeNull();
     // The model's own surcharges share the Settings tab; the claim is about the voice.
     expect(voiceSection().textContent).not.toContain("/ min");
@@ -648,17 +630,18 @@ describe("which voice callers are actually hearing", () => {
         "/v1/agents/agent-1/pending": {
           ...settled({
             voice: {
-              // A voice the calling platform supplies itself: no provider, no catalogue entry.
               configured: {
                 voice_id: "engine:anjali",
+                name: "Clear 1",
+                vendor_label: null,
                 provider: null,
                 voice_tier: "clear",
                 catalog: null,
               },
-              live: storedVoice("Ananya"),
+              live: storedVoice("Studio 1"),
               republish_required: true,
               unnamed_note: null,
-              headline: "Callers still hear Ananya.",
+              headline: "Callers still hear Studio 1.",
             },
           }),
           voice_tier_rates: [
@@ -687,20 +670,16 @@ describe("which voice callers are actually hearing", () => {
   it("shows one voice when the calling system is holding the configured one", async () => {
     const { container } = await renderClientPage(page, routes());
 
-    await screen.findByRole("heading", { name: "Callers hear Ananya" });
+    await screen.findByRole("heading", { name: "Callers hear Studio 1" });
     expect(container.textContent).not.toContain("New voice waiting");
   });
 
-  it("explains a raw engine ref instead of leaving an owner to guess (D-617)", async () => {
-    // THE CLIENT HALF OF THE FOUNDER'S SCREEN. `clientVoiceName` falls back to the stored
-    // id so an owner can quote it to their account manager — right, and until now silent:
-    // a live client read `sonic-3.5:b6dafaa0-…` as "the voice callers hear" with no
-    // explanation and no such voice in the picker below. The sentence is the server's, is
-    // printed verbatim, and names no vendor.
+  it("explains a voice nothing can name, and never prints its id (D-617, D-1241)", async () => {
+    // The id holds the platform's own name for the voice. The sentence beside it is the
+    // server's, printed verbatim.
     const ref = "sonic-3.5:b6dafaa0-3a87-40b2-823c-1e4cf3c07314";
-    const unnamed = { voice_id: ref, provider: "cartesia", voice_tier: "studio", catalog: null };
-    const note =
-      "The code shown is the voice platform's own reference for this voice.";
+    const unnamed = legacyVoice(ref);
+    const note = "We cannot put a name to this voice.";
     const { container } = await renderClientPage(
       page,
       routes({
@@ -710,14 +689,15 @@ describe("which voice callers are actually hearing", () => {
             live: unnamed,
             republish_required: false,
             unnamed_note: note,
-            headline: `Callers hear ${ref}.`,
+            headline: "Callers hear a voice that is no longer on our list.",
           },
         }),
       }),
     );
 
-    await screen.findByRole("heading", { name: `Callers hear ${ref}` });
+    await screen.findByRole("heading", { name: "Callers hear a voice no longer on our list" });
     expect(container.textContent).toContain(note);
+    expect(container.textContent).not.toContain(ref);
   });
 
   it("names BOTH voices when one is chosen and not yet published", async () => {
@@ -730,18 +710,18 @@ describe("which voice callers are actually hearing", () => {
       routes({
         "/v1/agents/agent-1/pending": settled({
           voice: {
-            configured: storedVoice("Ananya"),
+            configured: storedVoice("Studio 1"),
             live: legacyVoice("sonic-3.5:legacy"),
             republish_required: true,
             unnamed_note: null,
-            headline: "Callers still hear sonic-3.5:legacy.",
+            headline: "Callers still hear a voice that is no longer on our list.",
           },
         }),
       }),
     );
 
-    await screen.findByRole("heading", { name: "Callers hear sonic-3.5:legacy" });
-    expect(screen.getByText(/New voice waiting:/).textContent).toBe("New voice waiting: Ananya. Not on calls yet.");
+    await screen.findByRole("heading", { name: "Callers hear a voice no longer on our list" });
+    expect(screen.getByText(/New voice waiting:/).textContent).toBe("New voice waiting: Studio 1. Not on calls yet.");
   });
 
   it("says a published agent's voice is unknown rather than claiming it is the configured one", async () => {
@@ -753,7 +733,7 @@ describe("which voice callers are actually hearing", () => {
       routes({
         "/v1/agents/agent-1/pending": settled({
           voice: {
-            configured: storedVoice("Ananya"),
+            configured: storedVoice("Studio 1"),
             live: null,
             republish_required: true,
             unnamed_note: null,
@@ -764,8 +744,8 @@ describe("which voice callers are actually hearing", () => {
     );
 
     await screen.findByRole("heading", { name: "We cannot say which voice callers hear" });
-    expect(container.textContent).not.toContain("Callers hear Ananya");
-    expect(screen.getByText(/New voice waiting:/).textContent).toBe("New voice waiting: Ananya. Not on calls yet.");
+    expect(container.textContent).not.toContain("Callers hear Studio 1");
+    expect(screen.getByText(/New voice waiting:/).textContent).toBe("New voice waiting: Studio 1. Not on calls yet.");
   });
 
   it("says an unpublished agent has no voice in force at all", async () => {
@@ -779,7 +759,7 @@ describe("which voice callers are actually hearing", () => {
           published: false,
           agent_status: "draft",
           voice: {
-            configured: storedVoice("Ananya"),
+            configured: storedVoice("Studio 1"),
             live: null,
             republish_required: false,
             unnamed_note: null,
@@ -789,7 +769,7 @@ describe("which voice callers are actually hearing", () => {
       }),
     );
 
-    await screen.findByRole("heading", { name: "No caller hears it yet" });
+    await screen.findByRole("heading", { name: "Chosen, used once switched on" });
     expect(container.textContent).not.toContain("New voice waiting");
   });
 });

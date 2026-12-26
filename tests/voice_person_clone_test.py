@@ -1,9 +1,9 @@
-"""A cloned voice of a real person, offered to Studio clients under a name we give it (D-721).
+"""A cloned voice of a real person, offered to Studio clients under its number (D-721, D-1241).
 
-The voice is marked by an operator; until the speaker's consent is recorded, and it has a
-name of our own, it cannot be switched on and is never on a client's picker. Every record
-and every change to it is audited. Clients see the operator's name for the voice and never
-the provider's, so they are not told whose voice it is.
+The voice is marked by an operator; until the speaker's consent is recorded it cannot
+be switched on and is never on a client's picker. Every record and every change to it is
+audited. Clients see "Studio 3" and never the provider's name, so they are not told whose
+voice it is.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ import pytest
 from apps.api.agents import engine_catalogue_routes
 from apps.api.agents.engine_catalogue_routes import engine_catalogue
 from apps.api.agents.hosted_voices import (
-    name_reveals_speaker,
     set_hosted_curation,
     set_person_clone,
 )
@@ -122,7 +121,7 @@ def _code(response: Response) -> str:
     return str(response.json()["type"]).rsplit("/", 1)[-1]
 
 
-async def test_a_marked_clone_cannot_be_offered_until_its_consent_and_name_are_recorded(
+async def test_a_marked_clone_cannot_be_offered_until_its_consent_is_recorded(
     operator: tuple[dict[str, str], UUID],
     hosted_rows: CatalogueRows,
     consent_store: dict[str, bytes],
@@ -142,16 +141,6 @@ async def test_a_marked_clone_cannot_be_offered_until_its_consent_and_name_are_r
                 json={"voice_id": voice, "state": "enabled"},
             )
             recorded = await _record(http, headers, voice)
-            without_name = await http.patch(
-                "/v1/ops/voices/hosted",
-                headers=headers,
-                json={"voice_id": voice, "state": "enabled"},
-            )
-            named = await http.patch(
-                "/v1/ops/voices/hosted/display-name",
-                headers=headers,
-                json={"voice_id": voice, "display_label": "Aditya"},
-            )
             enabled = await http.patch(
                 "/v1/ops/voices/hosted",
                 headers=headers,
@@ -169,8 +158,6 @@ async def test_a_marked_clone_cannot_be_offered_until_its_consent_and_name_are_r
     assert consent["has_document"] is True
     # The document is kept sealed, never as the bytes uploaded.
     assert len(consent_store) == 1 and PDF not in next(iter(consent_store.values()))
-    assert _code(without_name) == "voice_clone_name_missing"
-    assert named.status_code == 200 and named.json()["voice"]["label"] == "Aditya"
     assert enabled.status_code == 200, enabled.text
     assert enabled.json()["voice"]["offered"] is True
 
@@ -288,27 +275,7 @@ async def test_the_signed_document_is_served_back_and_its_reading_audited(
     assert _code(not_a_document) == "voice_consent_document_format"
 
 
-async def test_a_name_that_says_whose_voice_it_is_is_refused(
-    operator: tuple[dict[str, str], UUID],
-    hosted_rows: CatalogueRows,
-    consent_store: dict[str, bytes],
-) -> None:
-    headers, _ = operator
-    voice = await hosted_rows.add("byok", state="disabled")
-    with selected(HostingEngine()):
-        async with _http() as http:
-            await _record(http, headers, voice, speaker="Srinivas Rao")
-            refused = await http.patch(
-                "/v1/ops/voices/hosted/display-name",
-                headers=headers,
-                json={"voice_id": voice, "display_label": "Srinivas"},
-            )
-    assert _code(refused) == "voice_clone_name_reveals_speaker"
-    assert name_reveals_speaker("Voice of Rao", "Srinivas Rao")
-    assert not name_reveals_speaker("Aditya", "K. Srinivas Rao")
-
-
-async def test_a_client_sees_the_name_we_gave_it_and_never_the_providers(
+async def test_a_client_sees_a_clone_by_its_number_and_never_by_the_speakers_name(
     operator: tuple[dict[str, str], UUID],
     hosted_rows: CatalogueRows,
     consent_store: dict[str, bytes],
@@ -319,11 +286,6 @@ async def test_a_client_sees_the_name_we_gave_it_and_never_the_providers(
     with selected(HostingEngine()):
         async with _http() as http:
             await _record(http, headers, voice)
-            await http.patch(
-                "/v1/ops/voices/hosted/display-name",
-                headers=headers,
-                json={"voice_id": voice, "display_label": "Aditya"},
-            )
             enabled = await http.patch(
                 "/v1/ops/voices/hosted",
                 headers=headers,
@@ -335,7 +297,8 @@ async def test_a_client_sees_the_name_we_gave_it_and_never_the_providers(
         )
         catalogue = await engine_catalogue(client)
     offered = {v.voice_id: v for v in catalogue.voices}
-    assert offered[voice].label == "Aditya" and offered[voice].rung == "studio"
+    assert offered[voice].label == enabled.json()["voice"]["client_name"]
+    assert offered[voice].label.startswith("Studio ") and offered[voice].rung == "studio"
     assert "Sri" not in offered[voice].model_dump_json()
 
 
@@ -347,10 +310,7 @@ async def test_a_clone_whose_consent_is_cleared_leaves_the_picker_even_if_left_e
     voice = await hosted_rows.add("byok", state="enabled")
     async with admin_session() as session:
         await session.execute(
-            text(
-                "UPDATE platform_voice_catalog SET person_clone = true, display_label = 'Aditya' "
-                "WHERE voice_id = :v"
-            ),
+            text("UPDATE platform_voice_catalog SET person_clone = true WHERE voice_id = :v"),
             {"v": voice},
         )
     with selected(HostingEngine()):

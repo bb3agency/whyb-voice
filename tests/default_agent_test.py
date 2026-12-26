@@ -137,16 +137,27 @@ def test_the_admins_voice_wins_where_this_account_may_use_it() -> None:
     gauri = _voice("engine:g", accent="te-IN", label="Gauri")
 
     got = choose_voice([sita, uma], [bindu], None, preferred="byok:u")
-    assert got is not None and (got.row.label, got.rung, got.fallback) == ("Uma", "studio", None)
+    assert got is not None and (got.row.vendor_label, got.rung, got.fallback) == (
+        "Uma",
+        "studio",
+        None,
+    )
     # A Clear voice the admin chose carries no "instead of Studio" reason.
     got = choose_voice([sita], [bindu, gauri], None, preferred="engine:g")
-    assert got is not None and (got.row.label, got.rung, got.fallback) == ("Gauri", "clear", None)
+    assert got is not None and (got.row.vendor_label, got.rung, got.fallback) == (
+        "Gauri",
+        "clear",
+        None,
+    )
     # Studio closed to this account: its Studio choice gives way, with the reason.
     got = choose_voice([uma], [bindu], "studio_minutes_used", preferred="byok:u")
-    assert got is not None and (got.row.label, got.fallback) == ("Bindu", "studio_minutes_used")
+    assert got is not None and (got.row.vendor_label, got.fallback) == (
+        "Bindu",
+        "studio_minutes_used",
+    )
     # Not among this account's candidates (another language, or no longer offered).
     got = choose_voice([sita], [bindu], None, preferred="byok:other")
-    assert got is not None and got.row.label == "Sita"
+    assert got is not None and got.row.vendor_label == "Sita"
 
 
 def test_a_mans_default_gets_a_mans_voice_and_no_womans_flags() -> None:
@@ -156,11 +167,11 @@ def test_a_mans_default_gets_a_mans_voice_and_no_womans_flags() -> None:
     bindu = _voice("engine:b", accent="te-IN", label="Bindu")
 
     got = choose_voice([sita, ravi], [bindu], None, gender="male")
-    assert got is not None and (got.row.label, got.not_female) == ("Ravi", False)
+    assert got is not None and (got.row.vendor_label, got.not_female) == ("Ravi", False)
     got = choose_voice([sita], [bindu, gopal], None, gender="male")
-    assert got is not None and (got.row.label, got.fallback) == ("Gopal", "no_studio_voice")
+    assert got is not None and (got.row.vendor_label, got.fallback) == ("Gopal", "no_studio_voice")
     got = choose_voice([sita], [bindu], None, gender="male")
-    assert got is not None and (got.row.label, got.not_female) == ("Sita", False)
+    assert got is not None and (got.row.vendor_label, got.not_female) == ("Sita", False)
 
 
 # ------------------------------------------------------------------ the console setting

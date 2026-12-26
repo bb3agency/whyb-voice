@@ -189,10 +189,13 @@ class CatalogueRows:
                     "INSERT INTO platform_voice_catalog (voice_id, engine_voice_id, label, "
                     "tts_model, provider, languages, is_custom, synced_at, curation_state, "
                     "origin, withdrawn_at, engine_clone_id, accent, preview_object_key, "
-                    "preview_content_type, preview_source, vendor_band) "
+                    "preview_content_type, preview_source, vendor_band, client_number) "
                     "VALUES (:id, :vendor, :label, "
                     ":source, :provider, ARRAY['te-IN','hi-IN','en-IN'], :custom, now(), "
-                    ":state, :origin, :withdrawn, :clone, :accent, :key, :ctype, :psource, :band)"
+                    ":state, :origin, :withdrawn, :clone, :accent, :key, :ctype, :psource, :band, "
+                    # As its first switching on would have numbered it (`agents/voice_names`).
+                    "CASE WHEN :state = 'enabled' THEN (SELECT COALESCE(max(client_number), 0) "
+                    "+ 1 FROM platform_voice_catalog WHERE tts_model = :source) END)"
                 ),
                 {
                     "id": voice_id,

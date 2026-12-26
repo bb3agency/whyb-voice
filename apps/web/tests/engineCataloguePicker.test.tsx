@@ -33,6 +33,7 @@ const CATALOGUE: EngineCatalogue = {
     {
       voice_id: "engine:3b7e",
       label: "Anjali",
+      vendor_label: null,
       rung: "clear",
       language_note: "Speaks Telugu, Hindi and English.",
       tones: [],
@@ -48,6 +49,7 @@ const CATALOGUE: EngineCatalogue = {
     {
       voice_id: "engine:kiran",
       label: "Kiran",
+      vendor_label: null,
       rung: "clear",
       language_note: "Speaks Telugu.",
       tones: [],
@@ -63,6 +65,7 @@ const CATALOGUE: EngineCatalogue = {
     {
       voice_id: "engine:priya",
       label: "Priya",
+      vendor_label: null,
       rung: "clear",
       language_note: "Speaks Hindi.",
       tones: [],
@@ -78,6 +81,7 @@ const CATALOGUE: EngineCatalogue = {
     {
       voice_id: "byok:meera",
       label: "Meera",
+      vendor_label: null,
       rung: "studio",
       language_note: "Speaks English.",
       tones: [],
@@ -147,6 +151,21 @@ describe("the platform voice picker", () => {
     expect(within(studio).getByRole("radio", { name: /Meera/ })).toBeTruthy();
     // Clear is read first.
     expect(clear.compareDocumentPosition(studio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("never prints the platform's own name for a voice to a client (D-1241)", async () => {
+    const [first, ...rest] = CATALOGUE.voices;
+    const { container } = await renderClientPage(<Picker />, {
+      [ENGINE_CATALOGUE_PATH]: {
+        ...CATALOGUE,
+        voices: [{ ...first!, label: "Clear 2", vendor_label: "Kavitha" }, ...rest],
+      },
+      [`GET ${AGENT_PATH}`]: agentRow({ id: AGENT }),
+    });
+
+    await screen.findByRole("radio", { name: /Clear 2/ });
+    expect(screen.getByRole("button", { name: "Play the preview of Clear 2" })).toBeTruthy();
+    expect(container.innerHTML).not.toContain("Kavitha");
   });
 
   it("explains Studio rather than listing it when the account cannot have it", async () => {
@@ -254,6 +273,7 @@ describe("the platform voice picker", () => {
       const anusha = {
         voice_id: "byok:anusha",
         label: "Anusha",
+        vendor_label: null,
         rung: "studio" as const,
         language_note: "Speaks Telugu.",
         tones: [],

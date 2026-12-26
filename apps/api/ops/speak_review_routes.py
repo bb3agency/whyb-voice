@@ -439,7 +439,9 @@ async def read_review(
         calls_read=usage.calls if usage is not None else None,
         calls_days=spoken_usage.WINDOW_DAYS,
         hear=(
-            HearHelpOut(voice=speaks[1].label, inr_per_character=_inr_per_character(speaks[1]))
+            HearHelpOut(
+                voice=speaks[1].operator_name, inr_per_character=_inr_per_character(speaks[1])
+            )
             if speaks is not None
             else None
         ),

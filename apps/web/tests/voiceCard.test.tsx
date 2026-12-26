@@ -20,6 +20,7 @@ const PATH = `/v1/agents/${AGENT}`;
 
 function voice(over: Partial<EngineCatalogueVoice> & Pick<EngineCatalogueVoice, "voice_id" | "label" | "rung">): EngineCatalogueVoice {
   return {
+    vendor_label: null,
     language_note: "",
     tones: [],
     gender: null,

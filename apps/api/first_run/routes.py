@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.agents.default_agent import read_default_agent
 from apps.api.agents.languages import OfferedLanguage
 from apps.api.agents.starters import StarterJob
+from apps.api.agents.voice_names import client_voice_names
 from apps.api.agents.voice_pick import gender_of, pick_voice
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
@@ -76,12 +77,16 @@ Owner = Annotated[Principal, Depends(requires("org:manage"))]
 _MANAGE = permission_meta("org:manage")
 
 
-def _step_out(step: BuildStep, found: dict[str, Any]) -> BuildStepOut:
-    """One build step as the worker wrote it; a step it has not reached is `waiting`."""
+def _step_out(step: BuildStep, found: dict[str, Any], names: dict[str, str]) -> BuildStepOut:
+    """One build step as the worker wrote it; a step it has not reached is `waiting`. `names`
+    is what a client calls each voice."""
+    if step == "voice" and "voice_id" not in found:
+        # Written before the step kept the voice's id: which voice it speaks of is not known.
+        found = {"state": found["state"]} if "state" in found else {}
     return BuildStepOut(
         step=step,
         state=str(found.get("state", "waiting")),
-        label=found.get("label"),
+        label=names.get(str(found.get("voice_id"))),
         rung=found.get("rung"),
         fallback=found.get("fallback"),
         not_female=bool(found.get("not_female", False)),
@@ -104,7 +109,9 @@ async def _out(session: AsyncSession, tenant_id: UUID) -> FirstRunOut:
         )
         for question in state.questions
     ]
-    steps = [_step_out(step, state.build_steps.get(step) or {}) for step in BUILD_STEPS]
+    chosen = (state.build_steps.get("voice") or {}).get("voice_id")
+    names = await client_voice_names(session, [str(chosen)] if chosen else [])
+    steps = [_step_out(step, state.build_steps.get(step) or {}, names) for step in BUILD_STEPS]
     return FirstRunOut(
         due=state.due,
         jobs=cast("list[StarterJob]", state.jobs),
@@ -412,7 +419,6 @@ async def put_agent(payload: AgentIn, request: Request, principal: Owner) -> Fir
         if picked is not None:
             voice = {
                 "voice_id": picked.row.voice_id,
-                "label": picked.row.label,
                 "rung": picked.rung,
                 "fallback": picked.fallback,
                 "not_female": picked.not_female,

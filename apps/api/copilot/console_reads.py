@@ -45,6 +45,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.lead_fields import core_fields
 
 from apps.api.agents import roster, voice_tuning
+from apps.api.agents.engine_catalogue_routes import EngineCatalogueVoiceOut
+from apps.api.agents.voice_names import client_voice_names
 from apps.api.billing.display import display_decimal, display_inr
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.billing.service import plan_tier_of
@@ -180,12 +182,12 @@ async def _agent_detail(
         )
     ).scalar()
     jobs = await _jobs_noting(session, agent_id)
+    voice = await _voice_name(session, agent.engine_voice_id, staff=context.role in ADMIN_ROLES)
     lines = [
         f"Agent {agent.name}: {agent.direction}, {agent.status}, "
         + ("published to the phone system" if agent.published else "not published yet")
         + f", speaks {agent.language_primary}, {agent.inbound_number_count} number(s).",
-        f"Voice: {await _voice_name(session, agent.engine_voice_id)}. "
-        f"Model tier: {agent.llm_tier_label}.",
+        f"Voice: {voice}. Model tier: {agent.llm_tier_label}.",
         # The roster carries the ACCOUNT's two switches (D-1021): one pair for every call.
         "Opening notices (set for the whole account, `account_switch_set`): AI notice "
         + ("ON" if agent.ai_disclosure_enabled else "off")
@@ -215,14 +217,20 @@ async def _agent_detail(
     return _clean("\n".join(lines)) + f"\n[agent_id {agent_id}]"
 
 
-async def _voice_name(session: AsyncSession, voice_id: str | None) -> str:
-    """The voice's name on the Voices screen; its id would mean nothing to the person."""
-    from apps.api.copilot.console_actions import voice_labels
+async def _voice_name(session: AsyncSession, voice_id: str | None, *, staff: bool) -> str:
+    """The voice as this reader's screens name it: "Clear 2", and to our own staff the
+    provider's name with it. A client's Pip is never told the id, which holds that name."""
+    from apps.api.agents.hosted_voices import read_hosted_voice
 
     if voice_id is None:
         return "the platform default"
-    name = (await voice_labels(session, [voice_id])).get(voice_id)
-    return f"{name} [voice_id {voice_id}]" if name else "chosen, but its name is not on file"
+    unknown = "chosen, but its name is not on file"
+    if not staff:
+        return (await client_voice_names(session, [voice_id])).get(voice_id, unknown)
+    try:
+        return (await read_hosted_voice(session, voice_id)).operator_name
+    except ProblemError:
+        return unknown
 
 
 async def _voice_tuning_line(session: AsyncSession, agent_id: UUID) -> str:
@@ -1207,6 +1215,14 @@ async def _team_members(
 # --- voices_offered --------------------------------------------------------------------
 
 
+def _voice_line(voice: EngineCatalogueVoiceOut) -> str:
+    """One voice with what tells it from the others: its name says only its tier. The name is
+    also what `agent_edit` takes."""
+    name = f"{voice.label} ({voice.vendor_label})" if voice.vendor_label else voice.label
+    facts = [voice.gender, ", ".join(voice.tones), voice.language_note]
+    return " · ".join([name, *(fact for fact in facts if fact)])
+
+
 async def _voices_offered(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
@@ -1220,10 +1236,7 @@ async def _voices_offered(
     rows = [voice for voice in catalogue.voices if voice.offerable][:MAX_ROWS]
     if not rows:
         return _clean(catalogue.note or "No voice can be chosen on this account right now.")
-    lines = [
-        _clean(f"- {voice.label} · {voice.rung.capitalize()}") + f" [voice_id {voice.voice_id}]"
-        for voice in rows
-    ]
+    lines = [_clean(f"- {_voice_line(voice)}") for voice in rows]
     return _listing(lines, shown_of="voices", nothing="No voice can be chosen right now.")
 
 
@@ -1594,8 +1607,8 @@ CONSOLE_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
     ReadTool(
         name="voices_offered",
         description=(
-            "The voices an agent can be switched to on this account right now, with the "
-            "id `agent_edit` takes."
+            "The voices an agent can be switched to on this account right now, each by the "
+            "name `agent_edit` takes, with its gender, tone and language."
         ),
         parameters=_object({}),
         permission="agents:read",

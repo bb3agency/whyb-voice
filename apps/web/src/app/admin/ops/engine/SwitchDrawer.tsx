@@ -36,7 +36,7 @@ const FIRST_SHOWN = 20;
 /** A language as people say it, whether the server sent its name or its code ("hi"). */
 const spoken = (language: string): string => languageName(language) ?? language;
 
-/** "Kavitha", or "Kavitha, whose own language is Telugu, not Hindi" when it is not the agent's. */
+/** "Clear 2 (Kavitha)", or "Clear 2 (Kavitha), whose own language is Telugu, not Hindi" when it is not the agent's. */
 export function newVoice(
   agent: Pick<SwitchPreview["agents"][number], "new_voice" | "new_voice_language" | "language">,
 ): string {

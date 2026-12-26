@@ -862,7 +862,7 @@ export function agentScript(over: Record<string, unknown> = {}) {
  * builder reads it for the voice tier its "Put it live" step names.
  */
 export function settledPending(over: Record<string, unknown> = {}) {
-  const clear = { voice_id: "engine:anika", provider: null, voice_tier: "clear", catalog: null };
+  const clear = { voice_id: "engine:anika", name: "Clear 2", vendor_label: null, provider: null, voice_tier: "clear", catalog: null };
   return {
     agent_id: "agent-1",
     agent_status: "live",
@@ -877,7 +877,7 @@ export function settledPending(over: Record<string, unknown> = {}) {
       configured: clear,
       live: clear,
       republish_required: false,
-      headline: "Callers hear Anika.",
+      headline: "Callers hear Clear 2.",
       unnamed_note: null,
     },
     voice_tier_rates: [

@@ -685,7 +685,7 @@ async def _plan_voice_curation(
             f"{using} agent(s) use this voice, and a voice in use cannot be archived; move "
             "them to another voice first, or propose `disabled` to stop new choices"
         )
-    label = strip_invisible(row.label)
+    label = strip_invisible(row.operator_name)
     return Plan(
         object_id=parsed.voice_id,
         title="Change whether clients may choose this voice",

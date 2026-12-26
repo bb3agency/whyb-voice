@@ -26,6 +26,7 @@ export function operatorEngineCatalogue(over: Partial<EngineCatalogue> = {}): En
       {
         voice_id: "engine:anjali",
         label: "Anjali",
+        vendor_label: null,
         rung: "clear",
         language_note: "Speaks Telugu, Hindi and English.",
         tones: [],
@@ -41,6 +42,7 @@ export function operatorEngineCatalogue(over: Partial<EngineCatalogue> = {}): En
       {
         voice_id: "byok:meera",
         label: "Meera",
+        vendor_label: null,
         rung: "studio",
         language_note: "Speaks English.",
         tones: [],

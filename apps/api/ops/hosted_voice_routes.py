@@ -5,7 +5,6 @@
     POST   /v1/ops/voices/hosted              ADD one synced voice (audited); arrives disabled
     PATCH  /v1/ops/voices/hosted              enable | disable | archive one (audited)
     GET    /v1/ops/voices/hosted/agents       the agents set to one voice, in every account
-    PATCH  /v1/ops/voices/hosted/display-name  the name clients see (audited)
     PATCH  /v1/ops/voices/hosted/tags          its tone and gender, the shelf's filters
                                               (audited; D-1053)
     PATCH  /v1/ops/voices/hosted/person-clone  mark a cloned voice of a real person (step-up,
@@ -84,7 +83,6 @@ from apps.api.agents.hosted_voices import (
     record_level,
     record_preview,
     rung_of_source,
-    set_display_label,
     set_hosted_curation,
     set_person_clone,
     set_voice_tags,
@@ -236,12 +234,6 @@ class VoiceUsageOut(Strict):
         )
 
 
-class SetDisplayLabelIn(Strict):
-    voice_id: str = Field(min_length=1, max_length=255)
-    #: The name clients see; null or blank goes back to the provider's own name.
-    display_label: str | None = Field(default=None, max_length=60)
-
-
 class SetVoiceTagsIn(Strict):
     voice_id: str = Field(min_length=1, max_length=255)
     #: How the voice sounds; the whole set, replacing what it had. Empty clears it.
@@ -267,6 +259,8 @@ class HostedVoiceOut(Strict):
     """One hosted voice as the operator's table shows it."""
 
     voice_id: str
+    #: What an operator calls it: both names, "Clear 2 (Pavan)", or the provider's alone while
+    #: clients were never offered it.
     label: str
     #: `engine` — the platform's own voice or our clone; `byok` — a voice of our Cartesia
     #: key (Studio).
@@ -304,9 +298,10 @@ class HostedVoiceOut(Strict):
     company: str
     #: The provider's own id for the voice, for an operator to copy; never shown to a client.
     vendor_id: str
-    #: The provider's own name. `label` is what clients see: `display_label` when set.
+    #: The provider's own name for the voice; never shown to a client.
     vendor_label: str
-    display_label: str | None
+    #: The name clients see ("Clear 2"), or null until the voice is first offered (D-1241).
+    client_name: str | None
     #: The accent or language tag (`accent`) as a person reads it.
     accent_label: str | None
     #: The provider's word for its gender, when its listing gives one.
@@ -340,7 +335,7 @@ class HostedVoiceOut(Strict):
             company=_COMPANIES.get(row.provider, row.provider),
             vendor_id=row.vendor_id,
             vendor_label=row.vendor_label,
-            display_label=row.display_label,
+            client_name=None if row.client_number is None else row.client_name,
             accent_label=accent_name(row.accent),
             gender=row.gender,
             gender_tag=row.gender_tag,
@@ -364,7 +359,7 @@ class HostedVoiceOut(Strict):
             ),
             clone_blocker=None if refusal is None else refusal.title,
             voice_id=row.voice_id,
-            label=row.label,
+            label=row.operator_name,
             source=row.source,
             rung=rung_of_source(engine, row.source) if row.sold else None,
             # A Clear voice of our Sarvam key is filed in no vendor band.
@@ -754,7 +749,7 @@ async def add_hosted(
     return HostedVoiceWriteOut(
         voice=await _out(session, row, engine=engine.name),
         next_step=(
-            f"{row.label} was added. "
+            f"{row.operator_name} was added. "
             + (
                 "Enable it to offer it to clients."
                 if row.preview_available
@@ -798,14 +793,17 @@ async def set_hosted_state(
         },
     )
     if row.state == "enabled":
-        step = f"{row.label} can now be chosen for an agent."
+        step = (
+            f"{row.vendor_label} can now be chosen for an agent. Clients see it as "
+            f"{row.client_name}."
+        )
     elif out.used_by.total:
         step = (
-            f"{row.label} can no longer be chosen. The {out.used_by.total} agent(s) on it keep "
-            "it until each is moved to another voice."
+            f"{row.operator_name} can no longer be chosen. The {out.used_by.total} agent(s) on it "
+            "keep it until each is moved to another voice."
         )
     else:
-        step = f"{row.label} can no longer be chosen. No agent uses it."
+        step = f"{row.operator_name} can no longer be chosen. No agent uses it."
     return HostedVoiceWriteOut(voice=out, next_step=step)
 
 
@@ -832,43 +830,6 @@ async def hosted_voice_agents(
     return HostedVoiceAgentsOut(
         voice_id=voice_id,
         agents=[HostedVoiceAgentOut.of(a) for a in agents],
-    )
-
-
-@router.patch(
-    "/hosted/display-name",
-    response_model=HostedVoiceWriteOut,
-    openapi_extra=permission_meta("ops:manage"),
-    summary="Set the name clients see for one hosted voice (audited)",
-    description=(
-        "Clients see this name instead of the provider's; null or blank goes back to the "
-        "provider's name. The sync never changes it. For a cloned voice of a real person it "
-        "may not contain the speaker's name (`voice_clone_name_reveals_speaker`)."
-    ),
-)
-async def set_hosted_display_name(
-    payload: SetDisplayLabelIn, session: GlobalSession, request: Request, principal: VoiceCurator
-) -> HostedVoiceWriteOut:
-    engine = _hosting_engine()
-    before = await read_hosted_voice(session, payload.voice_id)
-    row = await set_display_label(
-        session, voice_id=payload.voice_id, display_label=payload.display_label
-    )
-    await _audit(
-        session,
-        request,
-        principal,
-        action="ops.hosted_voice_display_name_set",
-        voice_id=row.voice_id,
-        summary={
-            "voice_id": row.voice_id,
-            "display_label": row.display_label,
-            "previous": before.display_label,
-        },
-    )
-    return HostedVoiceWriteOut(
-        voice=await _out(session, row, engine=engine.name),
-        next_step=f"Clients see this voice as {row.label}.",
     )
 
 
@@ -939,7 +900,7 @@ def _consent_summary(consent: CloneConsent | None) -> dict[str, object] | None:
     description=(
         "A voice marked as a person's clone cannot be offered until the speaker's consent is "
         "recorded (D-721). Marking an offered voice that could not stay offered is refused "
-        "(`voice_clone_consent_missing`, `voice_clone_name_missing`). Unmarking keeps the "
+        "(`voice_clone_consent_missing`). Unmarking keeps the "
         "consent record and its document. Requires "
         "`X-Confirm-Action: set_voice_person_clone:<voice_id>`."
     ),
@@ -1066,14 +1027,7 @@ async def record_hosted_clone_consent(
     )
     return HostedVoiceWriteOut(
         voice=await _out(session, row, engine=engine.name),
-        next_step=(
-            "The speaker's consent is recorded. "
-            + (
-                "Give the voice the name clients will see, then offer it."
-                if row.display_label is None
-                else "The voice can now be offered."
-            )
-        ),
+        next_step=("The speaker's consent is recorded. The voice can now be offered."),
     )
 
 
@@ -1155,7 +1109,7 @@ async def upload_preview(
     )
     return HostedVoiceWriteOut(
         voice=await _out(session, row, engine=engine.name),
-        next_step=f"{row.label} now has a preview.",
+        next_step=f"{row.operator_name} now has a preview.",
     )
 
 
@@ -1191,7 +1145,7 @@ async def fetch_preview(
     )
     return HostedVoiceWriteOut(
         voice=await _out(session, row, engine=engine.name),
-        next_step=f"{row.label} now has a preview.",
+        next_step=f"{row.operator_name} now has a preview.",
     )
 
 

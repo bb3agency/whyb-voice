@@ -175,9 +175,9 @@ async def test_a_voice_of_the_agents_own_language_comes_before_a_matching_tone(
                 )
         return found.now, found.now_language, found.language
 
-    assert await change() == (telugu[-12:], "Telugu", "Hindi")
+    assert await change() == (await _operator_name(telugu), "Telugu", "Hindi")
     on_offer.add(hindi := await _add(voices, _sarvam("hi"), gender="male", accent="hi"))
-    assert await change() == (hindi[-12:], None, None)
+    assert await change() == (await _operator_name(hindi), None, None)
 
 
 async def test_a_stand_in_the_next_engine_lacks_is_replaced_and_its_own_voice_comes_back(
@@ -264,10 +264,17 @@ async def test_the_client_is_shown_the_voice_its_callers_hear_after_a_move(
         assert state.voice.configured is not None
         return out.engine_voice_id, state.voice.configured.voice_id, state.voice.headline
 
-    labels = {r.voice_id: r.label for r in await _catalogue_rows()}
+    names = {r.voice_id: r.client_name for r in await _catalogue_rows()}
     page, panel, headline = await shown()
     assert (page, panel) == (stand_in, stand_in)
-    assert str(labels[stand_in]) in headline
+    assert names[stand_in] in headline
+
+
+async def _operator_name(voice_id: str) -> str:
+    """Both names: an operator reading the switch has to tell the voices apart (D-1241)."""
+    [row] = [r for r in await _catalogue_rows() if r.voice_id == voice_id]
+    assert row.operator_name == f"{row.client_name} ({voice_id[-12:]})"
+    return str(row.operator_name)
 
 
 async def _catalogue_rows() -> list[Any]:

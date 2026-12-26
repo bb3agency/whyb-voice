@@ -1108,9 +1108,8 @@ def _voice(
         voice_id=voice_id,
         source=source,  # type: ignore[arg-type]
         vendor_id=voice_id,
-        label=label,
         vendor_label=label,
-        display_label=None,
+        client_number=1,
         provider="cartesia" if source == "byok" else "sarvam",
         accent=accent,
         description=None,
@@ -1134,7 +1133,7 @@ def _voice(
 
 def _ranked(rows: list[HostedVoiceRow], rung: str, attested: set[str]) -> list[str]:
     return [
-        row.label
+        row.vendor_label
         for row in rank_voices(
             rows,
             rung=rung,  # type: ignore[arg-type]
@@ -1164,13 +1163,13 @@ def test_studio_is_picked_first_and_clear_stands_in_with_the_reason() -> None:
     studio = [_voice("byok:c", accent="te-IN", label="Chitra", source="byok")]
     clear = [_voice("engine:b", accent="te-IN", label="Bindu")]
     first = choose_voice(studio, clear, None)
-    assert first is not None and (first.row.label, first.rung, first.fallback) == (
+    assert first is not None and (first.row.vendor_label, first.rung, first.fallback) == (
         "Chitra",
         "studio",
         None,
     )
     used = choose_voice(studio, clear, "studio_minutes_used")
-    assert used is not None and (used.row.label, used.rung, used.fallback) == (
+    assert used is not None and (used.row.vendor_label, used.rung, used.fallback) == (
         "Bindu",
         "clear",
         "studio_minutes_used",
@@ -1190,7 +1189,7 @@ def test_anjali_gets_a_womans_voice_studio_first_then_clear_then_the_best_flagge
     def picked(studio: list[HostedVoiceRow], clear: list[HostedVoiceRow], hindrance: Any) -> Any:
         got = choose_voice(studio, clear, hindrance)
         assert got is not None
-        return (got.row.label, got.rung, got.fallback, got.not_female)
+        return (got.row.vendor_label, got.rung, got.fallback, got.not_female)
 
     # A woman's Studio voice wins over a better-ranked man's.
     assert picked([ravi, sita], [bindu], None) == ("Sita", "studio", None, False)

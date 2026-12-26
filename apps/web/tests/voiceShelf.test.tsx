@@ -30,6 +30,7 @@ function voice(over: Partial<EngineCatalogueVoice>): EngineCatalogueVoice {
   return {
     voice_id: "engine:x",
     label: "X",
+    vendor_label: null,
     rung: "clear",
     is_custom: false,
     language_note: "Speaks the agent's language.",

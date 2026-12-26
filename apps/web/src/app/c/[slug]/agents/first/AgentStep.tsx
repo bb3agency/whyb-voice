@@ -203,7 +203,7 @@ export function AgentStep({
       primary={agent === null ? "Choose its voice" : "Continue"}
       status={status}
       pendingLabel={agent === null ? "Getting its voices…" : "Saving…"}
-      waitingFor={picking === null ? null : `Use ${picking}’s voice, or cancel, first.`}
+      waitingFor={picking === null ? null : `Use ${picking}, or cancel, first.`}
       onSubmit={submit}
     >
       <Field

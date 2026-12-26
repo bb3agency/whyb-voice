@@ -173,7 +173,7 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry("quality_reports", "reports", "latest quality checks of the agents"),
     AreaEntry("campaign_detail", "campaigns", "one campaign in full and what blocks it"),
     AreaEntry("team_members", "team", "the people on the team, with user ids"),
-    AreaEntry("voices_offered", "agents", "voices an agent can use, with voice ids"),
+    AreaEntry("voices_offered", "agents", "voices an agent can use, by name"),
     # --- actions ------------------------------------------------------------------------
     AreaEntry("lead_set_status", "leads", "one lead's status; many leads: leads_bulk_update"),
     AreaEntry("dnc_add", "leads", "stop calling one lead's number"),

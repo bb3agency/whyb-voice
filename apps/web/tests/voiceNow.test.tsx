@@ -6,8 +6,8 @@ import type { PendingState } from "@/lib/api/publishing";
 
 import { settledPending } from "./fixtures/sharedReads";
 
-/** A voice the calling platform supplies: no provider of ours and no catalogue entry. */
-const anika = { voice_id: "engine:anika", provider: null, voice_tier: "clear", catalog: null };
+/** A voice as a client is told it: its number, and no name of the platform's (D-1241). */
+const anika = { voice_id: "engine:anika", name: "Clear 2", vendor_label: null, provider: null, voice_tier: "clear", catalog: null };
 
 function engineVoiceState(published: boolean): PendingState {
   return settledPending({
@@ -18,8 +18,8 @@ function engineVoiceState(published: boolean): PendingState {
       republish_required: false,
       unnamed_note: null,
       headline: published
-        ? "Callers hear Anika."
-        : "This agent is not on the voice platform yet; publishing it will use Anika.",
+        ? "Callers hear Clear 2."
+        : "This agent is not on the voice platform yet; publishing it will use Clear 2.",
     },
   });
 }
@@ -29,7 +29,7 @@ describe("VoiceNow with a voice the calling platform supplies", () => {
     render(<VoiceNow state={engineVoiceState(true)} published />);
 
     expect(screen.queryByText("Chosen")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Callers hear Anika" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Callers hear Clear 2" })).toBeTruthy();
     expect(screen.getByText(/Clear voice, ₹2\.50 a minute/)).toBeTruthy();
   });
 
@@ -38,7 +38,7 @@ describe("VoiceNow with a voice the calling platform supplies", () => {
 
     expect(screen.getByText("Chosen, used once switched on")).toBeTruthy();
     expect(
-      screen.getByText("This agent is not on the voice platform yet; publishing it will use Anika."),
+      screen.getByText("This agent is not on the voice platform yet; publishing it will use Clear 2."),
     ).toBeTruthy();
     // The rate priced is the LIVE voice's, and nothing is live yet.
     expect(screen.queryByText(/a minute/)).toBeNull();

@@ -471,11 +471,11 @@ const pending: PendingState = {
   worst_case_call_cost_inr: "65.00",
   precedence_rule: "Script decides content, rules decide conduct, voice only changes delivery.",
   voice: {
-    configured: { voice_id: "engine:anika", provider: null, voice_tier: "clear", catalog: null },
-    live: { voice_id: "engine:anika", provider: null, voice_tier: "clear", catalog: null },
+    configured: { voice_id: "engine:anika", name: "Clear 2", vendor_label: null, provider: null, voice_tier: "clear", catalog: null },
+    live: { voice_id: "engine:anika", name: "Clear 2", vendor_label: null, provider: null, voice_tier: "clear", catalog: null },
     republish_required: false,
     unnamed_note: null,
-    headline: "Callers hear Anika.",
+    headline: "Callers hear Clear 2.",
   },
   voice_tier_rates: [],
   engine_verification: {

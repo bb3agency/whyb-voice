@@ -1940,7 +1940,7 @@ describe("meet your agent", () => {
       voices: [
         voice("engine:v1", "Kavitha", { gender: "female" }),
         voice("engine:v2", "Arjun", { preview_available: false }),
-        voice("engine:v3", "Divya", { rung: "studio" }),
+        voice("engine:v3", "Clear 2", { rung: "studio" }),
         voice("engine:v4", "Ravi", { languages: ["hi-IN"], native_language: "hi-IN", language_note: "Speaks Hindi." }),
       ],
     };
@@ -1972,10 +1972,10 @@ describe("meet your agent", () => {
     fireEvent.pause(row);
     expect(document.querySelectorAll("[data-sounding]")).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole("radio", { name: /Divya/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Clear 2/ }));
     const go = screen.getByRole("button", { name: /Continue/ });
     expect(go.getAttribute("aria-disabled")).toBe("true");
-    expect(screen.getByText("Use Divya’s voice, or cancel, first.")).toBeTruthy();
+    expect(screen.getByText("Use Clear 2, or cancel, first.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Use this voice" }));
     expect(await screen.findByText("That voice has just been taken off the list.")).toBeTruthy();
     const sent = calls.find((call) => call.method === "PATCH" && call.path === `/v1/agents/${AGENT_ID}`);
@@ -1991,12 +1991,12 @@ describe("meet your agent", () => {
     table[`PATCH /v1/agents/${AGENT_ID}`] = divya;
     table[`/v1/agents/${AGENT_ID}`] = divya;
     table["/v1/agents"] = [divya];
-    fireEvent.click(screen.getByRole("radio", { name: /Divya/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Clear 2/ }));
     await act(() => new Promise<void>((over) => setTimeout(over, 0)));
     fireEvent.click(screen.getByRole("button", { name: "Use this voice" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Use this voice" })).toBeNull());
-    expect((screen.getByRole("radio", { name: /Divya/ }) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByRole("radio", { name: /Divya/ }).closest("label")?.textContent).toMatch(/In use/);
+    expect((screen.getByRole("radio", { name: /Clear 2/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("radio", { name: /Clear 2/ }).closest("label")?.textContent).toMatch(/In use/);
     expect(go.getAttribute("aria-disabled")).toBeNull();
   });
 
