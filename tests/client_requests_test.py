@@ -22,7 +22,7 @@ from apps.api.core.rbac import assert_policy_registry_complete
 from apps.api.crm import service as crm
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.notifications import service as bell
-from apps.api.tenancy import client_request_routes, client_requests
+from apps.api.tenancy import client_request_routes, client_requests, closure
 from apps.api.tenancy.client_request_kinds import KINDS
 from apps.api.tenancy.client_request_routes import answer_confirmation, router
 from apps.workers import call_line_requests as mailer
@@ -209,6 +209,25 @@ async def test_the_operators_list_names_the_client_the_thing_and_the_next_step(
     assert number["admin_href"] == f"/admin/tenants/{tenant_id}/numbers"
     assert older["how"] == "opens" and older["admin_href"] is None
     assert older["title"] == KINDS["older_credit_history"].title
+
+
+async def test_a_closed_accounts_request_waits_off_the_list_until_it_is_opened_again() -> None:
+    tenant_id, _agent, owner = await _tenant()
+    operator = await _operator()
+
+    async def listed(client: AsyncClient) -> bool:
+        rows = (await client.get(QUEUE, headers=operator)).json()
+        return str(tenant_id) in {row["tenant_id"] for row in rows}
+
+    async with _client() as client:
+        await client.post(ASK, headers=owner, json={"kind": "older_credit_history"})
+        assert await listed(client)
+        async with tenant_session(tenant_id) as session:
+            await closure.close_account(session, tenant_id=tenant_id, reason="left", closed_by=None)
+        assert not await listed(client)
+        async with tenant_session(tenant_id) as session:
+            await closure.restore_account(session, tenant_id=tenant_id)
+        assert await listed(client)
 
 
 async def _entries(tenant_id: uuid.UUID, count: int) -> None:

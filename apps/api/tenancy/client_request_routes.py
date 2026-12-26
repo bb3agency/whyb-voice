@@ -184,7 +184,8 @@ _SCAN = (
     "SELECT scanned_tenant_id, id, kind, subject_label, note, asked_by, created_at "
     "FROM open_client_request_scan()"
 )
-_NAMES = "SELECT id, name FROM organizations WHERE id = ANY(:ids)"
+#: A closed account's request waits with the account: nobody there could use the answer.
+_NAMES = "SELECT id, name FROM organizations WHERE id = ANY(:ids) AND status <> 'churned'"
 
 #: A kind an older build offered: it can only be declined.
 _UNKNOWN_THEN = "This version no longer offers it. Decline it and say what they can do instead."
