@@ -95,6 +95,11 @@ def _function(source: str, tree: ast.AST, name: str) -> tuple[ast.FunctionDef | 
 #: below re-derives whether it is really data-only rather than trusting the listing — an
 #: exemption that took the author's word for it would be a hole with a comment over it.
 DATA_ONLY_REPAIRS: dict[str, str] = {
+    "f3a9c1d7e584": (
+        "empties the voice model the code wrote on Studio agents while the console holds the "
+        "same one; no DDL beyond the RLS bracket, false once applied, and writing the model "
+        "back would undo a later change of the console's"
+    ),
     "d0f6b2c4a5e7": (
         "deletes a thinnest_acknowledgements console row holding the old default true; no "
         "DDL, and with no row the earlier release's code default is that same true"
