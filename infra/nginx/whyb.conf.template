@@ -670,31 +670,31 @@ server {
     # page load the excess is already past a smaller burst, and nginx's 429 has no CORS header:
     # the GET of the same path (the Sources list) read as a network failure until it drained.
     location = /v1/kb/uploads {
-        limit_req zone=client_api burst=120 nodelay;
+        limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 20544k;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/compliance/kyc/documents {
-        limit_req zone=client_api burst=120 nodelay;
+        limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 5184k;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/kb/teach/upload {
-        limit_req zone=client_api burst=120 nodelay;
+        limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 3136k;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/first-run/recordings {
-        limit_req zone=client_api burst=120 nodelay;
+        limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 3136k;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
     location = /v1/campaigns/contacts/from-excel {
-        limit_req zone=client_api burst=120 nodelay;
+        limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 4160k;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
@@ -703,7 +703,7 @@ server {
     # campaign id, so it needs a regex; the longest prefix here is the plain `/`, so nginx
     # tries it.
     location ~ ^/v1/campaigns/[^/]+/sources/upload$ {
-        limit_req zone=client_api burst=120 nodelay;
+        limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 20544k;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
@@ -717,7 +717,7 @@ server {
     # timeouts apply unchanged: they bound the gap between two writes or two reads, and a
     # streaming upload keeps writing; `client_body_timeout` bounds a client that stalls.
     location = /v1/copilot/uploads {
-        limit_req zone=client_api burst=120 nodelay;
+        limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 20m;
         client_body_timeout 60s;
         proxy_request_buffering off;
@@ -751,7 +751,7 @@ server {
     # below, a few people opening pages behind one address spent the sign-in allowance and were
     # then refused at sign-in. It takes no credential but the cookie, like any dashboard read.
     location = /v1/auth/client/session/status {
-        limit_req zone=client_api burst=120 nodelay;
+        limit_req zone=client_api burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
@@ -788,7 +788,7 @@ server {
     # The public self-serve rate card (D-545), on the `browser` zone rather than
     # `client_api`'s — and the reason is WHO calls it. Its one caller is the marketing
     # site's own Next server, which renders `/`, `/pricing` and `/roi` per request and
-    # reads this once for each render from ONE address. `client_api` is 300r/m per IP,
+    # reads this once for each render from ONE address. `client_api` is 900r/m per IP,
     # sized for one signed-in person; here that would be a ceiling of 300 page views a
     # minute on the whole site, hit exactly when the site is being looked at, and the
     # page's honest degrade ("the rate card could not be loaded") would fire on a
@@ -813,7 +813,7 @@ server {
 
     # The voice engine's in-call actions and caller lookups (`/v1/worker/**`, authenticated
     # per agent by the app). Its own zone because every request arrives from the engine's
-    # shared egress, so `client_api`'s per-person 300r/m would be a fleet-wide ceiling on
+    # shared egress, so `client_api`'s per-person 900r/m would be a fleet-wide ceiling on
     # every live call. The burst covers the lookups of calls that ring together.
     location ^~ /v1/worker/ {
         limit_req zone=worker burst=200 nodelay;
@@ -851,7 +851,7 @@ server {
     }
 
     location / {
-        limit_req zone=client_api burst=120 nodelay;
+        limit_req zone=client_api burst=240 nodelay;
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }

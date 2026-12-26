@@ -85,8 +85,8 @@ class LimitProfile:
     reached: refused with a 503 rather than let through. Reads fail open, because a
     limiter outage must not take the dashboard down while the edge's zones still stand.
     A profile that spends money or moves data in bulk fails closed, because for those the
-    edge's per-IP zone is no bound at all: one address at nginx's 300r/m `client_api` zone
-    is 18,000 LLM calls, dials or emails an hour (OWASP API Security Top 10 2023, API4 and
+    edge's per-IP zone is no bound at all: one address at nginx's 900r/m `client_api` zone
+    is 54,000 LLM calls, dials or emails an hour (OWASP API Security Top 10 2023, API4 and
     API6).
     """
 
@@ -98,10 +98,11 @@ class LimitProfile:
     fail_closed: bool = False
 
 
-#: The one place a number is chosen. Sized against what a real screen does: the client
-#: dashboard polls every 20s and a screen fans out to ~6 queries, so ~18 req/min/user is
-#: ordinary and 240 is ~13x that; a tenant ceiling of 900 is ~50 concurrent users, well
-#: past any SMB and still a stop on a runaway client-side loop.
+#: The one place a number is chosen. Sized against what a real screen does: opened or
+#: reloaded, a client page sends 22 to 48 reads (a campaign's page is the 48, counted in a
+#: browser on 26 Dec 2026). 600 is that page twelve times a minute, so somebody opening one
+#: campaign after another in new tabs is not refused; a tenant ceiling of 900 is eighteen such
+#: pages a minute across a team, and still a stop on a runaway client-side loop.
 PROFILES: dict[str, LimitProfile] = {
     # No app-level limit. `/healthz` must answer an uptime monitor and a load balancer
     # even while the platform is refusing everything else, and the edge's `health` zone
@@ -112,7 +113,7 @@ PROFILES: dict[str, LimitProfile] = {
     # zone. `tenancy/signup.py` additionally spends a per-identity and per-IP hourly
     # quota — this is the per-minute floor under it, not a replacement.
     "auth": LimitProfile("auth", per_client=20, per_tenant=None),
-    "client_api": LimitProfile("client_api", per_client=240, per_tenant=900),
+    "client_api": LimitProfile("client_api", per_client=600, per_tenant=900),
     # The operator console fans out harder than a client screen (a tenant list plus a
     # health strip plus a queue view), and there are few operators. No tenant dimension:
     # an operator acting on tenant X must not be throttled by tenant X's own dashboard

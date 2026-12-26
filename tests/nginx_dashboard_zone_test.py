@@ -17,6 +17,12 @@ from tests.nginx_worker_zone_test import _zone_rates_per_minute
 #: app's own limiter should be the one to refuse.
 DASHBOARD_LOAD = 100
 
+#: Reads the heaviest client page sends when it is opened (a campaign's, counted in a browser on
+#: 26 Dec 2026), and how many of those one person may open in a minute: a few campaigns opened
+#: in new tabs, each looked at and reloaded.
+HEAVIEST_CLIENT_PAGE = 48
+PAGES_A_MINUTE = 12
+
 
 def _api_location(modifier: str, path: str) -> Location:
     found = [
@@ -30,7 +36,14 @@ def test_the_client_edge_is_looser_than_the_app() -> None:
     location = _api_location("", "/")
     assert location.limit_zone == "client_api"
     assert _zone_rates_per_minute()["client_api"] > PROFILES["client_api"].per_client
-    assert location.limit_burst >= DASHBOARD_LOAD
+    # Several tabs opened in one breath, each with its retries.
+    assert location.limit_burst >= 2 * DASHBOARD_LOAD
+
+
+def test_opening_pages_one_after_another_is_not_too_many_requests() -> None:
+    """At 240 a minute the fifth campaign opened in a minute was refused whole."""
+    client = PROFILES["client_api"]
+    assert client.per_client >= HEAVIEST_CLIENT_PAGE * PAGES_A_MINUTE
 
 
 def test_the_admin_edge_is_looser_than_the_app() -> None:
