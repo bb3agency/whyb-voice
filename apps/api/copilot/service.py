@@ -487,7 +487,7 @@ FILTERED_MESSAGE: Final = (
 #: The same event, when the turn hit `MAX_ANSWER_TOKENS` before saying anything at all.
 #:
 #: Distinct from the ordinary truncation the loop already logs: there, prose reached the
-#: screen and was cut off, which the person can see. Here the whole ceiling was spent
+#: screen and `CUT_SHORT_MESSAGE` follows it. Here the whole ceiling was spent
 #: without a word arriving, so there is nothing on screen to explain it.
 TRUNCATED_MESSAGE: Final = (
     "The answer ran past its length limit before any of it reached you — please ask for "
@@ -755,6 +755,9 @@ def standby_change_refusal(question: str) -> str:
         "changed. Try again in a few minutes."
     )
 
+
+#: Added under words the ceiling cut off mid-sentence.
+CUT_SHORT_MESSAGE: Final = "\n\nI had to stop there. Ask me to go on."
 
 #: The standby's `finish_reason == "length"` with nothing said. Unlike `TRUNCATED_MESSAGE`
 #: it does not ask for a narrower question: on this leg the cause is the leg, not the ask.
@@ -2494,6 +2497,10 @@ async def _run_tool_loop(
             # invalid JSON — but the event is an operator's to notice, because a turn
             # that HIT the ceiling spent the ceiling.
             log.warning("copilot_answer_truncated", extra={"turn": turn_index})
+            if outcome.content.strip() and not outcome.tool_calls:
+                # The words stop mid-sentence, and nothing else on the screen says that is not
+                # the whole answer.
+                held.append(CUT_SHORT_MESSAGE)
         if outcome.usage is None:
             # Not an error, and not silence either. `_sum_usage` records the run as the
             # reported part and the meter alarms it; the log line is what lets an operator
@@ -4027,6 +4034,7 @@ def disclosure_for(capability: AssistCapability) -> str | None:
 
 __all__ = [
     "BACKGROUND_TOOL_NAME",
+    "CUT_SHORT_MESSAGE",
     "EXHAUSTED_MESSAGE",
     "EXHAUSTED_PART_DONE",
     "EXHAUSTED_UNCHANGED",

@@ -61,6 +61,15 @@ describe("calls at once", () => {
     expect(screen.getByText("WHYB Voice default (paying client)")).toBeTruthy();
   });
 
+  it("says when the number is more than every client together can have", async () => {
+    renderAdminPage(<CallLinesPanel tenantId="t1" canWrite />, { [PATH]: lines({ account_ceiling: 10 }) });
+    await change();
+    enter("10");
+    expect(screen.queryByText(/can never ring at once/)).toBeNull();
+    enter("11");
+    expect(screen.getByText("All clients together have 10, so 11 can never ring at once.")).toBeTruthy();
+  });
+
   it("saves a number in range and returns to the default with an empty field", async () => {
     const { calls } = renderAdminPage(<CallLinesPanel tenantId="t1" canWrite />, {
       [PATH]: lines(),

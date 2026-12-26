@@ -588,7 +588,8 @@ async def publish_spoken_style(
             kind="conflict",
             code="spoken_style_nothing_to_publish",
             title="Nothing new to publish",
-            detail="Approve, edit, add or retire an entry first; then publish.",
+            detail="No entry has changed since the last version.",
+            remediation="Approve, edit, add or retire an entry first, then publish.",
         )
     publication = await store.add_publication(
         session,

@@ -13,7 +13,9 @@ from decimal import Decimal
 
 from apps.api.billing.engine_minutes import engine_minute_cost
 from apps.api.campaigns import service as campaigns
+from apps.api.copilot.context import read_live_state
 from apps.api.core.errors import ProblemError
+from apps.api.crm.lens import CallFilters, count_calls
 from apps.api.crm.service import dashboard
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -207,9 +209,10 @@ async def test_a_redriven_tenant_erasure_meeting_the_original_runs_once() -> Non
 # --- the dashboard's "Calls today" and today's bar are one count -----------------------------
 
 
-async def test_calls_today_counts_what_todays_bar_counts() -> None:
-    """A dial that failed before ringing has no `started_at`. It is in today's bar (filed by
-    `lens.CALL_AT`) and its "missed" link, and was missing from "Calls today"."""
+async def test_calls_today_the_week_and_the_missed_link_leave_out_a_dial_that_never_rang() -> None:
+    """A dial that failed before ringing has no `started_at`: "calls today" counted it, and
+    "calls this week" and Performance did not, so a day could read higher than its week. The
+    call log still lists it."""
     created = await create_org_with_receptionist(
         name="D2 Today",
         slug=f"d2-today-{uuid.uuid4().hex[:8]}",
@@ -237,5 +240,11 @@ async def test_calls_today_counts_what_todays_bar_counts() -> None:
                 },
             )
         out = await dashboard(session)
-    assert out.daily_7d[-1].total == 2
-    assert out.calls_today == 2
+        pip = await read_live_state(session, tenant_id=tenant_id)
+        missed = await count_calls(session, CallFilters(status="missed"))
+        failed = await count_calls(session, CallFilters(status="failed"))
+        listed = await count_calls(session, CallFilters())
+    assert (out.calls_today, out.daily_7d[-1].total, out.calls_7d) == (1, 1, 1)
+    assert pip.counts is not None and pip.counts.calls_today == 1
+    assert missed == out.daily_7d[-1].failed + out.daily_7d[-1].no_answer == 0
+    assert (failed, listed) == (1, 2)

@@ -3435,14 +3435,13 @@ _DAILY_CLASS_COUNTS_SQL = ", ".join(
 # counts the day row itself and scores an empty day as 1. `calls.status` is NOT NULL,
 # so counting it counts matched calls and nothing else.
 #
-# The `recent` bound is plain comparisons against the raw timestamptz, not against the IST
-# day, so `ix_calls_tenant_started` and `ix_calls_tenant_created` can each serve one arm.
+# The `recent` bound is a plain comparison against the raw timestamptz, not against the IST
+# day, so `ix_calls_tenant_started` serves it.
 #
-# A call is filed under the day of `lens.CALL_AT` (connected, else placed), the instant the
-# call log filters by. On `started_at` alone a dial that ended without ringing (`started_at`
-# NULL, status `failed`) was in no bucket, so "missed calls today" counted fewer calls than
-# its own link (`/calls?status=missed&day=...`) listed. A call still queued with no
-# `started_at` stays out: a booked campaign is not a day's traffic yet.
+# A call is filed under the day it began (`started_at`), as the week's count and every figure of
+# `analytics/` are. A dial that failed before it rang never began and is in no bucket; the call
+# log lists it, and leaves it out of `missed` (`lens.CALL_STATUS_GROUPS`), the page the missed
+# count opens.
 #
 # 8 days is a deliberate SUPERSET of the 7-day window, not an off-by-one: the oldest
 # bucket opens at IST midnight six days back, which is at most 6d23h59m before `now()`,
@@ -3453,15 +3452,9 @@ WITH days AS (
     FROM generate_series({DASHBOARD_DAYS - 1}, 0, -1) AS days_back
 ),
 recent AS (
-    SELECT status, ({CALL_AT} AT TIME ZONE '{IST_ZONE}')::date AS ist_date
+    SELECT status, (c.started_at AT TIME ZONE '{IST_ZONE}')::date AS ist_date
     FROM calls c
-    WHERE (
-        c.started_at >= now() - interval '{DASHBOARD_DAYS + 1} days'
-        OR (
-            c.started_at IS NULL AND NOT c.status = ANY(:class_in_flight)
-            AND c.created_at >= now() - interval '{DASHBOARD_DAYS + 1} days'
-        )
-    ) AND {REAL_CALL_SQL}
+    WHERE c.started_at >= now() - interval '{DASHBOARD_DAYS + 1} days' AND {REAL_CALL_SQL}
 )
 SELECT d.ist_date, count(r.status) AS total, {_DAILY_CLASS_COUNTS_SQL}
 FROM days d LEFT JOIN recent r ON r.ist_date = d.ist_date
@@ -3642,10 +3635,7 @@ async def dashboard(session: AsyncSession) -> DashboardOut:
         after_hours_basis = "default_window"
 
     return DashboardOut(
-        # The chart's today bucket, so the tile and the bar beside it are one count: a call
-        # is filed under `lens.CALL_AT` (connected, else placed), as the call log's day
-        # filter files it. Counted on `started_at` alone, a dial that failed before ringing
-        # was in today's bar and its "missed" link but not in "Calls today".
+        # The chart's today bucket, so the tile and the bar beside it are one count.
         calls_today=int(daily[-1].total) if daily else 0,
         calls_7d=int(counts.calls_7d or 0) if counts else 0,
         avg_duration_s_7d=(

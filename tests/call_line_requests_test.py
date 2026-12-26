@@ -323,6 +323,7 @@ async def test_a_decline_carries_its_reason_and_holds_the_next_ask_for_a_day() -
     assert declined.status_code == 200 and declined.json()["status"] == "declined"
     assert twice.json()["type"].endswith("/call_lines_request_not_open")
     assert again.json()["type"].endswith("/call_lines_request_too_soon")
+    assert again.json()["remediation"] == "You can ask again a day after our answer."
     assert mine.json()["request"]["decline_reason"] == "Let's talk about your plan first."
     async with tenant_session(tenant_id) as session:
         feed = await bell.feed(session, tenant_id=tenant_id, user_id=None, limit=30)

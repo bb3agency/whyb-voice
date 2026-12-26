@@ -927,8 +927,11 @@ async def _needs_attention(
     session: AsyncSession, context: ToolContext, args: Mapping[str, Any]
 ) -> str:
     """`attention_queue` — the Needs attention screen's read."""
-    del context
-    queue = await attention_queue(session, limit=_cap(args.get("limit"), default=10))
+    queue = await attention_queue(
+        session,
+        limit=_cap(args.get("limit"), default=10),
+        sends_papers=context.role is not None and role_has(context.role, "org:manage"),
+    )
     if not queue["items"]:
         return "Nothing needs attention right now."
     counts = ", ".join(f"{kind} {count}" for kind, count in queue["counts"].items())
@@ -1551,7 +1554,8 @@ CONSOLE_READ_TOOLS: Final[tuple[ReadTool, ...]] = (
         name="needs_attention",
         description=(
             "What needs attention right now: blocked leads, failed deliveries, stalled "
-            "campaigns, knowledge waiting and inbound lines that stopped answering."
+            "campaigns, knowledge waiting, inbound lines that stopped answering and business "
+            "papers we did not accept."
         ),
         parameters=_object({"limit": _LIMIT}),
         permission="leads:read",

@@ -276,8 +276,8 @@ async def set_up(session: AsyncSession, *, tenant_id: UUID, campaign_id: UUID) -
     return await card(session, campaign_id)
 
 
-def _refuse_on(detail: str, code: str) -> ProblemError:
-    return ProblemError.conflict(code, detail)
+def _refuse_on(detail: str, code: str, *, remediation: str | None = None) -> ProblemError:
+    return ProblemError.conflict(code, detail, remediation=remediation)
 
 
 async def switch(
@@ -309,13 +309,15 @@ async def switch(
     )
     if status == "pending":
         raise _refuse_on(
-            "WhatsApp is still reviewing the message. It can be turned on once it is approved.",
+            "WhatsApp is still reviewing the message.",
             "whatsapp_message_in_review",
+            remediation="It can be turned on once it is approved.",
         )
     if status != "approved":
         raise _refuse_on(
-            "WhatsApp has not approved this message. Ask Pip to write it again.",
+            "WhatsApp has not approved this message.",
             "whatsapp_message_not_approved",
+            remediation="Ask Pip to write it again.",
         )
     if row.has_unpublished_changes:
         row = await service.publish(

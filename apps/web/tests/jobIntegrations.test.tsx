@@ -6,6 +6,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import { JobIntegrations } from "@/app/c/[slug]/campaigns/JobIntegrations";
 import type { JobAction, JobIntegrations as Page, ResultDestination } from "@/lib/api/jobIntegrations";
 
@@ -111,6 +112,19 @@ const render = (over: RouteTable = {}) =>
 
 const sent = (calls: { method: string; path: string; body?: string | null }[]) =>
   calls.filter((c) => c.method !== "GET").map((c) => [c.method, c.path, JSON.parse(c.body || "null")]);
+
+describe("the closed row", () => {
+  it("names what is on as its rows do, never by the name the agent calls it by", async () => {
+    const { container } = await renderClientPage(
+      <FoldGroup rows>
+        <JobIntegrations kind="campaign" jobId="camp-1" jobName="Diwali offer" />
+      </FoldGroup>,
+      { "/v1/me": OWNER_ME, "/v1/integrations/credentials": CREDS, "/v1/integrations/connections/status": { google_calendar: true, google_sheets: true, zoho_crm: true, hubspot: true }, [JOB]: page({ actions: [half("check"), half("book"), ORDER] }) },
+    );
+    expect(await screen.findByText("Take bookings, Look up an order")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/find_free_times|book_the_time/);
+  });
+});
 
 describe("during the call", () => {
   it("moves only the pressed switch while it saves, and leaves the others free", async () => {

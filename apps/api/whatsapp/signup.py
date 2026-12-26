@@ -299,6 +299,7 @@ async def _record_account(
         raise ProblemError.conflict(
             "whatsapp_account_already_connected",
             "This WhatsApp account is already connected to WHYB Voice.",
+            remediation="Disconnect it there first, or connect a different account.",
         ) from exc
     return account_id
 

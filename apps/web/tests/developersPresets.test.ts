@@ -20,6 +20,14 @@ describe("API key presets (D-1047)", () => {
     expect(presetScopes("call")).toContain("leads:dispatch");
   });
 
+  it("says so wherever the key can call people", () => {
+    for (const preset of PRESETS) {
+      if (preset.scopes.includes("leads:dispatch")) expect(preset.hint, preset.id).toMatch(/call/i);
+      if (preset.id === "dnc") expect(preset.hint).toMatch(/place calls/);
+    }
+    expect(SCOPE_WORDS["leads:dispatch"]).toMatch(/campaigns/);
+  });
+
   it("reads addresses separated by commas, spaces or lines", () => {
     expect(parseAddresses(" 203.0.113.7,198.51.100.0/24\n\n10.0.0.1 ")).toEqual([
       "203.0.113.7",

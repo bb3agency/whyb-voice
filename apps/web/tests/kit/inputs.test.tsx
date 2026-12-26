@@ -13,8 +13,11 @@ import {
   addMonths,
   daysBetween,
   formatDateRange,
+  formatMonth,
   isISODate,
   monthGrid,
+  startOfMonth,
+  todayIST,
   weekdayIndex,
 } from "@/components/arc/ist-dates";
 import { MoneyInput, canonicalMoney, compareMoney, groupTyped, toPaise } from "@/components/arc/money-input";
@@ -466,4 +469,10 @@ describe("FIELD_FLUSH", () => {
     expect(FIELD_FLUSH).not.toMatch(/mt-1(?:\s|$)/);
     expect(FIELD_FLUSH).toMatch(/(?:^| )w-full /);
   });
+});
+
+it("opens on the first month that has a day to pick", () => {
+  const from = addDays(addMonths(startOfMonth(todayIST()), 2), 9);
+  render(<Calendar selected={null} onSelect={() => {}} min={from} />);
+  expect(document.body.textContent).toContain(formatMonth(from));
 });

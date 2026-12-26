@@ -428,6 +428,23 @@ const KNOWS_READS = {
 };
 
 /** What What it knows reads once it is open: the knowledge, tests and wallet. */
+const DONE_RUN = {
+  id: "run-1",
+  status: "done",
+  prompt_version: 3,
+  is_current: true,
+  round: 1,
+  retest_of: null,
+  auto_improve: false,
+  score: { passed: 1, judged: 1, total: 1 },
+  results: [],
+  improvement: null,
+  note: null,
+  improving: false,
+  created_at: "2026-11-08T10:00:00Z",
+  completed_at: "2026-11-08T10:05:00Z",
+};
+
 const TRAINING_READS = {
   "/v1/kb/uploads": [GUIDE_UPLOAD],
   "/v1/kb/knows": {
@@ -2127,6 +2144,22 @@ describe("changing what an agent is", () => {
     expect(within(panel).getByRole("radio", { name: "Makes calls" }).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("says a line it answers goes on when it is set to make calls only", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/agents/agent-1/jobs": agentJobs("agent-1", [
+          { kind: "inbound_line", id: "line-1", name: "Main number", status: "published" },
+        ]),
+      }),
+    );
+    await screen.findAllByText("Reception");
+    const panel = await opened("What it does");
+    expect(panel.textContent).not.toContain("still answers");
+    fireEvent.click(within(panel).getByRole("radio", { name: "Makes calls" }));
+    expect(panel.textContent).toContain("It still answers its Inbound lines.");
+  });
+
   it("offers no save until something has been changed, and Cancel puts it back", async () => {
     const { calls } = await renderClientPage(page, routes());
 
@@ -2913,22 +2946,7 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
   }, 10000);
 
   it("asks the same tests again from the row, and opens them", async () => {
-    const latest = {
-      id: "run-1",
-      status: "done",
-      prompt_version: 3,
-      is_current: true,
-      round: 1,
-      retest_of: null,
-      auto_improve: false,
-      score: { passed: 1, judged: 1, total: 1 },
-      results: [],
-      improvement: null,
-      note: null,
-      improving: false,
-      created_at: "2026-11-08T10:00:00Z",
-      completed_at: "2026-11-08T10:05:00Z",
-    };
+    const latest = DONE_RUN;
     const { calls } = await renderClientPage(
       page,
       routes({
@@ -2949,6 +2967,28 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
     await waitFor(() => expect(calls.some((call) => call.method === "POST")).toBe(true));
     expect(JSON.parse(calls.find((call) => call.method === "POST")?.body ?? "{}")).toEqual({ retest_of: "run-1", auto_improve: false });
     await waitFor(() => expect(screen.getByRole("button", { name: "Close: Test your agent" }).textContent).toBe("running now"));
+  });
+
+  it("does not offer Test again to an operator viewing the account, and says why inside", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        ...TRAINING_READS,
+        "/v1/me": { ...OWNER, impersonating: true, withheld_acts: ["billing.ai_assist"] },
+        "/v1/agents/agent-1/script/tests": {
+          available: true,
+          unavailable_reason: null,
+          cost_note: null,
+          history: [],
+          latest: DONE_RUN,
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open: Test your agent" }));
+    expect((await screen.findAllByText(/AI help here spends the client's own allowance/)).length).toBeGreaterThan(0);
+    for (const again of screen.queryAllByRole("button", { name: "Test again" })) {
+      expect(again.hasAttribute("disabled") || again.getAttribute("aria-disabled") === "true").toBe(true);
+    }
   });
 
   it("opens on the question a link named", async () => {
@@ -3072,6 +3112,8 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
     fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
     const box = (await screen.findByLabelText("What the caller says")) as HTMLInputElement;
     expect(box.disabled).toBe(true);
+    expect(screen.getAllByText(/AI help here spends the client's own allowance/).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Nothing here reaches a real caller.")).toBeNull();
   });
 
   it("says the test-call read failed instead of telling a paying account to add credit", async () => {

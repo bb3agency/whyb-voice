@@ -57,7 +57,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping, Sequence
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
@@ -191,13 +191,14 @@ def _starts_on(effective_from: datetime) -> str:
 
 
 def _aware(value: str) -> datetime:
-    """The payload's instant, re-aware. `datetime.fromisoformat` keeps the offset the route
-    wrote; a payload that somehow lost it would resolve a card in the process's timezone,
-    so it is refused rather than assumed."""
+    """The payload's instant, in UTC. The console records a card at midnight in India and withdraws
+    it at the same instant as the server gives it back, in UTC, and the ledger row and the
+    correction's key are its text. A payload that somehow lost its offset would resolve a card in
+    the process's timezone, so it is refused rather than assumed."""
     parsed = datetime.fromisoformat(value)
     if parsed.tzinfo is None:
         raise ValueError("a rate card notice carries an aware instant")
-    return parsed
+    return parsed.astimezone(UTC)
 
 
 async def fan_out_rate_card_notice(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -360,9 +361,15 @@ async def fan_out_rate_card_withdrawal(ctx: dict[str, Any], payload: dict[str, A
             await session.execute(
                 text(
                     "SELECT DISTINCT tenant_id FROM audit_log "
-                    "WHERE action = :action AND object_id = :at AND tenant_id IS NOT NULL"
+                    "WHERE action = :action AND object_id = ANY(:at) AND tenant_id IS NOT NULL"
                 ),
-                {"action": NOTICE_SENT_ACTION, "at": effective_from.isoformat()},
+                {
+                    "action": NOTICE_SENT_ACTION,
+                    # The rows written before `_aware` settled on UTC name it in India's offset.
+                    "at": [
+                        at.isoformat() for at in (effective_from, effective_from.astimezone(IST))
+                    ],
+                },
             )
         ).scalars()
         owed = [

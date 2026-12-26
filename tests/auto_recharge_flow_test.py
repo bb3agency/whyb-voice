@@ -360,7 +360,8 @@ async def test_a_mandate_is_begun_confirmed_and_its_customer_reused(
     assert route is not None and route.tenant_id == tenant_id
     async with tenant_session(tenant_id) as session:
         state = await auto_recharge.read_auto_recharge(session, tenant_id=tenant_id)
-    assert state.mandate_status == "pending" and state.mandate_method == "card"
+    assert state.mandate_status == "none", "the window is open and nothing is approved in it yet"
+    assert state.mandate_method == "card"
     assert state.amount_inr == Decimal("1000.00"), "never above the per-payment limit"
     assert state.monthly_cap_inr == auto_recharge.DEFAULT_MONTHLY_CAP_INR
     assert await _audits(tenant_id, "auto_recharge.mandate_started") == 1

@@ -165,7 +165,7 @@ async def test_pip_and_the_dashboard_count_the_same_calls() -> None:
         shown = await dashboard(session)
         pip = await context.read_live_state(session, tenant_id=tenant_id)
     assert pip.counts is not None
-    assert (shown.calls_today, shown.calls_7d) == (2, 3)
+    assert (shown.calls_today, shown.calls_7d) == (1, 3)
     assert pip.counts.calls_today == shown.calls_today
     assert pip.counts.calls_last_7_days == shown.calls_7d
 

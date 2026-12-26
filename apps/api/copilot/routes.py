@@ -828,7 +828,7 @@ async def ask_copilot(
                 yield ServerSentEvent(event="fill", data=CopilotFillEvent(items=list(event.fill)))
             if event.proposal is not None:
                 proposed = event.proposal.tool
-                proposal_line = f"{event.proposal.title}. {event.proposal.summary}".strip()
+                proposal_line = transcript.suggested(event.proposal.title, event.proposal.summary)
                 yield ServerSentEvent(event="proposal", data=event.proposal)
             if event.step is not None:
                 # PURELY OBSERVATIONAL and deliberately NOT accumulated: a step is a frame

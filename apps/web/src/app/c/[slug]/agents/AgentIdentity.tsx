@@ -109,6 +109,8 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
   const nameNow = name.form ?? agent.name;
   const purposeNow = purpose.form ?? agent.purpose;
   const directionNow = direction.form ?? agent.direction;
+  // A live line answers in this agent's voice whatever this setting says (D-997).
+  const onALine = useAgentJobs(session, agent.id).data?.jobs.some((job) => job.kind === "inbound_line" && job.status === "published");
   const mainLanguage = language.form ?? agent.language_primary;
   /* The other languages it replies in (D-815), in the order the server holds them. The main
      language is always first on the wire, so it is never also one of these. */
@@ -263,7 +265,13 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
               options={DIRECTIONS.map((d) => ({ ...d, label: DIRECTION_PICK[d.value] }))}
               value={directionNow}
               onChange={direction.setForm}
-              note={agent.status === "live" ? "Changing it changes which numbers it answers." : null}
+              note={
+                directionNow === "outbound" && onALine
+                  ? "It still answers its Inbound lines."
+                  : agent.status === "live"
+                    ? "Changing it changes which numbers it answers."
+                    : null
+              }
             />
           </RowEditor>
         </EditableSetting>

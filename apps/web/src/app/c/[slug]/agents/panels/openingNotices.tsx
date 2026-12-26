@@ -55,7 +55,7 @@ export function OpeningNotices({ agent }: { agent: Agent }) {
             )}
           </>
         ) : (
-          "Your calls do not start by saying it is an AI, or that it is recorded"
+          "Your calls do not start with either notice, AI or recording"
         )}
         <span className="mt-0.5 block text-meta text-ink-muted">
           {promise ? <span>{promise}</span> : null} <span>Set once for all your calls.</span>

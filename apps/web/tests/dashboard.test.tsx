@@ -704,6 +704,12 @@ describe("the dashboard renders what the server said, or says it could not", () 
     expect(container.textContent).not.toContain("$");
   });
 
+  it("calls a prepaid month's figure what it is: the calls, not the number's rent", async () => {
+    await renderClientPage(page, routes({ "/v1/usage": { ...USAGE, plan_tier: "self_serve", month_charges_inr: "6.75" } }));
+    expect(await screen.findByText("Spent on calls this month")).toBeTruthy();
+    expect(screen.queryByText("Spend this month")).toBeNull();
+  });
+
   /**
    * THE MODEL UPGRADE IS PART OF WHAT THIS MONTH COST (D-455), ON THE HOME SCREEN TOO.
    *

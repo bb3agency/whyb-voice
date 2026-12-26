@@ -534,6 +534,13 @@ async def read_wallet_summary(principal: WalletRead) -> WalletOut:
             # the fix rather than a simplification.
         )
 
+    # A trial whose free minutes are used is over at once, as the dial gate has it, though its row
+    # is closed by the hourly sweep (`trials.close_if_minutes_used`).
+    running = (
+        summary.trial is not None
+        and summary.trial.is_active(at=datetime.now(UTC))
+        and (access is None or access.ended is None)
+    )
     return WalletOut(
         tenant_id=tenant_id,
         prepaid=summary.prepaid,
@@ -558,12 +565,14 @@ async def read_wallet_summary(principal: WalletRead) -> WalletOut:
         granted_inr=to_paise(summary.totals.granted_inr),
         trial=(
             WalletTrialOut(
-                active=summary.trial.is_active(at=datetime.now(UTC)),
+                active=running,
                 status=summary.trial.status,
                 days=summary.trial.days,
                 started_at=summary.trial.started_at,
                 ends_at=summary.trial.ends_at,
-                days_remaining=summary.trial.days_remaining(at=datetime.now(UTC)),
+                days_remaining=(
+                    summary.trial.days_remaining(at=datetime.now(UTC)) if running else None
+                ),
                 ended_at=summary.trial.ended_at,
                 test_calls_only=access is not None,
                 free_minutes=summary.trial.free_minutes,

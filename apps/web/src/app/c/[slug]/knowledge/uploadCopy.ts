@@ -79,11 +79,10 @@ export function awaitsConfirmation(upload: KbUpload): boolean {
 
 /**
  * WHETHER THE WORDS REACH THE AGENTS IS THE SERVER'S ANSWER, NOT THIS FILE'S (D-868).
- * Word, text, CSV, Excel, photos and PDFs are read into text and that text is what the
- * agents are sent; a PDF only once we have read its words (`reaches_agents`,
- * `apps/api/kb/service.upload_reaches_agents`). A link is sent as its address and read by
- * the agents' platform; a page it cannot read comes back as an `error` with the reason in
- * `ingest_detail`. Until the server says it reaches them, the row must not say "In use".
+ * Word, text, CSV, Excel, photos, PDFs and web pages are read into text and that text is what
+ * the agents use; a PDF and a page only once we have read their words (`reaches_agents`,
+ * `apps/api/kb/service.upload_reaches_agents`). Until the server says it reaches them, the row
+ * must not say "In use".
  */
 const READ_COPY_KINDS: ReadonlySet<string> = new Set(["pdf", "url"]);
 
@@ -111,9 +110,8 @@ export function uploadState(upload: KbUpload): UploadState {
   const isLink = upload.source_kind === "url";
   const thing = isLink ? "page" : "file";
 
-  // A refusal comes first, whatever the kind and even on a live row: a page the agents'
-  // platform could not read is not in use however it was published, and the reason it
-  // gives ("the page may require a login") is the one thing the owner can act on.
+  // A refusal comes first, whatever the kind and even on a live row: the reason it gives is the
+  // one thing the owner can act on.
   if (upload.ingest_status === "error") {
     return {
       label: isLink ? "Agents could not read it" : "Could not be added",
@@ -124,14 +122,14 @@ export function uploadState(upload: KbUpload): UploadState {
     };
   }
 
-  // A PDF's words, ahead of `is_live`: published, it reaches the agents only once they are
-  // read, and "In use" would tell the owner callers are hearing their price list when they
+  // Its words, ahead of `is_live`: published, a PDF or a page reaches the agents only once they
+  // are read, and "In use" would tell the owner callers are hearing their price list when they
   // are not.
-  if (upload.source_kind === "pdf" && !isStopped(upload)) {
+  if (isReadCopy(upload) && !isStopped(upload)) {
     if (upload.read_state === "reading") {
       return {
         label: "Being read",
-        meaning: "Reading every page now. About a minute.",
+        meaning: isLink ? "Reading the page now. About a minute." : "Reading every page now. About a minute.",
         tone: WORK_TONE,
         working: true,
         awaitingConfirmation: false,
@@ -140,7 +138,7 @@ export function uploadState(upload: KbUpload): UploadState {
     if (upload.read_state === "failed") {
       return {
         label: "Could not be read",
-        meaning: upload.read_detail ?? "Could not read this file. It is still saved.",
+        meaning: upload.read_detail ?? `Could not read this ${thing}. It is still saved.`,
         tone: STOP_TONE,
         working: false,
         awaitingConfirmation: false,
@@ -161,10 +159,9 @@ export function uploadState(upload: KbUpload): UploadState {
     return {
       label: "In use",
       // A partial reading ("We read 18 of 20 pages", "2 pictures could not be read") is
-      // said where the owner looks. Not a link's: its agents use the page the platform
-      // fetched, whatever our own copy managed.
+      // said where the owner looks.
       meaning:
-        (isLink ? null : upload.read_detail) ??
+        upload.read_detail ??
         (isLink ? "Your agents use this page on calls." : "Your agents use this on calls and in their scripts."),
       tone: LIVE_TONE,
       working: false,

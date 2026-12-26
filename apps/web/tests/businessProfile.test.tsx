@@ -407,6 +407,31 @@ describe("the business profile screen", () => {
     expect((within(section()).getAllByRole("textbox")[0] as HTMLTextAreaElement).value).toBe("Cleaning");
   });
 
+  it("says a refused row in the box's own words, and each once", async () => {
+    const { container } = await renderClientPage(<BusinessProfileScreen />, {
+      "/v1/me": OWNER,
+      "/v1/business-profile": profile({ services: [] }),
+      "PATCH /v1/business-profile": problem(422, {
+        title: "Check what you entered",
+        detail:
+          "Services item 1 name needs to be at least 1 character. Services item 1 price inr is not in the form we can accept.",
+        fields: [
+          { field: "services.0.name", message: "Services item 1 name needs to be at least 1 character." },
+          { field: "services.0.price_inr", message: "Services item 1 price inr is not in the form we can accept." },
+        ],
+      }),
+    });
+    await screen.findByDisplayValue("12 MG Road, Hyderabad");
+    const section = () => container.querySelector("#answers-services form") as HTMLFormElement;
+    fireEvent.click(within(section()).getByRole("button", { name: /^Add / }));
+    fireEvent.change(within(section()).getByLabelText(/₹/), { target: { value: "four hundred" } });
+    fireEvent.submit(section());
+    expect(await screen.findByText("Use digits only, like 400 or 99.50.")).toBeTruthy();
+    expect(screen.getByText("Fill this in, or remove the row.")).toBeTruthy();
+    expect(screen.getByText("Fix what is marked, then try again.")).toBeTruthy();
+    expect(container.textContent).not.toContain("item 1");
+  });
+
   it("does not call an empty answer done", async () => {
     const done = profile();
     done.setup = { ...done.setup, steps: STEPS.map((id) => ({ id, state: "done" as const })) };

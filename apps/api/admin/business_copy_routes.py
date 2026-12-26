@@ -139,7 +139,8 @@ async def admin_refresh_business_copy(
         if state is not None and state.running:
             raise ProblemError.conflict(
                 "business_copy_refreshing",
-                "The examples are being written now. Look again in a minute.",
+                "The examples are being written now.",
+                remediation="Look again in a minute.",
             )
         if await platform_brake_tripped(scoped):
             raise ProblemError(

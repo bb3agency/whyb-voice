@@ -222,7 +222,12 @@ async def test_an_admin_answer_without_words_is_kept_as_what_it_did(
     body = {**BODY, "screen": ADMIN_SCREEN, "fields": [field]}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
         frames = await _frames(http, "/v1/admin/copilot/ask", body, headers)
-    said = "I changed Reason." if kind == "fill" else "Halt all outgoing calls. Halt it."
+    said = (
+        "I changed Reason."
+        if kind == "fill"
+        # Not the bare title: whether the operator confirmed it is not in this turn.
+        else "I suggested this, for you to confirm: Halt all outgoing calls. Halt it."
+    )
     assert ("text" in [name for name, _ in frames]) is (kind == "fill")
     turns = await _stored(transcript.ADMIN, admin_id, None)
     assert [content for _id, role, content in turns if role == "assistant"] == [said]

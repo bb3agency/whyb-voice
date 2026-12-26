@@ -8122,7 +8122,8 @@
               "rights_request_due",
               "save_number_stopped",
               "save_number_charged",
-              "whatsapp_stopped"
+              "whatsapp_stopped",
+              "papers_refused"
             ],
             "title": "Kind",
             "type": "string"

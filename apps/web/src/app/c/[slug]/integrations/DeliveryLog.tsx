@@ -230,7 +230,7 @@ export function DeliveryLog({
                 onClick={() => resend.mutate(delivery.id)}
                 // One resend at a time; the row being sent spins, the others hold.
                 disabled={resend.isPending && resend.variables !== delivery.id}
-                aria-label={`Send this ${eventLabel(delivery.event_type ?? "") ?? "delivery"} again`}
+                aria-label={`Send again: ${eventLabel(delivery.event_type ?? "") ?? "this delivery"}`}
               >
                 Send again
               </ActionButton>

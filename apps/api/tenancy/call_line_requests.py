@@ -203,7 +203,8 @@ async def ask_for_more(
             kind="conflict",
             code="call_lines_request_too_soon",
             title="We have just answered your last request",
-            detail="You can ask again a day after our answer.",
+            detail="Nothing was sent.",
+            remediation="You can ask again a day after our answer.",
         )
     note = clean_text(note)
     if note is not None and len(note) > CALL_LINE_REQUEST_TEXT_MAX:

@@ -412,7 +412,8 @@ async def test_a_turn_cut_off_at_the_ceiling_is_logged_and_the_answer_still_land
     _scripted(monkeypatch, [truncated])
     with caplog.at_level("WARNING"):
         events = await _drain()
-    assert [e.text for e in events if e.text] == ["Nine in the mor"]
+    # Half a sentence and nothing after it reads as the whole answer.
+    assert "".join(e.text or "" for e in events) == "Nine in the mor" + service.CUT_SHORT_MESSAGE
     assert events[-1].spend is not None
     assert any(record.message == "copilot_answer_truncated" for record in caplog.records)
 

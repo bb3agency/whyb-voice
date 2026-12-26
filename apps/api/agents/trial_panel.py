@@ -98,7 +98,7 @@ async def read_trial_panel(session: AsyncSession, *, tenant_id: UUID) -> TrialPa
         on_trial=True,
         status=access.trial.status,
         ends_at=access.trial.ends_at,
-        days_remaining=access.trial.days_remaining(at=now),
+        days_remaining=access.trial.days_remaining(at=now) if access.ended is None else None,
         free_minutes=access.trial.free_minutes,
         minutes_used=access.minutes_used,
         minutes_left=access.minutes_left,

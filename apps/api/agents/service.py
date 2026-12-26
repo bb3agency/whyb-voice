@@ -4458,7 +4458,12 @@ async def publish_line(
             text(
                 "UPDATE inbound_lines SET engine_agent_ref = :ref, "
                 # A test holder's stamp is what the hourly sweep ages it by.
-                + ("engine_agent_at = now(), " if test else "published_at = now(), ")
+                #
+                # The clock, not the transaction's start: a rename writes the new name into the
+                # script and puts it live in one transaction, and a script saved after
+                # `published_at` reads "Last change not live" (`inbound/lines`). The row is locked
+                # since the script was read, so no other save can fall between.
+                + ("engine_agent_at = now(), " if test else "published_at = clock_timestamp(), ")
                 + "updated_at = now() WHERE id = :lid"
             ),
             {"ref": ref, "lid": line_id},

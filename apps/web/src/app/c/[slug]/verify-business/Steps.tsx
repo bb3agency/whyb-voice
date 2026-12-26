@@ -89,13 +89,30 @@ function businessDocument(record: KycRecord) {
   return record.documents.find((document) => document.slot === "business");
 }
 
+const NAMES_CERTIFICATE = /\b(certificate|udyam|incorporation|gst|gstin)\b/i;
+const NAMES_OWNER_ID = /\b(pan|aadhaar|owner|signatory|id)\b/i;
+
+/**
+ * The one paper we turned down, as our reviewer's own sentence names it: the only thing a
+ * refusal carries. A sentence that names both papers, or neither, points at no step; the
+ * sentence itself stands at the top of the page either way.
+ */
+export function refusedPaper(record: Pick<KycRecord, "status" | "rejection_reason">): "certificate" | "owner" | null {
+  if (record.status !== "rejected") return null;
+  const said = record.rejection_reason ?? "";
+  const certificate = NAMES_CERTIFICATE.test(said);
+  const owner = NAMES_OWNER_ID.test(said);
+  if (certificate === owner) return null;
+  return certificate ? "certificate" : "owner";
+}
+
 /**
  * We sent the file back, and it is still the file we sent back. One uploaded since is an answer
  * to the refusal, though the record stays refused until it is sent for review again.
  */
 function certificateRefused(record: KycRecord): boolean {
   const current = businessDocument(record);
-  if (record.status !== "rejected" || !current) return false;
+  if (refusedPaper(record) !== "certificate" || !current) return false;
   return record.submitted_at === null || Date.parse(current.uploaded_at) <= Date.parse(record.submitted_at);
 }
 
@@ -140,7 +157,8 @@ export function stepStatuses(record: KycRecord, pledge: OutboundPledge | undefin
         : reviewing
           ? step("owner", 3, "waiting", "In review")
           : saved && certificate
-            ? step("owner", 3, "todo", record.status === "rejected" ? "Send again" : "To do")
+            ? // Whichever paper was refused, the ID went with the review: its file is deleted then.
+              step("owner", 3, "todo", refusedPaper(record) === "owner" ? "Send again" : "To do")
             : step("owner", 3, "locked", "After steps 1 and 2"),
     pledge === undefined
       ? step("pledge", 4, "locked", "Not loaded")

@@ -30,6 +30,7 @@ from tests.credit_lots_helpers import add_lot
 from whyb_shared.call_script import CallScript, ScriptStep
 from whyb_shared.calling_window import IST
 from whyb_shared.opening_notices import OpeningNotices
+from whyb_shared.spoken_style import opening_in
 
 pytestmark = [pytest.mark.rls]
 
@@ -326,6 +327,46 @@ async def test_a_copied_script_is_a_draft_to_review_with_its_notices_dropped() -
             await session.execute(text("SELECT script FROM campaigns WHERE id = :c"), {"c": target})
         ).scalar()
     assert live is None
+
+
+async def test_a_line_s_script_copied_to_a_campaign_opens_as_a_call_we_place() -> None:
+    """The line's own opening thanks the person for calling; the campaign rings them."""
+    account = await _account()
+    target = await _campaign(account)
+    line = uuid7()
+    async with tenant_session(account.tenant_id) as session:
+        business = (
+            await session.execute(
+                text("SELECT name FROM organizations WHERE id = :t"), {"t": account.tenant_id}
+            )
+        ).scalar_one()
+        await session.execute(
+            text("UPDATE agents SET language_primary = 'te-IN' WHERE id = :a"),
+            {"a": account.agent_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO inbound_lines (id, tenant_id, agent_id, name, script) "
+                "VALUES (:id, :t, :a, 'Front desk', CAST(:s AS jsonb))"
+            ),
+            {
+                "id": line,
+                "t": account.tenant_id,
+                "a": account.agent_id,
+                "s": _script("Thanks for calling").model_dump_json(),
+            },
+        )
+    async with _app(workspace_router) as client:
+        copied = await client.post(
+            f"/v1/campaigns/{target}/script/copy",
+            headers=account.headers,
+            json={"kind": "inbound_line", "id": str(line)},
+        )
+    assert copied.status_code == 200, copied.text
+    opening = copied.json()["proposal"]["script"]["opening_line"]
+    template = opening_in("te-IN", "outbound")
+    assert template is not None
+    assert opening == template.replace("{business}", business)
 
 
 def test_the_script_s_details_are_its_list_columns() -> None:

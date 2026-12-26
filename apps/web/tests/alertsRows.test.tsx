@@ -6,7 +6,7 @@ import { DAILY_SUMMARY_PATH } from "@/lib/api/proof";
 import { WHATSAPP_ALERTS_PATH } from "@/lib/api/whatsappAlerts";
 
 import { expectNoA11yViolations } from "./a11y";
-import { ALERTS_PAGE_READS } from "./fixtures/alertPreferences";
+import { ALERTS_PAGE_READS, alertPreferencesFixture } from "./fixtures/alertPreferences";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { problem, renderClientPage } from "./harness";
 
@@ -71,5 +71,13 @@ describe("the sentences of Alerts", () => {
   ])("say that somebody on the list gets nothing", async (person, word) => {
     await render([person]);
     expect((await screen.findByText(word)).closest("li")?.id).toBe("who-hears");
+  });
+
+  it("says whether the owner's email is on, as the list above has it", async () => {
+    const off = alertPreferencesFixture();
+    off.kinds[0]!.cells = { ...off.kinds[0]!.cells, email: "off" };
+    await render([], { "/v1/notifications/preferences": off });
+    fireEvent.click(await screen.findByRole("button", { name: "Change: Who hears" }));
+    expect((await screen.findByText(/^Email to your account email/)).textContent).toBe("Email to your account email · Off in the list above");
   });
 });

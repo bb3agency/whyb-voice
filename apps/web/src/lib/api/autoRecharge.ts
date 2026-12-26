@@ -36,7 +36,7 @@ export function useAutoRecharge(session: Session, { waiting = false }: { waiting
     queryKey: autoRechargeKey(session.orgSlug),
     queryFn: () => apiRequest<AutoRecharge>(session, AUTO_RECHARGE_PATH),
     refetchInterval: untilRefused((query) =>
-      waiting && query.state.data?.mandate_status === "pending" ? MANDATE_POLL_MS : false,
+      waiting && ["pending", "none"].includes(query.state.data?.mandate_status ?? "") ? MANDATE_POLL_MS : false,
     ),
   });
 }

@@ -229,16 +229,16 @@ function outgoingState(
 
 /** The sentence for the one next thing, in the owner's words. */
 function nextSentence(step: StepStatus, record: KycRecord, pledge: OutboundPledge | undefined): string {
+  // What we said stands right above, so the next thing is that and not a paper guessed from it.
+  if (record.status === "rejected" && (step.id === "certificate" || (step.id === "owner" && !record.digilocker_outstanding)))
+    return "Next: fix what we said and send again.";
   switch (step.id) {
     case "details":
       return "Next: add your business details.";
     case "certificate":
-      return record.documents.some((document) => document.slot === "business")
-        ? "Next: send another business certificate."
-        : "Next: upload the business certificate.";
+      return "Next: upload the business certificate.";
     case "owner":
-      if (record.digilocker_outstanding) return "Next: finish the DigiLocker check.";
-      return record.status === "rejected" ? "Next: correct it and send the owner's ID again." : "Next: verify the owner's identity.";
+      return record.digilocker_outstanding ? "Next: finish the DigiLocker check." : "Next: verify the owner's identity.";
     case "pledge":
       return pledge?.accepted_version != null
         ? "Next: accept the updated no-cold-calls pledge."

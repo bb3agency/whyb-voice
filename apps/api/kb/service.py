@@ -983,11 +983,13 @@ async def reject_source(session: AsyncSession, *, source_id: UUID, reason: str) 
 
 def upload_reaches_agents(*, source_kind: str, read_state: str | None) -> bool:
     """Does what this upload says reach the agents (D-868)? Every converted kind's text
-    does; a PDF's words once we have read them (`kb_read`); a link's read copy always, through
-    our search (`kb_chunks`). A link we could not read is an `error` on the row, which every
-    screen shows ahead of this."""
+    does; a PDF's and a link's once we have read them into our copy (`kb_read`), which is what
+    a call searches (`kb_chunks`). A link from before we kept its state reads as read: its copy
+    was made when it was published."""
     if source_kind == "pdf":
         return read_state == READ_READY
+    if source_kind == "url":
+        return read_state in (None, READ_READY)
     return True
 
 

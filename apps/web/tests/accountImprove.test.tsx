@@ -343,7 +343,7 @@ describe("Counts that open other pages", () => {
       </>,
       account(),
     );
-    expect(await screen.findByText("No one is waiting on a follow-up or a call-back.")).toBeTruthy();
+    expect(await screen.findByText("Nobody has reached the goal, and no call-back is promised.")).toBeTruthy();
     expect(screen.getByText("Your contact lists look clean.")).toBeTruthy();
   });
 

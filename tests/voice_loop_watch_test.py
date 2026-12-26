@@ -126,6 +126,24 @@ async def test_a_loop_that_is_back_on_the_second_look_raises_nothing(
     asked[:] = [httpx.ConnectError("restarting"), _facts()]
     assert await voice_loop_watch.watch_voice_loop({}) == "passing"
     assert raised == []
+    assert not await outage.hold_is_on()
+
+
+@pytest.mark.parametrize(
+    "answer,held",
+    [
+        (httpx.ConnectError("no"), True),
+        (_facts(api="refused"), True),
+        (_facts(calls=20, full=True), False),
+    ],
+)
+async def test_both_consoles_say_so_before_anybody_dials(
+    asked: list[Any], raised: list[str], answer: Any, held: bool
+) -> None:
+    """The hold is what Operations and every client's page read (`ops/engine_health_routes`)."""
+    asked[:] = [answer]
+    await voice_loop_watch.watch_voice_loop({})
+    assert await outage.hold_is_on() is held
 
 
 @pytest.mark.parametrize(
@@ -188,6 +206,22 @@ async def test_the_hold_on_dials_is_not_lifted_while_the_loop_is_down(
     assert await PipecatEngine().find_placed_call(str(uuid4())) is None
     monkeypatch.setattr(pipecat, "loop_reading", loop_says("full"))
     assert await PipecatEngine().find_placed_call(outage.PROBE_REFERENCE) is None
+
+
+async def test_the_hold_stands_while_the_loop_is_down_and_lifts_when_it_answers(
+    asked: list[Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The loop refuses the probe with the hold's own error, which is no answer about the
+    request: read as one, every probe ended the hold and the next dials were sent for nothing."""
+    await outage.hold_now()
+    monkeypatch.setattr(pipecat, "loop_reading", loop_says("down"))
+    refusal = await outage.dial_hold_refusal()
+    assert refusal is not None and refusal.code == outage.OUTAGE_HOLD_CODE
+    assert await outage.hold_is_on()
+    monkeypatch.setattr(pipecat, "loop_reading", loop_says("takes_calls"))
+    await get_redis().delete(outage._key("probe"))
+    assert await outage.dial_hold_refusal() is None
+    assert not await outage.hold_is_on()
 
 
 async def _on_the_loop() -> list[tuple[UUID, str]]:

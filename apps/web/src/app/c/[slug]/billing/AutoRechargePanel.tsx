@@ -242,7 +242,8 @@ export function AutoRechargePanel({
   /* Approved in the window and with the bank now. Another approval beside it would be a second
      one for the same thing, so the button goes until the bank has answered. */
   const withTheBank = 
-    (confirm.isSuccess && data.mandate_status === "pending") ||
+    // "none" too: a payment whose approval has not reached the server yet.
+    (confirm.isSuccess && (data.mandate_status === "pending" || !hasApproval)) ||
     (unchecked && (data.mandate_status === "pending" || !hasApproval));
   const approvalProblem = checkoutProblem ?? latestFailure(start, confirm);
   const methodName = data.mandate_method === "card" ? "Card" : "UPI Autopay";
@@ -301,7 +302,7 @@ export function AutoRechargePanel({
           <p className="text-body text-ink-muted">
             {confirmed && data.mandate_method
               ? `${methodName} approved, up to ${formatPayableINR(data.mandate_max_inr)} per top-up.`
-              : wordsFor(MANDATE_STATUS_TEXT, data.mandate_status)}
+              : wordsFor(MANDATE_STATUS_TEXT, withTheBank ? "pending" : data.mandate_status)}
           </p>
           {/* What the button below asks the bank for, before it is pressed. */}
           {canManage && available && !confirmed && !withTheBank && fieldProblem === null && (

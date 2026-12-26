@@ -1503,7 +1503,32 @@ async def whatsapp_stopped(session: AsyncSession) -> AttentionSource:
     return AttentionSource(kind="whatsapp_stopped", items=items, total=len(items))
 
 
-async def attention_queue(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) -> dict[str, Any]:
+async def papers_refused(session: AsyncSession) -> AttentionSource:
+    """The business papers we turned down, a LIVE state: sending new ones moves the record on
+    (`kyc.submit_for_manual_review`) and clears it. What was wrong stays on the page it opens,
+    which is where it can be put right."""
+    refused_at = (
+        await session.execute(
+            text("SELECT updated_at FROM kyc_records WHERE status = 'rejected' LIMIT 1")
+        )
+    ).scalar()
+    if refused_at is None:
+        return AttentionSource(kind="papers_refused", items=[], total=0)
+    item = AttentionItem(
+        kind="papers_refused",
+        id="papers",
+        title="Your business papers were not accepted",
+        detail="See what we said, then send them again.",
+        rule=None,
+        occurred_at=refused_at,
+        href="/verify-business",
+    )
+    return AttentionSource(kind="papers_refused", items=[item], total=1)
+
+
+async def attention_queue(
+    session: AsyncSession, *, limit: int = DEFAULT_LIMIT, sends_papers: bool = False
+) -> dict[str, Any]:
     """Every source, newest first, with per-kind counts for the nav badge.
 
     **A count and a page are different questions, and this answers both separately.**
@@ -1572,6 +1597,9 @@ async def attention_queue(session: AsyncSession, *, limit: int = DEFAULT_LIMIT) 
         await save_number_message(session),
         await whatsapp_stopped(session),
     ]
+    # `sends_papers`: only an owner may (`org:manage`), so nobody else is given it to do.
+    if sends_papers:
+        sources.append(await papers_refused(session))
     items = sorted(
         (item for source in sources for item in source.items),
         key=lambda item: item.occurred_at,
@@ -1621,6 +1649,7 @@ __all__ = [
     "hot_leads",
     "knowledge_waiting",
     "low_credit",
+    "papers_refused",
     "rights_requests_due",
     "save_number_message",
     "stalled_campaigns",

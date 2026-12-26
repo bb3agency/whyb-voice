@@ -21,6 +21,7 @@ import { TryChat } from "@/components/improvement/TryChat";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { jobTestPath, useAgentJobs, type AgentJob } from "@/lib/api/agentJobs";
 import type { Agent } from "@/lib/api/agents";
+import { useAiWithheld } from "@/lib/api/hooks";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 
 import { TRY_PANEL_ANCHOR } from "./agentSections";
@@ -61,6 +62,7 @@ export function TryRow({
   const session = useClientSession();
   const { href } = useClientRealm();
   const jobs = useAgentJobs(session, agent.id);
+  const withheld = useAiWithheld(session);
   const list = jobs.data?.jobs ?? [];
   const chosen = list.find((job) => job.id === value) ?? null;
   const started = chosen?.kind === "campaign" && chosen.status !== "draft";
@@ -136,7 +138,8 @@ export function TryRow({
         <ProblemNotice what="Its Inbound lines and campaigns did not load." error={jobs.error} onRetry={() => void jobs.refetch()} />
       </OpenUnder>
       <OpenUnder open={business && part === "chat"}>
-        <p className="mb-3 text-meta text-ink-muted">Nothing here reaches a real caller.</p>
+        {/* An operator viewing the account met a shut box and no reason. */}
+        <p className="mb-3 text-meta text-ink-muted">{withheld ?? "Nothing here reaches a real caller."}</p>
         <TryChat agentId={agent.id} canWrite={canChat} bare business />
       </OpenUnder>
       <OpenUnder open={business && part === "call"}>

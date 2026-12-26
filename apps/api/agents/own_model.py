@@ -92,22 +92,36 @@ def refuse_own_model_choice(engine: VoiceEngine, choice: str) -> None:
             detail="This language model is not available on this account.",
             remediation="Choose another model, or clear the choice to use the default.",
         )
-    refuse_unofferable_own_model(model)
+    if not _runs_here(model):
+        raise ProblemError(
+            kind="business_rule",
+            code=OWN_MODEL_NOT_OFFERED,
+            title="This language model cannot be used",
+            detail="This language model is not switched on here.",
+            remediation="Choose another model, or clear the choice to use the default.",
+        )
+
+
+def _runs_here(model: str) -> bool:
+    if model in offerable_own_models():
+        return True
+    log.warning("own_model_not_offered", extra={"model": model})
+    return False
 
 
 def refuse_unofferable_own_model(model: str) -> None:
-    """Refuse a model our key may not run here, in a client's words (hard rule 7)."""
-    if model in offerable_own_models():
-        return
-    log.warning("own_model_not_offered", extra={"model": model})
-    raise ProblemError(
-        kind="business_rule",
-        code=OWN_MODEL_NOT_OFFERED,
-        title="This language model cannot be used",
-        detail=unofferable_reason(model, audience="client", own_model_call=True)
-        or "This language model is not available on this account.",
-        remediation="Choose another model, or clear the choice to use the default.",
-    )
+    """Refuse to publish onto a model our key may not run here (hard rule 7).
+
+    A client reads this on a test call or a publish and chose no model (D-679), so it names
+    none: what is missing is ours to set up."""
+    if not _runs_here(model):
+        raise ProblemError(
+            kind="business_rule",
+            code=OWN_MODEL_NOT_OFFERED,
+            title="Calls are not switched on yet",
+            detail="Something on our side is not set up for this agent's calls yet.",
+            remediation="Contact us and we will switch it on.",
+        )
 
 
 def _setting_refused(title: str, detail: str) -> ProblemError:

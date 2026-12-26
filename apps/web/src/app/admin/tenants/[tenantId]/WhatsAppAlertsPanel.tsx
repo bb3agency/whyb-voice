@@ -17,12 +17,16 @@ import {
   formatIST,
 } from "@/components/ui";
 import { useAdminAccess } from "@/app/admin/access";
+import { ApiProblem } from "@/lib/api/client";
 import {
   useRecordTenantAlertOptIn,
   useTenantAlertOptIn,
 } from "@/lib/api/whatsappAlerts";
 import { lookup } from "@/lib/lookup";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
+
+/** The account has no owner with a mobile number, so there is nobody to record a consent for. */
+const NO_NUMBER = "alert_optin_no_owner_with_a_number";
 
 /** Who wrote the choice down (`compliance/models.ALERT_OPTIN_CHANNELS`). */
 const RECORDED_BY: Record<string, string> = {
@@ -116,6 +120,11 @@ export function WhatsAppAlertsPanel({ tenantId }: { tenantId: string }) {
         <div>
           <Skeleton rows={2} />
         </div>
+      ) : state.error instanceof ApiProblem && state.error.code === NO_NUMBER ? (
+        // Every new account's state, and nothing failed.
+        <NoticeBox tone="neutral" title={state.error.message}>
+          <p className="mt-1">{state.error.remediation}</p>
+        </NoticeBox>
       ) : state.error ? (
         <div>
           <ProblemNotice what="The WhatsApp consent did not load." error={state.error} onRetry={() => state.refetch()} />

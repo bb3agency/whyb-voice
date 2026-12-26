@@ -46,7 +46,8 @@ _OPEN_CALLBACK: Final = "s.status IN ('scheduled', 'dialing')"
 
 #: Names the status filter takes for several statuses at once. `missed` is the home screen's
 #: "missed calls" count, the dashboard's `no_answer` and `failed` classes together
-#: (`service.DAILY_CALL_CLASSES`), so its link opens on exactly the calls it counted.
+#: (`service.DAILY_CALL_CLASSES`), so its link opens on exactly the calls it counted. A dial
+#: that failed before it rang was missed by nobody and is in neither; it is under `failed`.
 CALL_STATUS_GROUPS: Final[dict[str, tuple[str, ...]]] = {
     "missed": ("no_answer", "busy", "voicemail", "failed"),
 }
@@ -124,7 +125,7 @@ def call_where(filters: CallFilters) -> tuple[str, dict[str, Any]]:
     clauses: list[str] = ["c.forwarding_test_id IS NULL"]
     params: dict[str, Any] = {}
     if filters.status in CALL_STATUS_GROUPS:
-        clauses.append("c.status = ANY(:status)")
+        clauses.append("c.status = ANY(:status) AND c.started_at IS NOT NULL")
         params["status"] = list(CALL_STATUS_GROUPS[filters.status])
     elif filters.status:
         clauses.append("c.status = :status")

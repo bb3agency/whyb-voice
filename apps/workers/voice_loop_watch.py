@@ -15,9 +15,11 @@ from sqlalchemy import text
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
+from apps.api.engine import on_engine
 from apps.api.engine.health import count_engine_failure
 from apps.api.engine.loop_health import LoopHealth, read_loop_health, take_reading
 from apps.api.engine.loop_wake import keep_the_stand_in_awake
+from apps.api.engine.outage import hold_now
 from apps.api.reliability.loop_reading import ANSWER_READING_S, kept_reading, place_for
 
 #: Every odd minute, between the sweeps of its calls.
@@ -47,6 +49,16 @@ Trouble = Literal["down", "secret", "full", "unread"]
 #: Pipecat Cloud holds our loop and does not answer our questions about it. The loop may be well
 #: (`loop_health`), so calls go on; but one that stopped would be seen only by its callers.
 PIPECAT_CLOUD_UNREAD: Final = "pipecat_cloud_unread"
+
+
+#: Seen well, the loop closes each of its alarms, or they read "Still happening" for an hour more
+#: and a second stop inside that hour is mailed to nobody (`core/alerting.resolve_alert`).
+_CLOSED_WHEN_WELL: Final = (
+    "voice_loop_down",
+    "voice_loop_secret_refused",
+    "voice_loop_full",
+    "voice_loop_stood_in",
+)
 
 
 def trouble(health: LoopHealth) -> Trouble | None:
@@ -129,7 +141,8 @@ async def watch_voice_loop(ctx: dict[str, Any]) -> str:
         return "not_made"
     if found is None or (found == "unread" and not get_settings().pipecat_cloud_private_key):
         # With no key saved there is nobody to ask; `own_loop_heal` says the key is missing.
-        resolve_alert("WORKER_STALL", "voice_loop_stood_in")
+        for code in _CLOSED_WHEN_WELL:
+            resolve_alert("WORKER_STALL", code)
         return "ok"
     await asyncio.sleep(SECOND_LOOK_S)
     health = await read_loop_health(get_settings())
@@ -145,6 +158,12 @@ async def watch_voice_loop(ctx: dict[str, Any]) -> str:
             "server run scripts/voice-loop-check.sh.",
         )
         return "stood_in"
+    if found in ("down", "secret"):
+        # Every dial is refused while it lasts, and only a refused dial would start the hold: with
+        # nobody dialling, the alarm said no call can be placed beside "Answering" in Operations,
+        # and clients were told nothing. The dispatch tick's probe lifts it once the loop answers.
+        with on_engine("pipecat"):
+            await hold_now()
     _raise(found, health)
     return found
 

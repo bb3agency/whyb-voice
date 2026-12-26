@@ -420,9 +420,7 @@ async def _start_as_plan(
         args["lead_ids"] = [str(lead_id) for lead_id in payload.lead_ids or []]
     if (await service.get(session, follow_up_id)).status != "live":
         # `start_leads`' own refusal, before a plan is built for leads it would refuse.
-        raise ProblemError.conflict(
-            "follow_up_not_live", "Turn this follow-up on before starting leads."
-        )
+        raise service.start_leads_when_off()
     try:
         built = await plans.build_plan(
             session, actor, tool="follow_up_start", action=START_LEADS, args=args, origin="console"

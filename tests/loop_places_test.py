@@ -363,7 +363,13 @@ async def test_a_covered_outage_is_one_alarm_of_its_own_and_closes_by_itself(
     assert await voice_loop_watch.watch_voice_loop({}) == "down"
     healths["own_server"] = [_UP]
     assert await voice_loop_watch.watch_voice_loop({}) == "ok"
-    assert raised[1:] == ["voice_loop_down"] and closed == ["voice_loop_stood_in"]
+    assert raised[1:] == ["voice_loop_down"]
+    assert sorted(closed) == [
+        "voice_loop_down",
+        "voice_loop_full",
+        "voice_loop_secret_refused",
+        "voice_loop_stood_in",
+    ]
 
 
 # --- would a call be taken there ---------------------------------------------------------------

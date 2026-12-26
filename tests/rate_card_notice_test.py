@@ -29,6 +29,7 @@ import pytest
 from apps.api.billing.credit_packs import PACK_CATALOGUE
 from apps.api.billing.display import exact_inr
 from apps.api.billing.list_rates import cancel_card, card_with_rates, record_card
+from apps.api.billing.plans import IST
 from apps.api.billing.rates import VOICE_TIERS, VoiceTier, voice_tier_label
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
@@ -351,7 +352,10 @@ async def test_a_client_told_of_a_change_is_told_when_it_is_called_off(
             return sent
 
         monkeypatch.setattr(rate_card_notice, "_mail", slowly)
-    assert await notify_rate_card_change({}, {**payload, "tenant_id": str(told)}) == "sent"
+    # The console records the card at midnight in India and withdraws it by the UTC instant the
+    # server gave back: one instant, two spellings, and nobody was corrected.
+    recorded = {"effective_from": at.astimezone(IST).isoformat(), "tenant_id": str(told)}
+    assert await notify_rate_card_change({}, recorded) == "sent"
     monkeypatch.undo()
     monkeypatch.setattr(rate_card_notice, "get_transport", lambda _purpose=None: recorder)
     if withdrawn == "after_the_mail":

@@ -1138,9 +1138,13 @@ export function ProblemNotice({
   // `"We could not finish that."` rather than as `""` — but a plain `Error` thrown by a
   // screen ("This preview could not be loaded.") reaches here too, and an empty message on
   // one of those would still paint a box with no words in it.
-  const title =
-    problem?.message?.trim() ||
-    (problem === null ? "Something went wrong." : "We could not finish that.");
+  // The server joins every field's message into its one sentence, so a refusal whose fields are all
+  // answered beside their controls would be read twice.
+  const allAtFields = Boolean(problem?.fields?.length) && listed.length === 0;
+  const title = allAtFields
+    ? "Fix what is marked, then try again."
+    : problem?.message?.trim() ||
+      (problem === null ? "Something went wrong." : "We could not finish that.");
   // Anything that is not an ApiProblem never reached the API — a dropped connection,
   // a DNS failure, a laptop that slept. The API's `retryable` cannot speak for those,
   // and they are the most retryable failures there are, so the button must not depend
@@ -1155,7 +1159,7 @@ export function ProblemNotice({
     Boolean(onRetry) &&
     (what !== undefined || problem === null || problem.retryable || (problem.wasRead && ours));
   // Beside "Try again" a sentence that says only that is the button read twice.
-  const advice = problem?.remediation?.trim() ?? "";
+  const advice = allAtFields ? "" : (problem?.remediation?.trim() ?? "");
   const remediation = canRetry && (what !== undefined || TRY_AGAIN.exec(advice)?.[0] === advice) ? advice.replace(TRY_AGAIN, "") : advice;
   // A RESPONSE THAT ARRIVED speaks for itself: its own headline above its own sentence.
   // Only a received problem (`status > 0`) gets the headline — the browser's own problems

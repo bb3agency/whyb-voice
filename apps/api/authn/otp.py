@@ -272,23 +272,27 @@ async def resend_wait_s(
 ) -> int:
     """Whole seconds before another code may be issued for this purpose; 0 if it may now.
 
-    Measured from the newest challenge of the purpose, live or retired, so the countdown
-    starts at the sign-in that issued the first code and restarts at every resend.
+    Measured from the newest challenge of the purpose, so the countdown starts at the sign-in
+    that issued the first code and restarts at every resend. A newest code already used holds
+    nobody back: it works once, so a second act within the minute would be told to check an
+    email whose code no longer works. Whoever used it reads that mailbox, so nobody is flooded.
     """
     _refuse_unknown(purpose, realm)
     at = now or datetime.now(UTC)
-    newest: datetime | None = (
+    newest = (
         await session.execute(
             text(
-                "SELECT max(created_at) FROM auth_otp_challenges "
-                "WHERE realm = :realm AND subject_id = :sub AND purpose = :purpose"
+                "SELECT created_at, consumed_at FROM auth_otp_challenges "
+                "WHERE realm = :realm AND subject_id = :sub AND purpose = :purpose "
+                "ORDER BY created_at DESC LIMIT 1"
             ),
             {"realm": realm, "sub": subject_id, "purpose": purpose},
         )
-    ).scalar()
-    if newest is None:
+    ).first()
+    if newest is None or newest.consumed_at is not None:
         return 0
-    remaining = (newest + OTP_RESEND_COOLDOWN - at).total_seconds()
+    issued: datetime = newest.created_at
+    remaining = (issued + OTP_RESEND_COOLDOWN - at).total_seconds()
     return max(0, ceil(remaining))
 
 

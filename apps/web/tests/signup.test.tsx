@@ -674,6 +674,28 @@ describe("a web address someone else holds (W1.8)", () => {
     expect(JSON.parse(sent?.body ?? "{}").slug).toBe("sri-sai-dental-2");
   });
 
+  it("never says the address of the business just made is taken", async () => {
+    // Pressed before the typing paused: the check would now find the business's own address.
+    const calls = stubApi({
+      [AVAILABILITY]: takenUnless("sri-sai-dental-care-2"),
+      [SIGNUP]: CREATED,
+    });
+    await mount();
+    fireEvent.change(screen.getByLabelText("Business name"), { target: { value: CREATED.name } });
+    fireEvent.change(screen.getByLabelText("Kind of business"), { target: { value: "clinic" } });
+    tickBoth();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Set up my business" }));
+    });
+    await screen.findByRole("heading", { name: "Sri Sai Dental Care is set up" });
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 700));
+    });
+    expect(calls.some((c) => c.path.endsWith("slug-availability"))).toBe(false);
+    expect(pageText()).toContain("/c/sri-sai-dental-care");
+    expect(pageText()).not.toContain("sri-sai-dental-care-2");
+  });
+
   it("says why a reserved address cannot be had", async () => {
     stubApi({
       [AVAILABILITY]: {

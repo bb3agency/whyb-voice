@@ -93,8 +93,15 @@ class FollowUpChangedError(ProblemError):
         self.updated_at = updated_at
 
 
-def _not_live(detail: str) -> ProblemError:
-    return ProblemError.conflict("follow_up_not_live", detail)
+def _not_live(detail: str, *, remediation: str | None = None) -> ProblemError:
+    return ProblemError.conflict("follow_up_not_live", detail, remediation=remediation)
+
+
+def start_leads_when_off() -> ProblemError:
+    return _not_live(
+        "This follow-up is off, so nobody can start in it.",
+        remediation="Turn it on, then start leads.",
+    )
 
 
 def _overlap_problem() -> ProblemError:
@@ -845,7 +852,7 @@ async def resume(session: AsyncSession, follow_up_id: UUID, *, tenant_id: UUID) 
     if row.status not in ("paused", "off"):
         raise _not_live("Only a paused or turned-off follow-up can be turned back on.")
     if row.live_version_id is None:
-        raise _not_live("Publish this follow-up first.")
+        raise _not_live("This follow-up was never published.", remediation="Publish it first.")
     live = await runner.version(session, row.live_version_id)
     if await overlaps(session, row, live.trigger):
         raise _overlap_problem()
@@ -915,7 +922,7 @@ async def start_leads(
     approved plan passes its own id, so every lead it starts carries the same one."""
     row = await get(session, follow_up_id)
     if row.status != "live" or row.live_version_id is None:
-        raise _not_live("Turn this follow-up on before starting leads.")
+        raise start_leads_when_off()
     live = await runner.version(session, row.live_version_id)
     leads = (
         await session.execute(

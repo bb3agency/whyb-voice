@@ -30,7 +30,7 @@ from whyb_shared.call_script import STANDARD_VARIABLES, CallScript, extract_vari
 from whyb_shared.engine import PLATFORM_CALL_VARIABLES
 from whyb_shared.opening_notices import OpeningNotices
 
-from apps.api.agents import call_outcomes, script_proposals
+from apps.api.agents import call_outcomes, script_proposals, starters
 from apps.api.agents.field_suggestions import queue_job
 from apps.api.agents.service import CAMPAIGN_HOLDING_STATUSES
 from apps.api.campaigns import script_history, step_outcomes
@@ -672,6 +672,31 @@ def for_a_new_job(script: CallScript) -> CallScript:
     )
 
 
+async def opened_as_placed(
+    session: AsyncSession, campaign_id: UUID, script: CallScript
+) -> CallScript:
+    """An Inbound line's script with the opening of a call we place: its own opening thanks the
+    person for calling, which a campaign would say to somebody it has just rung. The line's
+    opening for calls it places stands where it has one, else the starter's in the agent's
+    language."""
+    opening = script.outbound_opening_line.strip()
+    if not opening and script.opening_line.strip():
+        business, vertical, language = (
+            await session.execute(
+                text(
+                    "SELECT o.name, o.vertical_template, a.language_primary FROM campaigns c "
+                    "JOIN organizations o ON o.id = c.tenant_id "
+                    "JOIN agents a ON a.id = c.agent_id WHERE c.id = :cid"
+                ),
+                {"cid": campaign_id},
+            )
+        ).one()
+        opening = starters.starter_opening(
+            vertical, "call_leads", business=str(business), language=language
+        )
+    return script.model_copy(update={"opening_line": opening, "outbound_opening_line": ""})
+
+
 async def offer_script(
     session: AsyncSession,
     campaign_id: UUID,
@@ -781,6 +806,7 @@ __all__ = [
     "holds_engine_agent",
     "offer_script",
     "offered_copy",
+    "opened_as_placed",
     "pick_source",
     "read_call_script",
     "read_copy_source",

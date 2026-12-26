@@ -398,6 +398,16 @@ describe("the pieces and where an owner resumes", () => {
     );
   });
 
+  it("counts the last call, which runs on whatever is left", () => {
+    expect(trialMinutesLine({ ...TRIAL, minutes_left: 2, max_call_seconds: 140 })).toContain(
+      "2 left, about 1 call. Each call stops at 2 min 20 s.",
+    );
+    // Seconds are left: the server still places one, of a minute at most.
+    expect(trialMinutesLine({ ...TRIAL, minutes_left: 0, max_call_seconds: 60 })).toContain(
+      "under 1 left, about 1 call. Each call stops at 1 minute.",
+    );
+  });
+
   it("records in WebM where it can and MP4 on an older iPhone", () => {
     expect(recordingMimeType((type) => type.startsWith("audio/webm"))).toBe("audio/webm;codecs=opus");
     expect(recordingMimeType((type) => type === "audio/mp4")).toBe("audio/mp4");
@@ -1645,6 +1655,40 @@ describe("meet your agent", () => {
     );
     const sent = calls.find((call) => call.method === "PUT" && call.path === "/v1/first-run/brief");
     expect(JSON.parse(sent?.body ?? "{}")).toEqual({ brief: "We sell flats in Kondapur." });
+  });
+
+  it("asks before a reload drops a typed brief or answers not saved yet", async () => {
+    const asked = run({
+      jobs: ["answer_calls"],
+      language_primary: "te-IN",
+      brief: "We sell flats in Kondapur.",
+      questions: {
+        status: "ready",
+        items: ["Do you deliver?", "Where are you?"].map((prompt, at) => ({
+          id: `q${at}`,
+          kind: "text" as const,
+          prompt,
+          hint: "",
+          options: [],
+          maps_to: "facts" as const,
+        })),
+        disclosure: null,
+      },
+    });
+    const asks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    await renderClientPage(page, routes({ "/v1/first-run": asked }));
+    const box = await screen.findByRole("textbox", { name: "Do you deliver?" });
+    expect(asks()).toBe(false);
+    fireEvent.change(box, { target: { value: "Yes, within 10 km." } });
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    await screen.findByRole("textbox", { name: "Where are you?" });
+    expect(asks()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back" }));
+    const brief = await screen.findByRole("textbox", { name: BRIEF_TITLE });
+    expect(asks()).toBe(false);
+    fireEvent.change(brief, { target: { value: "We sell flats and plots." } });
+    expect(asks()).toBe(true);
   });
 
   it("asks for a price list as a list of services, each with a rupee price", async () => {

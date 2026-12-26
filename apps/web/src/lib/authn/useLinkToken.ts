@@ -50,12 +50,24 @@ export interface LinkToken {
   ready: boolean;
 }
 
+/**
+ * What this document's address held, for the moment after it was read. React draws the page anew,
+ * with fresh state, when what it finds is not what the server sent (a browser's own translation or an
+ * extension changes the words first): the address is clean by then, and a good link said "open the
+ * link in your email again" however often it was opened.
+ */
+let justRead: { token: string; path: string; at: number } | null = null;
+const DRAWN_ANEW_MS = 10_000;
+
 export function useLinkToken(): LinkToken {
   const [state, setState] = useState<LinkToken>({ token: "", ready: false });
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    const token = (url.searchParams.get(LINK_TOKEN_PARAM) ?? "").trim();
+    const inAddress = (url.searchParams.get(LINK_TOKEN_PARAM) ?? "").trim();
+    if (inAddress) justRead = { token: inAddress, path: url.pathname, at: Date.now() };
+    const kept = justRead && justRead.path === url.pathname && Date.now() - justRead.at < DRAWN_ANEW_MS ? justRead.token : "";
+    const token = inAddress || kept;
     // Keeps a token already captured: a second run of this effect (React Strict Mode,
     // which `next dev` enables) finds the URL this effect already cleaned, and taking that
     // empty reading would turn every live link into "missing its code".

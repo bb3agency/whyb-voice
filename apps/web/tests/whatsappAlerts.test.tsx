@@ -509,6 +509,8 @@ describe("the operator's record of a client's opt-in", () => {
         "no active owner with a mobile number",
       );
     });
+    // Every new account's state: said as it is, not as a read that failed.
+    expect(container.textContent).not.toContain("did not load");
     // The refusal names what to fix, and the write is not offered over a state nobody read.
     expect(container.textContent).toContain(
       "Ask the owner to add their mobile number under Your account",
