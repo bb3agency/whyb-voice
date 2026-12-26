@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Sequence
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -1065,3 +1066,53 @@ def test_the_judge_reads_the_fault_it_was_asked_for() -> None:
     judged = agent_test_ai.judgements_from_model(raw, {"a", "b"})
     assert judged is not None
     assert (judged["a"].fault, judged["b"].fault) == ("wording", None)
+
+
+@pytest.mark.parametrize("changed", ["action", "hours_words", "model"])
+async def test_a_changed_action_profile_or_model_may_be_tested_again(
+    monkeypatch: pytest.MonkeyPatch, changed: str
+) -> None:
+    """ "Change the setting a result points to, then test again" was refused as "nothing has
+    changed" when the setting was an in-call action, the business details or the model."""
+    tenant_id, agent_id = await _agent()
+    monkeypatch.setattr(test_conversations, "chat_engine", lambda _engine=None: _FakeChat())
+    async with tenant_session(tenant_id) as session:
+        first = await test_conversations.request_run(
+            session, tenant_id=tenant_id, agent_id=agent_id, requested_by=None
+        )
+        await session.execute(
+            text("UPDATE agent_test_runs SET status = 'done' WHERE id = :id"), {"id": first.id}
+        )
+    monkeypatch.setattr(test_conversations.action_jobs, "in_call_tools", _no_tools)
+    if changed == "action":
+        monkeypatch.setattr(test_conversations.action_jobs, "in_call_tools", _one_tool)
+    async with tenant_session(tenant_id) as session:
+        if changed == "hours_words":
+            await session.execute(
+                text(
+                    "INSERT INTO business_profiles (id, tenant_id, booking_rules, created_at, "
+                    "updated_at) VALUES (:i, :t, 'Bookings need one day of notice.', now(), "
+                    "now()) ON CONFLICT (tenant_id) DO UPDATE SET booking_rules = "
+                    "EXCLUDED.booking_rules"
+                ),
+                {"i": uuid.uuid4(), "t": tenant_id},
+            )
+        if changed == "model":
+            await session.execute(
+                text("UPDATE agents SET llm_model = 'gemini-2.5-flash' WHERE id = :a"),
+                {"a": agent_id},
+            )
+        again = await test_conversations.request_run(
+            session, tenant_id=tenant_id, agent_id=agent_id, requested_by=None, retest_of=first.id
+        )
+    assert again.retest_of == first.id
+
+
+async def _no_tools(*_a: Any, **_k: Any) -> list[Any]:
+    return []
+
+
+async def _one_tool(*_a: Any, **_k: Any) -> list[Any]:
+    return [
+        SimpleNamespace(kind="whatsapp", name="send_prices", description="x", params=[], config={})
+    ]
