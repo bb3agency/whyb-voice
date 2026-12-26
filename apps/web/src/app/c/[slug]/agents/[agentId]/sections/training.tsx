@@ -1,46 +1,40 @@
 "use client";
 
 /**
- * WHAT IT KNOWS (the Training tab until 28 Nov 2026, a row of the agent's page since) — checklist
- * first, the rest folded (D-893 §6, founder 26 Oct 2026; D-825, decision 5a08c365):
+ * WHAT IT KNOWS (the Training tab until 28 Nov 2026, a row of the agent's page since) — two cards
+ * (founder, 26 Dec 2026; the order is D-893 §6 and D-825):
  *
- * 1. Questions to answer: what callers asked that it could not answer, what practice
- *    callers need and what setup leaves open, most asked first, each answered in place.
- *    Real calls first (D-826): it is the part that names something already going wrong,
- *    and the row's chip counts it.
- * 1b. Mistakes on real calls (D-949): what it got wrong on live calls, each a rule we fix,
- *    with the last call it happened on.
- * 2. Try it, on "Just the business" (the agent with the company training and knowledge and no
- *    job's script: a chat beside a test call on a real phone; there is no in-browser
- *    call) or on one of its Inbound lines and campaigns, whose own test call it links to
- *    (`./tryOn`, founder 16 Nov 2026).
- * 3. One line each that opens on click: what it knows, and Test your
- *    agent (one run of every test, the owner's own tests among them, D-970). It opens by
- *    itself while a run or suggested fixes are waiting, so a fix Pip prepared is never
- *    hidden.
+ * 1. Questions to answer: what callers asked that it could not answer, what practice callers need
+ *    and what setup leaves open, most asked first, each answered in place. Real calls first
+ *    (D-826): it is the part that names something already going wrong, and the row's chip counts it.
+ * 2. One sentence each: Try it, on the business alone or on one of its jobs (`./tryOn`); the
+ *    mistakes on real calls (D-949); what it knows; and its tests (one run of every test, the
+ *    owner's own among them, D-970). The tests open by themselves while a run or suggested fixes
+ *    are waiting, so a fix Pip prepared is never hidden.
  *
- * The practice-call number on a trial and, while open, the practice callers each declare what they
- * own to the assistant, which sees them merged with the rest of the page (`AgentWorkspace`).
+ * The practice-call number on a trial and, while open, the tests each declare what they own to the
+ * assistant, which sees them merged with the rest of the page (`AgentWorkspace`).
  */
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { BookOpen, Pin } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookOpen, ListChecks, Pin } from "lucide-react";
 
-import { Panel, PanelSections } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
+import { OpenUnder, RowOpener, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
+import { PanelSections } from "@/components/console/panel";
+import { TEXT_ACTION } from "@/components/console/section";
+import { StatusPill } from "@/components/console/statusPill";
 import { CallMistakes } from "@/components/improvement/CallMistakes";
 import { QuestionsToAnswer } from "@/components/improvement/QuestionsToAnswer";
 import { SavedTests } from "@/components/improvement/SavedTests";
-import { TryChat } from "@/components/improvement/TryChat";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
-import { Disclosure, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount } from "@/components/ui";
+import { ProblemNotice, Skeleton, formatCount } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { useBusinessProfile } from "@/lib/api/businessProfile";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
 import { useKbNotes, useKbUploads } from "@/lib/api/kb";
-import { useTestConversations } from "@/lib/api/script";
+import { useRunTestConversations, useTestConversations } from "@/lib/api/script";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { useKnows, useTestCases } from "@/lib/api/teach";
 import { QUESTION_PARAM } from "@/lib/api/teachQuestions";
@@ -50,14 +44,12 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { asText } from "@/lib/copilot/types";
 
 import { knowledgeTally } from "../../../knowledge/WhatItKnows";
-import { countsOf, lastRunLine } from "../test/testCopy";
+import { countsOf, lastRunScore } from "../test/testCopy";
 import { TestSection } from "../test/TestSection";
 import { KnownFactsPanel } from "./knownFacts";
 import { useRowSurface } from "../../rowSurface";
-import { RowParts } from "./agentRows";
-import { TRY_PANEL_ANCHOR } from "./agentSections";
-import { TryIt } from "./tryIt";
-import { BUSINESS, TryItOn } from "./tryOn";
+import { RowCards, SentenceCard } from "./agentRows";
+import { BUSINESS, TryRow, type TryPart } from "./tryOn";
 
 /** Pinned facts shown before "and N more"; the full list is on the Knowledge page. */
 const FACTS_SHOWN = 5;
@@ -72,6 +64,7 @@ export function TrainingTab({ agent, slug }: { agent: Agent; slug: string }) {
   const onTrial = trial !== null && trial.test_calls_only === true;
   const [testNumber, setTestNumber] = useState("");
   const [tryOn, setTryOn] = useState<string>(BUSINESS);
+  const [part, setPart] = useState<TryPart>(null);
   const focus = useSearchParams().get(QUESTION_PARAM);
   useRowSurface({
     route: "/c/{slug}/agents/{id}",
@@ -90,37 +83,40 @@ export function TrainingTab({ agent, slug }: { agent: Agent; slug: string }) {
       : [],
     apply: (items) => {
       for (const item of items) {
-        if (item.field_id === "agent-test-call-number") setTestNumber(asText(item.value));
+        if (item.field_id !== "agent-test-call-number") continue;
+        setTestNumber(asText(item.value));
+        // Pip's number is to be seen before it is rung.
+        setTryOn(BUSINESS);
+        setPart("call");
       }
     },
   });
 
   return (
-    <RowParts>
-      <div>
-        <QuestionsToAnswer agentId={agent.id} focus={focus} headingLevel={3} />
-      </div>
-      <div>
-        <CallMistakes agentId={agent.id} headingLevel={3} />
-      </div>
-      <div id={TRY_PANEL_ANCHOR} className="scroll-mt-4">
-        <Section panel headingLevel={3} title="Try it" description="Nothing here reaches a real caller." descriptionOnPhone>
-          <PanelSections>
-            <TryItOn agentId={agent.id} slug={slug} value={tryOn} onChange={setTryOn} />
-            {tryOn === BUSINESS ? <TryChat agentId={agent.id} canWrite={tryAccess.allowed} bare business /> : null}
-            {tryOn === BUSINESS ? (
-              <TryIt agent={agent} slug={slug} onTrial={onTrial} number={testNumber} onNumber={setTestNumber} bare business />
-            ) : null}
-          </PanelSections>
-        </Section>
-      </div>
-      <Panel>
+    <RowCards>
+      <QuestionsToAnswer agentId={agent.id} focus={focus} headingLevel={3} brief />
+      <SentenceCard title="Try it, and how it does">
+        <TryRow
+          agent={agent}
+          slug={slug}
+          value={tryOn}
+          onChange={setTryOn}
+          part={part}
+          onPart={setPart}
+          canChat={tryAccess.allowed}
+          onTrial={onTrial}
+          number={testNumber}
+          onNumber={setTestNumber}
+        />
+        <CallMistakes agentId={agent.id} />
         <WhatItKnows slug={slug} agentId={agent.id} />
-      </Panel>
-      <TestYourAgent agent={agent} slug={slug} canWrite={tryAccess.allowed} />
-    </RowParts>
+        <TestYourAgent agent={agent} slug={slug} canWrite={tryAccess.allowed} />
+      </SentenceCard>
+    </RowCards>
   );
 }
+
+const UNREAD = "Could not be read";
 
 function countLine(n: number, one: string, many: string): string {
   return `${formatCount(n)} ${n === 1 ? one : many}`;
@@ -134,7 +130,7 @@ function useKnowsLine(): string {
   const profile = useBusinessProfile(session);
   const notes = useKbNotes(session);
   const uploads = useKbUploads(session);
-  if ([knows, profile, notes, uploads].some((read) => read.data === undefined && read.isError)) return "Could not be read";
+  if ([knows, profile, notes, uploads].some((read) => read.data === undefined && read.isError)) return UNREAD;
   if (!knows.data || !profile.data || !notes.data || !uploads.data) return "Checking…";
   const { facts } = knows.data;
   const current = uploads.data.filter((u) => u.review_state !== "archived");
@@ -155,9 +151,9 @@ export function KnowsLine() {
 }
 
 /**
- * What the business's agents know, folded to one line, with the way to the Knowledge page. Knowledge
- * belongs to the business and every agent answers from it (D-689), so this never offers a
- * per-agent copy or a second teach form; the teaching happens on the Knowledge page.
+ * What the business's agents know, with the way to the Knowledge page. Knowledge belongs to the
+ * business and every agent answers from it (D-689), so this never offers a per-agent copy or a second
+ * teach form; the teaching happens on the Knowledge page.
  */
 function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
   const session = useClientSession();
@@ -165,6 +161,7 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
   const teach = useWriteAccess(session, "kb:write", "teach your agents");
   const knows = useKnows(session);
   const line = useKnowsLine();
+  const [open, setOpen] = useState(false);
 
   let body;
   if (knows.isLoading) body = <Skeleton rows={3} label="Loading what your agents know" />;
@@ -205,29 +202,40 @@ function WhatItKnows({ slug, agentId }: { slug: string; agentId: string }) {
   }
 
   return (
-    <Disclosure variant="row" headingLevel={3} title="Facts and answers" subtitle={line}>
-      <div className="space-y-6">
-        {knows.data && knows.error ? <ReadAgainFailed what="Knowledge did not load again." read={knows} /> : null}
-        {body}
-        {/* The pinned facts above, then which of the others this agent answers at once. */}
-        <KnownFactsPanel agentId={agentId} />
-        <Link href={href(`/c/${slug}/knowledge`)} className={SECONDARY_BUTTON_SM}>
-          <BookOpen aria-hidden className="h-3.5 w-3.5" />
-          {teach.allowed ? "Teach it more" : "See all it knows"}
+    <SentenceRow
+      icon={BookOpen}
+      place="garden"
+      end={
+        <Link href={href(`/c/${slug}/knowledge`)} className={`${TEXT_ACTION} mx-0 -mr-2`}>
+          {teach.allowed ? "Teach it" : "See all"}
+          <span className="sr-only">: Knowledge</span>
         </Link>
-      </div>
-    </Disclosure>
+      }
+    >
+      {line === UNREAD ? "What it knows: " : "Knows "}
+      <ValueChip name="Facts and answers" verb="Open" open={open} onPress={() => setOpen(!open)}>
+        {line.charAt(0).toLowerCase() + line.slice(1)}
+      </ValueChip>
+      <OpenUnder open={open}>
+        <div className="space-y-6">
+          {knows.data && knows.error ? <ReadAgainFailed what="Knowledge did not load again." read={knows} /> : null}
+          {body}
+          {/* The pinned facts above, then which of the others this agent answers at once. */}
+          <KnownFactsPanel agentId={agentId} />
+        </div>
+      </OpenUnder>
+    </SentenceRow>
   );
 }
 
 /**
- * TEST YOUR AGENT, folded: one run of every test, one result per test (D-970). A run asks the
+ * ITS TESTS, one row: one run of every test, one result per test (D-970). A run asks the
  * questions real callers asked, the owner's own tests and the rules every agent keeps
  * (`agents/test_conversations.compose_set`), so the owner's tests are listed here to make,
  * read and delete, never run on their own. Founder, 5 Nov 2026: "practice callers" and
  * "saved tests" were two rows with two run buttons for what the server runs as one set.
- * Its closed row states the last result as a fact (UX-DOCTRINE §3) and how many of the
- * tests are the owner's, and it opens by itself while a run is going or suggested fixes wait.
+ * The row states the last result as a fact (UX-DOCTRINE §3) and how many of the
+ * tests are the owner's, "Test again" at its end asks the same tests once more, and it opens by itself while a run is going or suggested fixes wait.
  */
 function TestYourAgent({ agent, slug, canWrite }: { agent: Agent; slug: string; canWrite: boolean }) {
   const session = useClientSession();
@@ -239,45 +247,93 @@ function TestYourAgent({ agent, slug, canWrite }: { agent: Agent; slug: string; 
     (latest.status === "queued" || latest.status === "running" || latest.improving === true);
   const waiting =
     latest?.status === "done" && latest.improvement !== null && latest.improvement !== undefined;
+  const run = useRunTestConversations(session, agent.id);
+  const write = useWriteAccess(session, "org:manage", "test and improve this agent");
   // Null until the reader opens or closes it; until then it is open exactly when it opened
   // by itself.
   const [open, setOpen] = useState<boolean | null>(null);
-
-  let fact = "Not run yet";
-  // "Not run yet" is a claim about the agent, so it waits for the read that can make it.
-  if (!tests.data) {
-    fact = tests.error ? "Could not be read" : "Checking…";
-  } else if (busy) fact = latest?.improving === true ? `${ASSISTANT_NAME} is fixing tests` : "Running now";
-  else if (latest?.status === "failed") fact = "Did not finish";
-  else if (latest?.status === "done") fact = lastRunLine(countsOf(latest.results), waiting);
-  // The owner's own tests are counted only once read; a failed read says so inside.
-  const subtitle =
-    cases.data && cases.data.cases.length > 0
-      ? `${fact} · ${countLine(cases.data.cases.length, "test of your own", "tests of your own")}`
-      : fact;
+  // Where Pip's hand-off after "Suggest fixes" lands (`copilot/handoff.ts`).
+  const [named, setNamed, row] = useOpenRow(PRACTICE_CALLERS_ANCHOR);
+  useEffect(() => {
+    if (!named) return;
+    setNamed(false);
+    setOpen(true);
+  }, [named, setNamed]);
   const shown = open ?? (busy || waiting);
+  // A run it opened for stays open once it is over: its result is what the owner opened it to read.
+  useEffect(() => {
+    if (busy || waiting) setOpen((was) => was ?? true);
+  }, [busy, waiting]);
+
+  const counts = latest?.status === "done" && !busy ? countsOf(latest.results) : null;
+  const score = counts ? lastRunScore(counts) : null;
+  const chip = (words: string) => (
+    <ValueChip name="Test your agent" verb="Open" open={shown} onPress={() => setOpen(!shown)}>
+      {words}
+    </ValueChip>
+  );
+  // The owner's own tests are counted only once read; a failed read says so inside.
+  const more = [
+    counts && counts.unchecked > 0 ? `${counts.unchecked} to check` : null,
+    cases.data && cases.data.cases.length > 0 ? countLine(cases.data.cases.length, "test of your own", "tests of your own") : null,
+  ].filter((part) => part !== null);
+  const again = latest?.status === "done" && !busy && !run.isPending && tests.data?.available === true && write.allowed;
 
   return (
-    // The id is where Pip's hand-off after "Suggest fixes" lands (`copilot/handoff.ts`).
-    <div id={PRACTICE_CALLERS_ANCHOR} className="scroll-mt-4">
-      <Panel>
-        <Disclosure
-          variant="row"
-          headingLevel={3}
-          title="Test your agent"
-          // Open, the run below says it.
-          subtitle={shown ? undefined : subtitle}
-          // `shown`, not `busy || waiting`: <details open> follows its prop, so the bare
-          // condition shut the panel on the owner the moment their run finished.
-          defaultOpen={shown}
-          onToggle={setOpen}
-        >
-          <PanelSections>
-            <TestSection agent={agent} slug={slug} declare={shown} />
-            <SavedTests agentId={agent.id} slug={slug} canWrite={canWrite} />
-          </PanelSections>
-        </Disclosure>
-      </Panel>
-    </div>
+    <SentenceRow
+      ref={row}
+      id={PRACTICE_CALLERS_ANCHOR}
+      icon={ListChecks}
+      place="festival"
+      end={
+        again ? (
+          <button
+            type="button"
+            className={`${TEXT_ACTION} mx-0 -mr-2`}
+            onClick={() => {
+              setOpen(true);
+              run.mutate({ retest_of: latest.id, auto_improve: latest.auto_improve });
+            }}
+          >
+            Test again
+          </button>
+        ) : tests.data && latest === null ? (
+          <RowOpener label="Test it" about="this agent" open={shown} onPress={() => setOpen(!shown)} />
+        ) : undefined
+      }
+    >
+      {!tests.data ? (
+        tests.error ? (
+          <>Its tests {chip("could not be read")}</>
+        ) : (
+          <Skeleton rows={1} label="Checking its tests" />
+        )
+      ) : busy ? (
+        <>Its tests: {chip(latest?.improving === true ? `${ASSISTANT_NAME} is fixing them` : "running now")}</>
+      ) : latest?.status === "failed" ? (
+        <>Its last test {chip("did not finish")}</>
+      ) : score ? (
+        score.of === 0 ? (
+          <>Its tests had {chip("nothing to score")}</>
+        ) : (
+          <>Passed {chip(`${score.right} of ${score.of} ${score.of === 1 ? "test" : "tests"}`)}</>
+        )
+      ) : (
+        "Not tested yet"
+      )}
+      {waiting ? (
+        <>
+          {" "}
+          <StatusPill tone="warn">Fixes ready</StatusPill>
+        </>
+      ) : null}
+      {more.length > 0 ? <span className="block text-meta leading-snug text-ink-muted">{more.join(", ")}</span> : null}
+      <OpenUnder open={shown}>
+        <PanelSections>
+          <TestSection agent={agent} slug={slug} declare={shown} run={run} />
+          <SavedTests agentId={agent.id} slug={slug} canWrite={canWrite} />
+        </PanelSections>
+      </OpenUnder>
+    </SentenceRow>
   );
 }

@@ -20,8 +20,9 @@ import { useRouter } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
 import { ChevronRight, Megaphone, Phone, PhoneIncoming, Plus } from "lucide-react";
 
+import { SentenceRow } from "@/components/callSentence";
 import { ActionButton, useActionFeedback, useOnePress } from "@/components/arc/feedback";
-import { Section, TEXT_ACTION_SM } from "@/components/console/section";
+import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { ShowAll } from "@/components/showAll";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCount, formatPhone } from "@/components/ui";
 import { useAgentJobs, type AgentJob } from "@/lib/api/agentJobs";
@@ -34,6 +35,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { CampaignStatusPill } from "../../../campaigns/campaignStatus";
 import { AGENT_PARAM } from "../../../campaigns/NewCampaignScreen";
 import { LineStatusPill } from "../../../inbound/lineStatus";
+import { SentenceCard } from "./agentRows";
 
 /** Jobs before "Show all": each campaign's row reads that campaign for its first words. */
 export const JOBS_SHOWN = 6;
@@ -134,32 +136,44 @@ export function JobOpenings({ agent, slug }: { agent: Agent; slug: string }) {
   // One read for every line row; not asked for when the agent answers no line.
   const lines = useInboundLines(session, hasLine);
 
+  const title = "First words on each job";
+  if (!jobs.isSuccess || jobs.data.jobs.length === 0) {
+    return (
+      <SentenceCard title={title}>
+        <SentenceRow icon={PhoneIncoming} place="sea" plain>
+          {jobs.isPending ? (
+            <Skeleton rows={2} label="Finding its campaigns and Inbound lines" />
+          ) : jobs.isError ? (
+            <ProblemNotice what="Its jobs did not load." error={jobs.error} onRetry={() => void jobs.refetch()} />
+          ) : (
+            "No job yet. It says nothing until it has one."
+          )}
+        </SentenceRow>
+      </SentenceCard>
+    );
+  }
+  const { jobs: listed, total } = jobs.data;
   return (
-    <Section panel headingLevel={3} title="First words on each job">
-      {jobs.isPending ? (
-        <Skeleton rows={2} label="Finding its campaigns and Inbound lines" />
-      ) : jobs.isError ? (
-        <ProblemNotice what="Its jobs did not load." error={jobs.error} onRetry={() => void jobs.refetch()} />
-      ) : jobs.data.jobs.length === 0 ? (
-        <p className="text-body text-ink-muted">No job yet. It says nothing until it has one.</p>
-      ) : (
-        <>
-          <ul id={listId} aria-label="First words on each job" className="-my-3.5 divide-y divide-line">
-            {(all ? jobs.data.jobs : jobs.data.jobs.slice(0, JOBS_SHOWN)).map((job) => (
-              <li key={`${job.kind}:${job.id}`}>
-                {job.kind === "inbound_line" ? (
-                  <LineRow job={job} slug={slug} lines={lines} />
-                ) : (
-                  <CampaignRow job={job} slug={slug} />
-                )}
-              </li>
-            ))}
-          </ul>
-          <ShowAll count={jobs.data.jobs.length} shown={JOBS_SHOWN} all={all} onChange={setAll} listId={listId} />
-          <MoreJobs total={jobs.data.total} listed={jobs.data.jobs.length} slug={slug} />
-        </>
+    <SentenceCard
+      title={title}
+      listId={listId}
+      foot={
+        listed.length > JOBS_SHOWN || total > listed.length ? (
+          <div className="border-t border-line pt-1.5">
+            <ShowAll count={listed.length} shown={JOBS_SHOWN} all={all} onChange={setAll} listId={listId} />
+            <MoreJobs total={total} listed={listed.length} slug={slug} />
+          </div>
+        ) : null
+      }
+    >
+      {(all ? listed : listed.slice(0, JOBS_SHOWN)).map((job) =>
+        job.kind === "inbound_line" ? (
+          <LineRow key={`${job.kind}:${job.id}`} job={job} slug={slug} lines={lines} />
+        ) : (
+          <CampaignRow key={`${job.kind}:${job.id}`} job={job} slug={slug} />
+        ),
       )}
-    </Section>
+    </SentenceCard>
   );
 }
 
@@ -239,36 +253,39 @@ function JobRow({
   failed: boolean;
 }) {
   const { href } = useClientRealm();
-  const Icon = job.kind === "inbound_line" ? PhoneIncoming : Phone;
+  const line = job.kind === "inbound_line";
   return (
-    <div className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-      <div className="flex min-w-0 gap-3">
-        <Icon aria-hidden className="mt-1 h-4 w-4 shrink-0 text-ink-muted" />
-        <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{job.name}</p>
-          <span className="text-meta text-ink-muted">{kind}</span>
-          {state}
-        </div>
+    <SentenceRow
+      icon={line ? PhoneIncoming : Megaphone}
+      place={line ? "sea" : "rose"}
+      plain
+      end={
+        <Link
+          href={href(jobScriptPath(slug, job))}
+          aria-label={`${opening === "" && !failed ? "Write its first words" : "Change what it says"}: ${job.name}`}
+          className={`${TEXT_ACTION} mx-0 -mr-2`}
+        >
+          {opening === "" && !failed ? "Write them" : "Change"}
+        </Link>
+      }
+    >
+      <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span className="font-semibold">{job.name}</span>
+        <span className="sr-only">{kind}</span>
+        {state}
+      </span>
+      <span className="mt-0.5 block text-meta text-ink-muted">
         {failed ? (
-          <p className="text-meta text-ink-muted">Could not read its first words.</p>
+          "Could not read its first words."
         ) : opening === null ? (
           <Skeleton rows={1} label="Reading its first words" />
         ) : opening ? (
-          <p className="max-w-prose text-body text-ink-muted [overflow-wrap:anywhere]">
-            <span className="text-ink">First thing it says: </span>
-            &ldquo;{opening}&rdquo;
-          </p>
+          <>&ldquo;{opening}&rdquo;</>
         ) : (
-          <p className="text-meta text-ink-muted">No first words written yet.</p>
+          "No first words written yet"
         )}
-        </div>
-      </div>
-      <Link href={href(jobScriptPath(slug, job))} aria-label={`Change what it says: ${job.name}`} className={`${SECONDARY_BUTTON_SM} shrink-0 self-start max-sm:ml-7`}>
-        Change what it says
-        <ChevronRight aria-hidden className="h-3.5 w-3.5" />
-      </Link>
-    </div>
+      </span>
+    </SentenceRow>
   );
 }
 

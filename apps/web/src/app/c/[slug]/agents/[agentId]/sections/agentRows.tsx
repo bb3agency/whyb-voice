@@ -9,7 +9,6 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { SentenceList } from "@/components/callSentence";
-import { Panel, PanelSections } from "@/components/console/panel";
 
 import { openFold } from "../../../campaigns/FoldSection";
 import { RowOpen } from "../../rowSurface";
@@ -151,30 +150,31 @@ export function RowBody({
   );
 }
 
-/** A part that folds is one more line of the row: the room round it is the row's, its name as large as its neighbours'. */
-const FOLDING_PARTS =
-  "[&_[data-slot=disclosure-row]>summary]:px-0 [&_[data-slot=disclosure-row]>summary]:py-0 [&_[data-slot=disclosure-row]>div]:px-0 [&_[data-slot=disclosure-row]>div]:pt-3 [&_[data-slot=disclosure-row]>div]:pb-0 [&_h3_[role=button]]:text-body [&_h3_[role=button]]:font-semibold";
-
-/** The parts of one row, a hairline between them. The row is their one box, so none draws its own. */
-export function RowParts({ children }: { children: ReactNode }) {
-  return (
-    <Panel className={`rounded-none! border-0! bg-transparent! p-0! ${FOLDING_PARTS}`}>
-      <PanelSections className="*:empty:hidden">{children}</PanelSections>
-    </Panel>
-  );
-}
-
 /** The parts of one row as cards of their own: the row's room is the page's colour, so they stand apart. */
 export function RowCards({ children }: { children: ReactNode }) {
   return <div className="-mx-(--panel-x) -my-(--panel-y) space-y-3 rounded-b-[inherit] bg-app p-3 sm:p-4">{children}</div>;
 }
 
 /** A card of sentences, with the name a screen reader finds it by: its rows say what it holds. */
-export function SentenceCard({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+export function SentenceCard({
+  id,
+  title,
+  listId,
+  foot,
+  children,
+}: {
+  id?: string;
+  title: string;
+  listId?: string;
+  foot?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <section id={id} className="scroll-mt-24">
       <h3 className="sr-only">{title}</h3>
-      <SentenceList>{children}</SentenceList>
+      <SentenceList id={listId} label={title} foot={foot}>
+        {children}
+      </SentenceList>
     </section>
   );
 }

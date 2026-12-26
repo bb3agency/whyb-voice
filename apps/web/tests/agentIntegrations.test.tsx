@@ -232,7 +232,8 @@ describe("what an agent may use", () => {
         [`POST ${ACTIONS}/tool-1/use-shared`]: LOOK_UP,
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Use the shared settings for Look up an order" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Look up an order" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Use the shared settings for Look up an order" }));
     // Nothing is thrown away on the first press.
     const ask = await screen.findByRole("dialog", { name: "Use the shared settings for Look up an order?" });
     expect(calls.some((c) => c.path.endsWith("/tool-1/use-shared"))).toBe(false);
@@ -251,8 +252,8 @@ describe("what an agent may use", () => {
     expect((await screen.findByRole("link", { name: "Set up an integration" })).getAttribute("href")).toContain(
       "/integrations#used-on-calls",
     );
-    expect(screen.getByRole("link", { name: "Send results to a sheet or CRM" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Follow up after a call" }).getAttribute("href")).toContain("/follow-ups");
+    expect(screen.getByRole("link", { name: /send results to a sheet or CRM/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /follow up after a call/ }).getAttribute("href")).toContain("/follow-ups");
   });
 
   it("gives staff no switch the server would refuse, and says why", async () => {
@@ -261,7 +262,8 @@ describe("what an agent may use", () => {
     expect(await screen.findByText("Only an account owner can change what this agent can do mid-call.")).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Look up an order" }).matches(":disabled")).toBe(true);
     // What it does stays readable; only the owner may run it.
-    fireEvent.click(screen.getByRole("button", { name: "Details Look up an order" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Look up an order" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Details Look up an order" }));
     const drawer = await screen.findByRole("dialog", { name: "Look up an order" });
     expect(within(drawer).getByText("Only an account owner can try it.")).toBeTruthy();
     expect(within(drawer).queryByRole("button", { name: "Run test" })).toBeNull();
@@ -274,7 +276,8 @@ describe("one integration, opened", () => {
       <Panel />,
       routes({ [ACTIONS]: settings({ tools: [half("check", { used_in: [DIWALI] }), half("book", { used_in: [DIWALI] })] }) }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Details Take bookings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions for Take bookings" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Details Take bookings" }));
     const drawer = await screen.findByRole("dialog", { name: "Take bookings" });
     expect(within(drawer).getByRole("link", { name: "Diwali offer" }).getAttribute("href")).toContain("/campaigns/camp-1");
     expect(within(drawer).getByRole("link", { name: "Change" }).getAttribute("href")).toContain("/integrations#used-on-calls");
@@ -302,7 +305,8 @@ describe("one integration, opened", () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: /^Details / }));
+    fireEvent.click(await screen.findByRole("button", { name: /^More actions for / }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Details / }));
     fireEvent.click(await screen.findByRole("button", { name: "Run test" }));
     // It writes a real row, so it asks before it runs.
     expect(calls.some((call) => call.path.endsWith("/test"))).toBe(false);

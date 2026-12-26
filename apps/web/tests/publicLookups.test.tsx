@@ -74,8 +74,8 @@ describe("the owner's switch", () => {
 
   it("is not there for an account that cannot use it", async () => {
     await renderClientPage(<Page />, routes({ ...READY, available: false }));
-    await screen.findByText("After the call");
-    expect(screen.queryByText("Live information")).toBeNull();
+    await screen.findByText("After a call, follow up");
+    expect(screen.queryByRole("switch", { name: /Check/ })).toBeNull();
   });
 
   it("stays to be switched off when it stopped being available", async () => {
@@ -87,7 +87,9 @@ describe("the owner's switch", () => {
 
   it("names no company", async () => {
     const { container } = await renderClientPage(<Page />, routes(READY));
-    await screen.findByText("Live information");
+    await screen.findByRole("switch", { name: /Check the weather/ });
+    fireEvent.click(screen.getByRole("button", { name: "About live information" }));
+    await screen.findByText(/No extra charge/);
     expect(container.textContent).not.toMatch(/brave|meteo/i);
   });
 });

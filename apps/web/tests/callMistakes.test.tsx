@@ -5,6 +5,7 @@ import { ToastProvider } from "@/components/arc/toast";
 import { ADMIN_ME_PATH, type AdminMe } from "@/app/admin/access";
 import CallMistakesPage from "@/app/admin/ops/call-mistakes/page";
 import { boardSummary, workLine } from "@/app/admin/ops/call-mistakes/boardWords";
+import { SentenceList } from "@/components/callSentence";
 import { CallMistakes } from "@/components/improvement/CallMistakes";
 import type { Me } from "@/lib/api/client";
 import {
@@ -41,7 +42,7 @@ const HEALS = `${FLEET_SPEECH_HEALS_PATH}?limit=${FLEET_FIXES_LIMIT + 1}`;
 const OWNER: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["agents:read", "calls:read", "org:read"],
+  permissions: ["agents:read", "calls:read", "org:manage", "org:read"],
   realm: "client",
   role: "owner",
   user_id: "user_1",
@@ -69,17 +70,19 @@ function mistake(over: Partial<AgentMistake> = {}): AgentMistake {
 }
 
 async function renderCard(items: AgentMistake[], extra: Routes = {}, shown = 10) {
-  return await renderClientPage(<CallMistakes agentId="agent-1" />, {
+  const view = await renderClientPage(<SentenceList><CallMistakes agentId="agent-1" /></SentenceList>, {
     "/v1/me": OWNER,
     [agentMistakesPath("agent-1")]: { items, window_days: 30, shown },
     ...extra,
   });
+  if (items.length > 0) fireEvent.click(await screen.findByRole("button", { name: "Open: Mistakes on real calls" }));
+  return view;
 }
 
 describe("the Training tab's mistakes on real calls", () => {
   it("says so in one line when there were none", async () => {
     await renderCard([]);
-    expect(await screen.findByText("No mistakes found on real calls in the last 30 days.")).toBeTruthy();
+    expect(await screen.findByText("No mistakes found on real calls in the last 30 days")).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Mistakes on real calls" })).toBeNull();
   });
 
@@ -124,7 +127,7 @@ describe("the Training tab's mistakes on real calls", () => {
     const heads = () =>
       within(screen.getByRole("list", { name: "Mistakes on real calls" }))
         .getAllByRole("listitem")
-        .map((r) => r.querySelector("h3")?.textContent);
+        .map((r) => r.querySelector("h4")?.textContent);
     const all = await screen.findByRole("button", { name: "Show all 4" });
     expect(all.getAttribute("aria-expanded")).toBe("false");
     expect(heads()).toEqual(["A", "B"]);
@@ -154,6 +157,18 @@ describe("the Training tab's mistakes on real calls", () => {
     for (const row of [rows[0]!, rows[1]!, rows[3]!, rows[4]!]) {
       expect(within(row).queryByRole("button", { name: /Undo/ })).toBeNull();
     }
+  });
+
+  it("says on the shut row how many need the owner, before how many are fixed", async () => {
+    const first = await renderCard([
+      mistake({ kind: "a", label: "A", state: "needs_pip" }),
+      mistake({ kind: "b", label: "B", state: "agent_fixed" }),
+    ]);
+    expect(first.container.textContent).toContain("Got 2 things wrong on real calls");
+    expect(screen.getByText("1 needs you")).toBeTruthy();
+    first.unmount();
+    await renderCard([mistake({ kind: "b", label: "B", state: "agent_fixed" })]);
+    expect(screen.getByText("1 fixed")).toBeTruthy();
   });
 
   it("words every status a call's mistake can have", () => {
@@ -221,7 +236,9 @@ describe("the Training tab's mistakes on real calls", () => {
     );
     const reads = () => calls.filter((c) => c.path === agentMistakesPath("agent-1")).length;
     const before = reads();
-    fireEvent.click(await screen.findByRole("button", { name: "Undo our fix: Said the same line again" }));
+    const undo = await screen.findByRole("button", { name: "Undo our fix: Said the same line again" });
+    await waitFor(() => expect((undo as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(undo);
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.path).toBe(mistakeUndoPath("agent-1", "said_again"));
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
@@ -234,7 +251,9 @@ describe("the Training tab's mistakes on real calls", () => {
         title: "Your script changed after this fix, so it cannot be undone on its own.",
       }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Undo our fix: Said the same line again" }));
+    const undo = await screen.findByRole("button", { name: "Undo our fix: Said the same line again" });
+    await waitFor(() => expect((undo as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(undo);
     expect((await screen.findByRole("alert")).textContent).toContain("cannot be undone on its own");
   });
 
@@ -250,7 +269,7 @@ describe("the Training tab's mistakes on real calls", () => {
   });
 
   it("says the list did not load rather than showing an empty one", async () => {
-    await renderClientPage(<CallMistakes agentId="agent-1" />, {
+    await renderClientPage(<SentenceList><CallMistakes agentId="agent-1" /></SentenceList>, {
       "/v1/me": OWNER,
       [agentMistakesPath("agent-1")]: problem(500, { title: "Something went wrong" }),
     });

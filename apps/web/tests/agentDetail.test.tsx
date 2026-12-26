@@ -1142,16 +1142,14 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
     );
 
     const panel = await waitFor(() => card("What it says at the start of every call"));
-    expect(panel.textContent).toContain("Says it is an AI: on.");
-    expect(panel.textContent).toContain("Says the call is recorded: off.");
-    // The guarantee is the server's own words, above the two states (hard rule 5).
+    // The one that is off is said to be off, not left out.
+    expect(panel.textContent).toContain("Every call starts by saying it is an AI, and does not say it is recorded");
+    // The guarantee is the server's own words, in the same row as the two states (hard rule 5).
     const promise = within(panel).getByText(
       "Whatever these settings say, the agent always answers honestly when a caller asks.",
     );
-    expect(
-      promise.compareDocumentPosition(within(panel).getByText(/Says it is an AI/)) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(promise.closest("li")?.textContent).toContain("Every call starts by saying");
+    expect(promise.closest("[hidden]")).toBeNull();
     expect(within(panel).queryAllByRole("switch")).toHaveLength(0);
     const change = within(panel).getByRole("link", { name: "Change for all calls" });
     expect(change.getAttribute("href")).toContain("/settings/call-notices");
@@ -2245,10 +2243,9 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
 
   it("counts what it knows exactly as the Knowledge page does (audit W2)", async () => {
     const first = await renderClientPage(page, routes(TRAINING_READS));
-    const heading = await screen.findByRole("heading", { level: 3, name: "Facts and answers" });
-    const panel = heading.closest("details") as HTMLElement;
-    await waitFor(() => expect(panel.querySelector("summary")?.textContent).toMatch(/\d+ things?/));
-    const training = panel.querySelector("summary")?.textContent?.match(/(\d+) things?/)?.[1];
+    const knows = await screen.findByRole("button", { name: "Open: Facts and answers" });
+    await waitFor(() => expect(knows.textContent).toMatch(/\d+ things?/));
+    const training = knows.textContent?.match(/(\d+) things?/)?.[1];
     first.unmount();
 
     await renderClientPage(<KnowledgePage />, {
@@ -2266,18 +2263,19 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
   it("lists the pinned facts read-only, says no other fact twice, and links to where they are changed", async () => {
     await renderClientPage(page, routes(TRAINING_READS));
 
-    const heading = await screen.findByRole("heading", { level: 3, name: "Facts and answers" });
-    const panel = heading.closest("details") as HTMLElement;
+    const knows = await screen.findByRole("button", { name: "Open: Facts and answers" });
+    fireEvent.click(knows);
+    const panel = knows.closest("li") as HTMLElement;
     await within(panel).findAllByText("Red chilli powder is ₹120 for 250 g.");
     // Folded to one line (D-893 §6), counted as the Knowledge page counts it: one pinned,
     // one fact, three things learned from the file, three from business details.
-    expect(panel.textContent).toContain("8 things");
+    expect(knows.textContent).toBe("8 things");
     const facts = within(within(panel).getAllByRole("list")[0]!)
       .getAllByRole("listitem")
       .map((row) => row.textContent);
     // "We deliver in Kukatpally." is in the lists under it: known by heart, or looked up.
     expect(facts).toEqual(["Red chilli powder is ₹120 for 250 g."]);
-    const link = within(panel).getByRole("link", { name: "Teach it more" });
+    const link = within(panel).getByRole("link", { name: "Teach it: Knowledge" });
     expect(link.getAttribute("href")).toBe("/c/acme/knowledge");
   });
 
@@ -2289,17 +2287,19 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
         "/v1/agents/agent-1/script/tests": problem(503, { title: "Upstream unavailable" }),
       }),
     );
-    await screen.findByText("Could not be read");
-    expect(screen.queryByText(/Not run yet/)).toBeNull();
+    expect((await screen.findByRole("button", { name: "Open: Test your agent" })).textContent).toBe("could not be read");
+    expect(screen.queryByText(/Not tested yet/)).toBeNull();
   });
 
   it("says which facts this agent knows by heart and how many it looks up", async () => {
     await renderClientPage(page, routes(TRAINING_READS));
+    // Under the row that counts them, so the page stays one line per part.
+    const knows = await screen.findByRole("button", { name: "Open: Facts and answers" });
+    expect(screen.queryByRole("heading", { name: "Knows by heart" })).toBeNull();
+    fireEvent.click(knows);
     const heading = await screen.findByRole("heading", { level: 4, name: "Knows by heart" });
     const known = heading.closest("section") as HTMLElement;
-    // Inside the folded "Facts and answers" section, so the tab stays one line per part.
-    const whatItKnows = screen.getByRole("heading", { level: 3, name: "Facts and answers" });
-    expect(whatItKnows.closest("details")?.contains(known)).toBe(true);
+    expect(knows.closest("li")?.contains(known)).toBe(true);
     await within(known).findByText("1 fact, answered at once.");
     expect(known.textContent).toContain("Looks up 1 fact when asked");
   });
@@ -2308,7 +2308,7 @@ describe("Training shows what the agent knows (D-689: the business's knowledge, 
     openSection("knowledge");
     await renderClientPage(page, routes(TRAINING_READS));
     await waitFor(() => expect(isOpen("What it knows")).toBe(true));
-    expect(await screen.findByRole("heading", { level: 3, name: "Facts and answers" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Open: Facts and answers" })).toBeTruthy();
   });
 });
 
@@ -2695,8 +2695,8 @@ describe("progressive disclosure defaults", () => {
     // what it knows is one line that opens on click, saying how much it knows when closed.
     openSection("training");
     await renderClientPage(page, routes(TRAINING_READS));
-    await screen.findByRole("heading", { level: 3, name: "Facts and answers" });
-    expect(disclosed("Facts and answers")).toBe(true);
+    const knows = await screen.findByRole("button", { name: "Open: Facts and answers" });
+    expect(knows.getAttribute("aria-expanded")).toBe("false");
     // The same count on the row and on the line inside it.
     await waitFor(() => expect(screen.getAllByText("8 things")).toHaveLength(2));
   });
@@ -2815,7 +2815,7 @@ describe("the assistant sees every part of the open rows (D-826)", () => {
       </>,
       routes(TRAINING_READS),
     );
-    expect(await screen.findByRole("link", { name: "Teach it more" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Teach it: Knowledge" })).toBeTruthy();
     expect(screen.queryByLabelText(/What should your agents know/)).toBeNull();
     expect(seen.holder?.read().fields.map((field) => field.id)).not.toContain("kb-teach");
   });
@@ -2850,25 +2850,27 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
   const order = () =>
     screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent?.trim() ?? "");
 
-  it("leads with the questions to answer, then the mistakes on real calls, with Try it beside them and the tests last", async () => {
+  it("leads with the questions to answer, then one row each to try it, its mistakes, what it knows and its tests", async () => {
     await renderClientPage(page, routes({ ...TRAINING_READS, ...OPEN_QUESTION }));
     await screen.findByText("When are you open?");
-    const headings = order();
-    expect(headings[0]).toBe("Questions to answer");
-    expect(headings[1]).toBe("Mistakes on real calls");
-    expect(headings).toContain("Facts and answers");
-    expect(headings.indexOf("Try it")).toBeLessThan(headings.indexOf("Test your agent"));
-    // One section runs every test (D-970): no separate saved tests or practice callers.
-    expect(headings).not.toContain("Saved tests");
-    expect(headings).not.toContain("Practice callers");
+    expect(order().slice(0, 2)).toEqual(["1 question to answer", "Try it, and how it does"]);
+    // One row runs every test (D-970): no separate saved tests or practice callers.
+    const rows = within(screen.getByRole("list", { name: "Try it, and how it does" })).getAllByRole("listitem");
+    await waitFor(() =>
+      expect(rows.map((one) => one.textContent)).toEqual([
+        expect.stringContaining("Try it on just the business"),
+        expect.stringContaining("No mistakes found on real calls"),
+        expect.stringContaining("Knows 8 things"),
+        expect.stringContaining("Not tested yet"),
+      ]),
+    );
     // The row's chip counts the same list.
     expect(row("What it knows").textContent).toContain("1 question");
   });
 
   it("runs every test from one section with one run button, the owner's own tests listed inside (D-970)", async () => {
     await renderClientPage(page, routes(TRAINING_READS));
-    const toggle = await screen.findByRole("heading", { name: "Test your agent" });
-    fireEvent.click(toggle);
+    fireEvent.click(await screen.findByRole("button", { name: "Test it: this agent" }));
     expect(await screen.findByRole("button", { name: "Run the tests" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /^Run/ })).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "Your own tests" })).toBeTruthy();
@@ -2901,13 +2903,53 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
     });
     let answer = run("running");
     await renderClientPage(page, routes({ ...TRAINING_READS, "/v1/agents/agent-1/script/tests": () => answer }));
-    const panel = (await screen.findByRole("heading", { name: "Test your agent" })).closest("details") as HTMLDetailsElement;
-    await waitFor(() => expect(panel.open).toBe(true));
+    const chip = () => screen.getByRole("button", { name: /^(Open|Close): Test your agent$/ });
+    await waitFor(() => expect(chip().getAttribute("aria-expanded")).toBe("true"));
+    expect(chip().textContent).toBe("running now");
     answer = run("done");
     // The tab polls while a run is going; the finished run is what the owner opened it to read.
-    await waitFor(() => expect(screen.queryByText("Running now")).toBeNull(), { timeout: 6000 });
-    expect(panel.open).toBe(true);
+    await waitFor(() => expect(screen.queryByText("running now")).toBeNull(), { timeout: 6000 });
+    expect(chip().getAttribute("aria-expanded")).toBe("true");
   }, 10000);
+
+  it("asks the same tests again from the row, and opens them", async () => {
+    const latest = {
+      id: "run-1",
+      status: "done",
+      prompt_version: 3,
+      is_current: true,
+      round: 1,
+      retest_of: null,
+      auto_improve: false,
+      score: { passed: 1, judged: 1, total: 1 },
+      results: [],
+      improvement: null,
+      note: null,
+      improving: false,
+      created_at: "2026-11-08T10:00:00Z",
+      completed_at: "2026-11-08T10:05:00Z",
+    };
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        ...TRAINING_READS,
+        "/v1/agents/agent-1/script/tests": { available: true, unavailable_reason: null, cost_note: null, history: [], latest },
+        "POST /v1/agents/agent-1/script/tests": {
+          available: true,
+          unavailable_reason: null,
+          cost_note: null,
+          history: [],
+          latest: { ...latest, id: "run-2", status: "queued", completed_at: null },
+        },
+      }),
+    );
+    const again = await screen.findByRole("button", { name: "Test again" });
+    expect(screen.getByRole("button", { name: "Open: Test your agent" }).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(again);
+    await waitFor(() => expect(calls.some((call) => call.method === "POST")).toBe(true));
+    expect(JSON.parse(calls.find((call) => call.method === "POST")?.body ?? "{}")).toEqual({ retest_of: "run-1", auto_improve: false });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Close: Test your agent" }).textContent).toBe("running now"));
+  });
 
   it("opens on the question a link named", async () => {
     nav.params = new URLSearchParams("section=training&question=timings");
@@ -2932,7 +2974,8 @@ describe("the header's Try it loses no unsaved edits (D-826)", () => {
     });
     await waitFor(() => expect(isOpen("What it knows")).toBe(true));
     expect(`${window.location.search}${window.location.hash}`).toBe("?section=knowledge#try-it");
-    expect(await screen.findByRole("heading", { level: 3, name: "Try it" })).toBeTruthy();
+    // It lands on the way that rings nobody, open.
+    expect(await screen.findByRole("button", { name: "Close chat" })).toBeTruthy();
     expect((within(card("What it is")).getByLabelText(/^Name/) as HTMLInputElement).value).toBe("Front desk");
     // Pressed again once the row is folded, it opens it again.
     fireEvent.click(screen.getByRole("button", { name: "What it knows" }));
@@ -2987,8 +3030,9 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
         },
       }),
     );
-    const business = (await screen.findByRole("radio", { name: /Just the business/ })) as HTMLInputElement;
-    expect(business.checked).toBe(true);
+    const what = (await screen.findByRole("combobox", { name: "What to try" })) as HTMLSelectElement;
+    expect(what.selectedOptions[0]?.text).toBe("just the business");
+    fireEvent.click(screen.getByRole("button", { name: "Chat" }));
     fireEvent.change(await screen.findByLabelText("What the caller says"), { target: { value: "When do you open?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText("We open at nine.")).toBeTruthy();
@@ -3011,6 +3055,7 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
         },
       }),
     );
+    fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
     const box = (await screen.findByLabelText("What the caller says")) as HTMLInputElement;
     await waitFor(() => expect(box.disabled).toBe(false));
   });
@@ -3024,8 +3069,8 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
         "/v1/me": { ...OWNER, impersonating: true, withheld_acts: ["billing.ai_assist"] },
       }),
     );
+    fireEvent.click(await screen.findByRole("button", { name: "Chat" }));
     const box = (await screen.findByLabelText("What the caller says")) as HTMLInputElement;
-    await screen.findByRole("radio", { name: /Just the business/ });
     expect(box.disabled).toBe(true);
   });
 
@@ -3034,25 +3079,29 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
       page,
       routes({ ...TRAINING_READS, "/v1/trial": problem(403, { title: "Test calls could not be read" }) }),
     );
+    fireEvent.click(await screen.findByRole("button", { name: "Call me" }));
     expect(await screen.findByText("Test calls could not be read", {}, { timeout: 8000 })).toBeTruthy();
     expect(screen.queryByText("Test calls open once you add credit. Try the chat.")).toBeNull();
   }, 15000);
 
   it("links a job to its own test call instead of repeating it", async () => {
     await renderClientPage(page, routes({ ...TRAINING_READS, "/v1/agents/agent-1/jobs": JOBS }));
-    fireEvent.click(await screen.findByRole("radio", { name: /Main number/ }));
+    const what = await screen.findByRole("combobox", { name: "What to try" });
+    fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+    fireEvent.change(what, { target: { value: "line-1" } });
     expect(screen.getByRole("link", { name: "Open its test call" }).getAttribute("href")).toBe(
       "/c/acme/inbound/line-1#line-test-call",
     );
     // The chat and the call are the business's only; a job is tried where it is written.
-    expect(screen.queryByLabelText("What the caller says")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "What the caller says" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /chat/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole("radio", { name: /Diwali offers/ }));
+    fireEvent.change(what, { target: { value: "camp-1" } });
     expect(screen.getByRole("link", { name: "Open its test call" }).getAttribute("href")).toBe(
       "/c/acme/campaigns/camp-1#campaign-test",
     );
 
-    fireEvent.click(screen.getByRole("radio", { name: /Old customers/ }));
+    fireEvent.change(what, { target: { value: "camp-2" } });
     expect(screen.getByRole("link", { name: "Open the campaign" }).getAttribute("href")).toBe(
       "/c/acme/campaigns/camp-2",
     );
@@ -3060,8 +3109,9 @@ describe("Try it on the business or on one of its jobs (founder, 16 Nov 2026)", 
 
   it("says when no Inbound line or campaign uses it yet", async () => {
     await renderClientPage(page, routes(TRAINING_READS));
-    const tryIt = (await screen.findByRole("heading", { level: 3, name: "Try it" })).closest("section") as HTMLElement;
-    expect(await within(tryIt).findByText("No Inbound line or campaign uses it yet.")).toBeTruthy();
+    const card = await screen.findByRole("list", { name: "Try it, and how it does" });
+    expect(await within(card).findByText("No Inbound line or campaign uses it yet.")).toBeTruthy();
+    expect(screen.queryByRole("combobox", { name: "What to try" })).toBeNull();
   });
 });
 

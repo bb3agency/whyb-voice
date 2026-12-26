@@ -31,9 +31,12 @@ export function SettingLine({
   className = "",
   before,
   end,
+  endBelow = false,
 }: {
   children: ReactNode;
   className?: string;
+  /** On a phone what stands at the end goes under the sentence: two buttons leave the words no room. */
+  endBelow?: boolean;
   /** Stand beside the sentence, over what it opens: a row's icon, and the word at its end. */
   before?: ReactNode;
   end?: ReactNode;
@@ -44,10 +47,10 @@ export function SettingLine({
     <>
       <SentenceSlot.Provider value={{ slot }}>
         {before || end ? (
-          <div className="flex items-center gap-3 sm:gap-3.5">
+          <div className={`flex items-center gap-3 sm:gap-3.5 ${endBelow ? "max-sm:flex-wrap max-sm:gap-y-1.5" : ""}`}>
             {before}
-            <div className="min-w-0 flex-1">{line}</div>
-            {end ? <div className="shrink-0">{end}</div> : null}
+            <div className={`min-w-0 flex-1 ${endBelow ? "max-sm:basis-2/3" : ""}`}>{line}</div>
+            {end ? <div className={`shrink-0 ${endBelow ? "max-sm:w-full max-sm:pl-12" : ""}`}>{end}</div> : null}
           </div>
         ) : (
           line
@@ -60,10 +63,24 @@ export function SettingLine({
 }
 
 /** A card of rows, each one sentence. */
-export function SentenceList({ children }: { children: ReactNode }) {
+export function SentenceList({
+  id,
+  label,
+  foot,
+  children,
+}: {
+  id?: string;
+  label?: string;
+  /** Under the last row: the rest of a long list. */
+  foot?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <Panel className="py-1! empty:hidden">
-      <ul className="divide-y divide-line">{children}</ul>
+      <ul id={id} aria-label={label} className="divide-y divide-line">
+        {children}
+      </ul>
+      {foot}
     </Panel>
   );
 }
@@ -83,6 +100,7 @@ export function SentenceRow({
   place,
   plain = false,
   end,
+  endBelow,
   children,
 }: {
   ref?: Ref<HTMLLIElement>;
@@ -93,6 +111,7 @@ export function SentenceRow({
   /** The sentence holds no value to press, so its lines stand as close as any other text's. */
   plain?: boolean;
   end?: ReactNode;
+  endBelow?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -109,6 +128,7 @@ export function SentenceRow({
           </span>
         }
         end={end}
+        endBelow={endBelow}
       >
         {children}
       </SettingLine>

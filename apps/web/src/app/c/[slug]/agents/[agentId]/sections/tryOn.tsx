@@ -13,67 +13,135 @@
  */
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect } from "react";
+import { MessageCircle, Phone } from "lucide-react";
 
-import { RadioGroup, type RadioOption } from "@/components/arc/radio-group";
-import { ShowAll } from "@/components/showAll";
-import { ProblemNotice, SECONDARY_BUTTON, Skeleton } from "@/components/ui";
+import { OpenUnder, PickChip, SentenceRow, useOpenRow } from "@/components/callSentence";
+import { TryChat } from "@/components/improvement/TryChat";
+import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { jobTestPath, useAgentJobs, type AgentJob } from "@/lib/api/agentJobs";
+import type { Agent } from "@/lib/api/agents";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 
-import { JOBS_SHOWN } from "./agentJobsList";
+import { TRY_PANEL_ANCHOR } from "./agentSections";
+import { TryIt } from "./tryIt";
 
 /** The choice that tries the agent on the business alone. */
 export const BUSINESS = "business";
 
+/** Which of the two ways to try it stands open. */
+export type TryPart = "chat" | "call" | null;
+
 const KIND_WORD: Record<AgentJob["kind"], string> = { inbound_line: "Inbound line", campaign: "Campaign" };
 
-export function TryItOn({
-  agentId,
+/** One row: what to try it on, and the two ways to, each opening under it. */
+export function TryRow({
+  agent,
   slug,
   value,
   onChange,
+  part,
+  onPart,
+  canChat,
+  onTrial,
+  number,
+  onNumber,
 }: {
-  agentId: string;
+  agent: Agent;
   slug: string;
   value: string;
   onChange: (next: string) => void;
+  part: TryPart;
+  onPart: (next: TryPart) => void;
+  canChat: boolean;
+  onTrial: boolean;
+  number: string;
+  onNumber: (next: string) => void;
 }) {
   const session = useClientSession();
   const { href } = useClientRealm();
-  const jobs = useAgentJobs(session, agentId);
+  const jobs = useAgentJobs(session, agent.id);
   const list = jobs.data?.jobs ?? [];
-  const [all, setAll] = useState(false);
-  const listId = useId();
-  const offered = list.filter((job, at) => all || at < JOBS_SHOWN || job.id === value);
-  const options: RadioOption[] = [
-    { value: BUSINESS, label: "Just the business", hint: "Answers from what your business knows, without a script." },
-    ...offered.map((job) => ({ value: job.id, label: job.name, hint: KIND_WORD[job.kind] })),
-  ];
   const chosen = list.find((job) => job.id === value) ?? null;
   const started = chosen?.kind === "campaign" && chosen.status !== "draft";
-
+  // The header's Try it lands on this row, and opens the way that rings nobody.
+  const [named, setNamed, row] = useOpenRow(TRY_PANEL_ANCHOR);
+  useEffect(() => {
+    if (!named) return;
+    setNamed(false);
+    onPart(part ?? "chat");
+  }, [named, setNamed, onPart, part]);
+  const business = chosen === null;
+  const way = (which: "chat" | "call", label: string) => (
+    <button
+      type="button"
+      aria-expanded={part === which}
+      className={SECONDARY_BUTTON_SM}
+      onClick={() => onPart(part === which ? null : which)}
+    >
+      {which === "call" ? <Phone aria-hidden className="h-3.5 w-3.5" /> : null}
+      {part === which ? `Close ${label.toLowerCase()}` : which === "call" ? "Call me" : label}
+    </button>
+  );
   return (
-    <div className="space-y-3">
-      <div id={listId}>
-        <RadioGroup label="What to try" options={options} value={value} onChange={onChange} />
-      </div>
-      <ShowAll count={list.length} shown={offered.length} all={all} onChange={setAll} listId={listId} />
-      {jobs.isPending ? <Skeleton rows={4} label="Finding its Inbound lines and campaigns" /> : null}
-      {jobs.isError ? <ProblemNotice what="Its Inbound lines and campaigns did not load." error={jobs.error} onRetry={() => void jobs.refetch()} /> : null}
-      {jobs.data && list.length === 0 ? (
-        <p className="text-meta text-ink-muted">No Inbound line or campaign uses it yet.</p>
-      ) : null}
-      {chosen ? (
-        <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
-          <p className="text-body text-ink-muted">
-            {started ? "This campaign has started. Its calls are on its page." : "It has its own test call."}
-          </p>
-          <Link href={href(jobTestPath(slug, chosen))} className={SECONDARY_BUTTON}>
+    <SentenceRow
+      ref={row}
+      id={TRY_PANEL_ANCHOR}
+      icon={MessageCircle}
+      place="evening"
+      endBelow
+      end={
+        chosen ? (
+          <Link href={href(jobTestPath(slug, chosen))} className={SECONDARY_BUTTON_SM}>
             {started ? "Open the campaign" : "Open its test call"}
           </Link>
-        </div>
-      ) : null}
-    </div>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {way("chat", "Chat")}
+            {way("call", "Call")}
+          </div>
+        )
+      }
+    >
+      Try it on{" "}
+      {list.length > 0 ? (
+        <PickChip
+          label="What to try"
+          value={value}
+          onChange={onChange}
+          options={[
+            { value: BUSINESS, label: "just the business" },
+            ...list.map((job) => ({ value: job.id, label: `${job.name} (${KIND_WORD[job.kind]})` })),
+          ]}
+        />
+      ) : (
+        <span className="font-semibold">just the business</span>
+      )}
+      <span className="block text-meta leading-snug text-ink-muted">
+        {jobs.isPending ? (
+          <Skeleton rows={1} label="Finding its Inbound lines and campaigns" />
+        ) : chosen ? (
+          started ? (
+            "This campaign has started. Its calls are on its page."
+          ) : (
+            "It has its own test call."
+          )
+        ) : jobs.data && list.length === 0 ? (
+          "No Inbound line or campaign uses it yet."
+        ) : (
+          "What your business knows, without a script."
+        )}
+      </span>
+      <OpenUnder open={jobs.isError}>
+        <ProblemNotice what="Its Inbound lines and campaigns did not load." error={jobs.error} onRetry={() => void jobs.refetch()} />
+      </OpenUnder>
+      <OpenUnder open={business && part === "chat"}>
+        <p className="mb-3 text-meta text-ink-muted">Nothing here reaches a real caller.</p>
+        <TryChat agentId={agent.id} canWrite={canChat} bare business />
+      </OpenUnder>
+      <OpenUnder open={business && part === "call"}>
+        <TryIt agent={agent} slug={slug} onTrial={onTrial} number={number} onNumber={onNumber} bare business />
+      </OpenUnder>
+    </SentenceRow>
   );
 }
