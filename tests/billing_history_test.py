@@ -411,6 +411,9 @@ async def test_owners_see_their_colleagues_addresses_and_nobody_else_s() -> None
     emails = {member["email"] for member in roster.json()}
     assert {owner_email, staff_email} <= emails
     assert outsider_email not in emails, "hard rule 1: another account's team is invisible"
-    assert all(set(m) == {"id", "name", "email", "role", "joined_at"} for m in roster.json())
+    # `takes_calls_as` is the name on the business's list of people callers are handed to, never
+    # the number.
+    fields = {"id", "name", "email", "role", "joined_at", "takes_calls_as"}
+    assert all(set(m) == fields for m in roster.json())
     # `org:manage`: the people who manage the team, not everyone on it.
     assert as_staff.status_code == 403
