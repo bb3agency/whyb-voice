@@ -61,7 +61,9 @@ describe("the monthly platform fee card", () => {
   it("says outgoing calls are paused, incoming ones are not, and offers to pay", async () => {
     const { container } = await renderBillingHub(routes(OVERDUE));
     await screen.findByText("Monthly platform fee");
-    expect(container.textContent).toContain("paid separately from your calling credit");
+    expect(container.textContent).toContain("separate from your credit");
+    fireEvent.click(screen.getByRole("button", { name: "About the monthly fee" }));
+    expect(container.textContent).toMatch(/paid separately from your calling credit/);
     expect(container.textContent).toContain("Outgoing calls are paused");
     expect(container.textContent).toContain("Incoming calls still answered");
     expect(screen.getByRole("button", { name: /Pay ₹1,999/ })).toBeTruthy();

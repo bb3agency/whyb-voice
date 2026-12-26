@@ -2,6 +2,7 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import PricingPage from "@/app/pricing/page";
+import { openEveryInfo } from "./billingHub";
 import { WhatCallsCost } from "@/app/c/[slug]/billing/WhatCallsCost";
 import type { TierLabels } from "@/app/c/[slug]/billing/lots";
 import { RoiCalculator } from "@/components/marketing/roiCalculator";
@@ -20,6 +21,7 @@ const FALLING = /\bdown to\b|coming down|comes down|\bfrom ₹|lowest rate|best 
 describe("one price of a minute, whatever the pack", () => {
   it("promises a signed-in client no pack discount", () => {
     const { container } = render(<WhatCallsCost card={RATE_CARD} labels={LABELS} />);
+    openEveryInfo(container);
     expect(container.textContent).not.toMatch(FALLING);
   });
 

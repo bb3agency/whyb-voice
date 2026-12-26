@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import PricingPage from "@/app/pricing/page";
@@ -102,8 +102,9 @@ describe("the worked month", () => {
   it("leads 'What calls cost' in the console, with the no-per-message line and the worked step", () => {
     render(<WhatCallsCost card={ALL_IN} labels={LABELS} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "What a month could cost" }));
     expect(screen.getByText(/A month of 3,000 minutes on Studio: ₹17,721\.45, nothing added/)).toBeTruthy();
     expect(screen.getByText("No charge per AI message")).toBeTruthy();
-    expect(screen.getByText(/Calls are billed in 30-second steps/)).toBeTruthy();
+    expect(screen.getByText("Billed in 30-second steps")).toBeTruthy();
   });
 });

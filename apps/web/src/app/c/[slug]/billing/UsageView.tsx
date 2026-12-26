@@ -3,6 +3,7 @@
 import { Mic, PieChart } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
+import { RowCards } from "@/components/callSentence";
 import { Panel, PanelSections } from "@/components/console/panel";
 import { RestrictionNote, formatINR } from "@/components/ui";
 import type { CreditPacks } from "@/lib/api/billing";
@@ -92,13 +93,11 @@ export function UsageView({
           icon={Mic}
           value={<RatesNow session={session} lots={lots} allowed={billingAllowed === true} />}
         >
-          <PanelSections>
-            {lots && lots.lots.length > 0 ? <LotsPanel lots={lots} /> : null}
-            {billingAllowed === true && (
-              <VoiceTiers session={session} agentsHref={href(`/c/${slug}/agents`)} />
-            )}
+          <RowCards>
+            {billingAllowed === true && <VoiceTiers session={session} />}
+            <LotsPanel lots={lots} card={card} labels={labels} agentsHref={href(`/c/${slug}/agents`)} />
             <WhatCallsCost card={card} labels={labels} />
-          </PanelSections>
+          </RowCards>
         </FoldSection>
       )}
       {children}

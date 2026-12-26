@@ -1,9 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CostPerResult } from "@/app/c/[slug]/billing/CostPerResult";
 import { monthTiles } from "@/app/c/[slug]/billing/UsageTab";
-import { toTier } from "@/app/c/[slug]/billing/VoiceTiers";
+import { VoiceTierCard } from "@/app/c/[slug]/billing/VoiceTiers";
 import { UNNAMED_STATUS_LABEL, stateLabel } from "@/app/c/[slug]/verify-business/copy";
 import type { UsagePanel } from "@/lib/api/hooks";
 import type { VoiceTierCompare } from "@/lib/api/voiceTiers";
@@ -89,11 +89,13 @@ const CLOSED_TIER: VoiceTierCompare = {
 
 describe("a voice tier that cannot be chosen (OB-5)", () => {
   it("offers no benefits, no 'best for', and its reason behind a tap", () => {
-    const tier = toTier(CLOSED_TIER, "Not open yet: we are still confirming what this voice costs to run.");
-    expect(tier.includes).toEqual([]);
-    expect(tier.bestFor).toBe("");
-    render(<>{tier.summary}</>);
+    const reason = "We are still confirming what this voice costs to run.";
+    render(<VoiceTierCard tier={CLOSED_TIER} notOffered={reason} />);
     expect(screen.getByText("Not open yet.")).toBeTruthy();
+    expect(screen.queryByText(reason)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Why not/ }));
+    expect(screen.getByText(reason)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Best for|What you get/);
     expect(document.body.textContent).not.toMatch(/vendor/i);
   });
 });

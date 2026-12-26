@@ -1,109 +1,125 @@
 "use client";
 
-import Link from "next/link";
+import { Check } from "lucide-react";
 
-import { TierComparison, type Tier } from "@/components/arc/tier-comparison";
-import { Section } from "@/components/console/section";
-import {
-  ProblemNotice,
-  SECONDARY_BUTTON_SM,
-  Skeleton,
-  formatCount,
-  formatDecimal,
-  formatINR,
-  hasNonZeroDigit,
-} from "@/components/ui";
+import { OpenUnder, RowOpener, SettingLine } from "@/components/callSentence";
+import { Panel } from "@/components/console/panel";
+import { StatusPill } from "@/components/console/statusPill";
+import { ProblemNotice, Skeleton, formatCount, formatDecimal, formatINR, hasNonZeroDigit } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { useVoiceTierComparison, type VoiceTierCompare } from "@/lib/api/voiceTiers";
-import { Why } from "@/components/why";
+import { formatINRExact } from "@/lib/numberDisplay";
+import { useState } from "react";
 
 /**
- * The rate a card shows. With open credit it is this account's own next-minute rate (the
- * oldest purchase's, which is what the next call is charged); with none it is today's price,
- * which every pack sells at.
+ * Clear against Studio (D-869): what a minute costs on each, with what each includes and which suits
+ * this account one tap away. Everything is the server's (`/v1/billing/voice-tiers`); no rupee is
+ * typed here. The voice is chosen per agent, on the agent's own screen, so the cards carry no switch
+ * button.
  */
-export function toTier(tier: VoiceTierCompare, notOfferedNotice: string | null): Tier {
-  const yours = tier.your_inr_per_min;
-  const used = hasNonZeroDigit(tier.minutes_this_month);
-  if (!tier.offered) {
-    // A rung no agent can be put on is not sold here: no benefits, no "best for", and its
-    // reason one tap away rather than a paragraph on the card (e2e audit OB-5).
-    return {
-      id: tier.tier,
-      name: tier.label,
-      ratePerMinute: yours ?? tier.from_inr_per_min,
-      rateNote: "Fixed on credit you buy today",
-      summary: (
-        <>
-          {NOT_OPEN}
-          {notOfferedNotice ? <Why>{notOfferedNotice}</Why> : null}
-        </>
-      ),
-      includes: [],
-      bestFor: "",
-    };
-  }
-  return {
-    id: tier.tier,
-    name: tier.label,
-    ratePerMinute: yours ?? tier.from_inr_per_min,
-    rateNote:
-      yours !== null
-        ? tier.minutes_left === null
-          ? "Your rate now"
-          : `Your rate now · about ${formatCount(tier.minutes_left)} min left`
-        : "Fixed on credit you buy today",
-    summary: used
-      ? `This month: ${formatDecimal(tier.minutes_this_month)} min, ${formatINR(tier.charged_this_month_inr)}`
-      : "Not used this month",
-    includes: tier.includes,
-    bestFor: tier.best_for,
-  };
-}
-
-/**
- * Clear against Studio: the per-minute rate, what each includes, and which suits this
- * account (D-869). Everything is the server's (`/v1/billing/voice-tiers`); no rupee is
- * typed here. The voice is chosen per agent, on the agent's own screen, so the cards carry
- * no switch button and the guidance says where the choice is made.
- */
-export function VoiceTiers({ session, agentsHref }: { session: Session; agentsHref: string }) {
+export function VoiceTiers({ session }: { session: Session }) {
   const comparison = useVoiceTierComparison(session);
   const data = comparison.data;
   if (comparison.error || !data) {
     return (
-      <Section title={TITLE}>
+      <Panel>
         {comparison.error ? (
           <ProblemNotice what="The voice prices did not load." error={comparison.error} onRetry={() => void comparison.refetch()} />
         ) : (
           <Skeleton rows={4} label="Loading the voice comparison" />
         )}
-      </Section>
+      </Panel>
     );
   }
-  // The server recommends only a rung an agent can be put on; a label it cannot name is
-  // never printed in its place.
-  const recommended = data.tiers.find((tier) => tier.tier === data.recommended && tier.offered);
   return (
-    <div className="space-y-4">
-      <TierComparison title={TITLE} tiers={data.tiers.map((tier) => toTier(tier, data.not_offered_notice))} />
-      {/* Under the two cards, not in a third box beside them. */}
-      <div className="space-y-2 text-body text-ink-muted">
-        <h3 className="text-body font-semibold text-ink">Which is right for me?</h3>
-        <p>
-          {recommended ? (
-            <span className="font-semibold text-ink">{recommended.label} suits you. </span>
-          ) : null}
-          {data.recommendation_reason}
-        </p>
-        <p>Change the voice on each agent.</p>
-        <Link href={agentsHref} className={`${SECONDARY_BUTTON_SM} w-full justify-center sm:w-auto`}>
-          Open Agents
-        </Link>
-      </div>
-    </div>
+    <ul aria-label="Clear or Studio" className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+      {data.tiers.map((tier) => (
+        <li key={tier.tier}>
+          <VoiceTierCard
+            tier={tier}
+            notOffered={data.not_offered_notice}
+            // The server recommends only a rung an agent can be put on.
+            suits={tier.offered && tier.tier === data.recommended ? data.recommendation_reason : null}
+          />
+        </li>
+      ))}
+    </ul>
   );
 }
 
-const TITLE = "Clear or Studio";
-const NOT_OPEN = "Not open yet.";
+/**
+ * The rate a card shows: with open credit this account's own next-minute rate (the oldest purchase's,
+ * which is what the next call is charged); with none, today's price, which every pack sells at.
+ */
+export function VoiceTierCard({
+  tier,
+  notOffered,
+  suits = null,
+}: {
+  tier: VoiceTierCompare;
+  /** The server's reason for a voice no agent can be put on. */
+  notOffered: string | null;
+  /** Why this is the voice for this account, on the one that is. */
+  suits?: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const used = hasNonZeroDigit(tier.minutes_this_month);
+  // A rung no agent can be put on is not sold here: no benefits and no "best for" (e2e audit OB-5).
+  const more = tier.offered || notOffered !== null;
+  return (
+    <Panel>
+      <SettingLine className="leading-snug!">
+        <h3 className="flex min-h-6 flex-wrap items-center gap-x-2.5 text-body font-semibold text-ink">
+          {tier.label}
+          {suits ? <StatusPill tone="ok">Suits you</StatusPill> : null}
+        </h3>
+        <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+          <span className="text-figure tabular-nums text-ink">{formatINRExact(tier.your_inr_per_min ?? tier.from_inr_per_min)}</span>
+          <span className="text-body text-ink-muted">a minute</span>
+        </p>
+        <p className="mt-0.5 text-meta text-ink-muted">
+          {tier.offered ? (
+            <>
+              {used ? `${formatDecimal(tier.minutes_this_month)} minutes this month` : "Not used this month"}
+              {tier.minutes_left === null ? null : `, about ${formatCount(tier.minutes_left)} left`}
+            </>
+          ) : (
+            "Not open yet."
+          )}
+        </p>
+        {more ? (
+          <div className="mt-1.5 -ml-2">
+            <RowOpener
+              label={tier.offered ? "What you get" : "Why not"}
+              about={tier.label}
+              open={open}
+              onPress={() => setOpen(!open)}
+            />
+          </div>
+        ) : null}
+        <OpenUnder open={open}>
+          <div className="space-y-2 text-body leading-normal text-ink-muted">
+            {tier.offered ? (
+              <>
+                {suits ? <p className="text-ink">{suits}</p> : null}
+                <ul className="space-y-1.5">
+                  {tier.includes.map((line) => (
+                    <li key={line} className="flex items-start gap-2 text-ink">
+                      <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-brand-strong" />
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+                <p>Best for: {tier.best_for}</p>
+                {used ? <p>{formatINR(tier.charged_this_month_inr)} spent this month.</p> : null}
+                <p>{tier.your_inr_per_min === null ? "The price on credit you buy today." : "The rate your next call is charged at."}</p>
+              </>
+            ) : (
+              <p>{notOffered}</p>
+            )}
+          </div>
+        </OpenUnder>
+      </SettingLine>
+    </Panel>
+  );
+}

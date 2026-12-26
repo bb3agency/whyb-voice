@@ -45,7 +45,7 @@ describe("refunds on the way", () => {
     expect(await screen.findByRole("heading", { name: "Refund" })).toBeTruthy();
     expect(container.textContent).toContain("₹1,178.50");
     expect(container.textContent).toContain("Set aside from your balance.");
-    expect(container.textContent).toContain("Reaches you within 7 working days.");
+    expect(container.textContent).toContain("reaches you within 7 working days");
   });
 
   it("does not claim a refund asked for before refunds were held is set aside", async () => {

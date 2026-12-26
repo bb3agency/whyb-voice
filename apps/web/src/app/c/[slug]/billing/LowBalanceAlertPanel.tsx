@@ -1,44 +1,61 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { MoneyInput } from "@/components/arc/money-input";
+import { useActionFeedback } from "@/components/arc/feedback";
+import { OpenUnder, RowCards, RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
 import { TEXT_ACTION } from "@/components/console/section";
-import { FIELD_HINT, ProblemNotice, hasNonZeroDigit } from "@/components/ui";
+import { ProblemNotice, hasNonZeroDigit } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { formatPayableINR } from "@/lib/numberDisplay";
-import { rupeeFault, sameRupees } from "@/lib/api/credits";
+import { rupeeFault } from "@/lib/api/credits";
 import { useOwnAccess } from "@/lib/api/hooks";
 import { useSetLowBalanceAlert, type Wallet } from "@/lib/api/wallet";
 
 import { FoldSection } from "../campaigns/FoldSection";
 import { RowValue } from "@/components/console/rowValue";
+import { MoneySetting } from "./MoneySetting";
+
+/** Only the warning line's two fields: the panel reads nothing else of the wallet. */
+export type AlertLine = Pick<Wallet, "low_balance_threshold_inr" | "low_balance_alert_chosen">;
 
 /**
  * THE LOW-CREDIT WARNING LINE. The owner is emailed, and the dashboard says so, when the
  * balance falls below it. "0" stops that warning; the one that says credit has RUN OUT is
  * always sent, because that is when calls stop. Money stays a decimal string (hard rule 7).
- *
- * A row beside auto top-up: the line it is set to is on the folded row.
  */
-/** Only the warning line's two fields: the panel reads nothing else of the wallet. */
-export type AlertLine = Pick<Wallet, "low_balance_threshold_inr" | "low_balance_alert_chosen">;
-
 export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wallet: AlertLine }) {
   const write = useOwnAccess(session, "org:manage", "change the low-credit warning");
   const save = useSetLowBalanceAlert(session);
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
-  const [line, setLine] = useState(wallet.low_balance_threshold_inr);
-  useEffect(() => setLine(wallet.low_balance_threshold_inr), [wallet.low_balance_threshold_inr]);
-
-  const fault = rupeeFault(line);
-  const problem = fault === "missing" || fault === "shape" ? "Enter an amount, or 0 to stop this warning." : null;
-  const off = fault === "zero";
   const on = hasNonZeroDigit(wallet.low_balance_threshold_inr);
+  const line = formatPayableINR(wallet.low_balance_threshold_inr);
   const puttingBack = save.variables === null;
-  const changed = problem !== null || !sameRupees(line, wallet.low_balance_threshold_inr);
+
+  const chip = (said: string) => (
+    <MoneySetting
+      name="Low-credit email"
+      label="Warn me below"
+      saved={wallet.low_balance_threshold_inr}
+      canChange={write.allowed}
+      problem={(draft) => {
+        const fault = rupeeFault(draft);
+        return fault === "missing" || fault === "shape" ? "Enter an amount, or 0 to stop this warning." : null;
+      }}
+      hint={(draft) =>
+        rupeeFault(draft) === "zero"
+          ? "Only the warning that credit has run out will be sent."
+          : wallet.low_balance_alert_chosen
+            ? "Your own choice. 0 stops this email."
+            : `WHYB Voice's usual line, ${line}. 0 stops this email.`
+      }
+      status={puttingBack ? "idle" : feedback.status}
+      error={puttingBack ? null : save.error}
+      onSave={(sum, done) => save.mutate(sum, { onSuccess: done })}
+    >
+      {said}
+    </MoneySetting>
+  );
 
   return (
     <FoldSection
@@ -46,56 +63,50 @@ export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wa
       title="Low-credit email"
       tone="details"
       icon={Mail}
-      value={<RowValue>{on ? `Below ${formatPayableINR(wallet.low_balance_threshold_inr)}` : "Off"}</RowValue>}
+      value={<RowValue>{on ? `Below ${line}` : "Off"}</RowValue>}
       done={on}
-      hint="Emails the owner when credit drops below this"
     >
-      <div className="space-y-3 sm:max-w-md">
-        <MoneyInput
-          label="Warn me below"
-          value={line}
-          onChange={setLine}
-          disabled={!write.allowed}
-          error={problem ?? undefined}
-          hint={
-            off
-              ? "Only the warning that credit has run out will be sent."
-              : wallet.low_balance_alert_chosen
-                ? "Your own choice. Running out is always emailed."
-                : `WHYB Voice's usual line, ${formatPayableINR(wallet.low_balance_threshold_inr)}. Running out is always emailed.`
-          }
-        />
-        {write.allowed ? (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            {/* Always here, greyed with nothing to save: if it went when it worked, the link
-                beside it would slide under the finger and undo the save. */}
-            <ActionButton
-              variant="secondary"
-              status={puttingBack ? "idle" : feedback.status}
-              disabled={!changed || problem !== null}
-              successLabel="Saved"
-              onClick={() => feedback.run(line)}
-            >
-              Save
-            </ActionButton>
-            {wallet.low_balance_alert_chosen && (
-              <button
-                type="button"
-                className={TEXT_ACTION}
-                aria-disabled={save.isPending || undefined}
-                onClick={() => {
-                  if (!save.isPending) feedback.run(null);
-                }}
-              >
-                {save.isPending && puttingBack ? "Saving…" : "Use the usual amount"}
-              </button>
+      <RowCards>
+        <SentenceCard title="Low-credit email">
+          <SentenceRow
+            icon={Mail}
+            place="festival"
+            endBelow
+            end={
+              write.allowed && wallet.low_balance_alert_chosen ? (
+                <button
+                  type="button"
+                  className={`${TEXT_ACTION} mx-0 max-sm:-ml-2 sm:-mr-2`}
+                  aria-disabled={save.isPending || undefined}
+                  onClick={() => {
+                    if (!save.isPending) feedback.run(null);
+                  }}
+                >
+                  {save.isPending && puttingBack ? "Saving…" : "Use the usual amount"}
+                </button>
+              ) : null
+            }
+          >
+            {on ? (
+              <>
+                {write.allowed ? "Email me" : "Email the owner"} when credit falls below {chip(line)}
+              </>
+            ) : (
+              <>The low-credit email is {chip("off")}</>
             )}
-          </div>
-        ) : (
-          <p className={FIELD_HINT}>{write.reason}</p>
-        )}
-        {save.error ? <ProblemNotice error={save.error} /> : null}
-      </div>
+            <RowInfo about="the low-credit email">
+              <p>It goes to the account&apos;s owner, and this dashboard says it too.</p>
+              <p>You are always emailed when credit runs out, because calls stop then.</p>
+            </RowInfo>
+            {!write.allowed && write.reason ? (
+              <span className="mt-0.5 block text-meta leading-snug text-ink-muted">{write.reason}</span>
+            ) : null}
+            <OpenUnder open={puttingBack && save.error != null}>
+              <ProblemNotice error={save.error} />
+            </OpenUnder>
+          </SentenceRow>
+        </SentenceCard>
+      </RowCards>
     </FoldSection>
   );
 }

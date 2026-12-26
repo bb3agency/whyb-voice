@@ -1,12 +1,7 @@
 "use client";
 
-import { Gauge } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 
-import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { MoneyInput, compareMoney, toPaise } from "@/components/arc/money-input";
-import { NumberField } from "@/components/arc/number-field";
 import { StatsBand, type StatItem } from "@/components/arc/stats-band";
 import { UsageMeter } from "@/components/arc/usage-meter";
 import { Section } from "@/components/console/section";
@@ -16,7 +11,6 @@ import {
   NOTICE_BAR,
   NOTICE_BASE,
   ProblemNotice,
-  RestrictionNote,
   SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
@@ -26,16 +20,14 @@ import {
   hasNonZeroDigit,
 } from "@/components/ui";
 import { isPrepaid } from "@/lib/api/billing";
-import { useCaps, useSetCaps, type Caps } from "@/lib/api/caps";
 import { useClientRealm } from "@/lib/api/session";
-import { useUsage, useWriteAccess, type UsagePanel, type WriteAccess } from "@/lib/api/hooks";
+import { useUsage, type UsagePanel } from "@/lib/api/hooks";
 import { formatBillingMonth } from "@/lib/billingMonth";
-import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
-import { sameRupees } from "@/lib/api/credits";
+import { formatINRExact } from "@/lib/numberDisplay";
 import type { Session } from "@/lib/api/client";
 
-import { FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
-import { RowValue } from "@/components/console/rowValue";
+import { openFold } from "../campaigns/FoldSection";
+import { NEAR, SPEND_LIMIT_ID } from "./SpendLimit";
 import { SpendPanel } from "./SpendPanel";
 import { Why } from "@/components/why";
 import { voiceUsage } from "./lots";
@@ -43,11 +35,6 @@ import { voiceUsage } from "./lots";
 /** Said wherever a staff session meets the owner's spending figures. */
 export const OWNER_ONLY_SPENDING = "Only an account owner can see spending.";
 
-/** The spending limit's anchor, so the capped notice can take the reader to it. */
-const SPEND_LIMIT_ID = "spending-limit";
-
-/** Where `UsageMeter` turns amber, so that a folded row says the same as the bar inside it. */
-const NEAR = 0.9;
 
 /**
  * USAGE — what this month has cost, which agent spent it, and the limit that stops it: the
@@ -358,279 +345,6 @@ function ModelUpgradeLink({ slug }: { slug: string }) {
     </div>
   );
 }
-
-/**
- * The client's own spending limit (D-34 R-11, SURFACES §2b).
- *
- * Three things the screen has to get right, and each of them is a sentence on it:
- *
- * 1. **What is in force is not necessarily what they set.** The plan carries a limit
- *    too, and the stricter of the two wins. Showing only "your limit" would leave a
- *    client staring at a stopped account with a limit they have not reached.
- * 2. **Lowering below what they have already spent stops outbound calling NOW.** That
- *    is the server's deliberate behaviour (`billing/caps.py`), so the form says so
- *    before the click rather than letting it be discovered from an empty call list.
- * 3. **Incoming calls are never affected.** It is the reason an immediate stop is a
- *    safe control to hand over, and it is the first thing an owner worries about.
- *
- * No client-side validation of the ceiling. A limit looser than the plan's is refused
- * server-side with its own problem+json message, and a second copy of that rule in the
- * browser is a rule that drifts.
- */
-export function SpendLimit({ session }: { session: Session }) {
-  const caps = useCaps(session);
-  const save = useSetCaps(session);
-  const saveFeedback = useActionFeedback(save, { errorDisplay: "inline" });
-  // `PUT /v1/billing/caps` requires `org:manage` in the CLIENT realm, so `staff` does not
-  // hold it and a view-as session is refused before any permission is read (the limit is
-  // the client's own instruction; operators move the plan's ceiling instead). `/v1/me`
-  // still lists `org:manage` for view-as (D-587), so that refusal is stated here.
-  const owner = useWriteAccess(session, "org:manage", "change your spending limit");
-  const usage = useUsage(session).data;
-  const write: WriteAccess = session.impersonateOrg
-    ? {
-        allowed: false,
-        reason: "The client sets this limit themselves. Change the plan's limit from the operator console.",
-        unknown: false,
-      }
-    : owner;
-  // `undefined` = not edited, so the box shows the server's value; `null` / `""` = the
-  // owner cleared it, which is a real instruction (fall back to the plan's limit).
-  const [minutes, setMinutes] = useState<number | null | undefined>(undefined);
-  const [spend, setSpend] = useState<string | undefined>(undefined);
-
-  /* Saved: the boxes follow the server again, so a limit changed later in another tab is not put
-     back by this one. Typing during the save forgets that save, and is kept. */
-  const saved = save.isSuccess;
-  useEffect(() => {
-    if (!saved) return;
-    setMinutes(undefined);
-    setSpend(undefined);
-  }, [saved]);
-
-  // The bar of the minutes limit is read with the month's own figures, which can know it is reached.
-  const minutesLimit = usage && usage.cap_minutes !== null ? { used: usage.minutes_used, limit: usage.cap_minutes } : null;
-  const state = limitState(caps.data, minutesLimit, usage?.capped ?? false);
-  const row = {
-    id: SPEND_LIMIT_ID,
-    title: "Spending limit",
-    tone: "task",
-    icon: Gauge,
-    hint: "Outgoing calls stop at it. Incoming never do.",
-  } as const;
-
-  // A failed re-read keeps what is on screen: the limit being typed is in it.
-  if (!caps.data)
-    return (
-      <FoldSection {...row} value={<RowValue chip={state?.word} tone={state?.tone}>{caps.isLoading ? null : NOT_LOADED}</RowValue>}>
-        {caps.isLoading ? (
-          <Skeleton rows={3} />
-        ) : (
-          <ProblemNotice
-            error={caps.error ?? new Error("Your spending limit did not load.")}
-            what="Your spending limit did not load."
-            onRetry={() => void caps.refetch()}
-          />
-        )}
-      </FoldSection>
-    );
-
-  const current = caps.data;
-  const minutesField = minutes === undefined ? current.client_cap_minutes : minutes;
-  const spendField = spend ?? current.client_cap_spend_inr ?? "";
-  const edited = minutes !== undefined || spend !== undefined;
-  // Two places are cut off, never rounded, so the comparison stays on the digits sent.
-  const used = current.spend_used_inr.replace(/(\.\d{2})\d+$/, "$1");
-  const belowSpent =
-    edited &&
-    // Saved: what it did is said under the button.
-    !save.data &&
-    !current.trial_active &&
-    ((minutesField !== null && minutesField < Number(current.minutes_used)) ||
-      (toPaise(spendField) !== null && toPaise(used) !== null && compareMoney(spendField, used) < 0));
-
-  return (
-    <FoldSection
-      {...row}
-      value={
-        <RowValue chip={state?.word} tone={state?.tone}>
-          {hasLimit(current)
-            ? `${describeLimit(current.effective_cap_minutes, current.effective_cap_spend_inr)} a month`
-            : "No limit"}
-        </RowValue>
-      }
-      done={state === null && hasLimit(current)}
-    >
-      <div className="sm:max-w-xl">
-        <dl className="divide-y divide-line border-y border-line text-body">
-          <Row
-            label="In force this month"
-            value={describeLimit(current.effective_cap_minutes, current.effective_cap_spend_inr)}
-            emphasis
-          />
-          <Row
-            label="Limit on your plan"
-            value={describeLimit(current.plan_cap_minutes, current.plan_cap_spend_inr)}
-          />
-          <Row
-            label="Used so far"
-            value={
-              `${formatDecimal(current.minutes_used)} min · ${formatINR(current.spend_used_inr)}`
-            }
-            note={current.trial_active ? "Free during your trial" : undefined}
-          />
-        </dl>
-
-        {/* Each half of the limit as a bar. `Number()` sizes the bar only — every figure read is
-            the server's string through `formatINR`. */}
-        {current.effective_cap_spend_inr !== null && !current.trial_active && (
-          <UsageMeter
-            className="mt-5"
-            label="Spent of your limit"
-            used={Number(current.spend_used_inr)}
-            limit={Number(current.effective_cap_spend_inr)}
-            usedText={formatINR(current.spend_used_inr)}
-            limitText={formatPayableINR(current.effective_cap_spend_inr)}
-            overTone="danger"
-            stateWords={{ near: "Near your limit", over: "Limit reached" }}
-          />
-        )}
-        {minutesLimit ? (
-          <UsageMeter
-            className="mt-5"
-            label="Your minutes limit"
-            used={Number(minutesLimit.used)}
-            limit={minutesLimit.limit}
-            usedText={`${formatDecimal(minutesLimit.used)} min`}
-            limitText={`${formatCount(minutesLimit.limit)} min`}
-            overTone="danger"
-            stateWords={{ near: "Near your limit", over: "Limit reached" }}
-            hint="Outgoing calls pause here. Incoming still work."
-          />
-        ) : null}
-
-        <div className="mt-6 space-y-3">
-          <RestrictionNote reason={write.reason} />
-          <form
-            // One width for both boxes and the button.
-            className="grid grid-cols-1 gap-3 sm:max-w-56"
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!write.allowed) return;
-              saveFeedback.run({
-                capMinutes: minutesField,
-                // A STRING all the way to the server (hard rule 7).
-                capSpendInr: spendField === "" ? null : spendField,
-              });
-            }}
-          >
-            <NumberField
-              label="Minutes a month"
-              value={minutesField}
-              onChange={(next) => {
-                setMinutes(next);
-                save.reset();
-              }}
-              optional
-              disabled={!write.allowed}
-            />
-            <MoneyInput
-              label="Spend a month"
-              value={spendField}
-              onChange={(next) => {
-                setSpend(next);
-                save.reset();
-              }}
-              disabled={!write.allowed}
-            />
-            {belowSpent ? (
-              <p role="status" className="text-meta text-warn">
-                Below what you have used. Outgoing calls stop when you save.
-              </p>
-            ) : null}
-            <ActionButton
-              type="submit"
-              variant="secondary"
-              status={saveFeedback.status}
-              pendingLabel="Saving…"
-              successLabel="Saved"
-              disabled={!write.allowed}
-              className="w-full"
-            >
-              Save limit
-            </ActionButton>
-          </form>
-          {saveFeedback.error ? <ProblemNotice error={saveFeedback.error} /> : null}
-
-          <p className="text-meta text-ink-muted">Leave empty to use your plan&apos;s limit.</p>
-          <Why label="How this works">
-            <p>
-              A limit below this month&apos;s spend applies at once: outgoing calls stop until
-              you raise it here.
-            </p>
-          </Why>
-
-          {/* Only when the save did something the button's "Saved" does not say: it stopped the
-              calls, or the plan's stricter limit beat what was typed. */}
-          {save.data && (save.data.capped || overruled(save.data, save.variables)) && (
-            <div
-              role="status"
-              className={`${NOTICE_BASE} ${NOTICE_BAR[save.data.capped ? "warn" : "ok"]}`}
-            >
-              {save.data.capped
-                ? "Outgoing calls stopped this month. Incoming still work."
-                : `In force this month: ${describeLimit(save.data.effective_cap_minutes, save.data.effective_cap_spend_inr)}.`}
-            </div>
-          )}
-        </div>
-      </div>
-    </FoldSection>
-  );
-}
-
-/**
- * The limit's state as one word on its folded row. "Reached" is the server's `capped`, the flag the
- * dial gate reads, or what a bar inside the row says: a red bar behind a quiet row would be a limit
- * nobody was told of.
- */
-function limitState(
-  caps: Caps | undefined,
-  minutes: { used: string; limit: number } | null,
-  capped: boolean,
-): { word: string; tone: "stop" | "warn" } | null {
-  const shares = [
-    minutes && minutes.limit > 0 ? Number(minutes.used) / minutes.limit : 0,
-    caps && caps.effective_cap_spend_inr !== null && !caps.trial_active && Number(caps.effective_cap_spend_inr) > 0
-      ? Number(caps.spend_used_inr) / Number(caps.effective_cap_spend_inr)
-      : 0,
-  ];
-  if (capped || caps?.capped || shares.some((share) => share > 1)) return { word: "Limit reached", tone: "stop" };
-  return shares.some((share) => share >= NEAR) ? { word: "Near your limit", tone: "warn" } : null;
-}
-
-function hasLimit(caps: Caps): boolean {
-  return caps.effective_cap_minutes !== null || caps.effective_cap_spend_inr !== null;
-}
-
-/** Did the plan's stricter limit win over what was just typed? */
-function overruled(caps: Caps, typed: { capMinutes: number | null; capSpendInr: string | null } | undefined): boolean {
-  if (!typed) return false;
-  return (
-    (typed.capMinutes !== null && caps.effective_cap_minutes !== typed.capMinutes) ||
-    (typed.capSpendInr !== null && !sameRupees(typed.capSpendInr, caps.effective_cap_spend_inr ?? ""))
-  );
-}
-
-/** "no limit", "500 minutes", "₹5,000.00", or both — never an empty cell. */
-function describeLimit(minutes: number | null, spend: string | null): string {
-  const parts: string[] = [];
-  if (minutes !== null) parts.push(`${formatCount(minutes)} minutes`);
-  // To the paisa: a limit is a line somebody set, and the box beside it says the same digits.
-  if (spend !== null) parts.push(formatPayableINR(spend));
-  return parts.length > 0 ? parts.join(" or ") : "no limit";
-}
-
 
 /**
  * The month's four figures. An invoiced plan counts minutes against what it includes, so it

@@ -153,14 +153,19 @@ function AlertHarness({ wallet }: { wallet: AlertLine }) {
   return <LowBalanceAlertPanel session={useClientSession()} wallet={wallet} />;
 }
 
+const warningBox = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "Change: Low-credit email" }));
+  return screen.getByRole("textbox", { name: /Warn me below/ });
+};
+
 describe("the low-credit warning", () => {
   it("names WHYB Voice's line and saves a new one as a decimal string", async () => {
     const { calls } = await renderClientPage(<AlertHarness wallet={WALLET} />, {
       "/v1/me": ME,
       "PUT /v1/billing/wallet/low-balance-alert": { threshold_inr: "750.00", chosen: true },
     });
-    await screen.findByText(/WHYB Voice's usual line/);
-    const box = screen.getByLabelText("Warn me below");
+    const box = await warningBox();
+    expect(screen.getByText(/WHYB Voice's usual line/)).toBeTruthy();
     fireEvent.change(box, { target: { value: "750" } });
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Save" }));
@@ -171,17 +176,16 @@ describe("the low-credit warning", () => {
 
   it("offers no Save for the amount it already holds, typed without its paise", async () => {
     await renderClientPage(<AlertHarness wallet={WALLET} />, { "/v1/me": ME });
-    const box = await screen.findByLabelText("Warn me below");
-    const save = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    const box = await warningBox();
     fireEvent.change(box, { target: { value: "200" } });
-    expect(save().disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     fireEvent.change(box, { target: { value: "250" } });
-    expect(save().disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("reads commas, and treats 0 as switching the warning off", async () => {
     await renderClientPage(<AlertHarness wallet={WALLET} />, { "/v1/me": ME });
-    const box = await screen.findByLabelText("Warn me below");
+    const box = await warningBox();
     fireEvent.change(box, { target: { value: "1,000" } });
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.change(box, { target: { value: "" } });

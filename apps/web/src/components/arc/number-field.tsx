@@ -22,6 +22,8 @@ import { Field } from "./field";
 
 export type NumberFieldProps = {
   label: string;
+  /** Said to a screen reader only, where the words over the box are the label already. */
+  hideLabel?: boolean;
   hint?: string;
   error?: string | null;
   value: number | null;
@@ -51,6 +53,7 @@ function decimalsOf(step: number): number {
 
 export function NumberField({
   label,
+  hideLabel,
   hint,
   error,
   value,
@@ -146,7 +149,7 @@ export function NumberField({
   const stepper =
     "grid w-9 shrink-0 place-items-center text-ink-muted hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand aria-disabled:cursor-not-allowed aria-disabled:text-ink-faint aria-disabled:hover:bg-transparent touch:w-11";
   return (
-    <Field label={label} hint={hint} error={error ?? note} className={className}>
+    <Field label={label} hideLabel={hideLabel} hint={hint} error={error ?? note} className={className}>
       {(control) => (
         <div className={clsx(FIELD_GROUP, "mt-1 w-full sm:max-w-56", disabled && "bg-surface-muted")}>
           <button

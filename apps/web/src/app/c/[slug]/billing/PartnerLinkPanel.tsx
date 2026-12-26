@@ -5,7 +5,9 @@ import { Handshake } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { CopyButton } from "@/components/interior/copy-button";
-import { FIELD_HINT, ProblemNotice, formatINR } from "@/components/ui";
+import { OpenUnder, RowCards, SentenceCard, SentenceRow } from "@/components/callSentence";
+import { ProblemNotice } from "@/components/ui";
+import { formatPayableINR } from "@/lib/numberDisplay";
 import type { Session } from "@/lib/api/client";
 import { useOwnAccess } from "@/lib/api/hooks";
 import { partnerLinkUrl, useMakePartnerLink, usePartnerLink } from "@/lib/api/partners";
@@ -36,37 +38,58 @@ export function PartnerLinkPanel({ session }: { session: Session }) {
       value={<RowValue>{link.error && !link.data ? NOT_LOADED : "Refer a business, earn calling credit"}</RowValue>}
       done={code !== null}
     >
-      <div className="space-y-3">
-        {link.error ? <ProblemNotice what="Your partner link did not load." error={link.error} onRetry={() => void link.refetch()} /> : null}
-        <p className="text-body text-ink-muted">
-          {reward
-            ? `When a business that signed up through your link first pays, ${formatINR(reward)} of calling credit is added here.`
-            : "Rewards are being finalised. Businesses that sign up through your link are recorded from now."}{" "}
-          <Link href="/partners" className="font-emphasis text-brand-strong underline underline-offset-2 dark:text-brand-bright">
-            The programme&apos;s terms
-          </Link>
-        </p>
-        {code ? (
-          <div className="flex items-center gap-3">
-            <code className="min-w-0 truncate text-body text-ink" title={partnerLinkUrl(code)}>{partnerLinkUrl(code)}</code>
-            <CopyButton value={partnerLinkUrl(code)} label="Copy link" variant="text" />
-          </div>
-        ) : link.data ? (
-          <ActionButton
-            variant="secondary"
-            type="button"
-            status={feedback.status}
-            disabled={!write.allowed}
-            pendingLabel="Making…"
-            successLabel="Made"
-            onClick={() => feedback.run(undefined)}
+      <RowCards>
+        <SentenceCard title="Partner link">
+          <SentenceRow
+            icon={Handshake}
+            place="green"
+            plain
+            endBelow
+            end={
+              code ? (
+                <CopyButton value={partnerLinkUrl(code)} label="Copy link" variant="text" />
+              ) : link.data ? (
+                <ActionButton
+                  variant="secondary-sm"
+                  type="button"
+                  status={feedback.status}
+                  disabled={!write.allowed}
+                  pendingLabel="Making…"
+                  successLabel="Made"
+                  onClick={() => feedback.run(undefined)}
+                >
+                  Make my link
+                </ActionButton>
+              ) : null
+            }
           >
-            Make my link
-          </ActionButton>
-        ) : null}
-        {link.data && !code && write.reason ? <p className={FIELD_HINT}>{write.reason}</p> : null}
-        {make.error ? <ProblemNotice error={make.error} /> : null}
-      </div>
+            {reward ? (
+              <>
+                Earn <span className="font-semibold tabular-nums">{formatPayableINR(reward)}</span> of credit when a business you refer
+                first pays
+              </>
+            ) : (
+              "Sign-ups through your link are recorded from now"
+            )}
+            <span className="mt-0.5 block text-meta text-ink-muted">
+              {code ? <>{partnerLinkUrl(code).replace(/^https?:\/\//, "")} </> : null}
+              {link.data && !reward ? "Rewards are being finalised. " : null}
+              <Link href="/partners" className="font-emphasis text-brand-strong underline underline-offset-2 dark:text-brand-bright">
+                The terms
+              </Link>
+            </span>
+            {link.data && !code && write.reason ? (
+              <span className="mt-0.5 block text-meta text-ink-muted">{write.reason}</span>
+            ) : null}
+            <OpenUnder open={link.error != null || make.error != null}>
+              {link.error ? (
+                <ProblemNotice what="Your partner link did not load." error={link.error} onRetry={() => void link.refetch()} />
+              ) : null}
+              {make.error ? <ProblemNotice error={make.error} /> : null}
+            </OpenUnder>
+          </SentenceRow>
+        </SentenceCard>
+      </RowCards>
     </FoldSection>
   );
 }
