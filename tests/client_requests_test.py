@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from apps.api.admin.members_routes import remove_member_confirmation
 from apps.api.billing.wallet_routes import router as wallet_router
 from apps.api.core.console_links import admin_client_requests_link
 from apps.api.core.errors import install_error_handlers
@@ -32,6 +33,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.call_handling_test import _operator, _tenant
 from tests.call_line_requests_test import _admin_with_email, _Mailbox
+from tests.member_invitations_test import _redeem, mailed_invitation_token
 from whyb_shared.extraction import ExtractionField
 
 pytestmark = [pytest.mark.rls]
@@ -381,6 +383,51 @@ async def test_a_finance_check_needs_what_was_checked_and_keeps_it_from_the_clie
     assert await _audited(tenant_id, "organization.regulated_caller_set", str(tenant_id)) == [
         "admin"
     ]
+
+
+async def test_an_only_owners_address_is_changed_by_inviting_the_new_one() -> None:
+    """The whole road `change_email` sends an operator down (its `then`), for the account that
+    can least afford a slip: one owner, and nobody else to let them back in."""
+    from apps.api.main import app
+
+    tenant_id, _agent, owner = await _tenant()
+    operator = await _operator()
+    old = uuid.UUID(owner["Authorization"].rsplit(":", 1)[1])
+    new = f"new-{uuid.uuid4().hex}@example.com"
+    team = f"/v1/admin/tenants/{tenant_id}"
+    remove = {**operator, "X-Confirm-Action": remove_member_confirmation(tenant_id, old)}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as client:
+        asked = (
+            await client.post(ASK, headers=owner, json={"kind": "change_email", "note": new})
+        ).json()
+        row = next(
+            r for r in (await client.get(QUEUE, headers=operator)).json() if r["id"] == asked["id"]
+        )
+        assert row["admin_href"] == f"/admin/tenants/{tenant_id}/members"
+        invited = await client.post(
+            f"{team}/invitations",
+            headers={**operator, "X-Confirm-Action": f"invite_member:{tenant_id}"},
+            json={"email": new, "role": "owner"},
+        )
+        assert invited.status_code == 201, invited.text
+        # Out of order, the only sign-in the account has would be gone.
+        early = await client.delete(f"{team}/members/{old}", headers=remove)
+        assert early.json()["type"].endswith("/last_owner_protected")
+        token = await mailed_invitation_token(new)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as invitee:
+        accepted = await _redeem(invitee, token)
+        assert accepted.status_code == 200, accepted.text
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as client:
+        gone = await client.delete(f"{team}/members/{old}", headers=remove)
+        assert gone.status_code == 200, gone.text
+        roster = (await client.get(f"{team}/members", headers=operator)).json()
+        assert [(m["email"], m["role"]) for m in roster] == [(new, "owner")]
+        assert (await client.get(ASK, headers=owner)).status_code in (401, 403)
+        done = await client.post(
+            _answer(tenant_id, asked["id"], "approve"), headers=operator, json={}
+        )
+        assert done.status_code == 200, done.text
+    assert (await _bell(tenant_id)).title == KINDS["change_email"].done
 
 
 async def test_a_yes_sends_to_a_blocked_address_of_the_accounts_own() -> None:

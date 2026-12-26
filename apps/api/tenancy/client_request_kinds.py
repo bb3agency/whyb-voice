@@ -45,7 +45,6 @@ RequestKind = Literal[
     "identity_check",
     "ai_notice_check",
     "change_email",
-    "more_ai_help",
 ]
 How = Literal["opens", "applies", "work"]
 NoteRule = Literal["none", "optional", "required"]
@@ -352,21 +351,15 @@ KINDS: Final[dict[RequestKind, Kind]] = {
     "change_email": Kind(
         "work",
         "An email address to change",
-        "Change it on the account, then mark this done.",
-        "The email address is changed.",
+        # An address is a sign-in, so it is never edited: the new one is invited and proves itself,
+        # and only then does the old one lose its access, or an only owner would be locked out.
+        "Under Team, invite the new address with the same role. Once they have signed in with it, "
+        "remove the old one, then mark this done.",
+        "Your new email address works. Sign in with it from now on.",
         "We could not change that email address.",
         "/settings/alerts",
-        admin_path="",
+        admin_path="/members",
         note="required",
-    ),
-    "more_ai_help": Kind(
-        "work",
-        "More AI help",
-        "Agree it with the client and set it up, then mark this done.",
-        "You have more AI help now.",
-        "We could not add more AI help.",
-        "/ai-assist",
-        admin_path="",
     ),
 }
 

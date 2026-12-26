@@ -110,12 +110,8 @@ export const REQUEST_WORDS: Record<RequestKind, RequestWords> = {
   },
   change_email: {
     title: "Ask us to change an email address?",
-    body: "We change it on your account.",
+    body: "We email the new address an invitation. The old one works until they accept it.",
     note: { label: "Which address, and what should it be?", required: true },
-  },
-  more_ai_help: {
-    title: "Ask us for more AI help?",
-    body: "We get back to you here with what we can add.",
   },
 };
 
