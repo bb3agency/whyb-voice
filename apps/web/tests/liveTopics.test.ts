@@ -177,7 +177,7 @@ describe("live topics → query families", () => {
       // (`agents/roster`), and in the notices a business publishes (`compliance/caller_notice`).
       ["account", ["agent", "agents", "caller-notice", "short-notice", "readiness", "my-call-lines"]],
       // The purpose card and the notices read campaign rows; readiness counts them as jobs.
-      ["campaigns", ["call-purpose", "caller-notice", "short-notice", "readiness"]],
+      ["campaigns", ["call-purpose", "caller-notice", "short-notice", "readiness", "call-outcomes"]],
       ["calls", ["agent-stats", "my-call-lines"]],
       ["knowledge", ["attention", "notifications"]],
       ["leads", ["remembered-callers"]],
