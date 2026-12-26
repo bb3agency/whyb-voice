@@ -560,6 +560,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "owner verifies with it directly, with no company in between. NOT "
                 "MATERIAL: less is received than before, and no document.",
             ),
+            Revision(
+                "36",
+                False,
+                "D-1213: section 4 names DigiLocker's reference where it still said an "
+                "intermediary's. NOT MATERIAL: the same reference is kept.",
+            ),
         ),
         effective_date="2026-12-18",
     ),
@@ -797,6 +803,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1231: clause 14.3 says that knowledge content is deleted with the account, "
                 "and names two records of the client's words that stay. NOT MATERIAL: less is "
                 "kept than before, and nothing new is.",
+            ),
+            Revision(
+                "27",
+                False,
+                "D-1236: clause 14.3 says that published follow-up messages are deleted with the "
+                "account, and no longer names two records that stayed. NOT MATERIAL: less is kept.",
             ),
         ),
         effective_date="2026-12-26",

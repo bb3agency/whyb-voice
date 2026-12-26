@@ -8,6 +8,7 @@ import { adminAccess, useAdminAccess, useAdminMe } from "@/app/admin/access";
 import { NotificationCenter, type NotificationItem } from "@/components/arc/notification-center";
 import { Tooltip } from "@/components/arc/tooltip";
 import { AdminCopilotDock } from "@/components/admin/adminCopilotDock";
+import { SHELL_BAR_ATTR } from "@/components/copilot/useSheetFit";
 import { BAR_STATUS } from "@/components/console/statusPill";
 import { FrameGuard } from "@/components/frameGuard";
 import { HeaderBrand } from "@/components/sidebarCollapse";
@@ -38,7 +39,7 @@ export function AdminTopHeader({ onMenuToggle }: { onMenuToggle: () => void }) {
     // The header spans the window, over the sidebar too; what it holds rides the same rail as the page
     // (`SHELL_RAIL_CLASS`). On a phone the controls keep their size when the words are set larger, or
     // they do not fit.
-    <header className="max-sm:[--spacing:4px] sticky top-0 z-header flex h-14 shrink-0 items-center border-b border-line bg-surface">
+    <header {...{ [SHELL_BAR_ATTR]: "top" }} className="max-sm:[--spacing:4px] sticky top-0 z-header flex h-14 shrink-0 items-center border-b border-line bg-surface">
       <HeaderBrand title="WHYB Voice admin" subtitle="Operator console" />
       <div className="min-w-0 flex-1 px-3 sm:px-4 lg:px-8">
         <div className={`${SHELL_RAIL_CLASS} flex items-center justify-between gap-1 sm:gap-3`}>

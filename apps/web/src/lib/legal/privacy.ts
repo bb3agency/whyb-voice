@@ -417,7 +417,7 @@ export const PRIVACY_POLICY: LegalDocument = {
                     "By either route we keep only the type of document, the masked " +
                     "number (a PAN with its first five and last characters hidden, or, " +
                     "from DigiLocker, the last four digits of an Aadhaar), the name the " +
-                    "DigiLocker record carries, the name check, the intermediary's " +
+                    "DigiLocker record carries, the name check, DigiLocker's " +
                     "reference, a note that the PAN check matched with who checked it and " +
                     "when, your consent and the date. We never store the date of birth, " +
                     "and we never store a full Aadhaar " +

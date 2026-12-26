@@ -38,6 +38,7 @@ import { scriptLang } from "@/lib/languageNames";
 
 import { useRemovedQuestions, type RemovedQuestion } from "./useRemovedQuestions";
 import { useVoiceWords } from "./useVoiceWords";
+import { ANSWER_HOW } from "./answerHow";
 
 /** Rows before "Show all": on an agent's page Try it and its tests stand under this list. */
 const FIRST_SHOWN = 10;
@@ -431,11 +432,15 @@ function AnswerForm({
           value={text}
           disabled={busy}
           onChange={(event) => setText(event.target.value)}
-          placeholder="What the agent should say"
+          placeholder="The facts, in your own words"
+          aria-describedby={`${inputId}-how`}
           // Grows with its words, so a drafted answer is read whole before it is kept.
           className={`${FIELD} field-sizing-content min-h-20 mt-0`}
         />
         {valid.error("answer")}
+        <p id={`${inputId}-how`} className={FIELD_HINT}>
+          {ANSWER_HOW}
+        </p>
         {question.draft && question.draft_source_label ? (
           <p className={FIELD_HINT}>
             {ASSISTANT_NAME} drafted this from {question.draft_source_label}.

@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
+from collections.abc import Callable
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
@@ -187,11 +188,14 @@ class _Answers:
     def __init__(self, then: str) -> None:
         self.then = then
         self.asked = 0
+        #: Ends the job's own time at the moment the second answer is waited for.
+        self.time_is_up: Callable[[], None] = lambda: None
 
     async def __call__(self, *_a: Any, **_k: Any) -> _RawJson:
         self.asked += 1
         if self.asked > 1:
             if self.then == "hangs":
+                self.time_is_up()
                 await asyncio.sleep(30)
             raise RuntimeError("the process ran into a fault")
         return _RawJson(data={"instruction": ""}, usage=TokenUsage(700, 40))
@@ -221,9 +225,17 @@ async def test_a_try_stopped_while_it_rewrites_records_that_cost_and_keeps_what_
     tenant_id, campaign_id, proposal_id = await _campaign_with_draft(script)
     await _dated(tenant_id, campaign_id)
     leg = _paid_leg(monkeypatch, "hangs")
-    monkeypatch.setattr(gate, "TRY_BUDGET_S", 4.0)
+    real = asyncio.timeout
 
-    async with asyncio.timeout(25):
+    def timed(seconds: float | None) -> asyncio.Timeout:
+        limit = real(seconds)
+        if seconds == gate.TRY_BUDGET_S:
+            leg.time_is_up = lambda: limit.reschedule(asyncio.get_running_loop().time())
+        return limit
+
+    monkeypatch.setattr(asyncio, "timeout", timed)
+
+    async with real(60):
         assert await gate.try_script_draft({}, _payload(tenant_id, campaign_id, proposal_id)) == (
             "done"
         )

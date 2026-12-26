@@ -214,12 +214,12 @@ TENANT_ERASURE_LIMITATIONS: tuple[str, ...] = (
     "The knowledge base this client's agents answered from is deleted: every source, "
     "published or not, with its documents and search copies, what the business told us about "
     "itself, and the sealed knowledge packs an earlier version of the product answered calls "
-    "from. The words of every agent's script and every campaign are emptied with it. Four "
+    "from. The words of every agent's script, every campaign and all the published "
+    "follow-up messages are "
+    "emptied with it, and so are the exact instructions its agents ran with under that earlier "
+    "version; the empty records keep only which version was in use on which date. Two "
     "copies are not reached. Any copy a third-party voice platform holds is on that "
-    "platform's own record, which this system cannot delete. Two kinds of record are written "
-    "once and can never be changed or deleted, by design, and both can quote this knowledge: "
-    "the exact instructions an agent was running with, kept by that earlier version of the "
-    "product, and the published versions of the follow-up messages. The account's name, its "
+    "platform's own record, which this system cannot delete. The account's name, its "
     "agents' notice sentences and the names of the outcomes on its calls stay with the records "
     "they belong to. And an answer looked up during the last calls can stay in temporary "
     "memory for up to three hours. An account erased before knowledge was part of this "
@@ -368,23 +368,24 @@ TENANT_ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
     ErasureLimitation(
         what="The knowledge base this client's agents answered from.",
         keyword="knowledge base",
-        outcome="deleted_except_fixed_records",
+        outcome="deleted",
         why=(
             "Every source this client uploaded or taught, published or not, is deleted with its "
             "documents and search copies, the business details, and the sealed knowledge packs "
             "an earlier version of the product answered calls from; the words of every script "
-            "and campaign are emptied. What can still quote them: any copy a third-party voice "
+            "and campaign are emptied, with the published follow-up messages and the exact "
+            "instructions its agents ran with. What can still quote them: any copy a "
+            "third-party voice "
             "platform holds, which this system cannot delete and which the written deletion "
-            "request opened above asks for by naming every agent we recorded there; the exact "
-            "instructions an agent was running with under that earlier version, and the "
-            "published versions of the follow-up messages, both written once and never changed "
-            "or deleted; and an answer looked up during the last calls, in temporary memory for "
+            "request opened above asks for by naming every agent we recorded there; "
+            "and an answer looked up during the last calls, in temporary memory for "
             "up to three hours. The account's name, the agents' notice sentences and the names "
             "of the outcomes on its calls stay with the records they belong to."
         ),
         authority=(
             "D-1231: no law requires a closed account's knowledge, so it goes with the account. "
-            "The two records that stay are append-only (hard rule 4). An account erased before "
+            "D-1236: the two records written once lose their words too, which the database allows "
+            "for an erased account alone. An account erased before "
             "that decision has the same removed by the hourly clear-up over erased accounts, "
             "and its own certificate says what was true on the day it was written."
         ),
