@@ -72,6 +72,7 @@ from apps.workers.script_writer import (
     WriteRefusedError,
     WriteRequest,
     meter,
+    metered_if_stopped,
     write_script,
 )
 
@@ -406,7 +407,8 @@ async def _open(
     mode, `opening_line.write_opening` and its checks) and saved like a repair. One the
     writer could not write is recorded as checked, so the sweep does not pay for the same
     refusal every hour; the owner's page still shows the opening is missing."""
-    result = await write_script(WriteRequest("opening", context, time.monotonic(), base=base))
+    async with metered_if_stopped(tenant_id):
+        result = await write_script(WriteRequest("opening", context, time.monotonic(), base=base))
     if _unopened(result.script):
         await _meter_and_finish(
             tenant_id, holder, result.spends, state="failed", checked=holder.digest
@@ -437,7 +439,8 @@ async def _repair(
         check=lambda script: heal_findings(script, lint),
     )
     try:
-        result = await write_script(request)
+        async with metered_if_stopped(tenant_id):
+            result = await write_script(request)
     except WriteRefusedError as refused:
         log.info(
             "script_heal_refused",

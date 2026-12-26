@@ -546,13 +546,15 @@ async def request_proposal(
 
 async def clear_proposal(session: AsyncSession, line_id: UUID, proposal_id: UUID) -> None:
     """Stop a draft being written, or discard or settle a written one. The job writes back by
-    compare-and-set on the id, so a stopped draft is never resurrected."""
+    compare-and-set on the id, so a stopped draft is never resurrected. `tried.was` as in
+    `campaigns.workspace.clear_proposal`."""
     await _lock(session, line_id)
     done = (
         await session.execute(
             text(
                 "UPDATE inbound_lines SET script_proposal = NULL WHERE id = :lid "
-                "AND script_proposal->>'id' = :pid RETURNING id"
+                "AND :pid IN (script_proposal->>'id', script_proposal->'tried'->>'was') "
+                "RETURNING id"
             ),
             {"lid": line_id, "pid": str(proposal_id)},
         )

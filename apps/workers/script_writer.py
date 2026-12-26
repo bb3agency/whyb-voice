@@ -37,7 +37,8 @@ import asyncio
 import json
 import re
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID
@@ -153,6 +154,7 @@ from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_JOB_TIMEOUT_S
 from apps.api.core.settings import get_settings
 from apps.api.crm import assist as crm_assist
+from apps.api.db.session import tenant_session
 from apps.api.tenancy.business_copy import provider_problem
 from apps.workers.answered_lines import lines_to_read, read_placed
 from apps.workers.campaign_script_ask import (
@@ -163,7 +165,7 @@ from apps.workers.campaign_script_ask import (
     task_steps_request,
     task_steps_text,
 )
-from apps.workers.extraction import ASSIST_LADDER_LEGS
+from apps.workers.extraction import ASSIST_LADDER_LEGS, PaidTurn
 from apps.workers.opening_line import WrittenOpening, opening_problems, write_opening
 from apps.workers.script_assist import (
     ANSWER_UNUSABLE_CODE,
@@ -171,6 +173,7 @@ from apps.workers.script_assist import (
     LeftOut,
     ScriptBrief,
     UnusableAnswerError,
+    answers_into,
     ask_json,
     way_out_problems,
 )
@@ -236,6 +239,31 @@ async def meter(session: AsyncSession, tenant_id: UUID, spends: Sequence[Spent])
             model=spent.model,
             feature=feature,
         )
+
+
+@asynccontextmanager
+async def metered_if_stopped(tenant_id: UUID) -> AsyncIterator[None]:
+    """Around a `write_script`: when it ends without a result (a crash, or the job's own time
+    limit), the answers it had already paid for are metered here, as our cost, since the
+    client got no script from them. A refusal carries its own spends (`WriteRefusedError`),
+    so it passes untouched."""
+    turns: list[PaidTurn] = []
+    try:
+        with answers_into(turns):
+            yield
+    except (WriteRefusedError, ProblemError):
+        raise
+    except (Exception, asyncio.CancelledError):
+        if turns:
+            log.warning("script_write_stopped", extra={"answers": len(turns)})
+            async with tenant_session(tenant_id) as session:
+                await crm_assist.meter_earlier(
+                    session,
+                    tenant_id=tenant_id,
+                    earlier=turns,
+                    feature=crm_assist.ASSIST_FEATURE_SCRIPT_DRAFT,
+                )
+        raise
 
 
 @dataclass(frozen=True, slots=True)
@@ -2429,6 +2457,7 @@ __all__ = [
     "example_problems",
     "laid",
     "meter",
+    "metered_if_stopped",
     "openings_kept",
     "plan_for",
     "request_timeout",
