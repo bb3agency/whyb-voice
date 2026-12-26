@@ -191,12 +191,12 @@ async def _raced(
 
     pumping = asyncio.create_task(pump())
     stopping = asyncio.create_task(control.wait())
+    getting: asyncio.Task[tuple[str, object]] | None = None
     try:
         while True:
             getting = asyncio.create_task(queue.get())
             done, _ = await asyncio.wait({getting, stopping}, return_when=asyncio.FIRST_COMPLETED)
             if getting not in done:
-                getting.cancel()
                 raise run_control.RunStoppedError()
             kind, value = getting.result()
             if kind == "end":
@@ -208,9 +208,11 @@ async def _raced(
             assert isinstance(value, chat.StreamEvent)
             yield value
     finally:
-        for task in (pumping, stopping):
+        # `getting` too: a deadline cancels this wait while it is still pending.
+        waiting = [task for task in (pumping, stopping, getting) if task is not None]
+        for task in waiting:
             task.cancel()
-        await asyncio.gather(pumping, stopping, return_exceptions=True)
+        await asyncio.gather(*waiting, return_exceptions=True)
 
 
 __all__ = ["CLOSE_TAG", "MAX_PLAN_CHARS", "OPEN_TAG", "LiveFrame", "PlanSplitter", "live_turn"]
