@@ -1001,4 +1001,24 @@ async def test_a_second_step_up_code_inside_the_cooldown_is_refused_not_mailed(
     with pytest.raises(ProblemError) as refused:
         await service.request_step_up(verified=stale, ip=None)
     assert refused.value.code == "resend_too_soon"
+
+    # A code works once: the next act within the same minute is mailed a new one, not told to
+    # check an email whose code is spent.
+    async def mailed() -> list[str]:
+        async with untenanted_session() as session:
+            rows = await session.execute(
+                text(
+                    "SELECT payload->>'secret' FROM outbox_messages WHERE job = "
+                    "'deliver_auth_email' AND payload->>'kind' = 'otp_step_up' "
+                    "ORDER BY created_at DESC, id DESC LIMIT 2"
+                )
+            )
+            return [str(row[0]) for row in rows]
+
+    used = (await mailed())[0]
+    fresh = await service.complete_step_up(verified=stale, code=used, ip=None)
+    again = (await verify_session(token=fresh.token, realm="admin")).require_live()
+    await service.request_step_up(verified=again, ip=None)
+    newest, before = await mailed()
+    assert before == used and newest != used
     assert refused.value.headers.get("Retry-After")
