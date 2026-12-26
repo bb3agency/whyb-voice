@@ -90,6 +90,7 @@ from apps.api.integrations.egress_guard import (
     egress_client,
     read_capped,
 )
+from apps.workers.google_sheets import asked_too_often
 from apps.workers.redaction import redact
 
 log = get_logger(__name__)
@@ -1346,8 +1347,13 @@ async def _run_sheets(
 
 
 def _sheet_failure(response: httpx.Response) -> ExecutionResult:
+    if asked_too_often(response):
+        return _refused("sheet_error", status_code=429)
     if response.status_code in (403, 404):
         return _refused("sheet_not_shared", status_code=response.status_code)
+    if response.status_code == 400:
+        # "Unable to parse range": the tab was renamed or deleted (`google_sheets._classify`).
+        return _refused("sheet_tab_missing", status_code=400)
     return _refused("sheet_error", status_code=response.status_code)
 
 

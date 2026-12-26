@@ -11,6 +11,7 @@ import pytest
 from apps.api.actions import execution
 from apps.api.actions.execution import CallFacts, ExecutionResult
 from apps.api.integrations import egress_guard
+from apps.workers import client_actions, google_sheets
 
 ROWS = 10_000
 
@@ -96,3 +97,34 @@ async def test_a_list_too_long_to_read_says_so(monkeypatch: pytest.MonkeyPatch) 
         return sheet(request)
 
     assert (await _look(_dropped, "7000000001")).status == "sheet_too_large"
+
+
+# --- what Google's refusals mean ------------------------------------------------------------
+
+
+def _answer(status: int, reason: str = "") -> httpx.Response:
+    return httpx.Response(status, json={"error": {"code": status, "errors": [{"reason": reason}]}})
+
+
+@pytest.mark.parametrize(
+    ("answer", "in_call", "delivery", "again"),
+    [
+        (_answer(429, "rateLimitExceeded"), "sheet_error", "google_rate_limited", True),
+        (_answer(403, "userRateLimitExceeded"), "sheet_error", "google_rate_limited", True),
+        (_answer(403, "forbidden"), "sheet_not_shared", "sheet_not_shared", False),
+        (httpx.Response(403, text="no"), "sheet_not_shared", "sheet_not_shared", False),
+        (_answer(404, "notFound"), "sheet_not_shared", "spreadsheet_not_found", False),
+        (_answer(400, "badRequest"), "sheet_tab_missing", "worksheet_not_found", False),
+        (_answer(503), "sheet_error", "google_unavailable", True),
+    ],
+)
+def test_a_busy_google_is_not_a_file_that_was_not_shared(
+    answer: httpx.Response, in_call: str, delivery: str, again: bool
+) -> None:
+    """FAILS IF: "too many requests" under a 403 gives the row up and tells the owner to choose
+    their sheet again, or a renamed tab reads as "could not be updated"."""
+    said = execution._sheet_failure(answer)
+    assert said.status == in_call
+    assert client_actions._transient(said.status, said.payload) is again
+    row = google_sheets._classify(answer)
+    assert (row.reason, row.retryable) == (delivery, again)

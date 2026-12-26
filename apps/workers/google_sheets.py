@@ -60,12 +60,10 @@ header is duplicated. (An append-based header could not say that.)
 --------------------------------------------------------------------------------------
 QUOTAS AND BACKOFF
 --------------------------------------------------------------------------------------
-Sheets v4 is quota'd per minute, per project AND per user: 300 read requests/min/project
-and 60 write requests/min/user/project, exceeded → HTTP 429, with truncated exponential
-backoff plus jitter as the documented remedy
-(https://developers.google.com/workspace/sheets/api/limits — the page is egress-blocked
-from this environment, so those figures are recorded here as documentation-sourced and
-still owed a live confirmation, exactly like the vendor claims in OPERATIONS §2).
+Sheets v4 is quota'd per minute, per project AND per user: 300 reads and 300 writes a minute
+per project, 60 of each per user per project, exceeded → HTTP 429, with truncated exponential
+backoff as the documented remedy (https://developers.google.com/workspace/sheets/api/limits,
+through a search on 27 Dec 2026).
 
 We do NOT implement a second backoff loop here. 429 and 5xx are reported transient and
 the SHARED schedule (`service.WEBHOOK_RETRY_SCHEDULE`, about a day, then a loud
@@ -83,7 +81,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Final
 from urllib.parse import quote
 
 import httpx
@@ -308,7 +306,7 @@ class GoogleSheetsTransport:
                 extra={"worksheet": request.worksheet, "cells": len(request.values)},
             )
             return AppendResult(AppendStatus.APPENDED)
-        return _classify(response.status_code)
+        return _classify(response)
 
     async def _delivery_ids(
         self, http: httpx.AsyncClient, headers: dict[str, str], request: SheetAppend
@@ -329,7 +327,7 @@ class GoogleSheetsTransport:
             # duplicate row this probe exists to prevent.
             return None, AppendResult(AppendStatus.TRANSPORT_FAILED, reason=type(exc).__name__)
         if response.status_code != 200:
-            classified = _classify(response.status_code)
+            classified = _classify(response)
             if classified.status is AppendStatus.TRANSPORT_FAILED:
                 return None, AppendResult(AppendStatus.TRANSPORT_FAILED, reason=PROBE_FAILED_REASON)
             return None, classified
@@ -357,7 +355,7 @@ class GoogleSheetsTransport:
         except httpx.HTTPError as exc:
             return AppendResult(AppendStatus.TRANSPORT_FAILED, reason=type(exc).__name__)
         if response.status_code != 200:
-            return _classify(response.status_code)
+            return _classify(response)
         existing = _values_of(response)
         if existing is None:
             # Not "row 1 is empty": writing headings on a guess would take the client's first row.
@@ -380,7 +378,7 @@ class GoogleSheetsTransport:
         except httpx.HTTPError as exc:
             return AppendResult(AppendStatus.TRANSPORT_FAILED, reason=type(exc).__name__)
         if written.status_code != 200:
-            return _classify(written.status_code)
+            return _classify(written)
         log.info("sheet_header_written", extra={"worksheet": request.worksheet})
         return None
 
@@ -395,14 +393,41 @@ def _values_of(response: httpx.Response) -> list[list[Any]] | None:
     return values if isinstance(values, list) else None
 
 
-def _classify(status: int) -> AppendResult:
-    """One HTTP status → one authored reason, and a verdict on whether to try again.
+#: `errors[].reason` of a refusal for asking too often. Google Workspace "returns a 429: Too many
+#: requests or 403: Rate limit exceeded" (developers.google.com/workspace/guides/quota-overview,
+#: through a search on 27 Dec 2026); Calendar's error page names these reasons, Sheets' own limits
+#: page only the 429, so for Sheets the 403 is a precaution.
+_TOO_OFTEN: Final = frozenset({"rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded"})
+
+
+def asked_too_often(response: httpx.Response) -> bool:
+    """Google's "later", whichever status carries it. Read as a refusal it told an owner to
+    share a file they had shared, and gave the row up."""
+    if response.status_code == 429:
+        return True
+    if response.status_code != 403:
+        return False
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    error = body.get("error") if isinstance(body, dict) else None
+    errors = error.get("errors") if isinstance(error, dict) else None
+    return any(
+        isinstance(one, dict) and one.get("reason") in _TOO_OFTEN
+        for one in (errors if isinstance(errors, list) else [])
+    )
+
+
+def _classify(response: httpx.Response) -> AppendResult:
+    """One Google refusal → one authored reason, and a verdict on whether to try again.
 
     The permanent ones are permanent for a reason a HUMAN can act on, which is the whole
     point: `sheet_not_shared` tells a client to share their document, and no number of
     retries will do it for them.
     """
-    if status in _TRANSIENT_STATUS:
+    status = response.status_code
+    if status in _TRANSIENT_STATUS or asked_too_often(response):
         return AppendResult(AppendStatus.TRANSPORT_FAILED, reason=RATE_LIMITED_REASON)
     if status >= 500:
         return AppendResult(AppendStatus.TRANSPORT_FAILED, reason=UNAVAILABLE_REASON)
@@ -410,23 +435,6 @@ def _classify(status: int) -> AppendResult:
         # A token minted moments ago and refused: the client withdrew our access.
         return AppendResult(AppendStatus.REJECTED, reason=AUTH_FAILED_REASON)
     if status == 403:
-        # ⚠ MARKED ASSUMPTION, NOT A VERIFIED FACT (CLAUDE.md hard rule 11). This treats
-        # 403 as "the client has not shared the document" — permanent, and the client-
-        # facing sentence tells them to share it. Google's APIs have historically also
-        # answered 403 for QUOTA (`rateLimitExceeded` / `userRateLimitExceeded` /
-        # `quotaExceeded`), which would be TRANSIENT and would need the opposite verdict
-        # and a different sentence. Whether Sheets v4 does that TODAY is UNKNOWN here:
-        # `developers.google.com` is refused by this environment's egress proxy
-        # (WebFetch → EGRESS_BLOCKED, re-measured 2 Sep 2026), so nobody in this repo has
-        # read the page, and the quota figures in this module's docstring are
-        # documentation-sourced for the same reason.
-        #
-        # Deliberately NOT guessed either way. Telling a quota-limited client to re-share
-        # a document they already shared is a wrong instruction; classifying a genuine
-        # permission failure as transient buries it under a day of silent retries and an
-        # `google_unavailable` that nobody can act on. Closing this needs one reading of
-        # the live API — the `error.status`/`errors[].reason` a real 403 carries — which
-        # is the same operator errand as the other Google claims here.
         return AppendResult(AppendStatus.REJECTED, reason=SHEET_NOT_SHARED_REASON)
     if status == 404:
         return AppendResult(AppendStatus.REJECTED, reason=SPREADSHEET_NOT_FOUND_REASON)
@@ -450,6 +458,7 @@ __all__ = [
     "GoogleSheetsTransport",
     "TokenSource",
     "a1_sheet",
+    "asked_too_often",
     "column_letter",
     "reset_caches",
 ]
