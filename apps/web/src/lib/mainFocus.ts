@@ -19,6 +19,11 @@ export function nearestStanding(around: HTMLElement[]): HTMLElement | null {
 }
 
 const BACK_WITHIN_MS = 3000;
+/** Longer than the focus waits: a list of a hundred rows on a slow phone line. */
+const PLACE_WITHIN_MS = 6000;
+
+/** What a person does to move the page or to go on in it. */
+const MOVES = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 
 /** An element and everything that holds it, innermost first. */
 export function chainOf(from: Element | null): HTMLElement[] {
@@ -45,6 +50,9 @@ export function rest(on: HTMLElement): void {
  *   on from the same place. A control that was only greyed gets focus back when it returns.
  * - Back from a page opened with the keyboard returns to the link that opened it, not to the top of
  *   a list of a hundred rows.
+ * - Back, and the line that leads back over a page's name, open a page where it was left: a browser
+ *   does that only for the document itself, and somebody working down a hundred leads started at the
+ *   top after each one.
  * - A box of several lines reached with Tab is brought into view whole: the browser scrolls only as
  *   far as its caret, so most of the box stayed under the window's edge.
  */
@@ -52,6 +60,8 @@ export function MainFocus(): null {
   const path = usePathname();
   const opened = useRef(new Map<string, string>());
   const wentBack = useRef(false);
+  const places = useRef(new Map<string, number>());
+  const returning = useRef<{ path: string; top: number } | null>(null);
 
   useEffect(() => {
     // A press on a link from the keyboard is a click without a count.
@@ -59,17 +69,56 @@ export function MainFocus(): null {
       const link = event.detail === 0 && event.target instanceof Element ? event.target.closest("main a[href]") : null;
       if (link) opened.current.set(window.location.pathname, link.getAttribute("href") ?? "");
       else opened.current.delete(window.location.pathname);
+      const way = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[data-way-back]") : null;
+      if (way) returnTo(new URL(way.href, window.location.href).pathname);
+    };
+    const returnTo = (to: string) => {
+      returning.current = { path: to, top: places.current.get(to) ?? 0 };
     };
     const back = () => {
       wentBack.current = true;
+      // Read now: the page being left scrolls once more as it goes, and is counted to the new address.
+      returnTo(window.location.pathname);
+    };
+    const scrolled = (event: Event) => {
+      if (event.target instanceof HTMLElement && event.target.id === MAIN_CONTENT_ID) {
+        places.current.set(window.location.pathname, event.target.scrollTop);
+      }
     };
     document.addEventListener("click", follow, true);
+    document.addEventListener("scroll", scrolled, { capture: true, passive: true });
     window.addEventListener("popstate", back);
     return () => {
       document.removeEventListener("click", follow, true);
+      document.removeEventListener("scroll", scrolled, { capture: true });
       window.removeEventListener("popstate", back);
     };
   }, []);
+
+  useEffect(() => {
+    const place = returning.current;
+    returning.current = null;
+    if (place?.path !== path) return undefined;
+    // The list is drawn first empty, then with its rows: tried until it reaches down to the place, or
+    // somebody moves the page themselves.
+    let frame = 0;
+    const until = performance.now() + PLACE_WITHIN_MS;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      MOVES.forEach((move) => window.removeEventListener(move, stop, true));
+    };
+    const put = () => {
+      const main = document.getElementById(MAIN_CONTENT_ID);
+      if (main && main.scrollHeight - main.clientHeight >= place.top) {
+        main.scrollTop = place.top;
+        stop();
+      } else if (performance.now() < until) frame = requestAnimationFrame(put);
+      else stop();
+    };
+    MOVES.forEach((move) => window.addEventListener(move, stop, { capture: true, passive: true }));
+    frame = requestAnimationFrame(put);
+    return stop;
+  }, [path]);
 
   useEffect(() => {
     const target = wentBack.current ? opened.current.get(path) : undefined;
