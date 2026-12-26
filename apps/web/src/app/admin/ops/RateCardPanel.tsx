@@ -745,7 +745,7 @@ function WithdrawForm({
         phrase="WITHDRAW"
         value={confirm}
         onChange={setConfirm}
-        hint="Clients already told are not told again. Tell them yourself."
+        hint="Every client we told of it is emailed that it is called off."
       />
       <FormFoot
         problem={
