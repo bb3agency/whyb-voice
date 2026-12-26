@@ -200,6 +200,8 @@ class CallWorld:
     #: leaving.
     open_wait_s: float = 0.0
     so_far: list[dict[str, Any]] = field(default_factory=list)
+    #: How many keepings our API is away for.
+    so_far_failures: int = 0
     left: list[float] = field(default_factory=list)
     #: How often the loop said it could not begin the call.
     unbegun: int = 0
@@ -413,6 +415,9 @@ def build(world: World) -> FastAPI:
     @app.post("/v1/worker/voice/{ref}/so-far")
     async def so_far(ref: str, request: Request) -> Response:
         call = next(c for c in world.calls.values() if c.session.get("engine_call_id") == ref)
+        if call.so_far_failures:
+            call.so_far_failures -= 1
+            return JSONResponse({"title": "later"}, status_code=503)
         call.so_far.append(await request.json())
         return JSONResponse({"status": "kept"})
 

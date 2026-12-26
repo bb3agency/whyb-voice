@@ -530,7 +530,8 @@ record, not one we assume.
 Form vendors and Zapier retry on timeouts. We deduplicate on a hash of the JSON body
 (key order does not matter) per lead source: an identical retried submission returns
 `{"status": "duplicate"}` with 202, and the customer's phone rings **once**. A payload
-that differs in any field value is a new submission.
+that differs in any field value is a new submission, and so is the same payload more than
+24 hours after the last one: that is the person asking again.
 
 ### 2.5 Error responses
 

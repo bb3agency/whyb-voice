@@ -56,11 +56,23 @@ from apps.workers.step_progress import step_names, steps_of
 #: The core lead field a model writes free prose into ("Extra Details" on the call page).
 NOTES_KEY: Final = "notes"
 
+
+def _stem(word: str) -> str:
+    """A crude stem, enough to make "expenses" and "expense" one word: a plural `s` off,
+    then the first six letters."""
+    w = word.lower()
+    if w.endswith("ies") and len(w) > 4:
+        w = w[:-3] + "y"
+    elif w.endswith("s") and not w.endswith("ss"):
+        w = w[:-1]
+    return w[:6]
+
+
 _WORD: Final = re.compile(r"[A-Za-z]+")
 #: Words too general to say which step a sentence is about: the verbs every step uses and
 #: the call's own vocabulary. Without them "the agent checked the app" would claim any step
 #: named "Check ...".
-_GENERAL: Final = Live(lambda: frozenset(words("step_truth._GENERAL")))
+_GENERAL: Final = Live(lambda: frozenset(_stem(w) for w in words("step_truth._GENERAL")))
 #: A scenario named for something NOT being so ("Not registered") is a branch about an
 #: absence; its words say nothing about a step being done.
 _ABSENCE: Final = LivePattern(lambda: say("step_truth._ABSENCE"), re.I)
@@ -95,25 +107,12 @@ _YES: Final = Live(lambda: frozenset(words("step_truth._YES")))
 _NO: Final = ("no", "false", "not met", "not reached")
 
 
-def _stem(word: str) -> str:
-    """A crude stem, enough to make "expenses" and "expense" one word: a plural `s` off,
-    then the first six letters."""
-    w = word.lower()
-    if w.endswith("ies") and len(w) > 4:
-        w = w[:-3] + "y"
-    elif w.endswith("s") and not w.endswith("ss"):
-        w = w[:-1]
-    return w[:6]
-
-
-_GENERAL_STEMS: Final = frozenset(_stem(w) for w in _GENERAL())
-
-
 def _stems(text: str) -> set[str]:
+    general = _GENERAL()
     return {
         stem
         for word in _WORD.findall(text)
-        if len(word) >= 4 and (stem := _stem(word)) not in _GENERAL_STEMS
+        if len(word) >= 4 and (stem := _stem(word)) not in general
     }
 
 

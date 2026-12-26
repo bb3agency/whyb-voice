@@ -306,6 +306,33 @@ async def test_strangers_on_the_address_take_no_callers_place() -> None:
             await task
 
 
+async def test_silent_strangers_never_keep_a_caller_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The oldest of them goes when another comes, so however many there are, a caller is taken."""
+    monkeypatch.setattr(serve, "_MOST_STRANGERS", 3)
+    stand, running = await start_stand(max_calls=1)
+    strangers = []
+    try:
+        for _ in range(5):
+            strangers.append(await websockets.connect(f"{stand.address}/ws/plivo"))
+        assert not stand.board.full
+        key, _ = stand.call()
+        await (await stand.phone(key)).until_agent_speaks()
+        for stranger in strangers[:2]:
+            await asyncio.wait_for(stranger.wait_closed(), 2)
+            assert stranger.close_code == 1013
+        # The caller took a stranger's place while they said who they are, and gave it back.
+        assert len(stand.board.strangers) <= 2
+    finally:
+        for stranger in strangers:
+            await stranger.close()
+        for phone in stand.phones:
+            await phone.hang_up()
+        for server, task in reversed(running):
+            server.should_exit = True
+            await task
+    assert not stand.board.strangers
+
+
 async def test_stopping_lets_calls_finish_and_delivers_their_reports() -> None:
     stand, running = await start_stand(drain_seconds=3)
     (behind, behind_task), (server, server_task) = running

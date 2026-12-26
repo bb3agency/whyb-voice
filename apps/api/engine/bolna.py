@@ -88,6 +88,7 @@ from whyb_shared.engine import (
 from whyb_shared.engine_scope import named_handle, vendor_id
 from whyb_shared.events import (
     CallBackupUsage,
+    CallEnding,
     CallEvent,
     CallLlmUsage,
     CallQuality,
@@ -283,6 +284,16 @@ _PROVIDER_REASONS: Final[dict[str, EngineProblemKind]] = {
     "agent_llm_error": "no_answer_from_model",
     "agent_transcription_error": "own_key_failed",
     "agent_voice_error": "voice_failed",
+}
+
+#: Ends that were a fault of ours or of the line between us and the person, never theirs, and the
+#: part of the agent that failed. "The audio path between the telephony provider and the agent
+#: collapsed" is `agent_network_error` (`post-call/termination-reasons.md`).
+_OUR_FAULTS: Final[dict[str, Literal["hearing", "thinking", "speaking"] | None]] = {
+    "agent_llm_error": "thinking",
+    "agent_transcription_error": "hearing",
+    "agent_voice_error": "speaking",
+    "agent_network_error": None,
 }
 
 _NAME_TAG_PREFIX: Final = " #cv-"
@@ -1065,6 +1076,31 @@ def parse_quality(
         first_token_ms_max=max(firsts, default=None),
         interruptions=_int(stats.get("total_interruptions")),
         backup_answers=sum(backups) if backups else None,
+    )
+
+
+def fault_ending(
+    reason: str | None, turns: Sequence[TranscriptTurn], *, with_a_person: bool
+) -> CallEnding | None:
+    """How a call ended that a fault of ours broke, so that it costs the client what one on our own
+    loop does, and whoever was cut off is listed for them (`CallEnding.unserved`, `cut_short`).
+    None for every other end, which is not said here.
+
+    An agent whose model failed and that answered nothing said no more than its opening, which is
+    not speaking to anybody. A record with no words does not say whether the agent spoke."""
+    if reason not in _OUR_FAULTS:
+        return None
+    spoke = (
+        answered_turns(turns) > 0
+        if reason == "agent_llm_error"
+        else any(turn.speaker == "agent" for turn in turns)
+    )
+    return CallEnding(
+        how="provider_failed",
+        reported=bool(turns),
+        failed_part=_OUR_FAULTS[reason],
+        agent_spoke=spoke if turns else None,
+        cut_short=not with_a_person,
     )
 
 
@@ -1943,6 +1979,13 @@ class BolnaEngine:
                 _mapping(payload.get("latency_data")), usage, answered=answered_turns(turns)
             ),
             problem=_PROVIDER_REASONS.get(reason or ""),
+            ending=fault_ending(
+                reason,
+                turns,
+                with_a_person=handoff is not None and handoff.outcome == "connected",
+            )
+            if raw_status in _TERMINAL_RAW
+            else None,
             llm_usage=parse_llm_usage(usage),
             backup_usage=backups,
             billing=ran_on((spoken_by or "").lower()) if raw_status in _TERMINAL_RAW else None,

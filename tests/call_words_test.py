@@ -267,3 +267,15 @@ def test_the_editor_refuses_what_would_break_a_check() -> None:
     assert call_words.trial("call_purpose.rules", unknown).failures
     assert call_words.trial("detection.stalls", "(?i)zzq").failures
     assert call_words.trial("detection.stalls", None).failures == ()
+
+
+def test_an_edited_list_of_general_words_reaches_a_running_step_check() -> None:
+    from apps.workers import step_truth
+
+    general = list(call_words.words("step_truth._GENERAL"))
+    assert step_truth._stems("Open the ledger") >= {"ledger"}
+    call_words.install({"step_truth._GENERAL": [*general, "ledger"]})
+    try:
+        assert "ledger" not in step_truth._stems("Open the ledger")
+    finally:
+        call_words.install(None)

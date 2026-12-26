@@ -158,7 +158,7 @@ async def test_a_paused_campaign_and_a_drained_running_one_both_surface() -> Non
                 text(
                     "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, "
                     "status, concurrency, created_at, updated_at) VALUES (:i, :t, :a, :n, "
-                    "'service', :st, 3, now(), now())"
+                    "'service', :st, 3, now(), now() - interval '10 minutes')"
                 ),
                 {"i": campaign_id, "t": tenant_id, "a": agent_id, "n": name, "st": status},
             )
@@ -166,7 +166,7 @@ async def test_a_paused_campaign_and_a_drained_running_one_both_surface() -> Non
                 text(
                     "INSERT INTO campaign_contacts (id, tenant_id, campaign_id, phone_e164, "
                     "status, attempts, created_at, updated_at) VALUES (:i, :t, :c, :p, :st, 0, "
-                    "now(), now())"
+                    "now(), now() - interval '10 minutes')"
                 ),
                 {
                     "i": uuid7(),
