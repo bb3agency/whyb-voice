@@ -699,8 +699,8 @@ until the call-loop keys under "Still open" are in.
   contact `mailto:support@whybvoice.com`, Supplier legal name `WHYB Voice`, and (Ops > Switch
   engine > our own call loop) Address of our call loop `wss://voice.whybvoice.com`. The senders
   were already `support@whybvoice.com`. Left on purpose: Operator alert email
-  (calevate.voice@gmail.com is the inbox that reads alerts; `founder@whybvoice.com` forwards there
-  if a whybvoice address is wanted) and the two storage buckets (`calevate-call-recordings`,
+  (the inbox `support@whybvoice.com` forwards to; use that address, or `founder@whybvoice.com`,
+  where one of ours is wanted) and the two storage buckets (`calevate-call-recordings`,
   `calevate-pip-uploads`; E8). `refresh_plivo_addresses` was not run: no account has a number yet.
 
 ### Still open

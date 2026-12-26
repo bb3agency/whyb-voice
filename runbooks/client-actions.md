@@ -109,7 +109,7 @@ Caller lookup: on calls the agent places it runs before the phone rings (`action
 ## Bookings or results went to the wrong place
 
 Open the campaign or line the call belongs to → **Integrations**. "Changed here" names what it
-set for itself; **Put back to shared** drops that. Under "After the call", a destination marked
+set for itself; **Use the shared settings** drops that. Under "After the call", a destination marked
 for every call receives this one too unless it is switched off there.
 
 ## Disconnecting, archiving, closing

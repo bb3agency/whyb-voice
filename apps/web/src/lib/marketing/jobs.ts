@@ -155,7 +155,7 @@ export const JOBS: readonly JobCopy[] = [
         title: "Say where the list came from",
         body:
           "A campaign needs the list’s source and the date people agreed to be called. If either " +
-          "is missing, or the consent is over a year old, it does not start.",
+          "is missing, or the consent is too old, it does not start.",
       },
       {
         title: "Check, then launch",

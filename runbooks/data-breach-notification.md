@@ -121,7 +121,7 @@ what answers "what did we tell people?" a year later.
   "safety_measures": "Nothing is required of you. If anyone contacts you claiming to be from this business and quotes a recent call, do not act on it and tell them.",
   "cause_findings": "A credential was committed by us on 2026-08-02 and not detected by the secret scan. No third party is implicated so far.",
   "remedial_measures": "Pre-commit secret scanning is now blocking, the credential set is rotated on a schedule, and object-store credentials are issued per host with the prefix scoped.",
-  "contact": "Sri J, Data Protection Contact, security@whybvoice.com",
+  "contact": "Sri J, Data Protection Contact, support@whybvoice.com",
   "unknowns": "Whether objects were FETCHED as well as listed is not yet established from the vendor's access log. We expect an answer within 24 hours and will follow up either way."
 }
 ```

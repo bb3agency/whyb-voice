@@ -21,6 +21,9 @@ Run: uv run pytest tests/notification_reply_to_test.py -q
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 from apps.api.core.transport import ResendTransport, SmtpTransport
 
 SENDER = "support@whybvoice.com"
@@ -78,3 +81,17 @@ def test_the_configured_default_points_at_the_published_mailbox() -> None:
         "the reply address no longer matches the mailbox the legal documents publish; "
         "change both or neither"
     )
+
+
+def test_a_runbook_names_no_address_of_ours_that_is_not_a_mailbox() -> None:
+    """The breach notice in a runbook is copied and sent, so an address nobody reads there loses a
+    regulator's answer. `docs/EMAILS.md` part 2: one mailbox for everything. The cutover names the
+    founder's own sign-in."""
+    named = {
+        (path.name, address)
+        for path in (Path(__file__).resolve().parents[1] / "runbooks").glob("*.md")
+        for address in re.findall(r"[\w.+-]+@whybvoice\.com", path.read_text(encoding="utf-8"))
+    }
+    assert {row for row in named if row[1] != READ_MAILBOX} <= {
+        ("whyb-cutover.md", "founder@whybvoice.com")
+    }

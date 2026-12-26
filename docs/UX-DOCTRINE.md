@@ -350,7 +350,7 @@ and it is the half a test can drive without a render.
 `components/ui.tsx` — `Card`, `Fact`, `Disclosure`, `ToggleSwitch`,
 `StatTile`, `Avatar`, `StatusBadge`, `MonoValue`, `TermGloss` (via `lib/glossary`'s
 `Term`), `ProblemNotice`,
-`RestrictionNote`, `NoticeBox`, `NOTICE_TONES`, `ScrollRegion`, `SkipLink`,
+`RestrictionNote`, `NoticeBox`, `NOTICE_BAR`, `ScrollRegion`, `SkipLink`,
 `MAIN_CONTENT_ID`, `Skeleton`, `FilterChip`; the class constants `FIELD`,
 `FIELD_LABEL`, `FIELD_HINT`, `PRIMARY_BUTTON_LG`, `PRIMARY_BUTTON`, `PRIMARY_BUTTON_SM`,
 `SECONDARY_BUTTON`, `SECONDARY_BUTTON_SM`, `DANGER_BUTTON`; and the formatters

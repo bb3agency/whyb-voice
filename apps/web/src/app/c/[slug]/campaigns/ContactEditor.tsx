@@ -30,6 +30,7 @@ import {
 import { ColumnPicker } from "./ColumnPicker";
 import {
   MAX_CONTACTS_PER_UPLOAD,
+  MAX_FILE_MB,
   SAMPLE_CSV,
   WRONG_FILE,
   checkContacts,
@@ -57,7 +58,7 @@ interface PendingFile {
 
 /** What the file drop says about the list, as two short lines: what it takes, then that columns past
  * name and phone are read to the agent (founder, 15 Nov 2026). */
-export const FILE_HINT = "Excel or CSV, with name and phone columns. Up to 4 MB.";
+export const FILE_HINT = `Excel or CSV, with name and phone columns. Up to ${MAX_FILE_MB} MB.`;
 export const COLUMNS_HINT = "Other columns tell the agent about each person.";
 
 const PAGE = 50;

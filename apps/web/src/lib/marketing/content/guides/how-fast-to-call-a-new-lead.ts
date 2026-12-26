@@ -79,7 +79,7 @@ export const page: ContentPageCopy = {
           caption: "The same enquiry at three different hours, for a business open 10 am to 7 pm",
           head: ["It arrives", "What happens"],
           rows: [
-            ["3:10 pm on a working day", "The agent calls straight away, or after a wait you choose, up to an hour"],
+            ["3:10 pm on a working day", "The agent calls straight away, or after a wait you choose, up to a day"],
             ["11 pm", "It is saved and nobody is called. With the starting setting the call is booked for 10 am, when you next open."],
             ["A day you marked as a holiday", "It waits for your next calling day"],
           ],
@@ -126,7 +126,7 @@ export const page: ContentPageCopy = {
     { label: "InsideSales.com and James Oldroyd, Lead Response Management Study, October 2007 (copy of the original write-up)", href: "https://www.mortech.com/hs-fs/hub/25649/file-13535879-pdf/docs/mit_study.pdf", read: "2026-12-23" },
   ],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-26",
   related: ["/jobs/lead-call", "/trust", "/guides/choosing-a-telugu-ai-voice-agent"],
   closing: "Try it on your own phone",
 };

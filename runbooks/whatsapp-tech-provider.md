@@ -32,7 +32,7 @@ live only in our console.
 | Item | Value |
 |---|---|
 | Business portfolio | WHYB Voice, id `2380717429413816`, admin Umesh J |
-| Meta app | WHYB Voice, App ID `2421617778451023`, use case "Connect with customers through WhatsApp", contact calevate.voice@gmail.com |
+| Meta app | WHYB Voice, App ID `2421617778451023`, use case "Connect with customers through WhatsApp", contact `support@whybvoice.com` (if Meta still shows another address, change it under App settings > Basic) |
 | App settings > Basic | app domain `app.whybvoice.com`; privacy, terms and data-deletion URL `https://whybvoice.com/legal/privacy` / `/legal/terms`; category Business and pages. Icon NOT set: the upload did not take |
 | Facebook Login for Business > Settings | Client OAuth, Web OAuth, Enforce HTTPS, Strict mode, Embedded browser OAuth and Login with the JavaScript SDK on. Redirect URIs and JS SDK allowed domains: `https://app.whybvoice.com/`, `https://app.calevate.tech/` (drop the second once the old address is retired) |
 | Tech Provider | Onboarding started as Independent Tech Provider (step 1 of this runbook) |
@@ -151,9 +151,9 @@ template". Script, about 60 seconds:
 
 1. Show `app.whybvoice.com` > **Integrations > WhatsApp > Message templates**. Point at the
    WHYB Voice templates, their languages and their status.
-2. Press **Add a template**. Name `order_ready`, category Utility, language English, body
+2. Press **Add a message**. Name `order_ready`, category Utility, language English, body
    "Your order from Lakshmi Traders is ready for pickup, {{1}}. Thank you." with the
-   example "Ravi". Show the preview, then **Send to Meta for review**.
+   example "Ravi". Show the preview, then **Send to Meta**.
 3. Show the new template listed as **Waiting for Meta**.
 4. Cut to WhatsApp Manager > Message templates and show the same template there, In review.
 
@@ -220,7 +220,7 @@ our console does not match Meta's, every delivery is refused and
 
 ## 7. Paste the values into our console
 
-Admin console (`admin.whybvoice.com`) > **Ops > Config > Integrations > Clients' WhatsApp
+Admin console (`admin.whybvoice.com`) > **Platform configuration > Integrations > Clients' WhatsApp
 (Meta Embedded Signup)**:
 
 | Setting | Value |

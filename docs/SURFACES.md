@@ -86,7 +86,7 @@ Trust surfaces (our differentiators made visible)
     the call's own duration (D-153) and refreshed in place if it still expires. The
     engine's URL never reaches a browser (hard rule 2), and every link minted writes an
     `audit_log` row — "who listened to this call" is answerable.
-  - Recordings are kept for at least 90 days because TRAI requires it; that floor is
+  - Recordings are kept for at least 90 days, our own floor (SECURITY-COMPLIANCE §4); it is
     enforced in the schema, not by policy, and DPDP erasure defers rather than breaks it.
   - **"Key points in this call"** (D-156) — timestamps computed ONCE by the post-call
     pipeline, never per listen, so the panel costs nothing to open. Clicking one seeks the
@@ -215,8 +215,8 @@ first-campaign hold that also did was removed by D-783). Read the two questions 
 **Where we deliberately go further** (teardown §9d table): HMAC-signed webhooks with
 timestamp + replay protection (they use a URL-path token and an *optional* header);
 outbox-backed delivery (publish retried up to `OUTBOX_MAX_ATTEMPTS` = 5 by the dispatcher,
-plus a per-delivery ladder of `WORKER_MAX_TRIES` = 3 attempts at 30s/120s — no longer a
-gap: the delivery worker raises `arq.Retry(defer=…)`, see §3.1 and the FLOWS §6 note), a
+plus a schedule of its own per delivery, 8 attempts over about 27½ hours
+(`integrations/service.WEBHOOK_RETRY_SCHEDULE`, WEBHOOKS §1.5)), a
 delivery log and **replay** (they fire
 once and can arrive with null fields); a **published, versioned** outbound payload schema
 (theirs is undocumented); **a direct lead-ingest endpoint** —
@@ -494,8 +494,8 @@ Admin realm (`/admin/…`)
   Goodwill credit with no payment behind it: its own ledger reason, so no statement and no
   reconciliation ever reads it as a bank transfer, and the wallet read publishes
   `paid_inr` beside `granted_inr` so a client's statement distinguishes credit they BOUGHT
-  from credit we GAVE. Capped per grant (₹50,000) so a mistyped figure is refused rather
-  than posted, idempotent on an operator-supplied reference, and
+  from credit we GAVE. A grant above ₹50,000 (`LARGE_GRANT_INR`) needs the amount typed
+  a second time, so a mistyped figure is refused rather than posted; idempotent on an operator-supplied reference, and
   `X-Confirm-Action: grant_credits:<amount>` on EVERY call — the amount is re-keyed because
   the danger scales with the figure. The `audit_log` row commits in the same transaction as
   the money. **The control this stands in for is second-person approval** (segregation of
@@ -573,7 +573,7 @@ Admin realm (`/admin/…`)
   `slow_reply` problems, across every client: calls measured, typical reply (median of each
   call's median), slow reply (90th percentile of each call's p90, withheld below ten calls),
   the model's first-word share, calls over the `reply_time_slow_target_ms` console target (typical judged against `reply_time_typical_target_ms`, D-896), split by each call's voice settings
-  (default 500 ms, judged on each call's p90), model errors, rescues, interruptions and long
+  (judged on each call's p90), model errors, rescues, interruptions and long
   silences; broken down by client, agent (worst 50), Clear/Studio rung and IST day, with the
   20 slowest calls opening through view-as. An empty window says whether no call finished or
   the platform sent no figures. Read cross-client through `call_reply_scan` (each tenant
@@ -705,7 +705,8 @@ Self-serve + payments (D-34/D-39) — **read the caveat, this is not a working c
   refuses outbound until it is topped up, and the response says so in `next_steps`.
 - **Top-up intent**: `POST /v1/billing/topups/intent` (`org:manage`, `realm="client"` —
   spending the client's money is not a read, and the realm declaration is what keeps it
-  with the client through D-587: nobody buys credit on their behalf). Prices the top-up (₹100–₹100,000), binds it to the session's tenant, and refuses
+  with the client through D-587: nobody buys credit on their behalf). Prices the top-up (between the console's `wallet_topup_min_inr` and
+  `wallet_topup_max_inr`, ₹100 and ₹1,00,000 as shipped), binds it to the session's tenant, and refuses
   a `managed` tenant (`topup_not_available`) or a deployment whose payment capability is
   not configured (`payments_not_configured`). **Whether the capability exists is now a
   STATEMENT, not an inference**: `PAYMENT_PROVIDER` names it, `payments.payment_capability()`
@@ -776,9 +777,9 @@ Queue-first, idempotent, replayable — the industry-standard shape, mapped to o
 3. **Persist-then-ack**: write the minimal event row + archive raw payload to object
    storage, ack 2xx < 500ms. Never process inline (hard rule 3).
 4. **Process async**: ARQ jobs keyed by event/call id; every side effect is an upsert
-   or guarded by processed-state; **3 attempts**, outbound deliveries waiting 30s
-   then 120s (`WORKER_MAX_TRIES` in `apps/api/core/queue.py`, `RETRY_BACKOFF_S` in
-   `apps/workers/outbound_webhooks.py`); retried for transport failures / 5xx / 408 /
+   or guarded by processed-state; **3 attempts** (`WORKER_MAX_TRIES` in
+   `apps/api/core/queue.py`), and 8 over about 27½ hours for a delivery to a client's own
+   system (`integrations/service.WEBHOOK_RETRY_SCHEDULE`); retried for transport failures / 5xx / 408 /
    425 / 429 only, any other 4xx stopping immediately as `rejected {code}`; DLQ +
    Sentry on exhaustion. ⚠ A plain `raise` in a worker is terminal on the first attempt
    under arq 0.28 — see the note in FLOWS §6 — so a job that wants the ladder must raise

@@ -1295,8 +1295,8 @@ Transport & webhooks
   counts on when deciding the single layer is not a single point of failure. payloads treated as hints, and the
   authenticated Get Execution fetch as truth. Unexpected source ⇒ 401 + alert. The
   reconciliation poller, not webhook delivery, is the guarantee of record.
-  Outbound (to client CRMs): our own HMAC signing + a 3-attempt retry budget with
-  30s/120s backoff (`WORKER_MAX_TRIES`, `RETRY_BACKOFF_S`) that retries transport
+  Outbound (to client CRMs): our own HMAC signing + 8 attempts over about 27½ hours
+  (`integrations/service.WEBHOOK_RETRY_SCHEDULE`) that retry transport
   failures and 5xx/408/425/429 only — any other 4xx is recorded `rejected {code}`
   without a retry — + delivery log.
 - Client-facing webhook ingest (Meta/website): per-endpoint secret; schema-validated;

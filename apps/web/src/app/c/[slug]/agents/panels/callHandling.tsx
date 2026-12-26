@@ -286,7 +286,7 @@ export function AgentCallHandlingRows({
           <CallMoment icon={Phone} place="sea" title="When they pick up">
             <SettingLine>
               {waits && opening ? "Waits for" : "Speaks"} {openingRow}
-              {waits && opening && data.bounds.opening_wait_available ? (
+              {waits && opening && data.bounds.opening_wait_available && openingWaitMs(data) !== undefined ? (
                 <>
                   {" "}
                   for up to{" "}

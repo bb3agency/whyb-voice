@@ -101,7 +101,7 @@ export const page: ContentPageCopy = {
             ["Mixed speech", "Keeps to Telugu and uses the everyday English words people mix in"],
             ["Numbers and prices", "Says a phone number digit by digit and a price in words, and reads back a number, name, date or amount for a yes"],
             ["Interrupting", "Stops when you speak real words over it. A cough, or a short sound that only shows you are listening, does not stop it."],
-            ["A noisy line", "When a fan or a road hides the end of your sentence, it stops waiting after about two seconds without a new word"],
+            ["A noisy line", "When a fan or a road hides the end of your sentence, it stops waiting after a short time without a new word"],
             ["Asking for a person", "Puts the caller through to the staff phone you chose, during the hours you set. Otherwise it takes a call-back request."],
           ],
         },
@@ -119,7 +119,7 @@ export const page: ContentPageCopy = {
   ],
   sources: [],
   published: "2026-12-23",
-  updated: "2026-12-24",
+  updated: "2026-12-26",
   related: ["/telugu", "/security", "/guides/forward-your-number-to-an-ai-agent", "/guides/how-fast-to-call-a-new-lead"],
   closing: "Try it on your own phone",
 };

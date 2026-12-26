@@ -633,6 +633,12 @@ FORWARDING_LINE_TEST: Final = ActionTool(
 _ROLE_WORDS: Final = {"owner": "an owner", "staff": "staff"}
 
 
+def _invite_hours() -> int:
+    from apps.api.admin import service
+
+    return int(service.INVITE_TTL.total_seconds() // 3600)
+
+
 class _InviteArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -654,7 +660,7 @@ async def _plan_team_invite(
         title="Invite someone to your team",
         summary=(
             f"Email an invitation to {email} to join as {_ROLE_WORDS[parsed.role]}. "
-            "The link works once, for 72 hours."
+            f"The link works once, for {_invite_hours()} hours."
         ),
         current=None,
         proposed=f"{email} · {parsed.role}",
@@ -930,7 +936,8 @@ async def _plan_invitation(
         object_id=str(parsed.invitation_id),
         title="Send the invitation again" if resend else "Cancel an invitation",
         summary=(
-            f"Email {email} a new link; the old one stops working and the 72 hours restart."
+            f"Email {email} a new link; the old one stops working and "
+            f"the {_invite_hours()} hours restart."
             if resend
             else f"The link sent to {email} stops working. If that address is on your list for "
             "caller alerts, it comes off."
@@ -2263,10 +2270,8 @@ async def _plan_caps(session: AsyncSession, actor: ToolActor, args: Mapping[str,
     parsed = parse_args(_CapsArgs, args)
     spend = _rupees(parsed.cap_spend_inr, field="cap_spend_inr")
     if spend is not None and spend > MAX_CLIENT_CAP_SPEND_INR:
-        raise WriteRefusedError(
-            f"that limit is above {display_inr(MAX_CLIENT_CAP_SPEND_INR)}; "
-            "ask the person to check it"
-        )
+        most = _inr(MAX_CLIENT_CAP_SPEND_INR)
+        raise WriteRefusedError(f"that limit is above {most}; ask the person to check it")
     caps = await read_caps(session, tenant_id=actor.tenant_id)
     current = f"{_inr(caps.client_cap_spend)} a month, {_cap_minutes(caps.client_cap_min)}"
     proposed = f"{_inr(spend)} a month, {_cap_minutes(parsed.cap_minutes)}"
@@ -2467,10 +2472,8 @@ async def _plan_alert(session: AsyncSession, actor: ToolActor, args: Mapping[str
     parsed = parse_args(_AlertArgs, args)
     value = _rupees(parsed.threshold_inr, field="threshold_inr")
     if value is not None and value > LOW_BALANCE_ALERT_MAX_INR:
-        raise WriteRefusedError(
-            f"that warning line is above {display_inr(LOW_BALANCE_ALERT_MAX_INR)}; "
-            "ask the person to check it"
-        )
+        most = _inr(LOW_BALANCE_ALERT_MAX_INR)
+        raise WriteRefusedError(f"that warning line is above {most}; ask the person to check it")
     chosen = await chosen_low_balance_line(session, tenant_id=actor.tenant_id)
 
     def words(line: Decimal | None) -> str:

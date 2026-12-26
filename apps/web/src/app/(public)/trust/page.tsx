@@ -95,14 +95,14 @@ const WHO_IS_CALLED: readonly Kept[] = [
     claim: "Every list needs a source",
     how:
       "A campaign needs its list’s source and the date the contacts agreed to be called. A date " +
-      "older than a year is refused by default. The year is our setting, not a figure from any law.",
+      "that is too old is refused. How old is too old is our own limit, not a figure from any law.",
     source: { href: "/legal/acceptable-use#consent", label: "Consent" },
   },
   {
     claim: "A limit on repeat calls",
     how:
-      "One account calls one number at most three times in any 24 hours by default, counting " +
-      "every way it calls.",
+      "We limit how often one account may call one number in any 24 hours, counting every way it " +
+      "calls.",
   },
   {
     claim: "Outgoing calls need a verified business",
@@ -125,8 +125,7 @@ const AFTERWARDS: readonly Kept[] = [
     claim: "How long data is kept",
     how:
       "By default recordings are deleted after 90 days, which is also the shortest period allowed. " +
-      "Transcripts are anonymised after a year, leads after three years and the consent log after " +
-      "seven.",
+      "Transcripts are anonymised after a year and leads after three years. The consent log is kept.",
     source: { href: "/legal/privacy#retention", label: "Retention" },
   },
   {

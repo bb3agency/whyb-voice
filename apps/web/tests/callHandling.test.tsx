@@ -328,8 +328,12 @@ describe("one agent's call handling", () => {
       [AGENT_PATH]: agent({ opening_waits_for_caller: true }),
     });
     await tune();
-    expect(screen.getByText(/^Waits for/)).toBeTruthy();
+    const sentence = screen.getByText(/^Waits for/);
+    expect(sentence.textContent).not.toContain("for up to");
     expect(screen.queryByRole("button", { name: "Change: How long to wait for hello" })).toBeNull();
+    // The server is not saying how long, and the length is a console setting: no figure is guessed.
+    await change("Wait for them to say hello");
+    expect(screen.getByText("The agent speaks after their hello, or after a short wait.")).toBeTruthy();
   });
 
   it("sets how long to wait for hello for this agent, under the switch, in tenths", async () => {

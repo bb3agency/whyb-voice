@@ -329,8 +329,7 @@ def validate_amounts(threshold: Decimal, amount: Decimal, cap: Decimal) -> None:
             f"A recharge is between {display_inr(floor)} and {display_inr(ceiling)}.",
             remediation=(
                 f"Automatic payments above {display_inr(MANDATE_MAX_DEBIT_INR)} need you to "
-                "approve each one, so they "
-                "cannot run unattended."
+                "approve each one, so they cannot run unattended."
             ),
         )
     if cap < amount:

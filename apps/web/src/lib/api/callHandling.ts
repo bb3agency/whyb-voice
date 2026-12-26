@@ -127,7 +127,7 @@ export function inheritLabels(state: AgentCallHandling): {
         : `${SHARED}: ${hangUp ? "On" : "Off"}`,
     openingWait:
       waitMs === null
-        ? `WHYB Voice default: ${formatPause(platformOpeningWaitMs(state.bounds))}`
+        ? platformOpeningWait(state.bounds)
         : `${SHARED}: ${formatPause(waitMs)}`,
     reask:
       reaskMs === null
@@ -151,7 +151,7 @@ export function platformLabels(bounds: CallHandlingBounds): {
   return {
     pause: `WHYB Voice default: ${pauseLabel(bounds.platform_turn_silence_ms)}`,
     hangUp: `WHYB Voice default: ${bounds.platform_end_call_on_finish ? "On" : "Off"}`,
-    openingWait: `WHYB Voice default: ${formatPause(platformOpeningWaitMs(bounds))}`,
+    openingWait: platformOpeningWait(bounds),
     reask: `WHYB Voice default: ${reaskLabel(bounds.platform_reask_after_ms)}`,
     fillerDelay: `WHYB Voice default: ${formatPause(bounds.platform_thinking_delay_ms)}`,
   };
@@ -165,17 +165,16 @@ export function reaskLabel(ms: number): string {
   return ms === REASK_NEVER ? "Never" : `After ${formatPause(ms)}`;
 }
 
-/** How long our own call loop waits when no wait is set (`own_loop_opening_wait_ms`, D-1150). */
-export const STANDARD_OPENING_WAIT_MS = 2000;
-
-/** WHYB Voice's wait for hello: the console's, else our call loop's own two seconds. */
-export function platformOpeningWaitMs(bounds: CallHandlingBounds): number {
-  return bounds.platform_opening_wait_ms ?? STANDARD_OPENING_WAIT_MS;
+/** WHYB Voice's wait for hello, or nothing said about its length: a null is the wait of whichever
+ *  service runs the call, a console setting this screen is not told. */
+function platformOpeningWait(bounds: CallHandlingBounds): string {
+  const ms = bounds.platform_opening_wait_ms;
+  return ms === null ? "WHYB Voice default" : `WHYB Voice default: ${formatPause(ms)}`;
 }
 
-/** The wait for hello in force on an agent, in milliseconds. */
-export function openingWaitMs(state: AgentCallHandling): number {
-  return state.opening_wait_ms_effective ?? STANDARD_OPENING_WAIT_MS;
+/** The wait for hello in force on an agent, in milliseconds, where the server knows it. */
+export function openingWaitMs(state: AgentCallHandling): number | undefined {
+  return state.opening_wait_ms_effective ?? undefined;
 }
 
 export type Ambience = AgentCallHandling["ambience_effective"];

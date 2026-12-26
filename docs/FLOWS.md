@@ -256,7 +256,7 @@ D-124's mirror race is deleted rather than superseded; there is nothing left to 
 
 **Never emailed:** credentials. Invitations carry a single-use token, nothing more.
 
-- Login → org resolution → redirect to `/c/<slug>/dashboard`. Direct hits to `/c/<slug>/*`
+- Login → org resolution → redirect to `/c/<slug>`. Direct hits to `/c/<slug>/*`
   without a session → login with return-to. A user in multiple orgs gets an org switcher.
 - Roles: owner sees everything incl. billing; staff sees dashboard/calls/leads only,
   redacted transcripts, no exports of raw data.
@@ -495,7 +495,7 @@ lives at real addresses: `/c/{slug}/campaigns` (paged list, status filter, searc
   archived.", D-1218): `call_backs_waiting` on the campaign and Pip's card say how many before
   the owner confirms, and Restore does not bring them back. Call-backs outside any campaign are
   untouched, and so is one a person booked for a lead; the Call-backs page shows "On hold".
-- **Retries.** 1–5 tries per person and the gap before each, chosen per campaign.
+- **Retries.** 1 to the console's `campaign_max_retry_attempts` (5) tries per person and the gap before each, chosen per campaign.
 - **Automatic pauses say why.** A paused campaign carries `pause_reason`: a person,
   maintenance, the healer, a complaint spike, out of credit, or the spending cap. The
   dispatcher pauses a running campaign at the spending cap or out of credit before it
@@ -707,8 +707,9 @@ file later does not undo a script change already kept.
 Nightly rollup usage_events → month-to-date panel (client sees minutes used/remaining +
 overage estimate; admin sees cost + margin). Month close: invoice draft (retainer +
 overage + one-time lines) → bill of supply, no GST while unregistered (D-659) → send
-(manual v1, Razorpay link) → paid/overdue states →
-overdue ⇒ dunning emails; 15 days ⇒ soft-suspend outbound (inbound stays up); caps always
+(manual v1, Razorpay link);
+no late invoice pauses anything by itself. A monthly platform fee unpaid
+past `platform_fee.GRACE_PERIOD` (7 days) pauses outbound and leaves inbound up; caps are always
 independent of billing status. A client-bought number's rental is a "Phone number rental"
 line at the price frozen at purchase, one per number and period, written to
 `one_time_charges` by the purchase and the daily renewal job (D-665); there is no monthly
@@ -860,7 +861,7 @@ invoice; this is prepaid credit, and the two never meet on one account.
 **The one sentence to hold on to: a credit is ₹1, but a MINUTE has a
 price, and that price belongs to the PURCHASE rather than to the account.** The purchase also
 carries its term (D-840, on since D-897, Terms 6.1 revision 19): credit bought from 27 Oct 2026
-lasts 12 months from the day it is credited, the buy screen states the term and the date
+lasts `credit_pack_expiry_months` (12) from the day it is credited, the buy screen states the term and the date
 (`credit_lapses_on_if_bought_now` on the pack card), the billing page shows each purchase's
 lapse date, the owner is emailed 30 days before, and the hourly expiry job then lapses what is
 left. Credit bought before then, grants and operator overrides never lapse. Every pack sells a
@@ -872,8 +873,9 @@ purchase opens (DATA-MODEL §8 `credit_lots`).
 ### The card
 
 D-728 (founder, 11 Oct 2026), and D-1182 (23 Dec 2026): one price on every pack, enforced.
-The ops console records one Clear price and one Studio price. `billing/credit_packs.PACK_CATALOGUE` is the
-single source; BRD §6.1 carries the decision and the cost behind it.
+The ops console records one Clear price and one Studio price, and the newest card recorded there
+is the one in force (`billing/list_rates`). Until one is, it is the table below,
+`billing/credit_packs.PACK_CATALOGUE`; BRD §6.1 carries the decision and the cost behind it.
 
 | Pack | Amount | Clear ₹/min | Studio ₹/min |
 |---|---|---|---|
@@ -884,7 +886,7 @@ single source; BRD §6.1 carries the decision and the cost behind it.
 | `pro` | ₹25,000 | 4.50 | 6.00 |
 | `max` | ₹50,000 | 4.50 | 6.00 |
 
-A **free amount** (any top-up ≥ `MIN_TOPUP_INR`), an operator grant, trial credit and any legacy
+A **free amount** (any top-up ≥ the console's `wallet_topup_min_inr`), an operator grant, trial credit and any legacy
 bonus row take the same two prices.
 
 **One client's own price (D-1183).** An operator can type a lower Clear and Studio price for one
