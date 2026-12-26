@@ -1,17 +1,18 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
 import AlertsPage from "@/app/c/[slug]/settings/alerts/page";
 import { DAILY_SUMMARY_PATH } from "@/lib/api/proof";
 import { WHATSAPP_ALERTS_PATH } from "@/lib/api/whatsappAlerts";
 
+import { expectNoA11yViolations } from "./a11y";
 import { ALERTS_PAGE_READS } from "./fixtures/alertPreferences";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { problem, renderClientPage } from "./harness";
 
 /**
- * SETTINGS, ALERTS AS ROWS (D-1205): the choices themselves stand open, the rest says what it is set
- * to, and somebody on the list who gets nothing is said without opening it.
+ * ALERTS AS SENTENCES (D-1229): each says what it is set to, and somebody on the list who gets nothing
+ * is said without opening it.
  */
 
 const contact = (over: Record<string, unknown> = {}) => ({
@@ -33,30 +34,42 @@ const render = (contacts: unknown[], over: Record<string, unknown> = {}) =>
     ...over,
   });
 
-const row = async (name: string) => {
-  const button = await screen.findByRole("button", { name });
-  return { button, line: button.closest("section")!.firstElementChild as HTMLElement };
-};
-
-beforeEach(() => window.localStorage.clear());
-
-describe("the rows of Alerts", () => {
-  it("stands open on what you hear about, with the rest folded and saying what it is", async () => {
+describe("the sentences of Alerts", () => {
+  it("say who hears and when the summary comes, and open what they are set with", async () => {
     await render([contact()]);
-    expect((await row("What you hear about")).button.getAttribute("aria-expanded")).toBe("true");
-    const who = await row("Who hears");
-    await waitFor(() => expect(who.line.textContent).toContain("You and 1 from your team"));
-    expect(who.button.getAttribute("aria-expanded")).toBe("false");
-    await waitFor(async () => expect((await row("Daily summary")).line.textContent).toContain("Evening, 9pm"));
-    fireEvent.click(who.button);
-    expect(screen.getByRole("button", { name: "Remove team@rytu.in" })).toBeTruthy();
+    const who = await screen.findByRole("button", { name: "Change: Who hears" });
+    await waitFor(() => expect(who.textContent).toBe("you and 1 other"));
+    expect((await screen.findByRole("button", { name: "Change: Daily summary" })).textContent).toBe("in the evening, 9pm");
+    expect(screen.queryByRole("button", { name: "Remove team@rytu.in" })).toBeNull();
+    fireEvent.click(who);
+    expect(await screen.findByRole("button", { name: "Remove team@rytu.in" })).toBeTruthy();
+  });
+
+  it("read as a page with every part open", async () => {
+    const { container } = await render([contact({ verified: false })]);
+    for (const name of ["Change: Who hears", "Change: Daily summary", "Open: Alerts on answers", "Change: Alert emails in a day", "Send me a sample"]) {
+      fireEvent.click(await screen.findByRole("button", { name }));
+    }
+    await expectNoA11yViolations(container, "alerts: every part open");
+  });
+
+  it("keep what is typed in one when it is closed and opened again", async () => {
+    await render([contact()]);
+    fireEvent.click(await screen.findByRole("button", { name: "Change: Who hears" }));
+    const add = (await screen.findByRole("button", { name: "Add someone from your team" })) as HTMLButtonElement;
+    await waitFor(() => expect(add.disabled).toBe(false));
+    fireEvent.click(add);
+    fireEvent.change(screen.getByLabelText("Their email"), { target: { value: "new@rytu.in" } });
+    fireEvent.click(screen.getByRole("button", { name: "Close: Who hears" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change: Who hears" }));
+    expect((screen.getByLabelText("Their email") as HTMLInputElement).value).toBe("new@rytu.in");
   });
 
   it.each([
     [contact({ verified: false }), "Code to enter"],
     [contact({ channel: "whatsapp" }), "WhatsApp disconnected"],
-  ])("says on the folded row that somebody on the list gets nothing", async (person, word) => {
+  ])("say that somebody on the list gets nothing", async (person, word) => {
     await render([person]);
-    expect(await within((await row("Who hears")).line).findByText(word)).toBeTruthy();
+    expect((await screen.findByText(word)).closest("li")?.id).toBe("who-hears");
   });
 });

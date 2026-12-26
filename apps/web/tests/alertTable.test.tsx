@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AlertsPage from "@/app/c/[slug]/settings/alerts/page";
 import { DAILY_SUMMARY_PATH } from "@/lib/api/proof";
@@ -8,9 +8,10 @@ import { WHATSAPP_ALERTS_PATH } from "@/lib/api/whatsappAlerts";
 
 import { ALERTS_PAGE_READS, alertPreferencesFixture, pushStatusFixture } from "./fixtures/alertPreferences";
 import { noContent, problem, renderClientPage, stillLoading, type Routes } from "./harness";
-import { everyRowOpen } from "./rows";
 
-everyRowOpen();
+/** Opens one part of the page, as a link that names it does. */
+const at = (part: string) => window.history.replaceState(null, "", `/#${part}`);
+afterEach(() => window.history.replaceState(null, "", "/"));
 
 /**
  * ALERTS YOU CAN SHAPE (D-1048): the table draws only the cells the server offers, an
@@ -50,10 +51,11 @@ function routes(over: Routes = {}): Routes {
 
 describe("the business's own words", () => {
   it("draws no general word for a hot lead while its copy is on the way, and keeps it when the copy fails", async () => {
+    at("who-hears");
     const waiting = await renderClientPage(<AlertsPage />, routes({ "/v1/business-copy": stillLoading() }));
     await screen.findByText("Loading your alerts");
     // Mounted out of sight, so their own reads do not wait for the words.
-    expect(screen.getByRole("heading", { name: /Who hears about/, hidden: true }).closest(".hidden")).not.toBeNull();
+    expect((await screen.findByRole("heading", { name: /Who hears about/, hidden: true })).closest(".hidden")).not.toBeNull();
     waiting.unmount();
 
     await renderClientPage(<AlertsPage />, routes({ "/v1/business-copy": problem(500, { title: "Down" }) }));
@@ -71,7 +73,7 @@ describe("the alert table", () => {
     // The first row is the hot-lead row; its email box is the first "by Email".
     const [email] = await screen.findAllByRole("checkbox", { name: /by Email/ });
     expect(screen.queryByRole("checkbox", { name: /Low credit/ })).toBeNull();
-    expect(screen.getAllByText("Always").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/: Always$/).length).toBeGreaterThan(0);
     // Nothing to save until something changes.
     expect(screen.queryByRole("button", { name: /Save alerts/ })).toBeNull();
     fireEvent.click(email!);
@@ -127,6 +129,7 @@ describe("the alert table", () => {
       <AlertsPage />,
       routes({ "/v1/notifications/preferences": alertPreferencesFixture({ daily_cap: 15 }) }),
     );
+    fireEvent.click(await screen.findByRole("button", { name: "Change: Alert emails in a day" }));
     const cap = (await screen.findByLabelText("Most alert emails in a day")) as HTMLSelectElement;
     expect(cap.selectedOptions[0]?.textContent).toBe("15, then one with the rest");
   });
@@ -144,7 +147,38 @@ describe("the alert table", () => {
     const boxes = await screen.findAllByRole("checkbox", { name: /by Email/ });
     expect(boxes.every((b) => (b as HTMLInputElement).disabled)).toBe(true);
     expect(screen.getByText(/set by the owner/)).toBeTruthy();
+    // The hours and the limit are said, with nothing to press.
+    expect(screen.queryByRole("button", { name: "Change: Alert emails in a day" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Send me a sample" }));
+    expect(screen.getByRole("button", { name: "Send me a sample email" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /sample WhatsApp/ })).toBeNull();
+  });
+
+  it("saves the quiet hours from their sentence, and leaves unsaved presses alone", async () => {
+    const quiet = alertPreferencesFixture({ quiet_enabled: true });
+    const { calls } = await renderClientPage(
+      <AlertsPage />,
+      routes({
+        "/v1/notifications/preferences": quiet,
+        "PUT /v1/notifications/preferences": { ...quiet, quiet_start_hour: 22 },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("checkbox", { name: /campaign finished by Email/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Change: When quiet hours start" }));
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "22" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PUT")).toBe(true));
+    // What is saved goes with it, not the press still waiting for "Save alerts".
+    expect(JSON.parse(calls.find((c) => c.method === "PUT")?.body ?? "{}")).toEqual({
+      off: [],
+      quiet_enabled: true,
+      quiet_start_hour: 22,
+      quiet_end_hour: 8,
+      daily_cap: 12,
+    });
+    expect((await screen.findByRole("button", { name: "Change: When quiet hours start" })).textContent).toBe("10pm");
+    expect((screen.getByRole("checkbox", { name: /campaign finished by Email/i }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole("button", { name: "Save alerts" })).toBeTruthy();
   });
 });
 
@@ -159,6 +193,7 @@ describe("a sample", () => {
       <AlertsPage />,
       routes({ "POST /v1/notifications/preferences/sample": { queued: false } }),
     );
+    fireEvent.click(await screen.findByRole("button", { name: "Send me a sample" }));
     const button = await screen.findByRole("button", { name: "Send me a sample email" });
     fireEvent.click(button);
     expect(await screen.findByText("Sent a moment ago. Try again in a few minutes.")).toBeTruthy();
@@ -168,6 +203,7 @@ describe("a sample", () => {
 });
 
 describe("phone alerts", () => {
+  beforeEach(() => at("on-your-phone"));
   const KEY = "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
   const DEVICE = {
     id: "d1",
@@ -252,6 +288,26 @@ describe("phone alerts", () => {
       expect.objectContaining({ userVisibleOnly: true }),
     );
     expect(window.localStorage.getItem("whyb.phoneDevice.acme")).toBe("d1");
+  });
+
+  it("turns on with one press on the phone itself", async () => {
+    window.history.replaceState(null, "", "/");
+    const browser = pushCapableBrowser();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    await renderClientPage(
+      <AlertsPage />,
+      routes({
+        "/v1/notifications/push": pushStatusFixture({ available: true, public_key: KEY }),
+        "PUT /v1/notifications/push/devices": DEVICE,
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Turn on for this phone" }));
+    expect(browser.requestPermission).toHaveBeenCalledTimes(1);
   });
 
   it("drops the browser's subscription when this device is turned off", async () => {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Smartphone } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ProblemNotice, Skeleton, formatIST } from "@/components/ui";
@@ -24,50 +23,67 @@ import {
 } from "@/lib/desktopAlerts";
 import { thisDeviceId } from "@/lib/phoneDevice";
 
-import { RowValue } from "@/components/console/rowValue";
-import { FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+
 import { DeviceRow } from "./DeviceRow";
+import { LINK, type DeviceLinkProps } from "./deviceLink";
 
 /**
  * PHONE ALERTS (D-1054): the same urgent alerts as the Computer column, on a phone, even with
- * WHYB Voice closed. Which alerts is the Phone column of the table above; this section turns a
+ * WHYB Voice closed. Which alerts is the Phone column of the table above; this part turns a
  * device on, pauses it and sends it a test. On iPhone the app must be on the Home Screen first,
  * and the screen says so rather than "not supported".
  */
 export function PhoneAlerts() {
+  const status = usePushStatus(useClientSession());
+  if (!status.data) {
+    return status.error != null ? (
+      <ProblemNotice error={status.error} what="Phone alerts did not load." onRetry={() => void status.refetch()} />
+    ) : (
+      <Skeleton rows={1} label="Loading your phone alerts" />
+    );
+  }
+  return <PhoneAlertRows status={status.data} />;
+}
+
+/**
+ * On a phone that can have them and has none, one press turns them on; everywhere else it opens this
+ * account's devices, or why this browser cannot. A computer is never called "this phone".
+ */
+export function PhoneAlertsLink({ open, onPress }: DeviceLinkProps) {
   const session = useClientSession();
   const status = usePushStatus(session);
-  const devices = status.data?.devices ?? [];
+  const onPhone = useMediaQuery("(pointer: coarse)");
+  // What one press will do is not known yet.
+  if (!status.data) {
+    // The part it opens says what did not load, and reads it again.
+    return status.isError ? (
+      <button type="button" className={LINK} aria-expanded={open} onClick={onPress}>
+        Phone alerts
+      </button>
+    ) : null;
+  }
+  const { devices } = status.data;
+  const mine = devices.find((device) => device.id === thisDeviceId(session.orgSlug));
+  const key = status.data.available && phoneAlertSupport() === "supported" && notificationPermission() !== "denied" ? status.data.public_key : null;
+  const words = mine
+    ? pausedWords(mine)
+      ? "Phone alerts paused"
+      : "Phone alerts are on"
+    : devices.length > 0
+      ? "Phones with alerts"
+      : onPhone
+        ? "Turn on for this phone"
+        : "Turn on for your phone";
   return (
-    <FoldSection
-      id="on-your-phone"
-      title="On your phone"
-      tone="script"
-      icon={Smartphone}
-      value={
-        <RowValue chip={devices.some((device) => pausedWords(device) !== null) ? "Paused" : null}>
-          {!status.data
-            ? status.isError
-              ? NOT_LOADED
-              : null
-            : devices.length > 0
-              ? devices.map((device) => device.label ?? "Unnamed").join(", ")
-              : status.data.available
-                ? "Off"
-                : "Not yet"}
-        </RowValue>
-      }
-      done={devices.length > 0}
-      hint="Alerts even when WHYB Voice is closed."
-    >
-      {status.error != null ? (
-        <ProblemNotice error={status.error} what="Phone alerts did not load." onRetry={() => void status.refetch()} />
-      ) : !status.data ? (
-        <Skeleton rows={1} label="Loading your phone alerts" />
-      ) : (
-        <PhoneAlertRows status={status.data} />
+    <>
+      {onPhone && !mine && key ? <TurnOn publicKey={key} link /> : null}
+      {onPhone && !mine && key && devices.length === 0 ? null : (
+        <button type="button" className={LINK} aria-expanded={open} onClick={onPress}>
+          {words}
+        </button>
       )}
-    </FoldSection>
+    </>
   );
 }
 
@@ -107,7 +123,7 @@ function PhoneAlertRows({ status }: { status: PushStatus }) {
   );
 }
 
-function TurnOn({ publicKey }: { publicKey: string }) {
+function TurnOn({ publicKey, link = false }: { publicKey: string; /** One of the quiet actions under the cards. */ link?: boolean }) {
   const session = useClientSession();
   const turnOn = useTurnOnPhoneAlerts(session);
   const feedback = useActionFeedback(turnOn, {
@@ -121,14 +137,15 @@ function TurnOn({ publicKey }: { publicKey: string }) {
   });
   return (
     <ActionButton
-      variant="secondary-sm"
+      variant={link ? "text" : "secondary-sm"}
+      className={link ? "mx-0" : ""}
       status={feedback.status}
       successLabel="On"
       retryable={feedback.retryable}
       // The permission prompt starts inside the tap itself (Safari's rule); the rest follows.
       onClick={() => feedback.run({ permission: askNotificationPermission(), publicKey })}
     >
-      Switch on phone alerts
+      {link ? "Turn on for this phone" : "Switch on phone alerts"}
     </ActionButton>
   );
 }

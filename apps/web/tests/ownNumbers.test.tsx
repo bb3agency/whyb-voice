@@ -20,6 +20,7 @@ import {
   type Routes,
 } from "./harness";
 import { NO_FORWARDING_ROUTES, PHONE_NUMBERS_SETTINGS_ROUTES } from "./fixtures/forwarding";
+import { newNumber } from "./fixtures/newNumbers";
 
 /**
  * A phone number in the business's own name (D-693), on the client's phone-number screen.
@@ -97,6 +98,18 @@ async function enabledButton(name: string | RegExp): Promise<HTMLButtonElement> 
   return button;
 }
 
+/** The ⋯ of one number's row. */
+async function openMenu(number: string) {
+  fireEvent.click(await screen.findByRole("button", { name: `More actions for ${number}` }));
+  await screen.findByRole("menu");
+}
+
+async function enabledItem(name: string) {
+  const item = await screen.findByRole("menuitem", { name });
+  await waitFor(() => expect(item.getAttribute("aria-disabled")).toBeNull());
+  return item;
+}
+
 async function search() {
   fireEvent.change(await screen.findByLabelText("City"), { target: { value: "Hyderabad" } });
   fireEvent.click(screen.getByRole("button", { name: "Show numbers" }));
@@ -129,7 +142,7 @@ describe("one story about getting a number (e2e audit OB-6, OB-24)", () => {
 
   it("tells the owner what to do when callers see Suspected spam", async () => {
     await renderClientPage(<PhoneNumberPage />, routes(status()));
-    fireEvent.click(await screen.findByText(/If callers see/));
+    fireEvent.click(await screen.findByRole("button", { name: /See them/ }));
     const register = await screen.findByRole("link", { name: /Register with Hiya/ });
     expect(register.getAttribute("href")).toMatch(/^https:\/\/business\.hiya\.com\//);
     expect(screen.getByText("Pause calls from that number until the label goes.")).toBeTruthy();
@@ -141,7 +154,7 @@ describe("what the page shows for the account's state", () => {
     await renderClientPage(<PhoneNumberPage />, routes(onTrial()));
     expect(await screen.findByRole("heading", { name: "Your own phone number comes after the trial" })).toBeTruthy();
     expect(screen.getByText(/Test calls use a shared number/)).toBeTruthy();
-    const credit = screen.getAllByRole("link", { name: "Add credit" });
+    const credit = await screen.findAllByRole("link", { name: "Add credit" });
     expect(credit).toHaveLength(1);
     expect(credit[0].getAttribute("href")).toContain(CREDITS_HREF);
     // The verification already done shows as Done, so it does not read as lost.
@@ -163,7 +176,7 @@ describe("what the page shows for the account's state", () => {
     expect(screen.queryByRole("link", { name: "Verify your business" })).toBeNull();
     expect(screen.queryByText(/already verified/)).toBeNull();
     expect(screen.getByText("Needs your certificate and the owner's ID.")).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "Add credit" })).toHaveLength(1);
+    expect(await screen.findAllByRole("link", { name: "Add credit" })).toHaveLength(1);
     expect(screen.queryByText("Next step")).toBeNull();
   });
 
@@ -175,7 +188,7 @@ describe("what the page shows for the account's state", () => {
         "Your trial has ended.",
       ),
     ).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "Add credit" })[0].getAttribute("href")).toContain(CREDITS_HREF);
+    expect((await screen.findAllByRole("link", { name: "Add credit" }))[0].getAttribute("href")).toContain(CREDITS_HREF);
     expect(screen.queryByText("Next step")).toBeNull();
     expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
   });
@@ -477,7 +490,7 @@ describe("buying a number", () => {
     fireEvent.click(screen.getByRole("button", { name: "Buy +91 80123 45671" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Buy this number" }));
     expect(await screen.findByText(/Not enough credit for the first month/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Add credit" })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Add credit" })).toBeTruthy();
   });
 
   async function buyAnswering(answer: Record<string, unknown>, extra: Record<string, unknown> = {}) {
@@ -615,8 +628,8 @@ describe("releasing a number", () => {
         "/v1/campaigns/numbers": [{ ...held[0], releasable: false }],
       }),
     );
-    expect(await screen.findByText("+91 80123 45671")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Give up this number" })).toBeNull();
+    await openMenu("+91 80123 45671");
+    expect(screen.queryByRole("menuitem", { name: "Give up this number" })).toBeNull();
   });
 
   it("warns that it is permanent and this month is not refunded, then releases", async () => {
@@ -634,7 +647,8 @@ describe("releasing a number", () => {
         },
       }),
     );
-    fireEvent.click(await enabledButton("Give up this number"));
+    await openMenu("+91 80123 45671");
+    fireEvent.click(await enabledItem("Give up this number"));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/It stops ringing now, and you cannot get it back/)).toBeTruthy();
     expect(within(dialog).getByText(/Anyone may take it next/)).toBeTruthy();
@@ -651,8 +665,8 @@ describe("releasing a number", () => {
 
 describe("a number that can no longer call out", () => {
   it.each([
-    ["both", "Reception answers calls to this number."],
-    ["outbound", "Reception can no longer call out from this number."],
+    ["both", "Reception answers it"],
+    ["outbound", "Reception can no longer call out from it"],
   ])("never says its %s agent calls out from it", async (direction, words) => {
     await renderClientPage(
       <PhoneNumberPage />,
@@ -705,7 +719,7 @@ describe("a held number (D-860)", () => {
     expect(await screen.findByText("Calls stopped. Add credit to keep this number.")).toBeTruthy();
     expect(screen.getByText("You lose it on Saturday, 7 November.")).toBeTruthy();
     expect(screen.getByText("Calls stopped")).toBeTruthy();
-    const topUp = screen.getAllByRole("link", { name: "Add credit" });
+    const topUp = await screen.findAllByRole("link", { name: "Add credit" });
     expect(topUp.some((link) => link.getAttribute("href") === CREDITS_HREF)).toBe(true);
     // Not the "still connecting it" sentence: nothing is being connected.
     expect(screen.queryByText(/we are still\s+connecting it/)).toBeNull();
@@ -744,10 +758,11 @@ describe("a number on an Inbound line (D-1008)", () => {
         ],
       }),
     );
-    expect(await screen.findByText("Answers with your Inbound line “Front desk”.")).toBeTruthy();
-    const change = screen.getByRole("link", { name: "Change in Inbound: Front desk" });
+    expect(await screen.findByText("Answers with Front desk")).toBeTruthy();
+    await openMenu("+91 80123 45671");
+    const change = screen.getByRole("menuitem", { name: "Change in Inbound" });
     expect(change.getAttribute("href")).toBe("/c/acme/inbound/line-1");
-    expect(screen.queryByLabelText("Agent")).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /agent/ })).toBeNull();
     // The line decides who answers, so the card does not also say the agent does.
     expect(screen.queryByText(/Reception answers calls/)).toBeNull();
   });
@@ -759,7 +774,7 @@ describe("a number on an Inbound line (D-1008)", () => {
         "/v1/campaigns/numbers": [{ ...free, inbound_line_id: "line-1", inbound_line_name: null }],
       }),
     );
-    expect(await screen.findByText("Answers with one of your Inbound lines.")).toBeTruthy();
+    expect(await screen.findByText("Answers with one of your Inbound lines")).toBeTruthy();
   });
 
   it("sends a refused change to Inbound, for a number put on a line since the page loaded", async () => {
@@ -775,6 +790,7 @@ describe("a number on an Inbound line (D-1008)", () => {
         }),
       }),
     );
+    fireEvent.click(await enabledButton("Pick an agent to use this number"));
     fireEvent.change(await screen.findByLabelText("Agent"), { target: { value: "agent-1" } });
     fireEvent.click(await enabledButton("Save"));
     expect(await screen.findByText(/answers with your Inbound line “Front desk”/)).toBeTruthy();
@@ -811,6 +827,7 @@ describe("a number the voice platform did not connect", () => {
         },
       }),
     );
+    fireEvent.click(await enabledButton("Pick an agent to use this number"));
     fireEvent.change(await screen.findByLabelText("Agent"), { target: { value: "agent-1" } });
     fireEvent.click(await enabledButton("Save"));
     expect(await screen.findByText("Could not connect it to that agent. Try again.")).toBeTruthy();
@@ -822,6 +839,50 @@ describe("a number the voice platform did not connect", () => {
     fireEvent.click(await enabledButton("Save"));
     await waitFor(() => expect(screen.queryByText("Could not connect it to that agent. Try again.")).toBeNull());
     expect(bodies(calls, `/v1/numbers/${NUMBER_ID}/assign`)).toHaveLength(2);
+  });
+});
+
+describe("what stands under the numbers (D-1229)", () => {
+  const number = {
+    id: NUMBER_ID,
+    e164: "+918012345671",
+    series: "standard",
+    dlt_status: "registered",
+    supplied_by_us: true,
+    answerable: true,
+    agent_id: "agent-1",
+    direction: "both",
+    releasable: false,
+  };
+
+  it("keeps getting another behind the page's one button, and each row's part behind its word", async () => {
+    const { container } = await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status(), {
+        "/v1/campaigns/numbers": [number],
+        "/v1/new-number": newNumber("not_started", { old_numbers: [] }),
+        "/v1/call-lines": { call_lines: 5, guaranteed: 2, in_progress: 1, on_trial: false, max_lines: 10, self_serve_up_to: 5, request: null },
+      }),
+    );
+    const get = await enabledButton("Get a number");
+    expect(screen.queryByText("Get a phone number in your business's name")).toBeNull();
+    fireEvent.click(get);
+    expect(screen.getByText("Get a phone number in your business's name")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Change: Calls at the same time" }));
+    expect(screen.getByText("2 are always yours, the rest when lines are free.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Need more? Ask us." })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Keep the number callers already know/ }).getAttribute("href")).toBe(
+      "/c/acme/phone-number?section=existing",
+    );
+    await expectNoA11yViolations(container, "phone-number: getting one more, calls at once open");
+  });
+
+  it("opens the buying steps by itself while a purchase is not confirmed", async () => {
+    await renderClientPage(
+      <PhoneNumberPage />,
+      routes(status({ unconfirmed_number: "+918012345672" }), { "/v1/campaigns/numbers": [number] }),
+    );
+    expect(await screen.findByText("Get a phone number in your business's name")).toBeTruthy();
   });
 });
 
