@@ -94,7 +94,7 @@ hold is lifted instead, with nothing published: the agent's next publish goes li
 the healer paused then stay paused until the owner starts them.
 
 To give a line back by hand: press "Mark as handled" on the problem on `/admin/ops/healer` (step-up). The
-client can also press "Turn line back on" on their Line protection screen.
+client can also press "Switch line back on" on their Line protection screen.
 
 Line protection never touches the agent's script. If the cause is the script, the client
 has a proposal to restore the previous version (`heal_proposals`); read it with them.

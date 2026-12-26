@@ -67,6 +67,16 @@ def trouble(health: LoopHealth) -> Trouble | None:
     return "full" if health.full else None
 
 
+def _where_to_look() -> str:
+    if get_settings().voice_worker_runs_on == "pipecat_cloud":
+        return (
+            "It runs on Pipecat Cloud: the Pipecat Cloud panel of the engine's set-up page says "
+            "whether it is ready and shows its log. If a release was just put there, go back to "
+            "the one before."
+        )
+    return "On its server run scripts/voice-loop-check.sh, which says what is wrong."
+
+
 def _raise(found: Trouble, health: LoopHealth) -> None:
     if found == "down":
         alert(
@@ -74,8 +84,7 @@ def _raise(found: Trouble, health: LoopHealth) -> None:
             "voice_loop_down",
             detail="our call loop does not answer at its address, or answers and takes no calls, "
             "or cannot reach our API. Callers get the business's backup phone or a busy line. "
-            "On its server run "
-            "scripts/voice-loop-check.sh, which says what is wrong.",
+            + _where_to_look(),
         )
     elif found == "secret":
         alert(
