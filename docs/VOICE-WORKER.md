@@ -149,6 +149,19 @@ before a release", says what it covers.
   same. Told from words that close, because no
   list holds every worry. It costs one more answer, about a second, on a goodbye our lists do not
   recognise the reason for, and `own_loop_stop_guesses` turns it off (D-1150).
+- **The caller's own goodbye ends the call** (D-1243, `call_moments.leaving`): "bye", "okay, namaste",
+  "cut it", "I will call you tomorrow". The model is told to say one short goodbye, a question or an
+  offer in that reply is not said, and the line closes after `own_loop_goodbye_wait_ms` whether or not
+  the model calls `end_call`. Anything they say after that goodbye that only ends the call again closes
+  the line at once. A greeting that is also a goodbye counts beside an "okay", or from the third
+  answer on. Not for a client who lets no agent hang up.
+- **The time** (D-1243, `call_clock`): asked for alone, it is told from our clock with no model asked,
+  in the founder's words where a language has them (`call_clock.told_now`), and in English when they
+  ask for that. A sentence of the model's that only tells the time, to a caller who asked, is replaced
+  by it.
+- **What is said of the person** (D-1243, `call_moments.claims`): on a call we placed, "you showed
+  interest", "you asked us to call", "we spoke yesterday" are cut off the sentence, or the reply is
+  asked for again, unless THIS CALL, the opening or their own words say it. Not once a tool has answered.
 - **A question nobody answered** is not put again (D-1166). After `reask_after_ms` the caller is
   asked, once, if they are there, in the line for a quiet caller; not while they have something to do
   on their phone, nor after words the agent let go. An opening's question is
@@ -178,7 +191,10 @@ before a release", says what it covers.
 - **What the agent asks of its own accord** (`call_moments.asks`), each only when it is true.
   *Are you there*: after a question, once `reask_after_ms` has passed with no voice on their line and
   nothing the recogniser calls speech. *Can you hear me*: their words are only a check of the line and
-  so were the words before, which had an answer that played to its end; once. *Say that again*: the
+  so were the words before, which had an answer that played to its end, or they say that they cannot
+  hear (`call_moments.cannot_hear`); once. The next such words get the agent's last point again, its
+  last two sentences, and the ones after that end the call in the "trouble" line of `voice_lines`
+  (D-1243). *Say that again*: the
   model, which alone can judge it, writes `say_it_again` where the request offered it; straight after
   it, it is told to ask for the missing part instead. *Is it clear now*: the caller said they did not
   understand, and the reply to it explained, gave no step and asked nothing. *Your voice is breaking*

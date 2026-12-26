@@ -33,6 +33,7 @@ from pipecat.turns.user_stop import EagerUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
 from whyb_shared import loudness
+from whyb_shared.engine import this_call_facts
 from whyb_shared.line_quality import CallerLine
 from whyb_shared.speech_stops import SpeechWatch
 from whyb_shared.turn_checks import looks_something_up
@@ -178,6 +179,7 @@ class Call:
             can_search=self._could_look_up,
             can_listen=True,
             placed=session.direction == "outbound",
+            facts=this_call_facts(session.system_prompt),
         )
         self._watch.catch_up(self.ledger.conversation())
         self._guard: SpokenGuard | None = None

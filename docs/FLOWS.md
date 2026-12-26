@@ -1232,7 +1232,7 @@ this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, 
 | `said_again` | dropped, retried | script, then agent | checks |
 | `asked_again` | dropped, retried | script, then agent | checks |
 | `reasked_name` | noted | script, then agent | checks |
-| `opened_again` | dropped, noted | script, then agent | checks |
+| `opened_again` | dropped, retried, noted | script, then agent | checks |
 | `caller_line` | dropped, noted | script, then agent | checks |
 | `goodbye_while_asking` | dropped, retried | script, then agent | checks |
 | `false_recall` | noted | script, then agent | checks |
@@ -1248,7 +1248,7 @@ this call", every row saying who has it now; admin: `/admin/ops/call-mistakes`, 
 | `too_long` | noted | script, then agent | checks |
 | `brackets` | dropped | script, then agent | checks |
 | `formal_words` | dropped | script, then agent | checks |
-| `false_history` | not on the call | script, then agent | checks |
+| `false_history` | dropped, retried | script, then agent | checks |
 | `moved_on_unconfirmed` | dropped, retried, noted | script, then agent | reading |
 | `claimed_complete` | not on the call | agent | reading |
 | `owner_rule_broken` | not on the call | agent | owner rules |

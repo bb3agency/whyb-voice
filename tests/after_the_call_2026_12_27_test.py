@@ -294,7 +294,7 @@ def test_put_the_phone_down_is_heard_in_mixed_letters(said: str) -> None:
     assert asks_to_end_call(said) and not asks_another_call(said)
 
 
-@pytest.mark.parametrize("said", ["phone పెట్టి వస్తాను", "call cut చేసి మళ్ళీ చేస్తాను", "phone లో ఉన్నాను"])
+@pytest.mark.parametrize("said", ["phone పెట్టి వస్తాను", "phone లో ఉన్నాను"])
 def test_what_the_caller_does_with_a_phone_is_no_order(said: str) -> None:
     assert not asks_to_end_call(said)
 
@@ -455,6 +455,45 @@ def test_hellos_are_no_talk(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 # --- the mistakes and their state ------------------------------------------------------------
+
+POINT = "Press the green button at the top and fill in your details."
+
+
+def _deaf(*after: tuple[str, str]) -> Lines:
+    return (
+        ("agent", "Hello, this is Asha."),
+        ("caller", "Tell me."),
+        ("agent", POINT),
+        ("caller", "hello?"),
+        ("agent", "Can you hear me?"),
+        ("caller", "I can't hear you."),
+        *after,
+    )
+
+
+def test_the_last_point_told_again_to_somebody_who_cannot_hear_is_right() -> None:
+    """FAILS IF: what the call loop does on purpose, its last point once more and then a goodbye,
+    is counted as the same line said again or a goodbye to somebody still asking."""
+    lines = _deaf(
+        ("agent", POINT),
+        ("caller", "hello?"),
+        ("agent", "I will let you go. Bye."),
+        ("caller", "hello"),
+    )
+    found = mistakes_in(_turns(lines), language="en-IN")
+    assert not {"said_again", "goodbye_while_asking"} & found.keys()
+
+
+def test_said_a_third_time_or_to_somebody_who_hears_it_is_still_a_mistake() -> None:
+    thrice = (
+        *_deaf()[:5],
+        *(("caller", "hello?"), ("agent", POINT), ("caller", "hello?"), ("agent", POINT)),
+    )
+    assert mistakes_in(_turns(thrice), language="en-IN")["said_again"] == 8
+    heard = (*_deaf()[:3], ("caller", "Okay."), ("agent", POINT))
+    assert mistakes_in(_turns(heard), language="en-IN")["said_again"] == 4
+    rounds = [t for _ in range(3) for t in (("caller", "hello."), ("agent", "నా మాట వినిపిస్తోందా అండి?"))]
+    assert "said_again" in mistakes_in(_turns((*_deaf()[:3], *rounds)), language="te-IN")
 
 
 def test_ok_before_a_question_is_nothing_to_do() -> None:

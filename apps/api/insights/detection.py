@@ -67,8 +67,8 @@ from dataclasses import dataclass, replace
 from typing import Final, Literal, Protocol
 
 from whyb_shared.announcements import recorded_lines
-from whyb_shared.call_clock import read_when, speaks_of_time
-from whyb_shared.call_moments import LINE_CHECKS, asks_who_or_why, moment_of
+from whyb_shared.call_clock import asks_the_time, read_when
+from whyb_shared.call_moments import LINE_CHECKS, asks_who_or_why, cannot_hear, moment_of
 from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import LivePattern as _LivePattern
 from whyb_shared.call_words import say as _say
@@ -251,7 +251,6 @@ def caller_asked(caller_text: str) -> bool:
     return asks_question(caller_text)
 
 
-_ABOUT_THE_LINE = _LivePattern(lambda: _say("detection.about_the_line"), re.IGNORECASE)
 _CLAUSE_END = re.compile("[.,;:!?\u0964]+")
 #: Words of the agent's opening its answer to "who is this?" says again: one may be chance.
 _SAYS_WHO_WORDS: Final = 2
@@ -261,9 +260,7 @@ def about_the_line(said: str) -> bool:
     """A caller line that is a hello or about the phone line ("I can't hear you") and says nothing
     else."""
     clauses = [c for c in _CLAUSE_END.split(said) if c.strip()]
-    return bool(clauses) and all(
-        moment_of(c) in LINE_CHECKS or _ABOUT_THE_LINE.search(c) is not None for c in clauses
-    )
+    return bool(clauses) and all(moment_of(c) in LINE_CHECKS or cannot_hear(c) for c in clauses)
 
 
 def left_open(turns: Sequence[Line], at: int) -> bool:
@@ -284,7 +281,7 @@ def left_open(turns: Sequence[Line], at: int) -> bool:
         reply = f"{reply} {turn.text}"
     if _classify(reply) is not None:
         return True
-    if speaks_of_time(said) and caller_asked(said):
+    if asks_the_time(said):
         return not (names_an_hour(reply) or read_when(reply).clocks)
     if asks_who_or_why(said):
         # The agent's first line says who is calling, in any language.

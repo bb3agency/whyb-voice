@@ -56,6 +56,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.announcements import without_recordings
 from whyb_shared.call_clock import on_the_dial, read_when
+from whyb_shared.call_moments import in_letters, will_call_us
 from whyb_shared.calling_window import (
     IST,
     MIN_LEAD,
@@ -75,7 +76,6 @@ from whyb_shared.spoken_moves import offers_call_back
 from whyb_shared.turn_checks import (
     asks_our_call,
     asks_when_to_call,
-    does_it_themselves,
     names_an_hour,
     plainly_will_call_us,
     says_they_will_call,
@@ -242,23 +242,26 @@ def caller_will_call(turns: Sequence[TranscriptTurn]) -> bool:
     undone only by words that plainly mean us: "I'll ring my husband" is said of somebody else, and
     a promised call that never comes costs more than one they did not need."""
     theirs = stands = offered = answered_offer = False
+    before = ""
     for turn in turns:
+        said = in_letters(turn.text)
         if turn.speaker == "agent":
-            if offers_call_back(turn.text) or asks_when_to_call(turn.text):
+            before = f"{before} {said}"
+            if offers_call_back(said) or asks_when_to_call(said):
                 stands = stands or (answered_offer and not theirs)
                 offered = True
-        elif turn.speaker == "caller" and turn.text.strip():
-            if asks_our_call(turn.text):
+        elif turn.speaker == "caller" and said.strip():
+            rings = says_they_will_call(said)
+            # "I will do it myself", said to our offer, can mean nobody but us.
+            myself = not rings and will_call_us(said, before)
+            if asks_our_call(said):
                 theirs, stands = False, True
-            elif (
-                plainly_will_call_us(turn.text)
-                or (says_they_will_call(turn.text) and not stands)
-                or (offered and does_it_themselves(turn.text))
-            ):
+            elif plainly_will_call_us(said) or myself or (rings and not stands):
                 theirs, stands = True, False
             elif theirs and offered:
                 theirs, stands = False, True
             answered_offer, offered = offered, False
+            before = ""
     return theirs
 
 

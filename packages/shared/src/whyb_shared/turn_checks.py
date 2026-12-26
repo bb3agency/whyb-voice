@@ -1551,17 +1551,9 @@ def asks_our_call(said: str) -> bool:
     return bool(_ASKS_OUR_CALL.search(said))
 
 
-_DOES_IT_THEMSELVES: Final = _LivePattern(
-    lambda: _say("turn_checks._DOES_IT_THEMSELVES"), re.IGNORECASE
-)
 _ASKS_WHEN_TO_CALL: Final = _LivePattern(
     lambda: _say("turn_checks._ASKS_WHEN_TO_CALL"), re.IGNORECASE
 )
-
-
-def does_it_themselves(said: str) -> bool:
-    """ "I will do it myself". A call to us only as the answer to our offer of one."""
-    return bool(_DOES_IT_THEMSELVES.search(said))
 
 
 def asks_when_to_call(text: str) -> bool:
@@ -3454,7 +3446,6 @@ __all__ = [
     "claims_said_before",
     "content_words",
     "conversation_problems",
-    "does_it_themselves",
     "false_history",
     "false_recall",
     "formal_swaps",

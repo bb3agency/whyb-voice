@@ -21,6 +21,7 @@ from apps.api.engine.voice_sessions import call_prompt
 from apps.api.worker.engine_lookups import _bolna_body, lookup_answer
 from sqlalchemy import text
 from tests.remembered_callers_test import _call, _phone, _tenant
+from whyb_shared.calling_window import ist_wall_clock
 from whyb_shared.engine import (
     EARLIER_CALLS_LINE,
     EARLIER_CALLS_VARIABLE,
@@ -70,9 +71,22 @@ async def test_the_newest_calls_come_first_dated_redacted_and_short(
     told = await _told(tenant_id, agent_id, phone)
     newest, older = told.split("; ", 1)
     assert "Wants cotton seed." in older and "Asked about seeds." not in told
-    assert str(datetime.now(UTC).year) in newest or str(datetime.now(UTC).year - 1) in newest
+    # A call of 24 hours ago is one of yesterday, whatever the hour.
+    assert newest.startswith("yesterday, ") and older.startswith("3 days ago, ")
     assert phone not in told and phone[-10:] not in told
-    assert len(newest) < EARLIER_CALL_CHARS + 20
+    assert len(newest) < EARLIER_CALL_CHARS + 40
+
+
+async def test_a_call_minutes_ago_is_told_as_that_and_its_tomorrow_has_a_date() -> None:
+    """On the call of 27 Dec 2026 "the rest tomorrow", said three minutes before, was read as today,
+    and the person was told "we spoke yesterday"."""
+    tenant_id, agent_id, _ = await _tenant()
+    phone = _phone()
+    await _said(tenant_id, agent_id, phone, "Asked to hear the rest tomorrow.")
+    told = await _told(tenant_id, agent_id, phone)
+    then = ist_wall_clock(datetime.now(UTC)) + timedelta(days=1)
+    assert " ago, " in told and "yesterday" not in told
+    assert f"tomorrow ({then.day} {then:%b})" in told
 
 
 async def test_it_is_told_nothing_past_the_owners_period_or_of_anybody_else() -> None:
