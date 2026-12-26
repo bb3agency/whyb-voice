@@ -2143,6 +2143,22 @@ describe("changing what an agent is", () => {
     expect(within(panel).getByRole("radio", { name: "Makes calls" }).getAttribute("aria-checked")).toBe("true");
   });
 
+  it("says a line it answers goes on when it is set to make calls only", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        "/v1/agents/agent-1/jobs": agentJobs("agent-1", [
+          { kind: "inbound_line", id: "line-1", name: "Main number", status: "published" },
+        ]),
+      }),
+    );
+    await screen.findAllByText("Reception");
+    const panel = await opened("What it does");
+    expect(panel.textContent).not.toContain("still answers");
+    fireEvent.click(within(panel).getByRole("radio", { name: "Makes calls" }));
+    expect(panel.textContent).toContain("It still answers its Inbound lines.");
+  });
+
   it("offers no save until something has been changed, and Cancel puts it back", async () => {
     const { calls } = await renderClientPage(page, routes());
 
