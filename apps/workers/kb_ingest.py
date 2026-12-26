@@ -68,6 +68,7 @@ from whyb_shared.document_ingest import (
 )
 
 from apps.api.billing.ai_quota import new_assist_ref, record_ai_assist_usage
+from apps.api.billing.plans import IST
 from apps.api.core.alerting import alert
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -631,13 +632,17 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
             )
             if extracted is None:
                 return "refused"
-            structured = reads_as_markdown(kind, row[9], extracted.text)
+            # A number copied from a phone's contacts carries marks nobody can see, and refusing
+            # a whole price list for one gives its owner nothing to act on. Out they come, as
+            # from a PDF or a page: what the owner is shown is what is stored.
+            words = kb_service.without_invisible_characters(extracted.text)
+            structured = reads_as_markdown(kind, row[9], words)
             try:
                 stored = await kb_service.store_document_text(
                     session,
                     tenant_id=tenant_id,
                     source_id=source_id,
-                    body=extracted.text,
+                    body=words,
                     structured=structured,
                 )
             except ProblemError as refusal:
@@ -1152,7 +1157,7 @@ async def reparse_kb_upload(*, tenant_id: UUID, upload_id: UUID) -> str:
                 parts = await read_apart("document", data, kind, seconds=MAX_DOCUMENT_READ_S)
             if parts.pictures.kept or parts.pictures.not_read:
                 return "has_pictures"
-            body = assemble(parts, {}).text
+            body = kb_service.without_invisible_characters(assemble(parts, {}).text)
         except (DocumentRefusedError, ReadStoppedError):
             return "unreadable"
         if reads_as_markdown(kind, filename, body):
@@ -1569,6 +1574,41 @@ LIMIT 1
 """
 
 
+#: Said on a page in use that did not open at its daily check, until it opens again. Its agents
+#: go on answering from it, so its owner has to know that nobody is reading it any more.
+PAGE_NOT_OPENING: Final = "This page has not opened since "
+_PAGE_NOT_OPENING_TAIL: Final = (
+    ". Your agents still use what it said before. If it has moved, add its new address and "
+    "remove this one."
+)
+
+#: The first day is kept however many checks fail, and a sentence about a reading is not lost.
+_NOT_OPENED_SQL: Final = """
+UPDATE kb_uploads SET last_checked_at = now(),
+       read_detail = CASE WHEN COALESCE(read_state, 'ready') = 'ready'
+                          THEN COALESCE(read_detail, :detail)
+                          ELSE read_detail END
+WHERE id = :id
+"""
+_OPENED_SQL: Final = """
+UPDATE kb_uploads SET last_checked_at = now(),
+       read_detail = CASE WHEN starts_with(read_detail, :said) THEN NULL ELSE read_detail END
+WHERE id = :id
+"""
+
+
+async def _answers_with_the_front_page(url: str, page: bytes) -> bool:
+    """Is `page`, read at `url`, the site's front page? Many sites send every address they no
+    longer have there. Taken for a change, the front page's words would replace the price list
+    the agents were given, and nobody would be told that the list is gone."""
+    asked = httpx.URL(url)
+    front = asked.copy_with(path="/", query=None, fragment=None)
+    if (asked.path, asked.query) == (front.path, front.query):
+        return False
+    held = await fetch_page(str(front))
+    return held is not None and page_digest(held) == page_digest(page)
+
+
 async def _recheck_link(
     *,
     upload_id: UUID,
@@ -1589,6 +1629,13 @@ async def _recheck_link(
     opened.
     """
     fetched = await fetch_page(url)
+    if (
+        fetched is not None
+        and known_digest is not None
+        and page_digest(fetched) != known_digest
+        and await _answers_with_the_front_page(url, fetched)
+    ):
+        fetched = None
     async with tenant_session(tenant_id) as session:
         # The fetch ran outside any transaction, and the sweep read this row before it, so
         # the owner may have removed the link meanwhile; a change filed now would bring the
@@ -1611,16 +1658,14 @@ async def _recheck_link(
         if fetched is None:
             # A page we could not read proves nothing about whether it changed. The clock
             # still moves so one unreachable host cannot monopolise every tick.
+            today = datetime.now(IST).strftime("%-d %b %Y")
             await session.execute(
-                text("UPDATE kb_uploads SET last_checked_at = now() WHERE id = :id"),
-                {"id": upload_id},
+                text(_NOT_OPENED_SQL),
+                {"id": upload_id, "detail": f"{PAGE_NOT_OPENING}{today}{_PAGE_NOT_OPENING_TAIL}"},
             )
             return False
         digest = page_digest(fetched)
-        await session.execute(
-            text("UPDATE kb_uploads SET last_checked_at = now() WHERE id = :id"),
-            {"id": upload_id},
-        )
+        await session.execute(text(_OPENED_SQL), {"id": upload_id, "said": PAGE_NOT_OPENING})
         if known_digest is None:
             # The FIRST reading of this page: it is the baseline, not a change. Nothing is
             # submitted for review and nothing is flagged.

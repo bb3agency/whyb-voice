@@ -391,10 +391,20 @@ def _opens_a_file(body: bytes) -> bool:
     return body.startswith(_FILE_STARTS) or b"\x00" in body[:1024]
 
 
+def _page_characters(body: bytes) -> str:
+    """UTF-8, else Windows-1252, the fallback the HTML standard suggests: an older page's dash or
+    apostrophe is one byte that UTF-8 does not know. A page with other UTF-8 letters in it is a
+    UTF-8 page with a damaged byte, whose Telugu would be lost under the fallback."""
+    text = body.decode("utf-8", errors="replace")
+    if "\ufffd" not in text or any(ch > "\x7f" and ch != "\ufffd" for ch in text):
+        return text
+    return body.decode("cp1252", errors="replace")
+
+
 def page_text(body: bytes) -> str:
     """The visible text of an HTML page, one paragraph per block element and per table."""
     parser = _VisibleText()
-    parser.feed(body.decode("utf-8", errors="replace"))
+    parser.feed(_page_characters(body))
     parser.close()
     return "\n\n".join(line for block in parser.blocks if (line := _said(block)))
 

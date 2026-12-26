@@ -74,6 +74,7 @@ from whyb_shared.retrieval import (
 
 from apps.api.core.logging import get_logger
 from apps.api.core.redis import get_redis
+from apps.api.retrieval.query_terms import WORD
 from apps.workers.redaction import redact
 
 log = get_logger(__name__)
@@ -97,10 +98,6 @@ TTL_S: Final = 900
 _MAX_DIGIT_RUN = 6
 _LONG_DIGITS = re.compile(rf"\d{{{_MAX_DIGIT_RUN},}}")
 
-#: Everything that is not a word character or whitespace, for normalisation.
-_PUNCT = re.compile(r"[^\w\s]", re.UNICODE)
-_SPACE = re.compile(r"\s+", re.UNICODE)
-
 
 class QuestionNotCacheableError(Exception):
     """The question may not be turned into a cache key.
@@ -119,10 +116,11 @@ def normalise(question: str) -> str:
     """The cache's idea of "the same question", and the PII gate on the way in.
 
     NFKC first (so a full-width or composed form is one question, not two), then casefold,
-    then punctuation out, then whitespace collapsed. Deliberately NO stemming, NO synonym
-    expansion and NO embedding: this is a NORMALISED-KEY cache, and every one of those
-    would make two different questions share an answer, which on a live call is how "do you
-    take walk-ins?" gets answered with the price list. The semantic reach of this tier is
+    then only its words, as a reader splits them: a Telugu vowel sign is no `\\w`, and without
+    its signs the price of milk and the price of flowers are one question. Deliberately NO
+    stemming, NO synonym expansion and NO embedding: this is a NORMALISED-KEY cache, and every
+    one of those would make two different questions share an answer, which on a live call is how
+    "do you take walk-ins?" gets answered with the price list. The semantic reach of this tier is
     exactly "the same question, typed differently", which is what an SMB's repeat callers
     actually produce.
 
@@ -134,7 +132,7 @@ def normalise(question: str) -> str:
         kinds = ",".join(sorted(set(result.kinds)))
         raise QuestionNotCacheableError(f"personal data in question: {kinds}")
     folded = unicodedata.normalize("NFKC", question).casefold()
-    folded = _SPACE.sub(" ", _PUNCT.sub(" ", folded)).strip()
+    folded = " ".join(WORD.findall(folded))
     if not folded:
         raise QuestionNotCacheableError("question normalises to nothing")
     if _LONG_DIGITS.search(folded):

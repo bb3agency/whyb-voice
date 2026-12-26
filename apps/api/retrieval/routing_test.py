@@ -97,6 +97,12 @@ def test_a_long_question_is_open_ended_even_when_it_names_a_cheap_word() -> None
     assert decision.rule == "services_pricing", "the matched row is still reported"
 
 
+def test_a_telugu_question_is_as_long_as_its_words() -> None:
+    """Counted at its vowel signs, a dozen words read as more than twenty-five."""
+    question = "ఆదివారం మీ క్లినిక్ ఎన్ని గంటలకు తెరుస్తారు సాయంత్రం ఎన్ని గంటలకు మూసేస్తారు చెప్పండి"
+    assert classify(question).words == len(question.split())
+
+
 def test_a_word_boundary_is_not_a_substring() -> None:
     """`open` must not match `opened`, or every question about an opened account becomes an
     opening-hours question."""

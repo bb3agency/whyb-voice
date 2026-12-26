@@ -407,7 +407,9 @@ async def test_a_changed_page_becomes_a_new_version_for_review_and_the_live_one_
             session, tenant_id=tenant_id, source_id=uuid.UUID(str(row["source_id"]))
         )
 
-    async def _page(_url: str) -> bytes:
+    async def _page(url: str) -> bytes | None:
+        if url == "https://example.com/":
+            return None
         return b"<html><body>Open 9 to 9 now</body></html>"
 
     monkeypatch.setattr(kb_ingest, "_fetch_page", _page)
@@ -448,7 +450,9 @@ async def test_a_changed_page_that_cannot_be_opened_again_leaves_the_old_words_l
     tenant_id, _agent_id = await _tenant_with_published_agent()
     page: bytes | None = b"<html><body>Open 9 to 6</body></html>"
 
-    async def _page(_url: str) -> bytes | None:
+    async def _page(url: str) -> bytes | None:
+        if url == "https://example.com/":
+            return None
         return page
 
     monkeypatch.setattr(kb_ingest, "_fetch_page", _page)
@@ -511,7 +515,9 @@ async def test_an_unchanged_page_read_the_old_way_is_read_again_in_place(
     tenant_id, _agent_id = await _tenant_with_published_agent()
     page = b"<table><tr><th>Item<th>Price<tr><td>Idli<td>40</table>"
 
-    async def _page(_url: str) -> bytes:
+    async def _page(url: str) -> bytes | None:
+        if url == "https://example.com/":
+            return None
         return page
 
     monkeypatch.setattr(kb_ingest, "_fetch_page", _page)
@@ -585,7 +591,9 @@ async def test_a_change_already_submitted_for_review_is_not_submitted_again(
 
     page = b"<html><body>Thali 180</body></html>"
 
-    async def _page(_url: str) -> bytes:
+    async def _page(url: str) -> bytes | None:
+        if url == "https://example.com/":
+            return None
         return page
 
     monkeypatch.setattr(kb_ingest, "_fetch_page", _page)

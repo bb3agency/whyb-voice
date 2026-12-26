@@ -573,7 +573,9 @@ async def _versions(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> list[tuple[Any
 async def _recheck(
     tenant_id: uuid.UUID, agent_id: uuid.UUID, row: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    async def _page(_url: str) -> bytes:
+    async def _page(url: str) -> bytes | None:
+        if url == "https://example.com/":
+            return None
         return b"<html><body>Open 9 to 9 now</body></html>"
 
     monkeypatch.setattr(kb_ingest, "_fetch_page", _page)
@@ -741,7 +743,9 @@ async def test_a_link_removed_while_its_page_is_being_read_does_not_come_back(
     owner = await _member(tenant_id)
     row = await _linked_page(tenant_id, agent_id, owner)
 
-    async def _page_while_owner_removes(_url: str) -> bytes:
+    async def _page_while_owner_removes(url: str) -> bytes | None:
+        if url == "https://example.com/":
+            return None
         async with tenant_session(tenant_id) as session:
             await uploads.remove_upload(
                 session, tenant_id=tenant_id, upload_id=uuid.UUID(str(row["id"]))
@@ -785,7 +789,9 @@ async def test_removing_a_link_takes_the_changed_page_filed_for_it(
     tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
     row = await _linked_page(tenant_id, agent_id, await _member(tenant_id))
 
-    async def _page(_url: str) -> bytes:
+    async def _page(url: str) -> bytes | None:
+        if url == "https://example.com/":
+            return None
         return b"<html><body>Open 9 to 9 now</body></html>"
 
     monkeypatch.setattr(kb_ingest, "_fetch_page", _page)
@@ -815,7 +821,9 @@ async def test_a_link_renamed_while_its_page_is_read_stays_one_item(
     tenant_id, agent_id = uuid.UUID(str(tenant_id)), uuid.UUID(str(agent_id))
     row = await _linked_page(tenant_id, agent_id, await _member(tenant_id))
 
-    async def _page_while_owner_renames(_url: str) -> bytes:
+    async def _page_while_owner_renames(url: str) -> bytes | None:
+        if url == "https://example.com/":
+            return None
         async with tenant_session(tenant_id) as session:
             await store.rename_source(
                 session,

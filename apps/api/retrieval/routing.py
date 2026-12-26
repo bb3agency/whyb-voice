@@ -52,6 +52,8 @@ from typing import Final
 from whyb_shared.call_words import words
 from whyb_shared.retrieval import RetrievalTier
 
+from apps.api.retrieval.query_terms import WORD
+
 
 @dataclass(frozen=True, slots=True)
 class IntentRule:
@@ -162,8 +164,6 @@ DEFAULT_TIER: Final[RetrievalTier] = "t3"
 #: rather than a model.
 LONG_QUESTION_WORDS: Final = 25
 
-_WORD = re.compile(r"\w+", re.UNICODE)
-
 
 @dataclass(frozen=True, slots=True)
 class RouteDecision:
@@ -206,7 +206,7 @@ def classify(
     address on file, and the question then falls through to a search. `health=False` skips
     the health-only phrases. None for either keeps the whole table.
     """
-    length = len(_WORD.findall(question))
+    length = len(WORD.findall(question))
     for rule in ROUTING_TABLE:
         if rule.tier == "t0" and t0_with_content is not None and rule.intent not in t0_with_content:
             continue
