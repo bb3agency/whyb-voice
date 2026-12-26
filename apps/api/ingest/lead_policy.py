@@ -38,7 +38,15 @@ from apps.api.callbacks.service import book as book_callback
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
-from apps.api.ingest.models import AFTER_HOURS_CHOICES, WEEKDAYS
+from apps.api.ingest.models import (
+    AFTER_HOURS_CHOICES,
+    HOLIDAYS_MAX,
+    LEAD_CALL_RETRIES_MAX,
+    LEAD_CALL_RETRY_MAX_MINUTES,
+    LEAD_CALL_RETRY_MIN_MINUTES,
+    LEAD_CALL_WAIT_MAX_S,
+    WEEKDAYS,
+)
 
 log = get_logger(__name__)
 
@@ -53,7 +61,6 @@ LEAD_INGEST_PREFIX: Final = "lead-ingest:"
 LEAD_RELEASE_PREFIX: Final = "lead-release:"
 LEAD_RETRY_PREFIX: Final = "lead-retry:"
 
-RETRY_MAX: Final = 3
 OPEN_PLUS: Final = timedelta(hours=3)
 #: How far ahead an opening is looked for; a plan with every day a holiday has none.
 _SEARCH_DAYS: Final = 400
@@ -347,15 +354,21 @@ def validated(plan: LeadCallPlan) -> LeadCallPlan:
     days = tuple(day for day in WEEKDAYS if day in set(plan.days))
     if not days or len(days) != len(set(plan.days)):
         raise _refuse("lead_days_invalid", "Choose at least one calling day.", "days")
-    if len(plan.holidays) > 60:
-        raise _refuse("lead_holidays_too_many", "Add at most 60 holidays.", "holidays")
+    if len(plan.holidays) > HOLIDAYS_MAX:
+        raise _refuse("lead_holidays_too_many", f"Add at most {HOLIDAYS_MAX} holidays.", "holidays")
     if plan.after_hours not in AFTER_HOURS_CHOICES:
         raise _refuse("lead_after_hours_invalid", "Choose what happens after hours.", "after_hours")
-    if not 0 <= plan.wait_seconds <= 3600:
+    if not 0 <= plan.wait_seconds <= LEAD_CALL_WAIT_MAX_S:
         raise _refuse("lead_wait_invalid", "Wait between 0 seconds and one hour.", "wait_seconds")
-    if not 0 <= plan.retry_attempts <= RETRY_MAX:
-        raise _refuse("lead_retries_invalid", "Retry at most 3 times.", "retry_attempts")
-    if not 10 <= plan.retry_interval_minutes <= 1440:
+    if not 0 <= plan.retry_attempts <= LEAD_CALL_RETRIES_MAX:
+        raise _refuse(
+            "lead_retries_invalid",
+            f"Retry at most {LEAD_CALL_RETRIES_MAX} times.",
+            "retry_attempts",
+        )
+    if not (
+        LEAD_CALL_RETRY_MIN_MINUTES <= plan.retry_interval_minutes <= LEAD_CALL_RETRY_MAX_MINUTES
+    ):
         raise _refuse(
             "lead_retry_interval_invalid",
             "Wait between 10 minutes and 24 hours before a retry.",

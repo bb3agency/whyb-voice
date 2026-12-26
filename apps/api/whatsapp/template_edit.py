@@ -31,6 +31,7 @@ from apps.api.core.schemas import Strict
 from apps.api.db.session import tenant_session
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.whatsapp import accounts, graph, template_users, templates, token_health
+from apps.api.whatsapp.models import DETAIL_EXAMPLE_MAX, DETAIL_LABEL_MAX, TEMPLATE_BODY_MAX
 
 #: Meta's own lengths (templates/components, updated 14 Dec 2026, read 20 Dec 2026).
 TITLE_MAX: Final = 60
@@ -81,13 +82,13 @@ class MessageExtras(Strict):
 
 
 class MessageDetail(Strict):
-    label: str = Field(min_length=1, max_length=60)
-    example: str = Field(min_length=1, max_length=200)
+    label: str = Field(min_length=1, max_length=DETAIL_LABEL_MAX)
+    example: str = Field(min_length=1, max_length=DETAIL_EXAMPLE_MAX)
 
 
 class TemplateEditIn(MessageExtras):
     #: The words; a blank's number is its detail's place in `details`.
-    body: str = Field(min_length=1, max_length=1024)
+    body: str = Field(min_length=1, max_length=TEMPLATE_BODY_MAX)
     #: Every detail the message has had, in their order, then any new one. One the words no
     #: longer name stays listed: its place is how its value is still known.
     details: list[MessageDetail] = Field(default_factory=list, max_length=templates.MAX_PLACES)

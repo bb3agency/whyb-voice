@@ -30,13 +30,14 @@ from apps.api.core.schemas import Strict
 from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.whatsapp import accounts, graph
+from apps.api.whatsapp.models import TEMPLATE_BODY_MAX
 from apps.api.whatsapp.template_edit import TITLE_MAX
 
 #: The worker's name for the job; a literal so `scripts/check_job_wiring` reads it.
 JOB: Final = "write_whatsapp_message"
 #: A piece still being written after this is read as failed: its worker is gone.
 STALE_AFTER: Final = timedelta(minutes=3)
-MESSAGE_MAX: Final = 1024
+MESSAGE_MAX: Final = TEMPLATE_BODY_MAX
 
 State = Literal["writing", "ready", "failed"]
 #: Why nothing came back: the allowance is used up, the model wrote nothing the checks could

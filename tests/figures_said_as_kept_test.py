@@ -35,6 +35,11 @@ from apps.api.engine import plivo_reads
 from apps.api.forwarding import quiet
 from apps.api.healer import health
 from apps.api.healer import status as status_page
+from apps.api.ingest.models import (
+    LEAD_CALL_RETRY_MAX_MINUTES,
+    LEAD_CALL_RETRY_MIN_MINUTES,
+    LEAD_CALL_WAIT_MAX_S,
+)
 from apps.api.ingest.service import TRANSACTIONAL_WINDOW
 from apps.api.integrations import breaker, feed
 from apps.api.kb import uploads
@@ -103,6 +108,12 @@ SENTENCES: tuple[tuple[str, str], ...] = (
     ("apps/api/crm/attention.py", f"Outside {OPENS}am to {PM}pm"),
     ("apps/api/campaigns/waiting_words.json", f"({OPENS}am to {PM}pm India time)"),
     ("apps/api/ingest/lead_policy.py", f"inside {OPENS} AM to {PM} PM"),
+    (
+        "apps/api/ingest/lead_policy.py",
+        f"between {LEAD_CALL_RETRY_MIN_MINUTES} minutes and "
+        f"{LEAD_CALL_RETRY_MAX_MINUTES // 60} hours",
+    ),
+    ("apps/api/ingest/lead_policy.py", f"seconds and {said(LEAD_CALL_WAIT_MAX_S / 3600)} hour"),
     ("apps/api/ingest/policy_routes.py", f"between {OPENS} AM and {PM} PM"),
     ("apps/api/copilot/account_actions.py", f"{OPENS} AM-{PM} PM"),
     ("apps/api/copilot/set_actions.py", f"Between {OPENS}am and {PM}pm India time"),

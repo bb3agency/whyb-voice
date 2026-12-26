@@ -30,6 +30,7 @@ from apps.api.core.schemas import Strict
 from apps.api.db.session import tenant_session
 from apps.api.ingest import lead_policy
 from apps.api.ingest.lead_policy import LeadCallPlan
+from apps.api.ingest.models import HOLIDAYS_MAX
 
 router = APIRouter(prefix="/v1/lead-calling", tags=["lead-ingest"])
 
@@ -67,7 +68,7 @@ class LeadCallingIn(Strict):
     hours_start: _IstTime = DEFAULT_WINDOW[0]
     hours_end: _IstTime = DEFAULT_WINDOW[1]
     days: list[Weekday] = Field(default_factory=lambda: list(ALL_DAYS), min_length=1, max_length=7)
-    holidays: list[date] = Field(default_factory=list, max_length=60)
+    holidays: list[date] = Field(default_factory=list, max_length=HOLIDAYS_MAX)
     after_hours: AfterHours = "next_open"
     detect_machines: bool = False
     #: How long past its promised time a call-back is still tried, in minutes; null keeps
