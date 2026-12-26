@@ -392,7 +392,7 @@ ERASURE_EXEMPT: dict[str, str] = {
     "idempotency_records": (
         "Replay protection: a key and a stored `response_payload` so a retried request "
         "returns the same answer. Platform-scoped, already RLS-exempt for that reason, and "
-        "scrubbed on its own short reliability clock (`prune_reliability_tables`) rather "
+        "scrubbed on its own short reliability clock (`sweep_idempotency`, 24 hours) rather "
         "than per subject — a subject predicate over a hashed replay key does not exist."
     ),
     "qa_reports": (
