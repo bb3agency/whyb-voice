@@ -70,12 +70,14 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import math
 import posixpath
 import re
 import zipfile
 import zlib
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Final
 from xml.etree import ElementTree
 from xml.parsers import expat
@@ -109,6 +111,8 @@ _W: Final = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _R: Final = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 _A: Final = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 _V: Final = "{urn:schemas-microsoft-com:vml}"
+#: What Word writes a drawing with a newer way (`Choice`) and an older one (`Fallback`) under.
+_MC: Final = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 _S: Final = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _PACKAGE_REL: Final = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 
@@ -258,6 +262,18 @@ def _finish(
     )
 
 
+#: What reading a member of an archive raises when it is damaged, locked or packed in a way
+#: `zipfile` does not open.
+_DAMAGED_MEMBER: Final = (
+    zipfile.BadZipFile,
+    zlib.error,
+    EOFError,
+    RuntimeError,
+    NotImplementedError,
+    OSError,
+)
+
+
 def _relationships(archive: zipfile.ZipFile, part: str) -> dict[str, tuple[str, str]]:
     """A part's relationships: id → (type, path in the archive). External targets (a linked
     picture on somebody's server) are left out: we read what is inside the file only."""
@@ -316,15 +332,7 @@ def _offer_media(
         seen.add(path)
         try:
             data = archive.read(path)
-        except (
-            KeyError,
-            zipfile.BadZipFile,
-            zlib.error,
-            EOFError,
-            RuntimeError,
-            NotImplementedError,
-            OSError,
-        ):
+        except (KeyError, *_DAMAGED_MEMBER):
             continue
         parts.pictures.offer(data, anchor=len(parts.blocks) - 1, where=where)
 
@@ -523,26 +531,56 @@ def _one_line(cell: object) -> str:
     return "" if cell is None else " ".join(str(cell).split())
 
 
-def _render_table(rows: Sequence[Sequence[object]]) -> tuple[str, int]:
+#: A cell that is a price, a count or a share and nothing else: what tells a list's rows from the
+#: row that names its columns.
+_AMOUNT: Final = re.compile(r"(?:₹|rs\.?|inr)?\s*[\d,]*\d(?:\.\d+)?\s*(?:/-|%)?", re.IGNORECASE)
+
+#: Rows looked at below a possible header row.
+_ROWS_JUDGED: Final = 50
+
+
+def _header_row(rows: Sequence[Sequence[str]]) -> int:
+    """Which of `rows` (the first is not blank) names the columns.
+
+    A price list often opens with its title, alone in its row. Read as the header it names only
+    the first column, and "120; 200" no longer says which is the half plate. So under rows of one
+    cell, the first fuller row is the header when it holds no amount and a column below it does.
+    Where nothing shows that, the first row stays the header: a wrong one binds every value under
+    it to a word that is not its name."""
+    at = next((n for n, row in enumerate(rows) if sum(map(bool, row)) > 1), 0)
+    if any(_AMOUNT.fullmatch(cell) for cell in rows[at]):
+        return 0
+    below = rows[at + 1 : at + 1 + _ROWS_JUDGED]
+    for column, name in enumerate(rows[at]):
+        values = [row[column] for row in below if column < len(row) and row[column]]
+        if name and values and 2 * sum(map(bool, map(_AMOUNT.fullmatch, values))) >= len(values):
+            return at
+    return 0
+
+
+def _render_table(rows: Sequence[Sequence[object]], *, in_all: int = 0) -> tuple[str, int]:
     """Header row + body rows → one self-describing line per row. See `serialise_row`.
 
     Returns the text and the number of rows that produced one, which is not `len(rows)`:
     a wholly blank row (a spacer between two sections of a price list) contributes
     nothing and is not counted, so the number an operator sees is rows of CONTENT.
-    """
-    headers: list[str] = []
-    body = 0
-    while body < len(rows) and not any(headers):
-        headers = [_one_line(cell) for cell in rows[body]]
-        body += 1
-    if not any(headers):
-        return "", 0
 
-    lines: list[str] = []
-    for row in rows[body : body + MAX_ROWS_PER_TABLE]:
-        line = serialise_row(headers, [_one_line(cell) for cell in row])
-        if line:
-            lines.append(line)
+    `in_all`: the rows the whole sheet says it has, where only the first of them were read.
+    """
+    filled = [cells for row in rows if any(cells := [_one_line(cell) for cell in row])]
+    if not filled:
+        return "", 0
+    if len(filled) > MAX_ROWS_PER_TABLE + 1:
+        raise DocumentTooLargeError(
+            size=max(len(filled), in_all) - 1, limit=MAX_ROWS_PER_TABLE, unit="rows"
+        )
+    if len(filled) == 1:
+        # A box round one notice, not a header over nothing.
+        return serialise_row([], filled[0]), 1
+
+    at = _header_row(filled)
+    lines = [serialise_row([], row) for row in filled[:at]]
+    lines += [serialise_row(filled[at], row) for row in filled[at + 1 :]]
     # One row per LINE and a blank line between none of them: `kb.service.chunk_text`
     # splits on the blank line first and then packs to its 700-character cap, so
     # consecutive rows pack into one chunk and a chunk boundary still falls between two
@@ -564,7 +602,9 @@ def _extract_xlsx(data: bytes) -> DocumentParts:
     HIDDEN SHEETS ARE SKIPPED, which is a content decision rather than a technical one: a
     hidden sheet is almost always the lookup table, the old prices or the working column
     somebody hid on purpose, and publishing it would put wording in front of callers that
-    the client had deliberately taken out of view. Their pictures are skipped with them.
+    the client had deliberately taken out of view. Their pictures are skipped with them. A
+    hidden column ("Our cost" beside "Price") is skipped for the same reason. A hidden row is
+    read: a filter left on hides rows nobody meant to take away.
     """
     # Opened for the bomb pre-flight, then handed to openpyxl as bytes. openpyxl does its
     # own `ZipFile` open and offers no hook to inspect the central directory first, so the
@@ -579,7 +619,7 @@ def _extract_xlsx(data: bytes) -> DocumentParts:
 
 
 def _read_xlsx(data: bytes, archive: zipfile.ZipFile) -> DocumentParts:
-    sheet_pictures = _sheet_pictures(archive)
+    sheet_parts = _sheet_parts(archive)
     try:
         workbook = openpyxl.load_workbook(
             io.BytesIO(data),
@@ -604,14 +644,19 @@ def _read_xlsx(data: bytes, archive: zipfile.ZipFile) -> DocumentParts:
             if sheet.sheet_state != "visible":
                 continue
             title = str(sheet.title).strip()
+            part = sheet_parts.get(str(sheet.title))
+            hidden = _hidden_columns(archive, part) if part else frozenset()
             rows = [
-                [_cell_text(value) for value in row]
-                for row in sheet.iter_rows(
-                    max_row=MAX_ROWS_PER_TABLE + 1, max_col=MAX_COLUMNS_READ, values_only=True
-                )
+                [
+                    _cell_text(cell.value, cell.number_format, is_error=cell.data_type == "e")
+                    for column, cell in enumerate(row, 1)
+                    if column not in hidden
+                ]
+                # One past the most a table may have, so that a longer one is refused.
+                for row in sheet.iter_rows(max_row=MAX_ROWS_PER_TABLE + 2, max_col=MAX_COLUMNS_READ)
             ]
-            rendered, kept = _render_table(rows)
-            pictures = sheet_pictures.get(str(sheet.title), [])
+            rendered, kept = _render_table(rows, in_all=sheet.max_row or 0)
+            pictures = _sheet_pictures(archive, part) if part else []
             if not rendered and not pictures:
                 continue
             if rendered:
@@ -635,40 +680,110 @@ def _read_xlsx(data: bytes, archive: zipfile.ZipFile) -> DocumentParts:
     return parts
 
 
-def _sheet_pictures(archive: zipfile.ZipFile) -> dict[str, list[str]]:
-    """Each sheet's picture parts by sheet name: workbook → sheet → drawing → media."""
+def _sheet_parts(archive: zipfile.ZipFile) -> dict[str, str]:
+    """Each sheet's part in the archive, by the sheet's name."""
     try:
         workbook = _parse_part(archive, "xl/workbook.xml", what="spreadsheet")
     except DocumentRefusedError:
         return {}
     sheets = _relationships(archive, "xl/workbook.xml")
-    found: dict[str, list[str]] = {}
+    found: dict[str, str] = {}
     for sheet in workbook.iter(f"{_S}sheet"):
         name = sheet.get("name")
-        _kind, sheet_part = sheets.get(sheet.get(f"{_R}id") or "", ("", ""))
-        if not name or not sheet_part:
-            continue
-        for kind, drawing in _relationships(archive, sheet_part).values():
-            if not kind.endswith("/drawing"):
-                continue
-            try:
-                root = _parse_part(archive, drawing, what="spreadsheet")
-            except DocumentRefusedError:
-                continue
-            found.setdefault(name, []).extend(_pictures_in(root, _relationships(archive, drawing)))
+        _kind, part = sheets.get(sheet.get(f"{_R}id") or "", ("", ""))
+        if name and part:
+            found[name] = part
     return found
 
 
-def _cell_text(value: object) -> str:
+def _sheet_pictures(archive: zipfile.ZipFile, part: str) -> list[str]:
+    """The media parts one sheet shows: sheet → drawing → media."""
+    found: list[str] = []
+    for kind, drawing in _relationships(archive, part).values():
+        if not kind.endswith("/drawing"):
+            continue
+        try:
+            root = _parse_part(archive, drawing, what="spreadsheet")
+        except DocumentRefusedError:
+            continue
+        found.extend(_pictures_in(root, _relationships(archive, drawing)))
+    return found
+
+
+class _ColumnsReadError(Exception):
+    """Raised inside expat where the columns of a sheet have all been described."""
+
+
+def _hidden_columns(archive: zipfile.ZipFile, part: str) -> frozenset[int]:
+    """The columns hidden in one sheet, counted from 1. openpyxl's `read_only` mode does not say.
+    They are described before the first row (ECMA-376 part 1, 18.3.1.99), so no row is read."""
+    hidden: set[int] = set()
+
+    def on_element(name: str, attributes: dict[str, str]) -> None:
+        local = name.rpartition(":")[2]
+        if local == "sheetData":
+            raise _ColumnsReadError
+        if local == "col" and attributes.get("hidden") in ("1", "true"):
+            first, last = int(attributes["min"]), int(attributes["max"])
+            hidden.update(range(first, min(last, MAX_COLUMNS_READ) + 1))
+
+    def on_doctype(*_: object) -> None:
+        raise _ColumnsReadError
+
+    parser = expat.ParserCreate()
+    parser.StartElementHandler = on_element
+    parser.StartDoctypeDeclHandler = on_doctype
+    try:
+        with archive.open(part) as sheet:
+            while chunk := sheet.read(65_536):
+                parser.Parse(chunk, False)
+    except _ColumnsReadError:
+        pass
+    except (*_DAMAGED_MEMBER, expat.ExpatError, KeyError, ValueError):
+        # The sheet itself is refused or read by openpyxl, which is asked next.
+        return frozenset()
+    return frozenset(hidden)
+
+
+#: The parts of a number format that print no digit of the number: quoted words, an escaped or
+#: padding character, a colour or condition in brackets.
+_FORMAT_WORDS: Final = re.compile(r'"[^"]*"|\\.|\[[^\]]*\]|_.|\*.')
+
+#: A format that prints the number itself, with or without decimals. One that ends in a comma
+#: prints thousands of it, and one with a slash or an E something else again.
+_PLAIN_FORMAT: Final = re.compile(r"[^0#?.,/E]*[0#?,]*[0#?](?:\.([0#?]*))?[^0#?.,/E]*")
+
+
+def _number_shown(value: float, number_format: str) -> str:
+    """A number as the sheet shows it. A share is stored as 0.18 and shown as 18%, and a price
+    worked out as 55 with 18% tax is stored as 64.89999999999999: the agent would say either as
+    it is stored."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    # Excel keeps 15 significant digits; what a float holds past them is not the client's.
+    exact = Decimal(value) if isinstance(value, int) else Decimal(f"{value:.15g}")
+    form = _FORMAT_WORDS.sub("", number_format.partition(";")[0])
+    percent = "%" in form
+    if percent:
+        exact *= 100
+    plain = _PLAIN_FORMAT.fullmatch(form)
+    if plain is not None and abs(exact) < Decimal(10) ** 15:
+        places = min(len(plain.group(1) or ""), 10)
+        exact = exact.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    shown = f"{exact:f}"
+    if "." in shown:
+        shown = shown.rstrip("0").rstrip(".")
+    return f"{'0' if shown == '-0' else shown}{'%' if percent else ''}"
+
+
+def _cell_text(value: object, number_format: str | None, *, is_error: bool) -> str:
     """One cell as the words an agent would say.
 
-    THE WHOLE REASON `openpyxl` IS A DEPENDENCY IS THESE SIX LINES. A date cell arrives
-    as a `datetime` only because the library resolved a number-format code and the
-    workbook's epoch; a hand-rolled reader gets the integer 45994 and publishes it.
-    `float` is normalised so that a price stored as 260.0 is said as "260" — the trailing
-    zero is an artefact of the storage, not of the client's price list.
+    A date cell arrives as a `datetime` only because openpyxl resolved a number-format code and
+    the workbook's epoch; a hand-rolled reader gets the integer 45994 and publishes it. A cell
+    whose formula failed ("#N/A") says nothing.
     """
-    if value is None:
+    if value is None or is_error:
         return ""
     if isinstance(value, bool):
         return "yes" if value else "no"
@@ -676,8 +791,8 @@ def _cell_text(value: object) -> str:
         return value.date().isoformat() if value.time() == dt.time.min else value.isoformat(" ")
     if isinstance(value, (dt.date, dt.time)):
         return value.isoformat()
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
+    if isinstance(value, (int, float)):
+        return _number_shown(value, number_format or "")
     return str(value).strip()
 
 
@@ -745,39 +860,97 @@ def _is_table_of_contents(control: ElementTree.Element) -> bool:
     return gallery is not None and gallery.get(f"{_W}val") == "Table of Contents"
 
 
+#: Not on the page: what a tracked change deleted or moved away (its old place), and the
+#: settings of a paragraph or a run.
+_NOT_SHOWN: Final = frozenset(f"{_W}{name}" for name in ("del", "moveFrom", "pPr", "rPr"))
+
+_MARKS: Final[dict[str, str]] = {
+    f"{_W}tab": "\t",
+    f"{_W}ptab": "\t",
+    f"{_W}br": "\n",
+    f"{_W}cr": "\n",
+    # Without it "10" and "12" of an opening time are read as 1012.
+    f"{_W}noBreakHyphen": "-",
+}
+
+
 def _paragraph_text(paragraph: ElementTree.Element) -> str:
     """One `w:p` as a string, breaks and tabs preserved.
 
-    TWO ELEMENTS ARE DELIBERATELY NOT READ, and both would be wrong in the direction that
-    puts words in an agent's mouth that nobody wrote:
-
-    * `w:delText` — text a tracked-changes DELETION removed. It is still in the file; it
-      is not in the document. Publishing it would have an agent quote the sentence the
-      client took out.
-    * `w:instrText` — field instructions (`PAGE`, `HYPERLINK ...`), which are code rather
-      than content. The field's rendered RESULT is a normal `w:t` and is kept.
+    What the reader of the document does not see is not read: text a tracked change took out or
+    moved elsewhere, and text hidden in its run. Nor are `w:instrText` field instructions
+    (`PAGE`, `HYPERLINK ...`), which are code; the field's rendered RESULT is a normal `w:t`.
     """
-    parts: list[str] = []
-    for node in paragraph.iter():
-        if node.tag == f"{_W}t":
-            parts.append(node.text or "")
-        elif node.tag in (f"{_W}tab", f"{_W}br", f"{_W}cr"):
-            parts.append("\t" if node.tag == f"{_W}tab" else "\n")
-    return "".join(parts).strip()
+    return "".join(_shown_text(paragraph)).strip()
+
+
+def _shown_text(node: ElementTree.Element) -> Iterator[str]:
+    for child in node:
+        if child.tag == f"{_W}t":
+            yield child.text or ""
+        elif child.tag in _MARKS:
+            yield _MARKS[child.tag]
+        elif child.tag in _NOT_SHOWN or (child.tag == f"{_W}r" and _is_hidden(child)):
+            continue
+        elif child.tag == f"{_MC}Fallback" and node.find(f"{_MC}Choice") is not None:
+            # The same text box again, for a Word older than 2010.
+            continue
+        elif child.tag in (f"{_W}p", f"{_W}tbl"):
+            # A text box: its paragraphs are lines of their own.
+            yield f"\n{_block_text(child)}\n"
+        else:
+            yield from _shown_text(child)
+
+
+def _is_hidden(run: ElementTree.Element) -> bool:
+    mark = run.find(f"{_W}rPr/{_W}vanish")
+    return mark is not None and mark.get(f"{_W}val") not in ("0", "false", "off")
+
+
+def _block_text(block: ElementTree.Element) -> str:
+    if block.tag == f"{_W}p":
+        return _paragraph_text(block)
+    return _render_table(list(_table_rows(block)))[0]
 
 
 def _table_rows(table: ElementTree.Element) -> Iterator[list[str]]:
     """A `w:tbl` as rows of cell strings, ready for `_render_table`.
 
     A cell holds paragraphs, not text; they are joined with a space rather than a newline
-    because a newline inside a cell would break the one-row-one-line property that makes
-    the row retrievable as a unit.
+    because a cell that wrapped onto two lines is still one value, and a newline inside a
+    serialised row would break the one-row-per-line shape `serialise_row` promises. A table
+    inside a cell is read into it.
+
+    A cell stretched over columns keeps the cells after it under their own headers, and one
+    stretched over rows holds for each of them.
     """
+    above: dict[int, str] = {}
     for row in _tagged(table, f"{_W}tr"):
-        yield [
-            " ".join(filter(None, (_paragraph_text(p) for p in _tagged(cell, f"{_W}p")))).strip()
-            for cell in _tagged(row, f"{_W}tc")
-        ]
+        cells = [""] * _count(row.find(f"{_W}trPr/{_W}gridBefore"), missing=0)
+        for cell in _tagged(row, f"{_W}tc"):
+            merged = cell.find(f"{_W}tcPr/{_W}vMerge")
+            if merged is not None and merged.get(f"{_W}val") != "restart":
+                words = above.get(len(cells), "")
+            else:
+                words = " ".join(filter(None, _cell_blocks(cell)))
+            above[len(cells)] = words
+            span = _count(cell.find(f"{_W}tcPr/{_W}gridSpan"), missing=1)
+            cells += [words, *[""] * (span - 1)]
+        yield cells
+
+
+def _cell_blocks(cell: ElementTree.Element) -> Iterator[str]:
+    for block in _unwrapped(cell):
+        if block.tag == f"{_W}p":
+            yield _paragraph_text(block)
+        elif block.tag == f"{_W}tbl":
+            yield _block_text(block).replace("\n", "; ")
+
+
+def _count(mark: ElementTree.Element | None, *, missing: int) -> int:
+    """The number a table mark holds. A table has at most 63 columns in Word."""
+    stated = "" if mark is None else mark.get(f"{_W}val") or ""
+    return max(missing, min(int(stated), 63)) if stated.isdecimal() else missing
 
 
 def _tagged(parent: ElementTree.Element, tag: str) -> list[ElementTree.Element]:

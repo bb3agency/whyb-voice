@@ -26,6 +26,7 @@ from whyb_shared.document_ingest import (
     MAX_EXTRACTED_CHARS,
     MAX_OOXML_ENTRIES,
     MAX_OOXML_PART_BYTES,
+    MAX_ROWS_PER_TABLE,
     MAX_SOURCE_BYTES,
     DocumentBombError,
     DocumentEmptyError,
@@ -531,3 +532,162 @@ def test_text_inside_a_content_control_is_read() -> None:
 def test_a_table_of_contents_is_not_knowledge() -> None:
     body = _control(_para("Refunds 7"), gallery="Table of Contents") + _para("Refunds in 7 days.")
     assert extract_document(_docx(body), "docx").text == "Refunds in 7 days."
+
+
+# --- WHAT THE CLIENT SEES ON THE PAGE ------------------------------------------------
+
+
+def _sheet_of(rows: list[list[object]], formats: dict[str, str], *hidden: str) -> bytes:
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    sheet.title = "Rates"
+    for row in rows:
+        sheet.append(row)
+    for cell, number_format in formats.items():
+        sheet[cell].number_format = number_format
+    for column in hidden:
+        sheet.column_dimensions[column].hidden = True
+    buffer = io.BytesIO()
+    book.save(buffer)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("value", "number_format", "said"),
+    [
+        (0.18, "0%", "18%"),
+        (0.125, "0.0%", "12.5%"),
+        (55 * 1.18, "General", "64.9"),
+        (55 * 1.18, '"₹"#,##0', "65"),
+        (99.5, "#,##0.00", "99.5"),
+        (1200, "[$₹-4009]\\ #,##0.00;[Red]-[$₹-4009]\\ #,##0.00", "1200"),
+        (9876543210, "0", "9876543210"),
+        (1234567890123456, "General", "1234567890123456"),
+        # Printed in thousands, or as a fraction: the number itself is kept.
+        (1500000, '#,##0,"K"', "1500000"),
+        (0.5, "# ?/?", "0.5"),
+        ("#N/A", "General", ""),
+    ],
+)
+def test_a_number_is_read_as_the_sheet_shows_it(
+    value: object, number_format: str, said: str
+) -> None:
+    """FAILS IF: a caller hears "0.18 GST" or "64.89999999999999 rupees"."""
+    data = _sheet_of([["Item", "Rate"], ["Facial", value]], {"B2": number_format})
+    expected = f"Item: Facial; Rate: {said}" if said else "Item: Facial"
+    assert extract_document(data, "xlsx").text == f"Rates\n{expected}"
+
+
+def test_a_hidden_column_stays_hidden() -> None:
+    """FAILS IF: "Our cost", hidden beside the price, reaches the agent."""
+    rows: list[list[object]] = [["Item", "Our cost", "Price"], ["Idli", 12, 40]]
+    text = extract_document(_sheet_of(rows, {}, "B"), "xlsx").text
+    assert text == "Rates\nItem: Idli; Price: 40"
+
+
+def test_a_title_above_the_list_does_not_take_the_column_names_away() -> None:
+    """FAILS IF: the half and the full plate are "120; 200" under the shop's name."""
+    rows: list[list[object]] = [
+        ["Sri Sai Biryani, July 2026"],
+        [None, None, None],
+        ["Item", "Half", "Full"],
+        ["Chicken", 120, 200],
+    ]
+    wanted = "Sri Sai Biryani, July 2026\nItem: Chicken; Half: 120; Full: 200"
+    assert extract_document(_sheet_of(rows, {}), "xlsx").text == f"Rates\n{wanted}"
+    sheet = "\n".join(",".join("" if c is None else f'"{c}"' for c in row) for row in rows)
+    assert extract_document(f",,\n{sheet}".encode(), "csv").text == wanted
+
+
+def test_a_list_with_no_column_names_is_not_given_wrong_ones() -> None:
+    doctors: list[list[object]] = [
+        ["Our doctors"],
+        ["Dr Rao", "Heart", "Mon to Wed"],
+        ["Dr Sita", "ENT", "Thu 10 to 6"],
+    ]
+    assert "Heart: ENT" not in extract_document(_sheet_of(doctors, {}), "xlsx").text
+    prices: list[list[object]] = [["Services"], ["Facial", 500], ["Haircut", 200]]
+    text = extract_document(_sheet_of(prices, {}), "xlsx").text
+    assert text == "Rates\nServices: Facial; 500\nServices: Haircut; 200"
+
+
+def test_a_notice_in_a_box_of_its_own_is_read() -> None:
+    """FAILS IF: a table of one row is taken for a header over nothing and dropped."""
+    box = f"<w:tbl><w:tr><w:tc>{_para('Closed on Sundays.')}</w:tc></w:tr></w:tbl>"
+    assert extract_document(_docx(_para("Hello.") + box), "docx").text == (
+        "Hello.\n\nClosed on Sundays."
+    )
+    assert extract_document(_sheet_of([["We deliver in Guntur"]], {}), "xlsx").text == (
+        "Rates\nWe deliver in Guntur"
+    )
+
+
+def test_a_list_past_the_row_limit_is_refused_and_not_cut_without_a_word() -> None:
+    rows = "\n".join(f"{n},ok" for n in range(MAX_ROWS_PER_TABLE + 1))
+    with pytest.raises(DocumentTooLargeError) as refused:
+        extract_document(f"Pin,Open\n{rows}".encode(), "csv")
+    assert refused.value.size == MAX_ROWS_PER_TABLE + 1
+    long: list[list[object]] = [["Pin", "Open"], *([n, "ok"] for n in range(5_500))]
+    with pytest.raises(DocumentTooLargeError) as refused:
+        extract_document(_sheet_of(long, {}), "xlsx")
+    assert refused.value.size == 5_500
+    fits = "\n".join(f"{n},ok" for n in range(MAX_ROWS_PER_TABLE))
+    assert extract_document(f"Pin,Open\n{fits}".encode(), "csv").unit_count == MAX_ROWS_PER_TABLE
+
+
+_MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+
+
+def test_a_text_box_is_read_once_and_a_line_at_a_time() -> None:
+    """FAILS IF: "Idli 40" over "50 plates" is read as "4050 plates", or the box twice."""
+    inner = f"<w:txbxContent>{_para('Idli 40')}{_para('50 plates')}</w:txbxContent>"
+    box = (
+        f'<mc:AlternateContent xmlns:mc="{_MC}"><mc:Choice Requires="wps"><w:drawing>{inner}'
+        f"</w:drawing></mc:Choice><mc:Fallback><w:pict>{inner}</w:pict></mc:Fallback>"
+        "</mc:AlternateContent>"
+    )
+    text = extract_document(_docx(f"<w:p><w:r>{box}</w:r></w:p>"), "docx").text
+    assert text.split() == ["Idli", "40", "50", "plates"]
+
+
+def test_what_a_word_document_does_not_show_is_not_read() -> None:
+    """The old place of a moved sentence, and hidden text; a hyphen that never breaks is one."""
+    body = (
+        "<w:p><w:moveFrom><w:r><w:t>Closed on Monday.</w:t></w:r></w:moveFrom></w:p>"
+        "<w:p><w:moveTo><w:r><w:t>Closed on Monday.</w:t></w:r></w:moveTo></w:p>"
+        "<w:p><w:r><w:rPr><w:vanish/></w:rPr><w:t>Our cost is 12.</w:t></w:r></w:p>"
+        '<w:p><w:r><w:rPr><w:vanish w:val="0"/></w:rPr><w:t>Open 10</w:t>'
+        "<w:noBreakHyphen/><w:t>12</w:t></w:r></w:p>"
+    )
+    assert extract_document(_docx(body), "docx").text == "Closed on Monday.\n\nOpen 10-12"
+
+
+def test_a_stretched_cell_leaves_the_others_under_their_own_headers() -> None:
+    """FAILS IF: the price after a cell two columns wide is read under the column before it, or
+    the second of two rows sharing one price has none."""
+
+    def cell(words: str, properties: str = "") -> str:
+        return f"<w:tc><w:tcPr>{properties}</w:tcPr>{_para(words) if words else '<w:p/>'}</w:tc>"
+
+    rows = (
+        cell("Item") + cell("Small") + cell("Large"),
+        cell("Family pack", '<w:gridSpan w:val="2"/>') + cell("900"),
+        cell("Shave") + cell("50") + cell("100", '<w:vMerge w:val="restart"/>'),
+        cell("Haircut") + cell("70") + cell("", "<w:vMerge/>"),
+    )
+    table = "<w:tbl>" + "".join(f"<w:tr>{row}</w:tr>" for row in rows) + "</w:tbl>"
+    assert extract_document(_docx(table), "docx").text == (
+        "Item: Family pack; Large: 900\n"
+        "Item: Shave; Small: 50; Large: 100\n"
+        "Item: Haircut; Small: 70; Large: 100"
+    )
+
+
+def test_a_table_inside_a_cell_is_read() -> None:
+    inner = "".join(f"<w:tc>{_para(c)}</w:tc>" for c in ("Dosa", "60"))
+    table = (
+        f"<w:tbl><w:tr><w:tc>{_para('Tiffins')}<w:tbl><w:tr>{inner}</w:tr></w:tbl><w:p/></w:tc>"
+        "</w:tr></w:tbl>"
+    )
+    assert extract_document(_docx(table), "docx").text == "Tiffins Dosa; 60"
