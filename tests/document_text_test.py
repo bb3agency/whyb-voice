@@ -17,6 +17,7 @@ from __future__ import annotations
 import datetime as dt
 import io
 import zipfile
+from collections.abc import Callable
 
 import pytest
 from apps.api.campaigns.contact_sheet import sheet_as_csv
@@ -712,3 +713,26 @@ def test_a_contact_list_carries_the_amounts_and_dates_its_owner_sees() -> None:
             "+91 98765 43211,రవి,500,,",
         ],
     )
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        lambda part: part[: len(part) // 2],
+        lambda _part: b"",
+        lambda part: part.replace(b'<c r="A1"', b'<c r="A1" s="99999"'),
+    ],
+)
+def test_a_sheet_damaged_inside_is_a_refusal_and_not_a_traceback(
+    broken: Callable[[bytes], bytes],
+) -> None:
+    """The workbook opens, and fails while its rows are read. FAILS IF: that raises, and the file
+    is tried again every half hour with its owner told nothing."""
+    whole = _sheet_of([["Item", "Price"], ["Idli", 40]], {})
+    part = "xl/worksheets/sheet1.xml"
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(whole)) as old, zipfile.ZipFile(out, "w") as new:
+        for name in old.namelist():
+            new.writestr(name, broken(old.read(name)) if name == part else old.read(name))
+    with pytest.raises(DocumentUnreadableError):
+        extract_document(out.getvalue(), "xlsx")

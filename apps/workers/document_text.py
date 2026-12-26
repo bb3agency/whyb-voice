@@ -78,12 +78,11 @@ import zlib
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Final
+from typing import Any, Final
 from xml.etree import ElementTree
 from xml.parsers import expat
 
 import openpyxl
-from openpyxl.utils.exceptions import InvalidFileException
 from whyb_shared.document_ingest import (
     MAX_EXTRACTED_CHARS,
     MAX_OOXML_ENTRIES,
@@ -626,15 +625,10 @@ def _read_xlsx(data: bytes, archive: zipfile.ZipFile) -> DocumentParts:
             read_only=True,
             data_only=True,
         )
-    except (InvalidFileException, KeyError, ValueError, zipfile.BadZipFile) as failure:
-        raise DocumentUnreadableError(
-            reason="malformed_xlsx",
-            detail="We could not open that spreadsheet.",
-            remediation=(
-                "Open it in Excel or Google Sheets, save it again as .xlsx, and upload "
-                "the new copy. Older .xls files need saving as .xlsx first."
-            ),
-        ) from failure
+    except MemoryError:
+        raise
+    except Exception as failure:
+        raise _malformed_xlsx() from failure
 
     parts = DocumentParts("xlsx", [], 0, "rows")
     seen: set[str] = set()
@@ -645,16 +639,7 @@ def _read_xlsx(data: bytes, archive: zipfile.ZipFile) -> DocumentParts:
                 continue
             title = str(sheet.title).strip()
             part = sheet_parts.get(str(sheet.title))
-            hidden = _hidden_columns(archive, part) if part else frozenset()
-            rows = [
-                [
-                    cell_text(cell.value, cell.number_format, is_error=cell.data_type == "e")
-                    for column, cell in enumerate(row, 1)
-                    if column not in hidden
-                ]
-                # One past the most a table may have, so that a longer one is refused.
-                for row in sheet.iter_rows(max_row=MAX_ROWS_PER_TABLE + 2, max_col=MAX_COLUMNS_READ)
-            ]
+            rows = _sheet_rows(sheet, _hidden_columns(archive, part) if part else frozenset())
             rendered, kept = render_table(rows, in_all=sheet.max_row or 0)
             pictures = _sheet_pictures(archive, part) if part else []
             if not rendered and not pictures:
@@ -678,6 +663,37 @@ def _read_xlsx(data: bytes, archive: zipfile.ZipFile) -> DocumentParts:
         raise DocumentEmptyError(kind="xlsx")
     parts.unit_name = "rows" if sheets <= 1 else f"rows across {sheets} sheets"
     return parts
+
+
+def _malformed_xlsx() -> DocumentUnreadableError:
+    return DocumentUnreadableError(
+        reason="malformed_xlsx",
+        detail="We could not open that spreadsheet.",
+        remediation=(
+            "Open it in Excel or Google Sheets, save it again as .xlsx, and upload "
+            "the new copy. Older .xls files need saving as .xlsx first."
+        ),
+    )
+
+
+def _sheet_rows(sheet: Any, hidden: frozenset[int]) -> list[list[str]]:
+    """One sheet's shown cells. A damaged workbook often opens and fails here, as its rows are
+    read, with whatever openpyxl meets first: uncaught, the file is tried again for ever and its
+    owner is never told."""
+    try:
+        return [
+            [
+                cell_text(cell.value, cell.number_format, is_error=cell.data_type == "e")
+                for column, cell in enumerate(row, 1)
+                if column not in hidden
+            ]
+            # One past the most a table may have, so that a longer one is refused.
+            for row in sheet.iter_rows(max_row=MAX_ROWS_PER_TABLE + 2, max_col=MAX_COLUMNS_READ)
+        ]
+    except MemoryError:
+        raise
+    except Exception as failure:
+        raise _malformed_xlsx() from failure
 
 
 def _sheet_parts(archive: zipfile.ZipFile) -> dict[str, str]:
