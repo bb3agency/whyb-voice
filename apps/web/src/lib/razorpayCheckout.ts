@@ -60,10 +60,9 @@
  * the policy, and nothing here is a reason to widen one.
  *
  * The policy is ENFORCING (D-541) and also admits the telemetry and icon hosts Checkout
- * itself names (D-699, `lib/security/csp.ts`). The edge headers are unaffected either
- * way: `X-Frame-Options: SAMEORIGIN` and `Cross-Origin-Opener-Policy: same-origin` both hold,
- * because Checkout renders INSIDE our page and opens no cross-origin window handle we keep
- * a reference to.
+ * itself names (D-699, `lib/security/csp.ts`). The edge's `Cross-Origin-Opener-Policy` must stay
+ * `same-origin-allow-popups`: Checkout opens a bank's own page in a window from its frame, and
+ * under `same-origin` the browser refuses that frame any window (`whyb-headers.conf`).
  */
 
 import { ApiProblem } from "@/lib/api/client";
