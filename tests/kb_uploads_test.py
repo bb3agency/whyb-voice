@@ -49,6 +49,17 @@ PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 # the divergence the KB path must not be tested against.
 
 
+@pytest.fixture(autouse=True)
+def _files_of_other_tests_are_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The sweep reads again every live file an older reading left (`structured_text.
+    PARSER_VERSION`), whoever's it is: here, files other tests left, from a store not running."""
+
+    async def none(*_: object) -> list[object]:
+        return []
+
+    monkeypatch.setattr(kb_ingest, "_stale_parses", none)
+
+
 def _principal(tenant_id: uuid.UUID, role: str) -> Principal:
     return Principal(realm="client", user_id=uuid.uuid4(), tenant_id=tenant_id, role=role)
 

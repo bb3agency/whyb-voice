@@ -30,6 +30,17 @@ from whyb_shared.document_ingest import ExtractedText
 BODY = "Consultation is 500 rupees. Follow-up visits within a week are free."
 
 
+@pytest.fixture(autouse=True)
+def _files_of_other_tests_are_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The sweep reads again every live file an older reading left (`structured_text.
+    PARSER_VERSION`), whoever's it is: here, files other tests left, from a store not running."""
+
+    async def none(*_: object) -> list[object]:
+        return []
+
+    monkeypatch.setattr(kb_ingest, "_stale_parses", none)
+
+
 async def _member(tenant_id: uuid.UUID, role: str = "owner") -> uuid.UUID:
     user_id = uuid.uuid4()
     async with untenanted_session() as session:
