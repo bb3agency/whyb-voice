@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
-import { SETUP_COLUMN, useSetupPlate } from "@/components/authn/setupFrame";
+import { SETUP_COLUMN } from "@/components/authn/setupFrame";
 import { PART, QUESTION, SAID, STAGE_PRIMARY, StageBar } from "@/components/onboarding/stage";
 import { PRIMARY_BUTTON_LG } from "@/components/ui";
 import type { SignupOut } from "@/lib/api/signup";
@@ -20,7 +20,6 @@ export function BusinessReady({ created }: { created: SignupOut }) {
   const heading = useRef<HTMLHeadingElement>(null);
   // The button that was pressed is gone with the form; focus here also reads the outcome out.
   useEffect(() => heading.current?.focus(), []);
-  useSetupPlate({ name: created.name, address: created.slug, leads: [], madeBy: created.role });
   return (
     <div className="flex min-w-0 grow flex-col">
       <div className={SETUP_COLUMN}>

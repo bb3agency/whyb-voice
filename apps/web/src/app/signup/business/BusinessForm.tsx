@@ -220,9 +220,11 @@ export function BusinessForm({
   // free one like it. Asked once the typing pauses, of the address that would be sent.
   const candidate = slug.trim() || derived;
   const settled = useSettled(candidate, SLUG_CHECK_PAUSE_MS);
-  const availability = useSlugAvailability(settled, settled === candidate && candidate !== "");
+  // Once the business is sent for, its own address is the one that reads as taken.
+  const asking = !signup.isPending && created === undefined;
+  const availability = useSlugAvailability(settled, asking && settled === candidate && candidate !== "");
   const answer = availability.data?.slug === candidate ? availability.data : undefined;
-  const refused = answer && !answer.available ? answer : null;
+  const refused = asking && answer && !answer.available ? answer : null;
   // The address WE derived is taken: the free one like it is filled in, and said. One the
   // person typed is theirs to change, so it is offered with a button instead.
   const [replaced, setReplaced] = useState<string | null>(null);
@@ -261,12 +263,11 @@ export function BusinessForm({
 
   const types = useBusinessTypes().data;
   const kind = vertical === "" || vertical === types?.custom ? undefined : businessTypeOption(types, vertical);
-  useSetupPlate({
-    name: businessName,
-    address: cannotMake ? "" : candidate,
-    leads: kind ? asked(kind.hint) : [],
-    madeBy: null,
-  });
+  useSetupPlate(
+    created
+      ? { name: created.name, address: created.slug, leads: [], madeBy: created.role }
+      : { name: businessName, address: cannotMake ? "" : candidate, leads: kind ? asked(kind.hint) : [], madeBy: null },
+  );
 
   // THE ONLY SOURCE OF A SUCCESS SCREEN. `signup.data` is set by TanStack Query only
   // after a 2xx that parsed, so there is no state this component can enter where it
