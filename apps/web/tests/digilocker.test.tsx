@@ -292,7 +292,7 @@ describe("the operator's side", () => {
     );
     await waitFor(() => expect(calls.some((call) => call.path.endsWith("/kyc"))).toBe(true));
     await act(async () => undefined);
-    expect(screen.queryAllByText("Require DigiLocker").length > 0).toBe(shown);
+    await waitFor(() => expect(screen.queryAllByText("Require DigiLocker").length > 0).toBe(shown));
   });
 
   it("shows the address to register, what is missing and what DigiLocker said", async () => {

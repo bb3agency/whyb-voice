@@ -7,6 +7,7 @@ import { useWhatsAppState } from "@/app/c/[slug]/integrations/whatsapp/WhatsAppE
 import type { CredentialUsage } from "@/lib/api/actions";
 import { useClientSession } from "@/lib/api/session";
 
+import { chooseIn } from "./campaignFixtures";
 import { OWNER_ME } from "./fixtures/sharedReads";
 import { ACCOUNT, WHATSAPP_CONNECTED } from "./fixtures/whatsapp";
 import { noReply, renderClientPage } from "./harness";
@@ -78,7 +79,7 @@ describe("the WhatsApp number", () => {
   it("names them before it is disconnected", async () => {
     const Section = () => <WhatsAppSection session={useClientSession()} canWrite onPasteKey={() => undefined} />;
     await renderClientPage(<Section />, routes);
-    fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
+    await chooseIn(/^More actions for /, "Disconnect");
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Varsha and Kiran stop using it on calls now.")).toBeTruthy();
   });

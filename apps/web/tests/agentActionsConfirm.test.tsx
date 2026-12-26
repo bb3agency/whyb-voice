@@ -9,6 +9,7 @@ import { ConnectedAccounts } from "@/app/c/[slug]/integrations/ConnectedAccounts
 import type { IntegrationCredential } from "@/lib/api/actions";
 import type { Me, Session } from "@/lib/api/client";
 
+import { chooseIn } from "./campaignFixtures";
 import { renderClientPage } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
 import { relPosix } from "./repoPaths";
@@ -78,9 +79,7 @@ describe("removing a saved credential", () => {
       },
     );
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Disconnect Clinic WhatsApp" }),
-    );
+    await chooseIn("More actions for Clinic WhatsApp", "Disconnect Clinic WhatsApp");
 
     // The dialog, not the browser's: it is in the accessibility tree and it names the row.
     const dialog = await screen.findByRole("dialog");
@@ -116,7 +115,7 @@ describe("removing a saved credential", () => {
         "POST /v1/integrations/credentials/cred-1/rotate": { ...CREDENTIAL, version: 2 },
       },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Replace Clinic WhatsApp" }));
+    await chooseIn("More actions for Clinic WhatsApp", "Replace Clinic WhatsApp");
     fireEvent.change(screen.getByLabelText("New key"), { target: { value: "new-secret" } });
     fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     await waitFor(() => expect(screen.queryByLabelText("New key")).toBeNull());
@@ -144,9 +143,7 @@ describe("removing a saved credential", () => {
       },
     );
 
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Disconnect Clinic WhatsApp" }),
-    );
+    await chooseIn("More actions for Clinic WhatsApp", "Disconnect Clinic WhatsApp");
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
