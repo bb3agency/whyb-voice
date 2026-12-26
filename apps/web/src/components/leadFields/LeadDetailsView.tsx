@@ -35,6 +35,7 @@ import { useToast } from "@/components/arc/toast";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { AskAssistant } from "@/components/copilot/AskAssistant";
+import { RowCards } from "@/components/callSentence";
 import { Drawer } from "@/components/console/drawer";
 import { EmptyState } from "@/components/console/emptyState";
 import { Section, TEXT_ACTION } from "@/components/console/section";
@@ -917,19 +918,21 @@ function JobRow({
       hint={LIST_COPY[job.kind].hint}
       info={`The agent asks for these on this ${job.kind}'s calls and writes them on the lead.`}
     >
-      <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
-        <JobStatusPill job={job} />
-        <JobHint job={job} links={links} />
-      </div>
-      <JobNotes
-        bare
-        kind={job.kind}
-        jobId={job.id}
-        canWrite={canWrite}
-        refusal={refusal}
-        offered={offered}
-        takeEffect={(now) => (job.kind === "campaign" ? notesTakeEffect(now, job.status) : lineNotesTakeEffect(now))}
-      />
+      <RowCards>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink-muted">
+          <JobStatusPill job={job} />
+          <JobHint job={job} links={links} />
+        </div>
+        <JobNotes
+          bare
+          kind={job.kind}
+          jobId={job.id}
+          canWrite={canWrite}
+          refusal={refusal}
+          offered={offered}
+          takeEffect={(now) => (job.kind === "campaign" ? notesTakeEffect(now, job.status) : lineNotesTakeEffect(now))}
+        />
+      </RowCards>
     </FoldSection>
   );
 }
