@@ -32,12 +32,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
-from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.teach import facts as fact_store
 from apps.api.teach import pinned as pinned_store
 from apps.api.teach.models import MAX_TEACH_WORDS
 
+#: `kb.uploads.DELETE_KB_UPLOAD_OBJECTS_JOB`, as a literal: `scripts.check_job_wiring` reads the
+#: name in the file that queues it.
+DELETE_KB_UPLOAD_OBJECTS_JOB: Final = "delete_kb_upload_objects"
 #: The worker job (`apps/workers/kb_teach.JOB_NAME`).
 TEACH_JOB: Final = "run_kb_teaching"
 

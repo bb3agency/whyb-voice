@@ -122,7 +122,6 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.insights.detection import WORDED_TOPIC_PREFIX
 from apps.api.insights.service import scrub_quotes_for_calls
-from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.retrieval.caller_erasure import (
     EXPIRE_CHUNKS_SQL,
@@ -139,6 +138,10 @@ from apps.workers import storage
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
+
+#: `kb.uploads.DELETE_KB_UPLOAD_OBJECTS_JOB`, as a literal: `scripts.check_job_wiring` reads the
+#: name in the file that queues it.
+DELETE_KB_UPLOAD_OBJECTS_JOB: Final = "delete_kb_upload_objects"
 
 # TRAI floor (SEC-COMP §1). Duplicated from the DB CHECK on purpose: a policy row that
 # somehow claims less must not cause this job to delete a recording early.
