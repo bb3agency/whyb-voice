@@ -291,7 +291,8 @@ async def resend_wait_s(
     ).first()
     if newest is None or newest.consumed_at is not None:
         return 0
-    remaining = (newest.created_at + OTP_RESEND_COOLDOWN - at).total_seconds()
+    issued: datetime = newest.created_at
+    remaining = (issued + OTP_RESEND_COOLDOWN - at).total_seconds()
     return max(0, ceil(remaining))
 
 
