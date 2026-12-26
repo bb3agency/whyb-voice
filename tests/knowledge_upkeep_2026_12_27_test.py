@@ -5,6 +5,7 @@
 3. A campaign or line whose picked note was removed is written from what the agents know.
 4. A page that stops opening says so on its row until it opens again.
 5. Marks nobody can see do not refuse a file, and an old page's punctuation is read.
+6. "EMI" is asked for, though "emi" is a Telugu filler word.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from apps.api.campaigns import workspace
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb import picks, service, store, uploads
+from apps.api.retrieval.query_terms import content
 from apps.workers import kb_ingest, kb_read, script_context
 from sqlalchemy import text
 from tests.campaign_sources_audit_test import _campaign
@@ -220,3 +222,8 @@ async def test_a_file_with_marks_nobody_can_see_is_read_without_them(s3: FakeS3)
 )
 def test_an_older_pages_punctuation_is_read(body: bytes, said: str) -> None:
     assert kb_read.page_text(b"<p>" + body + b"</p>") == said
+
+
+def test_a_question_about_emi_keeps_the_word_it_is_about() -> None:
+    assert content("EMI undha?") == "EMI"
+    assert content("emi cheppandi") == content("cheppandi")
