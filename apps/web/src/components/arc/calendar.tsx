@@ -52,7 +52,7 @@ export type CalendarProps = {
   min?: ISODate;
   max?: ISODate;
   isDisabled?: (day: ISODate) => boolean;
-  /** Which month opens first. Default: the selection's month, else today's. */
+  /** Which month opens first. Default: the selection's month, else the nearest to today that can be picked. */
   initialMonth?: ISODate;
   /** While a range's second day is being chosen, the first one, for the hover preview. */
   rangeAnchor?: ISODate | null;
@@ -85,7 +85,9 @@ export function Calendar({
 }: CalendarProps) {
   const today = useMemo(() => todayIST(), []);
   const selectedStart = selected === null ? null : typeof selected === "string" ? selected : selected.start;
-  const [focus, setFocus] = useState<ISODate>(() => initialMonth ?? selectedStart ?? today);
+  const [focus, setFocus] = useState<ISODate>(
+    () => initialMonth ?? selectedStart ?? (min && today < min ? min : max && today > max ? max : today),
+  );
   const [hover, setHover] = useState<ISODate | null>(null);
   const grid = useMemo(() => monthGrid(focus), [focus]);
   const names = useMemo(() => weekdayNames(), []);
