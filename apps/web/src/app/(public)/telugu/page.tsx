@@ -167,7 +167,7 @@ export default async function TeluguPage() {
               <li key={slug} className="border-t border-line">
                 <Link
                   href={`/telugu/${slug}`}
-                  className="flex min-h-14 items-center rounded-sm py-3 text-xl wrap-anywhere text-ink underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong"
+                  className="flex min-h-14 items-center rounded-sm py-3 text-lg wrap-anywhere text-ink sm:text-xl underline-offset-4 transition-colors duration-(--duration-fast) ease-out hover:text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-strong"
                 >
                   {label}
                 </Link>
