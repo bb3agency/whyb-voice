@@ -13,23 +13,13 @@ from typing import Final
 import openpyxl
 
 from apps.api.core.errors import ProblemError
-from apps.workers.document_text import open_ooxml
+from apps.workers.document_text import cell_text, open_ooxml
 
 CONTACT_SHEET_MAX_ROWS: Final = 20_000
 #: Read across: far past any contact list, and a bound on a sheet with one stray far cell.
 CONTACT_SHEET_MAX_COLUMNS: Final = 256
 #: The last row an .xlsx can hold.
 EXCEL_MAX_ROWS: Final = 1_048_576
-
-
-def _cell(value: object) -> str:
-    """A cell as text. A phone number typed into Excel is often stored as a number
-    (9876543210.0); it is written back without the decimal so it reads as the number."""
-    if value is None:
-        return ""
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
-    return str(value).strip()
 
 
 def sheet_as_csv(data: bytes) -> tuple[str, int]:
@@ -47,12 +37,14 @@ def sheet_as_csv(data: bytes) -> tuple[str, int]:
             # The size a sheet declares is a note its exporter wrote, sometimes only "A1";
             # read by it, everybody below the first row would be dropped without a word.
             sheet.reset_dimensions()
-            for row in sheet.iter_rows(
-                max_row=EXCEL_MAX_ROWS, max_col=CONTACT_SHEET_MAX_COLUMNS, values_only=True
-            ):
-                if row.count(None) == len(row):
+            for row in sheet.iter_rows(max_row=EXCEL_MAX_ROWS, max_col=CONTACT_SHEET_MAX_COLUMNS):
+                if all(cell.value is None for cell in row):
                     continue
-                cells = [_cell(v) for v in row]
+                # As the sheet shows it: an amount or a date here is said to the person.
+                cells = [
+                    cell_text(cell.value, cell.number_format, is_error=cell.data_type == "e")
+                    for cell in row
+                ]
                 while cells and not cells[-1]:
                     cells.pop()
                 if not cells:

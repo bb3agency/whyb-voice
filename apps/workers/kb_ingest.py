@@ -564,6 +564,33 @@ async def _wait_for_the_reader(payload: dict[str, Any]) -> str:
     return "reader_not_answering"
 
 
+#: A new version of a page or a PDF with no words read, while an earlier one is answered from.
+NOTHING_READ_DETAIL: Final[dict[str, str]] = {
+    "url": "We could not open that page just now. Your agents still use what it said before, "
+    "and we will try again by ourselves.",
+    "pdf": "We could not read this file. Your agents still use the one before it. Save it again "
+    "and upload it, or send its pages as photos.",
+}
+
+_EARLIER_WORDS_LIVE_SQL = """
+SELECT EXISTS (
+  SELECT 1 FROM kb_sources n
+  JOIN kb_sources live ON live.tenant_id = n.tenant_id AND live.name = n.name
+  JOIN kb_documents d ON d.source_id = live.id
+  WHERE n.id = :sid AND live.id <> n.id AND live.is_active
+)
+"""
+
+
+async def _has_words(session: AsyncSession, source_id: UUID) -> bool:
+    return bool(
+        await session.scalar(
+            text("SELECT EXISTS (SELECT 1 FROM kb_documents WHERE source_id = :sid)"),
+            {"sid": source_id},
+        )
+    )
+
+
 #: The waits between attempts of an approving ingest, by attempt (`ladder_delay_s`).
 INGEST_RETRY_BACKOFF_S: Final[tuple[float, ...]] = (30.0, 120.0)
 
@@ -623,7 +650,7 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
                     detail=f"{refusal.detail} {refusal.remediation or ''}".strip(),
                 )
                 return "refused"
-            if kind == "txt":
+            if kind in REREAD_KINDS:
                 await session.execute(
                     text("UPDATE kb_uploads SET text_parser = :v WHERE id = :id"),
                     {"id": upload_id, "v": PARSER_VERSION},
@@ -670,14 +697,19 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
         if kind in READ_COPY_KINDS:
             # A PDF's or a link's words, read into our copy BEFORE the publish, because a
             # PDF's words are what the publish below sends (D-868). A savepoint, because a
-            # failed reading must not cost the client the publish of a link, which goes as
-            # its address; a PDF with no words is withheld from the agents, and its row
-            # says why (`read_detail`).
+            # failed reading must not undo what this run already wrote; its row says why
+            # (`read_detail`). A link's failed reading is tried again when its job is, since
+            # opening a page costs nothing.
             from apps.workers.kb_read import read_saved_copy
 
             try:
                 async with session.begin_nested():
-                    await read_saved_copy(session, tenant_id=tenant_id, source_id=source_id)
+                    await read_saved_copy(
+                        session,
+                        tenant_id=tenant_id,
+                        source_id=source_id,
+                        force=kind == "url" and not await _has_words(session, source_id),
+                    )
             except Exception:
                 log.exception("kb_read_copy_failed", extra={"source_id": str(source_id)})
 
@@ -695,7 +727,24 @@ async def _ingest_kb_source(payload: dict[str, Any]) -> str:
             )
             return "awaiting_review"
 
+        keeps_earlier = (
+            kind in READ_COPY_KINDS
+            and not await _has_words(session, source_id)
+            and bool(await session.scalar(text(_EARLIER_WORDS_LIVE_SQL), {"sid": source_id}))
+        )
         await _mark(session, upload_id, UPLOAD_PROCESSING)
+
+    if keeps_earlier:
+        # Publishing it would take the version the agents answer from away and put nothing in
+        # its place.
+        await _fail(
+            tenant_id,
+            upload_id,
+            code="kb_read_nothing",
+            detail=NOTHING_READ_DETAIL[kind],
+            retryable=kind == "url",
+        )
+        return "kept_earlier"
 
     # THE PUBLISH IS ITS OWN TRANSACTION AND ITS OWN SESSION, deliberately. It takes the
     # tenant's knowledge lock and makes vendor calls that can run for minutes; holding the
@@ -1016,10 +1065,13 @@ async def _unpublished_typed_sources(
     return found
 
 
-#: Live text uploads read by an older `PARSER_VERSION`, the oldest first.
+#: The files read by our own code, with no model, so that reading them again costs nothing.
+REREAD_KINDS: Final = frozenset({"txt", "csv", "docx", "xlsx"})
+
+#: Live files read by an older `PARSER_VERSION`, the oldest first.
 _STALE_PARSE_SQL = """
 SELECT u.id FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
-WHERE u.source_kind = 'txt' AND s.is_active = true AND s.status <> 'archived'
+WHERE u.source_kind = ANY(:kinds) AND s.is_active = true AND s.status <> 'archived'
   AND (u.text_parser IS NULL OR u.text_parser < :version)
 ORDER BY u.created_at
 LIMIT :limit
@@ -1027,7 +1079,8 @@ LIMIT :limit
 
 _REPARSE_ROW_SQL = """
 SELECT u.source_id, u.original_key, u.original_filename, u.original_sha256, s.name, s.uri,
-       s.submitted_by, s.approved_by, s.status, u.call_instructions, u.text_parser
+       s.submitted_by, s.approved_by, s.status, u.call_instructions, u.text_parser,
+       u.source_kind, u.content_type
 FROM kb_uploads u JOIN kb_sources s ON s.id = u.source_id
 WHERE u.id = :id
 """
@@ -1037,7 +1090,7 @@ MAX_REPARSE_PER_TICK: Final = 10
 
 
 async def _stale_parses(closed: frozenset[UUID]) -> list[tuple[UUID, UUID]]:
-    """`(tenant_id, upload_id)` of live text uploads read by an older reading, per tenant
+    """`(tenant_id, upload_id)` of live files read by an older reading, per tenant
     for `_unpublished_typed_sources`' reason (FORCEd RLS)."""
     found: list[tuple[UUID, UUID]] = []
     cursor = WalkCursor("kb_stale_parse")
@@ -1049,7 +1102,12 @@ async def _stale_parses(closed: frozenset[UUID]) -> list[tuple[UUID, UUID]]:
         async with tenant_session(tenant_id) as session:
             rows = (
                 await session.execute(
-                    text(_STALE_PARSE_SQL), {"version": PARSER_VERSION, "limit": remaining}
+                    text(_STALE_PARSE_SQL),
+                    {
+                        "version": PARSER_VERSION,
+                        "limit": remaining,
+                        "kinds": sorted(REREAD_KINDS),
+                    },
                 )
             ).scalars()
             found.extend((tenant_id, UUID(str(upload_id))) for upload_id in rows)
@@ -1057,7 +1115,8 @@ async def _stale_parses(closed: frozenset[UUID]) -> list[tuple[UUID, UUID]]:
 
 
 async def reparse_kb_upload(*, tenant_id: UUID, upload_id: UUID) -> str:
-    """Read one live text upload again with the current reading, from the file we hold.
+    """Read one live file again with the current reading, from the file we hold. One with
+    pictures keeps its text: their words cost the client a reading, which nobody asked for.
 
     When the new reading differs from the stored one, it becomes a NEW VERSION of the same
     named source rather than a rewrite of the approved one (`store_document_text` never
@@ -1066,7 +1125,7 @@ async def reparse_kb_upload(*, tenant_id: UUID, upload_id: UUID) -> str:
     and the live version keeps answering meanwhile. Either way the upload is stamped first,
     so the sweep never offers it twice.
     """
-    from apps.api.kb.uploads import file_extension
+    from apps.api.kb.uploads import file_extension, stored_content_type
     from apps.workers.storage import kb_object_key, store_kb_object
 
     async with tenant_session(tenant_id) as session:
@@ -1085,15 +1144,25 @@ async def reparse_kb_upload(*, tenant_id: UUID, upload_id: UUID) -> str:
         data = await read_kb_object(str(key))
         if not data:
             return "no_file"
+        kind = str(row[11])
         try:
-            body = assemble(read_document(data, "txt"), {}).text
-        except DocumentRefusedError:
+            if kind == "txt":
+                parts = read_document(data, "txt")
+            else:
+                parts = await read_apart("document", data, kind, seconds=MAX_DOCUMENT_READ_S)
+            if parts.pictures.kept or parts.pictures.not_read:
+                return "has_pictures"
+            body = assemble(parts, {}).text
+        except (DocumentRefusedError, ReadStoppedError):
             return "unreadable"
-        if not reads_as_markdown("txt", filename, body):
+        if reads_as_markdown(kind, filename, body):
+            reading = read_markdown(body)
+            wanted = [chunk.content for chunk in kb_service.chunk_groups(reading.facts)]
+            instructions = kb_service.instruction_rows(reading.instructions)
+        elif kind == "txt":
             return "unchanged"
-        reading = read_markdown(body)
-        wanted = [chunk.content for chunk in kb_service.chunk_groups(reading.facts)]
-        instructions = kb_service.instruction_rows(reading.instructions)
+        else:
+            wanted, instructions = kb_service.chunk_text(body), []
         held = [
             str(content)
             for content in (
@@ -1124,18 +1193,21 @@ async def reparse_kb_upload(*, tenant_id: UUID, upload_id: UUID) -> str:
         )
         # A copy under the new upload's own prefix, so removing either version's object
         # never takes the other's file with it.
-        await store_kb_object(key=new_key, data=data, content_type="text/plain; charset=utf-8")
+        content_type = str(row[12] or stored_content_type(str(filename or "document.md")))
+        await store_kb_object(key=new_key, data=data, content_type=content_type)
         await session.execute(
             text(
                 "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, original_key, "
                 "original_filename, original_bytes, original_sha256, content_type, "
-                "ingest_status, created_at, updated_at) VALUES (:id, :tid, :sid, 'txt', :key, "
-                ":fname, :bytes, :sha, 'text/plain; charset=utf-8', :status, now(), now())"
+                "ingest_status, created_at, updated_at) VALUES (:id, :tid, :sid, :kind, :key, "
+                ":fname, :bytes, :sha, :content_type, :status, now(), now())"
             ),
             {
                 "id": new_upload,
                 "tid": tenant_id,
                 "sid": new_source,
+                "kind": kind,
+                "content_type": content_type,
                 "key": new_key,
                 "fname": filename,
                 "bytes": len(data),
@@ -1255,7 +1327,7 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
             continue
         published += 1
 
-    # A text upload read before the current reading (`structured_text.PARSER_VERSION`): read
+    # A file read before the current reading (`structured_text.PARSER_VERSION`): read
     # again from the file we hold, so a deploy that changes the reading reaches every live
     # file within a few ticks with nobody uploading anything.
     reparsed = 0
@@ -1551,6 +1623,9 @@ async def _recheck_link(
             )
             return False
         if digest == known_digest:
+            await _reread_if_we_read_it_otherwise(
+                session, tenant_id=tenant_id, upload_id=upload_id, page=fetched
+            )
             return False
         already = (
             await session.execute(
@@ -1607,6 +1682,31 @@ async def _recheck_link(
         extra={"upload_id": str(upload_id), "source_id": str(source_id), "version": version},
     )
     return True
+
+
+async def _reread_if_we_read_it_otherwise(
+    session: AsyncSession, *, tenant_id: UUID, upload_id: UUID, page: bytes
+) -> None:
+    """The page is as it was; our reading of a page may not be (a deploy). Its words are then
+    read again in place, as "Read it again" does, and no change is shown to anybody."""
+    from apps.api.kb.reading import queue_read
+    from apps.workers.kb_read import page_text
+
+    held = (
+        await session.execute(
+            text(
+                "SELECT u.source_id, (SELECT array_agg(d.content ORDER BY d.idx) "
+                "FROM kb_documents d WHERE d.source_id = u.source_id) AS words "
+                "FROM kb_uploads u WHERE u.id = :id"
+            ),
+            {"id": upload_id},
+        )
+    ).one()
+    # Taken apart, since a page of many blocks is slow to read and this is the event loop.
+    words = await asyncio.to_thread(page_text, page)
+    wanted = kb_service.chunk_text(kb_service.without_invisible_characters(words))
+    if held.words and wanted and list(held.words) != wanted:
+        await queue_read(session, tenant_id=tenant_id, source_id=held.source_id, force=True)
 
 
 def link_http_client() -> httpx.AsyncClient:
