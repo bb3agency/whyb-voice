@@ -80,9 +80,9 @@ async def test_the_missed_link_lists_exactly_the_calls_the_home_screen_counted()
         await _call(tenant_id, status="busy"),
         await _call(tenant_id, status="voicemail"),
         await _call(tenant_id, status="failed"),
-        # A dial that never rang: no `started_at`. It is a missed call today on both sides.
-        await _call(tenant_id, status="failed", started=False),
     }
+    # A dial that never rang: no `started_at`. It is a missed call on neither side.
+    await _call(tenant_id, status="failed", started=False)
     await _call(tenant_id, status="completed")
     await _call(tenant_id, status="no_answer", trial=True)
     await _call(tenant_id, status="no_answer", paid_test=True)
