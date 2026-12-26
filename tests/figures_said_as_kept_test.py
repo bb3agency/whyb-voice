@@ -170,10 +170,6 @@ SENTENCES: tuple[tuple[str, str], ...] = (
     ("apps/workers/api_requests.py", f"past {public_api.RETENTION_DAYS} days"),
     ("apps/api/tenancy/closure_routes.py", f"erased after {closure.GRACE_DAYS} days"),
     (
-        "apps/workers/kyc_notices.py",
-        f"deleted {days(kyc_documents.OWNER_ID_MAX_HOLD):.0f} days after upload",
-    ),
-    (
         "apps/api/compliance/kyc_routes.py",
         f"after {days(kyc_documents.OWNER_ID_MAX_HOLD):.0f} days if nobody does",
     ),

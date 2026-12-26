@@ -62,6 +62,7 @@ from apps.api.healer import (
     wording,
 )
 from apps.api.healer import status as status_page
+from apps.api.healer.health import SHORT_CALL_S
 from apps.api.healer.playbooks import (
     PLAYBOOK_BY_KEY,
     PLAYBOOKS,
@@ -167,7 +168,7 @@ async def _call_backs(
                 "aid": agent_id,
                 "since": since,
                 "until": until,
-                "short": 10,
+                "short": SHORT_CALL_S,
                 "limit": CALL_BACKS_MAX,
             },
         )

@@ -23,6 +23,7 @@ from apps.api.core.platform_config import is_secret_key
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.healer import incidents, wording
+from apps.api.healer.health import SHORT_CALL_S
 from apps.api.healer.incidents import Incident
 from apps.api.healer.playbooks import (
     AGENT_LINE_BROKEN,
@@ -56,8 +57,6 @@ ActionKind = Literal[
 ResultKind = Literal["repaired", "undone", "came_back", "closed"]
 CheckState = Literal["ok", "failed", "off"]
 
-#: A call this short was over before a conversation, as the line's scorer counts it.
-_SHORT_CALL_S: Final = 10
 #: Script lines named under one problem; the rest are counted.
 SCRIPT_LINES_MAX: Final = 2
 _SCRIPT_LINE_CHARS: Final = 160
@@ -323,7 +322,7 @@ async def _line_calls(
                     "a": row.agent_id,
                     "since": row.opened_at,
                     "until": row.resolved_at,
-                    "short": _SHORT_CALL_S,
+                    "short": SHORT_CALL_S,
                 },
             )
         ).one()
