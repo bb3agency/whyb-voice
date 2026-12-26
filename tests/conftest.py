@@ -783,16 +783,37 @@ def _other_modules_calls_hold_no_line(
     """The lines are one pool for every client in the database (`engine/line_pool`), and each module
     leaves calls going on and campaigns running that nothing will ever end. Counted, they would
     hold every line there is, or be dealt the ones a test wants. A client is known by when its id
-    was minted; every one the module made itself is counted, whichever test made it."""
+    was minted, or by when it was made where the id does not say; every one the module made itself
+    is counted, whichever test made it."""
+    from apps.api.db.session import admin_session
     from apps.api.engine import line_pool
 
     real = line_pool._scan
 
     async def scan(session: Any, only: uuid.UUID | None) -> list[tuple[uuid.UUID, Any]]:
+        found = await real(session, only)
+        undated = [client for client, _ in found if client.version != 7 and client != only]
+        older: set[uuid.UUID] = set()
+        if undated:
+            async with admin_session() as every_client:
+                older = set(
+                    await every_client.scalars(
+                        text(
+                            "SELECT id FROM organizations WHERE id = ANY(:ids) "
+                            "AND created_at < to_timestamp(:began)"
+                        ),
+                        {"ids": undated, "began": _module_began},
+                    )
+                )
         return [
             (client, facts)
-            for client, facts in await real(session, only)
-            if client == only or client.version != 7 or (client.int >> 80) / 1000 >= _module_began
+            for client, facts in found
+            if client == only
+            or (
+                client not in older
+                if client.version != 7
+                else (client.int >> 80) / 1000 >= _module_began
+            )
         ]
 
     monkeypatch.setattr(line_pool, "_scan", scan)
