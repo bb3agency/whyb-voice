@@ -91,7 +91,7 @@ describe("the Training tab's mistakes on real calls", () => {
       ["agent_testing", "Testing a fix"],
       ["agent_unseen", "Not seen when retested · watching calls"],
       ["agent_waiting", "That campaign or line has ended · watching new calls"],
-      ["agent_watching", "Fixed on 2 Dec 2026 · watching calls"],
+      ["agent_watching", "Fix put in on 2 Dec 2026 · watching calls"],
       ["agent_fixed", "Fixed itself · not seen in 8 calls"],
       ["fixed", "Gone · not seen in the last 8 calls"],
       ["earlier", "Not seen since we changed how calls run"],

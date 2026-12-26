@@ -239,9 +239,16 @@ rules already in stay in.
 
 ### 2e. A mistake that needs your decision (`call_mistake_reaching`)
 
-Every hour (`watch_call_mistakes`, :47) a mistake gets ONE item when the tries on an agent are spent, or
+Before a person is asked, the healer puts the best rule it has in on trial once (`trial:` keys under
+"Rules tried"): the replayed one that made the mistake rarer, or, for a mistake no replay can judge, the
+first rule we ship against it (D-1224). Its calls are watched like any other's, and it comes out if the
+mistake comes back.
+
+Every hour (`watch_call_mistakes`, :47) a mistake gets ONE item when that is spent too, or
 when one rule was proved against it on `speech_heal_platform_agents` agents, which makes it our own
-rules' fault. It raises `call_mistake_needs_you` once. The item's link is
+rules' fault. It raises `call_mistake_needs_you` once, every operator is emailed, the founder gets a
+WhatsApp where `healer_founder_whatsapp` is set, and it stays on the console bell until it is decided. A
+mistake only a script's opening causes (`call_mistake_fix_needs_person`) is told the same way. The item's link is
 `/admin/ops/call-mistakes#<kind>`, where "Waiting for you" says what callers heard, what was tried, what
 each replay showed, and one proposed rule:
 

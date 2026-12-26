@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { Code, Plus, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -40,11 +39,14 @@ import { FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
 import { AddDestinationDrawer, type DestinationKind } from "./AddDestinationDrawer";
 import { SEND_RESULTS } from "./anchors";
+import { AutomationBoxes } from "./AutomationBoxes";
+import { automationOf } from "./automations";
 import { ConnectedAccounts } from "./ConnectedAccounts";
 import { DeliveryLog } from "./DeliveryLog";
 import { EditEndpointDrawer } from "./EditEndpointDrawer";
 import { EndpointList, unlinked } from "./EndpointList";
 import { OnceDrawer } from "./OnceDrawer";
+import { PlaceChoices } from "./PlaceChoices";
 import { SectionBoundary } from "./SectionBoundary";
 import { SharedSetups } from "./SharedSetups";
 import { useIntegrationsCopilot } from "./copilot";
@@ -81,6 +83,12 @@ export function IntegrationsScreen() {
   // view-as operator may manage where events go.
   const connect = useActAccess(session, "org:manage", "integrations.connect", "connect or remove an account");
   const [adding, setAdding] = useState<DestinationKind | null>(null);
+  // From the page's one general button: only then the drawer asks which place.
+  const [asking, setAsking] = useState(false);
+  const addTo = (kind: DestinationKind) => {
+    setAsking(false);
+    setAdding(kind);
+  };
   // The one just added: its row is brought into view and lit for a moment.
   const [fresh, setFresh] = useState<string | null>(null);
   // While an account needs reconnecting, that is the page's one filled button.
@@ -124,6 +132,8 @@ export function IntegrationsScreen() {
     payload.mutate(deliveryId);
   };
 
+  // Both forms are built from the options read: no answer, no forms.
+  const mayAdd = write.allowed && options.data !== undefined;
   const live = endpoints.data?.filter((endpoint) => endpoint.active) ?? [];
   const paused = live.filter((endpoint) => endpoint.paused_at).length;
   const cutOff = live.some(unlinked);
@@ -155,9 +165,11 @@ export function IntegrationsScreen() {
         actions={
           <button
             type="button"
-            onClick={() => setAdding("webhook")}
-            // Both forms are built from the options read: no answer, no forms.
-            disabled={!write.allowed || !options.data}
+            onClick={() => {
+              setAsking(true);
+              setAdding("sheet");
+            }}
+            disabled={!mayAdd}
             title={write.reason ?? undefined}
             className={broken || signedOut ? SECONDARY_BUTTON : PRIMARY_BUTTON}
           >
@@ -175,6 +187,7 @@ export function IntegrationsScreen() {
         canWrite={write.allowed}
         canConnect={connect.allowed}
         onBroken={setBroken}
+        boxes={<AutomationBoxes endpoints={endpoints.data} disabled={!mayAdd} onConnect={addTo} />}
         after={
           <>
             <SectionBoundary name="your recent deliveries">
@@ -253,15 +266,11 @@ export function IntegrationsScreen() {
             }}
           />
           </RowBody>
-          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 text-meta text-ink-muted">
-            <p>Another CRM? Use Zapier, Make or Pabbly.</p>
-            <p>
-              Your own system?{" "}
-              <Link href={href(`/c/${session.orgSlug}/integrations/developers`)} className="underline">
-                API keys
-              </Link>
-            </p>
-          </div>
+          {write.allowed && endpoints.data ? (
+            <div className={endpoints.data.length > 0 ? "mt-4 border-t border-line pt-4" : ""}>
+              <PlaceChoices first={endpoints.data.length === 0} disabled={!mayAdd} onChoose={addTo} />
+            </div>
+          ) : null}
         </FoldSection>
         </SectionBoundary>
       </ConnectedAccounts>
@@ -326,6 +335,7 @@ export function IntegrationsScreen() {
         <AddDestinationDrawer
           open={adding !== null}
           startWith={adding ?? undefined}
+          choose={asking}
           onClose={(addedId) => {
             setAdding(null);
             setFresh(addedId ?? null);
@@ -355,7 +365,7 @@ export function IntegrationsScreen() {
           onConfirm={() => deactivate.mutate(stopping.id, { onSuccess: () => setStopping(null) })}
         >
           <p>
-            <span className="font-semibold text-ink [overflow-wrap:anywhere]">{stopping.kind === "webhook" ? stopping.url : destinationName(stopping)}</span> will stop
+            <span className="font-semibold text-ink [overflow-wrap:anywhere]">{stopping.kind === "webhook" && !automationOf(stopping.url) ? stopping.url : destinationName(stopping)}</span> will stop
             receiving leads and call results immediately.
           </p>
           <p>
@@ -363,7 +373,9 @@ export function IntegrationsScreen() {
             {/* Only a webhook has a signing secret; a sheet has none to renew, and a
                 LeadSquared connection's keys are deleted with it. */}
             {stopping.kind === "webhook"
-              ? " Adding it again gives your CRM a new secret."
+              ? automationOf(stopping.url)
+                ? " Connect it again with the same link."
+                : " Adding it again gives your CRM a new secret."
               : stopping.kind === LEADSQUARED_KIND
                 ? " Its LeadSquared keys are deleted too."
                 : " You can add it again."}
@@ -378,9 +390,11 @@ export function IntegrationsScreen() {
 function placesInWords(live: readonly Endpoint[]): string {
   const of = (kind: string) => live.filter((endpoint) => endpoint.kind === kind).length;
   const [sheets, crm] = [of(SHEET_KIND), of(LEADSQUARED_KIND)];
-  const addresses = live.length - sheets - crm;
+  const apps = [...new Set(live.flatMap((endpoint) => (endpoint.kind === "webhook" ? (automationOf(endpoint.url)?.name ?? []) : [])))];
+  const addresses = live.filter((endpoint) => endpoint.kind === "webhook" && !automationOf(endpoint.url)).length;
   const parts = [
     sheets > 0 ? formatCountOf(sheets, "sheet") : null,
+    ...apps,
     crm > 0 ? "LeadSquared" : null,
     addresses > 0 ? `${formatCount(addresses)} web ${addresses === 1 ? "address" : "addresses"}` : null,
   ].filter((part) => part !== null);

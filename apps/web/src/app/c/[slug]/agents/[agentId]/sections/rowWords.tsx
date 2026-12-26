@@ -8,10 +8,8 @@
 
 import { formatCountOf } from "@/components/ui";
 import { useAgentActions, useCredentials } from "@/lib/api/actions";
-import type { AgentJob } from "@/lib/api/agentJobs";
 import type { Agent } from "@/lib/api/agents";
 import { useAgentMistakes } from "@/lib/api/callMistakes";
-import { useJobNotes } from "@/lib/api/campaignWorkspace";
 import type { PendingState } from "@/lib/api/publishing";
 import { useTestConversations } from "@/lib/api/script";
 import { useClientSession } from "@/lib/api/session";
@@ -23,7 +21,6 @@ import { NOT_LOADED } from "../../../campaigns/FoldSection";
 import { voiceTierLabel } from "../../AgentBadge";
 import { asIntegrations, integrationProblem, integrationTitle } from "../../actions/rows";
 import { voiceTierLine } from "../../panels/publishing";
-import { JOBS_SHOWN } from "./agentJobsList";
 
 /** "Telugu, English and Hindi". */
 function listed(words: readonly string[]): string {
@@ -69,25 +66,4 @@ export function useActionsLine(agent: Agent): { value?: string; chip?: string; d
     chip: broken > 0 ? `${broken} to fix` : undefined,
     done: on.length > 0 && broken === 0,
   };
-}
-
-/**
- * What its jobs note, each detail once. One job is read by one component, because how many jobs
- * there are is known only once they are read; the last of them says the words.
- */
-export function NotesWords({ jobs }: { jobs: readonly AgentJob[] }) {
-  if (jobs.length === 0) return "Only a call's basics";
-  return <NotesOf jobs={jobs.slice(0, JOBS_SHOWN)} said={[]} />;
-}
-
-function NotesOf({ jobs, said }: { jobs: readonly AgentJob[]; said: readonly string[] }) {
-  const session = useClientSession();
-  const [job, ...rest] = jobs;
-  const notes = useJobNotes(session, job.kind === "inbound_line" ? "line" : "campaign", job.id);
-  if (notes.isPending) return null;
-  const labels = notes.data ? [...notes.data.core_fields, ...notes.data.fields].map((field) => field.label) : [];
-  const all = [...new Set([...said, ...labels])];
-  if (rest.length > 0) return <NotesOf key={rest[0].id} jobs={rest} said={all} />;
-  if (all.length > 0) return all.join(", ");
-  return notes.isError ? NOT_LOADED : "Only a call's basics";
 }

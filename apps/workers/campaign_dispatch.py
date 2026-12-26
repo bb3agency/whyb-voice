@@ -125,6 +125,7 @@ from apps.api.campaigns.scheduling import (
     release_unstarted_slot,
 )
 from apps.api.campaigns.service import (
+    DEFAULT_RETRY_POLICY,
     ON_THE_LIST_SQL,
     campaign_dialable_now,
     campaign_hours_open,
@@ -2647,7 +2648,7 @@ async def _record_failure(
         return await _exhaust_contact(
             session, contact_id, tenant_id=tenant_id, campaign_id=campaign_id
         )
-    backoffs = retry_policy.get("backoff_minutes") or [30, 120]
+    backoffs = retry_policy.get("backoff_minutes") or DEFAULT_RETRY_POLICY["backoff_minutes"]
     minutes = int(backoffs[min(attempts - 1, len(backoffs) - 1)])
     if retry_spread_on(retry_policy):
         await _spread_retry(session, contact_id, minutes)

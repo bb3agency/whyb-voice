@@ -540,7 +540,7 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "copilot-routines",
   ],
   quality: ["quality", "admin/qa-samples", "pin-card"],
-  healer: ["healer", "admin/healer", "admin/client-health", "admin/pin-card"],
+  healer: ["healer", "admin/healer", "admin/client-health", "admin/pin-card", "admin/ops/call-mistakes"],
   alerts: ["admin/ops/alerts"],
   // Operator-stream only: a client's stream never carries `platform`, so the client
   // screens below that read platform settings keep their own polls.

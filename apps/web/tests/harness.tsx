@@ -560,6 +560,11 @@ export function stubApi(routes: Routes): ApiCall[] {
         if (/^GET \/v1\/agents\/[^/]+\/first-words\?/.test(scoped)) {
           return jsonResponse(NOTHING_TO_HEAR);
         }
+        // THE CALL MISTAKES A PERSON HAS TO DECIDE (D-1224), answered "none" by default: the admin
+        // bar's bell reads them on every page. A test about them names the route itself.
+        if (scoped === "GET /v1/ops/call-mistakes/waiting") {
+          return jsonResponse([]);
+        }
         // THE CAMPAIGN LIMITS the console sets, answered with their defaults: every campaign
         // form reads them. A test about a raised limit names the route itself.
         if (scoped === "GET /v1/campaigns/limits") {

@@ -25,6 +25,7 @@ from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.compliance.kyc import KycRecord, read_kyc
+from apps.api.compliance.kyc_documents import OWNER_ID_MAX_HOLD
 from apps.api.compliance.kyc_review import (
     DIGILOCKER_ASKED,
     KYC_DECISION_NOTICE_JOB,
@@ -173,7 +174,8 @@ async def alarm_overdue_kyc_reviews(ctx: dict[str, Any]) -> str:
                 f"{len(overdue)} KYC review(s) have waited more than "
                 f"{int(REVIEW_ALARM_AFTER.total_seconds() // 3600)} hours; the oldest "
                 f"{hours} hours. Those clients cannot place outbound calls until a reviewer "
-                "decides, and an undecided owner-ID file is deleted 30 days after upload. "
+                "decides, and an undecided owner-ID file is deleted "
+                f"{OWNER_ID_MAX_HOLD.days} days after upload. "
                 "Decide them: /admin/kyc-reviews."
             ),
         )

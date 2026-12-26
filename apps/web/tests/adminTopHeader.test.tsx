@@ -47,6 +47,7 @@ async function bar(over: Partial<Routes> = {}, me: AdminMe = ME) {
         [HOLDS_PATH]: [],
         [OPEN_CALL_LINE_REQUESTS_PATH]: [],
         [KYC_REVIEWS_PATH]: [],
+        "/v1/ops/call-mistakes/waiting": [],
         "/v1/ops/platform": { outbound_halted: false },
         [ALERTS]: { open_by_severity: {}, episodes: [] },
         [BALANCES_PATH]: balances([]),
@@ -149,5 +150,26 @@ describe("one client's pages", () => {
     expect(crumb.getAttribute("href")).toBe("/admin");
     // The box still says how calls are.
     await waitFor(() => expect(screen.getByText("Calls running")).toBeTruthy());
+  });
+});
+
+describe("the bell", () => {
+  it("shows a call mistake the healer could not settle, with the way to decide it (D-1224)", async () => {
+    await bar({
+      "/v1/ops/call-mistakes/waiting": [
+        {
+          id: "0192f0aa-9999-7000-8000-000000000001",
+          kind: "moved_on_unconfirmed",
+          label: "Moved on before the step was done",
+          where: "decide",
+          since: "2026-12-26T05:00:00Z",
+          client_name: null,
+        },
+      ],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Waiting on us: 1" }));
+    const row = await screen.findByRole("link", { name: /Moved on before the step was done/ });
+    expect(row.getAttribute("href")).toBe("/admin/ops/call-mistakes#moved_on_unconfirmed");
+    expect(row.textContent).toContain("Every automatic fix was tried. Decide what to do.");
   });
 });

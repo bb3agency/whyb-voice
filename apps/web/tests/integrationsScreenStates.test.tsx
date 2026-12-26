@@ -67,7 +67,7 @@ describe("the accounts list", () => {
     const rows = within(list as HTMLElement).getAllByRole("listitem");
     const offered = rows.map((row) => within(row).queryAllByRole("button", { name: /^Connect / }).map((b) => b.getAttribute("aria-label")));
     // WhatsApp, first, is a link: its button opens its own row. The last box asks us for another.
-    expect(offered).toEqual([[], [], ["Connect Google Sheets"], ["Connect Zoho CRM"], [], []]);
+    expect(offered).toEqual([[], [], ["Connect Google Sheets"], ["Connect Zoho CRM"], [], ["Connect Zapier"], ["Connect Make"], ["Connect Pabbly Connect"], []]);
     expect(within(rows[0]!).getByRole("link", { name: "Connect WhatsApp" }).getAttribute("href")).toBe("#whatsapp");
     expect(within(rows[1]!).getByText("Not available yet")).toBeTruthy();
     // What we do in the account is behind its (i).

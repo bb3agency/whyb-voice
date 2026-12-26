@@ -194,6 +194,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A call mistake the automatic repairs did not settle, or one several agents make (D-1156):
     # one per mistake, raised when its healer item opens. A decision to take, never an outage.
     "call_mistake_needs_you": "attention",
+    # D-1224: operators could be told of a waiting mistake by neither email nor WhatsApp.
+    "call_mistake_notice_undelivered": "attention",
     # D-985: the healer could not fix a mistake in a script. One agent's quality, not an
     # outage: work, never a page.
     "call_mistake_fix_needs_person": "attention",

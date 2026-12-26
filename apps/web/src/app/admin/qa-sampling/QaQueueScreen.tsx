@@ -469,7 +469,7 @@ function Below({
             : `${calls(data.total)}${weeks.length === 1 ? `, week of ${weekLabel(weeks[0]!.week)}` : ""}.`}
         <InfoTip label="How calls are picked">
           <p>
-            Each Monday at 07:20 IST we pick about 5% of every client&apos;s finished calls
+            Each Monday at 07:20 IST we pick a share of every client&apos;s finished calls
             from the week before, at least one per client. Oldest week first.
           </p>
           <p>&ldquo;1 of 5 picked&rdquo; on a call is its place in its client&apos;s pick for that week.</p>

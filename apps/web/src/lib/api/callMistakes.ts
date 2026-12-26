@@ -11,6 +11,7 @@
  *   POST /v1/ops/call-mistakes/{kind}/fixed               a note of what was changed; moves no state (admin)
  *   GET  /v1/ops/call-mistakes/fixes                      every agent's script fixes (admin, D-985)
  *   GET  /v1/ops/call-mistakes/speech-heals               every rule tried against a mistake (admin, D-1156)
+ *   GET  /v1/ops/call-mistakes/waiting                    what the healer could not settle, for the bell (admin, D-1224)
  *   GET  /v1/ops/call-mistakes/repairs                    the healer's results and what a person decides (admin)
  *   POST /v1/ops/call-mistakes/{kind}/repair/accept       put the proposed rule in (admin, step-up)
  *   POST /v1/ops/call-mistakes/{kind}/repair/dismiss      leave it until callers hear it again (admin)
@@ -126,6 +127,23 @@ export function useRepairs(enabled = true): UseQueryResult<Repairs> {
     queryFn: () => apiRequest<Repairs>(adminSession(), REPAIRS_PATH),
     enabled,
   });
+}
+
+export type WaitingMistake = Schemas["WaitingMistakeOut"];
+export const waitingMistakesKey = ["admin", "ops", "call-mistakes", "waiting"] as const;
+
+/** What the healer could not settle (D-1224): the bell's own small read, made on every admin page. */
+export function useWaitingMistakes(enabled = true): UseQueryResult<WaitingMistake[]> {
+  return useQuery({
+    queryKey: waitingMistakesKey,
+    queryFn: () => apiRequest<WaitingMistake[]>(adminSession(), `${PLATFORM_MISTAKES_PATH}/waiting`),
+    enabled,
+  });
+}
+
+/** Where a waiting mistake is decided. */
+export function waitingMistakePath(mistake: WaitingMistake): string {
+  return mistake.where === "decide" ? `/admin/ops/call-mistakes#${mistake.kind}` : "/admin/ops/healer";
 }
 
 /** Takes a rule every client's agents carry out again; they are all published again. */
@@ -279,7 +297,7 @@ export function clientStateLine(
     case "agent_waiting":
       return "That campaign or line has ended · watching new calls";
     case "agent_watching":
-      return fixedOn ? `Fixed on ${fixedOn} · watching calls` : "Fixed · watching calls";
+      return fixedOn ? `Fix put in on ${fixedOn} · watching calls` : "Fix put in · watching calls";
     case "agent_fixed":
       return cleanCalls === 0 ? "Fixed itself" : `Fixed itself · not seen in ${callsWord(cleanCalls)}`;
     case "owner_question":

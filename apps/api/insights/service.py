@@ -353,10 +353,11 @@ async def rename_call_topics(
     tenant_id: UUID,
     agent_id: UUID,
     call_id: UUID,
-    named: Sequence[tuple[str, tuple[str, str]]],
+    named: Sequence[tuple[str, tuple[str, str] | None]],
 ) -> bool:
     """Re-file this call's gaps under the topics the model named. `named` pairs each stored
-    topic key, in detection order, with its new (key, label). Two gaps named one topic
+    topic key, in detection order, with its new (key, label), or with None where the caller asked
+    nothing the owner could answer: that gap is dropped. Two gaps named one topic
     become one, counts added and the first one's quotes kept, as `detect_gaps` merges.
 
     A compare-and-set on the call's keys: when they are no longer the ones that were named
@@ -370,7 +371,10 @@ async def rename_call_topics(
         if [gap.topic_key for gap in stored] != [old for old, _ in named]:
             return False
         merged: dict[str, detection.DetectedGap] = {}
-        for gap, (_old, (key, label)) in zip(stored, named, strict=True):
+        for gap, (_old, topic) in zip(stored, named, strict=True):
+            if topic is None:
+                continue
+            key, label = topic
             first = merged.get(key)
             merged[key] = (
                 replace(gap, topic_key=key, topic_label=label)

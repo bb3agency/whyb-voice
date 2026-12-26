@@ -82,6 +82,7 @@ describe("what is shown once is never lost", () => {
     const add = await screen.findByRole("button", { name: "Send results somewhere" });
     await waitFor(() => expect((add as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(add);
+    fireEvent.click(await screen.findByRole("radio", { name: /Your own system/ }));
     fireEvent.change(await screen.findByLabelText("Where should we send them?"), {
       target: { value: "https://crm.example/hook" },
     });

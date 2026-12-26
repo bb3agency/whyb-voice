@@ -30,8 +30,9 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { AudioLines, BookOpen, ListChecks, PhoneForwarded, Speech, Zap } from "lucide-react";
+import { AudioLines, BookOpen, PhoneForwarded, Speech, Zap } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { PRIMARY_BUTTON, ProblemNotice, Skeleton, formatCountOf } from "@/components/ui";
@@ -39,7 +40,6 @@ import { EmptyState } from "@/components/console/emptyState";
 import { PageTop } from "@/components/console/pageTop";
 import { PageColumns, PageStack, Panel } from "@/components/console/panel";
 import { DIRECTION_COPY, isDeleted } from "@/lib/agentState";
-import { useAgentJobs } from "@/lib/api/agentJobs";
 import { useAgent, useAgentLifecycle, type Agent } from "@/lib/api/agents";
 import { ApiProblem } from "@/lib/api/client";
 import { agentOwnTier } from "@/lib/api/llmModels";
@@ -51,7 +51,7 @@ import { languageLabel } from "@/lib/languageNames";
 import { lookup } from "@/lib/lookup";
 
 import { CampaignTop } from "../../campaigns/CampaignTop";
-import { FoldGroup, FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
+import { FoldGroup, FoldSection } from "../../campaigns/FoldSection";
 import { RecordLoading } from "../../ClientPageTop";
 import { DeleteAgentDialog } from "../AgentDialogs";
 import { broughtBack } from "../AgentLifecycle";
@@ -64,8 +64,8 @@ import { AgentCalls } from "./sections/agentCalls";
 import { AgentCallsLink, AgentHeader } from "./sections/agentHeader";
 import { JobOpenings, JobRows } from "./sections/agentJobsList";
 import { RowBody, RowParts, useRowAddress } from "./sections/agentRows";
-import { AGENT_TABS, ROW_ID, type AgentRow } from "./sections/agentSections";
-import { NotesWords, useActionsLine, useKnowsChip, voiceWords } from "./sections/rowWords";
+import { AGENT_TABS, NOTED_SECTIONS, ROW_ID, type AgentRow } from "./sections/agentSections";
+import { useActionsLine, useKnowsChip, voiceWords } from "./sections/rowWords";
 import { SetUp } from "./sections/setUp";
 import { AgentTour } from "./tour/AgentTour";
 
@@ -76,7 +76,6 @@ import { AgentTour } from "./tour/AgentTour";
  */
 const loadKnowledge = () => import("./sections/training");
 const loadActions = () => import("../actions/Actions");
-const loadNotes = () => import("./sections/notesTab");
 const loadVoice = () => import("./sections/voiceTab");
 const loadSettings = () => import("./sections/settingsTab");
 const loadHandover = () => import("../panels/handover");
@@ -86,7 +85,6 @@ const rowLoading = () => <Skeleton rows={4} label="Loading this part" />;
 const TrainingTab = dynamic(() => loadKnowledge().then((m) => m.TrainingTab), { loading: rowLoading });
 const KnowsLine = dynamic(() => loadKnowledge().then((m) => m.KnowsLine));
 const Actions = dynamic(() => loadActions().then((m) => m.Actions), { loading: rowLoading });
-const NotesTab = dynamic(() => loadNotes().then((m) => m.NotesTab), { loading: rowLoading });
 const VoiceTab = dynamic(() => loadVoice().then((m) => m.VoiceTab), { loading: rowLoading });
 const SettingsTab = dynamic(() => loadSettings().then((m) => m.SettingsTab), { loading: rowLoading });
 const Handover = dynamic(() => loadHandover().then((m) => m.Handover), { loading: rowLoading });
@@ -105,7 +103,6 @@ function usePrefetchRows(): void {
     const warm = () => {
       void loadKnowledge();
       void loadActions();
-      void loadNotes();
       void loadVoice();
       void loadSettings();
       void loadHandover();
@@ -269,6 +266,12 @@ function LiveAgent({ agent, slug, onDelete }: { agent: Agent; slug: string; onDe
     setOpenRows((was) => (was.includes(row) === open ? was : open ? [...was, row] : was.filter((one) => one !== row)));
   }, []);
   useRowAddress();
+  const { href } = useClientRealm();
+  const router = useRouter();
+  const noted = NOTED_SECTIONS.includes(useSearchParams().get("section") ?? "");
+  useEffect(() => {
+    if (noted) router.replace(href(`/c/${slug}/settings/lead-details`));
+  }, [noted, router, href, slug]);
   usePrefetchRows();
   const reading = openRows.at(-1);
   const about = reading ? ROW_ABOUT[reading] : null;
@@ -364,7 +367,6 @@ function Rows({
 }) {
   const session = useClientSession();
   const pending = usePendingChanges(session, agent.id);
-  const jobs = useAgentJobs(session, agent.id);
   const knows = useKnowsChip(agent);
   const actions = useActionsLine(agent);
   const handover = useHandoverLine(agent);
@@ -438,19 +440,6 @@ function Rows({
                 <Actions agentId={agent.id} agentName={agent.name} session={session} />
               </RowParts>
             )}
-          </RowBody>
-        </FoldSection>
-        <FoldSection
-          id={ROW_ID.notes}
-          title={AGENT_TABS.notes}
-          tone="details"
-          icon={ListChecks}
-          hint="What its calls write down, and how they can end."
-          value={jobs.data ? <NotesWords jobs={jobs.data.jobs} /> : jobs.isError ? NOT_LOADED : undefined}
-          done={jobs.data !== undefined && jobs.data.jobs.length > 0}
-        >
-          <RowBody row="notes" onOpen={onOpen}>
-            {() => <NotesTab agent={agent} slug={slug} />}
           </RowBody>
         </FoldSection>
         <FoldSection

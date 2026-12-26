@@ -33,6 +33,10 @@
  * - `aisensy`: https://umsousercontent.com/lib_EyxlwrMuBuWXHRhZ/lde75byhovvwhjj1.png, 96px
  *   (the icon aisensy.com links, fetched without its `?w=32` resize).
  * - `interakt`: https://www.interakt.shop/wp-content/uploads/2025/03/Interakt-FAV.svg.
+ * Read 26 Dec 2026, the same way:
+ * - `zapier`: https://zapier.com/favicon.ico, 192px.
+ * - `make`: the 192px icon www.make.com links (cdn.prod.website-files.com/6a294495bc84130c6dd0c4fd/).
+ * - `pabbly`: https://www.pabbly.com/assets/pabbly_icon.svg.
  * Replace a file only from the same kind of source, and update its line here.
  */
 
@@ -48,7 +52,10 @@ export type ServiceLogoKey =
   | "interakt"
   | "zoho_crm"
   | "hubspot"
-  | "razorpay";
+  | "razorpay"
+  | "zapier"
+  | "make"
+  | "pabbly";
 
 const KEYS: readonly ServiceLogoKey[] = [
   "google",
@@ -61,6 +68,9 @@ const KEYS: readonly ServiceLogoKey[] = [
   "zoho_crm",
   "hubspot",
   "razorpay",
+  "zapier",
+  "make",
+  "pabbly",
 ];
 
 /** True for a wire string (a credential kind, a provider) this component knows. */
@@ -79,6 +89,9 @@ const FILES: Record<ServiceLogoKey, string> = {
   razorpay: "/brand/services/razorpay.png",
   aisensy: "/brand/services/aisensy.png",
   interakt: "/brand/services/interakt.svg",
+  zapier: "/brand/services/zapier.ico",
+  make: "/brand/services/make.png",
+  pabbly: "/brand/services/pabbly.svg",
 };
 
 /** Wire names that mean the same service as a key above. */

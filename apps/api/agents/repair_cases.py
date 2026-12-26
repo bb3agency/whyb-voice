@@ -6,7 +6,7 @@ worked out here from the same rows and the same rules the repair loop works by
 the loop does next never disagree. `agent_state` is the same answer for the owner's page.
 
 A person is asked about a mistake, never about a call or an agent: one item per kind, when
-- an agent's tries are used up, or
+- an agent's tries are used up and the rule put in on trial after them came back, or
 - several agents make it, which is a fault of the platform's own rules. No client is changed for
   that by itself: the item proposes the rule that worked, with what the replays measured.
 
@@ -338,9 +338,20 @@ def _won_by_rule(cases: Sequence[Case], heals: Sequence[FleetHeal]) -> Proposal 
     return Proposal("everyone", rule, tries[0].rule_key or "", True, before, after)
 
 
+def _not_offered(case: Case) -> frozenset[str]:
+    """The rules a person is not offered for a case: taken out before, or tried and no better."""
+    return case.taken_out | speech_heal.failed_rules(case.tries)
+
+
 def best_try(case: Case) -> FleetHeal | None:
-    """The try of a case that left the mistake least often on its replay."""
-    tried = [h for h in case.tries if (h.proof or {}).get("after", {}).get("replies")]
+    """The try of a case that left the mistake least often on its replay, less the rules callers
+    heard it after: a person is not offered one that already failed."""
+    failed = _not_offered(case)
+    tried = [
+        h
+        for h in case.tries
+        if (h.proof or {}).get("after", {}).get("replies") and h.rule not in failed
+    ]
     if not tried:
         return None
     return min(tried, key=lambda h: measured([h])[1].share)
@@ -360,19 +371,19 @@ def _for_agents(cases: Sequence[Case]) -> Proposal | None:
             before,
             after,
         )
-    first = _first_ready(kind, {rule for case in cases for rule in case.taken_out})
+    first = _first_ready(kind, {rule for case in cases for rule in _not_offered(case)})
     if first is None:
         return None
     return Proposal("agents", first.text, first.key, False, Counts(), Counts())
 
 
-def _first_ready(kind: str, taken_out: Collection[str]) -> Rule | None:
-    """The first rule we have against `kind`, less the ones a person took out."""
+def _first_ready(kind: str, not_offered: Collection[str]) -> Rule | None:
+    """The first rule we have against `kind`, less the ones not to offer."""
     return next(
         (
             Rule(rule, "ready", f"ready:{n}")
             for n, rule in enumerate(ready_rules(kind), 1)
-            if rule not in taken_out
+            if rule not in not_offered
         ),
         None,
     )
@@ -551,7 +562,7 @@ async def _rule_for(
             )
         ).one()
         return Rule(str(stored[0]), "team", f"team:{best.rule_key}"), stored[1]
-    first = _first_ready(case.kind, case.taken_out)
+    first = _first_ready(case.kind, _not_offered(case))
     return None if first is None else (Rule(first.text, "team", f"team:{first.key}"), None)
 
 
