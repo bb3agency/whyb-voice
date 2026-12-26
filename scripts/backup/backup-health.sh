@@ -269,6 +269,7 @@ if command -v wal-g >/dev/null && [[ -r "$WALG_CONFIG_PATH" ]]; then
   [[ -r "$WAL_VERIFY_STAMP" ]] && last_verify=$(cat "$WAL_VERIFY_STAMP" 2>/dev/null || echo 0)
 
   if (( now - last_verify >= WAL_VERIFY_INTERVAL_S )); then
+    failures_before=$failures
     if verify_json=$(timeout "$WALG_TIMEOUT_S" wal-g wal-verify integrity timeline --json 2>/dev/null); then
       # Only each CHECK's verdict: the `status` of every top-level object (`integrity`,
       # `timeline`). Nested `details` entries carry a per-segment-range status too (FOUND,
@@ -291,7 +292,7 @@ if command -v wal-g >/dev/null && [[ -r "$WALG_CONFIG_PATH" ]]; then
         # Said, not counted as a failure: `basebackup.sh` runs this right after its own WAL
         # switch, when MISSING_UPLOADING is expected, and exits on a non-zero status.
         "$notify" wal_chain_warning \
-          "wal-g wal-verify found WAL not yet in storage but none lost, or could not settle the timeline; re-checked next run" \
+          "wal-g wal-verify found WAL not yet in storage but none lost, or could not settle the timeline; re-checked within the hour" \
           "statuses=$(printf '%s' "$statuses" | tr '\n' ',')"
       fi
     else
@@ -325,7 +326,11 @@ if command -v wal-g >/dev/null && [[ -r "$WALG_CONFIG_PATH" ]]; then
       alert backup_list_failed "wal-g backup-list failed; we cannot tell whether a base backup exists"
     fi
 
-    printf '%s' "$now" > "$WAL_VERIFY_STAMP" || true
+    # Only a bucket found good is left alone for the hour. After a fault every run asks again: a
+    # run that skipped the question would pass, and feed the external dead man over it.
+    if (( failures == failures_before )); then
+      printf '%s' "$now" > "$WAL_VERIFY_STAMP" || true
+    fi
   fi
 else
   alert walg_unavailable \

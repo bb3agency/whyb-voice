@@ -1372,6 +1372,8 @@ deploy_web() {
   # build goes to .next-build (`WHYB_DIST_DIR`, read by next.config) and is swapped in
   # by two renames once complete; the live tier never sees a half-written directory.
   local web="$ROOT/apps/web"
+  # A run that died between the two renames below left the only build there is under this name.
+  if [[ ! -d "$web/.next" && -d "$web/.next-prev" ]]; then mv "$web/.next-prev" "$web/.next"; fi
   rm -rf "$web/.next-build" "$web/.next-prev"
   if [[ -n "$WEB_BUILD" ]] && web_build_matches "$WEB_BUILD"; then
     log "  unpacking the web build made in CI for $(git -C "$ROOT" rev-parse --short HEAD)"
@@ -1421,7 +1423,10 @@ deploy_web() {
     # `--update-env` so a changed .env is actually picked up; without it pm2 re-executes
     # with the environment it was first started with, and an operator who rotated a key
     # watches the old one keep working.
-    pm2 reload whyb-web --update-env
+    #
+    # A reload pm2 refuses leaves the old process running over files that have just been
+    # replaced: it may still answer the health check while its pages ask for files that are gone.
+    if ! pm2 reload whyb-web --update-env; then put_web_back "$web"; fi
   else
     log "  whyb-web is not registered with pm2 — starting it for the first time"
     pm2 start "$ROOT/apps/web/ecosystem.config.cjs" --update-env
@@ -1440,14 +1445,14 @@ put_web_back() {
   [[ -d "$web/.next-prev" ]] || die "the web never answered at $(health_url web), and there is no
      earlier build on this server to put back. The site is down.
      $logs"
-  warn "the new web build does not answer; putting the previous one back"
+  warn "the new web build did not come up; putting the previous one back"
   mv "$web/.next" "$web/.next-build"
   mv "$web/.next-prev" "$web/.next"
-  pm2 reload whyb-web --update-env
+  pm2 reload whyb-web --update-env || warn "pm2 refused the reload (above)"
   answers web || die "neither the new web build nor the previous one answers at $(health_url web).
      The site is down. The new build is in $web/.next-build.
      $logs"
-  die "the new web build never answered, so the PREVIOUS one was put back and serves the site.
+  die "the new web build never came up, so the PREVIOUS one was put back and serves the site.
      Everything else in this deploy is live on the new release. The build that failed is in
      $web/.next-build until the next deploy.
      $logs"

@@ -83,6 +83,11 @@ while IFS= read -r -d '' entry; do
   deleted=$(( deleted + 1 ))
 done < <(find "${dirs[@]}" -maxdepth 1 -type f -name "$OWN_DUMP" -printf '%T@ %p\0' | sort -z -rn)
 
+# A dump whose run was killed, or whose host went down, is left as `<name>.partial`: most of every
+# client's data under a name neither rule above matches. A day is far longer than any dump takes.
+partial=(find "${dirs[@]}" -maxdepth 1 -type f -name "$OWN_DUMP.partial" -mmin +1440)
+if (( dry_run )); then "${partial[@]}" -printf 'would delete, never finished: %p\n'; else "${partial[@]}" -delete; fi
+
 if (( dry_run )); then
   find "${dirs[@]}" -maxdepth 1 -type f -name '*.dump' ! -name "$OWN_DUMP" \
     ! -newermt "@$limit" -printf 'not ours to delete, past the limit: %p\n'

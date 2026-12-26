@@ -369,6 +369,50 @@ def test_a_first_web_build_that_does_not_answer_has_nothing_to_go_back_to(tmp_pa
     assert "no\n     earlier build" in said
 
 
+def test_a_web_build_pm2_will_not_load_is_replaced_by_the_one_before_it(tmp_path: Path) -> None:
+    """The process that served the old build still answers, over files that are gone."""
+    web = tmp_path / "apps" / "web"
+    (web / ".next").mkdir(parents=True)
+    (web / ".next" / "which").write_text("old", encoding="utf-8")
+    result = _run(
+        _functions("health_url", "answers", "put_web_back", "deploy_web")
+        + f"""
+ROOT={tmp_path}
+WEB_BUILD=""; WEB_BUILD_HEAP_MB=2048
+nice() {{ shift 2; "$@"; }}
+ionice() {{ shift 2; "$@"; }}
+pnpm() {{ if [[ "$*" == *build* ]]; then echo new > "{web}/.next-build/which"; fi; }}
+pm2() {{ [[ "$1" != reload ]]; }}
+curl() {{ return 0; }}
+deploy_web
+"""
+    )
+    assert result.returncode == 1
+    assert (web / ".next" / "which").read_text() == "old", result.stderr
+    assert "PREVIOUS one was put back" in result.stderr
+
+
+def test_a_build_left_aside_by_a_deploy_that_died_is_not_thrown_away(tmp_path: Path) -> None:
+    """Killed between the two renames, a deploy leaves no `.next`: the only working build is
+    `.next-prev`, and the next deploy began by deleting it."""
+    web = tmp_path / "apps" / "web"
+    (web / ".next-prev").mkdir(parents=True)
+    (web / ".next-prev" / "which").write_text("old", encoding="utf-8")
+    result = _run(
+        _functions("health_url", "answers", "put_web_back", "deploy_web")
+        + f"""
+ROOT={tmp_path}
+WEB_BUILD=""; WEB_BUILD_HEAP_MB=2048
+nice() {{ shift 2; "$@"; }}
+ionice() {{ shift 2; "$@"; }}
+pnpm() {{ [[ "$*" != *build* ]]; }}
+deploy_web
+"""
+    )
+    assert result.returncode != 0, "this build fails too"
+    assert (web / ".next" / "which").read_text() == "old", result.stderr
+
+
 def _web_build_invocations(extra: str = "") -> list[str]:
     """Run `deploy_web` with pnpm, pm2, nice and ionice stubbed; return what each recorded."""
     result = _run(

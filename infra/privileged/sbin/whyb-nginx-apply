@@ -253,6 +253,9 @@ if ! { install_all && nginx -t; }; then
      Staged: $STAGING_ROOT     Backup of the previous set: $backup"
 fi
 
-systemctl reload nginx
+systemctl reload nginx || die "the new config is installed and passes 'nginx -t', but nginx did not
+     take the reload (above), so the edge still runs the previous one, or is not running at all:
+       systemctl status nginx
+     Once it is up it reads the new files by itself. The previous set is in $backup."
 log "installed ${#destinations[@]} file(s) and reloaded nginx"
 log "previous set kept at $backup"
