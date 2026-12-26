@@ -469,7 +469,7 @@ def _say_we_pay(tenant_id: UUID, numbers: int) -> None:
             f"a client's bank is deciding a payment dispute, and only the credit held for it "
             f"keeps the wallet below zero. Its {numbers} phone number(s) are kept and we pay "
             "this month's rent, not the client. It ends when the dispute is decided: "
-            "/admin/payments/disputes."
+            "/admin/payments."
         ),
         tenant_id=str(tenant_id),
         numbers=str(numbers),

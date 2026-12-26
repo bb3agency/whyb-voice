@@ -267,7 +267,7 @@ async def apply_dispute_event(
                 "ROUTE_HANDLER",
                 "payment_dispute_opened",
                 detail="A client payment is disputed. Outbound calling is paused for that "
-                "account until the dispute is resolved: /admin/payments/disputes.",
+                "account until the dispute is resolved: /admin/payments.",
                 tenant_id=str(tenant_id),
                 dispute_id=dispute.dispute_id,
             )
@@ -448,7 +448,7 @@ async def _hold(session: AsyncSession, *, tenant_id: UUID, dispute: DisputeFacts
             "platform_fee_payment_disputed",
             detail="A platform-fee payment is disputed. Nothing was taken from the client's "
             "calling credit; outgoing calls are paused while the dispute is open. Decide on the "
-            "fee by hand: /admin/payments/disputes.",
+            "fee by hand: /admin/payments.",
             tenant_id=str(tenant_id),
             dispute_id=dispute.dispute_id,
         )
