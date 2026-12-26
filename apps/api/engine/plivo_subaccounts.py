@@ -9,9 +9,10 @@ activates only that sub-account's pending numbers; one filed on the main account
 every pending number not linked to a sub-account's, so one client's acceptance could switch on
 another's number under the wrong papers.
 
-We act with the main credentials everywhere. A sub-account's own Auth Token is returned by every
-read of it (`https://www.plivo.com/docs/account/api/subaccount.md`, read 11 Dec 2026) and is
-dropped here without being kept or logged: nothing we do needs it.
+We act with the main credentials wherever Plivo documents a `subaccount` parameter. A sub-account's
+own Auth Token is returned by every read of it (`https://www.plivo.com/docs/account/api/
+subaccount.md`, read 11 Dec 2026) and is never kept or logged: it is handed only to a request made
+as that sub-account (`PlivoCarrier.acting_as`).
 
 Vendor shapes stay in this module. The rows it reads name a sub-account either by its Auth ID or
 by a resource URI ending in it, and the application object's example spells the field
@@ -229,12 +230,17 @@ class PlivoSubaccounts:
             absent_is_success=True,
         )
 
-    async def every(self) -> list[Subaccount]:
+    async def with_tokens(self) -> list[tuple[Subaccount, str]]:
+        """Every sub-account with its own token, empty where the row has none, for a sweep that
+        acts as each (`PlivoCarrier.every_account`). Never logged or kept past it."""
         return [
-            found
+            (found, str(row.get("auth_token") or ""))
             async for row in self._pages("/Subaccount/", route="/Subaccount/", key="objects")
             if (found := _read(row)) is not None
         ]
+
+    async def every(self) -> list[Subaccount]:
+        return [found for found, _token in await self.with_tokens()]
 
 
 __all__ = [

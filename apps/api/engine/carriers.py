@@ -694,11 +694,17 @@ class PlivoCarrier:
         one broken sub-account neither blinds a sweep nor passes unseen)."""
         accounts: list[PlivoCarrier] = [self]
         unread = 0
-        for found in await PlivoSubaccounts(self.request).every():
+        for found, token in await PlivoSubaccounts(self.request).with_tokens():
             if not found.enabled:
                 continue
             try:
-                accounts.append(await self.acting_as(found.auth_id))
+                # The list gives each one's token, so a sweep asks once for a page of clients and
+                # not once more for each of them.
+                accounts.append(
+                    _SubaccountScope(self._client, found.auth_id, token)
+                    if token
+                    else await self.acting_as(found.auth_id)
+                )
             except ProblemError as exc:
                 unread += 1
                 log.warning("plivo_subaccount_unreadable", extra={"code": exc.code})

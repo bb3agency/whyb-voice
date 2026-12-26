@@ -749,6 +749,16 @@ async def test_every_account_skips_and_counts_a_sub_account_it_cannot_act_as(
     good, bad = plivo.make_subaccount("a"), plivo.make_subaccount("b")
     plivo.make_subaccount("off", enabled=False)
     plivo.subaccounts[bad]["auth_token"] = ""
+    asked: list[str] = []
+    answer = plivo.answer
+
+    def counted(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path.rsplit("/Subaccount/", 1)[1])
+        return answer(request)
+
+    plivo.answer = counted  # type: ignore[method-assign]
     main = PlivoCarrier(plivo.client())
     accounts, unread = await main.every_account()
     assert [a.subaccount for a in accounts] == [None, good] and unread == 1
+    # One request for the list, and one more only for the client whose token was not in it.
+    assert asked == ["", f"{bad}/"]
