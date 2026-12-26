@@ -772,7 +772,8 @@ def _own_dial_pace(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 @pytest.fixture(scope="module", autouse=True)
 def _module_began() -> float:
-    return time.time()
+    # To the millisecond below, as an id keeps it: a client minted in this one is the module's own.
+    return time.time_ns() // 1_000_000 / 1000
 
 
 @pytest.fixture(autouse=True)
