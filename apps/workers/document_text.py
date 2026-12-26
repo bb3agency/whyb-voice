@@ -521,7 +521,7 @@ def _extract_csv(data: bytes) -> DocumentParts:
             ),
         ) from failure
 
-    rendered, kept = _render_table(rows)
+    rendered, kept = render_table(rows)
     return DocumentParts("csv", [rendered], kept, "rows")
 
 
@@ -558,7 +558,7 @@ def _header_row(rows: Sequence[Sequence[str]]) -> int:
     return 0
 
 
-def _render_table(rows: Sequence[Sequence[object]], *, in_all: int = 0) -> tuple[str, int]:
+def render_table(rows: Sequence[Sequence[object]], *, in_all: int = 0) -> tuple[str, int]:
     """Header row + body rows → one self-describing line per row. See `serialise_row`.
 
     Returns the text and the number of rows that produced one, which is not `len(rows)`:
@@ -655,7 +655,7 @@ def _read_xlsx(data: bytes, archive: zipfile.ZipFile) -> DocumentParts:
                 # One past the most a table may have, so that a longer one is refused.
                 for row in sheet.iter_rows(max_row=MAX_ROWS_PER_TABLE + 2, max_col=MAX_COLUMNS_READ)
             ]
-            rendered, kept = _render_table(rows, in_all=sheet.max_row or 0)
+            rendered, kept = render_table(rows, in_all=sheet.max_row or 0)
             pictures = _sheet_pictures(archive, part) if part else []
             if not rendered and not pictures:
                 continue
@@ -827,7 +827,7 @@ def _read_docx(archive: zipfile.ZipFile) -> DocumentParts:
                 parts.blocks.append(line)
                 parts.unit_count += 1
         elif element.tag == f"{_W}tbl":
-            rendered, kept = _render_table(list(_table_rows(element)))
+            rendered, kept = render_table(list(_table_rows(element)))
             if rendered:
                 parts.blocks.append(rendered)
                 parts.unit_count += kept
@@ -910,11 +910,11 @@ def _is_hidden(run: ElementTree.Element) -> bool:
 def _block_text(block: ElementTree.Element) -> str:
     if block.tag == f"{_W}p":
         return _paragraph_text(block)
-    return _render_table(list(_table_rows(block)))[0]
+    return render_table(list(_table_rows(block)))[0]
 
 
 def _table_rows(table: ElementTree.Element) -> Iterator[list[str]]:
-    """A `w:tbl` as rows of cell strings, ready for `_render_table`.
+    """A `w:tbl` as rows of cell strings, ready for `render_table`.
 
     A cell holds paragraphs, not text; they are joined with a space rather than a newline
     because a cell that wrapped onto two lines is still one value, and a newline inside a
@@ -966,4 +966,5 @@ __all__ = [
     "extract_document",
     "open_ooxml",
     "read_document",
+    "render_table",
 ]

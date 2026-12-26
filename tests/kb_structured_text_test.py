@@ -8,6 +8,7 @@ in for a heading, and a section that is pure call behaviour.
 
 from __future__ import annotations
 
+import io
 import re
 import uuid
 from pathlib import Path
@@ -25,6 +26,7 @@ from apps.api.kb.structured_text import (
     read_markdown,
 )
 from apps.workers import kb_ingest
+from openpyxl import Workbook
 from sqlalchemy import text
 from tests.conftest import FakeS3
 from tests.first_run_test import _tenant
@@ -224,7 +226,12 @@ async def test_a_live_guide_read_the_old_way_is_read_again_as_a_new_version(s3: 
         stale = (
             (
                 await session.execute(
-                    text(kb_ingest._STALE_PARSE_SQL), {"version": PARSER_VERSION, "limit": 10}
+                    text(kb_ingest._STALE_PARSE_SQL),
+                    {
+                        "version": PARSER_VERSION,
+                        "limit": 10,
+                        "kinds": sorted(kb_ingest.REREAD_KINDS),
+                    },
                 )
             )
             .scalars()
@@ -248,7 +255,12 @@ async def test_a_live_guide_read_the_old_way_is_read_again_as_a_new_version(s3: 
         stale = (
             (
                 await session.execute(
-                    text(kb_ingest._STALE_PARSE_SQL), {"version": PARSER_VERSION, "limit": 10}
+                    text(kb_ingest._STALE_PARSE_SQL),
+                    {
+                        "version": PARSER_VERSION,
+                        "limit": 10,
+                        "kinds": sorted(kb_ingest.REREAD_KINDS),
+                    },
                 )
             )
             .scalars()
@@ -277,6 +289,72 @@ async def test_a_live_guide_read_the_old_way_is_read_again_as_a_new_version(s3: 
     assert await kb_ingest.reparse_kb_upload(tenant_id=tenant_id, upload_id=upload_id) == (
         "current"
     )
+
+
+async def test_a_price_list_read_the_old_way_is_read_again_by_itself(s3: FakeS3) -> None:
+    """FAILS IF: a sheet read before a share was "18%" goes on being answered as 0.18 until its
+    owner uploads it again."""
+    tenant_id = await _tenant()
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    sheet.title = "Rates"
+    sheet.append(["Item", "GST"])
+    sheet.append(["Facial", 0.18])
+    sheet["B2"].number_format = "0%"
+    buffer = io.BytesIO()
+    book.save(buffer)
+    async with tenant_session(tenant_id) as session:
+        made = await uploads.create_upload(
+            session,
+            tenant_id=tenant_id,
+            name=None,
+            filename="rates.xlsx",
+            content_type=None,
+            data=buffer.getvalue(),
+            submitted_by=None,
+            auto_approve=True,
+        )
+        source_id = uuid.UUID(str(made["source_id"]))
+        await kb_service.store_document_text(
+            session,
+            tenant_id=tenant_id,
+            source_id=source_id,
+            body="Rates\nItem: Facial; GST: 0.18",
+        )
+        await session.execute(
+            text(
+                "UPDATE kb_sources SET status = 'approved', approved_at = now(), "
+                "is_active = true WHERE id = :s"
+            ),
+            {"s": source_id},
+        )
+    upload_id = uuid.UUID(str(made["id"]))
+    assert await kb_ingest.reparse_kb_upload(tenant_id=tenant_id, upload_id=upload_id) == (
+        "new_version"
+    )
+    async with tenant_session(tenant_id) as session:
+        new = (
+            await session.execute(
+                text(
+                    "SELECT s.id, u.source_kind, u.content_type FROM kb_sources s "
+                    "JOIN kb_uploads u ON u.source_id = s.id WHERE s.id <> :s"
+                ),
+                {"s": source_id},
+            )
+        ).one()
+    assert new.source_kind == "xlsx" and "spreadsheet" in new.content_type
+    payload = {"tenant_id": str(tenant_id), "source_id": str(new.id), "may_self_approve": False}
+    assert await kb_ingest.ingest_kb_source({}, payload) == "awaiting_review"
+    async with tenant_session(tenant_id) as session:
+        words = await session.scalar(
+            text("SELECT content FROM kb_documents WHERE source_id = :s"), {"s": new.id}
+        )
+        read_by = await session.scalar(
+            text("SELECT text_parser FROM kb_uploads WHERE source_id = :s"), {"s": new.id}
+        )
+    assert words == "Rates\nItem: Facial; GST: 18%"
+    assert read_by == PARSER_VERSION, "the new version is not read again on the next tick"
 
 
 async def test_a_plain_text_upload_is_stamped_and_left_alone(s3: FakeS3) -> None:

@@ -188,6 +188,76 @@ def test_a_page_keeps_its_visible_words_and_drops_scripts_and_styles() -> None:
     assert kb_read.page_text(html) == "Prices\n\nThali & curd: 180\n\nOpen daily"
 
 
+def test_a_price_list_on_a_page_keeps_each_price_under_its_name() -> None:
+    """FAILS IF: the cells of a web page's table run together, "Biryani" 120 and 200 becoming
+    "Biryani120200"."""
+    page = (
+        "<h1>Menu</h1><table><caption>From July</caption>"
+        "<tr><th>Item<th>Half<th>Full"
+        "<tr><td>Biryani</td><td><b>120</b></td><td><p>200</p></td></tr>"
+        "<tr><td>Meals<td colspan=2>90</tr>"
+        "<tr><td rowspan=2>Tea</td><td>10</td><td>20</td></tr><tr><td>12</td><td>24</td></tr>"
+        "</table><p>Open daily</p>"
+    )
+    assert kb_read.page_text(page.encode()) == (
+        "Menu\n\nFrom July\n\nItem: Biryani; Half: 120; Full: 200\nItem: Meals; Half: 90\n"
+        "Item: Tea; Half: 10; Full: 20\nItem: Tea; Half: 12; Full: 24\n\nOpen daily"
+    )
+
+
+def test_a_page_laid_out_in_a_table_keeps_its_paragraphs() -> None:
+    words = "We are open every day of the week. " * 10
+    page = (
+        f"<table><tr><td>Home</td><td><p>{words}</p><p>Call us</p>"
+        "<table><tr><td>Idli</td><td>40</td></tr></table></td></tr></table>"
+    )
+    read = kb_read.page_text(page.encode())
+    assert read == f"Home\n\n{words.strip()}\n\nCall us\n\nIdli; 40"
+
+
+def test_a_small_page_cannot_ask_for_a_huge_table() -> None:
+    page = b"<table>" + b"<tr><td colspan=999 rowspan=999>x" * 4_000 + b"</table>"
+    assert len(kb_read.page_text(page)) < 1_000_000
+
+
+async def test_a_link_that_opens_a_file_is_not_read_as_words(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FAILS IF: the bytes of a linked PDF become what the agents know."""
+
+    async def _file(_url: str) -> bytes:
+        return b"%PDF-1.7\n1 0 obj << /Type /Catalog >> stream BT (Idli 40) Tj ET endstream"
+
+    monkeypatch.setattr("apps.workers.kb_ingest.fetch_page", _file)
+    tenant_id, _agent_id = await _tenant_with_published_agent()
+    async with tenant_session(tenant_id) as session:
+        made = await uploads.create_link(
+            session,
+            tenant_id=tenant_id,
+            name="Menu",
+            url="https://example.com/menu.pdf",
+            submitted_by=None,
+            auto_approve=True,
+        )
+        source_id = uuid.UUID(str(made["source_id"]))
+        assert (
+            await kb_read.read_saved_copy(session, tenant_id=tenant_id, source_id=source_id)
+            == "failed"
+        )
+        row = (
+            await session.execute(
+                text(
+                    "SELECT read_state, read_detail, (SELECT count(*) FROM kb_documents d "
+                    "WHERE d.source_id = u.source_id) AS words FROM kb_uploads u "
+                    "WHERE source_id = :s"
+                ),
+                {"s": source_id},
+            )
+        ).one()
+    assert (row.read_state, row.words) == ("failed", 0)
+    assert "upload it here" in row.read_detail
+
+
 async def test_an_uploaded_pdf_is_read_page_by_page_and_the_scan_is_metered(
     s3: FakeS3, monkeypatch: pytest.MonkeyPatch
 ) -> None:
