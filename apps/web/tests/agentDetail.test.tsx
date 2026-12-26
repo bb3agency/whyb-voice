@@ -1143,12 +1143,12 @@ describe("the two opening notices, as the account sets them (D-163, D-1021)", ()
 
     const panel = await waitFor(() => card("What it says at the start of every call"));
     // The one that is off is said to be off, not left out.
-    expect(panel.textContent).toContain("Every call starts by saying it is an AI, and does not say it is recorded");
+    expect(panel.textContent).toContain("Your calls start by saying it is an AI, and do not say it is recorded");
     // The guarantee is the server's own words, in the same row as the two states (hard rule 5).
     const promise = within(panel).getByText(
       "Whatever these settings say, the agent always answers honestly when a caller asks.",
     );
-    expect(promise.closest("li")?.textContent).toContain("Every call starts by saying");
+    expect(promise.closest("li")?.textContent).toContain("Your calls start by saying");
     expect(promise.closest("[hidden]")).toBeNull();
     expect(within(panel).queryAllByRole("switch")).toHaveLength(0);
     const change = within(panel).getByRole("link", { name: "Change for all calls" });
