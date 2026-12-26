@@ -17,7 +17,7 @@ import pytest
 from apps.api.campaigns import workspace
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
-from apps.api.kb import picks, service, store, uploads
+from apps.api.kb import picks, service, store, uploads, versions
 from apps.api.retrieval.query_terms import content
 from apps.workers import kb_ingest, kb_read, script_context
 from sqlalchemy import text
@@ -104,14 +104,19 @@ async def test_a_page_that_changes_every_day_leaves_the_files_in_use_on_the_list
     assert [row["review_state"] for row in listed] == ["approved", "archived", "archived"]
 
 
-async def test_removing_a_file_takes_the_versions_it_replaced_and_frees_its_name(
-    s3: FakeS3,
+@pytest.mark.parametrize("went_back", [False, True])
+async def test_removing_a_file_takes_its_other_versions_and_frees_its_name(
+    s3: FakeS3, went_back: bool
 ) -> None:
     tenant_id = await _tenant()
     first = await _file(tenant_id, "Item,Price\nTea,10\n", name="Price list")
     second = await _file(tenant_id, "Item,Price\nTea,12\n", name="Price list")
+    if went_back:
+        async with tenant_session(tenant_id) as session:
+            await versions.put_back(session, tenant_id=tenant_id, source_id=first["source_id"])
+    in_use = first if went_back else second
     async with tenant_session(tenant_id) as session:
-        await uploads.remove_upload(session, tenant_id=tenant_id, upload_id=second["id"])
+        await uploads.remove_upload(session, tenant_id=tenant_id, upload_id=in_use["id"])
     async with tenant_session(tenant_id) as session:
         left = await session.scalar(text("SELECT count(*) FROM kb_sources WHERE kind = 'file'"))
         named = await uploads.name_for_new_item(

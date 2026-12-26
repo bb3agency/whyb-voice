@@ -901,11 +901,12 @@ _FILED_FOR_LINK_SQL: Final = (
 )
 
 
-#: The versions a file or link replaced, each with its upload. They are on no list, so once the
-#: item is removed nobody could remove them, and they would hold its name.
-_REPLACED_BY_SQL: Final = (
+#: The other versions of a file or link that are off the agents, each with its upload: those it
+#: replaced, and those an operator went back from (`kb/versions`). They are on no list, so once
+#: the item is removed nobody could remove them, and they would hold its name.
+_OFF_THE_AGENTS_SQL: Final = (
     "SELECT o.id, ou.id FROM kb_sources s "
-    "JOIN kb_sources o ON o.tenant_id = s.tenant_id AND o.name = s.name AND o.version < s.version "
+    "JOIN kb_sources o ON o.tenant_id = s.tenant_id AND o.name = s.name AND o.id <> s.id "
     "JOIN kb_uploads ou ON ou.source_id = o.id "
     "WHERE s.id = :sid AND s.tenant_id = :tid AND o.status = 'archived' ORDER BY o.version"
 )
@@ -921,7 +922,7 @@ async def drop_stored_files(session: AsyncSession, *, tenant_id: UUID, upload_id
 
 
 async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UUID) -> None:
-    """Take an upload off the agents and delete it, with the versions it replaced: the screen
+    """Take an upload off the agents and delete it, with its versions no agent uses: the screen
     says our copy is deleted. Removing a version that was itself replaced takes only that one.
 
     `withdraw_source` runs first, under the same lock a publish takes, so the agents' T0
@@ -965,15 +966,15 @@ async def remove_upload(session: AsyncSession, *, tenant_id: UUID, upload_id: UU
     ).scalar()
     await withdraw_source(session, tenant_id=tenant_id, source_id=source_id)
     filed: Sequence[Any] = []
-    replaced: Sequence[Any] = []
+    off: Sequence[Any] = []
     if not superseded:
         params = {"sid": source_id, "tid": tenant_id}
         # A changed page we read for this link is the same link, waiting for its publish.
         filed = (await session.execute(text(_FILED_FOR_LINK_SQL), params)).all()
-        replaced = (await session.execute(text(_REPLACED_BY_SQL), params)).all()
+        off = (await session.execute(text(_OFF_THE_AGENTS_SQL), params)).all()
     for later_source, _later_upload in filed:
         await withdraw_source(session, tenant_id=tenant_id, source_id=UUID(str(later_source)))
-    for gone, its_upload in [(source_id, upload_id), *filed, *replaced]:
+    for gone, its_upload in [(source_id, upload_id), *filed, *off]:
         await session.execute(text("DELETE FROM kb_sources WHERE id = :sid"), {"sid": gone})
         await drop_stored_files(session, tenant_id=tenant_id, upload_id=UUID(str(its_upload)))
     log.info("kb_upload_removed", extra={"upload_id": str(upload_id), "source_id": str(source_id)})
