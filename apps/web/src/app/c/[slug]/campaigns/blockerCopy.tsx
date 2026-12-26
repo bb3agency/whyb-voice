@@ -83,7 +83,7 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
   },
   agent_inbound_only: {
     text: "This agent only answers calls.",
-    why: "Choose an agent that makes calls, or change this one in Agents.",
+    why: "Choose an agent that makes calls, or set this one to make calls too.",
     owner: "client",
   },
   disclosure_missing: {
@@ -294,6 +294,9 @@ export function fixDestination(
   if ((rule === "script_promotional" || rule === "truthful_answer_drift") && agentId)
     return { href: at(`/agents/${agentId}`), label: "Open the agent" };
   if (rule === "truthful_answer_drift") return { href: at("/agents"), label: "Open Agents" };
+  // The fragment after the realm query, so a view-as session keeps both.
+  if (rule === "agent_inbound_only" && agentId)
+    return { href: `${at(`/agents/${agentId}?section=settings`)}#what-it-is`, label: "Open the agent" };
   if (rule === "no_credits" || rule === "trial_campaigns_unavailable")
     return { href: at("/billing?tab=credits"), label: "Add credit" };
   if (rule === "spend_cap") return { href: at("/billing?tab=usage#spending-limit"), label: "Raise spending limit" };

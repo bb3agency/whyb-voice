@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import { WHAT_IT_IS_ANCHOR } from "@/app/c/[slug]/agents/[agentId]/sections/agentSections";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -217,5 +218,12 @@ describe("the campaign screens' default view", () => {
     );
     await screen.findByText("Not calling anyone right now");
     expect(tooLong(visibleLines(container))).toEqual([]);
+  });
+
+  it("takes an agent that only answers calls to the place where that is set", () => {
+    expect(blockerDestination("agent_inbound_only", (path) => `/c/acme${path}`, "camp", "a1")).toEqual({
+      href: `/c/acme/agents/a1?section=settings#${WHAT_IT_IS_ANCHOR}`,
+      label: "Open the agent",
+    });
   });
 });
