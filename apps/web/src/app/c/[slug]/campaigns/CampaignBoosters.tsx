@@ -794,7 +794,11 @@ export function TestCallSection(props: Common) {
           disabled={!props.canWrite}
           title={props.refusal}
           aria-label="Call me: test call"
-          onClick={() => setPress((n) => n + 1)}
+          onClick={(event) => {
+            // The press opens the row, which takes this button away: the keyboard stays on the row.
+            event.currentTarget.closest("section")?.querySelector<HTMLElement>("h2 button")?.focus({ preventScroll: true });
+            setPress((n) => n + 1);
+          }}
         >
           <PhoneCall aria-hidden className="h-3.5 w-3.5" />
           <span className="max-sm:sr-only">Call me</span>

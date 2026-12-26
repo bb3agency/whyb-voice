@@ -284,7 +284,7 @@ describe("what a campaign or line notes", () => {
       "acme",
       client,
     );
-    fireEvent.click(await screen.findByRole("button", { name: /^Edit Area/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Change Area/ }));
     fireEvent.change(screen.getByDisplayValue("Area"), { target: { value: "Area of town" } });
 
     table[PATH] = notes("d2", "Area", "Budget");
@@ -296,7 +296,7 @@ describe("what a campaign or line notes", () => {
     const sent = calls.find((c) => c.method === "PUT" && c.path === PATH);
     expect(JSON.parse(sent!.body!).expected_digest).toBe("d1");
     fireEvent.click(load);
-    expect(await screen.findByRole("button", { name: /^Edit Budget/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Change Budget/ })).toBeTruthy();
     expect(screen.queryByDisplayValue("Area of town")).toBeNull();
   });
 
@@ -309,10 +309,10 @@ describe("what a campaign or line notes", () => {
       "acme",
       client,
     );
-    expect(await screen.findByRole("button", { name: /^Edit Area/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Change Area/ })).toBeTruthy();
     table[PATH] = notes("d2", "Area", "Budget");
     await reread(client);
-    expect(await screen.findByRole("button", { name: /^Edit Budget/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Change Budget/ })).toBeTruthy();
   });
 });
 

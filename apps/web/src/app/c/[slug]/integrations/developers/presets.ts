@@ -26,7 +26,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: "call",
     label: "Place calls",
-    hint: "Everything above, plus calling people, campaigns and sending leads in.",
+    hint: "Read results, call people, run campaigns, send leads in.",
     scopes: [...READ, "leads:dispatch", "wallet:read"],
   },
   {
@@ -38,7 +38,7 @@ export const PRESETS: readonly Preset[] = [
   {
     id: "dnc",
     label: "Keep the do-not-call list",
-    hint: "Read the list, add and remove numbers. It can also place calls.",
+    hint: "Add and remove numbers. It can also place calls.",
     scopes: ["org:read", "leads:read", "leads:dispatch"],
   },
   {

@@ -9,6 +9,7 @@ import { useClientSession } from "@/lib/api/session";
 import { ANY, matchesShelf, openingLanguage, shelfChoices, shelfFacts, shelfGroups } from "@/lib/voiceShelf";
 
 import { OWNER_ME, agentRow } from "./fixtures/sharedReads";
+import { agentPageReads } from "./fixtures/agentRows";
 import { renderClientPage as renderPage } from "./harness";
 
 /*
@@ -107,7 +108,11 @@ describe("a voice that does not speak the agent's main language", () => {
   });
 
   it("says so where the agent's language is changed, before it is saved", async () => {
-    await renderClientPage(<Identity />, { ...reads("te-IN", "engine:arjun"), "/v1/me": OWNER_ME });
+    await renderClientPage(<Identity />, {
+      ...reads("te-IN", "engine:arjun"),
+      ...agentPageReads(AGENT),
+      "/v1/me": OWNER_ME,
+    });
     fireEvent.click(await screen.findByRole("button", { name: "Change: Main language" }));
     const picker = await screen.findByRole("combobox", { name: "Main language" });
     await within(picker).findByRole("option", { name: /Hindi/ });

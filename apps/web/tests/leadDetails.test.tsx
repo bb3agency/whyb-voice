@@ -786,6 +786,12 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     expect(await screen.findByText(/^Nothing to change, checked 25 Oct, 5:30\spm\.$/)).toBeTruthy();
   });
 
+  /** Each suggested change as it reads on screen. */
+  const sentences = () =>
+    screen
+      .queryAllByRole("button", { name: /^(Why\?|Hide): / })
+      .map((why) => (why.closest("li")?.querySelector("p")?.textContent ?? "").replace(/\s+/g, " ").replace(/ ,/g, ",").trim());
+
   it("shows each change with why, and accepting one asks the server and re-reads the list", async () => {
     const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
@@ -798,12 +804,10 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
         remaining: suggestions({ suggestions: [NEW] }),
       },
     });
-    await screen.findByRole("heading", { name: "Suggested changes (2)" });
-    expect(screen.getByText("Add to BHK")).toBeTruthy();
-    expect(screen.getByText("6BHK")).toBeTruthy();
+    await screen.findByRole("heading", { name: "2 suggestions" });
+    // Each change is one sentence, with its choices standing in it.
+    expect(sentences()).toEqual(["Add 6BHK to BHK", "New detail: Facing East, West"]);
     expect(screen.getByText(/3 callers asked/)).toBeTruthy();
-    expect(screen.getByText("New detail: Facing")).toBeTruthy();
-    expect(screen.getByText("East")).toBeTruthy();
     expect(screen.getByText(/^Script/)).toBeTruthy();
     // The reason waits behind "Why?" so the list stays short on a phone.
     expect(screen.queryByText("Three callers asked for a six bedroom flat.")).toBeNull();
@@ -812,7 +816,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
 
     const before = calls.filter((c) => c.path === "/v1/inbound-lines/l1/notes").length;
     fireEvent.click(screen.getAllByRole("button", { name: /^Accept: / })[0]);
-    await waitFor(() => expect(screen.queryByText("Add to BHK")).toBeNull());
+    await waitFor(() => expect(sentences()).toEqual(["New detail: Facing East, West"]));
     expect(calls.some((c) => c.method === "POST" && c.path === `${BASE}/0123456789abcdef/accept`)).toBe(true);
     await waitFor(() => {
       expect(calls.filter((c) => c.path === "/v1/inbound-lines/l1/notes").length).toBeGreaterThan(before);
@@ -838,10 +842,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       "/v1/inbound-lines/l1/notes": BHK_NOTES,
       [BASE]: suggestions({ suggestions: [GONE, NEW] }),
     });
-    await screen.findByRole("heading", { name: "Suggested changes (2)" });
-    expect(screen.getByText("Stop noting 2 details")).toBeTruthy();
-    const details = screen.getByRole("list", { name: "Details" });
-    expect(details.textContent).toContain("Setup Progress");
+    await screen.findByRole("heading", { name: "2 suggestions" });
+    expect(sentences()[0]).toBe("Stop noting Setup Progress, Phone Type");
     expect(screen.getByText("Phone Type").className).toContain("line-through");
     // Under it, which of the server's reasons it is, not the source's general "What it's for".
     expect(screen.getByText(/^Not in your request's details/)).toBeTruthy();
@@ -872,8 +874,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
         ],
       }),
     });
-    await screen.findByRole("heading", { name: "Suggested changes (2)" });
-    expect(screen.getAllByText("Stop noting 1 detail")).toHaveLength(2);
+    await screen.findByRole("heading", { name: "2 suggestions" });
+    expect(sentences()).toEqual(["Stop noting Phone Type", "Stop noting Setup Progress"]);
     expect(screen.getByText(/^Already on every call/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Not now: Stop noting 1 detail, Not in your request's details" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Not now: Stop noting 1 detail, Already on every call" })).toBeTruthy();
@@ -900,9 +902,9 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       },
     });
     await screen.findByText("The suggestions could not be read.");
-    expect(screen.getByRole("heading", { name: "Suggested changes" })).toBeTruthy();
+    expect(screen.getByText("The suggested changes did not load.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await screen.findByRole("heading", { name: "Suggested changes (2)" });
+    await screen.findByRole("heading", { name: "2 suggestions" });
     expect(calls.filter((c) => c.method === "GET" && c.path === BASE).length).toBeGreaterThan(1);
   });
 
@@ -927,7 +929,7 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
         },
       },
     );
-    await screen.findByRole("heading", { name: "Suggested changes (2)" });
+    await screen.findByRole("heading", { name: "2 suggestions" });
     fireEvent.click(screen.getAllByRole("button", { name: /^Accept: / })[0]);
     expect(await screen.findByText("Added to BHK")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
@@ -948,9 +950,9 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
       [BASE]: suggestions(),
       [`POST ${BASE}/accept`]: { accepted: [ADD, NEW], remaining: suggestions({ suggestions: [] }) },
     });
-    await screen.findByRole("heading", { name: "Suggested changes (2)" });
-    fireEvent.click(screen.getByRole("button", { name: "Accept all 2" }));
-    await waitFor(() => expect(screen.queryByText("New detail: Facing")).toBeNull());
+    await screen.findByRole("heading", { name: "2 suggestions" });
+    fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
+    await waitFor(() => expect(sentences()).toEqual([]));
     const posts = calls.filter((c) => c.method === "POST" && c.path.startsWith(BASE));
     expect(posts.map((c) => [c.path, JSON.parse(c.body ?? "null")])).toEqual([[`${BASE}/accept`, { ids: [ADD.id, NEW.id] }]]);
   });
@@ -978,8 +980,8 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
         });
       },
     });
-    await screen.findByRole("heading", { name: "Suggested changes (2)" });
-    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByRole("heading", { name: "2 suggestions" });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     const reads = () => calls.filter((c) => c.method === "GET" && c.path === NOTES_PATH).length;
     const before = reads();
 
@@ -987,10 +989,10 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
     expect(await screen.findByText("The calling platform did not answer.")).toBeTruthy();
     // The editor re-read the list the accept saved, and the message outlived its remount.
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Suggested changes (1)" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "1 suggestion" })).toBeTruthy());
     expect(screen.getByText("The calling platform did not answer.")).toBeTruthy();
     // Nothing is unsaved, and Save over the saved list is still offered: it is the retry.
-    expect(screen.queryByText("You have unsaved changes.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "Save again" }));
@@ -1013,9 +1015,9 @@ describe("suggested changes to what a job notes (D-889, D-1029)", () => {
         remaining: suggestions({ suggestions: [ADD] }),
       },
     });
-    await screen.findByRole("heading", { name: "Suggested changes (2)" });
+    await screen.findByRole("heading", { name: "2 suggestions" });
     fireEvent.click(screen.getByRole("button", { name: "Not now: New detail: Facing" }));
-    await waitFor(() => expect(screen.queryByText("New detail: Facing")).toBeNull());
+    await waitFor(() => expect(sentences()).toEqual(["Add 6BHK to BHK"]));
     expect(calls.some((c) => c.method === "POST" && c.path === `${BASE}/fedcba9876543210/dismiss`)).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: /Add a detail/ }));

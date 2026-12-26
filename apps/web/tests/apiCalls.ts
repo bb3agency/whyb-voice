@@ -1,8 +1,11 @@
-import { resolve } from "node:path";
+import { resolve as resolvePath, sep } from "node:path";
 
 import ts from "typescript";
 
 import { WEB_ROOT } from "./copyScan";
+
+/** As the compiler names a file: with forward slashes on Windows too. */
+const resolve = (...parts: string[]) => resolvePath(...parts).split(sep).join("/");
 
 /**
  * EVERY REQUEST THE APP MAKES, read off the program: its method, its path and the fields of

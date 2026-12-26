@@ -207,7 +207,7 @@ export const ROLE_COPY: Record<string, { label: string; can: string }> = {
   },
   staff: {
     label: "Staff",
-    can: "Leads and calls, with phone numbers. No billing, campaigns, team or exports.",
+    can: "Leads, calls, numbers. No billing, campaigns, team, exports.",
   },
 };
 

@@ -1159,7 +1159,8 @@ export function ProblemNotice({
     Boolean(onRetry) &&
     (what !== undefined || problem === null || problem.retryable || (problem.wasRead && ours));
   // Beside "Try again" a sentence that says only that is the button read twice.
-  const advice = allAtFields ? "" : (problem?.remediation?.trim() ?? "");
+  // A conflict's advice names a way on that no field says ("choose sunrise-clinic-2").
+  const advice = allAtFields && problem?.status === 422 ? "" : (problem?.remediation?.trim() ?? "");
   const remediation = canRetry && (what !== undefined || TRY_AGAIN.exec(advice)?.[0] === advice) ? advice.replace(TRY_AGAIN, "") : advice;
   // A RESPONSE THAT ARRIVED speaks for itself: its own headline above its own sentence.
   // Only a received problem (`status > 0`) gets the headline — the browser's own problems
