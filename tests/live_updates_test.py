@@ -470,6 +470,48 @@ def test_a_full_queue_asks_the_browser_to_resync() -> None:
     assert sub.queue.qsize() == hub.QUEUE_MAX
 
 
+async def test_a_stream_that_joins_while_the_last_one_leaves_waits_to_be_heard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The old subscription is being closed: a stream told it is connected would miss notes."""
+    closing, closed = asyncio.Event(), asyncio.Event()
+    subscribed = 0
+
+    class _PubSub:
+        async def psubscribe(self, _pattern: str) -> None:
+            nonlocal subscribed
+            subscribed += 1
+
+        async def get_message(self, **_wait: Any) -> None:
+            await asyncio.sleep(0)
+
+        async def aclose(self) -> None:
+            closing.set()
+            await closed.wait()
+
+    class _Client:
+        def pubsub(self, **_kwargs: Any) -> _PubSub:
+            return _PubSub()
+
+        async def aclose(self) -> None: ...
+
+    monkeypatch.setattr(hub.Redis, "from_url", lambda *_a, **_k: _Client())
+    live_hub = hub.LiveHub()
+    first = live_hub.subscribe("a")
+    assert await live_hub.wait_connected(5)
+    live_hub.unsubscribe(first)
+    await asyncio.wait_for(closing.wait(), 5)
+    live_hub.subscribe("b")
+    try:
+        assert not await live_hub.wait_connected(0.05)
+        closed.set()
+        assert await live_hub.wait_connected(5)
+        assert subscribed == 2
+    finally:
+        closed.set()
+        await live_hub.stop()
+
+
 # ------------------------------------------------------------------ the session re-check
 
 

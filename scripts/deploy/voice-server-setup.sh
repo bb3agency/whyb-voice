@@ -124,9 +124,13 @@ packages() {
 
 # archive <name> <key address> <the keys it may hold> <its line>
 archive() {
-  local name=$1 address=$2 keys=$3 line=$4 ring="/etc/apt/keyrings/$1.gpg" work held
+  local name=$1 address=$2 keys=$3 line=$4 ring="/etc/apt/keyrings/$1.gpg" work held host
+  host="${address#https://}"; host="${host%%/*}"
+  # What it holds has been read as well: a run that stopped before that would otherwise go on to
+  # install Ubuntu's own nginx.
   if [[ -f "$ring" && -f "/etc/apt/sources.list.d/$name.list" ]] \
-     && [[ "$(cat "/etc/apt/sources.list.d/$name.list")" == "$line" ]]; then
+     && [[ "$(cat "/etc/apt/sources.list.d/$name.list")" == "$line" ]] \
+     && [[ -n "$(find /var/lib/apt/lists -maxdepth 1 -name "${host}_*Release" -print -quit)" ]]; then
     ok "$name comes from its makers"; return 0
   fi
   if (( LOOK )); then printf 'would    take %s from its makers\n' "$name"; return 0; fi
