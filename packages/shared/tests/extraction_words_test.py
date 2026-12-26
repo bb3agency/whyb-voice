@@ -46,11 +46,11 @@ def test_a_figure_beside_a_feeling_is_kept_whole(written: str, kept: str) -> Non
 
 
 def test_a_summary_with_a_long_gap_is_read_at_once() -> None:
-    began = time.monotonic()
+    began = time.process_time()
     assert without_feelings("The caller was happy" + " " * 1500 + "and agreed to pay.") == (
         "The caller agreed to pay."
     )
-    assert time.monotonic() - began < 1
+    assert time.process_time() - began < 1
 
 
 def test_only_a_name_is_written_the_business_way() -> None:
