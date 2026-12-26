@@ -25,6 +25,7 @@ import {
   type AgentMistake,
   type MistakeState,
 } from "@/lib/api/callMistakes";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
 import { ShowAll } from "@/components/showAll";
@@ -146,6 +147,7 @@ function MistakeRow({
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const undo = useUndoMistakeFix(session, agentId);
+  const write = useWriteAccess(session, "org:manage", "undo a fix");
   // The failure is shown beside the row (ProblemNotice below), so it is not toasted too.
   const undoFeedback = useActionFeedback(undo, { errorDisplay: "inline" });
 
@@ -203,6 +205,8 @@ function MistakeRow({
               status={undoFeedback.status}
               pendingLabel="Undoing…"
               successLabel="Undone"
+              disabled={!write.allowed}
+              title={write.reason ?? undefined}
               onClick={() => undoFeedback.run(mistake.kind)}
             >
               Undo our fix

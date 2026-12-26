@@ -25,6 +25,7 @@ import {
   useRemoveCampaignTestCall,
   type CampaignTestCallItem,
 } from "@/lib/api/campaignWorkspace";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 
 import { useRecordingLink } from "../calls/[callId]/transcriptAccess";
@@ -132,6 +133,7 @@ function TestCallRow({
 }) {
   const { session, href } = useClientRealm();
   const link = useRecordingLink(session, call.call_id);
+  const listen = useWriteAccess(session, "calls:read_raw", "play recordings");
   useActionFeedback(link, { errorDisplay: "inline-only" });
   // As on the call's own page (`RecordingCard`): a re-mint clears `link.data`, so the last
   // link is held or the player unmounts mid-play, and one re-mint per row, whose failure is
@@ -169,6 +171,8 @@ function TestCallRow({
               variant="secondary-sm"
               status={link.isPending ? "pending" : "idle"}
               pendingLabel="Opening…"
+              disabled={!listen.allowed}
+              title={listen.reason ?? undefined}
               aria-label={`Play recording: test call of ${formatIST(call.placed_at)}`}
               onClick={() => link.mutate()}
             >

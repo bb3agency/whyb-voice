@@ -41,12 +41,19 @@ const HEALS = `${FLEET_SPEECH_HEALS_PATH}?limit=${FLEET_FIXES_LIMIT + 1}`;
 const OWNER: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["agents:read", "calls:read", "org:read"],
+  permissions: ["agents:read", "calls:read", "org:manage", "org:read"],
   realm: "client",
   role: "owner",
   user_id: "user_1",
   organization: null,
 };
+
+/** The Undo once the account's permissions are in: held until then. */
+async function undoReady() {
+  const undo = await screen.findByRole("button", { name: "Undo our fix: Said the same line again" });
+  await waitFor(() => expect(undo.hasAttribute("disabled")).toBe(false));
+  return undo;
+}
 
 function mistake(over: Partial<AgentMistake> = {}): AgentMistake {
   return {
@@ -221,10 +228,20 @@ describe("the Training tab's mistakes on real calls", () => {
     );
     const reads = () => calls.filter((c) => c.path === agentMistakesPath("agent-1")).length;
     const before = reads();
-    fireEvent.click(await screen.findByRole("button", { name: "Undo our fix: Said the same line again" }));
+    fireEvent.click(await undoReady());
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     expect(calls.find((c) => c.method === "POST")?.path).toBe(mistakeUndoPath("agent-1", "said_again"));
     await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  });
+
+  it("holds the undo for staff, with who may", async () => {
+    const { calls } = await renderCard([mistake({ state: "script_live", can_undo: true })], {
+      "/v1/me": { ...OWNER, role: "staff", permissions: ["agents:read", "calls:read", "org:read"] },
+    });
+    const undo = await screen.findByRole("button", { name: "Undo our fix: Said the same line again" });
+    await waitFor(() => expect(undo.getAttribute("title")).toBe("Only an account owner can undo a fix."));
+    fireEvent.click(undo);
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
   it("shows why an undo was refused", async () => {
@@ -234,7 +251,7 @@ describe("the Training tab's mistakes on real calls", () => {
         title: "Your script changed after this fix, so it cannot be undone on its own.",
       }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Undo our fix: Said the same line again" }));
+    fireEvent.click(await undoReady());
     expect((await screen.findByRole("alert")).textContent).toContain("cannot be undone on its own");
   });
 
