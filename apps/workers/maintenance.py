@@ -137,8 +137,18 @@ NOTIFY_JOB = "notify_maintenance"
 
 #: The three notices a client gets, plus the amendment. `advance` goes out
 #: `ADVANCE_NOTICE` before the window; `active` when the portal actually closes; `ended`
-#: when it opens again; `amended` whenever an announced window's client-visible facts move.
-NOTICE_KINDS: Final = frozenset({"advance", "amended", "active", "ended"})
+#: when it opens again; `amended` whenever an announced window's client-visible facts move;
+#: `cancelled` when an announced window is called off.
+NOTICE_KINDS: Final = frozenset({"advance", "amended", "active", "ended", "cancelled"})
+
+#: Called off after clients were told of it, and they have not been told that yet. A window
+#: called off never ends, so its unused `ended` stamp is the claim. Only a recent one: an old
+#: window's correction would puzzle more than help.
+_CALLED_OFF_SQL: Final = text(
+    "SELECT id FROM platform_maintenance_windows WHERE state = 'cancelled' "
+    "AND advance_notice_at IS NOT NULL AND ended_notice_at IS NULL "
+    "AND cancelled_at > now() - interval '1 day' ORDER BY cancelled_at"
+)
 
 #: Non-terminal call statuses — the complement of `whyb_shared.events.
 #: TERMINAL_STATUSES`, spelled as SQL. Not derived from that frozenset at runtime because
@@ -580,7 +590,13 @@ async def _open_tenants() -> list[UUID]:
         return list((await session.execute(_OPEN_TENANTS_SQL)).scalars().all())
 
 
-async def _fan_out(session: AsyncSession, *, window: MaintenanceWindow, kind: NoticeKind) -> int:
+async def _fan_out(
+    session: AsyncSession,
+    *,
+    window: MaintenanceWindow,
+    kind: NoticeKind,
+    called_off: bool = False,
+) -> int:
     """Queue one notice per open client, IN THE CALLER'S TRANSACTION.
 
     Exactly-once, and the two halves of that are one transaction: `claim_notice` stamps the
@@ -605,7 +621,7 @@ async def _fan_out(session: AsyncSession, *, window: MaintenanceWindow, kind: No
             job=NOTIFY_JOB,
             payload={
                 "tenant_id": str(tenant_id),
-                "kind": kind,
+                "kind": "cancelled" if called_off else kind,
                 "window_id": str(window.id),
                 "reason": window.reason,
                 "starts_at": window.starts_at.isoformat(),
@@ -613,6 +629,14 @@ async def _fan_out(session: AsyncSession, *, window: MaintenanceWindow, kind: No
             },
         )
     return len(tenants)
+
+
+async def _tell_called_off() -> None:
+    """Tell clients that a window they were told of will not happen."""
+    async with untenanted_session() as session:
+        for window_id in (await session.scalars(_CALLED_OFF_SQL)).all():
+            window = await read_window(session, window_id)
+            await _fan_out(session, window=window, kind="ended", called_off=True)
 
 
 async def maintenance_tick(ctx: dict[str, Any]) -> str:
@@ -628,6 +652,8 @@ async def maintenance_tick(ctx: dict[str, Any]) -> str:
     """
     now = datetime.now(UTC)
     budget = WalkBudget()
+    # First, and whatever is open: another window may be booked the moment one is called off.
+    await _tell_called_off()
     async with untenanted_session() as session:
         window = await read_open_window(session)
     if window is None:
@@ -641,8 +667,10 @@ async def maintenance_tick(ctx: dict[str, Any]) -> str:
     #
     # `announced and amended_notice_at is None` is the whole condition: the advance claim
     # settles the amendment slot with it (`claim_notice`), so NULL here can only have been
-    # produced by an actual amendment to an announced window.
-    if window.announced and window.amended_notice_at is None:
+    # produced by an actual amendment to an announced window. "End now" is one too, but this
+    # same tick then ends the window, and the `ended` notice is the only one that is true.
+    ending = window.state != "scheduled" and now >= window.ends_at
+    if window.announced and window.amended_notice_at is None and not ending:
         async with untenanted_session() as session:
             await _fan_out(session, window=window, kind="amended")
 
@@ -961,6 +989,21 @@ def _compose(
                 "available again.",
                 "Any campaign that was running has resumed from exactly where it stopped. No "
                 "contact was skipped and none was called twice.",
+            ],
+            cta="Open your dashboard",
+            url=f"{CONSOLE_BASE}/c/{slug}",
+            reason=account_reason(business),
+        )
+    if kind == "cancelled":
+        first = f"The maintenance planned from {starts} to {ends} will not happen."
+        return product_email(
+            subject="Planned maintenance is called off",
+            preheader=first,
+            heading="Planned maintenance is called off",
+            lines=[
+                first,
+                "Your dashboard stays available, your phone numbers are answered as usual and "
+                "your campaigns keep calling. There is nothing you need to do.",
             ],
             cta="Open your dashboard",
             url=f"{CONSOLE_BASE}/c/{slug}",

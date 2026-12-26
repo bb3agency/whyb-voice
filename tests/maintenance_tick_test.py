@@ -37,6 +37,7 @@ from apps.api.ops.maintenance import (
     InFlight,
     activate,
     begin_drain,
+    cancel_window,
     complete_window,
     read_window,
     schedule_window,
@@ -452,6 +453,76 @@ async def test_a_window_that_ends_puts_back_what_the_one_before_it_had_not_reach
                 )
             ).one()
         assert tuple(row) == ("running", None)
+    finally:
+        await get_redis().delete(maintenance.COMPLETION_OWED_KEY)
+        await set_platform_status(mode=restore, actor_id=None)
+        await _clear()
+
+
+async def test_clients_told_of_a_window_are_told_when_it_is_called_off() -> None:
+    restore = (await get_platform_status(force_refresh=True)).mode
+    await _clear()
+    try:
+        tenant_id, _agent_id = await _live_tenant()
+        now = datetime.now(UTC)
+        times = {"starts_at": now + timedelta(hours=2), "ends_at": now + timedelta(hours=3)}
+        async with untenanted_session() as session:
+            window = await schedule_window(
+                session, reason="Moving the database.", actor_id=None, **times
+            )
+        await maintenance_tick({})
+        async with untenanted_session() as session:
+            assert await cancel_window(session, window_id=window.id)
+            # The next one is booked at once.
+            later = await schedule_window(
+                session, reason="Moving the database.", actor_id=None, **times
+            )
+        await maintenance_tick({})
+        await maintenance_tick({})
+        assert sorted(await _notices(tenant_id)) == ["advance", "advance", "cancelled"]
+        # A window nobody was told of is called off in silence.
+        async with untenanted_session() as session:
+            await session.execute(
+                text(
+                    "UPDATE platform_maintenance_windows SET advance_notice_at = NULL "
+                    "WHERE id = :id"
+                ),
+                {"id": later.id},
+            )
+            assert await cancel_window(session, window_id=later.id)
+        await maintenance_tick({})
+        assert (await _notices(tenant_id)).count("cancelled") == 1
+        payload = {
+            "kind": "cancelled",
+            "tenant_id": str(tenant_id),
+            "reason": window.reason,
+            "starts_at": window.starts_at.isoformat(),
+            "ends_at": window.ends_at.isoformat(),
+        }
+        assert await maintenance.notify_maintenance({"job_try": 1}, payload) == "sent"
+    finally:
+        await set_platform_status(mode=restore, actor_id=None)
+        await _clear()
+
+
+async def test_a_window_ended_early_sends_one_notice_and_it_says_it_is_over() -> None:
+    """Moving the end to now is an amendment by the letter; "it now runs until now" beside
+    "everything is back" would be two mails in either order."""
+    restore = (await get_platform_status(force_refresh=True)).mode
+    await _clear()
+    try:
+        tenant_id, _agent_id = await _live_tenant()
+        window_id = await _window_in("draining")
+        async with untenanted_session() as session:
+            await session.execute(
+                text(
+                    "UPDATE platform_maintenance_windows SET advance_notice_at = now() "
+                    "WHERE id = :id"
+                ),
+                {"id": window_id},
+            )
+        assert (await maintenance_tick({})).startswith("completed")
+        assert await _notices(tenant_id) == ["ended"]
     finally:
         await get_redis().delete(maintenance.COMPLETION_OWED_KEY)
         await set_platform_status(mode=restore, actor_id=None)
