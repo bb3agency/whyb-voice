@@ -1236,6 +1236,8 @@ async def test_a_rewrap_that_runs_out_of_time_goes_on_where_it_stopped(
     monkeypatch.setattr(secret_service, "_tenant_directory", directory)
     monkeypatch.setattr(secret_service, "_rewrap_rows", nothing)
     monkeypatch.setattr(secret_service, "_rewrap_texts", nothing)
+    # Another test's pass may have stopped half way under this same key.
+    await secret_service._keep_rewrap_after(secret_service.kek_ring().active.kek_id, None)
     done = [
         (await secret_service.rewrap_tenant_credentials(budget_s=-1.0)).complete for _ in range(3)
     ]
