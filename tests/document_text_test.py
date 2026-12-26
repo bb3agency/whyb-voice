@@ -19,6 +19,7 @@ import io
 import zipfile
 
 import pytest
+from apps.api.campaigns.contact_sheet import sheet_as_csv
 from apps.workers import document_text
 from apps.workers.document_text import extract_document
 from openpyxl import Workbook
@@ -691,3 +692,23 @@ def test_a_table_inside_a_cell_is_read() -> None:
         "</w:tr></w:tbl>"
     )
     assert extract_document(_docx(table), "docx").text == "Tiffins Dosa; 60"
+
+
+def test_a_contact_list_carries_the_amounts_and_dates_its_owner_sees() -> None:
+    """These fill a campaign's words. FAILS IF: somebody is told they owe 64.89999999999999, by
+    "2026-12-30 00:00:00"."""
+    rows: list[list[object]] = [
+        ["Phone", "Name", "Due", "By", "Late fee"],
+        [9876543210.0, "Ravi", 55 * 1.18, dt.datetime(2026, 12, 30), 0.02],
+        [None, None, None, None, None],
+        ["+91 98765 43211", "రవి", 500, None, None],
+    ]
+    sheet, count = sheet_as_csv(_sheet_of(rows, {"C2": "#,##0.00", "E2": "0%"}))
+    assert (count, sheet.splitlines()) == (
+        3,
+        [
+            "Phone,Name,Due,By,Late fee",
+            "9876543210,Ravi,64.9,2026-12-30,2%",
+            "+91 98765 43211,రవి,500,,",
+        ],
+    )

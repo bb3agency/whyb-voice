@@ -648,7 +648,7 @@ def _read_xlsx(data: bytes, archive: zipfile.ZipFile) -> DocumentParts:
             hidden = _hidden_columns(archive, part) if part else frozenset()
             rows = [
                 [
-                    _cell_text(cell.value, cell.number_format, is_error=cell.data_type == "e")
+                    cell_text(cell.value, cell.number_format, is_error=cell.data_type == "e")
                     for column, cell in enumerate(row, 1)
                     if column not in hidden
                 ]
@@ -776,7 +776,7 @@ def _number_shown(value: float, number_format: str) -> str:
     return f"{'0' if shown == '-0' else shown}{'%' if percent else ''}"
 
 
-def _cell_text(value: object, number_format: str | None, *, is_error: bool) -> str:
+def cell_text(value: object, number_format: str | None, *, is_error: bool) -> str:
     """One cell as the words an agent would say.
 
     A date cell arrives as a `datetime` only because openpyxl resolved a number-format code and
@@ -963,6 +963,7 @@ __all__ = [
     "DocumentParts",
     "DocumentRefusedError",
     "assemble",
+    "cell_text",
     "extract_document",
     "open_ooxml",
     "read_document",
