@@ -37,6 +37,7 @@ from apps.api.ops.maintenance import (
     InFlight,
     activate,
     begin_drain,
+    complete_window,
     read_window,
     schedule_window,
 )
@@ -417,5 +418,41 @@ async def test_a_window_ended_while_draining_keeps_the_slowdown_an_operator_set(
         assert (await maintenance_tick({})).startswith("completed")
         assert (await get_platform_status(force_refresh=True)).mode == "reduced"
     finally:
+        await set_platform_status(mode=restore, actor_id=None)
+        await _clear()
+
+
+async def test_a_window_that_ends_puts_back_what_the_one_before_it_had_not_reached() -> None:
+    """Restoring a large fleet takes several ticks, and the next window may begin meanwhile. Only
+    one unfinished restoration is remembered, so the second takes over the first one's campaigns."""
+    restore = (await get_platform_status(force_refresh=True)).mode
+    await _clear()
+    try:
+        tenant_id, agent_id = await _live_tenant()
+        campaign_id = await _campaign(tenant_id, agent_id)
+        first = await _window_in("draining")
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "UPDATE campaigns SET status = 'paused', paused_by_maintenance_id = :w "
+                    "WHERE id = :c"
+                ),
+                {"w": first, "c": campaign_id},
+            )
+        async with untenanted_session() as session:
+            # Ended, and its restoration cut off before this client.
+            assert await complete_window(session, window_id=first)
+        await _window_in("draining")
+        assert (await maintenance_tick({})).startswith("completed")
+        async with tenant_session(tenant_id) as session:
+            row = (
+                await session.execute(
+                    text("SELECT status, paused_by_maintenance_id FROM campaigns WHERE id = :c"),
+                    {"c": campaign_id},
+                )
+            ).one()
+        assert tuple(row) == ("running", None)
+    finally:
+        await get_redis().delete(maintenance.COMPLETION_OWED_KEY)
         await set_platform_status(mode=restore, actor_id=None)
         await _clear()
