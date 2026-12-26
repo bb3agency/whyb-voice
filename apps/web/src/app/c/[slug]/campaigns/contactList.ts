@@ -32,6 +32,7 @@ export const MAX_NAME = 120;
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
 /** Larger than any file whose rows could fit the body cap; refused before it is read. */
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
+export const MAX_FILE_MB = MAX_FILE_BYTES / (1024 * 1024);
 
 const RESERVED = new Set(["phone", "name"]);
 
@@ -107,7 +108,7 @@ export const WRONG_FILE = "Save it as Excel (.xlsx) or CSV, then choose it again
 export function fileProblem(file: File): string | null {
   if (!LIST_FILE.test(file.name) && file.type !== "text/csv") return WRONG_FILE;
   if (file.size === 0) return `${file.name} is empty.`;
-  return file.size > MAX_FILE_BYTES ? `${file.name} is over 4 MB. Split it into smaller files.` : null;
+  return file.size > MAX_FILE_BYTES ? `${file.name} is over ${MAX_FILE_MB} MB. Split it into smaller files.` : null;
 }
 
 /**

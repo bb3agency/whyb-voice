@@ -24,6 +24,7 @@ from apps.api.authn.otp import OTP_LIFETIME
 from apps.api.billing.display import display_inr
 from apps.api.billing.payment_admin_routes import _EVIDENCE_MAX_BYTES
 from apps.api.billing.razorpay_api import MANDATE_MAX_DEBIT_INR
+from apps.api.compliance.carrier_complaints import COMPLAINANT_WINDOW_DAYS
 from apps.api.compliance.kyc_documents import KYC_MAX_DOCUMENT_BYTES, OWNER_ID_MAX_HOLD
 from apps.api.compliance.models import (
     APPLICATION_CONSENT_WINDOW_MONTHS,
@@ -43,6 +44,7 @@ from apps.api.integrations.feed import FEED_RETENTION
 from apps.api.ops.admin_warnings import CODE_TTL as ADMIN_CODE_TTL
 from apps.api.reliability.service import replay_dead_letters
 from apps.api.team_alerts.service import CODE_TTL as CONTACT_CODE_TTL
+from apps.api.tenancy.call_lines import SELF_SERVE_LINES_MAX
 from apps.api.tenancy.setup_nudges import EVIDENCE_WINDOW
 from apps.api.whatsapp.signup import SIGNUP_STATE
 from apps.workers.settings import WorkerSettings
@@ -123,6 +125,8 @@ SAID: list[tuple[str, str]] = [
         f"one send every {_word(_minutes(RESEND_MIN_INTERVAL))} minutes and "
         f"{_word(RESEND_MAX_SENDS)} sends in all",
     ),
+    ("ops/config_catalog.py", f"past the {_word(SELF_SERVE_LINES_MAX)} it adds itself."),
+    ("ops/config_catalog.py", f"Different people within {_word(COMPLAINANT_WINDOW_DAYS)} days."),
     ("compliance/tenant_erasure.py", f"the {_KEPT['recording']}-day floor"),
 ]
 

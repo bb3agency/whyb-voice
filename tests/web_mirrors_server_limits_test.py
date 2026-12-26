@@ -16,7 +16,7 @@ from typing import Any, get_args
 
 import pytest
 from annotated_types import Le, MaxLen, MinLen
-from apps.api.agents import call_mistakes
+from apps.api.agents import call_mistakes, script_routes
 from apps.api.agents.roster import AGENT_ROSTER_LIMIT
 from apps.api.announcements import schemas as announcement_schemas
 from apps.api.announcements import service as announcement_service
@@ -25,6 +25,7 @@ from apps.api.billing import payment_admin_routes, trials
 from apps.api.billing.rates import PREPAID_TIERS
 from apps.api.callbacks import routes as callback_routes
 from apps.api.campaigns import routes as campaign_routes
+from apps.api.campaigns import service as campaigns
 from apps.api.campaigns import weekly_summary, workspace_routes
 from apps.api.compliance import consent, dnc, kyc_documents, preference_scrub
 from apps.api.copilot import attachments, routine_schemas
@@ -55,6 +56,7 @@ from apps.api.tenancy.signup_routes import SignupIn
 from apps.workers import campaign_script_ask
 from pydantic import BaseModel
 from whyb_shared import business_outcomes, call_script, cut_off, events, lead_fields
+from whyb_shared.config import Settings
 
 WEB = Path(__file__).resolve().parents[1] / "apps" / "web" / "src"
 
@@ -311,3 +313,50 @@ def test_every_set_of_call_statuses_a_screen_keeps_is_the_servers() -> None:
                 found += 1
                 assert held in known, f"{path.relative_to(WEB)}: {sorted(held)}"
     assert found >= 7
+
+
+def _object(file: str, name: str) -> dict[str, Any]:
+    """The number and number-list members of an object a screen uses until the API answers."""
+    source = (WEB / file).read_text(encoding="utf-8")
+    match = re.search(rf"^export const {name}: \w+ = \{{(?P<body>[^}}]*)\}};", source, re.MULTILINE)
+    assert match is not None, f"{file} no longer defines {name}"
+    pairs = re.findall(r"(\w+): (\d[\d_]*|\[[^\]]*\])", match["body"])
+    return {
+        key: [int(n) for n in re.findall(r"\d+", value)]
+        if value.startswith("[")
+        else int(value.replace("_", ""))
+        for key, value in pairs
+    }
+
+
+def test_the_campaign_form_starts_from_the_consoles_own_defaults() -> None:
+    fields = Settings.model_fields
+    longest = fields["campaign_retry_gap_max_minutes"].default
+    assert _object("lib/api/campaigns.ts", "DEFAULT_CAMPAIGN_LIMITS") == {
+        "max_concurrency": fields["campaign_max_concurrency"].default,
+        "max_retry_attempts": fields["campaign_max_retry_attempts"].default,
+        "retry_gap_choices": [m for m in campaigns.RETRY_GAP_MENU if m <= longest],
+    }
+
+
+def test_the_campaign_form_starts_from_the_servers_own_tries() -> None:
+    served = campaigns.DEFAULT_RETRY_POLICY
+    assert _object("lib/api/campaigns.ts", "DEFAULT_RETRY") == {
+        "max_attempts": served["max_attempts"],
+        "gaps_minutes": served["backoff_minutes"],
+    }
+
+
+def test_the_script_editor_starts_from_the_servers_own_limits() -> None:
+    limits = script_routes._limits()
+    assert _object(f"{CLIENT}/agents/[agentId]/script/scriptModel.ts", "DEFAULT_LIMITS") == {
+        "maxSections": limits.max_sections,
+        "nameMax": limits.section_title_max,
+        "detailMax": limits.section_detail_max,
+        "soundsLikeMax": limits.sounds_like_max,
+        "maxBranches": limits.max_branches,
+        "maxCollect": limits.max_collect,
+        "maxProcedureSteps": limits.max_procedure_steps,
+        "procedureStepMax": limits.procedure_step_max,
+        "procedureWaitMax": limits.procedure_wait_max,
+    }
