@@ -2131,6 +2131,10 @@ async def resume_campaigns_after_maintenance(
 ) -> list[UUID]:
     """Put back exactly the campaigns `pause_campaigns_for_maintenance` stopped.
 
+    Of this window, and of any other that is over: the tick remembers one unfinished
+    restoration, so a window that ends while the one before is still being put back takes
+    over what that one left.
+
     Returns the campaigns THIS call restarted — which is not always all of them, and the
     difference is the point of the `CASE`. Between the two edges of a window a client can
     cancel a paused campaign, or complete it, or an operator can; those rows must not be
@@ -2155,7 +2159,8 @@ async def resume_campaigns_after_maintenance(
                 "  AND a.status <> 'archived' AND a.deleted_at IS NULL) "
                 "  THEN 'running' ELSE status END, "
                 "paused_by_maintenance_id = NULL, updated_at = now() "
-                "WHERE paused_by_maintenance_id = :wid "
+                "WHERE paused_by_maintenance_id = :wid OR paused_by_maintenance_id IN "
+                "  (SELECT w.id FROM platform_maintenance_windows w WHERE w.state = 'completed') "
                 "RETURNING id, status = 'running' AS resumed"
             ),
             {"wid": window_id},

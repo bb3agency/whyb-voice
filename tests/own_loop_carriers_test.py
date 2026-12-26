@@ -696,6 +696,14 @@ def test_exotels_own_account_of_a_transferred_call_has_both_legs() -> None:
     )
     assert event is not None
     assert (event.duration_s, event.person_status, event.person_s) == (100, "completed", 60)
+    record = {
+        "CallSid": "e",
+        "Status": "completed",
+        "Leg2Status": "no-answer",
+        "Legs": [{"Leg": {"Id": 1, "OnCallDuration": 21}}, {"Leg": {"Id": 2}}],
+    }
+    asked = read_event("exotel", record)
+    assert asked is not None and asked.person_status == "no-answer"
 
 
 def _fields_of(job: dict[str, Any]) -> dict[str, Any]:

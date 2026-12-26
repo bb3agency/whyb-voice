@@ -379,6 +379,42 @@ async def test_a_copy_that_cannot_be_read_keeps_the_line_held_and_is_ledgered_on
     ]
 
 
+async def test_an_agent_that_only_calls_out_gets_its_campaigns_back() -> None:
+    """It answers no line, so the hold is refused, and the hold paused its campaigns all the same.
+    Timed only from a hold that took, it was held again at every look and never let go."""
+    tenant_id, agent_id, _ = await _published("lifeout")
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE agents SET direction = 'outbound' WHERE id = :a"), {"a": agent_id}
+        )
+    incident = await _open(tenant_id, agent_id, outcome="repaired")
+    campaign_id = uuid7()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status, "
+                "concurrency, launched_at, created_at, updated_at) VALUES (:id, :t, :a, "
+                "'Renewals', 'service', 'running', 1, now(), now(), now())"
+            ),
+            {"id": campaign_id, "t": tenant_id, "a": agent_id},
+        )
+    hold = await healer._hold(incident)
+    assert hold not in ("paused", "forwarded", "held")
+    assert await _campaign_state(tenant_id, campaign_id) == ("paused", incident.id)
+    async with untenanted_session() as session:
+        await session.execute(
+            text(
+                "UPDATE heal_incidents SET last_outcome = :o, opened_at = now() - "
+                "interval '3 hours' WHERE id = :i"
+            ),
+            {"o": f"held:{hold}", "i": incident.id},
+        )
+    later = datetime.now(UTC) + healer.MIN_HOLD + timedelta(minutes=1)
+    await healer._held_step(await _read(incident.id), now=later)
+    assert (await _read(incident.id)).last_outcome == "probation"
+    assert await _campaign_state(tenant_id, campaign_id) == ("running", None)
+
+
 # --- gone agents and clients ------------------------------------------------------------------
 
 

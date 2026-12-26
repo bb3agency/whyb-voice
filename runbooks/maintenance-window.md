@@ -73,7 +73,7 @@ The console shows what it is waiting for — calls, queued jobs, and how old the
 measurement is — plus the deadline. Three cases:
 
 * **The number is falling.** Nothing to do. A call ends when it ends; the ceiling is
-  `agents.call_cap_seconds`, at most 15 minutes.
+  the agent's own longest call, at most 60 minutes.
 * **The number is flat and the deadline is close.** Extend the drain bound on the window
   (it is editable while draining) if you would rather wait, or let it force. Forcing is
   safe: nothing is cancelled, no call is hung up, and every in-flight call still produces
@@ -95,7 +95,7 @@ they are two different things:
 
 * **Call it off** (`scheduled` only) means nothing happened — no campaign was paused, no
   agent was switched, so there is nothing to put back. Clients who were told about it are
-  told it is off.
+  emailed that it is off, by the next tick.
 * **End now** (`draining` or `active`) sets `ends_at` to this instant and nudges the
   worker, which completes the window on its next pass — within a second. Completion, in
   order: the load-shed mode is restored FIRST so clients get their portal back

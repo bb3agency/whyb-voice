@@ -442,15 +442,15 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "One opt-out, erasure, lead or escalation may need acting on by hand.",
     ),
     "webhook_intake_unavailable": _s(
-        "Call events from the voice platform are being refused",
-        "Every client: finished calls are not reaching us, and the voice platform turns the "
-        "endpoint off after five refusals.",
+        "The phone company's calls and reports are being refused",
+        "Every client on our own call service: no call is answered until the key the alarm names "
+        "is back.",
     ),
     # --- the auto-healer --------------------------------------------------------------
     "agent_line_broken": _s(
         "An agent's calls are failing",
-        "One client's callers are being handed to their fallback phone or told the line is "
-        "unavailable.",
+        "One client's callers are being cut off. The healer repairs the agent first, and takes "
+        "calls off it if that does not help.",
     ),
     "engine_platform_outage": _s(
         "A voice engine is having an outage",
@@ -699,7 +699,8 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     "platform_kek_unusable": _s("The platform encryption key cannot be used", _SECRET_AFFECTS),
     "engine_intake_kek_unusable": _s(
         "Call events from the voice platform cannot be verified",
-        "Every client: call events are refused and webhook secrets cannot be stored.",
+        "Every client: calls are not answered and what the phone company or the voice platform "
+        "says of them is refused.",
     ),
     "carrier_signing_unavailable": _s(
         "Plivo's calls cannot be verified",

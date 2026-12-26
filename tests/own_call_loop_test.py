@@ -80,7 +80,7 @@ from apps.api.reliability.engine_intake_keys import (
     sign_call_claim,
 )
 from apps.api.worker import voice_service as service
-from apps.workers import dial_recall, pipeline, recording_watch, retention, voice_calls
+from apps.workers import dial_recall, line_truth, pipeline, recording_watch, retention, voice_calls
 from apps.workers.storage import StorageUnavailableError, recording_key
 from main import app as voice_app
 from redis.exceptions import RedisError
@@ -1652,6 +1652,15 @@ async def test_a_lost_caller_on_their_business_phone_settles_once_both_legs_are_
     assert await _phone_of(call) == (310, 250) and await ingests(handle) == 2
 
 
+async def _phones_on(place: Place) -> int:
+    """The business's own phones counted as on a line now."""
+    async with tenant_session(place.tenant) as session:
+        return int(
+            await session.scalar(text("SELECT count(*) FROM relayed_calls WHERE over_at IS NULL"))
+            or 0
+        )
+
+
 async def test_exotel_rings_the_business_and_gives_the_caller_back_if_it_does_not_answer(
     place: Place, loop: httpx.AsyncClient, hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1673,11 +1682,18 @@ async def test_exotel_rings_the_business_and_gives_the_caller_back_if_it_does_no
         said = (await hooks.get(_asks("exotel/hand-over", CallSid=call, **who))).json()
     assert said["destination"] == {"numbers": [STAFF]}
     assert await voice_calls.settle_carrier_event({}, noted[0]) == "phoned"
+    async with tenant_session(place.tenant) as session:
+        await session.execute(
+            text("UPDATE relayed_calls SET began_at = began_at - interval '5 minutes'")
+        )
+    await line_truth._end_relayed(set(), datetime.now(UTC))
+    assert await _phones_on(place) == 1, "a call Plivo never had is not missing from its lists"
     # What it says of that phone is all it says of the call's end, when somebody answered.
     assert parse_qs(urlsplit(said["dial_passthru_event_url"]).query)["ref"] == [handle]
     rang = {"CallSid": call, "DialCallStatus": "busy", "DialCallDuration": "0"}
     assert await callback(handle, rang, kind="person") == "person:busy"
     assert (await records.read_call(handle)).carrier_over_at is None
+    assert await _phones_on(place) == 0, "the phone that did not answer holds no line"
     monkeypatch.setattr(service, "PART_REPORT_WAIT_S", -2.0)
     back = await _has(loop, place, call, carrier="exotel")
     assert (back["engine_call_id"], back["part"], back["first_words"]) == (handle, 1, "")
@@ -1697,8 +1713,10 @@ async def test_exotels_word_that_the_business_has_hung_up_ends_the_call(
     facts = row.facts().model_copy(update={"phoned_at": datetime.now(UTC)})
     async with tenant_session(place.tenant) as session:
         await records.save_facts(session, facts, row.id)
+        await voice_calls._write_relayed(session, place.tenant, "exotel", call, legs=1)
     await callback(handle, talked, kind="person")
     assert (await records.read_call(handle)).carrier_over_at is not None
+    assert await _phones_on(place) == 0
 
 
 async def test_a_line_that_breaks_around_a_transfer_is_one_call_and_one_transfer(

@@ -100,6 +100,26 @@ async def test_one_reading_decides_the_alarm_and_the_consoles_answer(
     assert (said.label, said.ok) == ("Our call loop", ok)
 
 
+@pytest.mark.parametrize(
+    "place,said,not_said",
+    [
+        ("pipecat_cloud", "Pipecat Cloud panel", "voice-loop-check.sh"),
+        ("our_server", "voice-loop-check.sh", "Pipecat Cloud"),
+    ],
+)
+def test_the_page_sends_a_person_to_where_the_loop_runs(
+    monkeypatch: pytest.MonkeyPatch, place: str, said: str, not_said: str
+) -> None:
+    """The loop on Pipecat Cloud has no server of ours to run a script on."""
+    details: list[str] = []
+    monkeypatch.setattr(
+        voice_loop_watch, "alert", lambda _stage, _code, **more: details.append(more["detail"])
+    )
+    monkeypatch.setattr(get_settings(), "voice_worker_runs_on", place)
+    voice_loop_watch._raise("down", LoopHealth("unreachable"))
+    assert said in details[0] and not_said not in details[0]
+
+
 async def test_a_loop_that_is_back_on_the_second_look_raises_nothing(
     asked: list[Any], raised: list[str]
 ) -> None:

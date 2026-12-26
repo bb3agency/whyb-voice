@@ -349,8 +349,8 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "plivo_price_not_compared": "attention",
     # Landline checking stopped by itself; campaigns still dial, without the count.
     "plivo_lookup_stood_down": "attention",
-    # A phone company's complaint about a client's call (TRAI's UCC process): a statutory
-    # five-business-day proof window starts, and missing it blocks the client's calling.
+    # A phone company's complaint about a client's call (TRAI's UCC process): its
+    # proof window starts, and missing it blocks the client's calling.
     "ucc_complaint_received": "page",
     "ucc_complaint_unowned": "page",
     "ucc_proof_rejected": "page",

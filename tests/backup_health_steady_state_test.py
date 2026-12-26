@@ -383,3 +383,17 @@ def test_the_health_gap(tmp_path: Path, since_s: int, alarms: bool) -> None:
     _state(tmp_path, ".whyb-health-heartbeat", str(int(time.time()) - since_s))
     _, stderr = _health(tmp_path)
     assert ("backup_health_gap" in _alarms(stderr)) is alarms, stderr
+
+
+@requires_posix_shell
+def test_a_bucket_found_bad_is_asked_again_on_the_next_run(tmp_path: Path) -> None:
+    """Asked once an hour also after a fault, three runs of four skipped the question, passed, and
+    told the outside watcher that the backups were fine."""
+    old = _walg(newest_backup_age_s=BASEBACKUP_MAX_AGE_S + DAY_S)
+    for _ in range(2):
+        code, stderr = _health(tmp_path, walg=old)
+        assert (code, _alarms(stderr)) == (1, {"base_backup_stale"}), stderr
+    # Found good, it is left alone for the hour.
+    assert _health(tmp_path)[0] == 0
+    code, stderr = _health(tmp_path, walg=old)
+    assert (code, _alarms(stderr)) == (0, set()), stderr

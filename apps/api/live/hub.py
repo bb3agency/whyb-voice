@@ -148,10 +148,12 @@ class LiveHub:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                self._connected.clear()
                 lost = True
                 log.warning("live_subscription_lost", extra={"error": type(exc).__name__})
             finally:
+                # Before the closing, which waits: a stream that joins during it hears nothing
+                # until the next subscription is made, and must wait for that one.
+                self._connected.clear()
                 # Closing a broken connection can fail too; there is nothing left to save.
                 with suppress(Exception):
                     await pubsub.aclose()

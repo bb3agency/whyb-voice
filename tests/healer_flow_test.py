@@ -16,10 +16,11 @@ from uuid import UUID
 import pytest
 from apps.api.agents import prompts
 from apps.api.agents import service as agents_service
+from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine, reset_engine_cache
-from apps.api.healer import health, incidents, ledger, protection, status
+from apps.api.healer import health, incidents, ledger, proposals, protection, status
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
@@ -797,6 +798,31 @@ async def test_a_notice_that_reached_nobody_is_retried_and_the_restore_still_goe
     assert (await _notice_state(row_id, tenant_id))[2] is not None
 
 
+async def test_a_problem_over_before_its_first_notice_is_told_once() -> None:
+    from apps.workers import healer
+
+    tenant_id, agent_id, _ = await _org("notice-over")
+    incident_id = await _incident(tenant_id=tenant_id, agent_id=agent_id)
+    async with tenant_session(tenant_id) as session:
+        row_id = await protection.client_incident(
+            session,
+            tenant_id=tenant_id,
+            incident_id=incident_id,
+            agent_id=agent_id,
+            kind="line_protected",
+        )
+        await session.execute(
+            text(
+                "UPDATE heal_client_incidents SET protection = 'paused', state = 'resolved', "
+                "opened_at = now() - interval '2 hours', resolved_at = now() - interval '1 hour' "
+                "WHERE id = :id"
+            ),
+            {"id": row_id},
+        )
+    assert await healer._notify_tenant(tenant_id) == 1
+    assert await healer._notify_tenant(tenant_id) == 0
+
+
 async def test_a_notice_another_tick_is_sending_is_skipped_not_sent_twice() -> None:
     """Two ticks overlapping (one overran its minute) must not both notify one incident."""
     import asyncio
@@ -942,3 +968,54 @@ async def test_the_client_list_shows_every_kind_of_incident_the_healer_writes() 
         listed = await client.get("/v1/healer/incidents", headers=headers)
     assert listed.status_code == 200, listed.text
     assert {item["kind"] for item in listed.json()["items"]} == set(kinds)
+
+
+async def test_a_suggested_rollback_does_not_undo_a_script_put_live_since() -> None:
+    """Suggested for script 2, then the owner put their own fix live as script 3. Approving the
+    old suggestion must not throw that fix away for script 1."""
+    tenant_id, agent_id, _ = await _published("rollback-stale")
+
+    async def new_script(words: str) -> None:
+        async with tenant_session(tenant_id) as session:
+            await prompts.insert_prompt_version(
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                body=f"[IDENTITY]\n{words}\n",
+                notes=None,
+                created_by=None,
+                apply_live=True,
+            )
+
+    async def suggest() -> UUID:
+        async with tenant_session(tenant_id) as session:
+            made = await proposals.propose_for(
+                session,
+                tenant_id=tenant_id,
+                agent_id=agent_id,
+                incident_id=None,
+                worst_signal=None,
+                since=datetime.now(UTC),
+            )
+            assert made == ["rollback_prompt"]
+            return (await proposals.pending_for_tenant(session))[0].id
+
+    await new_script("You are the receptionist. Say the price first.")
+    suggested = await suggest()
+    await new_script("You are the receptionist. Never say the price first.")
+    with pytest.raises(ProblemError) as refused:
+        async with tenant_session(tenant_id) as session:
+            await proposals.apply(
+                session, tenant_id=tenant_id, proposal_id=suggested, by=None, author=None
+            )
+    assert refused.value.code == "suggestion_out_of_date"
+    async with tenant_session(tenant_id) as session:
+        assert await proposals.expire_stale(session) == 1
+        assert await proposals.pending_for_tenant(session) == []
+    # One about the script that is live still works.
+    current = await suggest()
+    async with tenant_session(tenant_id) as session:
+        assert await proposals.expire_stale(session) == 0
+        await proposals.apply(
+            session, tenant_id=tenant_id, proposal_id=current, by=None, author=None
+        )

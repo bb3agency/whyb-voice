@@ -30,9 +30,11 @@ from typing import Any
 import httpx
 import pytest
 from apps.api.actions import credentials as creds
+from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
 from apps.api.ingest import portals
+from apps.api.ingest import routes as ingest_routes
 from apps.api.ingest.routes import PUSH_UNREADABLE_REASON, SECRET_HEADER
 from apps.api.integrations import leadsquared as lsq
 from apps.api.integrations import service as integrations_service
@@ -412,6 +414,28 @@ async def test_a_batch_past_the_cap_is_finished_by_the_senders_retry(
     assert second.status_code == 200
     assert (second.json()["accepted"], second.json()["duplicate"]) == (1, 2)
     assert len(await _leads(tenant_id)) == 3
+
+
+async def test_a_lead_we_cannot_save_does_not_keep_out_those_behind_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tenant_id, _, webhook_id = await _tenant_with_source("99acres")
+    batch = [{"phone": f"987650555{n}", "name": f"P{n}", "lead_id": f"F{n}"} for n in range(3)]
+    real = ingest_routes.ingest_lead
+
+    async def breaks_on_the_second(session: Any, *, payload: dict[str, Any], **more: Any) -> Any:
+        if payload["lead_id"] == "F1":
+            raise ProblemError(kind="transient", code="x_unavailable", title="Try", detail="Again.")
+        return await real(session, payload=payload, **more)
+
+    with monkeypatch.context() as broken:
+        broken.setattr(ingest_routes, "ingest_lead", breaks_on_the_second)
+        for _ in range(2):
+            answer = await _push(webhook_id, batch)
+            assert answer.status_code == 503, "the sender has to send the one we lost again"
+        assert sorted(name for _, name, _ in await _leads(tenant_id)) == ["P0", "P2"]
+    last = await _push(webhook_id, batch)
+    assert (last.json()["accepted"], last.json()["duplicate"]) == (1, 2)
 
 
 async def test_half_an_emoji_does_not_lose_the_lead() -> None:

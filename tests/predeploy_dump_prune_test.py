@@ -237,3 +237,20 @@ def test_the_glob_matches_the_name_the_backup_writes() -> None:
     assert fnmatchcase(_own_name(time.time()), glob)
     assert not fnmatchcase(_own_name(time.time()) + ".partial", glob)
     assert not fnmatchcase("move.dump", glob)
+
+
+@requires_posix_shell
+def test_a_dump_that_never_finished_does_not_stay_for_ever(tmp_path: Path) -> None:
+    """A host that goes down during the dump leaves `<name>.partial`, which no rule matched."""
+    directory = tmp_path / "dumps"
+    directory.mkdir()
+    [kept] = _dumps(directory, [1])
+    dead = _aged(directory / f"{_own_name(time.time() - 3 * DAY)}.partial", 3)
+    running = _aged(directory / f"{_own_name(time.time())}.partial", 0)
+    by_hand = _aged(directory / "move.dump.partial", 60)
+    said = _prune(directory, "--dry-run")
+    assert dead.name in said.stdout and running.name not in said.stdout, said.stderr
+    assert dead.exists()
+    assert _prune(directory).returncode == 0
+    assert not dead.exists()
+    assert kept.exists() and running.exists() and by_hand.exists()

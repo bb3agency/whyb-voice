@@ -1483,13 +1483,12 @@ async def _agent_repair(incident: Incident) -> None:
 
 
 async def _last_step_at(incident_id: UUID, step: str) -> datetime | None:
+    """When the incident last took this step, whatever came of it: a hold of an agent that answers
+    no line is `refused` and has paused its campaigns all the same, and is timed like any other."""
     async with untenanted_session() as session:
         value = (
             await session.execute(
-                text(
-                    "SELECT max(at) FROM heal_actions WHERE incident_id = :iid AND step = :step "
-                    "AND outcome = 'ok'"
-                ),
+                text("SELECT max(at) FROM heal_actions WHERE incident_id = :iid AND step = :step"),
                 {"iid": incident_id, "step": step},
             )
         ).scalar_one()
@@ -2244,11 +2243,13 @@ async def _notify_tenant(tenant_id: UUID, failures: Counter[str] | None = None) 
                         channels.append("undelivered")
                     if kind == "platform_outage":
                         outage_told.add(f"{kind}:{restored}")
-                    column = "restored_notified_at" if restored else "notified_at"
+                    # Over before they were first told: this notice says so, and no second does.
                     await session.execute(
                         text(
-                            f"UPDATE heal_client_incidents SET {column} = now(), "
-                            "notified_by = :by, updated_at = now() WHERE id = :id"
+                            "UPDATE heal_client_incidents SET "
+                            "notified_at = COALESCE(notified_at, now()), restored_notified_at = "
+                            "CASE WHEN state = 'resolved' THEN now() ELSE restored_notified_at "
+                            "END, notified_by = :by, updated_at = now() WHERE id = :id"
                         ),
                         {"id": row_id, "by": ",".join(channels)},
                     )

@@ -169,3 +169,36 @@ def test_processor_time_taken_is_since_the_last_report_and_survives_a_restart(
 ) -> None:
     # "all ticks, stolen ticks": 10% of the first thousand, half of the next, then a restart.
     assert _steal(tmp_path, "1000 100", "1200 200", "1200 200", "50 5") == ["10", "50", "0", "10"]
+
+
+def _archive(tmp_path: Path, update: str) -> tuple[int, str]:
+    """`archive nginx` against folders of our own, with `apt-get update` as `update`."""
+    apt = tmp_path / "apt"
+    for folder in ("etc/keyrings", "etc/sources.list.d", "lists"):
+        (apt / folder).mkdir(parents=True, exist_ok=True)
+    body = re.search(r"^archive\(\) \{.*?^\}", SETUP.read_text(encoding="utf-8"), re.M | re.S)
+    assert body is not None
+    script = body[0].replace("/etc/apt", f"{apt}/etc").replace("/var/lib/apt/lists", f"{apt}/lists")
+    result = _run(
+        f"""
+LOOK=0
+ok() {{ echo "ok $*"; }}
+die() {{ echo "stopped $*"; exit 1; }}
+change() {{ local what=$1; shift; "$@" || die "could not: $what"; echo "changed $what"; }}
+curl() {{ echo key; }}
+gpg() {{ case "$*" in *--show-keys*) printf 'pub:::\\nfpr:::::::::KNOWN:\\n' ;; *) cat ;; esac; }}
+apt-get() {{ {update}; }}
+{script}
+archive nginx https://nginx.org/keys/k.key KNOWN "deb https://nginx.org/packages/ubuntu noble nginx"
+""".replace("\\\\n", "\\n")
+    )
+    return result.returncode, result.stdout
+
+
+def test_a_set_up_that_could_not_read_an_archive_reads_it_the_next_time(tmp_path: Path) -> None:
+    """It kept the archive's line, so the next run called it done and took Ubuntu's nginx."""
+    lists = tmp_path / "apt" / "lists"
+    read = f'touch "{lists}/nginx.org_packages_ubuntu_dists_noble_InRelease"'
+    assert _archive(tmp_path, "return 100")[0] == 1
+    assert "changed" in _archive(tmp_path, read)[1]
+    assert _archive(tmp_path, "return 100") == (0, "ok nginx comes from its makers\n")

@@ -316,8 +316,9 @@ def spend_text(session: VoiceSession, spend: Spend, turns: int) -> str:
             f"agent's opening and {turns} replies of at most {thinking.max_tokens} tokens each",
             *(
                 [
-                    f"  the voice timed alone: {spend.side_by_side_characters} characters to Gnani "
-                    "and as many to the Sarvam voice that stands in for it"
+                    f"  the voice timed alone: {spend.side_by_side_characters} characters to "
+                    f"{voice.provider.capitalize()} and as many to the Sarvam voice that stands in "
+                    "for it"
                 ]
                 if spend.side_by_side_characters
                 else []
@@ -632,9 +633,12 @@ class Phone:
                     self._stopped.clear()
                     self.log.append(PhoneTurn(time.monotonic()))
                     self.queue(self.lines[number % len(self.lines)])
-                    await asyncio.wait_for(self._stopped.wait(), MAX_LINE_S + 2)
+                    with suppress(TimeoutError):
+                        await asyncio.wait_for(self._stopped.wait(), MAX_LINE_S + 2)
                     stopped = self.log[-1].stopped_at
-                    assert stopped is not None
+                    if stopped is None:
+                        # The loop closed the line in the middle of it: the turns before are kept.
+                        break
                     self.log[-1].first_sound_at = await self._until_spoken(
                         stopped, REPLY_LIMIT_S, self.log[-1].started_at
                     )
