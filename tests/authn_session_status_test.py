@@ -164,9 +164,32 @@ async def test_the_admin_realm_has_no_status_route() -> None:
 
 
 def test_opening_public_pages_does_not_spend_the_sign_in_allowance() -> None:
-    status, sign_in = resolve_rule(PATH, "GET"), resolve_rule("/v1/auth/client/session", "GET")
+    status, sign_in = resolve_rule(PATH, "GET"), resolve_rule("/v1/auth/client/login", "POST")
     assert status is not None and status.profile == "public_read"
     assert sign_in is not None and sign_in.profile == "auth"
+    assert "zone=client_api" in _edge_block(PATH)
+
+
+def _edge_block(path: str) -> str:
     edge = (Path(__file__).parents[1] / "infra/nginx/whyb.conf.template").read_text("utf-8")
-    block = edge.split(f"location = {PATH} {{", 1)[1].split("}", 1)[0]
-    assert "zone=client_api" in block
+    return edge.split(f"location = {path} {{", 1)[1].split("}", 1)[0]
+
+
+@pytest.mark.parametrize(
+    ("path", "profile"),
+    [
+        ("/v1/auth/client/session", "client_api"),
+        ("/v1/auth/client/accounts", "client_api"),
+        ("/v1/auth/admin/session", "admin_api"),
+        ("/v1/auth/client/sign-in-options", "public_read"),
+    ],
+)
+def test_opening_console_pages_does_not_spend_the_sign_in_allowance(
+    path: str, profile: str
+) -> None:
+    """Every console page asks these as it opens. At 20 a minute the tenth page opened was refused
+    whole, and at the edge, which bursts to 5, the third tab opened in one breath."""
+    rule = resolve_rule(path, "GET")
+    assert rule is not None and rule.profile == profile
+    zone = "admin_api" if profile == "admin_api" else "client_api"
+    assert f"zone={zone}" in _edge_block(path)

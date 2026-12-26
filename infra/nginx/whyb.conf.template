@@ -756,6 +756,30 @@ server {
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
 
+    # What every console page asks as it opens, and what a sign-in page asks to draw itself. Under
+    # the zone below, a third tab opened in a few seconds was refused here, with no CORS header, and
+    # the console said it could not check who was signed in.
+    location = /v1/auth/client/session {
+        limit_req zone=client_api burst=240 nodelay;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
+    location = /v1/auth/client/accounts {
+        limit_req zone=client_api burst=240 nodelay;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
+    location = /v1/auth/client/sign-in-options {
+        limit_req zone=client_api burst=240 nodelay;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
+    location = /v1/auth/admin/session {
+        limit_req zone=admin_api burst=120 nodelay;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
+
     # Sessions and token exchange. The tightest zone in the set.
     location ^~ /v1/auth/ {
         limit_req zone=auth burst=5 nodelay;

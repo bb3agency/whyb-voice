@@ -303,6 +303,13 @@ RULES: tuple[Rule, ...] = (
     # Asked by every public page load. Counted as sign-in traffic, a few visitors behind one
     # address used up the allowance and nobody there could sign in for a minute.
     Rule("/v1/auth/client/session/status", "public_read"),
+    # Asked by a sign-in page to draw itself, and by every page of a console as it opens. They
+    # take no credential but the cookie. As sign-in traffic the third console page opened in a
+    # few seconds was refused, and the whole console with it.
+    Rule("/v1/auth/client/sign-in-options", "public_read"),
+    Rule("/v1/auth/client/session", "client_api"),
+    Rule("/v1/auth/client/accounts", "client_api"),
+    Rule("/v1/auth/admin/session", "admin_api"),
     Rule("/hooks/v1/ingest/**", "webhook_ingest"),
     Rule("/hooks/v1/razorpay", "webhook_payment"),
     Rule("/hooks/v1/kyc/**", "webhook_verification"),
