@@ -264,6 +264,10 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "the account's call handling defaults (D-751), the operator's door; the client's "
         "own `GET /v1/organization/call-handling` is `org:read` (the `llm-defaults` case)"
     ),
+    "/v1/admin/client-requests": (
+        "every client's open requests in one list (D-1225), for the operator who answers them; a "
+        "client's own `GET /v1/client-requests` is `org:read`"
+    ),
     "/v1/admin/organizations/{org_id}/call-lines": (
         "how many calls one client may have at once (F7), a commercial decision the operator "
         "makes about the client; the client realm has no screen or route showing it, so a "

@@ -103,19 +103,22 @@ async def test_a_finished_maintenance_window_does_not_count_it_as_a_failure(
 ) -> None:
     tenant_id, _agent, _ = await healer_flow._published("closed-window")
     await _close(tenant_id)
-    reached: list[UUID] = []
+    reached: list[tuple[UUID, bool]] = []
 
-    async def _remaining(_window: Any, _step: str) -> tuple[list[UUID], str]:
-        return [tenant_id], "cursor"
+    class _Progress:
+        remaining = (tenant_id,)
 
-    async def _reached(_cursor: str, tenant: UUID) -> None:
-        reached.append(tenant)
+        @classmethod
+        async def read(cls, _window: Any, _step: str) -> _Progress:
+            return cls()
 
-    monkeypatch.setattr(maintenance, "_restore_remaining", _remaining)
-    monkeypatch.setattr(maintenance, "_restore_reached", _reached)
+        async def passed(self, tenant: UUID, *, done: bool) -> None:
+            reached.append((tenant, done))
+
+    monkeypatch.setattr(maintenance, "_RestoreProgress", _Progress)
     outcome = await maintenance._restore_scripts(SimpleNamespace(id=uuid.uuid4()), WalkBudget())  # type: ignore[arg-type]
     assert (outcome.applied, outcome.failed) == (0, 0)
-    assert reached == [tenant_id]
+    assert reached == [(tenant_id, True)]
 
 
 async def test_an_outage_neither_holds_a_closed_account_nor_waits_for_it(
