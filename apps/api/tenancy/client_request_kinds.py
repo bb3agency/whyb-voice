@@ -324,7 +324,7 @@ KINDS: Final[dict[RequestKind, Kind]] = {
     "lead_ads_answers": Kind(
         "work",
         "Answers from Meta lead ads",
-        "Attach their Page's access token, then mark this done.",
+        "Add their Page's access token in Platform configuration, Keys, then mark this done.",
         "We now collect the answers from your lead ads.",
         "We could not collect the answers from your lead ads.",
         "/lead-sources",
