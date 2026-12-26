@@ -3735,7 +3735,7 @@ export interface paths {
         put?: never;
         /**
          * Make this the active version
-         * @description Not a step after approval: approving already publishes (D-951). This is the rollback door: republish an earlier version (FLOWS §7).
+         * @description Not a step after approval: approving already publishes (D-951). This is the rollback door: republish an earlier version (FLOWS §7). Refused for the facts the client taught (`kb_facts_not_put_back`) and for an item the client removed (`kb_item_removed`).
          */
         post: operations["publish_kb_v1_admin_tenants__tenant_id__kb__source_id__publish_post"];
         delete?: never;
@@ -3758,6 +3758,26 @@ export interface paths {
          * @description Reject a submitted knowledge source. Idempotent: rejecting an already-rejected source returns 200 and keeps the reason the first reviewer gave. 409 means the source is in another state (approved, archived) and the response names it. 404 means this tenant has no source with that id.
          */
         post: operations["reject_kb_v1_admin_tenants__tenant_id__kb__source_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tenants/{tenant_id}/kb/{source_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The earlier versions one live item can go back to
+         * @description Newest first, at most 50; `cut` says there are older ones. Only versions that have been live and still hold their words. Empty for an item that is not live and for the facts the client taught, which are changed one by one on its Knowledge page.
+         */
+        get: operations["list_kb_versions_v1_admin_tenants__tenant_id__kb__source_id__versions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -34094,6 +34114,40 @@ export interface components {
             status: "approved" | "rejected";
         };
         /**
+         * KbVersionOut
+         * @description One earlier version of something a client's agents know.
+         */
+        KbVersionOut: {
+            /** Chunks */
+            chunks: number;
+            /**
+             * Live From
+             * Format: date-time
+             */
+            live_from: string;
+            /**
+             * Made By
+             * @enum {string}
+             */
+            made_by: "client" | "us" | "read_again";
+            /** Person */
+            person: string | null;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Version */
+            version: number;
+        };
+        /** KbVersionsOut */
+        KbVersionsOut: {
+            /** Cut */
+            cut: boolean;
+            /** Versions */
+            versions: components["schemas"]["KbVersionOut"][];
+        };
+        /**
          * KekOut
          * @description The key-management panel's read (§8 panel 4): which KEK is live, and what is
          *     still wrapped under something else.
@@ -44496,6 +44550,8 @@ export interface components {
         SourceOut: {
             /** Chunks */
             chunks: number;
+            /** Earlier Versions */
+            earlier_versions: number;
             /**
              * Id
              * Format: uuid
@@ -58020,6 +58076,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KbReviewOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_kb_versions_v1_admin_tenants__tenant_id__kb__source_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbVersionsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

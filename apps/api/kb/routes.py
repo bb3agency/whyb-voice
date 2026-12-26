@@ -24,7 +24,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
-from apps.api.kb import service, store, uploads
+from apps.api.kb import service, store, uploads, versions
 from apps.api.kb.curation import (
     goes_live_without_review,
     read_switch,
@@ -57,6 +57,8 @@ class SourceOut(Strict):
     is_active: bool
     published_at: datetime | None
     chunks: int
+    #: For a live item, how many earlier versions of it WHYB Voice can put back.
+    earlier_versions: int
 
 
 class ChunkOut(Strict):
@@ -95,9 +97,10 @@ async def list_sources(
     limit: int = Query(200, ge=1, le=200),
     _: Principal = Depends(requires("agents:read")),
 ) -> list[SourceOut]:
+    found = await service.list_sources(session, status=status, limit=limit)
+    earlier = await versions.earlier_counts(session, [r["id"] for r in found if r["is_active"]])
     return [
-        SourceOut.model_validate(r)
-        for r in await service.list_sources(session, status=status, limit=limit)
+        SourceOut.model_validate({**r, "earlier_versions": earlier.get(r["id"], 0)}) for r in found
     ]
 
 

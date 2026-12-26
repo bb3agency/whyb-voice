@@ -30,7 +30,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.core.errors import ProblemError
 from apps.api.core.settings import get_settings
 from apps.api.kb import uploads
-from apps.api.kb.models import READ_COPY_KINDS, READ_FAILED, READ_READING
+from apps.api.kb.models import (
+    READ_COPY_KINDS,
+    READ_FAILED,
+    READ_READING,
+    stands_for_the_name,
+)
 from apps.api.kb.service import (
     publish_source,
     reject_invisible_characters,
@@ -194,7 +199,7 @@ async def _uploads(session: AsyncSession) -> list[StoreItem]:
 #: `DISTINCT ON` must order by the name first, so the newest-change order and the cap sit
 #: outside it: capping inside would keep the first 200 names alphabetically and drop a
 #: note changed today whose name sorts late.
-_NOTES_SQL = """
+_NOTES_SQL = f"""
 SELECT * FROM (
   SELECT DISTINCT ON (s.name) s.id, s.name, s.status, s.is_active, s.updated_at, s.version,
          (SELECT count(*) FROM kb_documents d WHERE d.source_id = s.id) AS chunks,
@@ -208,7 +213,7 @@ SELECT * FROM (
   -- An edit archived before anyone approved it (removed while it waited for review) is
   -- dead history: after the note is put back it must not stand for the note over the
   -- version that is live again. It still stands when it is all the note has.
-  ORDER BY s.name, (s.status = 'archived' AND s.approved_at IS NULL), s.version DESC
+  ORDER BY s.name, {stands_for_the_name("s")}
 ) newest
 ORDER BY newest.updated_at DESC, newest.id DESC
 LIMIT 200
@@ -852,14 +857,17 @@ async def remove_note(session: AsyncSession, *, tenant_id: UUID, source_id: UUID
 
 
 async def restore_note(session: AsyncSession, *, tenant_id: UUID, source_id: UUID) -> int:
-    """Put a removed note back: publish its newest approved version (FLOWS §7's rollback,
+    """Put a removed note back: publish the approved version last chosen (FLOWS §7's rollback,
     `publish_source` on an archived row). Returns the version made live."""
     name = await _note_name(session, source_id)
     newest = (
         await session.execute(
             text(
                 "SELECT id, status FROM kb_sources WHERE tenant_id = :tid AND name = :name "
-                "AND approved_at IS NOT NULL ORDER BY version DESC LIMIT 1"
+                "AND approved_at IS NOT NULL "
+                # The one last chosen: a new version by its approval, one an operator went
+                # back to by the day it went live again.
+                "ORDER BY GREATEST(approved_at, published_at) DESC, version DESC LIMIT 1"
             ),
             {"tid": tenant_id, "name": name},
         )

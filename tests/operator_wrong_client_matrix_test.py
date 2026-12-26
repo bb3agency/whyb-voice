@@ -36,6 +36,7 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
         ("POST", A + "/kb/{their:source_id}/" + v, b)
         for v, b in (("approve", None), ("reject", {"reason": "Not right"}), ("publish", None))
     ],
+    ("GET", A + "/kb/{their:source_id}/versions", None),
     (
         "POST",
         A + "/numbers",

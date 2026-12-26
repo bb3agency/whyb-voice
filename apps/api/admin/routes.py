@@ -24,6 +24,7 @@ read an operator can reach, including the raw transcript BACKEND-PATTERNS §7 na
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Any, Final, Literal
@@ -88,6 +89,7 @@ from apps.api.db.transition import transition_status
 from apps.api.engine import reachable_among
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads as kb_uploads
+from apps.api.kb import versions as kb_versions
 from apps.api.tenancy.billing_address import tell_about_change
 from apps.api.tenancy.models import BUSINESS_NAME_MAX, BUSINESS_NAME_MIN, PERSON_NAME_MAX
 from apps.api.tenancy.signup import clean_business_name
@@ -1765,6 +1767,58 @@ async def reject_kb(
     return KbReviewOut(status="rejected")
 
 
+class KbVersionOut(BaseModel):
+    """One earlier version of something a client's agents know."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: UUID
+    version: int
+    #: When it last went live.
+    live_from: datetime
+    #: `client`: one of their people. `us`: somebody here. `read_again`: our own second reading of
+    #: a page or a file they had added.
+    made_by: kb_versions.MadeBy
+    #: Their name, else their address; null when nobody is recorded, or they are gone.
+    person: str | None
+    chunks: int
+
+
+class KbVersionsOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    versions: list[KbVersionOut]
+    #: There are older ones than these.
+    cut: bool
+
+
+@router.get(
+    "/tenants/{tenant_id}/kb/{source_id}/versions",
+    response_model=KbVersionsOut,
+    openapi_extra=permission_meta("org:read"),
+    summary="The earlier versions one live item can go back to",
+    description=(
+        "Newest first, at most 50; `cut` says there are older ones. Only versions that have "
+        "been live and still hold their words. Empty for an item that is not live and for the "
+        "facts the client taught, which are changed one by one on its Knowledge page."
+    ),
+)
+async def list_kb_versions(
+    tenant_id: UUID,
+    source_id: UUID,
+    request: Request,
+    principal: Principal = Depends(requires("org:read", realm="admin")),
+) -> KbVersionsOut:
+    async with tenant_session(tenant_id) as scoped:
+        found = await kb_versions.list_versions(scoped, source_id=source_id)
+        await record_admin_tenant_read(
+            scoped, request=request, principal=principal, tenant_id=tenant_id
+        )
+    return KbVersionsOut(
+        versions=[KbVersionOut(**asdict(v)) for v in found.versions], cut=found.cut
+    )
+
+
 @router.post(
     "/tenants/{tenant_id}/kb/{source_id}/publish",
     response_model=PublishOut,
@@ -1772,7 +1826,9 @@ async def reject_kb(
     summary="Make this the active version",
     description=(
         "Not a step after approval: approving already publishes (D-951). This is the "
-        "rollback door: republish an earlier version (FLOWS §7)."
+        "rollback door: republish an earlier version (FLOWS §7). Refused for the facts the "
+        "client taught (`kb_facts_not_put_back`) and for an item the client removed "
+        "(`kb_item_removed`)."
     ),
 )
 async def publish_kb(
@@ -1783,7 +1839,7 @@ async def publish_kb(
     principal: Principal = Depends(requires("agents:write", realm="admin")),
 ) -> PublishOut:
     async with tenant_session(tenant_id) as scoped:
-        version = await kb_service.publish_source(scoped, tenant_id=tenant_id, source_id=source_id)
+        version = await kb_versions.put_back(scoped, tenant_id=tenant_id, source_id=source_id)
         await write_audit(
             scoped,
             action="kb.published",
