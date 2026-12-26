@@ -121,18 +121,6 @@ SENTENCES: tuple[tuple[str, str], ...] = (
     # Links and codes.
     ("apps/api/admin/routes.py", f"The {hours(admin_service.INVITE_TTL):.0f}-hour clock"),
     ("apps/api/tenancy/routes.py", f"the {hours(admin_service.INVITE_TTL):.0f}-hour clock"),
-    (
-        "apps/api/copilot/account_actions.py",
-        f"works once, for {hours(admin_service.INVITE_TTL):.0f} hours",
-    ),
-    (
-        "apps/workers/email_render.py",
-        f"expires in {hours(tokens.TOKEN_LIFETIMES['invite_password']):.0f} hours",
-    ),
-    (
-        "apps/workers/email_render.py",
-        f"expires in {said(hours(tokens.TOKEN_LIFETIMES['password_reset']))} hour",
-    ),
     ("apps/api/authn/service.py", f"work for {said(minutes(otp.OTP_LIFETIME))} minutes"),
     ("apps/api/authn/google.py", f"longer than {said(minutes(google.STATE_TTL))} minutes"),
     ("apps/api/whatsapp/signup.py", f"longer than {minutes(signup.SIGNUP_STATE.ttl):.0f} minutes"),

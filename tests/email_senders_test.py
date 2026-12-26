@@ -44,6 +44,7 @@ SENDERS: dict[str, frozenset[EmailPurpose]] = {
     "apps/workers/new_numbers.py": frozenset({EmailPurpose.NOTIFICATIONS}),
     "apps/workers/kb_aggregation.py": frozenset({EmailPurpose.NOTIFICATIONS}),
     "apps/workers/maintenance.py": frozenset({EmailPurpose.NOTIFICATIONS}),
+    "apps/workers/mistake_notices.py": frozenset({EmailPurpose.OPERATOR}),
     "apps/workers/notifications.py": frozenset({EmailPurpose.ALERTS}),
     "apps/workers/number_holds.py": frozenset({EmailPurpose.NOTIFICATIONS}),
     "apps/workers/owner_digest.py": frozenset({EmailPurpose.NOTIFICATIONS}),

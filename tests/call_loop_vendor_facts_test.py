@@ -60,8 +60,8 @@ def test_the_loop_and_the_api_ask_a_vendor_at_one_address(setting: str, base: st
 
 def test_one_version_of_the_studio_voice_api_is_asked_for_everywhere() -> None:
     assert PROVIDERS["_CARTESIA_VERSION"] == cartesia_voices.API_VERSION
-    probes = Path(secret_probes.__file__).read_text(encoding="utf-8")
-    assert f'"Cartesia-Version": "{cartesia_voices.API_VERSION}"' in probes
+    asked = secret_probes.PROBES["cartesia_api_key"].headers("a-key")
+    assert asked["Cartesia-Version"] == cartesia_voices.API_VERSION
 
 
 def test_every_speed_and_volume_an_owner_may_set_is_one_the_loop_passes_on() -> None:
