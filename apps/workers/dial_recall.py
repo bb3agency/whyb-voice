@@ -59,6 +59,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name, engine_named, get_engine
+from apps.api.ops.halt import queue_dial_recall
 from apps.workers.campaign_dispatch import settle_recalled_contact
 
 log = get_logger(__name__)
@@ -73,8 +74,7 @@ log = get_logger(__name__)
 #:
 #: It is also far above any real backlog: unanswered dials are bounded by the outbound line
 #: pool (`engine/dial_lines.outbound_line_pool`), so a fleet that reaches this cap is one
-#: whose numbers nobody here has seen. Hitting it is therefore reported as a FLOOR and
-#: alarmed, never silently truncated.
+#: whose numbers nobody here has seen. A run that hits it queues the next one.
 RECALL_SCAN_LIMIT = 500
 
 #: How many call ids an alert body names before it stops listing them: an alert naming
@@ -276,6 +276,12 @@ async def _recall() -> str:
     # answered-but-running, answered-but-silent, and never answered at all.
     not_stopped = still_live + unreachable
     capped = len(dials) >= RECALL_SCAN_LIMIT
+    # Every dial with an answer is stamped and leaves the scan, so the next run starts at the ones
+    # this one did not reach, and the chain ends (`dnc_recall._recall`). Waiting for an operator to
+    # post the halt again would let those ring meanwhile.
+    continued = capped and bool(total_prevented or still_live)
+    if continued:
+        await queue_dial_recall()
     log.info(
         "dial_recall",
         extra={
@@ -287,19 +293,18 @@ async def _recall() -> str:
             "uncredentialed": unasked,
             "tenants": len(prevented),
             "capped": capped,
+            "continued": continued,
         },
     )
 
-    if capped:
-        # BEFORE the failure alarm, because a
-        # capped run's counts are a floor, and "stopped 500" off a scan that stopped
-        # looking at 500 is the one wrong sentence to leave on an operator's screen.
+    if capped and not continued:
         alert(
             "WORKER_STALL",
             "dial_recall_incomplete",
             detail=(
-                f"the recall scan hit its {RECALL_SCAN_LIMIT}-dial cap, so more dials may "
-                "still be queued at the vendor; re-post the halt to run another pass"
+                f"the recall scan hit its {RECALL_SCAN_LIMIT}-dial cap and none of those dials "
+                "could be stopped, so more dials may still be queued at the vendor; re-post the "
+                "halt to run another pass"
             ),
         )
 

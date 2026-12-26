@@ -317,6 +317,43 @@ async def test_one_refusal_does_not_end_the_run_and_is_alarmed(
     assert [d.engine_call_id for d in remaining] == [bad]
 
 
+@pytest.mark.parametrize("refused", [False, True])
+async def test_a_full_run_goes_on_by_itself_while_it_stops_anything(
+    monkeypatch: pytest.MonkeyPatch, refused: bool
+) -> None:
+    """A dial past the cap rings on through the halt until somebody posts it again. A run that
+    could stop nothing would only find the same dials: that one is the alarm."""
+    refs = [f"ex-{uuid.uuid4().hex[:8]}" for _ in range(3)]
+    tenant_id, _ = await _tenant_with_dials([{"engine_call_id": ref} for ref in refs])
+    scan, whole = dial_recall._queued_dials, dial_recall.RECALL_SCAN_LIMIT
+
+    async def _next_two(limit: int) -> list[dial_recall.QueuedDial]:
+        # This client's only: the scan is of the whole fleet, other tests' rows included.
+        return [dial for dial in await scan(whole) if dial.tenant_id == tenant_id][:limit]
+
+    engine = _StubEngine(refuse=set(refs) if refused else None)
+    queued: list[str] = []
+    fired: list[str] = []
+
+    async def _queue() -> None:
+        queued.append("run")
+
+    monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
+    monkeypatch.setattr(dial_recall, "queue_dial_recall", _queue)
+    monkeypatch.setattr(dial_recall, "alert", lambda stage, code, **kw: fired.append(code))
+    monkeypatch.setattr(dial_recall, "RECALL_SCAN_LIMIT", 2)
+    monkeypatch.setattr(dial_recall, "_queued_dials", _next_two)
+
+    await dial_recall.recall_queued_dials({})
+    if refused:
+        assert (queued, "dial_recall_incomplete" in fired) == ([], True)
+        return
+    assert (queued, fired) == (["run"], [])
+    await dial_recall.recall_queued_dials({})
+    assert sorted(engine.stopped) == sorted(refs)
+    assert queued == ["run"], "a run under the cap is the last one"
+
+
 async def test_a_released_platform_recalls_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Halted, then released, then the job runs — and must tear down nothing.
 
