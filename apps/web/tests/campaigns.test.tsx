@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ToastProvider } from "@/components/arc/toast";
@@ -38,7 +38,7 @@ import { noContent, problem, renderClientPage, stillLoading, type Routes } from 
 const ME: Me = {
   impersonating: false,
   withheld_acts: [],
-  permissions: ["leads:read", "leads:dispatch", "billing:read"],
+  permissions: ["leads:read", "leads:dispatch", "billing:read", "kb:write"],
   realm: "client",
   role: "owner",
   user_id: "user_1",
@@ -704,6 +704,29 @@ describe("one campaign's page", () => {
     expect(await screen.findByText("Answer added to Knowledge")).toBeTruthy();
     expect(screen.getByRole("button", { name: "See the script" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Answer it" })).toBeTruthy();
+  });
+
+  it("lets staff the owner allows into Knowledge answer a campaign's questions", async () => {
+    const asked = {
+      id: "q-1", calls: 2, topic: "Parking", kind: "didnt_know", question: "Is there parking?", answer: null, times: 2,
+      last_seen_at: "2026-10-14T05:00:00Z", last_call_id: null,
+    };
+    const running = progressFixture({ status: "running", launched_at: "2026-10-14T04:30:00Z" });
+    const staff = (permissions: string[]) => ({
+      "/v1/me": { ...ME, role: "staff", permissions },
+      [`/v1/campaigns/${CAMPAIGN_ID}/questions`]: [asked],
+    });
+    await renderClientPage(campaignPage(), detail(running, staff(["leads:read", "kb:write"])));
+    await openTab("Improve");
+    const button = await screen.findByRole("button", { name: "Answer it" });
+    await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+    cleanup();
+
+    await renderClientPage(campaignPage(), detail(running, staff(["leads:read"])));
+    await openTab("Improve");
+    const held = await screen.findByRole("button", { name: "Answer it" });
+    await waitFor(() => expect(held.getAttribute("title")).toBe("Only an account owner can answer for your agents."));
+    expect(held.hasAttribute("disabled")).toBe(true);
   });
 
   it("holds Start after a complaint spike until the review is confirmed", async () => {
