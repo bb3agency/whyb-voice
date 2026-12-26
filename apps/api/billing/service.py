@@ -1204,6 +1204,40 @@ async def read_recorded_payment(
     return found.get(payment_ref)
 
 
+async def bank_transfer_received_inr(
+    session: AsyncSession, *, tenant_id: UUID, payment_ref: str
+) -> Decimal | None:
+    """What of one payment WE RECORDED by hand is still said to have arrived: its entries less the
+    corrections that took part of them back, and those less their own. None for a payment the
+    provider took: what arrived is the provider's own figure, whatever was corrected since.
+
+    `RecordedPayment.credited_inr` stays the uncorrected sum, for the operator who compares rows;
+    this is for the document that tells the client how much money we had from it."""
+    rows = (
+        await session.execute(
+            text(
+                f"SELECT id, delta, meta->>'source' FROM credit_ledger WHERE tenant_id = :tid "
+                f"AND reason = 'topup' AND {PAYMENT_REF_SQL} = :ref"
+            ),
+            {"tid": tenant_id, "ref": payment_ref},
+        )
+    ).all()
+    if not rows or any(row[2] == "razorpay" for row in rows):
+        return None
+    taken = await session.scalar(
+        text(
+            "WITH took AS (SELECT id, delta FROM credit_ledger WHERE tenant_id = :tid "
+            "AND reason = 'adjustment' "
+            "AND meta->>'corrects_entry_id' = ANY(CAST(:ids AS text[]))) "
+            "SELECT COALESCE((SELECT SUM(delta) FROM took), 0) + COALESCE((SELECT SUM(delta) "
+            "FROM credit_ledger WHERE tenant_id = :tid AND reason = 'adjustment' "
+            "AND meta->>'corrects_entry_id' IN (SELECT CAST(id AS text) FROM took)), 0)"
+        ),
+        {"tid": tenant_id, "ids": [str(row[0]) for row in rows]},
+    )
+    return sum((Decimal(str(row[1])) for row in rows), Decimal(str(taken)))
+
+
 async def charge_for_call(
     session: AsyncSession,
     *,
@@ -4498,6 +4532,7 @@ __all__ = [
     "adjustment_ref",
     "allocate_paise",
     "apply_credit_to_lots",
+    "bank_transfer_received_inr",
     "calling_revenue_inr",
     "charge_for_call",
     "chosen_low_balance_line",

@@ -80,6 +80,7 @@ from apps.api.billing.service import (
     LOT_REPRICE_META_KIND,
     PAYMENT_REF_SQL,
     allocate_paise,
+    bank_transfer_received_inr,
     chosen_low_balance_line,
     get_balance,
     low_balance_line,
@@ -1003,6 +1004,15 @@ async def read_payment_receipt(payment_ref: str, principal: WalletRead) -> Recei
         payment = found.get(payment_ref.strip())
         if payment is None:
             raise ProblemError.not_found("Payment")
+        received = await bank_transfer_received_inr(
+            session, tenant_id=tenant_id, payment_ref=payment.payment_ref
+        )
+    if received is not None and received <= 0:
+        raise ProblemError.business_rule(
+            "payment_taken_back",
+            "This payment was recorded by mistake and taken off again, so it has no receipt.",
+            remediation="Contact us if you did send this money.",
+        )
 
     supplier = supplier_identity(get_settings())
     return ReceiptOut(
@@ -1012,7 +1022,7 @@ async def read_payment_receipt(payment_ref: str, principal: WalletRead) -> Recei
         # monthly statement (`billing/invoice.py`), where it belongs.
         document_type="receipt",
         payment_ref=payment.payment_ref,
-        amount_inr=to_paise(payment.credited_inr),
+        amount_inr=to_paise(payment.credited_inr if received is None else received),
         received_at=payment.first_at,
         entries=payment.rows,
         supplier_legal_name=supplier.legal_name,

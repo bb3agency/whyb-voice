@@ -332,9 +332,7 @@ async def test_an_earlier_challenge_redelivered_after_a_later_one_does_not_reope
         assert await dispute_hold_active(session, tenant_id=tenant_id) is False
 
 
-@pytest.mark.parametrize(
-    ("outcome", "left"), [("won", Decimal("1000")), ("lost", Decimal("600"))]
-)
+@pytest.mark.parametrize(("outcome", "left"), [("won", Decimal("1000")), ("lost", Decimal("600"))])
 async def test_an_earlier_challenge_told_late_neither_holds_twice_nor_gives_back(
     outcome: str, left: Decimal
 ) -> None:
