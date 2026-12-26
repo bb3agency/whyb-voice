@@ -203,16 +203,26 @@ async def close_unanswered_hearings(ctx: dict[str, Any]) -> str:
                 {"before": datetime.now(UTC) - ANSWER_WAIT},
             )
         ).all()
-    closed = 0
+    closed = failed = 0
     for tenant_id, hearing_id in waiting:
-        async with tenant_session(tenant_id) as session:
-            sent = await session.scalar(
-                text("SELECT sent_at IS NOT NULL FROM recording_hearings WHERE id = :id"),
-                {"id": hearing_id},
+        try:
+            async with tenant_session(tenant_id) as session:
+                sent = await session.scalar(
+                    text("SELECT sent_at IS NOT NULL FROM recording_hearings WHERE id = :id"),
+                    {"id": hearing_id},
+                )
+                closed += await call_hearing.fail(
+                    session, hearing_id=hearing_id, failure="no_answer" if sent else "not_sent"
+                )
+        except Exception as exc:
+            # The ones after it are closed all the same; it is read again next time.
+            failed += 1
+            log.warning(
+                "recording_hearing_not_closed",
+                extra={"hearing_id": str(hearing_id), "error": type(exc).__name__},
             )
-            closed += await call_hearing.fail(
-                session, hearing_id=hearing_id, failure="no_answer" if sent else "not_sent"
-            )
+    if failed:
+        raise RuntimeError(f"{failed} of {len(waiting)} hearing(s) could not be closed")
     return f"closed={closed}"
 
 

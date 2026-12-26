@@ -555,9 +555,8 @@ class CopilotJob(PKMixin, TimestampMixin, Base):
     """One background job the client assistant is running (D-694 item 7).
 
     A request bigger than the interactive budget is handed to an ARQ worker
-    (`apps/workers/copilot_jobs.py`) and progress is written here, so the panel reads it by
-    polling (`GET /v1/copilot/jobs/{id}`) or by a stream that polls for it
-    (`GET /v1/copilot/jobs/{id}/events`). `goal` and `result` are redacted on write.
+    (`apps/workers/copilot_jobs.py`) and progress is written here, so the panel reads it
+    from `GET /v1/copilot/jobs/{id}`. `goal` and `result` are redacted on write.
     """
 
     __tablename__ = "copilot_jobs"

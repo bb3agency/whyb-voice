@@ -46,7 +46,7 @@ import {
   type MissingPart,
   type WriteReason,
 } from "@/lib/api/companyTraining";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useAiWithheld, useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { lookup } from "@/lib/lookup";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
@@ -261,6 +261,7 @@ export function reasonWords(reasons: readonly WriteReason[]): string {
 function Training({ data, canWrite, refusal }: Props) {
   const { session } = useClientRealm();
   const rewrite = useRequestTraining(session);
+  const withheld = useAiWithheld(session);
   const clear = useClearTrainingProposal(session);
   const save = useSaveTraining(session);
   const rewriteFeedback = useActionFeedback(rewrite, { errorDisplay: "inline" });
@@ -320,7 +321,7 @@ function Training({ data, canWrite, refusal }: Props) {
           <PipFailed
             proposal={proposal}
             what="the training"
-            canWrite={canWrite}
+            canWrite={canWrite && withheld === null}
             retrying={rewrite.isPending}
             dismissing={clear.isPending}
             onRetry={() => rewriteFeedback.run(undefined)}
@@ -380,8 +381,8 @@ function Training({ data, canWrite, refusal }: Props) {
               variant="secondary-sm"
               status={rewriteStatus}
               pendingLabel={rewrite.isPending ? "Starting…" : "Rewriting…"}
-              disabled={!canWrite}
-              title={refusal}
+              disabled={!canWrite || withheld !== null}
+              title={withheld ?? refusal}
               onClick={() => rewriteFeedback.run(undefined)}
             >
               Rewrite now

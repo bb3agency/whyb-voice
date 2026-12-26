@@ -63,12 +63,17 @@ async def test_an_offset_past_bigint_is_a_422_not_a_500() -> None:
     _tenant_id, _slug, token = await _make_tenant("owner")
     headers = {"Authorization": f"Bearer {token}"}
     async with _client() as http:
-        for path in ("/v1/calls", "/v1/leads", "/v1/campaigns/page", "/v1/knowledge-gaps"):
+        for path in ("/v1/calls", "/v1/campaigns/page", "/v1/knowledge-gaps"):
             response = await http.get(path, params={"offset": str(MAX_OFFSET + 1)}, headers=headers)
             assert response.status_code == 422, (path, response.text)
             assert response.headers["content-type"].startswith("application/problem+json")
             ok = await http.get(path, params={"offset": "0"}, headers=headers)
             assert ok.status_code == 200, (path, ok.text)
+        # The Leads table takes its page in a body.
+        table = await http.post(
+            "/v1/leads/search", json={"offset": MAX_OFFSET + 1}, headers=headers
+        )
+        assert table.status_code == 422, table.text
 
 
 @pytest.mark.parametrize("moment", [TOO_FAR, TOO_EARLY])

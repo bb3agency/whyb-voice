@@ -92,7 +92,7 @@ async def test_the_leads_list_carries_it_too() -> None:
     lead_id, first_call_id, last_call_id = await _lead_with_two_calls(tenant_id)
 
     async with _client() as http:
-        response = await http.get("/v1/leads", headers=_headers(slug, token))
+        response = await http.post("/v1/leads/search", json={}, headers=_headers(slug, token))
 
     assert response.status_code == 200, response.text
     # Found by id, not by position: a freshly minted account already carries the seeded

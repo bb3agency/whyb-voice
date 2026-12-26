@@ -218,7 +218,7 @@ export function panelAnchor(panel: string): string {
   return `config-panel-${panel}`;
 }
 
-/** The DOM id of one credential's row in the Credentials and keys section. */
+/** The DOM id of one credential's row in the Keys section. */
 export function credentialAnchor(key: string): string {
   return `credential-${key}`;
 }

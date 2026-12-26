@@ -1596,32 +1596,6 @@ async def delete_setup(
     )
 
 
-@router.delete(
-    "/agents/{agent_id}/actions/{tool_id}",
-    status_code=204,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Remove an in-call action",
-)
-async def delete_action(
-    agent_id: UUID,
-    tool_id: UUID,
-    session: Session,
-    request: Request,
-    principal: Principal = Depends(requires("org:manage")),
-) -> None:
-    assert principal.tenant_id is not None
-    await agent_tools.remove_action(session, agent_id=agent_id, tool_id=tool_id)
-    await write_audit(
-        session,
-        action="action_tool.deleted",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="action_tool",
-        object_id=str(tool_id),
-        ip=client_request_ip(request),
-    )
-
-
 # ============================================================= test harness ====
 
 

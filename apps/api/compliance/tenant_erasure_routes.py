@@ -293,29 +293,6 @@ async def list_tenant_erasures(
     return [TenantErasureOut(**_out(record)) for record in records]
 
 
-@router.get(
-    "/{request_id}",
-    response_model=TenantErasureOut,
-    openapi_extra=permission_meta("org:read"),
-    summary="One erasure record and its certificate",
-)
-async def read_tenant_erasure(
-    tenant_id: UUID,
-    request_id: UUID,
-    principal: CertificateReader,
-    request: Request,
-) -> TenantErasureOut:
-    """RLS scopes the lookup, so another tenant's record is not found — the same answer
-    a nonexistent id gets, deliberately."""
-    async with tenant_session(tenant_id) as scoped:
-        record = await tenant_erasure.get_tenant_erasure(scoped, request_id=request_id)
-        # D-482 L-1: same trail as the list read above.
-        await record_admin_tenant_read(
-            scoped, request=request, principal=principal, tenant_id=tenant_id
-        )
-    return TenantErasureOut(**_out(record))
-
-
 __all__ = [
     "TenantErasureAcceptedOut",
     "TenantErasureIn",

@@ -1,7 +1,6 @@
 """The call-backs an agent promised, as the client sees them (D-514).
 
     GET    /v1/callbacks              every promise, soonest activity first
-    GET    /v1/callbacks/{id}         one of them
     PATCH  /v1/callbacks/{id}         move one that is still waiting
     DELETE /v1/callbacks/{id}         call one off before it rings
     POST   /v1/callbacks/bulk         move or call off the ticked ones
@@ -193,19 +192,6 @@ async def list_callbacks(
         session, limit=limit, open_only=open_only, booked_by_person=booked_by_person
     )
     return [_view(row) for row in rows]
-
-
-@router.get(
-    "/{callback_id}",
-    response_model=ScheduledCallbackOut,
-    openapi_extra=permission_meta("leads:read"),
-    summary="One promised call-back",
-)
-async def get_callback(callback_id: UUID, session: Session, _: Reader) -> ScheduledCallbackOut:
-    row = await callbacks.get_callback(session, callback_id)
-    if row is None:
-        raise ProblemError.not_found("Call-back")
-    return _view(row)
 
 
 #: Kept under its old name for the screens' tests; the one sentence lives in `crm/swipe`.

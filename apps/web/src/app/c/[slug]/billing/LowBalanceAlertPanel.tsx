@@ -10,7 +10,7 @@ import { FIELD_HINT, ProblemNotice, hasNonZeroDigit } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { formatPayableINR } from "@/lib/numberDisplay";
 import { rupeeFault, sameRupees } from "@/lib/api/credits";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 import { useSetLowBalanceAlert, type Wallet } from "@/lib/api/wallet";
 
 import { FoldSection } from "../campaigns/FoldSection";
@@ -27,7 +27,7 @@ import { RowValue } from "@/components/console/rowValue";
 export type AlertLine = Pick<Wallet, "low_balance_threshold_inr" | "low_balance_alert_chosen">;
 
 export function LowBalanceAlertPanel({ session, wallet }: { session: Session; wallet: AlertLine }) {
-  const write = useWriteAccess(session, "org:manage", "change the low-credit warning");
+  const write = useOwnAccess(session, "org:manage", "change the low-credit warning");
   const save = useSetLowBalanceAlert(session);
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
   const [line, setLine] = useState(wallet.low_balance_threshold_inr);

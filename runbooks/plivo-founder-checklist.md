@@ -30,7 +30,7 @@ Figures were read in our Plivo console on 11 Dec 2026 (India-region organisation
 
 - [ ] **Plivo Auth ID**: Platform configuration > Our own call loop > Plivo Auth ID. Copy it from
       Plivo's home page.
-- [ ] **Plivo Auth Token**: Credentials and keys > `plivo_auth_token` > paste > **Test with the
+- [ ] **Plivo Auth Token**: Keys > `plivo_auth_token` > paste > **Test with the
       vendor** > Save. Type it yourself; it is a secret.
 - [ ] **Prices** (per-minute rates panel and cost attestations):
   - the line minute, `carrier`: **₹0.376 a minute**, 30-second steps;

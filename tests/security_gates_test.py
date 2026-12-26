@@ -266,7 +266,6 @@ def _client_gates(slug: str) -> list[tuple[str, str, dict[str, Any] | None, str]
     invitee, member = uuid.uuid4().hex[:10], uuid.uuid4()
     return [
         ("GET", "/v1/calls/export.csv", None, f"export_calls:{slug}"),
-        ("GET", "/v1/leads/export.csv", None, f"export_leads:{slug}"),
         ("POST", "/v1/leads/export.csv", {}, f"export_leads:{slug}"),
         (
             "POST",

@@ -255,6 +255,7 @@ function source(id: string, name: string): KbSource {
     status: "pending_approval",
     version: 1,
     chunks: 4,
+    earlier_versions: 0,
     is_active: false,
     published_at: null,
   };

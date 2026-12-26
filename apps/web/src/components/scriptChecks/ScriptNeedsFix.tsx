@@ -11,6 +11,7 @@ import {
   type ScriptFinding,
   type ScriptHolder,
 } from "@/lib/api/scriptChecks";
+import { useAiWithheld } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 
@@ -108,6 +109,7 @@ function FixButtons({
 }) {
   const { session } = useClientRealm();
   const checks = useScriptChecks(session, holder, script);
+  const withheld = useAiWithheld(session);
   if (asked) {
     return (
       <p role="status" className="text-body text-ink-muted">
@@ -127,8 +129,8 @@ function FixButtons({
           variant={quiet ? "secondary-sm" : "primary-sm"}
           status={status}
           pendingLabel={`Asking ${ASSISTANT_NAME}…`}
-          disabled={!canWrite || blocking.length === 0}
-          title={refusal}
+          disabled={!canWrite || withheld !== null || blocking.length === 0}
+          title={withheld ?? refusal}
           onClick={() => onAsk(fixLinesAsk(blocking))}
         >
           Let {ASSISTANT_NAME} fix it

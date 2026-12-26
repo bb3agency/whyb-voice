@@ -18,7 +18,7 @@ stays due, so the next tick tries again — and if that is already more than
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
@@ -31,6 +31,7 @@ from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.workers.set_aside import set_aside, set_aside_ids
 
 log = get_logger(__name__)
 
@@ -42,19 +43,28 @@ MAX_FIRES_PER_TICK: Final = 50
 
 _DUE_SQL: Final = (
     "SELECT id, tenant_id FROM copilot_routines WHERE enabled AND next_run_at <= :now "
-    "ORDER BY next_run_at LIMIT :limit"
+    "AND NOT (id = ANY(CAST(:set_aside AS uuid[]))) ORDER BY next_run_at LIMIT :limit"
 )
+
+#: A routine that could not be fired keeps its slot, so it is tried again after this long
+#: rather than on the next tick: the longest waiting are read first, and as many failing ones
+#: as a tick fires would leave everybody else's routines unfired.
+FAILED_SET_ASIDE: Final = timedelta(minutes=5)
 
 
 async def fire_due_routines(ctx: dict[str, Any]) -> str:
     """Fire the due routines. Returns counts for the job log; never a name or an id."""
     now = datetime.now(UTC)
+    excluded = await set_aside_ids(JOB_NAME)
     try:
         async with untenanted_session() as session:
             due = [
                 (UUID(str(row[0])), UUID(str(row[1])))
                 for row in (
-                    await session.execute(text(_DUE_SQL), {"now": now, "limit": MAX_FIRES_PER_TICK})
+                    await session.execute(
+                        text(_DUE_SQL),
+                        {"now": now, "limit": MAX_FIRES_PER_TICK, "set_aside": excluded},
+                    )
                 ).all()
             ]
     except Exception as failure:
@@ -77,6 +87,7 @@ async def fire_due_routines(ctx: dict[str, Any]) -> str:
             counts[outcome] += 1
         except Exception as failure:
             counts["failed"] += 1
+            await set_aside(JOB_NAME, [str(routine_id)], for_=FAILED_SET_ASIDE)
             log.warning(
                 "copilot_routine_fire_failed",
                 extra={"routine_id": str(routine_id), "error": type(failure).__name__},
@@ -84,7 +95,10 @@ async def fire_due_routines(ctx: dict[str, Any]) -> str:
             alert(
                 "WORKER_TERMINAL",
                 "copilot_routine_fire_failed",
-                detail="one routine could not be fired; it stays due and the next tick retries",
+                detail=(
+                    "one routine could not be fired; it stays due and is tried again in five "
+                    "minutes"
+                ),
                 error=type(failure).__name__,
             )
     return (

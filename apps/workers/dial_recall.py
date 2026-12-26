@@ -39,7 +39,9 @@ execution handle. No number and no transcript reaches this module.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field
+from datetime import timedelta
 from typing import Any, NamedTuple, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -59,8 +61,9 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import acting_engine_name, engine_named, get_engine
-from apps.api.ops.halt import queue_dial_recall
+from apps.api.ops.halt import go_on_with_recall, is_newest
 from apps.workers.campaign_dispatch import settle_recalled_contact
+from apps.workers.fleet_walk import WalkBudget
 
 log = get_logger(__name__)
 
@@ -76,6 +79,11 @@ log = get_logger(__name__)
 #: pool (`engine/dial_lines.outbound_line_pool`), so a fleet that reaches this cap is one
 #: whose numbers nobody here has seen. A run that hits it queues the next one.
 RECALL_SCAN_LIMIT = 500
+
+#: How long one run may go on asking. The count above is sized on a phone system that answers;
+#: one that does not takes its whole timeout for each dial, and past `job_timeout` arq ends the
+#: run with nobody left to ask for the rest. The next run takes them up.
+RECALL_RUN = timedelta(seconds=180)
 
 #: How many call ids an alert body names before it stops listing them: an alert naming
 #: forty uuids is one nobody reads.
@@ -203,40 +211,126 @@ async def can_be_asked(holder: VoiceEngine, dial: QueuedDial) -> bool:
     return holder.holds_credentials()
 
 
-async def _recall() -> str:
-    """One run: pull back every queued dial the engine will let us pull back."""
+@dataclass
+class _Recall:
+    """One recall, carried from run to run in the job's payload until every dial was asked."""
+
+    recall: str | None = None
+    #: Asked about and still in the scan, because nothing was stopped: read past from now on, or
+    #: a run full of them would ask for the same ones for ever and never reach the rest.
+    passed: set[str] = field(default_factory=set)
+    #: Answered, and NOT proven stopped: `ALREADY_RUNNING` (it rang) and `UNKNOWN` (the vendor
+    #: said nothing about what it caught — silence is not a denial that the phone rang).
+    #: Together because the distinction that matters to an operator mid-incident is binary: is
+    #: this line quiet, or might it not be. `dnc_recall` folds the same two for the same reason.
+    still_live: list[str] = field(default_factory=list)
+    #: The stop was refused, or nobody answered it.
+    unreachable: list[str] = field(default_factory=list)
+    #: Dials held by an engine with no key here, by engine. Decided per dial, not by the
+    #: selected engine: after a switch the old engine's dials may be stoppable when the new
+    #: one's are not, or the other way round (D-1097).
+    uncredentialed: dict[str, list[str]] = field(default_factory=dict)
+    asked: int = 0
+
+    @classmethod
+    def read(cls, payload: Mapping[str, Any] | None) -> _Recall:
+        held = payload or {}
+        return cls(
+            recall=held.get("recall"),
+            passed=set(held.get("passed") or ()),
+            still_live=list(held.get("still_live") or ()),
+            unreachable=list(held.get("unreachable") or ()),
+            uncredentialed={k: list(v) for k, v in (held.get("uncredentialed") or {}).items()},
+            asked=int(held.get("asked") or 0),
+        )
+
+    def payload(self) -> dict[str, Any]:
+        return {**asdict(self), "passed": sorted(self.passed)}
+
+    def tell(self) -> None:
+        """Say once, when the recall is over, which dials it could not stop."""
+        if self.uncredentialed:
+            # The operator who just threw the switch must not read silence as success.
+            held = sum(len(ids) for ids in self.uncredentialed.values())
+            named = ", ".join(
+                c for ids in self.uncredentialed.values() for c in ids[:_ALERT_ID_LIMIT]
+            )
+            alert(
+                "WORKER_TERMINAL",
+                "dial_recall_impossible",
+                detail=(
+                    f"outbound was halted but {held} queued dial(s) are held by a voice "
+                    "platform with no credentials here "
+                    f"({', '.join(sorted(self.uncredentialed))}), so they could not be recalled "
+                    f"and will ring. Call ids: {named}"
+                ),
+            )
+        not_stopped = self.still_live + self.unreachable
+        if not_stopped:
+            alert(
+                # WORKER_STALL because this is a scheduled action
+                # reporting a bad state of the world it went and measured, not a worker dying.
+                # Nothing is retried by reporting it — the vendor has refused these.
+                "WORKER_STALL",
+                "dial_recall_unstopped",
+                detail=(
+                    f"{len(not_stopped)} of {self.asked} unanswered dial(s) are not proven "
+                    f"stopped by the outbound halt ({len(self.still_live)} the voice platform "
+                    f"ended without confirming the phone had not rung, {len(self.unreachable)} it "
+                    "did not end at all). A dial answered between the scan and the stop runs to "
+                    f"its end. Call ids: {', '.join(not_stopped[:_ALERT_ID_LIMIT])}"
+                ),
+            )
+
+
+async def _stopped_meanwhile(dial: QueuedDial) -> bool:
+    """Whether another recall has stopped this dial since the scan: the refusal is then only
+    that it is already over."""
+    async with tenant_session(dial.tenant_id) as session:
+        stamped = await session.scalar(
+            text("SELECT recall_requested_at IS NOT NULL FROM calls WHERE id = :id"),
+            {"id": dial.call_id},
+        )
+    return bool(stamped)
+
+
+async def _recall(chain: _Recall) -> str:
+    """One run: pull back the queued dials the engine will let us pull back, and queue the next
+    run when there are more than one run asks for, or its time is up."""
     engine = get_engine()
     status = await get_platform_status(force_refresh=True)
     if not status.outbound_halted:
         # Released between the enqueue and the run. Tearing down a campaign that an
         # operator has just deliberately resumed is the one wrong answer here.
         log.info("dial_recall_skipped", extra={"reason": "not_halted"})
+        chain.tell()
         return "skipped_not_halted"
 
-    dials = await _queued_dials(RECALL_SCAN_LIMIT)
+    found = await _queued_dials(RECALL_SCAN_LIMIT + len(chain.passed))
+    dials = [dial for dial in found if str(dial.call_id) not in chain.passed][:RECALL_SCAN_LIMIT]
+    clock = WalkBudget(RECALL_RUN)
     # PREVENTED ONLY. `stopped` used to mean "the vendor did not raise", which counted a
     # dial the vendor told us was already ringing as one we had stopped.
-    prevented: dict[UUID, list[UUID]] = defaultdict(list)
-    #: Answered, and NOT stopped: `ALREADY_RUNNING` (it rang) and `UNKNOWN` (the vendor
-    #: said nothing about what it caught — silence is not a denial that the phone rang).
-    #: Together because the distinction that matters to an operator mid-incident is binary:
-    #: is this line quiet, or might it not be. `dnc_recall` folds the same two for the same
-    #: reason, one rule along.
-    still_live: list[UUID] = []
-    unreachable: list[UUID] = []
-    #: Dials held by an engine with no key here, by engine. Decided per dial, not by the
-    #: selected engine: after a switch the old engine's dials may be stoppable when the new
-    #: one's are not, or the other way round (D-1097).
-    uncredentialed: dict[str, list[UUID]] = defaultdict(list)
+    prevented = still_live = unreachable = unasked = asked = 0
+    newest = True
     for dial in dials:
+        if asked and clock.spent():
+            break
+        if not (newest := await is_newest(chain.recall)):
+            break
+        asked += 1
+        call_id = str(dial.call_id)
         holder = engine_of_dial(dial, engine)
         if holder is None:
-            log.info("dial_recall_retired_engine", extra={"call_id": str(dial.call_id)})
-            continue
-        if not await can_be_asked(holder, dial):
-            uncredentialed[holder.name].append(dial.call_id)
+            log.info("dial_recall_retired_engine", extra={"call_id": call_id})
+            chain.passed.add(call_id)
             continue
         try:
+            if not await can_be_asked(holder, dial):
+                chain.uncredentialed.setdefault(holder.name, []).append(call_id)
+                chain.passed.add(call_id)
+                unasked += 1
+                continue
             outcome = await holder.end_call(dial.engine_call_id)
         except Exception as exc:
             # ONE DIAL'S FAILURE IS NOT THE RUN'S — `report_stalled_pipeline`'s argument,
@@ -245,14 +339,18 @@ async def _recall() -> str:
             # reports a number that reads smaller and healthier than the truth.
             log.warning(
                 "dial_recall_failed",
-                extra={"call_id": str(dial.call_id), "error": exc.__class__.__name__},
+                extra={"call_id": call_id, "error": exc.__class__.__name__},
             )
-            unreachable.append(dial.call_id)
+            if not await _stopped_meanwhile(dial):
+                chain.unreachable.append(call_id)
+                chain.passed.add(call_id)
+                unreachable += 1
             continue
         if outcome is RecallOutcome.PREVENTED:
-            prevented[dial.tenant_id].append(dial.call_id)
+            prevented += 1
         else:
-            still_live.append(dial.call_id)
+            still_live += 1
+            chain.still_live.append(call_id)
         # STAMPED HERE, NOT AFTER THE LOOP — `dnc_recall._recall` carries the full
         # argument and this is the same defect in the same shape. In short: batched at the
         # end, the stamp existed only if the loop finished, and the loop not finishing is
@@ -270,89 +368,47 @@ async def _recall() -> str:
             called_off_unrung=outcome is RecallOutcome.PREVENTED,
         )
 
-    total_prevented = sum(len(v) for v in prevented.values())
-    unasked = sum(len(v) for v in uncredentialed.values())
-    # THE NUMBER AN OPERATOR ACTS ON. Everything we cannot say we stopped, together —
-    # answered-but-running, answered-but-silent, and never answered at all.
-    not_stopped = still_live + unreachable
-    capped = len(dials) >= RECALL_SCAN_LIMIT
-    # Every dial with an answer is stamped and leaves the scan, so the next run starts at the ones
-    # this one did not reach, and the chain ends (`dnc_recall._recall`). Waiting for an operator to
-    # post the halt again would let those ring meanwhile.
-    continued = capped and bool(total_prevented or still_live)
-    if continued:
-        await queue_dial_recall()
+    chain.asked += asked
+    goes_on = newest and (len(dials) >= RECALL_SCAN_LIMIT or asked < len(dials))
     log.info(
         "dial_recall",
         extra={
             "engine": engine.name,
             "found": len(dials),
-            "prevented": total_prevented,
-            "still_live": len(still_live),
-            "unreachable": len(unreachable),
+            "asked": asked,
+            "prevented": prevented,
+            "still_live": still_live,
+            "unreachable": unreachable,
             "uncredentialed": unasked,
-            "tenants": len(prevented),
-            "capped": capped,
-            "continued": continued,
+            "continued": goes_on,
+            "superseded": not newest,
         },
     )
-
-    if capped and not continued:
-        alert(
-            "WORKER_STALL",
-            "dial_recall_incomplete",
-            detail=(
-                f"the recall scan hit its {RECALL_SCAN_LIMIT}-dial cap and none of those dials "
-                "could be stopped, so more dials may still be queued at the vendor; re-post the "
-                "halt to run another pass"
-            ),
-        )
-
-    if uncredentialed:
-        # The operator who just threw the switch must not read silence as success.
-        named = ", ".join(str(c) for ids in uncredentialed.values() for c in ids[:_ALERT_ID_LIMIT])
-        alert(
-            "WORKER_TERMINAL",
-            "dial_recall_impossible",
-            detail=(
-                f"outbound was halted but {unasked} queued dial(s) are held by a voice "
-                f"platform with no credentials here ({', '.join(sorted(uncredentialed))}), "
-                f"so they could not be recalled and will ring. Call ids: {named}"
-            ),
-        )
-
-    if not_stopped:
-        named = ", ".join(str(c) for c in not_stopped[:_ALERT_ID_LIMIT])
-        alert(
-            # WORKER_STALL because this is a scheduled action
-            # reporting a bad state of the world it went and measured, not a worker dying.
-            # Nothing is retried by reporting it — the vendor has refused these.
-            "WORKER_STALL",
-            "dial_recall_unstopped",
-            detail=(
-                f"{len(not_stopped)} of {len(dials)} unanswered dial(s) are not proven "
-                f"stopped by the outbound halt ({len(still_live)} the voice platform ended "
-                f"without confirming the phone had not rung, {len(unreachable)} it did not "
-                "end at all). A dial answered between the scan and the stop runs to its "
-                f"end. Call ids: {named}"
-            ),
-        )
-
+    if goes_on:
+        # Every dial asked is stamped or passed over, and no new one is placed while the halt
+        # stands, so there are fewer left each time and the chain ends.
+        await go_on_with_recall(chain.payload())
+    elif newest:
+        chain.tell()
+    else:
+        # The newer recall asks again about the ones still in the scan and tells of them itself.
+        # These left the scan, so it cannot.
+        _Recall(still_live=chain.still_live, asked=chain.asked).tell()
+        return "superseded"
     return (
-        f"found={len(dials)} prevented={total_prevented} "
-        f"still_live={len(still_live)} unreachable={len(unreachable)} "
-        f"uncredentialed={unasked}"
+        f"found={len(dials)} prevented={prevented} still_live={still_live} "
+        f"unreachable={unreachable} uncredentialed={unasked}"
     )
 
 
-async def recall_queued_dials(ctx: dict[str, Any]) -> str:
+async def recall_queued_dials(ctx: dict[str, Any], payload: dict[str, Any] | None = None) -> str:
     """THE JOB. After the big red switch, ask the engine to drop every dial it is holding.
 
     IDEMPOTENT AND KEYED. Idempotent because `recall_requested_at` is a one-way stamp the
     scan filters on: a re-run sees only the dials the last run did not stop. Keyed by
     arq's own job id — there is no business key to add, because the unit of work is "every
-    dial the vendor is holding right now", and two runs racing that question converge on
-    the same empty scan.
+    dial the vendor is holding right now". Of two recalls going at once the older stops at its
+    next dial (`ops/halt.is_newest`). `payload` is what a recall carries between its runs.
 
     THE RETRY LADDER IS SPELLED HERE because arq 0.28
     retries for `arq.Retry` and nothing else, so a job that dies any other way is finished
@@ -361,8 +417,9 @@ async def recall_queued_dials(ctx: dict[str, Any]) -> str:
     is the scan failing or the engine being unreachable, i.e. the recall not happening at
     all, which is a phone ringing after a halt and therefore a page.
     """
+    chain = _Recall.read(payload)
     try:
-        return await _recall()
+        return await _recall(chain)
     except Exception as exc:
         log.warning(
             "dial_recall_run_failed",
@@ -383,6 +440,7 @@ async def recall_queued_dials(ctx: dict[str, Any]) -> str:
                 "will ring"
             ),
         )
+        _Recall.read(payload).tell()
         raise
 
 

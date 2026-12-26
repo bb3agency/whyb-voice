@@ -17,6 +17,7 @@ from apps.api.crm import export_words
 from apps.api.db.session import tenant_session
 from sqlalchemy import text
 from tests.lead_columns_test import _client, _lead, _rows, _tenant
+from tests.lead_lens import lens
 
 pytestmark = [pytest.mark.rls]
 
@@ -49,9 +50,9 @@ async def test_the_lead_export_writes_the_owners_words_and_india_time() -> None:
             {"c": call_id, "l": lead_id, "at": datetime(2026, 11, 8, 4, 33, tzinfo=UTC)},
         )
     async with _client() as http:
-        exported = await http.get(
-            f"/v1/leads/export.csv?agent_id={t.agent_id}"
-            "&columns=status,source,next_step,created_at",
+        exported = await http.post(
+            "/v1/leads/export.csv",
+            json=lens(f"agent_id={t.agent_id}&columns=status,source,next_step,created_at"),
             headers=t.headers,
         )
     assert exported.status_code == 200, exported.text

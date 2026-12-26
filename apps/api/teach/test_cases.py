@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.agents.test_titles import MAX_TITLE_WORDS, short_title
 from apps.api.core.errors import ProblemError
+from apps.api.crm.note_language import shown_note
 from apps.api.db.base import uuid7
 from apps.api.teach.models import (
     MAX_CASE_EXPECTED_CHARS,
@@ -125,7 +126,7 @@ async def draft_from_call(session: AsyncSession, call_id: UUID) -> CaseDraft:
     call = (
         await session.execute(
             text(
-                "SELECT c.id, c.agent_id, a.name, c.headline FROM calls c "
+                f"SELECT c.id, c.agent_id, a.name, {shown_note('c', 'headline')} FROM calls c "
                 "LEFT JOIN agents a ON a.id = c.agent_id "
                 "WHERE c.id = :id AND c.erased_subject_ref IS NULL "
                 "AND c.forwarding_test_id IS NULL"

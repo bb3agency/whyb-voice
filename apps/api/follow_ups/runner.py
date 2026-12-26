@@ -2038,6 +2038,15 @@ async def settle_orphans(session: AsyncSession, *, limit: int) -> list[UUID]:
         )
         await advance(session, run, follow.steps, exit_name="not_reached")
         moved.append(run.id)
+    # One nothing here could move goes behind the others: read oldest first, `limit` of them
+    # would be the whole read for ever.
+    await session.execute(
+        text(
+            "UPDATE follow_up_runs SET updated_at = now() WHERE id = ANY(:ids) "
+            "AND status = 'waiting' AND wake_at IS NULL"
+        ),
+        {"ids": [_run(row).id for row in rows if _run(row).id not in moved]},
+    )
     return moved
 
 

@@ -177,13 +177,20 @@ describe("live topics → query families", () => {
       // (`agents/roster`), and in the notices a business publishes (`compliance/caller_notice`).
       ["account", ["agent", "agents", "caller-notice", "short-notice", "readiness", "my-call-lines"]],
       // The purpose card and the notices read campaign rows; readiness counts them as jobs.
-      ["campaigns", ["call-purpose", "caller-notice", "short-notice", "readiness"]],
+      ["campaigns", ["call-purpose", "caller-notice", "short-notice", "readiness", "call-outcomes"]],
       ["calls", ["agent-stats", "my-call-lines"]],
       ["knowledge", ["attention", "notifications"]],
       ["leads", ["remembered-callers"]],
       ["numbers", ["dashboard", "legal-readiness"]],
       ["agents", ["calling-numbers", "legal-readiness"]],
-      ["dnc", ["lead-whatsapp"]],
+      ["dnc", ["lead-whatsapp", "notifications"]],
+      ["wallet", ["call", "calls", "calls-log", "admin/tenant", "admin/tenants", "admin/client-health"]],
+      ["leads", ["admin/tenant", "admin/tenants", "cost-per-result"]],
+      ["agents", ["admin/tenant", "admin/tenants", "admin/client-health"]],
+      ["campaigns", ["admin/client-health"]],
+      ["integrations", ["admin/client-health"]],
+      ["numbers", ["readiness", "account-closure"]],
+      ["assistant", ["notifications"]],
     ];
     for (const [topic, families] of reads) {
       expect(TOPIC_FAMILIES[topic], topic).toEqual(expect.arrayContaining(families));

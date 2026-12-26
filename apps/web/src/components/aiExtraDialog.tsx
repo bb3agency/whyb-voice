@@ -1,12 +1,10 @@
 "use client";
 
-import type { Session } from "@/lib/api/client";
-import { AskUs } from "@/components/askUs/AskUs";
 import { ActionButton } from "./arc/feedback";
 import { ModalDialog } from "./modalDialog";
 import { ProblemNotice, formatCount, formatINR } from "./ui";
 import type { AiQuota } from "@/lib/api/aiQuota";
-import { formatBillingMonth } from "@/lib/billingMonth";
+import { firstOfNextMonth, formatBillingMonth } from "@/lib/billingMonth";
 
 /**
  * G-5's acceptance dialog — the ONE thing in this console that debits a wallet, and
@@ -112,7 +110,8 @@ export function AcceptChargeDialog({
 export function extraUnavailableSentence(quota: AiQuota): string {
   switch (quota.extra_unavailable_reason) {
     case "not_prepaid":
-      return "More AI help is not available for this account yet.";
+      // An invoiced account has no wallet to take it from, and nobody here can add any.
+      return `More cannot be added on your plan. It starts again on ${firstOfNextMonth(quota.month)}.`;
     case "already_purchased":
       return "You have already added extra AI help this month.";
     case "not_at_ceiling":
@@ -122,24 +121,9 @@ export function extraUnavailableSentence(quota: AiQuota): string {
     // and this is that refusal said BEFORE the click rather than after it.
     case "month_ending":
       return "This month is nearly over. Your AI help comes back within the hour.";
+    case "platform_paused":
+      return "AI help is paused right now. It comes back on its own.";
     default:
       return "More AI help cannot be added right now. Contact us.";
   }
-}
-
-/** Why the block is not on offer, and the way to ask where our yes would change that (D-1225). */
-export function ExtraUnavailable({ session, quota }: { session: Session; quota: AiQuota }) {
-  return (
-    <>
-      {extraUnavailableSentence(quota)}
-      {quota.extra_unavailable_reason === "not_prepaid" ? (
-        <>
-          {" "}
-          <AskUs session={session} kind="more_ai_help">
-            Ask us for more
-          </AskUs>
-        </>
-      ) : null}
-    </>
-  );
 }

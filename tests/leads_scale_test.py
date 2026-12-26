@@ -3,7 +3,7 @@
 Three separate ways this endpoint pair could tell a client something untrue, and each
 one of them was reachable from the shipped UI:
 
-1. **The export ignored the screen.** `GET /v1/leads/export.csv` took `agent_id` and
+1. **The export ignored the screen.** The export took `agent_id` and
    nothing else, so filtering to `hot` and pressing Export mailed out every contact in
    the account. The frontend said so on the button, which is honest and is not the
    feature.
@@ -35,8 +35,8 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.lead_lens import lens
 
-LIST = "/v1/leads"
 EXPORT = "/v1/leads/export.csv"
 SEARCH = "/v1/leads/search"
 
@@ -205,7 +205,7 @@ async def test_the_export_honours_the_status_filter() -> None:
     new = await _seed(org, status="new", count=6)
 
     async with _client() as http:
-        response = await http.get(f"{EXPORT}?status=hot", headers=org.headers)
+        response = await http.post(EXPORT, json=lens("status=hot"), headers=org.headers)
 
     assert response.status_code == 200, response.text
     exported = _csv_phones(response.text)
@@ -244,10 +244,10 @@ async def test_the_export_and_the_list_agree_on_what_the_filters_mean() -> None:
     await _seed(org, status="hot", count=3, name="Ravi")
     await _seed(org, status="won", count=5, name="Priya")
 
-    lens = {"status": "hot", "search": "Priya"}
+    chosen = {"status": "hot", "search": "Priya"}
     async with _client() as http:
-        listed = await http.post(SEARCH, json={**lens, "limit": 200}, headers=org.headers)
-        exported = await http.post(EXPORT, json=lens, headers=org.headers)
+        listed = await http.post(SEARCH, json={**chosen, "limit": 200}, headers=org.headers)
+        exported = await http.post(EXPORT, json=chosen, headers=org.headers)
 
     assert listed.status_code == 200 and exported.status_code == 200
     assert listed.json()["total"] == 7
@@ -268,9 +268,13 @@ async def test_agent_id_filters_rows_on_both_routes_not_just_columns() -> None:
     second = await _seed(org, status="new", count=8, agent_index=1)
 
     async with _client() as http:
-        listed = await http.get(f"{LIST}?agent_id={org.agents[1]}", headers=org.headers)
-        exported = await http.get(f"{EXPORT}?agent_id={org.agents[1]}", headers=org.headers)
-        unscoped = await http.get(LIST, headers=org.headers)
+        listed = await http.post(
+            SEARCH, json=lens(f"agent_id={org.agents[1]}"), headers=org.headers
+        )
+        exported = await http.post(
+            EXPORT, json=lens(f"agent_id={org.agents[1]}"), headers=org.headers
+        )
+        unscoped = await http.post(SEARCH, json={}, headers=org.headers)
 
     assert listed.status_code == 200, listed.text
     assert listed.json()["total"] == 8, "agent_id still does not filter the list's rows"
@@ -292,7 +296,7 @@ async def test_filters_do_not_open_the_export_to_staff() -> None:
 
     async with _client() as http:
         for query in ("", "?status=hot", f"?agent_id={org.agents[0]}"):
-            response = await http.get(f"{EXPORT}{query}", headers=org.headers)
+            response = await http.post(EXPORT, json=lens(query), headers=org.headers)
             assert response.status_code == 403, f"staff exported with {query!r}"
             assert response.json()["kind"] == "permission"
             for phone in phones:
@@ -312,7 +316,7 @@ async def test_a_filtered_export_is_audited_like_an_unfiltered_one() -> None:
     await _seed(org, status="hot", count=2)
 
     async with _client() as http:
-        response = await http.get(f"{EXPORT}?status=hot", headers=org.headers)
+        response = await http.post(EXPORT, json=lens("status=hot"), headers=org.headers)
     assert response.status_code == 200, response.text
 
     async with untenanted_session() as session:
@@ -367,7 +371,7 @@ async def test_status_counts_describe_every_status_even_while_filtered_to_one() 
     await _seed(org, status="hot", count=2)
 
     async with _client() as http:
-        response = await http.get(f"{LIST}?status=hot", headers=org.headers)
+        response = await http.post(SEARCH, json=lens("status=hot"), headers=org.headers)
 
     body = response.json()
     counts = body["status_counts_matching_search"]
@@ -390,8 +394,10 @@ async def test_status_counts_respect_the_search_and_agent_filters() -> None:
 
     async with _client() as http:
         searched = await http.post(SEARCH, json={"search": "Lakshmi"}, headers=org.headers)
-        scoped = await http.get(f"{LIST}?agent_id={org.agents[1]}", headers=org.headers)
-        everything = await http.get(LIST, headers=org.headers)
+        scoped = await http.post(
+            SEARCH, json=lens(f"agent_id={org.agents[1]}"), headers=org.headers
+        )
+        everything = await http.post(SEARCH, json={}, headers=org.headers)
 
     searched_counts = searched.json()["status_counts_matching_search"]
     assert searched_counts["new"] == 5, "the counts ignored the search filter"
@@ -411,7 +417,7 @@ async def test_counts_are_a_property_of_the_account_not_of_the_page() -> None:
     await _seed(org, status="new", count=140)
 
     async with _client() as http:
-        response = await http.get(f"{LIST}?limit=50", headers=org.headers)
+        response = await http.post(SEARCH, json=lens("limit=50"), headers=org.headers)
 
     body = response.json()
     assert len(body["items"]) == 50
@@ -428,7 +434,7 @@ async def test_counts_never_see_another_tenants_leads() -> None:
     await _seed(theirs, status="new", count=11)
 
     async with _client() as http:
-        response = await http.get(LIST, headers=mine.headers)
+        response = await http.post(SEARCH, json={}, headers=mine.headers)
 
     assert response.json()["status_counts_matching_search"]["new"] == 3
     assert response.json()["total"] == 3
@@ -445,8 +451,8 @@ async def test_soft_deleted_leads_are_absent_from_counts_and_export() -> None:
         )
 
     async with _client() as http:
-        listed = await http.get(LIST, headers=org.headers)
-        exported = await http.get(EXPORT, headers=org.headers)
+        listed = await http.post(SEARCH, json={}, headers=org.headers)
+        exported = await http.post(EXPORT, json={}, headers=org.headers)
 
     assert listed.json()["status_counts_matching_search"]["new"] == 4
     assert listed.json()["total"] == 4
@@ -469,7 +475,9 @@ async def test_paging_a_bulk_import_returns_every_lead_exactly_once() -> None:
     seen: list[str] = []
     async with _client() as http:
         for offset in range(0, 250, 50):
-            page = await http.get(f"{LIST}?limit=50&offset={offset}", headers=org.headers)
+            page = await http.post(
+                SEARCH, json=lens(f"limit=50&offset={offset}"), headers=org.headers
+            )
             assert page.status_code == 200, page.text
             assert page.json()["total"] == len(seeded)
             seen.extend(item["id"] for item in page.json()["items"])
@@ -485,9 +493,9 @@ async def test_the_last_page_is_the_last_page() -> None:
     await _seed(org, status="new", count=201, same_instant=True)
 
     async with _client() as http:
-        full = await http.get(f"{LIST}?limit=200&offset=0", headers=org.headers)
-        tail = await http.get(f"{LIST}?limit=200&offset=200", headers=org.headers)
-        past = await http.get(f"{LIST}?limit=200&offset=201", headers=org.headers)
+        full = await http.post(SEARCH, json=lens("limit=200&offset=0"), headers=org.headers)
+        tail = await http.post(SEARCH, json=lens("limit=200&offset=200"), headers=org.headers)
+        past = await http.post(SEARCH, json=lens("limit=200&offset=201"), headers=org.headers)
 
     assert len(full.json()["items"]) == 200, "the documented 200 cap is not the cap"
     assert len(tail.json()["items"]) == 1
@@ -518,41 +526,39 @@ async def test_an_over_cap_limit_is_refused_rather_than_silently_clamped() -> No
     await _seed(org, status="new", count=3)
 
     async with _client() as http:
-        response = await http.get(f"{LIST}?limit=5000", headers=org.headers)
+        response = await http.post(SEARCH, json=lens("limit=5000"), headers=org.headers)
     assert response.status_code == 422
 
     async with _client() as http:
-        ok = await http.get(f"{LIST}?limit=200", headers=org.headers)
+        ok = await http.post(SEARCH, json=lens("limit=200"), headers=org.headers)
     body: dict[str, Any] = ok.json()
     assert body["limit"] == 200 and body["offset"] == 0
 
 
-async def test_a_search_term_in_a_url_is_refused_rather_than_ignored() -> None:
-    """S-3 / D-181. The search box matches `leads.phone_e164`, so a GET wrote a
-    customer's number into nginx's access log (`$request` is the whole request line),
-    into the edge's log, into browser history and into the next request's `Referer` —
-    the hazard `POST /v1/dnc/check` is a POST for, in this repo's own words: "the
-    identifier IS the personal data".
-
-    REFUSED rather than dropped, and that is the load-bearing half. FastAPI ignores an
-    undeclared query parameter, so a client still sending `?search=` would silently get
-    the UNFILTERED table — on `export.csv` that is the difference between eleven leads
-    and the whole account leaving the building with full phone numbers, which is exactly
-    the widening this file's sibling refuses an unknown facet for.
+async def test_no_leads_route_answers_a_search_term_in_its_address() -> None:
+    """S-3 / D-181. The search box matches `leads.phone_e164`, and an address is written to
+    nginx's access log, the edge's log, browser history and the next request's `Referer`, so
+    the table, its filters and its file are asked with a body and have no GET. Bulk, whose
+    other filters do ride in its address, refuses the term there: dropped, it would change
+    every lead instead of the ones searched for.
     """
     org = await _org()
     hits = await _seed(org, status="new", count=2, name="Lakshmi")
     await _seed(org, status="new", count=3, name="Ravi")
 
     async with _client() as http:
-        listed = await http.get(f"{LIST}?search=Lakshmi", headers=org.headers)
-        exported = await http.get(f"{EXPORT}?search=Lakshmi", headers=org.headers)
+        for path in ("/v1/leads", "/v1/leads/facets", EXPORT, SEARCH):
+            asked = await http.get(f"{path}?search=Lakshmi", headers=org.headers)
+            assert not asked.is_success, path
+            for phone in hits:
+                assert phone not in asked.text, "a refusal must not answer with rows"
+        bulk = await http.post(
+            "/v1/leads/bulk?search=Lakshmi",
+            json={"scope": "filter", "action": "status", "status": "won"},
+            headers=org.headers,
+        )
+        assert bulk.status_code == 422, bulk.text
+        assert bulk.json()["type"].endswith("/search_must_be_posted"), bulk.text
         posted = await http.post(SEARCH, json={"search": "Lakshmi"}, headers=org.headers)
-
-    for refused in (listed, exported):
-        assert refused.status_code == 422, refused.text
-        assert refused.json()["type"].endswith("/search_must_be_posted"), refused.text
-        for phone in hits:
-            assert phone not in refused.text, "a refusal must not answer with rows"
     assert posted.status_code == 200, posted.text
-    assert posted.json()["total"] == 2, "the POST shape is the working one"
+    assert posted.json()["total"] == 2

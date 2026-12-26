@@ -18,7 +18,7 @@ import { useAgents, type Agent } from "@/lib/api/agents";
 import { useCampaignNumbers, type CampaignNumber } from "@/lib/api/campaigns";
 import type { Session } from "@/lib/api/client";
 import { useForwarding } from "@/lib/api/forwarding";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess, useWriteAccess } from "@/lib/api/hooks";
 import { useMyCallLines } from "@/lib/api/callLines";
 import { useCallerMessages } from "@/lib/api/callerMessages";
 import { useInboundLines } from "@/lib/api/inboundLines";
@@ -441,7 +441,7 @@ function NumberRow({
   const { session, href } = useClientRealm();
   const from = useFromHere();
   const assigns = useWriteAccess(session, "org:manage", "choose which agent uses a number");
-  const releases = useWriteAccess(session, "org:manage", "give a phone number up");
+  const releases = useOwnAccess(session, "org:manage", "give a phone number up");
   const [picking, setPicking] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const receivesOnly = receivesOnlyOf(number);

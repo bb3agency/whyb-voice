@@ -13,3 +13,10 @@ export function formatBillingMonth(month: string): string {
   const at = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1));
   return at.toLocaleDateString("en-IN", { timeZone: "UTC", month: "long", year: "numeric" });
 }
+
+/** "1 January", after the server's own billing month ("2026-12"). */
+export function firstOfNextMonth(month: string): string {
+  const [year = 0, now = 0] = month.split("-").map(Number);
+  const next = formatBillingMonth(`${year + (now === 12 ? 1 : 0)}-${String((now % 12) + 1).padStart(2, "0")}`);
+  return `1 ${next.replace(/ \d{4}$/, "")}`;
+}

@@ -121,8 +121,9 @@ from apps.api.kb.service import refresh_projection_keys
 from apps.workers import chat
 from apps.workers.background_leg import BackgroundLeg, background_leg
 from apps.workers.extraction import azure_credentials
-from apps.workers.fleet_walk import WalkBudget, resumed_walk
+from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk
 from apps.workers.set_aside import (
+    CRASHED_SET_ASIDE,
     REFUSED_INPUT_SET_ASIDE,
     RefusalStreak,
     count_refusal,
@@ -216,6 +217,9 @@ _CLAIM_SQL: Final = (
 
 #: The `set_aside` name for chunks the provider refused to translate or had no words for.
 SET_ASIDE_SWEEP: Final = "kb_gloss"
+
+#: The sweep's `fleet_walk` cursor.
+WALK: Final = "kb_gloss"
 
 #: Refusals of one chunk, or empty answers to it, after which it is closed out with no gloss. A
 #: `pending` chunk is never embedded (`kb_embeddings._CLAIM_SQL` waits for the gloss), so a
@@ -383,6 +387,11 @@ async def gloss_tenant(
             if refusals.refused():
                 break
             continue
+        except Exception:
+            # Told by the caller, and kept from heading this account's next claim.
+            if chunk_id is not None:
+                await set_aside(SET_ASIDE_SWEEP, [str(chunk_id)], for_=CRASHED_SET_ASIDE)
+            raise
         if outcome == "empty":
             # After the transaction that metered it: that spend stands whatever happens here.
             await _unanswered(tenant_id, chunk_id)
@@ -538,7 +547,9 @@ async def write_knowledge_glosses(ctx: dict[str, Any]) -> str:
     # budget waits for the next tick, which starts after the last one reached.
     walk = WalkBudget()
     probed = 0
-    async for tenant_id in resumed_walk("kb_gloss", tenants, walk):
+    # The account the tick's translations ran out at.
+    spent_at: UUID | None = None
+    async for tenant_id in resumed_walk(WALK, tenants, walk):
         probed += 1
         # THE PAID HALF IS BUDGETED; THE RE-KEY BELOW IS NOT, AND THE LOOP NO LONGER BREAKS.
         # It used to `break` the moment the tick's translations were spent, which was right
@@ -558,6 +569,8 @@ async def write_knowledge_glosses(ctx: dict[str, Any]) -> str:
                 budget -= done.asked
                 translated += done.translated
                 not_needed += done.not_needed
+                if budget <= 0:
+                    spent_at = tenant_id
             except Exception:
                 # Isolated so one tenant cannot end the tick for the rest, and counted so a
                 # failure that repeats every tick (a row that always crashes) still alarms.
@@ -573,6 +586,11 @@ async def write_knowledge_glosses(ctx: dict[str, Any]) -> str:
         rekeyed += await rekey_tenant(tenant_id)
 
     unreached = len(tenants) - probed
+    if spent_at is not None and not unreached:
+        # A walk that reached everybody would start the next one at the first account again,
+        # and the accounts there would have every tick's translations for as long as they keep
+        # adding knowledge. It starts after the last one translated for instead.
+        await WalkCursor(WALK).reached(spent_at)
     if failed or unreached:
         alert(
             "WORKER_TERMINAL",

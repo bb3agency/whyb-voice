@@ -164,7 +164,7 @@ class ScheduleCallbackOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: Literal["scheduled", "blocked"]
-    #: The call-back row (`GET /v1/callbacks/{id}`); `DELETE` it to undo.
+    #: The call-back row (`PATCH /v1/callbacks/{id}` moves it); `DELETE` it to undo.
     callback_id: UUID | None = None
     requested_at: datetime | None = None
     #: True when an earlier "call back later" for this lead was moved rather than a new one made.

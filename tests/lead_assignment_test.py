@@ -31,6 +31,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 from tests.impersonation_grant_test import view_as_headers
+from tests.lead_lens import lens
 
 
 def _client() -> httpx.AsyncClient:
@@ -444,8 +445,10 @@ async def test_the_assignee_filter_narrows_the_set_and_not_the_page() -> None:
             )
 
     async with _client() as http:
-        mine = await http.get(f"/v1/leads?assigned_to={member}", headers=_headers(slug, token))
-        everything = await http.get("/v1/leads", headers=_headers(slug, token))
+        mine = await http.post(
+            "/v1/leads/search", json=lens(f"assigned_to={member}"), headers=_headers(slug, token)
+        )
+        everything = await http.post("/v1/leads/search", json={}, headers=_headers(slug, token))
 
     assert mine.status_code == 200, mine.text
     body = mine.json()
@@ -480,8 +483,9 @@ async def test_the_export_honours_the_assignee_filter_the_screen_applied() -> No
         )
 
     async with _client() as http:
-        response = await http.get(
-            f"/v1/leads/export.csv?assigned_to={member}",
+        response = await http.post(
+            "/v1/leads/export.csv",
+            json=lens(f"assigned_to={member}"),
             headers={**_headers(slug, token), "X-Confirm-Action": f"export_leads:{slug}"},
         )
     assert response.status_code == 200, response.text
@@ -496,7 +500,9 @@ async def test_a_garbage_assignee_filter_is_a_validation_error_not_a_wide_read()
     """Failing OPEN here would hand back the whole account for a malformed request."""
     _tenant_id, slug, token = await _make_tenant()
     async with _client() as http:
-        response = await http.get("/v1/leads?assigned_to=not-a-uuid", headers=_headers(slug, token))
+        response = await http.post(
+            "/v1/leads/search", json=lens("assigned_to=not-a-uuid"), headers=_headers(slug, token)
+        )
     assert response.status_code == 422
     assert response.json()["kind"] == "validation"
 

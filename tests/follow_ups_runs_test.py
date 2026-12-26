@@ -1315,6 +1315,31 @@ async def test_a_run_whose_call_can_no_longer_come_leaves_the_step() -> None:
     assert (done["status"], done["end_reason"]) == ("done", "finished")
 
 
+async def test_a_run_nothing_can_move_does_not_keep_the_one_behind_it_waiting() -> None:
+    tenant_id, agent_id = await _dialable_tenant()
+    follow_up_id = await _call_follow_up(tenant_id, agent_id)
+    runs = []
+    for _ in range(2):
+        lead_id, _p = await _lead(tenant_id, agent_id)
+        runs.append(await _start(tenant_id, follow_up_id, lead_id))
+        await runner.drive(tenant_id, runs[-1])
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE scheduled_callbacks SET status = 'missed', settled_at = now()")
+        )
+        # The first one waits at a step its version does not have.
+        for run_id, hours, step in ((runs[0], 3, "gone"), (runs[1], 2, None)):
+            await session.execute(
+                text(
+                    "UPDATE follow_up_runs SET step_id = COALESCE(:s, step_id), "
+                    "updated_at = now() - make_interval(hours => :h) WHERE id = :r"
+                ),
+                {"r": run_id, "h": hours, "s": step},
+            )
+        assert await runner.settle_orphans(session, limit=1) == []
+        assert await runner.settle_orphans(session, limit=1) == [runs[1]]
+
+
 async def test_a_whatsapp_reply_becomes_an_event_that_carries_no_text() -> None:
     payload = {
         "object": "whatsapp_business_account",

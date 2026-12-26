@@ -161,7 +161,7 @@ MAX_JOBS_NAMED: Final = 20
 
 async def _ingredients(session: AsyncSession) -> list[str]:
     from apps.api.agents.call_outcomes import jobs_with_outcomes, outcomes_in_use
-    from apps.api.agents.dial_through import holder_resolves_sql
+    from apps.api.agents.dial_through import direct_call_outcomes_sql, holder_resolves_sql
     from apps.api.whatsapp import templates
 
     lines = ["What steps can name, each [id]:"]
@@ -169,7 +169,7 @@ async def _ingredients(session: AsyncSession) -> list[str]:
         await session.execute(
             text(
                 f"SELECT id, name, direction, {holder_resolves_sql('agents')}, "
-                "business_outcomes FROM agents "
+                f"{direct_call_outcomes_sql('agents')} FROM agents "
                 "WHERE deleted_at IS NULL AND archived_at IS NULL ORDER BY created_at"
             )
         )
@@ -178,7 +178,7 @@ async def _ingredients(session: AsyncSession) -> list[str]:
         calls = str(agent[2]) in ("outbound", "both")
         # Something to place the call through: its own engine agent or a live line (D-1019).
         state = ("calls" if agent[3] else "calls once published") if calls else "answers only"
-        # A call a step places belongs to no campaign or line, so it is read against these.
+        # What a call a step places can come to, for a person no campaign brought.
         keys = ", ".join(o.key for o in outcomes_in_use(agent[4])[0])
         lines.append(f"- agent [{agent[0]}] {_clean(str(agent[1]))} ({state}); outcomes: {keys}")
     for job in (await jobs_with_outcomes(session))[:MAX_JOBS_NAMED]:

@@ -74,6 +74,7 @@ describe("announcement draft rules", () => {
     expect(linkError("/\t/evil.example")).toBeDefined();
     expect(linkError("/bil\nling")).toBeDefined();
     expect(linkError("/billing")).toBeUndefined();
+    expect(linkError("/c/acme/billing")).toMatch(/Leave the account out/);
   });
 
   it("sends IST times with the instant they mean, and an unchosen start as now", () => {

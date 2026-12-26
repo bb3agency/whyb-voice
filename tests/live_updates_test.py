@@ -454,7 +454,12 @@ async def test_the_operator_stream_carries_every_account_with_its_id(
         publish_after=[(tenant_id, {"calls"}), (None, {"alerts"})],
     )
     changes = [(data["topic"], data["tenant_id"]) for name, data in events if name == "change"]
-    assert changes == [("calls", str(tenant_id)), ("alerts", None)]
+    # The operator's channel carries every account, and Redis carries a channel across its numbered
+    # databases, so tests running beside this one are heard here too.
+    assert [change for change in changes if change[1] == str(tenant_id)] == [
+        ("calls", str(tenant_id))
+    ]
+    assert ("alerts", None) in changes
 
 
 def test_a_full_queue_asks_the_browser_to_resync() -> None:

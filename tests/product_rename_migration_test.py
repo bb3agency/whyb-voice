@@ -71,15 +71,17 @@ async def test_the_rename_goes_both_ways_and_carries_the_rows() -> None:
         )
         bind_rls()
 
+        # Functions a later migration made under the new name: the rename never carried them.
+        born_since = _names(connection)[0] - {f"whyb_{name}" for name in REVISION.FUNCTIONS}
+        assert not [name for name in born_since if name.startswith("calevate")]
+
         for step, prefix, gone in (
             ("downgrade", "calevate", "whyb"),
             ("upgrade", "whyb", "calevate"),
         ):
             _run(connection, step)
             functions, column, check = _names(connection)
-            # A guard made after the rename is born with its new name: not this step's to move.
-            renamed = {f for f in functions if f.partition("_")[2] in REVISION.FUNCTIONS}
-            assert renamed == {f"{prefix}_{name}" for name in REVISION.FUNCTIONS}
+            assert functions - born_since == {f"{prefix}_{name}" for name in REVISION.FUNCTIONS}
             assert column == f"{prefix}_number_id"
             assert f"'{prefix}'" in check and f"'{gone}'" not in check
             guards = connection.scalars(

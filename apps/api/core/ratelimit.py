@@ -432,7 +432,6 @@ RULES: tuple[Rule, ...] = (
     # Starting leads on a Follow-up queues their calls, as a launch does.
     Rule("/v1/follow-ups/*/start", "costly", _m("POST")),
     Rule("/v1/billing/topups/intent", "costly", _m("POST")),
-    Rule("/v1/kb/sources", "costly", _m("POST")),
     Rule("/v1/invitations", "costly", _m("POST")),
     # Pressed once in an account's life, behind an emailed code.
     Rule("/v1/account-closure", "costly", _m("POST")),
@@ -468,7 +467,7 @@ RULES: tuple[Rule, ...] = (
     # A number bought or released in the client's own workspace on the voice platform.
     Rule("/v1/numbers/own/purchase", "costly", _m("POST")),
     Rule("/v1/numbers/own/*/release", "costly", _m("POST")),
-    # `/v1/kb/sources`' sibling: each link is resolved through the egress guard and queued
+    # Each link is resolved through the egress guard and queued
     # for a fetch of a host the client names.
     Rule("/v1/kb/links", "costly", _m("POST")),
     # A forced re-read fetches the client's link again or re-reads the PDF; a repeat while

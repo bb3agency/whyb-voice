@@ -354,7 +354,11 @@ _LEADS_SQL: Final = text(
 )
 #: Grouped by list and outcome key, so the rows are bounded by the jobs' lists x 8 outcomes.
 _OUTCOMES_SQL: Final = text(
-    "SELECT COALESCE(g.business_outcomes, l.business_outcomes, a.business_outcomes) AS list, "
+    # `call_outcomes.CALL_OUTCOMES_SQL`'s rule, over joins: a job with no list of its own is on
+    # the starting set, not on what its agent's list was.
+    "SELECT CASE WHEN c.campaign_id IS NOT NULL THEN g.business_outcomes "
+    "WHEN c.inbound_line_id IS NOT NULL THEN l.business_outcomes "
+    "ELSE a.business_outcomes END AS list, "
     "c.business_outcome, count(*) FROM calls c JOIN agents a ON a.id = c.agent_id "
     # A test call is no result, so a call's own campaign is the whole answer here.
     "LEFT JOIN campaigns g ON g.id = c.campaign_id "

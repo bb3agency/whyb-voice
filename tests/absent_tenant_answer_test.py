@@ -91,7 +91,6 @@ BODIES: dict[str, dict[str, Any] | None] = {
         "filing_reference": "CENSUS-1",
     },
     # The pause before replying and the hang-up (D-751).
-    "GET /v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling": None,
     "PATCH /v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling": {
         "end_call_on_finish": False
     },
@@ -329,7 +328,6 @@ BODIES: dict[str, dict[str, Any] | None] = {
     "GET /v1/admin/tenants/{tenant_id}/commercial-terms": None,
     "GET /v1/admin/tenants/{tenant_id}/credits": None,
     "GET /v1/admin/tenants/{tenant_id}/erasure": None,
-    "GET /v1/admin/tenants/{tenant_id}/erasure/{request_id}": None,
     "GET /v1/admin/tenants/{tenant_id}/feature-flags": None,
     "GET /v1/admin/tenants/{tenant_id}/invitations": None,
     "GET /v1/admin/tenants/{tenant_id}/invoice": None,
@@ -344,6 +342,7 @@ BODIES: dict[str, dict[str, Any] | None] = {
     "POST /v1/admin/tenants/{tenant_id}/agents/{agent_id}/undo": None,
     "POST /v1/admin/tenants/{tenant_id}/kb/{source_id}/approve": None,
     "POST /v1/admin/tenants/{tenant_id}/kb/{source_id}/publish": None,
+    "GET /v1/admin/tenants/{tenant_id}/kb/{source_id}/versions": None,
     "POST /v1/ops/tenants/{tenant_id}/spend-cap/recompute": None,
     "POST /v1/ops/tenants/{tenant_id}/calls/{call_id}/recording/recopy": None,
     # The client's AI-written examples (D-827).

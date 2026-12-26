@@ -286,8 +286,8 @@ class CopilotTurnIds(BaseModel):
 
 
 class CopilotUploadOut(BaseModel):
-    """One stored upload. `id` is what `CopilotAskIn.attachments` names; the bytes are read
-    back only through `GET /v1/copilot/uploads/{id}/content`, by the person who sent them."""
+    """One stored upload. `id` is what `CopilotAskIn.attachments` names; no route gives the
+    bytes back: Pip reads them for the person who sent them."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -631,8 +631,7 @@ class CopilotJobEvent(BaseModel):
 
     Sent when the assistant decides a request is bigger than one answer can hold. The job
     keeps working after this response ends; read its progress from
-    `GET /v1/copilot/jobs/{job_id}` (poll) or `GET /v1/copilot/jobs/{job_id}/events`
-    (stream). Anything irreversible it reaches waits in the Approvals inbox.
+    `GET /v1/copilot/jobs/{job_id}`. Anything irreversible it reaches waits in the Approvals inbox.
     """
 
     model_config = ConfigDict(extra="forbid")

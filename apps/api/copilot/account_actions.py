@@ -859,7 +859,7 @@ async def _execute_member_remove(
     if done.takes_calls_as is not None:
         detail += (
             f" Their phone is still on the list of people who take calls, as "
-            f"{done.takes_calls_as}. An owner takes it off on Business profile."
+            f"{done.takes_calls_as}. An owner takes it off on Business details."
         )
     if done.leads_still_assigned:
         detail += f" {done.leads_still_assigned} lead(s) still name them; reassign them on Leads."

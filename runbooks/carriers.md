@@ -19,7 +19,7 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
    choice means a new account.
 2. Add money and complete the account's own checks.
 3. On the console's home page: copy the Auth ID into **Plivo Auth ID** (Platform configuration, Our own call
-   loop) and save it. Then put the Auth Token in as `plivo_auth_token` in Credentials and keys, press **Test
+   loop) and save it. Then put the Auth Token in as `plivo_auth_token` in Keys, press **Test
    with the vendor**, which needs the ID, and save.
 4. **Our own business first.** Plivo reads the first application of an account for our billing address, and
    it must be **signed and carry the company seal**. File it for our own account from **New numbers** (next

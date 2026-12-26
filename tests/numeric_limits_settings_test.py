@@ -34,7 +34,7 @@ from apps.api.ops.config_service import validated_value
 from apps.api.quality.sampling import qa_sample_rate
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-from tests.call_handling_test import _client, _tenant
+from tests.call_handling_test import _client, _operator, _tenant
 
 #: Each new setting, the value the code held before it, a value inside its range and one
 #: outside, and when a save applies.
@@ -130,8 +130,8 @@ async def test_the_published_filler_delay_resolves_agent_then_account_then_conso
     assert await published() == 2500
     async with _client() as client:
         put = await client.put(
-            "/v1/organization/call-handling",
-            headers=headers,
+            f"/v1/admin/organizations/{tenant_id}/call-handling",
+            headers=await _operator(),
             json={"turn_silence_ms": None, "end_call_on_finish": None, "thinking_delay_ms": 1500},
         )
         assert put.status_code == 200, put.text

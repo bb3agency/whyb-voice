@@ -578,12 +578,21 @@ async def _write(
             )
     await session.execute(
         text(
+            # Details partly put over are in no one language: NULL, so that an account that goes
+            # back to the language they were in has them put right too.
             "UPDATE calls SET notes_language = CASE WHEN CAST(:whole AS boolean) "
-            "THEN CAST(:target AS text) ELSE notes_language END, "
+            "THEN CAST(:target AS text) WHEN CAST(:mixed AS boolean) THEN NULL "
+            "ELSE notes_language END, "
             "notes_local = COALESCE(CAST(:local AS jsonb), notes_local) "
             "WHERE id = :cid AND tenant_id = :tid"
         ),
-        {**ids, "whole": whole and same, "target": row.target, "local": _json(local)},
+        {
+            **ids,
+            "whole": whole and same,
+            "mixed": bool(shown.owed) and moved and row.now_in != row.target,
+            "target": row.target,
+            "local": _json(local),
+        },
     )
     return True
 

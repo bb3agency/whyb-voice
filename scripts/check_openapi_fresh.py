@@ -91,6 +91,7 @@ def _operation_shape(operation: dict[str, Any]) -> dict[str, Any]:
     body = operation.get("requestBody", {}) or {}
     return {
         "permission": operation.get("x-whyb-permission"),
+        "realm": operation.get("x-whyb-realm"),
         "operationId": operation.get("operationId"),
         "parameters": sorted(
             [

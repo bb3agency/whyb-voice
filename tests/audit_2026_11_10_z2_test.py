@@ -144,7 +144,7 @@ async def test_a_halt_thrown_while_a_dial_was_in_flight_recalls_it(
     tenant_id, agent_id = await _dialable_tenant()
     handle = f"fakecall_z2halt_{uuid.uuid4().hex[:12]}"
     queued: list[str] = []
-    monkeypatch.setattr(halt_switch, "enqueue", lambda job: _note(queued, job))
+    monkeypatch.setattr(halt_switch, "enqueue", lambda job, _payload: _note(queued, job))
 
     async def halt() -> None:
         await loadshed.set_platform_status(
@@ -168,7 +168,7 @@ async def test_a_halt_thrown_while_a_dial_was_in_flight_recalls_it(
 async def test_an_ordinary_dial_asks_for_no_recall(monkeypatch: pytest.MonkeyPatch) -> None:
     tenant_id, agent_id = await _dialable_tenant()
     queued: list[str] = []
-    monkeypatch.setattr(halt_switch, "enqueue", lambda job: _note(queued, job))
+    monkeypatch.setattr(halt_switch, "enqueue", lambda job, _payload: _note(queued, job))
     async with tenant_session(tenant_id) as session:
         await agents_service.dispatch_call(
             session,

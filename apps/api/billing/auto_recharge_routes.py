@@ -40,7 +40,7 @@ from apps.api.db.session import tenant_session
 
 router = APIRouter(prefix="/v1/billing/auto-recharge", tags=["billing"])
 
-Reader = Annotated[Principal, Depends(requires("billing:read", realm="client"))]
+Reader = Annotated[Principal, Depends(requires("billing:read", realm="any"))]
 Writer = Annotated[Principal, Depends(requires("org:manage", realm="client"))]
 
 

@@ -333,10 +333,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Some calls could not be stopped after outbound was halted",
         "Dials already accepted by the voice platform may still ring.",
     ),
-    "dial_recall_incomplete": _s(
-        "Not every queued call was checked after outbound was halted",
-        "More dials may still be queued at the voice platform and could ring.",
-    ),
     "dial_recall_impossible": _s(
         "Queued calls could not be recalled after outbound was halted",
         "Dials queued at a voice platform with no key here will still ring.",
@@ -352,10 +348,6 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     "dnc_recall_undetermined": _s(
         "We cannot confirm calls to a do-not-call number were stopped",
         "A person who asked not to be called may still be called.",
-    ),
-    "dnc_recall_incomplete": _s(
-        "Not every call to a do-not-call number was checked",
-        "More calls to a suppressed number may still be queued and could ring.",
     ),
     "dnc_recall_abandoned": _s(
         "Calls to a do-not-call number were not pulled back",
@@ -428,6 +420,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
     "outbox_dead_letter": _s(
         "Background messages failed after every retry",
         "The side effects they carry (emails, syncs, engine updates) have not happened yet.",
+    ),
+    "background_jobs_stopped": _s(
+        "Background work has stopped",
+        "Campaigns are not calling, new leads are not appearing and no email or alert goes out. "
+        "Calls are still answered, for a day at most.",
     ),
     "outbox_queue_unreachable": _s(
         "The job queue is unreachable",

@@ -23,7 +23,6 @@ type Schemas = components["schemas"];
 
 export type KbSource = Schemas["SourceOut"];
 export type KbChunk = Schemas["ChunkOut"];
-export type KbSubmitResult = Schemas["SubmitOut"];
 
 export function useKbChunks(session: Session, sourceId: string | null) {
   return useQuery({

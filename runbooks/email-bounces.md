@@ -23,7 +23,7 @@ Alerts, and raise `email_address_bouncing`.
    `email.suppressed`, `suppression.added`, `suppression.removed`. Leave opens and clicks off;
    they are answered and ignored.
 4. Open the new webhook's page and copy its signing secret (it starts `whsec_`).
-5. Admin console > Platform configuration > Credentials and keys > `resend_webhook_secret`:
+5. Admin console > Platform configuration > Keys > `resend_webhook_secret`:
    paste it and save. Nobody else handles it; it is never put in a file.
 6. In Resend, send a test event from the webhook page. It should show as succeeded. A 503
    means step 5 is not done (`resend_webhook_not_configured`); a 401 means the secret pasted is

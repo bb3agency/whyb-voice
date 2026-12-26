@@ -411,7 +411,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         _OWN_LOOP,
         details="On our own server nothing is sent to Pipecat Cloud. On Pipecat Cloud the "
         "address above is its region's gateway, the name above is required, and its private "
-        "key must be saved in Credentials and keys. Change the address and name with it.",
+        "key must be saved under Keys. Change the address and name with it.",
     ),
     "voice_worker_standby_url": _m(
         "voice-engine",
@@ -1132,8 +1132,8 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "Allowed gap in Koyal characters billed",
         "Gap between the characters Plivo billed and ours that alarms.",
         _OWN_LOOP,
-        details="Read once a day, early in the morning. The Spend page shows each day under Voice "
-        "cost model.",
+        details="Read once a day, early in the morning. The Money board shows each day under "
+        "Voice cost model.",
     ),
     "mayna_hearing_enabled": _m(
         "voice-engine",
@@ -2175,7 +2175,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "language-models",
         "azure",
         "Azure OpenAI deployment",
-        "The deployment id calls address; it must serve the Azure model below.",
+        "The deployment our requests name; it must serve the Azure model below.",
     ),
     "azure_openai_model": _m(
         "language-models",
@@ -3378,9 +3378,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "voice_worker_runs_on": ControlHint(
         options=(
             OptionLabel("own_server", "Our own server"),
-            OptionLabel(
-                "pipecat_cloud", "Pipecat Cloud", "Needs its private key in Credentials and keys."
-            ),
+            OptionLabel("pipecat_cloud", "Pipecat Cloud", "Needs its private key under Keys."),
         )
     ),
     "carrier": ControlHint(
@@ -3855,7 +3853,7 @@ HIGH_RISK: Final[dict[str, str]] = {
     "healer_enabled": "Off stops every automatic repair.",
     "first_party_auth_enabled": "Off locks everyone out, operators included.",
     "self_serve_signup_enabled": "Decides whether anyone can open an account unaided.",
-    "azure_openai_resource": "A resource in another region moves where calls are processed.",
+    "azure_openai_resource": "Another region moves where our backup AI's text is processed.",
 }
 
 

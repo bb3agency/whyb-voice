@@ -96,7 +96,7 @@ def _client() -> AsyncClient:
 
 async def test_unauthenticated_request_gets_problem_json_not_a_stack_trace() -> None:
     async with _client() as http:
-        response = await http.get("/v1/leads")
+        response = await http.post("/v1/leads/search", json={})
     assert response.status_code == 401
     assert response.headers["content-type"].startswith("application/problem+json")
     body = response.json()
@@ -163,11 +163,15 @@ async def test_each_tenant_sees_only_its_own_leads_through_the_api() -> None:
     _, slug_b, token_b = await _make_tenant()
 
     async with _client() as http:
-        a = await http.get(
-            "/v1/leads", headers={"Authorization": f"Bearer {token_a}", "X-Org-Slug": slug_a}
+        a = await http.post(
+            "/v1/leads/search",
+            json={},
+            headers={"Authorization": f"Bearer {token_a}", "X-Org-Slug": slug_a},
         )
-        b = await http.get(
-            "/v1/leads", headers={"Authorization": f"Bearer {token_b}", "X-Org-Slug": slug_b}
+        b = await http.post(
+            "/v1/leads/search",
+            json={},
+            headers={"Authorization": f"Bearer {token_b}", "X-Org-Slug": slug_b},
         )
     assert a.status_code == 200 and b.status_code == 200
     a_ids = {item["id"] for item in a.json()["items"]}
@@ -182,8 +186,10 @@ async def test_a_member_cannot_borrow_another_orgs_slug() -> None:
     _, slug_b, _token_b = await _make_tenant()
 
     async with _client() as http:
-        response = await http.get(
-            "/v1/leads", headers={"Authorization": f"Bearer {token_a}", "X-Org-Slug": slug_b}
+        response = await http.post(
+            "/v1/leads/search",
+            json={},
+            headers={"Authorization": f"Bearer {token_a}", "X-Org-Slug": slug_b},
         )
     assert response.status_code == 403
     assert response.json()["kind"] == "permission"
@@ -206,10 +212,12 @@ async def test_lead_list_carries_the_full_phone_number_behind_the_role_gate() ->
         real_phone = (await session.execute(text("SELECT phone_e164 FROM leads LIMIT 1"))).scalar()
 
     async with _client() as http:
-        response = await http.get(
-            "/v1/leads", headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
+        response = await http.post(
+            "/v1/leads/search",
+            json={},
+            headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug},
         )
-        anonymous = await http.get("/v1/leads", headers={"X-Org-Slug": slug})
+        anonymous = await http.post("/v1/leads/search", json={}, headers={"X-Org-Slug": slug})
 
     assert response.json()["items"][0]["phone_e164"] == real_phone
     assert "•" not in response.text, "no dots survive anywhere in the body"

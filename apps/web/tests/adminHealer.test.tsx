@@ -147,7 +147,7 @@ const WAITING = incident({
   tenant_id: CLIENT.id,
   agent_id: AGENT,
   agent_name: "Anjali",
-  action: { kind: "open_credential", label: "Open Credentials and keys", target: "plivo_auth_token" },
+  action: { kind: "open_credential", label: "Open the keys", target: "plivo_auth_token" },
 });
 
 const INCIDENTS: HealerIncident[] = [incident({}), MISTAKE, WAITING, WEBHOOKS];
@@ -193,7 +193,7 @@ const RESULTS: HealerResults = {
       line: "7 runs, 7 failed",
       last_at: "2026-12-19T03:37:00Z",
       reason: "Phone carrier: Missing the Plivo account id and the Plivo token.",
-      action: { kind: "open_credential", label: "Open Credentials and keys", target: "plivo_auth_token" },
+      action: { kind: "open_credential", label: "Open the keys", target: "plivo_auth_token" },
       what: "Put each number's agent back where the platform moved it.",
     },
     {
@@ -395,7 +395,7 @@ describe("the problems", () => {
     }
     fireEvent.click(screen.getByRole("button", { name: "Waiting for something else" }));
     const key = within(row("An agent's calls are failing")).getByRole("link", {
-      name: "Open Credentials and keys",
+      name: "Open the keys",
     });
     expect(key.getAttribute("href")).toBe("/admin/ops/config?section=credentials&credential=plivo_auth_token");
   });
@@ -639,7 +639,7 @@ describe("what came of the healer's work", () => {
     const failed = line("Phone number check");
     expect(failed.textContent).toContain("Last run failed");
     expect(failed.textContent).toContain("Missing the Plivo account id and the Plivo token.");
-    expect(within(failed).getByRole("link", { name: "Open Credentials and keys" })).toBeTruthy();
+    expect(within(failed).getByRole("link", { name: "Open the keys" })).toBeTruthy();
   });
 
   it("says so once when the results cannot be read", async () => {

@@ -32,6 +32,7 @@ import {
 import { apiRequest, type ApiProblem, type Session } from "./client";
 import { untilRefused } from "./queryRetry";
 import { adminNotesPath, leadFieldsKeys } from "./leadFields";
+import { useAiWithheld } from "./hooks";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -69,6 +70,8 @@ export interface LeadSuggestionsApi {
   /** Puts the job's list back as it was before the last accept; refused once it changed again. */
   undo: UseMutationResult<JobNotes, Error, void>;
   check: UseMutationResult<LeadSuggestions, Error, void>;
+  /** Why a check may not be asked for now (`useAiWithheld`), or null. */
+  checkHeld: string | null;
   /**
    * The latest accept saved its change but could not put it on the job's calls
    * (`SAVED_NOT_ON_CALLS_TITLE`); What it notes' Save, pressed again, finishes it.
@@ -85,7 +88,7 @@ function useAnswers(
   key: readonly unknown[],
   notes: { key: readonly unknown[]; path: string },
   afterAccept: () => Promise<unknown>,
-): Omit<LeadSuggestionsApi, "query"> {
+): Omit<LeadSuggestionsApi, "query" | "checkHeld"> {
   const client = useQueryClient();
   const answer = (verb: "accept" | "dismiss") => (id: string) =>
     apiRequest<LeadSuggestionAnswered>(session, `${base}/${encodeURIComponent(id)}/${verb}`, {
@@ -158,7 +161,7 @@ export function useLeadSuggestions(session: Session, kind: JobKind, jobId: strin
       client.invalidateQueries({ queryKey: leadFieldsKeys.client(session.orgSlug) }),
     ]),
   );
-  return { query, ...answers };
+  return { query, ...answers, checkHeld: useAiWithheld(session) };
 }
 
 export function useAdminLeadSuggestions(tenantId: string, kind: JobKind, jobId: string): LeadSuggestionsApi {
@@ -177,5 +180,5 @@ export function useAdminLeadSuggestions(tenantId: string, kind: JobKind, jobId: 
   const answers = useAnswers(session, base, leadSuggestionKeys.admin(tenantId, kind, jobId), notes, () =>
     client.invalidateQueries({ queryKey: leadFieldsKeys.admin(tenantId) }),
   );
-  return { query, ...answers };
+  return { query, ...answers, checkHeld: null };
 }

@@ -197,10 +197,6 @@ class AnswersIn(Strict):
         return value
 
 
-class NameIn(Strict):
-    name: AgentName
-
-
 class RecordingOut(Strict):
     id: UUID
     #: `queued` · `hearing` · `heard` · `failed`.
@@ -223,7 +219,6 @@ __all__ = [
     "FirstRunOut",
     "HoursIn",
     "LeftOutOut",
-    "NameIn",
     "QuestionOut",
     "QuestionsOut",
     "RecordingOut",

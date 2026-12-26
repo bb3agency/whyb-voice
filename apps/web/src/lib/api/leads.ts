@@ -497,14 +497,8 @@ export function useLeadFacets(session: Session, lens: LeadLens): UseQueryResult<
   // Columns do not change the counts, so they are stripped — otherwise opening the column
   // chooser would refetch the whole rail.
   //
-  // `search` IS NOW SENT, and the difference matters. This hook used to drop it, because
-  // `GET /v1/leads/facets` was the one lens route with no POST shape and a term in the
-  // query string is a phone number in nginx's access log (hard rule 6). Dropping it made
-  // the rail count the WIDER set: the table showed 1 hot lead matching "9876" while the
-  // rail said 12 — two numbers on one screen describing different populations, which is
-  // the kind of thing a client reports as a bug in their data rather than in our UI.
-  // `POST /v1/leads/facets` takes the same `LeadLensIn` the table and export take, so the
-  // rail and the rows are now one lens and cannot disagree.
+  // `search` is sent with the rest: the rail takes the lens the table and the export take, so its
+  // counts and the rows beside it describe the same people.
   const stripped = { ...lens, columns: undefined };
   const body = lensBody(stripped);
   return useQuery({

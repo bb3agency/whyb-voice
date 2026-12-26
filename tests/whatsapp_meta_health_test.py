@@ -20,6 +20,8 @@ import httpx
 import pytest
 from apps.api.actions import execution
 from apps.api.core.errors import ProblemError
+from apps.api.core.queue import DEFAULT_QUEUE
+from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 from apps.api.ingest import meta
@@ -378,6 +380,68 @@ async def test_the_check_waits_then_warns_then_marks_the_token_dead(
     assert alarms[-1] == "whatsapp_token_invalid"
     assert (await _account(tenant_id, outcome.account_id)).token_state() == "invalid"
     assert await whatsapp_meta.check_whatsapp_token({}, payload) == "settled"
+
+
+async def test_a_check_lost_with_redis_is_queued_again_and_warns_once(
+    meta_app: None, fake_graph: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next stop waits months in Redis and nowhere else. The hourly walk is what notices it
+    gone, and asks nothing twice while it is there."""
+    alarms: list[str] = []
+    monkeypatch.setattr(whatsapp_meta, "alert", lambda _s, code, **_k: alarms.append(code))
+    monkeypatch.setattr(token_health, "alert", lambda _s, code, **_k: alarms.append(code))
+    tenant_id = await _client()
+    fake_graph["expires_at"] = datetime.now(UTC).replace(microsecond=0) + timedelta(days=60)
+    outcome = await _connect(tenant_id, _waba())
+
+    async def only_this_one() -> list[UUID]:
+        return [tenant_id]
+
+    monkeypatch.setattr(whatsapp_meta, "live_tenants", only_this_one)
+    redis = get_redis()
+
+    async def waiting() -> set[str]:
+        jobs = await redis.zrange(DEFAULT_QUEUE, 0, -1)
+        return {str(j) for j in jobs if str(outcome.account_id) in str(j) and "token" in str(j)}
+
+    async def lose() -> None:
+        for job in await waiting():
+            await redis.zrem(DEFAULT_QUEUE, job)
+            await redis.delete(f"arq:job:{job}")
+
+    async def walk() -> None:
+        assert "failed:0" in await whatsapp_meta.queue_missing_whatsapp_templates({})
+
+    try:
+        await walk()
+        first = await waiting()
+        assert len(first) == 1 and alarms == []
+        await walk()
+        assert await waiting() == first
+        await lose()
+        await walk()
+        assert await waiting() == first
+
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE whatsapp_accounts SET token_expires_at = now() + interval '2 days'")
+            )
+        await lose()
+        for _hour in range(3):
+            await walk()
+        assert alarms == ["whatsapp_token_expiring"] and len(await waiting()) == 1
+
+        await lose()
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE whatsapp_accounts SET token_expires_at = now() - interval '1 minute'")
+            )
+        for _hour in range(2):
+            await walk()
+        assert alarms == ["whatsapp_token_expiring", "whatsapp_token_invalid"]
+        assert (await _account(tenant_id, outcome.account_id)).token_state() == "invalid"
+    finally:
+        await lose()
 
 
 async def test_an_in_call_send_meta_refuses_for_the_token_marks_the_account(

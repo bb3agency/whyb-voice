@@ -45,7 +45,7 @@ Admin console → Ops → Config (superadmin only):
 |---|---|---|
 | `copilot_upload_bucket` | Config, Infrastructure → Storage, "Pip uploads bucket" | the bucket name |
 | `copilot_upload_access_key_id` | Config, Infrastructure → Storage, "Pip uploads access key ID" | the Access Key ID (not secret; it identifies the token) |
-| `copilot_upload_secret_access_key` | Credentials (Secrets panel) | the Secret Access Key — stored encrypted, never shown again |
+| `copilot_upload_secret_access_key` | Platform configuration, Keys | the Secret Access Key — stored encrypted, never shown again |
 
 All three apply live: `workers/storage._upload_client()` rebuilds when any changes. The
 endpoint is the main object-store endpoint (`object_store_endpoint`), the account's

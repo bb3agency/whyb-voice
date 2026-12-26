@@ -375,9 +375,8 @@ READS_SHAPED_AS_POSTS: dict[str, str] = {
         "the counts described a wider set than the rows beside them"
     ),
     "/v1/leads/export.csv": (
-        "the SAME export as the GET on this path, with the lens in the body for the same "
-        "reason as `/v1/leads/search`. It reads; `calls:read_raw` and the audit row are "
-        "what gate it, and both shapes share them"
+        "the Leads table as a file, with the lens in the body for the same reason as "
+        "`/v1/leads/search`. It reads; `calls:read_raw` and the audit row are what gate it"
     ),
     "/v1/exports/download": (
         "the file of an export Pip prepared, under the Export buttons' `calls:read_raw` "
@@ -619,7 +618,7 @@ async def test_a_non_utf8_header_byte_does_not_500_the_whole_stack() -> None:
         health = await http.get("/healthz", headers=hostile)
         # No Authorization header at all, so the answer is the auth layer's own 401
         # rather than anything about how this deployment is configured.
-        guarded = await http.get("/v1/leads", headers=hostile)
+        guarded = await http.post("/v1/leads/search", json={}, headers=hostile)
         hook = await http.post(f"/hooks/v1/ingest/{uuid.uuid4()}", headers=hostile, json={})
 
     assert health.status_code == 200, health.text
@@ -645,19 +644,26 @@ async def test_oversized_duplicated_and_nul_bearing_headers_get_a_deliberate_ans
     credential belongs to a person we have not heard of yet.
     """
     async with _client() as http:
-        huge = await http.get(
-            "/v1/leads", headers={"Authorization": "Bearer dev:client:" + "a" * 64_000}
+        huge = await http.post(
+            "/v1/leads/search",
+            json={},
+            headers={"Authorization": "Bearer dev:client:" + "a" * 64_000},
         )
-        nul = await http.get("/v1/leads", headers={b"Authorization": b"Bearer dev:client:a\x00b"})
-        duplicated = await http.get(
-            "/v1/leads",
+        nul = await http.post(
+            "/v1/leads/search", json={}, headers={b"Authorization": b"Bearer dev:client:a\x00b"}
+        )
+        duplicated = await http.post(
+            "/v1/leads/search",
+            json={},
             headers=[
                 ("Authorization", "Bearer dev:client:one"),
                 ("Authorization", "Bearer dev:client:two"),
             ],
         )
-        empty_org = await http.get(
-            "/v1/leads", headers={"Authorization": "Bearer dev:client:nobody", "X-Org-Slug": ""}
+        empty_org = await http.post(
+            "/v1/leads/search",
+            json={},
+            headers={"Authorization": "Bearer dev:client:nobody", "X-Org-Slug": ""},
         )
 
     for response in (huge, nul, duplicated, empty_org):

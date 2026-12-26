@@ -234,7 +234,7 @@ async def test_a_person_on_a_campaigns_list_from_the_dial_to_the_clients_system(
     assert page["summary"] == "Asha wants the service on Saturday."
     assert page["campaign"]["name"] == "Service due"
     assert [t["speaker"] for t in page["transcript"]] == ["agent", "caller", "agent"]
-    (lead,) = (await _read(owner, "/v1/leads"))["items"]
+    (lead,) = (await _read(owner, "/v1/leads/search", {}))["items"]
     assert (lead["name"], lead["phone_e164"], lead["source"]) == ("Asha", PERSON, "campaign")
     assert (lead["status"], lead["call_count"], lead["last_call_id"]) == ("contacted", 1, call)
     ((charged_for, debit),) = await _debits(place.tenant)
@@ -265,7 +265,7 @@ async def test_a_person_on_a_campaigns_list_from_the_dial_to_the_clients_system(
     await _work(place.tenant, monkeypatch)
     assert await _debits(place.tenant) == [(call, debit)]
     assert (len(crm.of("lead.created")), len(crm.of("call.completed"))) == (1, 1)
-    (lead,) = (await _read(owner, "/v1/leads"))["items"]
+    (lead,) = (await _read(owner, "/v1/leads/search", {}))["items"]
     assert lead["call_count"] == 1
 
 
@@ -308,7 +308,7 @@ async def test_somebody_who_filled_in_a_form_is_missed_tried_again_and_answers(
     missed = _call_id(first["ref"])
     (row,) = await _read(owner, "/v1/calls")
     assert (row["id"], row["status"], row["outcome_tag"]) == (missed, "no_answer", "missed")
-    (lead,) = (await _read(owner, "/v1/leads"))["items"]
+    (lead,) = (await _read(owner, "/v1/leads/search", {}))["items"]
     assert (lead["name"], lead["status"], lead["last_call_outcome"]) == ("Kiran", "new", "missed")
     # Nobody spoke, so nothing is charged; the next try is on the lead and nobody has to act.
     assert await _debits(place.tenant) == []
@@ -337,7 +337,7 @@ async def test_somebody_who_filled_in_a_form_is_missed_tried_again_and_answers(
     await _work(place.tenant, monkeypatch)
     answered = _call_id(second["ref"])
 
-    (lead,) = (await _read(owner, "/v1/leads"))["items"]
+    (lead,) = (await _read(owner, "/v1/leads/search", {}))["items"]
     assert (lead["status"], lead["call_count"]) == ("contacted", 2)
     # The call that first rang them, though they were on file before it.
     assert (lead["first_call_id"], lead["last_call_id"]) == (missed, answered)
@@ -357,6 +357,6 @@ async def test_somebody_who_filled_in_a_form_is_missed_tried_again_and_answers(
     assert [tuple(r) for r in runs] == [("done", "finished")]
     booked = await _rows(place.tenant, "SELECT status FROM scheduled_callbacks")
     assert [r[0] for r in booked] == ["completed"]
-    (lead,) = (await _read(owner, "/v1/leads"))["items"]
+    (lead,) = (await _read(owner, "/v1/leads/search", {}))["items"]
     assert lead["next_callback_at"] is None
     assert len(carrier.dials) == 2

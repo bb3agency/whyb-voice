@@ -197,6 +197,7 @@ from apps.api.tenancy.call_lines import CALL_LINES_BUSY_RULE
 from apps.workers.callbacks import MAX_PER_TICK as MAX_CALLBACKS_PER_TICK
 from apps.workers.callbacks import dispatch_due_callbacks
 from apps.workers.engine_delivery import FindsPlacedCalls, askable_handles, can_still_say
+from apps.workers.engine_outage import engine_unavailable
 
 log = get_logger(__name__)
 
@@ -2162,19 +2163,38 @@ async def _another_engine_dials() -> bool:
     return False
 
 
-#: Unconfirmed dials asked about per campaign visit, oldest first. Each costs up to two
-#: engine reads; the rest wait for the next tick.
+#: Unconfirmed dials asked about per campaign visit, the longest unasked first and among those
+#: never asked about the oldest. Each costs up to two engine reads; the rest wait for the next
+#: tick. In the order they were dialled alone, one the engine cannot answer for would be asked
+#: about on every visit and the ones behind it on none.
 UNCONFIRMED_RESOLVE_PER_VISIT: Final = 5
+
+#: When each of a campaign's unconfirmed dials last had its turn, by call id. In Redis as a hint:
+#: lost, they are asked about in the order they were dialled.
+_UNCONFIRMED_ASKED_KEY: Final = "whyb:unconfirmed-asked:{campaign_id}"
+_UNCONFIRMED_ASKED_KEPT: Final = timedelta(days=2)
+
+#: How long a dial waits for an engine that answers, but not about it, before its person is
+#: finished with as on an engine that can never say (`_settle_unconfirmed_dial`); without an end
+#: the campaign would never complete. An engine that does not answer is waited for however long
+#: it takes, for that is the vendor's outage and not the dial.
+UNCONFIRMED_GIVE_UP_AFTER: Final = timedelta(days=1)
+
+#: Refusals that are about the one call asked for (its agent is gone, say). Any other is about
+#: our key, our pace or the engine, and mended there.
+_ABOUT_THIS_DIAL: Final = frozenset({400, 404, 410, 422})
 
 #: A campaign's contacts still `dialing` on a dial whose answer we lost.
 _UNCONFIRMED_CONTACTS_SQL = text(
-    "SELECT cc.id, c.id, c.engine_agent_ref FROM campaign_contacts cc "
+    "SELECT cc.id, c.id, c.engine_agent_ref, "
+    "c.created_at < now() - make_interval(secs => :give_up) FROM campaign_contacts cc "
     "JOIN calls c ON c.id = cc.last_call_id "
     "WHERE cc.campaign_id = :cid AND cc.status = 'dialing' AND c.status = 'queued' "
     "AND c.engine_call_id LIKE :unconfirmed "
     "AND COALESCE(c.engine_agent_ref, '') ~ ANY(CAST(:askable AS text[])) "
     "AND c.created_at < now() - make_interval(secs => :after) "
-    "ORDER BY c.created_at, c.id LIMIT :cap"
+    "ORDER BY array_position(CAST(:asked AS text[]), c.id::text) NULLS FIRST, c.created_at, c.id "
+    "LIMIT :cap"
 )
 
 #: CAS on our placeholder and `queued`, so a row the ingest adopted meanwhile is left alone.
@@ -2195,6 +2215,36 @@ _RETRY_LOST_DIAL_SQL = text(
 )
 
 
+async def _unconfirmed_asked(campaign_id: UUID) -> list[str]:
+    """The campaign's unconfirmed dials that have had a turn, the longest ago first."""
+    key = _UNCONFIRMED_ASKED_KEY.format(campaign_id=campaign_id)
+    try:
+        return [str(call) for call in await get_redis().zrange(key, 0, -1)]
+    except Exception as exc:
+        log.warning("campaign_unconfirmed_asked_unread", extra={"error": type(exc).__name__})
+        return []
+
+
+async def _had_its_turn(campaign_id: UUID, call_id: UUID) -> None:
+    key = _UNCONFIRMED_ASKED_KEY.format(campaign_id=campaign_id)
+    now = time.time()
+    try:
+        async with get_redis().pipeline(transaction=True) as pipe:
+            pipe.zadd(key, {str(call_id): now})
+            pipe.zremrangebyscore(key, "-inf", now - _UNCONFIRMED_ASKED_KEPT.total_seconds())
+            pipe.expire(key, _UNCONFIRMED_ASKED_KEPT)
+            await pipe.execute()
+    except Exception as exc:
+        log.warning("campaign_unconfirmed_asked_unkept", extra={"error": type(exc).__name__})
+
+
+def _never_will_say(exc: Exception) -> bool:
+    """Did the engine answer, and the answer settles nothing about this one dial?"""
+    if isinstance(exc, EngineRejectedError):
+        return exc.vendor_status in _ABOUT_THIS_DIAL
+    return isinstance(exc, ProblemError) and exc.code == "engine_bad_response"
+
+
 async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
     """Ask the engine about this campaign's dials whose answer we lost. Returns how many
     were settled either way.
@@ -2207,8 +2257,11 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
     * **none** — the engine holds no call under our reference, so nobody was rung. The
       row is closed `dial_lost` and the contact goes back to `pending` with its attempt
       refunded: the vendor's failure spends nothing of the person's.
-    * **no answer** — left exactly as it is, `dialing`, for the next visit. A campaign
-      with such a contact cannot complete, which is right: we do not know its outcome.
+    * **no answer** — left exactly as it is, `dialing`, and asked about again after the others
+      (`UNCONFIRMED_RESOLVE_PER_VISIT`). A campaign with such a contact cannot complete, which is
+      right: we do not know its outcome.
+    * **an answer that settles nothing**, still the same a day after the dial: the person may
+      have been rung, so they are finished with (`UNCONFIRMED_GIVE_UP_AFTER`).
 
     Only dials on an engine that can be asked are read: after a switch one campaign may have
     some on each, and one that can never say is the reaper's (`_reap_stuck_dialing`).
@@ -2224,6 +2277,7 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
         _placed_call_handle,
     )
 
+    asked = await _unconfirmed_asked(campaign_id)
     async with tenant_session(tenant_id) as session:
         rows = (
             await session.execute(
@@ -2233,32 +2287,50 @@ async def _resolve_unconfirmed_dials(tenant_id: UUID, campaign_id: UUID) -> int:
                     "unconfirmed": f"{UNCONFIRMED_ENGINE_CALL_PREFIX}%",
                     "askable": askable,
                     "after": UNCONFIRMED_DIAL_PROBE_AFTER.total_seconds(),
+                    "give_up": UNCONFIRMED_GIVE_UP_AFTER.total_seconds(),
+                    "asked": asked,
                     "cap": UNCONFIRMED_RESOLVE_PER_VISIT,
                 },
             )
         ).all()
     settled = 0
     silent: set[str] = set()
-    for contact_id, call_id, dialled_ref in rows:
+    held: set[str] = set()
+    for contact_id, call_id, dialled_ref, overdue in rows:
         call = UUID(str(call_id))
         # Where the dial went out, which after a switch may be the engine being left (D-1097).
         # The query read only dials on an engine that can be asked, so this names one.
         engine = engine_for(str(dialled_ref)) if dialled_ref else get_engine()
         if engine is None or engine.name in silent or not isinstance(engine, FindsPlacedCalls):
             continue
+        # Before it is asked about, and of a held engine too: its dials would otherwise keep the
+        # visit from those on the other one.
+        await _had_its_turn(campaign_id, call)
         with acting_on(engine.name):
-            if await hold_is_on():
-                silent.add(engine.name)
+            if engine.name in held or await hold_is_on():
+                held.add(engine.name)
                 continue
             try:
                 handle = await _placed_call_handle(engine, tenant_id, call)
             except Exception as exc:
-                # The engine could not say. Nothing is written; the next visit asks again.
+                # The engine could not say. One that does not answer is asked no more on this
+                # visit; one that does is asked about the next.
                 log.info(
                     "campaign_unconfirmed_dial_unresolved",
                     extra={"call_id": str(call), "error": type(exc).__name__},
                 )
-                silent.add(engine.name)
+                if engine_unavailable(exc):
+                    silent.add(engine.name)
+                elif overdue and _never_will_say(exc):
+                    async with tenant_session(tenant_id) as session:
+                        await _settle_unconfirmed_dial(
+                            session, contact_id, tenant_id=tenant_id, campaign_id=campaign_id
+                        )
+                    log.warning(
+                        "campaign_dial_unconfirmed_given_up",
+                        extra={"campaign_id": str(campaign_id), "call_id": str(call)},
+                    )
+                    settled += 1
                 continue
         if handle is not None:
             await enqueue(

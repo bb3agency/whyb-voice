@@ -32,7 +32,7 @@ import {
   type TopUpIntent,
 } from "@/lib/api/billing";
 import { goLiveOffered, useGoLive } from "@/lib/api/goLive";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import { formatINRExact, formatPayableINR } from "@/lib/numberDisplay";
@@ -91,7 +91,7 @@ export function TopUp({
   const { stage, landing, order, choice, amount } = payment;
   // `org:manage` is what the endpoint requires; staff see the prices and not a form that
   // will 403 them, and an operator viewing as the client cannot spend its money (D-22).
-  const write = useWriteAccess(session, "org:manage", "add credit");
+  const write = useOwnAccess(session, "org:manage", "add credit");
   /* What a client calls each voice quality, from the card and held nowhere else. A card
      without them prints no quality names and no per-minute rates: an unnamed pair of rupee
      figures is worse than none, because a reader assigns the cheaper one to whichever voice

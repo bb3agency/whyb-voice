@@ -965,12 +965,14 @@ async def _lock_subject(session: AsyncSession, *, tenant_id: UUID, phone_e164: s
 DELETION_REDRIVE_AFTER: Final = timedelta(hours=1)
 
 #: Open requests past `DELETION_REDRIVE_AFTER`, for the hourly overdue walk; bounded so one
-#: tenant with a backlog cannot spend the walk's time budget.
+#: tenant with a backlog cannot spend the walk's time budget. In no order, so that past the
+#: bound none waits for ever behind requests that fail every hour.
 _STALLED_SQL: Final = (
     "SELECT id, requested_at FROM deletion_requests "
     "WHERE completed_at IS NULL AND requested_at < :cutoff "
-    "ORDER BY requested_at ASC, id ASC LIMIT 50"
+    "ORDER BY random() LIMIT :limit"
 )
+MAX_REDRIVES_PER_WALK: Final = 50
 
 
 async def redrive_stalled_erasure(
@@ -1003,7 +1005,11 @@ async def redrive_stalled_erasures(session: AsyncSession, *, tenant_id: UUID) ->
     Returns how many jobs were queued."""
     rows = (
         await session.execute(
-            text(_STALLED_SQL), {"cutoff": datetime.now(UTC) - DELETION_REDRIVE_AFTER}
+            text(_STALLED_SQL),
+            {
+                "cutoff": datetime.now(UTC) - DELETION_REDRIVE_AFTER,
+                "limit": MAX_REDRIVES_PER_WALK,
+            },
         )
     ).all()
     queued = 0

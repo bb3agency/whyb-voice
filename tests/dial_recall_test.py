@@ -21,14 +21,17 @@ present, and each one is written as the failure it prevents:
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from apps.api.core import loadshed
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.ops import halt
 from apps.workers import dial_recall
 from sqlalchemy import text
 from whyb_shared.engine import RecallOutcome
@@ -317,41 +320,186 @@ async def test_one_refusal_does_not_end_the_run_and_is_alarmed(
     assert [d.engine_call_id for d in remaining] == [bad]
 
 
-@pytest.mark.parametrize("refused", [False, True])
-async def test_a_full_run_goes_on_by_itself_while_it_stops_anything(
-    monkeypatch: pytest.MonkeyPatch, refused: bool
+async def _only_this_client(monkeypatch: pytest.MonkeyPatch, tenant_id: uuid.UUID) -> None:
+    """The scan is of the whole fleet, other tests' rows included."""
+    scan = dial_recall._queued_dials
+
+    async def ours(limit: int) -> list[dial_recall.QueuedDial]:
+        return [dial for dial in await scan(100_000) if dial.tenant_id == tenant_id][:limit]
+
+    monkeypatch.setattr(dial_recall, "_queued_dials", ours)
+
+
+@pytest.fixture
+def queue(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """The recall jobs waiting, in order, as `ops/halt` queued them."""
+    waiting: list[dict[str, Any]] = []
+
+    async def enqueue(job: str, payload: dict[str, Any], **kw: Any) -> str:
+        assert job == halt.DIAL_RECALL_JOB and not kw, "nothing puts it off"
+        waiting.append(json.loads(json.dumps(payload)))
+        return "id"
+
+    monkeypatch.setattr(halt, "enqueue", enqueue)
+    return waiting
+
+
+@pytest.fixture
+def told(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
+    said: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        dial_recall, "alert", lambda _stage, code, *, detail, **_kw: said.append((code, detail))
+    )
+    return said
+
+
+async def _until_quiet(queue: list[dict[str, Any]]) -> int:
+    runs = 0
+    while queue:
+        runs += 1
+        assert runs < 20, "the chain ends"
+        await dial_recall.recall_queued_dials({}, queue.pop(0))
+    return runs
+
+
+@pytest.mark.parametrize("why", ["refused", "no_key"])
+async def test_dials_that_cannot_be_stopped_do_not_keep_the_ones_behind_ringing(
+    monkeypatch: pytest.MonkeyPatch,
+    queue: list[dict[str, Any]],
+    told: list[tuple[str, str]],
+    why: str,
 ) -> None:
-    """A dial past the cap rings on through the halt until somebody posts it again. A run that
-    could stop nothing would only find the same dials: that one is the alarm."""
+    """One press. The first two cannot be stopped, the third is, and the two are named once."""
+    stuck = [f"ex-{uuid.uuid4().hex[:8]}" for _ in range(2)]
+    last = f"bolna:{uuid.uuid4().hex[:8]}"
+    tenant_id, call_ids = await _tenant_with_dials(
+        [{"engine_call_id": ref} for ref in (*stuck, last)]
+    )
+    await _only_this_client(monkeypatch, tenant_id)
+    stops = _StubEngine()
+    fails = _StubEngine(refuse=set(stuck)) if why == "refused" else _StubEngine(credentials=False)
+    monkeypatch.setattr(dial_recall, "get_engine", lambda: fails)
+    monkeypatch.setattr(
+        dial_recall, "engine_named", lambda name: stops if name == "bolna" else fails
+    )
+    monkeypatch.setattr(dial_recall, "RECALL_SCAN_LIMIT", 1)
+
+    await halt.queue_dial_recall()
+    assert len(queue) == 1, "the first run is asked for at once"
+    await _until_quiet(queue)
+
+    assert stops.stopped == [last]
+    [(code, detail)] = told
+    assert code == ("dial_recall_unstopped" if why == "refused" else "dial_recall_impossible")
+    assert all(str(call_id) in detail for call_id in call_ids[:2])
+    assert str(call_ids[2]) not in detail and "2 " in detail
+
+
+async def test_a_phone_system_that_does_not_answer_is_asked_over_several_runs(
+    monkeypatch: pytest.MonkeyPatch, queue: list[dict[str, Any]], told: list[tuple[str, str]]
+) -> None:
+    """Each dial may take its whole timeout: a run stops itself before arq would, and the next
+    one takes up the rest."""
     refs = [f"ex-{uuid.uuid4().hex[:8]}" for _ in range(3)]
     tenant_id, _ = await _tenant_with_dials([{"engine_call_id": ref} for ref in refs])
-    scan, whole = dial_recall._queued_dials, dial_recall.RECALL_SCAN_LIMIT
-
-    async def _next_two(limit: int) -> list[dial_recall.QueuedDial]:
-        # This client's only: the scan is of the whole fleet, other tests' rows included.
-        return [dial for dial in await scan(whole) if dial.tenant_id == tenant_id][:limit]
-
-    engine = _StubEngine(refuse=set(refs) if refused else None)
-    queued: list[str] = []
-    fired: list[str] = []
-
-    async def _queue() -> None:
-        queued.append("run")
-
+    await _only_this_client(monkeypatch, tenant_id)
+    engine = _StubEngine(refuse={refs[0]})
     monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
-    monkeypatch.setattr(dial_recall, "queue_dial_recall", _queue)
-    monkeypatch.setattr(dial_recall, "alert", lambda stage, code, **kw: fired.append(code))
-    monkeypatch.setattr(dial_recall, "RECALL_SCAN_LIMIT", 2)
-    monkeypatch.setattr(dial_recall, "_queued_dials", _next_two)
+    monkeypatch.setattr(dial_recall, "RECALL_RUN", timedelta(0))
+    await halt.queue_dial_recall()
+    assert await _until_quiet(queue) == 3
+    assert engine.stopped == refs[1:]
+    assert [code for code, _ in told] == ["dial_recall_unstopped"]
 
-    await dial_recall.recall_queued_dials({})
-    if refused:
-        assert (queued, "dial_recall_incomplete" in fired) == ([], True)
-        return
-    assert (queued, fired) == (["run"], [])
-    await dial_recall.recall_queued_dials({})
-    assert sorted(engine.stopped) == sorted(refs)
-    assert queued == ["run"], "a run under the cap is the last one"
+
+async def test_the_switch_pressed_twice_leaves_one_recall_going(
+    monkeypatch: pytest.MonkeyPatch, queue: list[dict[str, Any]], told: list[tuple[str, str]]
+) -> None:
+    refs = [f"ex-{uuid.uuid4().hex[:8]}" for _ in range(3)]
+    tenant_id, _ = await _tenant_with_dials([{"engine_call_id": ref} for ref in refs])
+    await _only_this_client(monkeypatch, tenant_id)
+    engine = _StubEngine(refuse={refs[0]})
+    monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
+    monkeypatch.setattr(dial_recall, "RECALL_SCAN_LIMIT", 1)
+
+    await halt.queue_dial_recall()
+    await halt.queue_dial_recall()
+    first, second = queue
+    queue.clear()
+    assert await dial_recall.recall_queued_dials({}, first) == "superseded"
+    assert (queue, engine.stopped) == ([], []), "the older one asks nothing and queues nothing"
+    queue.append(second)
+    await _until_quiet(queue)
+    assert engine.stopped == refs[1:], "each dial once"
+    assert [code for code, _ in told] == ["dial_recall_unstopped"]
+
+
+async def test_a_second_press_part_way_through_takes_over_at_the_next_dial(
+    monkeypatch: pytest.MonkeyPatch, queue: list[dict[str, Any]], told: list[tuple[str, str]]
+) -> None:
+    refs = [f"ex-{uuid.uuid4().hex[:8]}" for _ in range(3)]
+    tenant_id, _ = await _tenant_with_dials([{"engine_call_id": ref} for ref in refs])
+    await _only_this_client(monkeypatch, tenant_id)
+    engine = _StubEngine()
+    stop = engine.end_call
+
+    async def pressed_again_during_the_first(call_id: str) -> RecallOutcome:
+        if call_id == refs[0]:
+            await halt.queue_dial_recall()
+        return await stop(call_id)
+
+    monkeypatch.setattr(engine, "end_call", pressed_again_during_the_first)
+    monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
+    await halt.queue_dial_recall()
+    assert await dial_recall.recall_queued_dials({}, queue.pop(0)) == "superseded"
+    assert engine.stopped == refs[:1]
+    await _until_quiet(queue)
+    assert engine.stopped == refs and told == []
+
+
+async def test_a_second_press_that_could_not_be_queued_does_not_stop_the_first(
+    monkeypatch: pytest.MonkeyPatch, queue: list[dict[str, Any]], told: list[tuple[str, str]]
+) -> None:
+    ref = f"ex-{uuid.uuid4().hex[:8]}"
+    tenant_id, _ = await _tenant_with_dials([{"engine_call_id": ref}])
+    await _only_this_client(monkeypatch, tenant_id)
+    engine = _StubEngine()
+    monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
+    await halt.queue_dial_recall()
+
+    async def lost(*_args: object) -> str:
+        raise ConnectionError("redis")
+
+    paged: list[str] = []
+    monkeypatch.setattr(halt, "alert", lambda _stage, code, **_kw: paged.append(code))
+    monkeypatch.setattr(halt, "enqueue", lost)
+    await halt.queue_dial_recall()
+    assert paged == ["dial_recall_not_queued"]
+    await _until_quiet(queue)
+    assert engine.stopped == [ref]
+
+
+async def test_a_dial_another_recall_has_stopped_is_not_called_unstoppable(
+    monkeypatch: pytest.MonkeyPatch, queue: list[dict[str, Any]], told: list[tuple[str, str]]
+) -> None:
+    """The phone system refuses to stop what is over already."""
+    ref = f"ex-{uuid.uuid4().hex[:8]}"
+    tenant_id, [call_id] = await _tenant_with_dials([{"engine_call_id": ref}])
+    await _only_this_client(monkeypatch, tenant_id)
+    engine = _StubEngine()
+
+    async def stopped_by_the_other(_call_id: str) -> RecallOutcome:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text("UPDATE calls SET recall_requested_at = now() WHERE id = :c"), {"c": call_id}
+            )
+        raise RuntimeError("vendor refused")
+
+    monkeypatch.setattr(engine, "end_call", stopped_by_the_other)
+    monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
+    await halt.queue_dial_recall()
+    await _until_quiet(queue)
+    assert told == []
 
 
 async def test_a_released_platform_recalls_nothing(monkeypatch: pytest.MonkeyPatch) -> None:

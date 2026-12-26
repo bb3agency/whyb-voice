@@ -7,7 +7,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { ApiProblem, apiRequest, type CallDetail, type Session } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { useMe } from "@/lib/api/hooks";
+import { useMe, useWriteAccess, type WriteAccess } from "@/lib/api/hooks";
 
 /**
  * THE UNREDACTED TRANSCRIPT AND THE RECORDING — the audited reads on this screen,
@@ -70,6 +70,12 @@ export function RawTranscriptControl({
       </button>
     </div>
   );
+}
+
+/** May this session play a call's recording? The recording's routes ask `calls:read_raw`, as
+ *  the full transcript's do: the owner's, and never staff's. */
+export function useListenAccess(session: Session): WriteAccess {
+  return useWriteAccess(session, "calls:read_raw", "play recordings");
 }
 
 export interface RawTranscriptAccess {

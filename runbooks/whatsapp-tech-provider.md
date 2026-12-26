@@ -231,7 +231,7 @@ Admin console (`admin.whybvoice.com`) > **Platform configuration > Integrations 
 | Offer WhatsApp Business app users coexistence | **off** (gate W-6) |
 | Days of warning before a WhatsApp key expires | `14` (the default) |
 
-Admin console > **Platform configuration > Credentials and keys** (sealed; only the last four characters are ever shown):
+Admin console > **Platform configuration > Keys** (sealed; only the last four characters are ever shown):
 
 | Secret | Value |
 |---|---|

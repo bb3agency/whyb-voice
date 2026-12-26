@@ -73,8 +73,7 @@ const COMPOSED: string[] = [
   aboutMore("12,345"),
   rowPrep("12"),
   ceilingTitle("September"),
-  ceilingWay("1 October", true),
-  ceilingWay("1 October", false),
+  ceilingWay("1 October"),
   overBy("₹1,23,456.78"),
   addedLine("₹1,23,456.78"),
 ];

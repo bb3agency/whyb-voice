@@ -22,14 +22,14 @@ import { ModalDialog } from "@/components/modalDialog";
 import { FIELD, ProblemNotice, formatISTDayShort } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { callsAtOnce, useAskForMoreLines, useMyCallLines, type MyCallLines } from "@/lib/api/callLines";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 
 /** The longest note the server keeps (`CALL_LINE_REQUEST_TEXT_MAX`). */
 const NOTE_MAX = 280;
 
 export function AskForMoreLines({ session }: { session: Session }) {
   const lines = useMyCallLines(session);
-  const write = useWriteAccess(session, "org:manage", "ask for more calls at once");
+  const write = useOwnAccess(session, "org:manage", "ask for more calls at once");
   const [open, setOpen] = useState(false);
   const reasonId = useId();
   const data = lines.data;

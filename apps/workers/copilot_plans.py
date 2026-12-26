@@ -37,6 +37,7 @@ from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.tenancy.members import acting_member_role
+from apps.workers.set_aside import set_aside, set_aside_ids
 
 log = get_logger(__name__)
 
@@ -51,7 +52,8 @@ MAX_RESUMES_PER_TICK: Final = 50
 
 _STALLED_SQL: Final = (
     "SELECT id, tenant_id FROM copilot_plans WHERE status IN ('approved', 'running') "
-    "AND updated_at < :cutoff ORDER BY updated_at LIMIT :limit"
+    "AND updated_at < :cutoff AND NOT (id = ANY(CAST(:set_aside AS uuid[]))) "
+    "ORDER BY updated_at LIMIT :limit"
 )
 
 
@@ -237,13 +239,19 @@ async def resume_copilot_plans(ctx: dict[str, Any]) -> str:
     """Re-queue the plans a worker stopped holding. Counts only, never an id."""
     del ctx
     cutoff = datetime.now(UTC) - STALL_AFTER
+    excluded = await set_aside_ids(RESUME_JOB_NAME)
     try:
         async with untenanted_session() as session:
             stalled = [
                 (UUID(str(r[0])), UUID(str(r[1])))
                 for r in (
                     await session.execute(
-                        text(_STALLED_SQL), {"cutoff": cutoff, "limit": MAX_RESUMES_PER_TICK}
+                        text(_STALLED_SQL),
+                        {
+                            "cutoff": cutoff,
+                            "limit": MAX_RESUMES_PER_TICK,
+                            "set_aside": excluded,
+                        },
                     )
                 ).all()
             ]
@@ -258,11 +266,13 @@ async def resume_copilot_plans(ctx: dict[str, Any]) -> str:
     failed = 0
     for plan_id, tenant_id in stalled:
         # One plan whose row is locked or will not read must not keep every plan after it
-        # waiting; it is the oldest, so it would be first again on the next tick.
+        # waiting. It is the oldest, so it is set aside for as long as a stall takes to
+        # show: read first again on every tick, enough of them would be the whole read.
         try:
             await _resume(tenant_id, plan_id)
         except Exception as failure:
             failed += 1
+            await set_aside(RESUME_JOB_NAME, [str(plan_id)], for_=STALL_AFTER)
             log.warning(
                 "copilot_plan_resume_failed",
                 extra={"plan_id": str(plan_id), "error": type(failure).__name__},

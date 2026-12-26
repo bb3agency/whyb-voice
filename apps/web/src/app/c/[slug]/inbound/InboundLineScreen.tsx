@@ -49,7 +49,7 @@ import { LINE_TEST_ANCHOR } from "@/lib/api/agentJobs";
 import { useAgents } from "@/lib/api/agents";
 import { DAYS, DAY_LABELS, useBusinessProfile } from "@/lib/api/businessProfile";
 import { useCampaignNumbers } from "@/lib/api/campaigns";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useAiWithheld, useWriteAccess } from "@/lib/api/hooks";
 import {
   isSavedNotLive,
   useArchiveInboundLine,
@@ -546,6 +546,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
   const clear = useClearLineProposal(session, line.id);
   const save = useSaveLineScript(session, line.id);
   const ask = useRequestLineScript(session, line.id);
+  const withheld = useAiWithheld(session);
   const awaitsPutLive = useLineAwaitsPutLive(session, line.id);
   const stopFeedback = useActionFeedback(clear, { errorTitle: "Could not stop Pip" });
   const askFeedback = useActionFeedback(ask, { errorDisplay: "inline" });
@@ -709,9 +710,9 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
           <PipGenerateBand
             onGenerate={() => askFeedback.run(undefined)}
             busy={ask.isPending}
-            disabled={!canWrite || !hasTask}
+            disabled={!canWrite || withheld !== null || !hasTask}
             reason={reason}
-            refusal={refusal}
+            refusal={withheld ?? refusal}
             label={script ? "Write it again" : GENERATE_LABEL}
             again={script != null}
             inline
@@ -756,7 +757,7 @@ function ScriptSection({ line, canWrite, refusal }: Props) {
         <div className="mb-4 last:mb-0">
           <PipFailed
             proposal={proposal}
-            canWrite={canWrite}
+            canWrite={canWrite && withheld === null}
             retrying={ask.isPending}
             dismissing={clear.isPending}
             onRetry={() => askFeedback.run(undefined)}

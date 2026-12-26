@@ -500,8 +500,6 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
           <CampaignQuestions
             slug={slug}
             campaignId={campaignId}
-            canWrite={write.allowed}
-            refusal={refusal}
             onSeeScript={() => selectAndMark("script", SCRIPT_SECTION)}
           />
         </Section>

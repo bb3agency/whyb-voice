@@ -3,12 +3,10 @@
     GET   /v1/agents/{agent_id}/call-handling                       one agent's, with sources
     PATCH /v1/agents/{agent_id}/call-handling                       set or inherit (owner)
     GET   /v1/organization/call-handling                            the account's defaults
-    PUT   /v1/organization/call-handling                            set them (owner)
     POST  /v1/organization/call-handling/all-agents                 one value on every agent
     POST  /v1/agents/{agent_id}/call-handling/give-callers-time     its silence preset
     GET   /v1/agents/{agent_id}/caller-help                         is the preset suggested?
     POST  /v1/agents/{agent_id}/caller-help/dismiss                 "Not now" (owner)
-    GET   /v1/admin/tenants/{tid}/agents/{aid}/call-handling        the operator's view
     PATCH /v1/admin/tenants/{tid}/agents/{aid}/call-handling        the operator's door
     POST  /v1/admin/tenants/{tid}/agents/{aid}/call-handling/give-callers-time   the same preset
     GET   /v1/admin/organizations/{org_id}/call-handling            the operator's view
@@ -19,8 +17,9 @@ leaves a finished call billed until the caller puts the phone down, which is a d
 the account's money. Both realms call one writer (`agents/call_handling`), which queues the
 live apply in the saving transaction (D-720), so the next call uses the new value.
 
-The account PUT names the pause and the hang-up, as it did before the F3 settings existed; the
-F3 settings it leaves out are kept, so a caller written for the first two cannot clear the rest.
+The operator's account PUT names the pause and the hang-up, as it did before the F3 settings
+existed; the F3 settings it leaves out are kept, so a caller written for the first
+two cannot clear the rest.
 """
 
 from __future__ import annotations
@@ -819,37 +818,6 @@ async def get_organization_call_handling(
     return _org_out(await call_handling.read_organization_call_handling(session))
 
 
-@router.put(
-    "/v1/organization/call-handling",
-    response_model=OrganizationCallHandlingOut,
-    openapi_extra=permission_meta("org:manage"),
-    summary="Set this account's default call settings",
-    description=_ORG_DESCRIPTION,
-)
-async def set_organization_call_handling(
-    payload: OrganizationCallHandlingIn,
-    session: Session,
-    request: Request,
-    principal: Owner,
-) -> OrganizationCallHandlingOut:
-    assert principal.tenant_id is not None
-    changes = _org_changes(payload)
-    state, moved = await call_handling.set_organization_call_handling(
-        session, tenant_id=principal.tenant_id, changes=changes
-    )
-    await write_audit(
-        session,
-        action="organization.call_handling_set",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="organization",
-        object_id=str(principal.tenant_id),
-        ip=client_request_ip(request),
-        summary=_audit_summary(changes, moved),
-    )
-    return _org_out(state)
-
-
 @router.post(
     "/v1/organization/call-handling/all-agents",
     response_model=AllAgentsCallHandlingOut,
@@ -889,25 +857,6 @@ async def set_call_handling_for_all_agents(
     return AllAgentsCallHandlingOut(
         organization=_org_out(result.organization), agents_reset=result.agents_reset
     )
-
-
-@admin_router.get(
-    "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling",
-    response_model=AgentCallHandlingOut,
-    openapi_extra=permission_meta("admin:tenants"),
-    summary="One client agent's call settings",
-    description=_AGENT_DESCRIPTION,
-)
-async def admin_get_agent_call_handling(
-    tenant_id: UUID, agent_id: UUID, request: Request, principal: Operator
-) -> AgentCallHandlingOut:
-    async with tenant_session(tenant_id) as scoped:
-        state = await call_handling.read_agent_call_handling(scoped, agent_id)
-        out = await _agent_response(scoped, state)
-        await record_admin_tenant_read(
-            scoped, request=request, principal=principal, tenant_id=tenant_id
-        )
-    return out
 
 
 @admin_router.patch(

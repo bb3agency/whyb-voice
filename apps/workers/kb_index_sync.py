@@ -55,6 +55,8 @@ from __future__ import annotations
 from typing import Any, Final
 from uuid import UUID
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
@@ -146,22 +148,34 @@ async def _sync_one_tenant(tenant_id: UUID) -> tuple[int, int] | None:
             indexer = supermemory_indexer(session)
             if indexer is None:
                 return None
-            counts = await indexer.sync(tenant_id=tenant_id, limit=MAX_DOCUMENTS_PER_TICK)
+            try:
+                counts = await indexer.sync(tenant_id=tenant_id, limit=MAX_DOCUMENTS_PER_TICK)
+            except SQLAlchemyError:
+                raise
+            except Exception as failure:
+                # Inside the transaction, so what the index took before it failed is recorded
+                # and not bought again on the next tick.
+                _sync_failed(tenant_id, failure)
+                return None
             return counts.ingested, counts.withdrawn
     except Exception as failure:
-        alert(
-            "CORE_LOGIC",
-            "supermemory_index_sync_failed",
-            detail=(
-                "the periodic sweep could not bring this account's external search index "
-                "into line with their published knowledge, so dashboard search over the "
-                "affected sources answers from the previous state — and anything they "
-                "withdrew is still findable there — until a later tick succeeds"
-            ),
-            tenant_id=str(tenant_id),
-            error=type(failure).__name__,
-        )
+        _sync_failed(tenant_id, failure)
         return None
+
+
+def _sync_failed(tenant_id: UUID, failure: Exception) -> None:
+    alert(
+        "CORE_LOGIC",
+        "supermemory_index_sync_failed",
+        detail=(
+            "the periodic sweep could not bring this account's external search index "
+            "into line with their published knowledge, so dashboard search over the "
+            "affected sources answers from the previous state — and anything they "
+            "withdrew is still findable there — until a later tick succeeds"
+        ),
+        tenant_id=str(tenant_id),
+        error=type(failure).__name__,
+    )
 
 
 __all__ = ["INDEX_SYNC_MINUTES", "sync_knowledge_index"]

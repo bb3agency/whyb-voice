@@ -447,9 +447,8 @@ EXTRA_REFUSAL: Final[dict[str, tuple[str, str, str]]] = {
     ),
     "not_prepaid": (
         "ai_extra_not_available",
-        "Extra AI help is not something this account can buy directly — it is billed "
-        "with your plan. Nothing has been charged.",
-        "Talk to us to add more AI help this month.",
+        "More AI help cannot be added on your plan. Nothing has been charged.",
+        "Wait for the new month. Your included AI help starts again then.",
     ),
     "not_at_ceiling": (
         "ai_quota_not_reached",

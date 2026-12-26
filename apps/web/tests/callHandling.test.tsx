@@ -598,7 +598,7 @@ describe("the voice settings", () => {
       [AGENT_PATH]: agent(),
     });
     await tune();
-    expect(screen.queryByText("Background sound")).toBeNull();
+    expect(screen.queryByText(/Background sound/)).toBeNull();
   });
 
   it("switches an office sound on at a volume, and offers the default by its value", async () => {
@@ -614,7 +614,7 @@ describe("the voice settings", () => {
         ambience_source: "agent",
       }),
     });
-    await screen.findByText("Background sound");
+    await screen.findByText(/Background sound is/);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /^Change:/ }));
     });
@@ -630,7 +630,7 @@ describe("the voice settings", () => {
       ambience: "office",
       ambience_volume_pct: 30,
     });
-    await screen.findByText("Office at 30%");
+    await screen.findByText("office at 30%");
   });
 });
 

@@ -5,25 +5,22 @@ and read under the account's RLS. A note belongs to the ACCOUNT, not to one pers
 thing it is about (a waiting lead, the credit) is the account's, so one person dismissing it
 puts it away for the team, the way an announcement's dismissal does.
 
-The admin route is the operator's twin and stores nothing: it is the Client health board
-(`admin/health.client_health`) said as two lines, under the board's own permission.
+Operators have no notes: their menu counts the clients at risk (D-936).
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from apps.api.admin.health import client_health
 from apps.api.copilot import notes
-from apps.api.copilot.admin_screens import ADMIN_SCREENS
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
-from apps.api.core.deps import admin_db, db
+from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import Permission, permission_meta
 from apps.api.core.schemas import Strict as _Strict
@@ -161,75 +158,6 @@ async def mark_copilot_note_acted(
     if not await notes.mark_acted(session, note_id=note_id):
         raise _not_found()
     return CopilotNoteAckOut(ok=True)
-
-
-def _health_button() -> CopilotNoteButtonOut:
-    """The board's own screen. Its permission is the route's (`org:read`), so a reader
-    who got here can open it."""
-    screen = next(s for s in ADMIN_SCREENS if s.name == "Client health")
-    return CopilotNoteButtonOut(
-        kind="open",
-        label="Open client health",
-        screen=screen.name,
-        route=screen.route,
-        prompt=None,
-    )
-
-
-@router.get(
-    "/admin/copilot/notes",
-    response_model=CopilotNotesOut,
-    openapi_extra=permission_meta(_BOARD),
-    summary="Fleet notes for the operator's Pip: clients at risk and failing deliveries",
-)
-async def list_admin_copilot_notes(
-    session: Annotated[AsyncSession, Depends(admin_db, scope="function")], principal: BoardReader
-) -> CopilotNotesOut:
-    del principal
-    board = await client_health(session)
-    button = _health_button()
-    out: list[CopilotNoteOut] = []
-    if board:
-        stop = sum(1 for row in board if row.severity == "stop")
-        warn = len(board) - stop
-        newest = datetime.now(UTC)
-        parts = [
-            p for p in (f"{stop} need you now" if stop else "", f"{warn} soon" if warn else "") if p
-        ]
-        out.append(
-            CopilotNoteOut(
-                id="linked:clients_at_risk",
-                kind="clients_at_risk",
-                source="linked",
-                tone="critical" if stop else "warning",
-                line=f"{len(board)} client{'s' if len(board) != 1 else ''} at risk: "
-                + ", ".join(parts)
-                + ".",
-                button=button,
-                created_at=newest,
-                unread=False,
-                dismissible=False,
-            )
-        )
-        failing = sum(
-            1 for row in board if any(s.rule == "deliveries_failing" for s in row.signals)
-        )
-        if failing:
-            out.append(
-                CopilotNoteOut(
-                    id="linked:deliveries_failing",
-                    kind="deliveries_failing",
-                    source="linked",
-                    tone="warning",
-                    line=f"Lead deliveries are failing for {failing} "
-                    f"client{'s' if failing != 1 else ''}.",
-                    button=button,
-                    created_at=newest,
-                    unread=False,
-                    dismissible=False,
-                )
-            )
-    return CopilotNotesOut(notes=out, unread=0)
 
 
 __all__ = ["CopilotNoteOut", "CopilotNotesOut", "router"]

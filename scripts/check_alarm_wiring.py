@@ -770,6 +770,44 @@ def repeat_failures(
 MAIL_CAPPED: dict[str, float] = dict(_MAIL_AT_MOST_EVERY_S)
 
 
+def cleared_codes() -> dict[str, set[str]]:
+    """`{code: the stages a `resolve_alert` closes it under}`, for every code spelled there."""
+    found: dict[str, set[str]] = {}
+    for path in _python_files():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        constants = _module_constants(tree)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or len(node.args) < 2:
+                continue
+            if getattr(node.func, "id", getattr(node.func, "attr", "")) != "resolve_alert":
+                continue
+            stage, code = (
+                constants.get(arg.id) if isinstance(arg, ast.Name) else _literal_code(arg)
+                for arg in node.args[:2]
+            )
+            if stage is not None and code is not None:
+                found.setdefault(code, set()).add(stage)
+    return found
+
+
+def clear_failures(
+    stages: dict[str, set[str]], cleared: dict[str, set[str]] | None = None
+) -> list[str]:
+    """Every alarm the code says is over is one it raises, under the same stage. The stage is
+    half of an episode's name, so a clear under another one closes nothing: the alarm stays open
+    on the console until the hour's quiet does it, and nothing says that the clear missed."""
+    failures: list[str] = []
+    for code, closed in sorted((cleared_codes() if cleared is None else cleared).items()):
+        if code not in stages:
+            failures.append(f"CLEARED, NEVER RAISED: `{code}` is closed by code nothing raises.")
+        elif wrong := closed - stages[code]:
+            failures.append(
+                f"CLEARED UNDER ANOTHER STAGE: `{code}` is closed as {sorted(wrong)} and raised "
+                f"as {sorted(stages[code])}, so that clear closes nothing."
+            )
+    return failures
+
+
 def mail_cap_failures(
     raised: dict[str, set[str]] | None = None,
     classified: dict[str, str] | None = None,
@@ -865,6 +903,7 @@ def evaluate() -> list[str]:
         failures.append(f"RECORDED, UNDOCUMENTED: metric `{name}` is in no index row.")
 
     failures.extend(stage_disagreements(stages, documented_stages()))
+    failures.extend(clear_failures(stages))
     failures.extend(severity_failures(codes, CLASSIFIED))
     failures.extend(repeat_failures(codes, CLASSIFIED))
     failures.extend(mail_cap_failures(codes, CLASSIFIED))

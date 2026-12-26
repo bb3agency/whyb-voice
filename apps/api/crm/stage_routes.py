@@ -124,7 +124,7 @@ def checked_labels(labels: dict[str, str]) -> dict[str, str]:
 )
 async def get_stages(
     session: Session,
-    principal: Annotated[Principal, Depends(requires("leads:read"))],
+    principal: Annotated[Principal, Depends(requires("leads:read", realm="any"))],
 ) -> LeadStagesOut:
     """In a view-as session too: every screen names a stage by these, and refused, an operator
     read "Goal reached" where the client on the phone reads their own word."""
@@ -147,7 +147,7 @@ async def put_stages(
     payload: LeadStagesIn,
     session: Session,
     request: Request,
-    principal: Annotated[Principal, Depends(requires("org:manage", realm="client"))],
+    principal: Annotated[Principal, Depends(requires("org:manage", realm="any"))],
 ) -> LeadStagesOut:
     assert principal.tenant_id is not None
     named = await service.save_stage_labels(
@@ -178,7 +178,7 @@ async def put_stages(
 )
 async def get_suggestions(
     session: Session,
-    principal: Annotated[Principal, Depends(requires("org:manage", realm="client"))],
+    principal: Annotated[Principal, Depends(requires("org:manage", realm="any"))],
 ) -> StageSuggestionsOut:
     assert principal.tenant_id is not None
     offered = await service.stage_suggestions(session)

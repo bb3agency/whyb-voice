@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from apps.api.core.redis import get_redis
@@ -280,6 +280,20 @@ async def test_a_second_doubt_within_the_hour_is_looked_at_too() -> None:
     """A kept result refuses its job id for as long as it is kept, and the id is the service's."""
     registered = {fn.__name__: fn for fn in FUNCTIONS}[service_refusals.LOOK_JOB]
     assert isinstance(registered, Function) and registered.keep_result_s == 0
+
+
+async def test_the_queued_look_asks_the_service_and_writes_down_its_answer(
+    asked: Asked, alarms: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "a-key")
+    look = cast(Function, {fn.__name__: fn for fn in FUNCTIONS}[service_refusals.LOOK_JOB])
+    await service_refusals.note_worked("gemini", "sarvam")
+    asked.answer = "credit"
+    first = await look.coroutine({}, {"service": "gemini"})
+    assert first == "out" and asked.asked == ["gemini"]
+    assert await look.coroutine({}, {"service": "gemini"}) == "out"
+    assert len(await _told()) == 1, "told once, however often it is looked at"
+    assert await look.coroutine({}, {"service": "one we gave up"}) == "unknown"
 
 
 async def test_redis_without_its_copy_gets_it_back_from_the_record(

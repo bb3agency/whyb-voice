@@ -9,11 +9,10 @@
 
 import type { ReactNode } from "react";
 
-import { Panel, PanelSections } from "@/components/console/panel";
+import { Panel } from "@/components/console/panel";
 import { Section } from "@/components/console/section";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { ProblemNotice, Skeleton } from "@/components/ui";
-import { SettingRows } from "@/components/console/settingRow";
 import type { Agent } from "@/lib/api/agents";
 import { pauseLabel, sourceLabel, useAgentCallHandling } from "@/lib/api/callHandling";
 import { usePendingChanges } from "@/lib/api/publishing";
@@ -22,10 +21,8 @@ import { noFill } from "@/lib/copilot/types";
 
 import { SettingLine, TIGHT_ON_TOUCH } from "@/components/callSentence";
 import { AgentCallHandlingRows, PatientInfo } from "../../panels/callHandling";
-import { BackgroundSound, CallCapChoice, VoiceChoice } from "../../panels/delivery";
-import { VoiceNow, WorstCaseCost } from "../../panels/publishing";
-import { ClientVoiceTuning } from "../../panels/voiceTuning";
-import { AgentVoiceNotes } from "../../panels/voiceNotes";
+import { CallCapChoice, VoiceChoice } from "../../panels/delivery";
+import { WorstCaseCost } from "../../panels/publishing";
 import { useRowSurface } from "../../rowSurface";
 
 function usePending(agentId: string) {
@@ -33,7 +30,7 @@ function usePending(agentId: string) {
   return usePendingChanges(session, agentId);
 }
 
-/** The voice callers hear and the voices to choose from, then how the chosen one sounds. */
+/** The voice callers hear and the voices to choose from, over how the chosen one sounds. */
 export function VoiceSection({ agent }: { agent: Agent }) {
   const pending = usePending(agent.id);
   const { session, href } = useClientRealm();
@@ -54,26 +51,8 @@ export function VoiceSection({ agent }: { agent: Agent }) {
   }
   return (
     <>
-      <Panel>
-        <PanelSections>
-          <div>
-            <ReadAgainFailed className="pb-3" what="Its voice did not load again." read={pending} />
-            <SettingRows>
-              <VoiceNow
-                state={pending.data}
-                published={agent.published}
-                creditHref={href(`/c/${session.orgSlug}/billing`)}
-              />
-            </SettingRows>
-          </div>
-          <VoiceChoice agentId={agent.id} state={pending.data} />
-        </PanelSections>
-      </Panel>
-      <ClientVoiceTuning agentId={agent.id} voiceId={agent.engine_voice_id ?? null} />
-      <Panel className="empty:hidden">
-        <BackgroundSound agentId={agent.id} />
-      </Panel>
-      <AgentVoiceNotes agentId={agent.id} />
+      <ReadAgainFailed what="Its voice did not load again." read={pending} />
+      <VoiceChoice agent={agent} state={pending.data} creditHref={href(`/c/${session.orgSlug}/billing`)} />
     </>
   );
 }

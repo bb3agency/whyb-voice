@@ -234,8 +234,8 @@ async def ask(
     if declined_lately:
         raise ProblemError.conflict(
             "client_request_too_soon",
-            "We have just answered this.",
-            remediation="You can ask again a day after our answer.",
+            "We have just answered this. You can ask again a day after our answer.",
+            remediation="If something has changed, contact us.",
         )
     if waiting >= MAX_OPEN:
         raise ProblemError.conflict(

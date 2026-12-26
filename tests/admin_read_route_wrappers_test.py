@@ -1,6 +1,6 @@
 """The last four routes with no HTTP-layer test (PLAN part 8).
 
-`GET /v1/admin/tenants/{tenant_id}/erasure/{request_id}`,
+`GET /v1/admin/tenants/{tenant_id}/erasure`,
 `DELETE /v1/admin/tenants/{tenant_id}/invitations/{invitation_id}`,
 `GET /v1/billing/topups/capability` and
 `POST /v1/lead-sources/{webhook_id}/meta/redrive`.
@@ -46,7 +46,6 @@ from sqlalchemy import text
 from tests.conftest import create_org_with_receptionist
 
 ERASURES = "/v1/admin/tenants/{tenant_id}/erasure"
-ERASURE = ERASURES + "/{request_id}"
 INVITATIONS = "/v1/admin/tenants/{tenant_id}/invitations"
 INVITATION = INVITATIONS + "/{invitation_id}"
 CAPABILITY = "/v1/billing/topups/capability"
@@ -121,7 +120,7 @@ async def _audit_actions(tenant_id: UUID, object_id: str) -> list[str]:
     return [str(r[0]) for r in rows]
 
 
-# --- GET …/erasure/{request_id} -------------------------------------------------------
+# --- GET …/erasure -------------------------------------------------------
 
 
 async def _filed_erasure(tenant_id: UUID, token: str) -> str:
@@ -144,9 +143,8 @@ async def _filed_erasure(tenant_id: UUID, token: str) -> str:
 
 async def test_one_erasure_record_reads_back_with_its_certificate_after_the_erasure() -> None:
     """The claim this route exists for: the certificate stays reachable AFTER the
-    tenant is gone. `list_tenant_erasures` carries that promise in a docstring and
-    `tenant_erasure_test` proves it for the LIST; the single-record read — which is what
-    a certificate link opens — had nothing behind it.
+    tenant is gone. `list_tenant_erasures` carries that promise in a docstring; this drives
+    it over HTTP.
 
     The proof block is read field by field, because a `proof: null` after a completed
     erasure is precisely the failure this endpoint would show and a status assertion
@@ -157,11 +155,9 @@ async def test_one_erasure_record_reads_back_with_its_certificate_after_the_eras
     request_id = await _filed_erasure(tenant_id, token)
 
     async with _client() as http:
-        before = await http.get(
-            ERASURE.format(tenant_id=tenant_id, request_id=request_id), headers=_auth(token)
-        )
+        before = await http.get(ERASURES.format(tenant_id=tenant_id), headers=_auth(token))
     assert before.status_code == 200, before.text
-    pending = before.json()
+    (pending,) = before.json()
     assert pending["request_id"] == request_id
     assert pending["status"] == "pending"
     assert pending["proof"] is None, "there is no certificate until the erasure has run"
@@ -173,14 +169,12 @@ async def test_one_erasure_record_reads_back_with_its_certificate_after_the_eras
     assert "tenant erased" in result
 
     async with _client() as http:
-        after = await http.get(
-            ERASURE.format(tenant_id=tenant_id, request_id=request_id), headers=_auth(token)
-        )
+        after = await http.get(ERASURES.format(tenant_id=tenant_id), headers=_auth(token))
     assert after.status_code == 200, (
         "the certificate became unreachable the moment it was earned — the read must "
         "outlive the tenant (`tenant_erasure.list_tenant_erasures` docstring)"
     )
-    body = after.json()
+    (body,) = after.json()
     assert body["status"] == "completed"
     proof = body["proof"]
     assert proof, "a completed erasure with no proof is an unevidenced deletion claim"
@@ -190,41 +184,18 @@ async def test_one_erasure_record_reads_back_with_its_certificate_after_the_eras
     assert proof["limitations_version"], proof
 
 
-async def test_a_neighbours_erasure_request_id_is_not_found() -> None:
-    """RLS scopes the lookup, so another tenant's record answers exactly as a
-    nonexistent id does. Driven because both ids are in the PATH: nothing but the
-    session's scope makes `tenant_id` and `request_id` agree."""
-    tenant_id, _slug = await _tenant()
-    other_id, _other_slug = await _tenant()
-    token = await _make_admin()
-    stranger = await _filed_erasure(other_id, token)
-
-    async with _client() as http:
-        crossed = await http.get(
-            ERASURE.format(tenant_id=tenant_id, request_id=stranger), headers=_auth(token)
-        )
-        absent = await http.get(
-            ERASURE.format(tenant_id=tenant_id, request_id=uuid.uuid4()), headers=_auth(token)
-        )
-    assert crossed.status_code == 404, crossed.text
-    assert absent.status_code == 404, absent.text
-    assert crossed.json()["detail"] == absent.json()["detail"], (
-        "another tenant's id and an id that never existed must be indistinguishable"
-    )
-
-
 async def test_a_client_cannot_read_its_own_erasure_record_through_the_admin_route() -> None:
     """`org:read` in the ADMIN realm. The client-facing erasure surface is
     `/v1/compliance/deletion-requests`, which is about a data SUBJECT; this one is about
     the whole account and is ops-only."""
     tenant_id, slug = await _tenant()
     admin_token = await _make_admin()
-    request_id = await _filed_erasure(tenant_id, admin_token)
+    await _filed_erasure(tenant_id, admin_token)
     member = await _make_member(tenant_id, role="owner")
 
     async with _client() as http:
         response = await http.get(
-            ERASURE.format(tenant_id=tenant_id, request_id=request_id),
+            ERASURES.format(tenant_id=tenant_id),
             headers={"Authorization": f"Bearer {member}", "X-Org-Slug": slug},
         )
     assert response.status_code == 401, response.text

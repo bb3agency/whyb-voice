@@ -5,7 +5,7 @@ import { useId, useRef, useState } from "react";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { TEXT_ACTION_SM } from "@/components/console/section";
 import { FIELD, NoticeBox, ProblemNotice, RestrictionNote } from "@/components/ui";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useActAccess } from "@/lib/api/hooks";
 import { useRehearse } from "@/lib/api/rehearse";
 import type { ScriptHolder } from "@/lib/api/scriptChecks";
 import type { Session } from "@/lib/api/client";
@@ -47,7 +47,7 @@ export function RehearsePanel({
 }) {
   const send = useRehearse(session, holder);
   // `refusal` is about changing the script, which is not what this reader came to do.
-  const write = useWriteAccess(session, "org:manage", "rehearse a script");
+  const write = useActAccess(session, "leads:dispatch", "billing.ai_assist", "rehearse a script");
   // A refused line is said under the conversation, so it is not toasted.
   const sendFeedback = useActionFeedback(send, { errorDisplay: "inline" });
   const [message, setMessage] = useState("");

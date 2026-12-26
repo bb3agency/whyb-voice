@@ -71,8 +71,9 @@ const adminPath = (tenantId: string) =>
   `/v1/admin/tenants/${encodeURIComponent(tenantId)}/whatsapp-alerts`;
 
 /** My own opt-in state. `org:read`, so it survives a read-only view-as session. */
-export function useMyAlertOptIn(session: Session): UseQueryResult<AlertOptIn> {
+export function useMyAlertOptIn(session: Session, enabled = true): UseQueryResult<AlertOptIn> {
   return useQuery({
+    enabled,
     queryKey: whatsappAlertKeys.mine(session.orgSlug),
     queryFn: () => apiRequest<AlertOptIn>(session, WHATSAPP_ALERTS_PATH),
   });

@@ -10,6 +10,10 @@
  * and step are the server's for the voice in use (`options`). Normal is sent as null, which
  * is the voice's own setting rather than a value on top of it.
  *
+ * One sentence (founder, 26 Dec 2026): each setting is a value in it, and a pressed value opens its
+ * own control under the row. They share one draft, because a sample speaks all three and one save
+ * sends them; a setting changed and not saved therefore stays in view beside the one opened next.
+ *
  * "Hear it" (Studio only: there is no sample of a Clear voice at a chosen speed) speaks a
  * fixed sample line with the settings as they are on screen, unsaved; each press uses one of
  * the account's samples for the day, so it plays only on a press. A Studio voice that keeps
@@ -18,14 +22,15 @@
  */
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Gauge } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { FIELD, FIELD_LABEL, NoticeBox, ProblemNotice, Skeleton } from "@/components/ui";
 import { Slider as KitSlider } from "@/components/arc/slider";
+import { OpenUnder, SentenceRow, ValueChip } from "@/components/callSentence";
+import { InfoTip } from "@/components/console/infoTip";
 import { TEXT_ACTION } from "@/components/console/section";
-import { Panel } from "@/components/console/panel";
-import { Section } from "@/components/console/section";
 import { ApiProblem } from "@/lib/api/client";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
@@ -109,6 +114,9 @@ const EMOTION_LABELS: Record<string, string> = {
 function emotionLabel(emotion: string): string {
   return lookup(EMOTION_LABELS, emotion) ?? emotion.charAt(0).toUpperCase() + emotion.slice(1);
 }
+
+/** The settings one sentence holds. */
+type Part = "speed" | "volume" | "emotion";
 
 interface Draft {
   speed: number;
@@ -227,6 +235,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
   // Null follows the saved settings; set only by an edit, so a sample's refetch of the count
   // left today never throws away settings being tried.
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [open, setOpen] = useState<Part | null>(null);
   const [src, setSrc] = useState<string | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const id = useId();
@@ -259,22 +268,19 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
     if (started) void started.catch(() => undefined);
   }, [src]);
 
-  if (held.isLoading) {
-    return (
-      <Panel>
-        <Skeleton rows={3} />
-      </Panel>
-    );
-  }
   if (!held.data) {
     return (
-      <Panel>
-        <ProblemNotice
-          what="How it sounds did not load."
-          error={held.error ?? new Error("Nothing came back.")}
-          onRetry={() => void held.refetch()}
-        />
-      </Panel>
+      <SentenceRow icon={Gauge} place="evening" plain>
+        {held.isLoading ? (
+          <Skeleton rows={1} />
+        ) : (
+          <ProblemNotice
+            what="How it sounds did not load."
+            error={held.error ?? new Error("Nothing came back.")}
+            onRetry={() => void held.refetch()}
+          />
+        )}
+      </SentenceRow>
     );
   }
   const data = held.data;
@@ -305,29 +311,37 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
   const left = data.previews_left_today;
   const usedUp = left === 0;
 
-  return (
-    <Section
-      panel
-      headingLevel={3}
-      title="How it sounds"
-      info={
-        // One line by default; how the settings behave is behind the ⓘ.
-        <p>
-          {studio
-            ? "Normal is the voice as made. These are guidance only, so listen first."
-            : callsFollow(options, "loudness")
-              ? "Normal is the voice's own pace. Loudness and emotion need a Studio voice."
-              : "Normal is the voice's own pace."}
-        </p>
-      }
+  const now = draftOf(data);
+  const shows = (part: Part) => open !== null && (open === part || form[part] !== now[part]);
+  const chip = (part: Part, name: string, value: string) => (
+    <ValueChip
+      name={name}
+      open={open === part}
+      saved={open === null && saveFeedback.status === "success"}
+      onPress={write.allowed ? () => setOpen(open === part ? (dirty ? part : null) : part) : undefined}
     >
-      <div className="space-y-4">
-        <ReadAgainFailed what="How it sounds did not load again." read={held} />
-        <p className="max-w-prose text-body text-ink-muted">
-          {studio
-            ? "For this agent, from its next call. Hear it first."
-            : "For this agent only. Speed applies from the next call."}
-        </p>
+      {value}
+    </ValueChip>
+  );
+  const times = (value: number, of: string) => (value === NORMAL ? `normal ${of}` : `${multiplierLabel(value)} ${of}`);
+
+  return (
+    <SentenceRow icon={Gauge} place="evening">
+      <ReadAgainFailed what="How it sounds did not load again." read={held} />
+      Speaks at {chip("speed", "Speed", times(now.speed, "speed"))}
+      {loudness ? (
+        <>
+          {emotion ? ", " : " and "}
+          {chip("volume", "Loudness", times(now.volume, "loudness"))}
+        </>
+      ) : null}
+      {emotion ? (
+        <>
+          {now.emotion ? " and sounds " : " with "}
+          {chip("emotion", "Emotion", now.emotion ? emotionLabel(now.emotion).toLowerCase() : "no set emotion")}
+        </>
+      ) : null}
+      <OpenUnder open={open !== null}>
         <form
           className="grid gap-5"
           noValidate
@@ -336,22 +350,42 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
             if (!write.allowed || !dirty || save.isPending) return;
             const sent = form;
             // A slider moved while it was saving is the next change, not part of this one.
-            save.mutate(body(), { onSuccess: () => setDraft((now) => (now && !sameDraft(now, sent) ? now : null)) });
+            save.mutate(body(), {
+              onSuccess: () =>
+                setDraft((held) => {
+                  if (held && !sameDraft(held, sent)) return held;
+                  setOpen(null);
+                  return null;
+                }),
+            });
           }}
         >
-          <Slider
-            id={`${id}-speed`}
-            label="Speed"
-            slower="Slower"
-            faster="Faster"
-            value={form.speed}
-            min={speedMin}
-            max={speedMax}
-            step={speedStep}
-            disabled={!write.allowed}
-            onChange={(speed) => set({ speed })}
-          />
-          {loudness && (
+          <p className="text-meta text-ink-muted">
+            {studio ? "For this agent, from its next call. Hear it first." : "For this agent only. Speed applies from the next call."}
+            <InfoTip label="how it sounds" afterWords>
+              <p>
+                {studio
+                  ? "Normal is the voice as made. These are guidance only, so listen first."
+                  : callsFollow(options, "loudness")
+                    ? "Normal is the voice's own pace. Loudness and emotion need a Studio voice."
+                    : "Normal is the voice's own pace."}
+              </p>
+            </InfoTip>
+          </p>
+          {shows("speed") && (
+            <Slider
+              id={`${id}-speed`}
+              label="Speed"
+              slower="Slower"
+              faster="Faster"
+              value={form.speed}
+              min={speedMin}
+              max={speedMax}
+              step={speedStep}
+              onChange={(speed) => set({ speed })}
+            />
+          )}
+          {loudness && shows("volume") && (
             <Slider
               id={`${id}-volume`}
               label="Loudness"
@@ -360,11 +394,10 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
               value={form.volume}
               min={volumeMin}
               max={volumeMax}
-              disabled={!write.allowed}
               onChange={(volume) => set({ volume })}
             />
           )}
-          {emotion && (
+          {emotion && shows("emotion") && (
             <div>
               <label htmlFor={`${id}-emotion`} className={FIELD_LABEL}>
                 Emotion
@@ -373,7 +406,6 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
                 id={`${id}-emotion`}
                 className={FIELD}
                 value={form.emotion}
-                disabled={!write.allowed}
                 onChange={(event) => set({ emotion: event.target.value })}
               >
                 <option value="">None (the words decide)</option>
@@ -385,29 +417,36 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
               </select>
             </div>
           )}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
+            {dirty || save.isPending ? (
+              <ActionButton type="submit" variant="primary-sm" status={saveFeedback.status} pendingLabel="Saving…" successLabel="Saved">
+                Save
+              </ActionButton>
+            ) : null}
             {studio && (
               <ActionButton
                 variant="secondary-sm"
                 status={previewFeedback.status}
                 pendingLabel="Getting it…"
                 successLabel="Playing"
-                disabled={!write.allowed || usedUp}
+                disabled={usedUp}
                 onClick={() => previewFeedback.run(body())}
               >
                 Hear it
               </ActionButton>
             )}
-            <ActionButton
-              type="submit"
-              variant="primary-sm"
-              status={saveFeedback.status}
-              pendingLabel="Saving…"
-              successLabel="Saved"
-              disabled={!write.allowed || (saveFeedback.status === "idle" && !dirty)}
-            >
-              Save
-            </ActionButton>
+            {dirty || save.isPending ? (
+              <ActionButton
+                variant="secondary-sm"
+                disabled={save.isPending}
+                onClick={() => {
+                  setDraft(null);
+                  setOpen(null);
+                }}
+              >
+                Cancel
+              </ActionButton>
+            ) : null}
             {studio && left !== null && (
               <span className="text-meta text-ink-muted">
                 {left} of {options.previews_per_day} samples left today
@@ -416,7 +455,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
           </div>
         </form>
         {src && (
-          <audio ref={audio} src={src} controls className="w-full">
+          <audio ref={audio} src={src} controls className="mt-4 w-full">
             <track kind="captions" />
           </audio>
         )}
@@ -428,7 +467,7 @@ export function ClientVoiceTuning({ agentId, voiceId }: { agentId: string; voice
           preview.error && <ProblemNotice error={preview.error} />
         )}
         {save.error && <ProblemNotice error={save.error} />}
-      </div>
-    </Section>
+      </OpenUnder>
+    </SentenceRow>
   );
 }

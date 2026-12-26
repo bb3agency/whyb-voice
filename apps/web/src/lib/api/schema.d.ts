@@ -1242,23 +1242,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/copilot/notes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fleet notes for the operator's Pip: clients at risk and failing deliveries */
-        get: operations["list_admin_copilot_notes_v1_admin_copilot_notes_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/admin/copilot/pins": {
         parameters: {
             query?: never;
@@ -1440,23 +1423,6 @@ export interface paths {
         post?: never;
         /** Remove an attached file (admin console) */
         delete: operations["remove_admin_file_v1_admin_copilot_uploads__file_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/copilot/uploads/{file_id}/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One of your own attached files (admin console) */
-        get: operations["download_admin_file_v1_admin_copilot_uploads__file_id__content_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2557,21 +2523,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * One client agent's call settings
-         * @description `turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.
-         *
-         *     If the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, "" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).
-         *
-         *     `opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is the call service's own wait (`opening_wait_unavailable` otherwise).
-         *
-         *     `reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking if they are there: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.
-         *
-         *     Each other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.
-         *
-         *     A change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.
-         */
-        get: operations["admin_get_agent_call_handling_v1_admin_tenants__tenant_id__agents__agent_id__call_handling_get"];
+        get?: never;
         put?: never;
         post?: never;
         delete?: never;
@@ -3504,27 +3456,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/tenants/{tenant_id}/erasure/{request_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One erasure record and its certificate
-         * @description RLS scopes the lookup, so another tenant's record is not found — the same answer
-         *     a nonexistent id gets, deliberately.
-         */
-        get: operations["read_tenant_erasure_v1_admin_tenants__tenant_id__erasure__request_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/admin/tenants/{tenant_id}/feature-flags": {
         parameters: {
             query?: never;
@@ -3804,7 +3735,7 @@ export interface paths {
         put?: never;
         /**
          * Make this the active version
-         * @description Not a step after approval: approving already publishes (D-951). This is the rollback door: republish an earlier version (FLOWS §7).
+         * @description Not a step after approval: approving already publishes (D-951). This is the rollback door: republish an earlier version (FLOWS §7). Refused for the facts the client taught (`kb_facts_not_put_back`) and for an item the client removed (`kb_item_removed`).
          */
         post: operations["publish_kb_v1_admin_tenants__tenant_id__kb__source_id__publish_post"];
         delete?: never;
@@ -3827,6 +3758,26 @@ export interface paths {
          * @description Reject a submitted knowledge source. Idempotent: rejecting an already-rejected source returns 200 and keeps the reason the first reviewer gave. 409 means the source is in another state (approved, archived) and the response names it. 404 means this tenant has no source with that id.
          */
         post: operations["reject_kb_v1_admin_tenants__tenant_id__kb__source_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tenants/{tenant_id}/kb/{source_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The earlier versions one live item can go back to
+         * @description Newest first, at most 50; `cut` says there are older ones. Only versions that have been live and still hold their words. Empty for an item that is not live and for the facts the client taught, which are changed one by one on its Knowledge page.
+         */
+        get: operations["list_kb_versions_v1_admin_tenants__tenant_id__kb__source_id__versions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4491,7 +4442,7 @@ export interface paths {
          * Create an agent (starts as a draft)
          * @description The agent is created in `draft`: it takes no calls and places none until it is activated. Without `starter` it has no script of its own: it carries what the business profile and the published knowledge say, and its calls take their script from the inbound lines and campaigns that use it. With nothing on file yet it cannot be activated.
          *
-         *     Send `starter` (`answer_calls`, `call_new_leads` or `call_leads`) to start from a ready-made agent for your business type: its script and the details it captures are filled in for you to review (`GET /v1/agents/starters` previews them). The job sets the calling direction; a `direction` that contradicts it is refused with `starter_direction_mismatch`.
+         *     Send `starter` (`answer_calls`, `call_new_leads` or `call_leads`) to start from a ready-made agent for your business type: its script and the details it captures are filled in for you to review. The job sets the calling direction; a `direction` that contradicts it is refused with `starter_direction_mismatch`.
          *
          *     Both opening notices — the AI disclosure and the recording notice — are written for you from the chosen language and start switched off, so a new agent opens with its own opening line (part of its script). They cannot be supplied here: every agent on this platform has an AI disclosure on file, and no field on this form can change that. Switching a notice on adds it after the opening line; it never replaces the opening line.
          */
@@ -4575,26 +4526,6 @@ export interface paths {
          * @description What every language picker offers and what `language_primary` and `reply_languages` accept for this account right now.
          */
         get: operations["agent_languages_v1_agents_languages_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/agents/starters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Preview the ready-made agents for this account's business type
-         * @description What `POST /v1/agents` with `starter` would create, for YOUR account's business type: the suggested name, the script's step titles and the details the agent captures. There is no opening line here: it is written for the business after the agent is created (D-965). `job` narrows it to one job; omitted, every job is returned ("Answer my calls" first). Every job is open on a free trial: a test call rings the owner from any ready agent (D-853, D-855). Nothing is created by this read.
-         */
-        get: operations["list_starters_v1_agents_starters_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4703,23 +4634,6 @@ export interface paths {
         /** Let an agent use an action already set up for the business (off in view-as) */
         post: operations["use_setup_v1_agents__agent_id__actions_use__setup_id__post"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/agents/{agent_id}/actions/{tool_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Remove an in-call action */
-        delete: operations["delete_action_v1_agents__agent_id__actions__tool_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7749,8 +7663,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One promised call-back */
-        get: operations["get_callback_v1_callbacks__callback_id__get"];
+        get?: never;
         put?: never;
         post?: never;
         /**
@@ -9522,27 +9435,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/campaigns/{campaign_id}/stop": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop for good: nobody else on the list is called. Idempotent.
-         * @description Running, paused or scheduled → cancelled (`controls.stop_campaign`). Audited on a real
-         *     transition only, for `pause`'s reason.
-         */
-        post: operations["stop_v1_campaigns__campaign_id__stop_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/campaigns/{campaign_id}/team-alert": {
         parameters: {
             query?: never;
@@ -10640,8 +10532,8 @@ export interface paths {
          *       already in that state, and then there is nothing to undo.
          *     * `event: job` · `data: {"job_id": "...", "status": "queued", "goal": "...",
          *       "detail": "..."}` — the request was handed to a BACKGROUND JOB. Follow it on
-         *       `GET /v1/copilot/jobs/{job_id}` or `GET /v1/copilot/jobs/{job_id}/events`; anything
-         *       irreversible it reaches waits on `GET /v1/copilot/approvals`.
+         *       `GET /v1/copilot/jobs/{job_id}`; anything irreversible it reaches waits on
+         *       `GET /v1/copilot/approvals`.
          *     * `event: navigate` · `data: {"tool": "open_screen", "screen": "...", "route": "...",
          *       "where": "...", "detail": "...", "reversal": "..."}` — OPEN THIS SCREEN. At most one per
          *       response. A **Tier 1** frame: reversible (the back button), reaching no caller, spending
@@ -10884,26 +10776,6 @@ export interface paths {
          *     undoable from the activity log); what it staged for approval stays in the inbox.
          */
         post: operations["cancel_copilot_job_v1_copilot_jobs__job_id__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/copilot/jobs/{job_id}/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Follow a background job as it runs — streamed
-         * @description Streams `event: job` frames, each the whole job as `GET /v1/copilot/jobs/{job_id}` returns it, whenever it changes, and ends with `event: done` once the job has finished (or after five minutes; reconnect to keep following it).
-         */
-        get: operations["stream_copilot_job_v1_copilot_jobs__job_id__events_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11348,23 +11220,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/copilot/uploads/{file_id}/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One of your own attached files, streamed back to you and nobody else */
-        get: operations["download_file_v1_copilot_uploads__file_id__content_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/dashboard": {
         parameters: {
             query?: never;
@@ -11676,23 +11531,6 @@ export interface paths {
         put?: never;
         /** The owner has met their agent: stop sending them here */
         post: operations["post_finish_v1_first_run_finish_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/first-run/name": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Rename the agent before its first call */
-        put: operations["put_name_v1_first_run_name_put"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13683,11 +13521,7 @@ export interface paths {
         /** List Sources */
         get: operations["list_sources_v1_kb_sources_get"];
         put?: never;
-        /**
-         * Add knowledge — an account member's goes to every agent without review
-         * @description An account member's submission (the owner, or staff the owner lets curate) is approved on submission and published to every agent of the account by a background job: `status` is `approved`, and the source turns live once that job has run. A view-as session's submission is `pending_approval` and waits for an admin.
-         */
-        post: operations["submit_v1_kb_sources_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14408,23 +14242,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/leads": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Leads */
-        get: operations["get_leads_v1_leads_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/leads/bulk": {
         parameters: {
             query?: never;
@@ -14473,12 +14290,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** CSV export, unsearched — full phone numbers, owner-only and audit-logged */
-        get: operations["export_leads_filtered_v1_leads_export_csv_get"];
+        get?: never;
         put?: never;
         /**
          * CSV export — full phone numbers, owner-only and audit-logged
-         * @description The SAME filters `GET /v1/leads` takes, with the same meanings, so "export what I
+         * @description The SAME filters `POST /v1/leads/search` takes, with the same meanings, so "export what I
          *     am looking at" is expressible. It accepted `agent_id` alone once, so a client who
          *     filtered the table to `hot` and pressed Export downloaded every contact in the account
          *     with full numbers — the widest possible read of the narrowest possible request.
@@ -14505,8 +14321,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Faceted filters, built from this agent's extraction schema */
-        get: operations["get_lead_facets_v1_leads_facets_get"];
+        get?: never;
         put?: never;
         /**
          * Faceted filters, searched — POST because the search term is a phone number
@@ -18240,11 +18055,7 @@ export interface paths {
          * @description The account defaults every agent without a value of its own follows. `null` follows WHYB Voice's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.
          */
         get: operations["get_organization_call_handling_v1_organization_call_handling_get"];
-        /**
-         * Set this account's default call settings
-         * @description The account defaults every agent without a value of its own follows. `null` follows WHYB Voice's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.
-         */
-        put: operations["set_organization_call_handling_v1_organization_call_handling_put"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -26240,7 +26051,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email" | "more_ai_help";
+            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email";
             /** Note */
             note?: string | null;
             /**
@@ -26270,7 +26081,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email" | "more_ai_help";
+            kind: "older_credit_history" | "bigger_downloads" | "all_lead_filters" | "full_numbers" | "not_finance" | "email_block" | "connect_service" | "model_tier" | "phone_number" | "business_details" | "gst_details" | "dlt_registration" | "lead_ads_answers" | "identity_check" | "ai_notice_check" | "change_email";
             /** Resolved At */
             resolved_at: string | null;
             /**
@@ -28093,8 +27904,8 @@ export interface components {
         };
         /**
          * CopilotUploadOut
-         * @description One stored upload. `id` is what `CopilotAskIn.attachments` names; the bytes are read
-         *     back only through `GET /v1/copilot/uploads/{id}/content`, by the person who sent them.
+         * @description One stored upload. `id` is what `CopilotAskIn.attachments` names; no route gives the
+         *     bytes back: Pip reads them for the person who sent them.
          */
         CopilotUploadOut: {
             /** Content Type */
@@ -34303,6 +34114,40 @@ export interface components {
             status: "approved" | "rejected";
         };
         /**
+         * KbVersionOut
+         * @description One earlier version of something a client's agents know.
+         */
+        KbVersionOut: {
+            /** Chunks */
+            chunks: number;
+            /**
+             * Live From
+             * Format: date-time
+             */
+            live_from: string;
+            /**
+             * Made By
+             * @enum {string}
+             */
+            made_by: "client" | "us" | "read_again";
+            /** Person */
+            person: string | null;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Version */
+            version: number;
+        };
+        /** KbVersionsOut */
+        KbVersionsOut: {
+            /** Cut */
+            cut: boolean;
+            /** Versions */
+            versions: components["schemas"]["KbVersionOut"][];
+        };
+        /**
          * KekOut
          * @description The key-management panel's read (§8 panel 4): which KEK is live, and what is
          *     still wrapped under something else.
@@ -34792,12 +34637,12 @@ export interface components {
          *     ambiguity is the defect this field exists to remove; a client that forgets to say
          *     gets a 422 rather than an action over a set it did not choose.
          *
-         *     The FILTER scope's predicates ride as the same query parameters `GET /v1/leads` and
-         *     `GET /v1/leads/export.csv` take, with the same meanings, so there is one spelling of
-         *     "which rows" across the screen, the file and this — EXCEPT `search`, which is here in
-         *     the body because it matches a phone number and a query string is written to access
-         *     logs, history and referrers (`LeadLensIn` carries the full argument). The lens's
-         *     other members are not personal data and stay where they were.
+         *     The FILTER scope's predicates ride as query parameters named like the members of the lens
+         *     `POST /v1/leads/search` and `POST /v1/leads/export.csv` take, with the same meanings,
+         *     so there is one spelling of "which rows" across the screen, the file and this — EXCEPT
+         *     `search`, which is here in the body because it matches a phone number and a query string
+         *     is written to access logs, history and referrers (`LeadLensIn` carries the full argument).
+         *     The lens's other members are not personal data and stay where they were.
          */
         LeadBulkIn: {
             /**
@@ -37146,11 +36991,6 @@ export interface components {
         MoveOneOut: {
             /** Moved */
             moved: boolean;
-        };
-        /** NameIn */
-        NameIn: {
-            /** Name */
-            name: string;
         };
         /**
          * NationalDndScrubOut
@@ -44710,6 +44550,8 @@ export interface components {
         SourceOut: {
             /** Chunks */
             chunks: number;
+            /** Earlier Versions */
+            earlier_versions: number;
             /**
              * Id
              * Format: uuid
@@ -45182,39 +45024,6 @@ export interface components {
             redirect_url: string;
             /** Returns Code */
             returns_code: boolean;
-        };
-        /**
-         * StarterPreviewOut
-         * @description One ready-made agent as the "pick a job" screen shows it before creating (D-705).
-         */
-        StarterPreviewOut: {
-            /** Captured Details */
-            captured_details: string[];
-            /**
-             * Direction
-             * @enum {string}
-             */
-            direction: "inbound" | "outbound" | "both";
-            /**
-             * Job
-             * @enum {string}
-             */
-            job: "answer_calls" | "call_new_leads" | "call_leads";
-            /** Name Suggestion */
-            name_suggestion: string;
-            /** Step Titles */
-            step_titles: string[];
-            /** Steps Written */
-            steps_written: boolean;
-        };
-        /** StartersOut */
-        StartersOut: {
-            /** Business Details */
-            business_details: boolean;
-            /** Starters */
-            starters: components["schemas"]["StarterPreviewOut"][];
-            /** Vertical */
-            vertical: string;
         };
         /** StatementListOut */
         StatementListOut: {
@@ -45810,41 +45619,6 @@ export interface components {
             speaker: string | null;
             /** Text */
             text: string;
-        };
-        /** SubmitIn */
-        SubmitIn: {
-            /**
-             * Agent Id
-             * @deprecated
-             * @description Deprecated and ignored: knowledge is shared by every agent of the account (D-689).
-             */
-            agent_id?: string | null;
-            /** Body */
-            body: string;
-            /**
-             * Kind
-             * @default text
-             * @enum {string}
-             */
-            kind: "text" | "url" | "file";
-            /** Name */
-            name: string;
-            /** Uri */
-            uri?: string | null;
-        };
-        /** SubmitOut */
-        SubmitOut: {
-            /** Chunks */
-            chunks: number;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Status */
-            status: string;
-            /** Version */
-            version: number;
         };
         /** SuggestHelpOut */
         SuggestHelpOut: {
@@ -53465,35 +53239,6 @@ export interface operations {
             };
         };
     };
-    list_admin_copilot_notes_v1_admin_copilot_notes_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CopilotNotesOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     list_admin_pins_v1_admin_copilot_pins_get: {
         parameters: {
             query?: never;
@@ -53837,35 +53582,6 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    download_admin_file_v1_admin_copilot_uploads__file_id__content_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55887,38 +55603,6 @@ export interface operations {
             };
         };
     };
-    admin_get_agent_call_handling_v1_admin_tenants__tenant_id__agents__agent_id__call_handling_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant_id: string;
-                agent_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentCallHandlingOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     admin_set_agent_call_handling_v1_admin_tenants__tenant_id__agents__agent_id__call_handling_patch: {
         parameters: {
             query?: never;
@@ -57831,38 +57515,6 @@ export interface operations {
             };
         };
     };
-    read_tenant_erasure_v1_admin_tenants__tenant_id__erasure__request_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tenant_id: string;
-                request_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TenantErasureOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     read_feature_flags_v1_admin_tenants__tenant_id__feature_flags_get: {
         parameters: {
             query?: never;
@@ -58424,6 +58076,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KbReviewOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_kb_versions_v1_admin_tenants__tenant_id__kb__source_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KbVersionsOut"];
                 };
             };
             /** @description RFC-9457 problem+json */
@@ -59916,37 +59600,6 @@ export interface operations {
             };
         };
     };
-    list_starters_v1_agents_starters_get: {
-        parameters: {
-            query?: {
-                job?: ("answer_calls" | "call_new_leads" | "call_leads") | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StartersOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     agent_stats_v1_agents_stats_get: {
         parameters: {
             query?: {
@@ -60095,36 +59748,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ToolOut"];
                 };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    delete_action_v1_agents__agent_id__actions__tool_id__delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                agent_id: string;
-                tool_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description RFC-9457 problem+json */
             default: {
@@ -65450,37 +65073,6 @@ export interface operations {
             };
         };
     };
-    get_callback_v1_callbacks__callback_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                callback_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ScheduledCallbackOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     cancel_callback_v1_callbacks__callback_id__delete: {
         parameters: {
             query?: never;
@@ -68946,35 +68538,6 @@ export interface operations {
             };
         };
     };
-    stop_v1_campaigns__campaign_id__stop_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                campaign_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     get_campaign_team_alert_v1_campaigns__campaign_id__team_alert_get: {
         parameters: {
             query?: never;
@@ -71247,37 +70810,6 @@ export interface operations {
             };
         };
     };
-    stream_copilot_job_v1_copilot_jobs__job_id__events_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": unknown;
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     list_copilot_notes_v1_copilot_notes_get: {
         parameters: {
             query?: never;
@@ -72145,35 +71677,6 @@ export interface operations {
             };
         };
     };
-    download_file_v1_copilot_uploads__file_id__content_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                file_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     get_dashboard_v1_dashboard_get: {
         parameters: {
             query?: never;
@@ -72686,39 +72189,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FirstRunOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    put_name_v1_first_run_name_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NameIn"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -76854,39 +76324,6 @@ export interface operations {
             };
         };
     };
-    submit_v1_kb_sources_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SubmitIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SubmitOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     preview_source_v1_kb_sources__source_id__preview_get: {
         parameters: {
             query?: never;
@@ -78193,50 +77630,6 @@ export interface operations {
             };
         };
     };
-    get_leads_v1_leads_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-                status?: string | null;
-                /**
-                 * @deprecated
-                 * @description Moved to POST /v1/leads/search
-                 */
-                search?: string | null;
-                agent_id?: string | null;
-                assigned_to?: string | null;
-                /** @description Comma-separated column keys, in display order. Omit for every column. */
-                columns?: string | null;
-                /** @description Facet filter, repeatable: `f=<extraction_key>:<value>`. Repeating one key ORs its values; different keys AND together. */
-                f?: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeadListOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     bulk_leads_v1_leads_bulk_post: {
         parameters: {
             query?: {
@@ -78281,48 +77674,6 @@ export interface operations {
             };
         };
     };
-    export_leads_filtered_v1_leads_export_csv_get: {
-        parameters: {
-            query?: {
-                agent_id?: string | null;
-                status?: string | null;
-                /**
-                 * @deprecated
-                 * @description Moved to POST /v1/leads/export.csv
-                 */
-                search?: string | null;
-                assigned_to?: string | null;
-                /** @description Comma-separated column keys, in display order. Omit for every column. */
-                columns?: string | null;
-                /** @description Facet filter, repeatable: `f=<extraction_key>:<value>`. Repeating one key ORs its values; different keys AND together. */
-                f?: string[];
-            };
-            header?: {
-                "X-Confirm-Action"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     export_leads_v1_leads_export_csv_post: {
         parameters: {
             query?: never;
@@ -78344,46 +77695,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    get_lead_facets_v1_leads_facets_get: {
-        parameters: {
-            query?: {
-                status?: string | null;
-                /**
-                 * @deprecated
-                 * @description Moved to POST /v1/leads/facets
-                 */
-                search?: string | null;
-                agent_id?: string | null;
-                assigned_to?: string | null;
-                /** @description Facet filter, repeatable: `f=<extraction_key>:<value>`. Repeating one key ORs its values; different keys AND together. */
-                f?: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LeadFacetsOut"];
-                };
             };
             /** @description RFC-9457 problem+json */
             default: {
@@ -85317,39 +84628,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrganizationCallHandlingOut"];
-                };
-            };
-            /** @description RFC-9457 problem+json */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    set_organization_call_handling_v1_organization_call_handling_put: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrganizationCallHandlingIn"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {

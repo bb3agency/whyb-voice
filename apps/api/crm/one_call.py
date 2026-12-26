@@ -111,7 +111,7 @@ class OneCallOut(Strict):
     call_id: UUID | None = None
     #: The person's lead, once there is one.
     lead_id: UUID | None = None
-    #: The booking, for a call at a time (`GET /v1/callbacks/{id}`; `DELETE` to call it off).
+    #: The booking, for a call at a time (`DELETE /v1/callbacks/{id}` calls it off).
     callback_id: UUID | None = None
     requested_at: datetime | None = None
     #: True when an earlier booked call to this person was moved rather than a new one made.

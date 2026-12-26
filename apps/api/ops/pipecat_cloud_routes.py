@@ -577,7 +577,8 @@ async def sync_pipecat_cloud_secrets(
             code="voice_worker_token_missing",
             title="The call loop has no secret to send",
             detail="VOICE_WORKER_API_TOKEN is not saved.",
-            remediation="Save the call loop's secret in Credentials and keys; that syncs it too.",
+            remediation="Save the call loop's secret in Platform configuration, Keys. That syncs "
+            "it too.",
         )
     await write_audit(
         session,

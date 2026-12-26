@@ -176,8 +176,7 @@ def compose_code(business: str, code: str) -> Email:
         heading="Confirm this address",
         lines=[
             f"Someone at {name} added this address to hear about callers who need a person.",
-            f"Enter this code on the Tell my team screen to start receiving caller alerts for "
-            f"{name}.",
+            f"Enter this code in Settings, Alerts to start receiving caller alerts for {name}.",
         ],
         code=(code, expiry),
         note=(

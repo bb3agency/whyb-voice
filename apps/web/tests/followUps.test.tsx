@@ -753,6 +753,28 @@ describe("the leads in it", () => {
     await waitFor(() => expect(calls.some((call) => call.path === `${PATH}/runs/r1/stop`)).toBe(true));
   });
 
+  it("shows every step one lead took, with its result, its time and its call", async () => {
+    await detail({
+      [`${PATH}/runs`]: RUNS,
+      [`${PATH}/runs/r2`]: {
+        ...RUNS.items[1],
+        events: [
+          { step_id: STEPS[0]!.id, kind: "start", result: "manual", at: "2026-10-28T06:00:00Z", call_id: null },
+          { step_id: STEPS[0]!.id, kind: "call", result: "answered", at: "2026-10-28T06:05:00Z", call_id: "call-9" },
+          { step_id: "gone", kind: "end", result: "end", at: "2026-10-28T07:00:00Z", call_id: null },
+        ],
+      },
+    });
+    fireEvent.click(await screen.findByRole("tab", { name: "Leads" }));
+    fireEvent.click(await screen.findByRole("button", { name: "See the steps of Lakshmi" }));
+    const drawer = await screen.findByRole("dialog", { name: "Steps of Lakshmi" });
+    const steps = await within(drawer).findAllByRole("listitem");
+    expect(steps.map((step) => step.querySelector("p")?.textContent)).toEqual(["Started by hand", "Answered", "Finished"]);
+    expect(steps[1]!.textContent).toContain(STEPS[0]!.summary);
+    expect(within(steps[1]!).getByRole("link", { name: "Open the call" }).getAttribute("href")).toBe("/c/acme/calls/call-9");
+    expect(within(steps[2]!).queryByRole("link")).toBeNull();
+  });
+
   it("calls a lead with no name on file unnamed, not still being added", async () => {
     await detail({
       [`${PATH}/runs`]: {

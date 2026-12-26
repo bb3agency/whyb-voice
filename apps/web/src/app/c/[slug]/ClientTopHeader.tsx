@@ -23,7 +23,7 @@ import {
 } from "@/components/ui";
 import { ACCOUNT_TOUR_ATTR, ACCOUNT_TOUR_MENU } from "@/lib/accountTour";
 import { useAttention } from "@/lib/api/attention";
-import { useMe, useWriteAccess } from "@/lib/api/hooks";
+import { useMe, useOwnAccess, useWriteAccess } from "@/lib/api/hooks";
 import {
   BELL_ROWS,
   useMarkNotificationsSeen,
@@ -235,7 +235,7 @@ function NotificationBell({ slug }: { slug: string }) {
   const markFeedback = useActionFeedback(markSeen, { errorDisplay: "inline-only" });
   // Recording "seen" is a write (`leads:write`); a session without it, such as an operator
   // viewing the account, only reads the bell.
-  const mayMark = useWriteAccess(session, "leads:write", "mark notifications read").allowed;
+  const mayMark = useOwnAccess(session, "leads:write", "mark notifications read").allowed;
   const data = feed.data;
   const unread = data?.unread;
   const attentionShown = data?.items.filter((item) => item.source === "attention").length ?? 0;

@@ -55,10 +55,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared.engine import LlmTier
 from whyb_shared.extraction import OutcomeTag
-from whyb_shared.lead_fields import with_core
 
 from apps.api.agents import lifecycle, roster, script_builder, starters
-from apps.api.agents.business_fit import business_fit
 from apps.api.agents.call_rules import OPENING_LINE_MAX_CHARS
 
 # The languages the product sells, imported rather than respelled. `OfferedLanguage` and
@@ -77,7 +75,6 @@ from apps.api.agents.languages import (
     new_agent_language,
     reply_languages_refusal,
 )
-from apps.api.agents.lead_fields import has_business_fields, starting_business_fields
 from apps.api.agents.live_apply import retry_refused_holders
 from apps.api.agents.llm_tiers import engine_model_from_client, resolve_agent_tier
 from apps.api.agents.models import (
@@ -96,7 +93,6 @@ from apps.api.agents.publishing import (
 )
 from apps.api.agents.schemas import AgentOut
 from apps.api.agents.service import publish_agent
-from apps.api.agents.starter_plans import stored_plans
 from apps.api.agents.starters import StarterJob
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.call_notices import read_account_notices
@@ -110,7 +106,6 @@ from apps.api.core.rbac import permission_meta
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_capabilities
 from apps.api.reliability.once import make_once
-from apps.api.tenancy.core_labels import core_labels
 
 #: The four outcome tags, zero-filled into every `AgentStatsOut.outcomes` so a screen never
 #: has to guard a missing key. Derived from the contract's Literal, never retyped (D-104):
@@ -179,100 +174,6 @@ async def list_agents(
 def _for_reader(agent: AgentOut, principal: Principal) -> AgentOut:
     """The row as this person may read it: only an operator is told which engine it is on."""
     return agent if principal.realm == "admin" else agent.model_copy(update={"engine": None})
-
-
-class StarterPreviewOut(BaseModel):
-    """One ready-made agent as the "pick a job" screen shows it before creating (D-705)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    job: StarterJob
-    #: The calling direction this job creates the agent with.
-    direction: AgentDirection
-    #: A name to prefill; the owner may change it. `POST /v1/agents` still takes `name`.
-    name_suggestion: str
-    #: The script's steps, as short titles in call order.
-    step_titles: list[str]
-    #: True when those steps were written for this business; false shows the job's own
-    #: steps until they are (they are written once the business says what it sells).
-    steps_written: bool
-    #: The labels of the details the agent captures into each lead.
-    captured_details: list[str]
-
-
-class StartersOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    #: The business type these starters are written for: the account's own, or `custom`
-    #: when the account has none the catalogue knows.
-    vertical: str
-    #: False when a new agent would capture only the core details: a custom business whose
-    #: owner has not kept the details drafted for it yet (Settings, Lead details).
-    business_details: bool
-    starters: list[StarterPreviewOut]
-
-
-@router.get(
-    "/v1/agents/starters",
-    response_model=StartersOut,
-    openapi_extra=permission_meta("agents:read"),
-    summary="Preview the ready-made agents for this account's business type",
-    description=(
-        "What `POST /v1/agents` with `starter` would create, for YOUR account's business "
-        "type: the suggested name, the script's step titles and the details the agent "
-        "captures. There is no opening line here: it is written for the business after the "
-        "agent is created (D-965). `job` narrows it to one job; omitted, every job is "
-        'returned ("Answer my calls" first). Every job is open on a free trial: a test call '
-        "rings the owner from any ready agent (D-853, D-855). Nothing is created by this read."
-    ),
-)
-async def list_starters(
-    session: Session,
-    job: StarterJob | None = Query(None),
-    principal: Principal = Depends(requires("agents:read")),
-) -> StartersOut:
-    """Read-only, and only ever for the caller's own account: the business type comes from
-    the account row under the caller's RLS session, never from the request."""
-    assert principal.tenant_id is not None  # client realm; `requires()` resolves it
-    org = (
-        await session.execute(
-            text("SELECT name, vertical_template FROM organizations WHERE id = :tid"),
-            {"tid": principal.tenant_id},
-        )
-    ).first()
-    if org is None:
-        raise ProblemError.not_found("Account")
-    vertical = starters.vertical_of(org[1])
-    # What a new agent of THIS account captures: the core, then the account's own business
-    # fields (`agents/lead_fields`), the same set `starters.apply_starter` writes.
-    business = await starting_business_fields(
-        session, tenant_id=principal.tenant_id, vertical=None if org[1] is None else str(org[1])
-    )
-    named = await core_labels(session, tenant_id=principal.tenant_id)
-    labels = [field.label for field in with_core(business, named)]
-    own_details = await has_business_fields(
-        session, tenant_id=principal.tenant_id, vertical=None if org[1] is None else str(org[1])
-    )
-    jobs = starters.STARTER_JOBS if job is None else (job,)
-    fit = await business_fit(session, principal.tenant_id)
-    plans = await stored_plans(
-        session, tenant_id=principal.tenant_id, shapes=starters.JOB_STEP_COUNTS
-    )
-    return StartersOut(
-        vertical=vertical,
-        business_details=own_details,
-        starters=[
-            StarterPreviewOut(
-                job=each.job,
-                direction=starters.JOB_DIRECTION[each.job],
-                name_suggestion=each.name_suggestion,
-                step_titles=[step.title for step in each.planned(plans.get(each.job)).steps],
-                steps_written=each.job in plans,
-                captured_details=labels,
-            )
-            for each in (starters.starter_for(vertical, j, fit) for j in jobs)
-        ],
-    )
 
 
 class AgentStatsOut(BaseModel):
@@ -748,7 +649,7 @@ class _AgentMade(BaseModel):
         "Send `starter` (`answer_calls`, `call_new_leads` or `call_leads`) to start from a "
         "ready-made agent "
         "for your business type: its script and the details it captures are filled in for "
-        "you to review (`GET /v1/agents/starters` previews them). The job "
+        "you to review. The job "
         "sets the calling direction; a `direction` that contradicts it is refused with "
         "`starter_direction_mismatch`.\n\n"
         "Both opening notices — the AI disclosure and the recording notice — are written "

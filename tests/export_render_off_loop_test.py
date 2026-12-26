@@ -51,7 +51,7 @@ async def test_the_leads_file_is_rendered_off_the_loop(monkeypatch: pytest.Monke
     threads: list[int] = []
     monkeypatch.setattr(service, "_leads_csv", _recording(service._leads_csv, threads))
     async with leads_client() as http:
-        exported = await http.get("/v1/leads/export.csv", headers=t.headers)
+        exported = await http.post("/v1/leads/export.csv", json={}, headers=t.headers)
     assert exported.status_code == 200, exported.text
     rows = list(csv.reader(io.StringIO(exported.text)))
     assert len(rows) == 2 and "Ramesh" in rows[1][0]

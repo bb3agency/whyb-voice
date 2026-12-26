@@ -694,15 +694,6 @@ async def withdraw_open_erasure(session: AsyncSession, *, tenant_id: UUID) -> UU
     return UUID(str(row[0]))
 
 
-async def get_tenant_erasure(session: AsyncSession, *, request_id: UUID) -> TenantErasureRecord:
-    """One erasure record by id. RLS scopes it, so another tenant's request is not found
-    — the same answer a nonexistent id gets, deliberately."""
-    row = (await session.execute(text(f"{_SELECT} WHERE id = :rid"), {"rid": request_id})).first()
-    if row is None:
-        raise ProblemError.not_found("Erasure request")
-    return _record(row, already_open=False)
-
-
 async def list_tenant_erasures(
     session: AsyncSession, *, limit: int = MAX_LIST
 ) -> list[TenantErasureRecord]:
@@ -813,7 +804,6 @@ __all__ = [
     "TenantErasureRecord",
     "assert_erasable",
     "certificate",
-    "get_tenant_erasure",
     "list_tenant_erasures",
     "request_tenant_erasure",
     "tenant_erasure_confirmation",

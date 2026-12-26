@@ -40,7 +40,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from typing import Annotated, Final
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Header, Query, Request
@@ -155,8 +155,8 @@ form fields, and can open another screen of the console. Streams `text/event-str
   already in that state, and then there is nothing to undo.
 * `event: job` · `data: {"job_id": "...", "status": "queued", "goal": "...",
   "detail": "..."}` — the request was handed to a BACKGROUND JOB. Follow it on
-  `GET /v1/copilot/jobs/{job_id}` or `GET /v1/copilot/jobs/{job_id}/events`; anything
-  irreversible it reaches waits on `GET /v1/copilot/approvals`.
+  `GET /v1/copilot/jobs/{job_id}`; anything irreversible it reaches waits on
+  `GET /v1/copilot/approvals`.
 * `event: navigate` · `data: {"tool": "open_screen", "screen": "...", "route": "...",
   "where": "...", "detail": "...", "reversal": "..."}` — OPEN THIS SCREEN. At most one per
   response. A **Tier 1** frame: reversible (the back button), reaching no caller, spending
@@ -1647,67 +1647,6 @@ async def cancel_copilot_job(
     _, user_id = _client_ids(principal)
     await jobs.cancel_job(session, job_id=job_id, user_id=user_id)
     return job_out(await _own_job(session, job_id, principal))
-
-
-async def _job_is_yours(
-    job_id: UUID, principal: Principal = Depends(requires("copilot:use"))
-) -> None:
-    """The job stream's ownership check, as a dependency so it answers a real `404`."""
-    tenant_id, _ = _client_ids(principal)
-    async with tenant_session(tenant_id) as session:
-        await _own_job(session, job_id, principal)
-
-
-#: How often the job stream re-reads the row, and how long it stays open. The stream is a
-#: poll held server-side (D-24's polling, moved behind one request), so its cost is one
-#: indexed read per second per open panel. 300 s covers a job's whole budget
-#: (`service.JOB_TOTAL_BUDGET_S`); a panel still open after that reconnects.
-JOB_STREAM_POLL_S: Final = 1.0
-JOB_STREAM_MAX_S: Final = 300.0
-
-
-@router.get(
-    "/copilot/jobs/{job_id}/events",
-    response_class=EventSourceResponse,
-    openapi_extra=permission_meta("copilot:use"),
-    summary="Follow a background job as it runs — streamed",
-    description=(
-        "Streams `event: job` frames, each the whole job as `GET /v1/copilot/jobs/{job_id}` "
-        "returns it, whenever it changes, and ends with `event: done` once the job has "
-        "finished (or after five minutes; reconnect to keep following it)."
-    ),
-)
-async def stream_copilot_job(
-    job_id: UUID,
-    principal: Principal = Depends(requires("copilot:use")),
-    _owned: None = Depends(_job_is_yours),
-) -> AsyncIterator[ServerSentEvent]:
-    """NO `Depends(db)`, for `ask_copilot`'s reason: a stream must not hold a pooled
-    connection while it waits. Each poll opens and closes its own short session.
-
-    OWNERSHIP IS A DEPENDENCY (`_job_is_yours`), so another account's or another person's
-    job id is an ordinary `404` before the stream opens — a stream's status is committed
-    with its headers, and a refusal inside it would be a `200` carrying an error frame."""
-    tenant_id, _ = _client_ids(principal)
-    loop = asyncio.get_running_loop()
-    deadline = loop.time() + JOB_STREAM_MAX_S
-    last_seen: str | None = None
-    while True:
-        try:
-            async with tenant_session(tenant_id) as session:
-                job = await _own_job(session, job_id, principal)
-        except ProblemError as refusal:
-            yield _error_event(refusal)
-            return
-        snapshot = job_out(job)
-        fingerprint = snapshot.model_dump_json()
-        if fingerprint != last_seen:
-            last_seen = fingerprint
-            yield ServerSentEvent(event="job", data=snapshot)
-        if job.status in ("done", "failed", "cancelled") or loop.time() >= deadline:
-            break
-        await asyncio.sleep(JOB_STREAM_POLL_S)
-    yield ServerSentEvent(event="done", data=CopilotDoneEvent(disclosure=None, metered=False))
 
 
 __all__ = ["router"]

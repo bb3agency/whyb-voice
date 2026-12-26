@@ -6,7 +6,7 @@ import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { ProblemNotice } from "@/components/ui";
 import type { Session } from "@/lib/api/client";
 import { callsAtOnce, useAddCallLines, useMyCallLines } from "@/lib/api/callLines";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useOwnAccess } from "@/lib/api/hooks";
 import { formatINRExact } from "@/lib/numberDisplay";
 
 /**
@@ -18,7 +18,7 @@ import { formatINRExact } from "@/lib/numberDisplay";
 export function AddCallLine({ session }: { session: Session }) {
   const lines = useMyCallLines(session);
   const add = useAddCallLines(session);
-  const write = useWriteAccess(session, "org:manage", "add calls at once");
+  const write = useOwnAccess(session, "org:manage", "add calls at once");
   const feedback = useActionFeedback(add, {
     errorDisplay: "inline",
     // Sent to our team, the line under the button says so and stays.

@@ -369,6 +369,22 @@ describe("the needs-attention queue", () => {
     expect(marks()).toBe(1);
   });
 
+  it("marks nothing read for a client whose account an operator is viewing", async () => {
+    window.history.replaceState(null, "", "/c/acme/attention?view=admin");
+    const item = { id: "attention:lead_blocked:a", source: "attention", kind: "lead_blocked", tone: "warning", title: "Item a", detail: null, href: "/leads", link_label: null, occurred_at: "2026-08-13T05:00:00Z", unread: true };
+    const { calls } = await renderClientPage(
+      page,
+      routes({
+        "/v1/me": { ...ME, permissions: [...ME.permissions, "leads:write"], impersonating: true, withheld_acts: [] },
+        [NOTIFICATIONS_PATH]: { items: [item], unread: 1, attention_total: 1, seen_through: null },
+      }),
+    );
+    await screen.findByText("+919876543210 was not called");
+    await act(() => new Promise((done) => setTimeout(done, 300)));
+    expect(calls.some((call) => call.path === "/v1/notifications/seen")).toBe(false);
+    window.history.replaceState(null, "", "/");
+  });
+
   it("marks nothing when every problem has been seen", async () => {
     const { calls } = await renderClientPage(page, routes());
 

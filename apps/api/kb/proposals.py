@@ -202,7 +202,7 @@ async def submit_proposed_source(
     """THE ONE DOOR, and it is somebody else's door.
 
     `kb.service.submit_source` with `kind="text"` — byte for byte the call
-    `POST /v1/kb/sources` makes. `submitted_by` is the person who CONFIRMED, not the model
+    a note on the Knowledge page makes. `submitted_by` is the person who CONFIRMED, not the model
     and not the proposer, because that is who is accountable for the words.
 
     A wrapper this thin is worth its line for one reason: it is the name the source

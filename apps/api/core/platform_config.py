@@ -776,38 +776,17 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "gst_supplier_address": AppliesRule(LIVE),
     "gst_supplier_gstin": AppliesRule(LIVE),
     "gst_supply_sac": AppliesRule(LIVE),
-    # ---- AZURE OPENAI (D-410). Both LLM surfaces, and NOT all one answer ---------
-    #
-    # THE ENDPOINT AND THE DEPLOYMENT ARE BAKED INTO EACH PUBLISHED AGENT, which is what
-    # makes them `live_agents` rather than `live` and is the distinction this table
-    # exists for: saving either republishes every live agent (D-720).
-    # `azure_openai_resource` becomes `ModelConfig.llm_base_url` and
-    # `azure_openai_deployment` becomes `ModelConfig.llm_model`; both travel into the
-    # engine's own agent record at publish time, so an agent that is already live keeps
-    # calling the resource it was published against however many times the console is
-    # edited. Reporting either `live` would be the outage this file's header describes,
-    # on the leg that carries a client's caller's voice.
-    # The wrong-region hazard is a data-residency change that no code here can detect:
-    # `<resource>.openai.azure.com` names no region (the region is a property of the
-    # resource in the Azure portal), so unlike the old Vertex hostname there is nothing in
-    # `whyb_shared.engine.AZURE_LOCATION` or the AST for a guard to check against.
-    "azure_openai_resource": AppliesRule(
-        LIVE_AGENTS,
-        "this is each agent's LLM endpoint, so saving it moves every live agent to the new "
-        f"resource{_NOW} Pointing it at a resource in a different region silently "
-        "moves where calls are "
-        "processed, which no automated check here can catch.",
-    ),
-    "azure_openai_deployment": AppliesRule(
-        LIVE_AGENTS,
-        f"it is the deployment id each agent calls, so saving it moves every live agent{_NOW}",
-    ),
-    # LIVE, and it is the ONE of the four that genuinely is: nothing sends this value to
-    # anybody. It records which model the deployment was made from, `billing/` reads it
-    # per usage event to price the leg, and changing it changes an invoice line within one
-    # poll interval. ⚠ It must move WITH `azure_openai_deployment` — pointing this at a
-    # model the deployment does not run prices something nobody is calling, which is a
-    # wrong invoice rather than an outage and therefore the failure that hides longest.
+    # ---- AZURE OPENAI: the second leg of Pip and the dashboard's writing (D-899) ----
+    # Read per request (`workers/extraction`, `workers/background_leg`). No call runs on it:
+    # both engines answer on our Google key (`engine/own_stack.in_call_model`), so no agent
+    # carries the resource or the deployment and saving one republishes nobody.
+    "azure_openai_resource": AppliesRule(LIVE),
+    "azure_openai_deployment": AppliesRule(LIVE),
+    # Nothing sends this value to anybody. It records which model the deployment was made from,
+    # and `billing/` reads it per usage event to price the leg, so changing it changes an
+    # invoice line within one poll interval. ⚠ It must move WITH `azure_openai_deployment`:
+    # pointing this at a model the deployment does not run prices something nobody is calling,
+    # a wrong invoice rather than an outage and so the failure that hides longest.
     "azure_openai_model": AppliesRule(LIVE),
     # WHICH MODEL EVERYBODY RUNS WHEN NOBODY CHOSE — the platform rung, across all three
     # legs. LIVE and genuinely so on the surfaces a person watches: the settings screen
@@ -1045,51 +1024,12 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     # Our Google key. The model picker, the dashboard AI, the in-call leg and document OCR
     # read it per use. Gemini still serves no extraction pass: `GEMINI_EXTRACTION_DEFAULT is False`.
     "gemini_api_key": AppliesRule(LIVE),
-    # OpenAI direct (D-456's third declared leg), and the row above's answer for the row
-    # above's reason — the in-call leg authenticates from the ENGINE's credential store,
-    # not from this process.
-    #
-    # ⚠ **ITS OLD GROUND WAS FALSE IN THIS TREE, AND THAT IS WORTH MORE THAN THE
-    # RECLASSIFICATION.** It justified `live` with "no `openai`-leg model is selectable
-    # (`LlmModelSpec` refuses an unverified price), so no adapter is built with it and the
-    # engine holds no copy" — but `whyb_shared.engine`'s catalogue carries
-    # `gpt-5.4-mini` with `provider="openai"` and **`selectable=True`**. What holds it back
-    # is the PRICE ATTESTATION gate, which is a thing an operator opens from the ops
-    # console in five minutes, not a property of the code. So the row's own instruction
-    # ("the day an `openai`-leg model is switched on, the lane that builds that reader
-    # moves this row") named a trigger that fires on a screen nobody would be watching,
-    # and the rotation would have been silently stale from that moment.
-    #
-    # The lesson is hard rule 11's, applied to a classification rather than to a vendor
-    # fact: "no model of this provider is selectable" is a claim about a live registry,
-    # and a comment that asserts it ages the moment somebody flips a flag. Classify
-    # against the SHAPE of the leg (does a copy live somewhere we do not control?), which
-    # cannot go stale that way.
-    "openai_api_key": AppliesRule(
-        OPERATOR_STEP,
-        "the model picker and the dashboard AI pick up the new key within seconds, but "
-        "the in-call phone leg does not: an OpenAI agent authenticates from the voice "
-        "platform's own credential store, so a rotation here does not reach a live call "
-        "until the new key is re-installed there. Re-publishing an agent does not do "
-        "that — an operator must re-install the credential.",
-    ),
-    # The Azure OpenAI key (D-410), and the classification is the CONSERVATIVE of the two
-    # answers its two surfaces give. The dashboard-AI path reads it through
-    # `get_settings()` per request, which is `live`; the in-call leg's copy does not live
-    # in this process at all — it is installed into the ENGINE's credential store (by
-    # `VoiceEngine.set_llm_credential`), so a rotation here reaches a live phone call only
-    # once that install has happened. Publishing an agent does NOT run that install — the
-    # platform can only PUSH the credential separately — so republish is not the fix.
-    # `live` is the answer that costs an outage (see this file's header), so the row
-    # states the weaker of the two truths rather than the flattering one.
-    "azure_openai_api_key": AppliesRule(
-        OPERATOR_STEP,
-        "the dashboard AI picks up the new key on its next request, but the in-call phone "
-        "leg does not: the engine keeps its own copy, so a rotation here does not reach a "
-        "live call until the new key is re-installed on the engine's credential store. "
-        "Re-publishing an agent does not do that — an operator must re-install the "
-        "credential.",
-    ),
+    # OpenAI direct (D-456's third declared leg). Read by the model picker alone, per request:
+    # nothing sends OpenAI anything. A leg that is ever built with it on an engine that keeps
+    # its own copy of the key makes this `operator_step`.
+    "openai_api_key": AppliesRule(LIVE),
+    # Read per request, like the resource and the deployment above.
+    "azure_openai_api_key": AppliesRule(LIVE),
     "audit_chain_secret": AppliesRule(LIVE),  # compliance/audit._active_key(), per write
     "audit_chain_secret_retired": AppliesRule(LIVE),
     "idempotency_scope_secret": AppliesRule(LIVE),

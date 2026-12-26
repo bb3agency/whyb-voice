@@ -39,7 +39,7 @@ export function KeyMomentsCard({
   playhead: number | null;
   /** Play from this many milliseconds, opening the recording if needed. */
   onPlay: (ms: number) => void;
-  /** False when the call has no recording: the rows are then a plain list. */
+  /** False when the call has no recording, or this person may not play it: a plain list. */
   canPlay: boolean;
 }) {
   const look = useLook();

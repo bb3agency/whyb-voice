@@ -21217,8 +21217,7 @@
               "lead_ads_answers",
               "identity_check",
               "ai_notice_check",
-              "change_email",
-              "more_ai_help"
+              "change_email"
             ],
             "title": "Kind",
             "type": "string"
@@ -21290,8 +21289,7 @@
               "lead_ads_answers",
               "identity_check",
               "ai_notice_check",
-              "change_email",
-              "more_ai_help"
+              "change_email"
             ],
             "title": "Kind",
             "type": "string"
@@ -26174,7 +26172,7 @@
       },
       "CopilotUploadOut": {
         "additionalProperties": false,
-        "description": "One stored upload. `id` is what `CopilotAskIn.attachments` names; the bytes are read\nback only through `GET /v1/copilot/uploads/{id}/content`, by the person who sent them.",
+        "description": "One stored upload. `id` is what `CopilotAskIn.attachments` names; no route gives the\nbytes back: Pip reads them for the person who sent them.",
         "properties": {
           "content_type": {
             "title": "Content Type",
@@ -43679,6 +43677,82 @@
         "title": "KbReviewOut",
         "type": "object"
       },
+      "KbVersionOut": {
+        "additionalProperties": false,
+        "description": "One earlier version of something a client's agents know.",
+        "properties": {
+          "chunks": {
+            "title": "Chunks",
+            "type": "integer"
+          },
+          "live_from": {
+            "format": "date-time",
+            "title": "Live From",
+            "type": "string"
+          },
+          "made_by": {
+            "enum": [
+              "client",
+              "us",
+              "read_again"
+            ],
+            "title": "Made By",
+            "type": "string"
+          },
+          "person": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person"
+          },
+          "source_id": {
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_id",
+          "version",
+          "live_from",
+          "made_by",
+          "person",
+          "chunks"
+        ],
+        "title": "KbVersionOut",
+        "type": "object"
+      },
+      "KbVersionsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "cut": {
+            "title": "Cut",
+            "type": "boolean"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/KbVersionOut"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "versions",
+          "cut"
+        ],
+        "title": "KbVersionsOut",
+        "type": "object"
+      },
       "KekOut": {
         "additionalProperties": false,
         "description": "The key-management panel's read (\u00a78 panel 4): which KEK is live, and what is\nstill wrapped under something else.\n\n`pending` is the number that decides whether a rotation is FINISHED. While it is\nabove zero the retired KEK must stay in the environment, because removing it would\nmake those rows permanently unreadable \u2014 and that is a decision an operator makes\nfrom this number, so it is published rather than implied.",
@@ -44923,7 +44997,7 @@
       },
       "LeadBulkIn": {
         "additionalProperties": false,
-        "description": "One bulk action, and the two ways of saying which leads it is about.\n\n**`scope` is required and has no default**, which is the whole guardrail. A default\nwould decide the ambiguous case \u2014 page or query \u2014 on the caller's behalf, and that\nambiguity is the defect this field exists to remove; a client that forgets to say\ngets a 422 rather than an action over a set it did not choose.\n\nThe FILTER scope's predicates ride as the same query parameters `GET /v1/leads` and\n`GET /v1/leads/export.csv` take, with the same meanings, so there is one spelling of\n\"which rows\" across the screen, the file and this \u2014 EXCEPT `search`, which is here in\nthe body because it matches a phone number and a query string is written to access\nlogs, history and referrers (`LeadLensIn` carries the full argument). The lens's\nother members are not personal data and stay where they were.",
+        "description": "One bulk action, and the two ways of saying which leads it is about.\n\n**`scope` is required and has no default**, which is the whole guardrail. A default\nwould decide the ambiguous case \u2014 page or query \u2014 on the caller's behalf, and that\nambiguity is the defect this field exists to remove; a client that forgets to say\ngets a 422 rather than an action over a set it did not choose.\n\nThe FILTER scope's predicates ride as query parameters named like the members of the lens\n`POST /v1/leads/search` and `POST /v1/leads/export.csv` take, with the same meanings,\nso there is one spelling of \"which rows\" across the screen, the file and this \u2014 EXCEPT\n`search`, which is here in the body because it matches a phone number and a query string\nis written to access logs, history and referrers (`LeadLensIn` carries the full argument).\nThe lens's other members are not personal data and stay where they were.",
         "properties": {
           "action": {
             "enum": [
@@ -46703,6 +46777,7 @@
           },
           "offset": {
             "default": 0,
+            "maximum": 9.223372036854776e+18,
             "minimum": 0.0,
             "title": "Offset",
             "type": "integer"
@@ -51401,22 +51476,6 @@
           "moved"
         ],
         "title": "MoveOneOut",
-        "type": "object"
-      },
-      "NameIn": {
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "NameIn",
         "type": "object"
       },
       "NationalDndScrubOut": {
@@ -73076,6 +73135,10 @@
             "title": "Chunks",
             "type": "integer"
           },
+          "earlier_versions": {
+            "title": "Earlier Versions",
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -73122,7 +73185,8 @@
           "version",
           "is_active",
           "published_at",
-          "chunks"
+          "chunks",
+          "earlier_versions"
         ],
         "title": "SourceOut",
         "type": "object"
@@ -74124,89 +74188,6 @@
           "returns_code"
         ],
         "title": "StartVerificationOut",
-        "type": "object"
-      },
-      "StarterPreviewOut": {
-        "additionalProperties": false,
-        "description": "One ready-made agent as the \"pick a job\" screen shows it before creating (D-705).",
-        "properties": {
-          "captured_details": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Captured Details",
-            "type": "array"
-          },
-          "direction": {
-            "enum": [
-              "inbound",
-              "outbound",
-              "both"
-            ],
-            "title": "Direction",
-            "type": "string"
-          },
-          "job": {
-            "enum": [
-              "answer_calls",
-              "call_new_leads",
-              "call_leads"
-            ],
-            "title": "Job",
-            "type": "string"
-          },
-          "name_suggestion": {
-            "title": "Name Suggestion",
-            "type": "string"
-          },
-          "step_titles": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Step Titles",
-            "type": "array"
-          },
-          "steps_written": {
-            "title": "Steps Written",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "job",
-          "direction",
-          "name_suggestion",
-          "step_titles",
-          "steps_written",
-          "captured_details"
-        ],
-        "title": "StarterPreviewOut",
-        "type": "object"
-      },
-      "StartersOut": {
-        "additionalProperties": false,
-        "properties": {
-          "business_details": {
-            "title": "Business Details",
-            "type": "boolean"
-          },
-          "starters": {
-            "items": {
-              "$ref": "#/components/schemas/StarterPreviewOut"
-            },
-            "title": "Starters",
-            "type": "array"
-          },
-          "vertical": {
-            "title": "Vertical",
-            "type": "string"
-          }
-        },
-        "required": [
-          "vertical",
-          "business_details",
-          "starters"
-        ],
-        "title": "StartersOut",
         "type": "object"
       },
       "StatementListOut": {
@@ -75898,95 +75879,6 @@
           "text"
         ],
         "title": "SubjectExportTurnOut",
-        "type": "object"
-      },
-      "SubmitIn": {
-        "additionalProperties": false,
-        "properties": {
-          "agent_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "deprecated": true,
-            "description": "Deprecated and ignored: knowledge is shared by every agent of the account (D-689).",
-            "title": "Agent Id"
-          },
-          "body": {
-            "maxLength": 200000,
-            "minLength": 10,
-            "title": "Body",
-            "type": "string"
-          },
-          "kind": {
-            "default": "text",
-            "enum": [
-              "text",
-              "url",
-              "file"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 120,
-            "minLength": 2,
-            "title": "Name",
-            "type": "string"
-          },
-          "uri": {
-            "anyOf": [
-              {
-                "maxLength": 2048,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Uri"
-          }
-        },
-        "required": [
-          "name",
-          "body"
-        ],
-        "title": "SubmitIn",
-        "type": "object"
-      },
-      "SubmitOut": {
-        "additionalProperties": false,
-        "properties": {
-          "chunks": {
-            "title": "Chunks",
-            "type": "integer"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "version",
-          "chunks",
-          "status"
-        ],
-        "title": "SubmitOut",
         "type": "object"
       },
       "SuggestHelpOut": {
@@ -93005,7 +92897,8 @@
         "tags": [
           "tenancy"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       },
       "post": {
         "description": "Stops the account at once: its agents answer no more calls, nothing calls out and nobody can sign in to it. Unused credit is lost, rented numbers are given up before their next rent, and everything is erased after 30 days; every owner is emailed the date. Until then support can open it again. Needs the business's name as `typed_name` and a code emailed to the owner, entered for `X-Confirm-Action: close_own_account:<org slug>`; each code closes one account once. Refused for staff, for a view-as session and for an API key.",
@@ -93060,7 +92953,8 @@
         "tags": [
           "tenancy"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/action-setups": {
@@ -94202,34 +94096,6 @@
         "x-whyb-permission": "copilot:admin"
       }
     },
-    "/v1/admin/copilot/notes": {
-      "get": {
-        "operationId": "list_admin_copilot_notes_v1_admin_copilot_notes_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CopilotNotesOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Fleet notes for the operator's Pip: clients at risk and failing deliveries",
-        "tags": [
-          "copilot"
-        ],
-        "x-whyb-permission": "org:read"
-      }
-    },
     "/v1/admin/copilot/pins": {
       "get": {
         "operationId": "list_admin_pins_v1_admin_copilot_pins_get",
@@ -94734,39 +94600,6 @@
           }
         },
         "summary": "Remove an attached file (admin console)",
-        "tags": [
-          "admin-copilot"
-        ],
-        "x-whyb-permission": "copilot:admin"
-      }
-    },
-    "/v1/admin/copilot/uploads/{file_id}/content": {
-      "get": {
-        "operationId": "download_admin_file_v1_admin_copilot_uploads__file_id__content_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "File Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "One of your own attached files (admin console)",
         "tags": [
           "admin-copilot"
         ],
@@ -98197,55 +98030,6 @@
       }
     },
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling": {
-      "get": {
-        "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is the call service's own wait (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking if they are there: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
-        "operationId": "admin_get_agent_call_handling_v1_admin_tenants__tenant_id__agents__agent_id__call_handling_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentCallHandlingOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "One client agent's call settings",
-        "tags": [
-          "admin"
-        ],
-        "x-whyb-permission": "admin:tenants"
-      },
       "patch": {
         "description": "`turn_silence_ms` is the quiet after the caller's last words that ends their turn, 200-3000 ms; longer suits callers reading out numbers, shorter answers sooner. It is used however turns end: under real-time listening it is the recogniser's end-of-speech silence, under the timer the wait after the final words. `end_call_on_finish` releases the line when the agent has finished; with it off a finished call stays connected, and charged, until the caller hangs up.\n\nIf the caller goes quiet: `nudge_after_seconds` (10-180, or 0 for never) is when the agent asks whether they are still there, `nudge_count` (1-5) how many times, `nudge_phrase` (up to 120 characters, \"\" for the standard question: WHYB Voice's own line in the agent's language for an agent of one language that has one, otherwise the voice platform's in the caller's language) what it says, and `end_after_silence_seconds` (5-180) when it hangs up. `filler_lines` (up to 8 of 60 characters, [] for the standard ones) are said while the agent looks something up. `ambience` is a background sound (`off`, `office`, `office-quiet`) at `ambience_volume_pct` (5-100).\n\n`opening_waits_for_caller` holds the agent's first words until the person who picked up speaks, or `opening_wait_ms` of silence; it is the agent's own (true or false, never inherited), on by default, and only a call the agent places waits. `opening_wait_ms` (500-10000 in steps of 100) inherits like the settings below; it may be set only while `bounds.opening_wait_available`, and an effective null is the call service's own wait (`opening_wait_unavailable` otherwise).\n\n`reask_after_ms` is how long the agent waits, after a question it asked has had no answer, before asking if they are there: 1500-10000 in steps of 100, or 0 for never. `thinking_delay_ms` (200-5000) is how long a slow reply waits before the agent says a filler line.\n\nEach other setting resolves agent, then the account default, then WHYB Voice's: hang-up on, standard lines and no sound, and the console's values for the rest (each `bounds.platform_*`); `*_source` names the level in force.\n\nA change reaches a live agent straight after the save and applies from its next call; a call in progress finishes as it started. Out-of-range values are refused with `turn_silence_out_of_range` or `call_setting_out_of_range`.",
         "operationId": "admin_set_agent_call_handling_v1_admin_tenants__tenant_id__agents__agent_id__call_handling_patch",
@@ -101360,57 +101144,6 @@
         "x-whyb-permission": "admin:tenants"
       }
     },
-    "/v1/admin/tenants/{tenant_id}/erasure/{request_id}": {
-      "get": {
-        "description": "RLS scopes the lookup, so another tenant's record is not found \u2014 the same answer\na nonexistent id gets, deliberately.",
-        "operationId": "read_tenant_erasure_v1_admin_tenants__tenant_id__erasure__request_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "tenant_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tenant Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "request_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Request Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TenantErasureOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "One erasure record and its certificate",
-        "tags": [
-          "admin"
-        ],
-        "x-whyb-permission": "org:read"
-      }
-    },
     "/v1/admin/tenants/{tenant_id}/feature-flags": {
       "get": {
         "description": "Resolution is platform default \u2192 this tenant's override. A flag with no row for this tenant resolves to its declared default \u2014 no row is required to exist for any tenant. Rows for flags this build no longer declares are listed with `declared: false`; they change nothing and clearing them is safe.",
@@ -102272,7 +102005,7 @@
     },
     "/v1/admin/tenants/{tenant_id}/kb/{source_id}/publish": {
       "post": {
-        "description": "Not a step after approval: approving already publishes (D-951). This is the rollback door: republish an earlier version (FLOWS \u00a77).",
+        "description": "Not a step after approval: approving already publishes (D-951). This is the rollback door: republish an earlier version (FLOWS \u00a77). Refused for the facts the client taught (`kb_facts_not_put_back`) and for an item the client removed (`kb_item_removed`).",
         "operationId": "publish_kb_v1_admin_tenants__tenant_id__kb__source_id__publish_post",
         "parameters": [
           {
@@ -102380,6 +102113,57 @@
           "admin"
         ],
         "x-whyb-permission": "agents:write"
+      }
+    },
+    "/v1/admin/tenants/{tenant_id}/kb/{source_id}/versions": {
+      "get": {
+        "description": "Newest first, at most 50; `cut` says there are older ones. Only versions that have been live and still hold their words. Empty for an item that is not live and for the facts the client taught, which are changed one by one on its Knowledge page.",
+        "operationId": "list_kb_versions_v1_admin_tenants__tenant_id__kb__source_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Tenant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "source_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Source Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbVersionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The earlier versions one live item can go back to",
+        "tags": [
+          "admin"
+        ],
+        "x-whyb-permission": "org:read"
       }
     },
     "/v1/admin/tenants/{tenant_id}/kyc": {
@@ -104513,7 +104297,7 @@
         "x-whyb-permission": "agents:read"
       },
       "post": {
-        "description": "The agent is created in `draft`: it takes no calls and places none until it is activated. Without `starter` it has no script of its own: it carries what the business profile and the published knowledge say, and its calls take their script from the inbound lines and campaigns that use it. With nothing on file yet it cannot be activated.\n\nSend `starter` (`answer_calls`, `call_new_leads` or `call_leads`) to start from a ready-made agent for your business type: its script and the details it captures are filled in for you to review (`GET /v1/agents/starters` previews them). The job sets the calling direction; a `direction` that contradicts it is refused with `starter_direction_mismatch`.\n\nBoth opening notices \u2014 the AI disclosure and the recording notice \u2014 are written for you from the chosen language and start switched off, so a new agent opens with its own opening line (part of its script). They cannot be supplied here: every agent on this platform has an AI disclosure on file, and no field on this form can change that. Switching a notice on adds it after the opening line; it never replaces the opening line.",
+        "description": "The agent is created in `draft`: it takes no calls and places none until it is activated. Without `starter` it has no script of its own: it carries what the business profile and the published knowledge say, and its calls take their script from the inbound lines and campaigns that use it. With nothing on file yet it cannot be activated.\n\nSend `starter` (`answer_calls`, `call_new_leads` or `call_leads`) to start from a ready-made agent for your business type: its script and the details it captures are filled in for you to review. The job sets the calling direction; a `direction` that contradicts it is refused with `starter_direction_mismatch`.\n\nBoth opening notices \u2014 the AI disclosure and the recording notice \u2014 are written for you from the chosen language and start switched off, so a new agent opens with its own opening line (part of its script). They cannot be supplied here: every agent on this platform has an AI disclosure on file, and no field on this form can change that. Switching a notice on adds it after the opening line; it never replaces the opening line.",
         "operationId": "create_agent_route_v1_agents_post",
         "requestBody": {
           "content": {
@@ -104699,58 +104483,6 @@
           }
         },
         "summary": "The languages this account's agents may speak",
-        "tags": [
-          "agents"
-        ],
-        "x-whyb-permission": "agents:read"
-      }
-    },
-    "/v1/agents/starters": {
-      "get": {
-        "description": "What `POST /v1/agents` with `starter` would create, for YOUR account's business type: the suggested name, the script's step titles and the details the agent captures. There is no opening line here: it is written for the business after the agent is created (D-965). `job` narrows it to one job; omitted, every job is returned (\"Answer my calls\" first). Every job is open on a free trial: a test call rings the owner from any ready agent (D-853, D-855). Nothing is created by this read.",
-        "operationId": "list_starters_v1_agents_starters_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "job",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "enum": [
-                    "answer_calls",
-                    "call_new_leads",
-                    "call_leads"
-                  ],
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Job"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StartersOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Preview the ready-made agents for this account's business type",
         "tags": [
           "agents"
         ],
@@ -104978,49 +104710,6 @@
           }
         },
         "summary": "Let an agent use an action already set up for the business (off in view-as)",
-        "tags": [
-          "actions"
-        ],
-        "x-whyb-permission": "org:manage"
-      }
-    },
-    "/v1/agents/{agent_id}/actions/{tool_id}": {
-      "delete": {
-        "operationId": "delete_action_v1_agents__agent_id__actions__tool_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "agent_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Agent Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "tool_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Tool Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Remove an in-call action",
         "tags": [
           "actions"
         ],
@@ -108986,7 +108675,8 @@
         "tags": [
           "announcements"
         ],
-        "x-whyb-permission": "org:read"
+        "x-whyb-permission": "org:read",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/announcements/{announcement_id}/dismiss": {
@@ -109019,7 +108709,8 @@
         "tags": [
           "announcements"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/api-keys": {
@@ -109101,7 +108792,8 @@
         "tags": [
           "api-keys"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/api-keys/activity": {
@@ -109214,7 +108906,8 @@
         "tags": [
           "api-keys"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/api-keys/{key_id}/revoke": {
@@ -109254,7 +108947,8 @@
         "tags": [
           "api-keys"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/attention": {
@@ -110621,7 +110315,8 @@
         "tags": [
           "tenancy"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       },
       "post": {
         "description": "Nothing changes until the code is entered at `/confirm`, within 30 minutes. Needs a code emailed to the owner's own login, entered for `X-Confirm-Action: change_billing_address:<org slug>`. Refused for an address our emails were stopped to (`email_address_not_confirmed`), within a minute of the last code (`billing_code_just_sent`) and after five in an hour (`billing_codes_too_many`).",
@@ -110676,7 +110371,8 @@
         "tags": [
           "tenancy"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing-address/confirm": {
@@ -110715,7 +110411,8 @@
         "tags": [
           "tenancy"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing-address/resend": {
@@ -110743,7 +110440,8 @@
         "tags": [
           "tenancy"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/ai-quota": {
@@ -110829,7 +110527,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/auto-recharge": {
@@ -110893,7 +110592,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/auto-recharge/charges": {
@@ -110967,7 +110667,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       },
       "post": {
         "description": "Creates the payment provider's customer and an approval order with a per-payment limit; the browser then opens the payment window with `recurring` set. The \u20b91 approval payment is added to the balance.",
@@ -111004,7 +110705,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/auto-recharge/mandate/confirm": {
@@ -111042,7 +110744,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/caps": {
@@ -111108,7 +110811,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/credit-usage": {
@@ -111239,7 +110943,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/platform-fee": {
@@ -111308,7 +111013,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/spend": {
@@ -111551,7 +111257,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/topups/capability": {
@@ -111619,7 +111326,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/topups/packs": {
@@ -111680,7 +111388,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/voice-tiers": {
@@ -111910,7 +111619,8 @@
         "tags": [
           "billing"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/billing/wallet/receipts/{payment_ref}": {
@@ -112261,7 +111971,8 @@
           "admin",
           "numbers"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/call-lines/self-serve": {
@@ -112301,7 +112012,8 @@
           "admin",
           "numbers"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/call-outcomes": {
@@ -112597,44 +112309,6 @@
           "callbacks"
         ],
         "x-whyb-permission": "leads:dispatch"
-      },
-      "get": {
-        "operationId": "get_callback_v1_callbacks__callback_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "callback_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Callback Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScheduledCallbackOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "One promised call-back",
-        "tags": [
-          "callbacks"
-        ],
-        "x-whyb-permission": "leads:read"
       },
       "patch": {
         "description": "Moves a call-back that has not gone out yet. Refused when it is already being placed or has ended (409), or when a calling rule that waiting cannot lift refuses the number (422).",
@@ -117794,40 +117468,6 @@
         "x-whyb-permission": "kb:write"
       }
     },
-    "/v1/campaigns/{campaign_id}/stop": {
-      "post": {
-        "description": "Running, paused or scheduled \u2192 cancelled (`controls.stop_campaign`). Audited on a real\ntransition only, for `pause`'s reason.",
-        "operationId": "stop_v1_campaigns__campaign_id__stop_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "campaign_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Campaign Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Stop for good: nobody else on the list is called. Idempotent.",
-        "tags": [
-          "campaigns"
-        ],
-        "x-whyb-permission": "leads:dispatch"
-      }
-    },
     "/v1/campaigns/{campaign_id}/team-alert": {
       "get": {
         "operationId": "get_campaign_team_alert_v1_campaigns__campaign_id__team_alert_get",
@@ -118417,7 +118057,8 @@
         "tags": [
           "account"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/company-training": {
@@ -119648,7 +119289,8 @@
         "tags": [
           "compliance"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/compliance/rights-requests": {
@@ -119881,7 +119523,8 @@
         "tags": [
           "compliance"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/contact-import/columns": {
@@ -120233,7 +119876,7 @@
     },
     "/v1/copilot/ask": {
       "post": {
-        "description": "Answers a question about the screen the caller is on, answers questions about the\naccount's own business by reading it (calls, leads, campaigns, agents, performance \u2014\nread-only, under the caller's own permissions and RLS scope), can fill that screen's\nform fields, and can open another screen of the console. Streams `text/event-stream`:\n\n* `event: run` \u00b7 `data: {\"run_id\": \"...\", \"started_at\": \"...\"}` \u2014 the FIRST frame of every\n  answer. Time the \"Working\" header from `started_at`; `POST /v1/copilot/runs/{run_id}/stop`\n  stops it.\n* `event: thought` \u00b7 `data: {\"delta\": \"...\", \"turn\": 0}` \u2014 a fragment of Pip's one-line plan\n  for the current model turn (the Thinking line). A higher `turn` starts a new line. Never\n  part of the answer, never stored.\n* `event: draft` \u00b7 `data: {\"holder_kind\": \"campaign\"|\"inbound_line\", \"holder_id\": \"...\",\n  \"proposal_id\": \"...\"}` \u2014 this answer started a script draft; open its draft stream.\n* `event: stopped` \u00b7 `data: {\"reason\": \"person\"}` \u2014 the person pressed Stop. The LAST\n  frame: no `done` follows. What was already said stands; drafts this answer started are\n  cancelled.\n* `event: text` \u00b7 `data: {\"delta\": \"...\"}` \u2014 one fragment of the answer.\n* `event: fill` \u00b7 `data: {\"items\": [{\"field_id\": \"...\", \"value\": ...}]}` \u2014 at most one\n  per response. Every item has been re-validated server-side against the `fields` this\n  request declared: a field that is not `writable`, a `select` value outside its own\n  `options`, or a wrong type refuses the WHOLE fill. Write these into local form state,\n  highlight them, and offer one Undo; nothing is saved until the user presses Save.\n* `event: proposal` \u00b7 `data: {\"token\": \"...\", \"tool\": \"...\", \"title\": \"...\",\n  \"summary\": \"...\", \"object_type\": \"...\", \"object_id\": \"...\", \"current\": \"...\",\n  \"proposed\": \"...\", \"cost\": null|\"...\", \"reversal\": \"...\", \"expires_at\": \"...\"}` \u2014 at most\n  one per response, and it is NOT a change. NOTHING HAS HAPPENED. This is a **Tier 2**\n  action: one that reaches a caller or spends money, and therefore needs a person. Show\n  `title`, `summary`, the `current` \u2192 `proposed` pair, `cost` when it is non-null and\n  `reversal` always, and a Confirm button that posts `token` back, unchanged, to\n  `POST /v1/copilot/confirm`. Doing nothing is a valid answer and leaves the world\n  untouched; the token stops working at `expires_at`.\n* `event: action` \u00b7 `data: {\"tool\": \"...\", \"title\": \"...\", \"detail\": \"...\",\n  \"object_type\": \"...\", \"object_id\": \"...\", \"applied\": true, \"reversal\": \"...\",\n  \"where\": \"...\", \"action_id\": \"...\"|null, \"undoable_until\": \"...\"|null}` \u2014 an\n  **immediate** action that **has already happened**: reversible, reaching no caller,\n  spending nothing (D-694). Render it as a RECEIPT, never as an offer. While\n  `undoable_until` is in the future, offer an Undo that posts to\n  `POST /v1/copilot/actions/{action_id}/undo`. `applied: false` means the world was\n  already in that state, and then there is nothing to undo.\n* `event: job` \u00b7 `data: {\"job_id\": \"...\", \"status\": \"queued\", \"goal\": \"...\",\n  \"detail\": \"...\"}` \u2014 the request was handed to a BACKGROUND JOB. Follow it on\n  `GET /v1/copilot/jobs/{job_id}` or `GET /v1/copilot/jobs/{job_id}/events`; anything\n  irreversible it reaches waits on `GET /v1/copilot/approvals`.\n* `event: navigate` \u00b7 `data: {\"tool\": \"open_screen\", \"screen\": \"...\", \"route\": \"...\",\n  \"where\": \"...\", \"detail\": \"...\", \"reversal\": \"...\"}` \u2014 OPEN THIS SCREEN. At most one per\n  response. A **Tier 1** frame: reversible (the back button), reaching no caller, spending\n  nothing, so there is no token and no Confirm button \u2014 render it as a RECEIPT beside the\n  answer, exactly like `action`. It is the one frame on this stream the browser must ACT\n  on, and the only one where the server has decided WHERE but not WHEN.\n  * `route` is a route TEMPLATE carrying a literal `{slug}` (`/c/{slug}/billing`) and is a\n    constant read out of the server's own screen inventory \u2014 never assembled, and never\n    anything the model wrote (the tool it comes from takes a screen NAME). Substitute your\n    own slug, CHECK the result against your own navigation list, and refuse anything that\n    is not in it; then change route with the app's own router. Never a full page load and\n    never an external address.\n  * **ASK BEFORE YOU MOVE IF THE SCREEN BEING LEFT MAY HOLD UNSAVED WORK.** The server\n    knows a form exists; only you know whether it is dirty, and a half-typed campaign\n    discarded by a screen change is work this assistant destroyed without asking. Prefer\n    asking when you cannot tell.\n  * `screen` and `where` are the console's own words for the destination and are what a\n    person is told and a screen reader announces. `route` is never rendered or spoken.\n* `event: chart` \u00b7 `data: {\"chart\": \"...\", \"args\": {\"days\": 30}, \"kind\": \"line\"|\"bar\"|\n  \"stacked_bar\"|\"pie\"|\"number\"|\"table\", \"title\": \"...\", \"unit\": \"...\", \"x\": {...}|null,\n  \"series\": [...], \"columns\": [...], \"rows\": [...], \"total\": null|\"...\", \"counted\": \"...\",\n  \"window_from\": null|\"YYYY-MM-DD\", \"window_to\": ..., \"shown\": null|N, \"of\": null|N,\n  \"open\": null|{\"screen\", \"path\", \"query\"}}` \u2014 a chart or table of the account's own data\n  (D-934). DATA, NEVER MARKUP: draw it with the console's chart components and offer its\n  table. Every value is a decimal string. `chart` and `args` are the query: pin them with\n  `POST /v1/copilot/pins` and the card re-runs under each viewer's permissions.\n* `event: step` \u00b7 `data: {\"id\": \"...\", \"tool\": \"...\", \"status\":\n  \"running\"|\"done\"|\"refused\"|\"failed\", \"args\": \"...\", \"detail\": null|\"...\",\n  \"elapsed_ms\": null|123, \"results\": null|{\"kind\": \"list\", \"items\": [{\"title\": \"...\",\n  \"subtitle\": null|\"...\", \"href\": null|\"/c/{slug}/...\"}], \"total\": N}}` \u2014 one tool call as\n  it happens, two frames per call sharing an `id`: `running` when it starts, then one\n  terminal frame with `elapsed_ms`. A lookup that lists campaigns, agents, sources, calls\n  or leads puts up to eight of its rows in `results` (`href` is a route template: put your\n  own slug in and check it against your own routes). Purely\n  observational \u2014 dropping every one of them loses no outcome \u2014 and safe to render live so\n  a person can see which of their data was read and how long it took.\n* `event: done` \u00b7 `data: {\"disclosure\": null|\"...\", \"metered\": true}` \u2014 `disclosure` is\n  non-null when a substitute model answered and MUST be shown.\n* `event: error` \u00b7 `data: {problem+json}` \u2014 a refusal that happened after the stream\n  opened. Permission, rate-limit and request-validation refusals arrive as ordinary\n  problem+json responses with their real status instead.\n\n`history` is what the browser replays and it still dies with the request \u2014 the server keeps\nno thread. What IS kept is one redacted, capped memory row per answered question\n(`copilot_memories`), which the assistant recalls on later questions from the same person;\nit expires on the account's own `copilot_memory` retention policy and is destroyed by\noffboarding. Free to the account, up to a daily fair-use cap per account (D-694):\npast it the request is refused with `copilot_daily_limit_reached`.\nRequires `copilot:use` \u2014 held by owners and staff.",
+        "description": "Answers a question about the screen the caller is on, answers questions about the\naccount's own business by reading it (calls, leads, campaigns, agents, performance \u2014\nread-only, under the caller's own permissions and RLS scope), can fill that screen's\nform fields, and can open another screen of the console. Streams `text/event-stream`:\n\n* `event: run` \u00b7 `data: {\"run_id\": \"...\", \"started_at\": \"...\"}` \u2014 the FIRST frame of every\n  answer. Time the \"Working\" header from `started_at`; `POST /v1/copilot/runs/{run_id}/stop`\n  stops it.\n* `event: thought` \u00b7 `data: {\"delta\": \"...\", \"turn\": 0}` \u2014 a fragment of Pip's one-line plan\n  for the current model turn (the Thinking line). A higher `turn` starts a new line. Never\n  part of the answer, never stored.\n* `event: draft` \u00b7 `data: {\"holder_kind\": \"campaign\"|\"inbound_line\", \"holder_id\": \"...\",\n  \"proposal_id\": \"...\"}` \u2014 this answer started a script draft; open its draft stream.\n* `event: stopped` \u00b7 `data: {\"reason\": \"person\"}` \u2014 the person pressed Stop. The LAST\n  frame: no `done` follows. What was already said stands; drafts this answer started are\n  cancelled.\n* `event: text` \u00b7 `data: {\"delta\": \"...\"}` \u2014 one fragment of the answer.\n* `event: fill` \u00b7 `data: {\"items\": [{\"field_id\": \"...\", \"value\": ...}]}` \u2014 at most one\n  per response. Every item has been re-validated server-side against the `fields` this\n  request declared: a field that is not `writable`, a `select` value outside its own\n  `options`, or a wrong type refuses the WHOLE fill. Write these into local form state,\n  highlight them, and offer one Undo; nothing is saved until the user presses Save.\n* `event: proposal` \u00b7 `data: {\"token\": \"...\", \"tool\": \"...\", \"title\": \"...\",\n  \"summary\": \"...\", \"object_type\": \"...\", \"object_id\": \"...\", \"current\": \"...\",\n  \"proposed\": \"...\", \"cost\": null|\"...\", \"reversal\": \"...\", \"expires_at\": \"...\"}` \u2014 at most\n  one per response, and it is NOT a change. NOTHING HAS HAPPENED. This is a **Tier 2**\n  action: one that reaches a caller or spends money, and therefore needs a person. Show\n  `title`, `summary`, the `current` \u2192 `proposed` pair, `cost` when it is non-null and\n  `reversal` always, and a Confirm button that posts `token` back, unchanged, to\n  `POST /v1/copilot/confirm`. Doing nothing is a valid answer and leaves the world\n  untouched; the token stops working at `expires_at`.\n* `event: action` \u00b7 `data: {\"tool\": \"...\", \"title\": \"...\", \"detail\": \"...\",\n  \"object_type\": \"...\", \"object_id\": \"...\", \"applied\": true, \"reversal\": \"...\",\n  \"where\": \"...\", \"action_id\": \"...\"|null, \"undoable_until\": \"...\"|null}` \u2014 an\n  **immediate** action that **has already happened**: reversible, reaching no caller,\n  spending nothing (D-694). Render it as a RECEIPT, never as an offer. While\n  `undoable_until` is in the future, offer an Undo that posts to\n  `POST /v1/copilot/actions/{action_id}/undo`. `applied: false` means the world was\n  already in that state, and then there is nothing to undo.\n* `event: job` \u00b7 `data: {\"job_id\": \"...\", \"status\": \"queued\", \"goal\": \"...\",\n  \"detail\": \"...\"}` \u2014 the request was handed to a BACKGROUND JOB. Follow it on\n  `GET /v1/copilot/jobs/{job_id}`; anything irreversible it reaches waits on\n  `GET /v1/copilot/approvals`.\n* `event: navigate` \u00b7 `data: {\"tool\": \"open_screen\", \"screen\": \"...\", \"route\": \"...\",\n  \"where\": \"...\", \"detail\": \"...\", \"reversal\": \"...\"}` \u2014 OPEN THIS SCREEN. At most one per\n  response. A **Tier 1** frame: reversible (the back button), reaching no caller, spending\n  nothing, so there is no token and no Confirm button \u2014 render it as a RECEIPT beside the\n  answer, exactly like `action`. It is the one frame on this stream the browser must ACT\n  on, and the only one where the server has decided WHERE but not WHEN.\n  * `route` is a route TEMPLATE carrying a literal `{slug}` (`/c/{slug}/billing`) and is a\n    constant read out of the server's own screen inventory \u2014 never assembled, and never\n    anything the model wrote (the tool it comes from takes a screen NAME). Substitute your\n    own slug, CHECK the result against your own navigation list, and refuse anything that\n    is not in it; then change route with the app's own router. Never a full page load and\n    never an external address.\n  * **ASK BEFORE YOU MOVE IF THE SCREEN BEING LEFT MAY HOLD UNSAVED WORK.** The server\n    knows a form exists; only you know whether it is dirty, and a half-typed campaign\n    discarded by a screen change is work this assistant destroyed without asking. Prefer\n    asking when you cannot tell.\n  * `screen` and `where` are the console's own words for the destination and are what a\n    person is told and a screen reader announces. `route` is never rendered or spoken.\n* `event: chart` \u00b7 `data: {\"chart\": \"...\", \"args\": {\"days\": 30}, \"kind\": \"line\"|\"bar\"|\n  \"stacked_bar\"|\"pie\"|\"number\"|\"table\", \"title\": \"...\", \"unit\": \"...\", \"x\": {...}|null,\n  \"series\": [...], \"columns\": [...], \"rows\": [...], \"total\": null|\"...\", \"counted\": \"...\",\n  \"window_from\": null|\"YYYY-MM-DD\", \"window_to\": ..., \"shown\": null|N, \"of\": null|N,\n  \"open\": null|{\"screen\", \"path\", \"query\"}}` \u2014 a chart or table of the account's own data\n  (D-934). DATA, NEVER MARKUP: draw it with the console's chart components and offer its\n  table. Every value is a decimal string. `chart` and `args` are the query: pin them with\n  `POST /v1/copilot/pins` and the card re-runs under each viewer's permissions.\n* `event: step` \u00b7 `data: {\"id\": \"...\", \"tool\": \"...\", \"status\":\n  \"running\"|\"done\"|\"refused\"|\"failed\", \"args\": \"...\", \"detail\": null|\"...\",\n  \"elapsed_ms\": null|123, \"results\": null|{\"kind\": \"list\", \"items\": [{\"title\": \"...\",\n  \"subtitle\": null|\"...\", \"href\": null|\"/c/{slug}/...\"}], \"total\": N}}` \u2014 one tool call as\n  it happens, two frames per call sharing an `id`: `running` when it starts, then one\n  terminal frame with `elapsed_ms`. A lookup that lists campaigns, agents, sources, calls\n  or leads puts up to eight of its rows in `results` (`href` is a route template: put your\n  own slug in and check it against your own routes). Purely\n  observational \u2014 dropping every one of them loses no outcome \u2014 and safe to render live so\n  a person can see which of their data was read and how long it took.\n* `event: done` \u00b7 `data: {\"disclosure\": null|\"...\", \"metered\": true}` \u2014 `disclosure` is\n  non-null when a substitute model answered and MUST be shown.\n* `event: error` \u00b7 `data: {problem+json}` \u2014 a refusal that happened after the stream\n  opened. Permission, rate-limit and request-validation refusals arrive as ordinary\n  problem+json responses with their real status instead.\n\n`history` is what the browser replays and it still dies with the request \u2014 the server keeps\nno thread. What IS kept is one redacted, capped memory row per answered question\n(`copilot_memories`), which the assistant recalls on later questions from the same person;\nit expires on the account's own `copilot_memory` retention policy and is destroyed by\noffboarding. Free to the account, up to a daily fair-use cap per account (D-694):\npast it the request is refused with `copilot_daily_limit_reached`.\nRequires `copilot:use` \u2014 held by owners and staff.",
         "operationId": "ask_copilot_v1_copilot_ask_post",
         "requestBody": {
           "content": {
@@ -120368,7 +120011,8 @@
         "tags": [
           "copilot"
         ],
-        "x-whyb-permission": "copilot:use"
+        "x-whyb-permission": "copilot:use",
+        "x-whyb-realm": "client"
       },
       "post": {
         "description": "Records that the account owner read the disclosure Pip shows and turned Pip on for everyone on the account, with the version and a hash of the exact text, in an append-only record and the audit log. Only the account owner can do it, and an impersonated session cannot. A version or text that is no longer current is refused rather than recorded.",
@@ -120405,7 +120049,8 @@
         "tags": [
           "copilot"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/copilot/consent/withdraw": {
@@ -120434,7 +120079,8 @@
         "tags": [
           "copilot"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/copilot/conversation": {
@@ -120640,62 +120286,6 @@
           }
         },
         "summary": "Stop a background job that has not finished",
-        "tags": [
-          "copilot"
-        ],
-        "x-whyb-permission": "copilot:use"
-      }
-    },
-    "/v1/copilot/jobs/{job_id}/events": {
-      "get": {
-        "description": "Streams `event: job` frames, each the whole job as `GET /v1/copilot/jobs/{job_id}` returns it, whenever it changes, and ends with `event: done` once the job has finished (or after five minutes; reconnect to keep following it).",
-        "operationId": "stream_copilot_job_v1_copilot_jobs__job_id__events_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "job_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Job Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "text/event-stream": {
-                "itemSchema": {
-                  "properties": {
-                    "data": {
-                      "type": "string"
-                    },
-                    "event": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "retry": {
-                      "minimum": 0,
-                      "type": "integer"
-                    }
-                  },
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Follow a background job as it runs \u2014 streamed",
         "tags": [
           "copilot"
         ],
@@ -121898,39 +121488,6 @@
         "x-whyb-permission": "copilot:use"
       }
     },
-    "/v1/copilot/uploads/{file_id}/content": {
-      "get": {
-        "operationId": "download_file_v1_copilot_uploads__file_id__content_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "file_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "File Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "One of your own attached files, streamed back to you and nobody else",
-        "tags": [
-          "copilot"
-        ],
-        "x-whyb-permission": "copilot:use"
-      }
-    },
     "/v1/dashboard": {
       "get": {
         "operationId": "get_dashboard_v1_dashboard_get",
@@ -122542,44 +122099,6 @@
           }
         },
         "summary": "The owner has met their agent: stop sending them here",
-        "tags": [
-          "first-run"
-        ],
-        "x-whyb-permission": "org:manage"
-      }
-    },
-    "/v1/first-run/name": {
-      "put": {
-        "operationId": "put_name_v1_first_run_name_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/NameIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FirstRunOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Rename the agent before its first call",
         "tags": [
           "first-run"
         ],
@@ -123536,7 +123055,8 @@
         "tags": [
           "forwarding"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/forwarding/lines/{line_id}": {
@@ -123727,7 +123247,8 @@
         "tags": [
           "forwarding"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/go-live": {
@@ -126150,7 +125671,8 @@
         "tags": [
           "actions"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/credentials/usage": {
@@ -126215,7 +125737,8 @@
         "tags": [
           "actions"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/credentials/{credential_id}/rotate": {
@@ -126281,7 +125804,8 @@
         "tags": [
           "actions"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/credentials/{credential_id}/test": {
@@ -126519,7 +126043,8 @@
         "tags": [
           "integrations"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/endpoints": {
@@ -126620,7 +126145,8 @@
         "tags": [
           "integrations"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/endpoints/leadsquared": {
@@ -126677,7 +126203,8 @@
         "tags": [
           "integrations"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/endpoints/sheets": {
@@ -126734,7 +126261,8 @@
         "tags": [
           "integrations"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/endpoints/{endpoint_id}": {
@@ -126768,7 +126296,8 @@
         "tags": [
           "integrations"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       },
       "patch": {
         "description": "Replace an active endpoint's events and its recording-link and transcript opt-ins, and switch its full-phone-number opt-in off (`include_raw_phone: false`; left out, it stays as it is). The address is not changeable: add a new destination to send somewhere else. Switching on the recording link or a transcript asks for the emailed code (`X-Confirm-Action: endpoint_opt_in:<org>`). Refused with `endpoint_inactive` for a switched-off endpoint, `sheets_endpoint_events_only` when a Google Sheets destination is asked to carry a recording or transcript, `raw_phone_opt_in_with_us` when full numbers are asked for where they are off, and with the create route's opt-in refusals.",
@@ -126833,7 +126362,8 @@
         "tags": [
           "integrations"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/endpoints/{endpoint_id}/every-call": {
@@ -126884,7 +126414,8 @@
         "tags": [
           "integrations"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/endpoints/{endpoint_id}/resume": {
@@ -126925,7 +126456,8 @@
         "tags": [
           "integrations"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/endpoints/{endpoint_id}/rotate-secret": {
@@ -126976,7 +126508,8 @@
         "tags": [
           "integrations"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/endpoints/{endpoint_id}/test": {
@@ -127027,7 +126560,8 @@
         "tags": [
           "integrations"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/events": {
@@ -127146,7 +126680,8 @@
         "tags": [
           "actions"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/google-sheets/{credential_id}/spreadsheets/{spreadsheet_id}/tabs": {
@@ -127196,7 +126731,8 @@
         "tags": [
           "actions"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/integrations/oauth/{kind}/callback": {
@@ -127887,7 +127423,8 @@
         "tags": [
           "actions"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/kb/facts": {
@@ -128333,43 +127870,6 @@
           "knowledge-base"
         ],
         "x-whyb-permission": "agents:read"
-      },
-      "post": {
-        "description": "An account member's submission (the owner, or staff the owner lets curate) is approved on submission and published to every agent of the account by a background job: `status` is `approved`, and the source turns live once that job has run. A view-as session's submission is `pending_approval` and waits for an admin.",
-        "operationId": "submit_v1_kb_sources_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SubmitIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SubmitOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Add knowledge \u2014 an account member's goes to every agent without review",
-        "tags": [
-          "knowledge-base"
-        ],
-        "x-whyb-permission": "kb:write"
       }
     },
     "/v1/kb/sources/{source_id}/preview": {
@@ -130073,162 +129573,6 @@
         "x-whyb-permission": "org:manage"
       }
     },
-    "/v1/leads": {
-      "get": {
-        "operationId": "get_leads_v1_leads_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "maximum": 9223372036854775807,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "deprecated": true,
-            "description": "Moved to POST /v1/leads/search",
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "deprecated": true,
-              "description": "Moved to POST /v1/leads/search",
-              "title": "Search"
-            }
-          },
-          {
-            "in": "query",
-            "name": "agent_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Agent Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "assigned_to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Assigned To"
-            }
-          },
-          {
-            "description": "Comma-separated column keys, in display order. Omit for every column.",
-            "in": "query",
-            "name": "columns",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Comma-separated column keys, in display order. Omit for every column.",
-              "title": "Columns"
-            }
-          },
-          {
-            "description": "Facet filter, repeatable: `f=<extraction_key>:<value>`. Repeating one key ORs its values; different keys AND together.",
-            "in": "query",
-            "name": "f",
-            "required": false,
-            "schema": {
-              "description": "Facet filter, repeatable: `f=<extraction_key>:<value>`. Repeating one key ORs its values; different keys AND together.",
-              "items": {
-                "type": "string"
-              },
-              "title": "F",
-              "type": "array"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeadListOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Get Leads",
-        "tags": [
-          "crm"
-        ],
-        "x-whyb-permission": "leads:read"
-      }
-    },
     "/v1/leads/bulk": {
       "post": {
         "description": "Move many leads at once, and report what happened to each of them.\n\n**`leads:write` and no new permission.** Both actions are the ones the row already\noffers inline, done to more rows at a time; a bulk-only permission would be a fourth\nRBAC entry every role holds exactly when it holds `leads:write`. `leads:write` is in\n`MUTATING_PERMISSIONS`, so a D-22 impersonating operator is refused this for free.\n\n**No `Idempotency-Key`, and that is a property rather than an omission.** The\nreliability triad asks for one where a repeat has a side effect that cannot be undone\n\u2014 a phone ringing twice (`POST /leads/{id}/call`), a campaign launched twice. Here a\nrepeat is *the same request*: `status` and `assigned_to` are single-value fields, so\nthe second run finds every lead already in the target state and answers\n`unchanged: N` with no timeline rows written (`db/transition.py`). The idempotency\nthat matters is in the write, not in a key.\n\n**200, always, when the request itself was well-formed.** A lead the action could not\nmove is a per-item outcome in `failures`, not an HTTP error \u2014 the same shape\n`POST /leads/{id}/call` uses for a compliance refusal, and the reason RFC-9457 stays\nreserved for \"the request failed\". The one case that IS a request failure: a set that\nmoved out from under a confirmation (`lead_bulk_set_moved`). A filter matching more\nthan `MAX_BULK_LEADS` runs as an approved plan in the background (D-893) and the\nresponse carries its `plan_id`.",
@@ -130355,147 +129699,8 @@
       }
     },
     "/v1/leads/export.csv": {
-      "get": {
-        "operationId": "export_leads_filtered_v1_leads_export_csv_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "agent_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Agent Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "deprecated": true,
-            "description": "Moved to POST /v1/leads/export.csv",
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "deprecated": true,
-              "description": "Moved to POST /v1/leads/export.csv",
-              "title": "Search"
-            }
-          },
-          {
-            "in": "query",
-            "name": "assigned_to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Assigned To"
-            }
-          },
-          {
-            "description": "Comma-separated column keys, in display order. Omit for every column.",
-            "in": "query",
-            "name": "columns",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Comma-separated column keys, in display order. Omit for every column.",
-              "title": "Columns"
-            }
-          },
-          {
-            "description": "Facet filter, repeatable: `f=<extraction_key>:<value>`. Repeating one key ORs its values; different keys AND together.",
-            "in": "query",
-            "name": "f",
-            "required": false,
-            "schema": {
-              "description": "Facet filter, repeatable: `f=<extraction_key>:<value>`. Repeating one key ORs its values; different keys AND together.",
-              "items": {
-                "type": "string"
-              },
-              "title": "F",
-              "type": "array"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Confirm-Action",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Confirm-Action"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "CSV export, unsearched \u2014 full phone numbers, owner-only and audit-logged",
-        "tags": [
-          "crm"
-        ],
-        "x-whyb-permission": "calls:read_raw"
-      },
       "post": {
-        "description": "The SAME filters `GET /v1/leads` takes, with the same meanings, so \"export what I\nam looking at\" is expressible. It accepted `agent_id` alone once, so a client who\nfiltered the table to `hot` and pressed Export downloaded every contact in the account\nwith full numbers \u2014 the widest possible read of the narrowest possible request.\nWidening the filters does NOT widen the gate: this stays `calls:read_raw` and stays\naudited, and a narrower request is not a cheaper permission.\n\nThe COLUMN CHOOSER and the FACETS mean exactly what they mean on the list \u2014 see\n`_COLUMNS_Q` for why an unknown column is dropped and an unknown facet is refused.\nThat mirroring is a correctness requirement here rather than a nicety: the screen and\nthe file must not disagree about which rows and which columns, because the file is the\none carrying the whole contact list out of the building in a single click.",
+        "description": "The SAME filters `POST /v1/leads/search` takes, with the same meanings, so \"export what I\nam looking at\" is expressible. It accepted `agent_id` alone once, so a client who\nfiltered the table to `hot` and pressed Export downloaded every contact in the account\nwith full numbers \u2014 the widest possible read of the narrowest possible request.\nWidening the filters does NOT widen the gate: this stays `calls:read_raw` and stays\naudited, and a narrower request is not a cheaper permission.\n\nThe COLUMN CHOOSER and the FACETS mean exactly what they mean on the list \u2014 see\n`_COLUMNS_Q` for why an unknown column is dropped and an unknown facet is refused.\nThat mirroring is a correctness requirement here rather than a nicety: the screen and\nthe file must not disagree about which rows and which columns, because the file is the\none carrying the whole contact list out of the building in a single click.",
         "operationId": "export_leads_v1_leads_export_csv_post",
         "parameters": [
           {
@@ -130544,118 +129749,6 @@
       }
     },
     "/v1/leads/facets": {
-      "get": {
-        "operationId": "get_lead_facets_v1_leads_facets_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "deprecated": true,
-            "description": "Moved to POST /v1/leads/facets",
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "deprecated": true,
-              "description": "Moved to POST /v1/leads/facets",
-              "title": "Search"
-            }
-          },
-          {
-            "in": "query",
-            "name": "agent_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Agent Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "assigned_to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Assigned To"
-            }
-          },
-          {
-            "description": "Facet filter, repeatable: `f=<extraction_key>:<value>`. Repeating one key ORs its values; different keys AND together.",
-            "in": "query",
-            "name": "f",
-            "required": false,
-            "schema": {
-              "description": "Facet filter, repeatable: `f=<extraction_key>:<value>`. Repeating one key ORs its values; different keys AND together.",
-              "items": {
-                "type": "string"
-              },
-              "title": "F",
-              "type": "array"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LeadFacetsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Faceted filters, built from this agent's extraction schema",
-        "tags": [
-          "crm"
-        ],
-        "x-whyb-permission": "leads:read"
-      },
       "post": {
         "description": "The rail for a searched table.\n\nIt takes `LeadLensIn` and not `LeadSearchIn`: the rail has no page, and accepting\n`limit`/`offset` here would be two fields a caller could set and nothing could honour.\nThe client sends the same lens it sent the table, minus the page \u2014 so the rail and the\nrows cannot describe different populations, which is the defect this route closes.",
         "operationId": "search_lead_facets_v1_leads_facets_post",
@@ -131368,7 +130461,8 @@
         "tags": [
           "legal"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/legal/readiness": {
@@ -131777,7 +130871,8 @@
         "tags": [
           "notifications"
         ],
-        "x-whyb-permission": "leads:read"
+        "x-whyb-permission": "leads:read",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/notifications/daily-summary": {
@@ -131937,7 +131032,8 @@
         "tags": [
           "notifications"
         ],
-        "x-whyb-permission": "leads:read"
+        "x-whyb-permission": "leads:read",
+        "x-whyb-realm": "client"
       },
       "put": {
         "description": "Always-on alerts cannot be switched off (`alert_always_on`). Email, WhatsApp, quiet hours and the daily limit are the account owner's (`alert_owner_only`).",
@@ -131974,7 +131070,8 @@
         "tags": [
           "notifications"
         ],
-        "x-whyb-permission": "leads:write"
+        "x-whyb-permission": "leads:write",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/notifications/preferences/sample": {
@@ -132013,7 +131110,8 @@
         "tags": [
           "notifications"
         ],
-        "x-whyb-permission": "leads:write"
+        "x-whyb-permission": "leads:write",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/notifications/push": {
@@ -132041,7 +131139,8 @@
         "tags": [
           "notifications"
         ],
-        "x-whyb-permission": "leads:read"
+        "x-whyb-permission": "leads:read",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/notifications/push/devices": {
@@ -132080,7 +131179,8 @@
         "tags": [
           "notifications"
         ],
-        "x-whyb-permission": "leads:write"
+        "x-whyb-permission": "leads:write",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/notifications/push/devices/{device_id}": {
@@ -132113,7 +131213,8 @@
         "tags": [
           "notifications"
         ],
-        "x-whyb-permission": "leads:write"
+        "x-whyb-permission": "leads:write",
+        "x-whyb-realm": "client"
       },
       "patch": {
         "operationId": "pause_device_v1_notifications_push_devices__device_id__patch",
@@ -132161,7 +131262,8 @@
         "tags": [
           "notifications"
         ],
-        "x-whyb-permission": "leads:write"
+        "x-whyb-permission": "leads:write",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/notifications/push/devices/{device_id}/test": {
@@ -132201,7 +131303,8 @@
         "tags": [
           "notifications"
         ],
-        "x-whyb-permission": "leads:write"
+        "x-whyb-permission": "leads:write",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/notifications/seen": {
@@ -132239,7 +131342,8 @@
         "tags": [
           "notifications"
         ],
-        "x-whyb-permission": "leads:write"
+        "x-whyb-permission": "leads:write",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/numbers/own/available": {
@@ -132392,7 +131496,8 @@
         "tags": [
           "campaigns"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/numbers/own/status": {
@@ -132471,7 +131576,8 @@
         "tags": [
           "campaigns"
         ],
-        "x-whyb-permission": "org:manage"
+        "x-whyb-permission": "org:manage",
+        "x-whyb-realm": "client"
       }
     },
     "/v1/numbers/{number_id}/assign": {
@@ -140340,43 +139446,6 @@
           "agents"
         ],
         "x-whyb-permission": "org:read"
-      },
-      "put": {
-        "description": "The account defaults every agent without a value of its own follows. `null` follows WHYB Voice's. `turn_silence_ms` and `end_call_on_finish` are always stated; any other setting left out of a PUT is kept. A change reaches every live agent that inherits it, from its next call.",
-        "operationId": "set_organization_call_handling_v1_organization_call_handling_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrganizationCallHandlingIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrganizationCallHandlingOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {}
-            },
-            "description": "RFC-9457 problem+json"
-          }
-        },
-        "summary": "Set this account's default call settings",
-        "tags": [
-          "agents"
-        ],
-        "x-whyb-permission": "org:manage"
       }
     },
     "/v1/organization/call-handling/all-agents": {

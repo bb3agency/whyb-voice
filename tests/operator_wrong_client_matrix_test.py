@@ -36,6 +36,7 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
         ("POST", A + "/kb/{their:source_id}/" + v, b)
         for v, b in (("approve", None), ("reject", {"reason": "Not right"}), ("publish", None))
     ],
+    ("GET", A + "/kb/{their:source_id}/versions", None),
     (
         "POST",
         A + "/numbers",
@@ -82,7 +83,6 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
     ("POST", G + "/undo", None),
     ("PATCH", G + "/call-cap", {"max_call_duration_s": 300}),
     ("POST", G + "/publish", None),
-    ("GET", G + "/call-handling", None),
     ("PATCH", G + "/call-handling", {"nudge_count": 1}),
     ("POST", G + "/call-handling/give-callers-time", None),
     ("GET", G + "/turn-detection", None),
@@ -141,7 +141,6 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
             "blocked_numbers": [],
         },
     ),
-    ("GET", A + "/erasure/{their:erasure_id}", None),
     ("POST", C + "/archive", {"reason": "Old one"}),
     ("POST", C + "/restore", None),
     ("DELETE", C, {"reason": "Old one"}),

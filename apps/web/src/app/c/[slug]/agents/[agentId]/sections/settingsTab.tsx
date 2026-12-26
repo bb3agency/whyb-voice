@@ -12,10 +12,9 @@
 
 import Link from "next/link";
 import { Brain } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { OneEditorOpen } from "@/components/callHandlingRows";
-import { OpenUnder, SentenceList, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
+import { OpenUnder, SentenceRow, ValueChip, useOpenRow } from "@/components/callSentence";
 import { TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
 import { movesFor } from "@/lib/agentState";
 import type { Agent } from "@/lib/api/agents";
@@ -29,6 +28,7 @@ import { CALLING_HOURS_ANCHOR } from "../../../lead-sources/callingHours";
 import { CallerScreen } from "../../panels/callerScreen";
 import { CallerContinuity } from "../../panels/callerContinuity";
 import { TeamAlertsPanel } from "../../panels/teamAlerts";
+import { RowCards, SentenceCard } from "./agentRows";
 import { CALL_HANDLING_ANCHOR, WHAT_IT_IS_ANCHOR } from "./agentSections";
 import { CallHandlingSection } from "./deliverySections";
 
@@ -47,8 +47,7 @@ export function SettingsTab({
   const session = useClientSession();
   const remove = useWriteAccess(session, "org:manage", "delete an agent");
   return (
-    // The row's own room is the page's colour, so its three cards stand apart.
-    <div className="-mx-(--panel-x) -my-(--panel-y) space-y-3 rounded-b-[inherit] bg-app p-3 sm:p-4">
+    <RowCards>
       <CallHandlingSection
         agent={agent}
         anchor={CALL_HANDLING_ANCHOR}
@@ -62,16 +61,16 @@ export function SettingsTab({
         }
       />
       <OneEditorOpen>
-        <Card id={WHAT_IT_IS_ANCHOR} title="What it is">
+        <SentenceCard id={WHAT_IT_IS_ANCHOR} title="What it is">
           <AgentIdentity agent={agent} />
           <Thinks agent={agent} slug={slug} />
-        </Card>
+        </SentenceCard>
       </OneEditorOpen>
-      <Card title="What it does for callers and your team">
+      <SentenceCard title="What it does for callers and your team">
         <CallerContinuity agent={agent} />
         <CallerScreen agent={agent} />
         <TeamAlertsPanel agent={agent} />
-      </Card>
+      </SentenceCard>
       <button
         type="button"
         className={`${TEXT_ACTION} -mx-0 text-ink-muted!`}
@@ -81,17 +80,7 @@ export function SettingsTab({
       >
         {canDelete ? "Delete this agent" : "Switch off to delete this agent"}
       </button>
-    </div>
-  );
-}
-
-/** A card of sentences, with the name a screen reader finds it by: its rows say what it holds. */
-function Card({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
-  return (
-    <section id={id} className="scroll-mt-24">
-      <h3 className="sr-only">{title}</h3>
-      <SentenceList>{children}</SentenceList>
-    </section>
+    </RowCards>
   );
 }
 

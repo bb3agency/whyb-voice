@@ -105,6 +105,26 @@ const DAILY_SUMMARY_OFF: Routes = {
   [DAILY_SUMMARY_PATH]: { enabled: false, slot: "evening", email_addresses: 1, whatsapp: false },
 };
 
+describe("Alerts in an operator's view of the account", () => {
+  it("asks for nobody's own alerts, and says whose they are", async () => {
+    window.history.replaceState(null, "", "/c/acme/settings/alerts?view=admin");
+    const refused = problem(403, { title: "Not available in a view-as session" });
+    const { calls } = await renderClientPage(
+      <AlertsPage />,
+      clientRoutes(optIn(), { ...ME, impersonating: true, withheld_acts: [] }, {
+        "/v1/notifications/preferences": refused,
+        "/v1/notifications/push": refused,
+        [WHATSAPP_ALERTS_PATH]: refused,
+      }),
+    );
+    expect(await screen.findByText(/^Each person sets their own alerts/)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send me a sample" })).toBeNull();
+    const own = ["/v1/notifications/preferences", "/v1/notifications/push", WHATSAPP_ALERTS_PATH];
+    expect(calls.map((call) => call.path).filter((path) => own.includes(path))).toEqual([]);
+  });
+});
+
 describe("the client's own WhatsApp alert opt-in", () => {
   beforeEach(() => at("who-hears"));
   it("renders the server's wording and records the version it showed", async () => {

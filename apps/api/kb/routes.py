@@ -24,7 +24,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Strict
-from apps.api.kb import service, store, uploads
+from apps.api.kb import service, store, uploads, versions
 from apps.api.kb.curation import (
     goes_live_without_review,
     read_switch,
@@ -48,27 +48,6 @@ _AGENT_ID_DEPRECATED = (
 )
 
 
-class SubmitIn(Strict):
-    agent_id: UUID | None = Field(default=None, deprecated=True, description=_AGENT_ID_DEPRECATED)
-    name: str = Field(min_length=2, max_length=120)
-    body: str = Field(min_length=10, max_length=200_000)
-    # `url` and `file` are DECLARED here and REFUSED by the service
-    # (`kb.service.SUPPORTED_SUBMISSION_KINDS`, which carries the argument and names the
-    # external blocker). They are still in the Literal because narrowing it regenerates
-    # the OpenAPI schema and the typed client, which is a whole-tree change; what mattered
-    # was that the endpoint stopped answering 201 to a fetch it never performed.
-    kind: Literal["text", "url", "file"] = "text"
-    #: Where the content came from, for kinds we cannot yet read. Written, never read —
-    #: no fetcher and no parser exists (TRD §6's offline ingestion step).
-    #:
-    #: BOUNDED, because it is STORED (D-302). It was the only string on this model with
-    #: no ceiling, so the durable size of a `kb_sources` row was set by the body cap
-    #: rather than by anything about a URI. 2048 is the conventional URL ceiling —
-    #: IE's historic limit, and what nginx, Apache and every URL-shaped column in this
-    #: repo assume (RFC 9110 §4.1 sets no limit and says servers must impose one).
-    uri: str | None = Field(default=None, max_length=2048)
-
-
 class SourceOut(Strict):
     id: UUID
     name: str
@@ -78,13 +57,8 @@ class SourceOut(Strict):
     is_active: bool
     published_at: datetime | None
     chunks: int
-
-
-class SubmitOut(Strict):
-    id: UUID
-    version: int
-    chunks: int
-    status: str
+    #: For a live item, how many earlier versions of it WHYB Voice can put back.
+    earlier_versions: int
 
 
 class ChunkOut(Strict):
@@ -123,59 +97,11 @@ async def list_sources(
     limit: int = Query(200, ge=1, le=200),
     _: Principal = Depends(requires("agents:read")),
 ) -> list[SourceOut]:
+    found = await service.list_sources(session, status=status, limit=limit)
+    earlier = await versions.earlier_counts(session, [r["id"] for r in found if r["is_active"]])
     return [
-        SourceOut.model_validate(r)
-        for r in await service.list_sources(session, status=status, limit=limit)
+        SourceOut.model_validate({**r, "earlier_versions": earlier.get(r["id"], 0)}) for r in found
     ]
-
-
-@router.post(
-    "/sources",
-    response_model=SubmitOut,
-    status_code=201,
-    openapi_extra=permission_meta("kb:write"),
-    summary="Add knowledge — an account member's goes to every agent without review",
-    description=(
-        "An account member's submission (the owner, or staff the owner lets curate) is "
-        "approved on submission and published to every agent of the account by a "
-        "background job: `status` is `approved`, and the source turns live once that job "
-        "has run. A view-as session's submission is `pending_approval` and waits for an "
-        "admin."
-    ),
-)
-async def submit(
-    payload: SubmitIn,
-    session: Session,
-    request: Request,
-    # `requires_kb_curation()`, NOT `requires("kb:write")`, and the swap is ADDITIVE:
-    # it runs that dependency's ladder first and unchanged, then asks one further
-    # question on the branch that was already a 403 — whether this account's owner
-    # switched staff curation on (`kb/curation.py`). An `owner` reaches the identical
-    # answer down the identical path in both states of that switch.
-    principal: Principal = Depends(requires_kb_curation()),
-) -> SubmitOut:
-    assert principal.tenant_id is not None
-    result = await service.submit_source(
-        session,
-        tenant_id=principal.tenant_id,
-        name=payload.name,
-        body=payload.body,
-        kind=payload.kind,
-        uri=payload.uri,
-        submitted_by=principal.user_id,
-        auto_approve=goes_live_without_review(
-            realm=principal.realm, impersonating=principal.impersonating
-        ),
-    )
-    await _added_audit(
-        session,
-        principal,
-        request,
-        action="kb.submitted",
-        source_id=result["id"],
-        summary={"version": result["version"], "status": result["status"]},
-    )
-    return SubmitOut.model_validate(result)
 
 
 @router.get(
@@ -322,8 +248,8 @@ class LinkIn(Strict):
     agent_id: UUID | None = Field(default=None, deprecated=True, description=_AGENT_ID_DEPRECATED)
     #: Optional: the host and last path segment are used when it is absent.
     name: str | None = Field(default=None, min_length=2, max_length=120)
-    #: BOUNDED because it is STORED (D-302), and 2048 is this repo's URL ceiling — the
-    #: same number `SubmitIn.uri` carries, for the same reason.
+    #: BOUNDED because it is STORED (D-302), and 2048 is this repo's URL
+    #: ceiling.
     url: str = Field(min_length=8, max_length=2048)
 
 

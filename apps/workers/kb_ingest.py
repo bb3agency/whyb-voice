@@ -49,7 +49,7 @@ import traceback
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Literal
 from uuid import UUID
 
 import httpx
@@ -1324,6 +1324,7 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
             await publish_kb_source(ctx, {"tenant_id": str(tenant_id), "source_id": str(source_id)})
         except Exception as exc:
             _sweep_item_failed(failures, "typed", source_id, exc)
+            await _to_the_back(tenant_id, source_id, table="kb_sources", key="id")
             continue
         published += 1
 
@@ -1405,14 +1406,20 @@ async def sweep_kb_uploads(ctx: dict[str, Any]) -> str:
     )
 
 
-async def _to_the_back(tenant_id: UUID, source_id: UUID) -> None:
-    """Put a re-drive that raised behind the other stalled uploads. The raise rolled its own
-    marks back, so without this it stays the oldest row and `MAX_RETRIES_PER_TICK` of them
-    would be the whole batch on every tick."""
+async def _to_the_back(
+    tenant_id: UUID,
+    source_id: UUID,
+    *,
+    table: Literal["kb_uploads", "kb_sources"] = "kb_uploads",
+    key: Literal["source_id", "id"] = "source_id",
+) -> None:
+    """Put a re-drive that raised behind the others waiting. The raise rolled its own marks
+    back, so without this it stays the oldest row and `MAX_RETRIES_PER_TICK` of them would be
+    the whole batch on every tick."""
     try:
         async with tenant_session(tenant_id) as session:
             await session.execute(
-                text("UPDATE kb_uploads SET updated_at = now() WHERE source_id = :sid"),
+                text(f"UPDATE {table} SET updated_at = now() WHERE {key} = :sid"),
                 {"sid": source_id},
             )
     except Exception as exc:

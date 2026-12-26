@@ -47,6 +47,7 @@ from apps.api.reliability.service import (
     sweep_idempotency,
     sweep_unconsumed_outbox,
 )
+from apps.api.reliability.workers_beat import note_tick
 from apps.workers.extraction import MODEL_FAILURE
 from apps.workers.extraction_reread import REREAD_FINISHED_SQL, WAITS_FOR_THE_PROVIDER_SQL
 from apps.workers.fleet_walk import FLEET_WALK_DEADLINE, WalkBudget, resumed_walk
@@ -230,6 +231,7 @@ async def dispatch_outbox(ctx: dict[str, Any]) -> str:
                 )
                 log.warning("outbox_publish_failed", extra={"job": message.job})
         await record_outbox_metrics(session)
+    await note_tick()
     return f"published={published}"
 
 

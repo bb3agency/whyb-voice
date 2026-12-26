@@ -576,7 +576,7 @@ async def _upload_of(session: AsyncSession, ref: str) -> dict[str, Any]:
         kind, item_id = store.parse_ref(ref)
     except ProblemError:
         raise WriteRefusedError("`item` is not a reference from `knowledge_sources`") from None
-    if kind in ("fact", "pinned_fact", "note", "profile", "rule") or item_id is None:
+    if kind in ("fact", "pinned_fact", "note", "profile") or item_id is None:
         raise WriteRefusedError("only a file, photo or link can be approved or read again")
     return await uploads.get_upload(session, item_id)
 

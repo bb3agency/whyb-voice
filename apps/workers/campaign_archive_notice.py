@@ -146,12 +146,12 @@ def call_backs_words(count: int) -> str:
     )
 
 
-def _campaigns_path(event: str, slug: str) -> str:
-    return f"/c/{slug}/campaigns" + ("?archived=1" if event == EVENT_ARCHIVED else "")
+def _campaigns_path(event: str) -> str:
+    return "/campaigns" + ("?archived=1" if event == EVENT_ARCHIVED else "")
 
 
 def _campaigns_url(event: str, slug: str) -> str:
-    return f"{CONSOLE_BASE}{_campaigns_path(event, slug)}"
+    return f"{CONSOLE_BASE}/c/{slug}{_campaigns_path(event)}"
 
 
 def in_app_message(event: str, campaign: str, reason: str) -> str:
@@ -167,7 +167,6 @@ async def enqueue_campaign_notice(
     event: str,
     campaign: str,
     reason: str,
-    slug: str,
     draft: bool = True,
     call_backs: int = 0,
 ) -> None:
@@ -182,22 +181,19 @@ async def enqueue_campaign_notice(
             "event": event,
             "campaign": campaign,
             "reason": reason,
-            "slug": slug,
             "draft": draft,
             "call_backs": call_backs,
         },
     )
 
 
-async def _post_in_app(
-    *, tenant_id: UUID, event: str, campaign: str, reason: str, slug: str
-) -> None:
+async def _post_in_app(*, tenant_id: UUID, event: str, campaign: str, reason: str) -> None:
     async with admin_session() as session:
         await announcements.create(
             session,
             AnnouncementIn(
                 message=in_app_message(event, campaign, reason),
-                link_url=_campaigns_path(event, slug),
+                link_url=_campaigns_path(event),
                 link_label="Open campaigns",
                 tone="warning",
                 audience="tenant",
@@ -213,7 +209,6 @@ async def notify_campaign_archived(ctx: dict[str, Any], payload: dict[str, Any])
     event = str(payload.get("event") or "")
     campaign = " ".join(str(payload.get("campaign") or "").split()) or "a campaign"
     reason = " ".join(str(payload.get("reason") or "").split())
-    slug = str(payload.get("slug") or "")
     if event not in EVENTS:
         alert(
             "WORKER_TERMINAL",
@@ -224,12 +219,10 @@ async def notify_campaign_archived(ctx: dict[str, Any], payload: dict[str, Any])
         return "unknown_event"
     attempt = job_try(ctx)
 
-    if attempt == 1 and slug:
+    if attempt == 1:
         # The first run only: a retry exists to deliver the email, and a second in-app
         # notice for one act reads as a second act.
-        await _post_in_app(
-            tenant_id=tenant_id, event=event, campaign=campaign, reason=reason, slug=slug
-        )
+        await _post_in_app(tenant_id=tenant_id, event=event, campaign=campaign, reason=reason)
 
     async with tenant_session(tenant_id) as session:
         org = (

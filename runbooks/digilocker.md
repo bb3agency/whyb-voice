@@ -89,7 +89,7 @@ are seen in public is blocked without notice (SOP s.5(xiv)).
 1. **The privacy notice first** (gate K-1). It must say that the owner signs in at DigiLocker, what
    DigiLocker sends us and what we keep.
 2. Settings, Platform configuration, **Compliance**: save **DigiLocker client ID**.
-3. **Credentials and keys**: save **DigiLocker client secret**.
+3. **Keys**: save **DigiLocker client secret**.
 4. Back in Compliance, DigiLocker, press **Check now**. It asks DigiLocker for its public list of
    issuers, signed with our secret, and sends nothing about any person.
 5. Set **Owners verify through** to **DigiLocker**. It is on for every client from that moment,

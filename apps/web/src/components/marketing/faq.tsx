@@ -93,10 +93,7 @@ const QUESTIONS: { q: string; a: string; more: { href: string; label: string } }
      * material you upload": the second sends a buyer looking for a control, and built-in facts also
      * answer FASTER than a lookup, which is the sentence a buyer should get.
      *
-     * Grounds, as the code stands: `POST /v1/kb/sources` is text-only and refuses `url` and
-     * `file` (`apps/api/kb/service.py:77`). Everything else has moved and the copy below is
-     * therefore CONSERVATIVE rather than false —
-     * this console has a file input
+     * Grounds, as the code stands: this console has a file input
      * (`app/c/[slug]/knowledge/AddDocument.tsx:133`, behind `POST /v1/kb/uploads`, D-534),
      * and the agent asks the business's knowledge in our store during a call
      * (`apps/api/worker/in_call_knowledge.py`, every engine).

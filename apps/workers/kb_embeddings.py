@@ -113,6 +113,7 @@ from apps.workers import chat, gemini_native
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.kb_gloss import tenants_holding_knowledge
 from apps.workers.set_aside import (
+    CRASHED_SET_ASIDE,
     REFUSED_INPUT_SET_ASIDE,
     RefusalStreak,
     set_aside,
@@ -419,6 +420,13 @@ async def embed_tenant(
             excluded.extend(refused)
             if stop:
                 break
+        except (httpx.HTTPError, TimeoutError):
+            raise
+        except Exception:
+            # Told by the caller, and kept from heading this account's next claim.
+            crashed = [str(item.id) for item in claimed]
+            await set_aside(SET_ASIDE_SWEEP, crashed, for_=CRASHED_SET_ASIDE)
+            raise
     return embedded
 
 

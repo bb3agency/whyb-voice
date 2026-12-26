@@ -1863,25 +1863,49 @@ async def _sweep_objects_in_batches(
     logged: a delivery-body key contains the subject's row id (hard rule 6).
     """
     done = 0
-    while done < TENANT_ROW_BUDGET:
-        batch = min(SWEEP_BATCH_ROWS, TENANT_ROW_BUDGET - done)
-        rows = (await session.execute(text(select_sql), {**params, "batch": batch})).all()
+    # Rows whose object the store will not delete. They stay the oldest, so they are read past
+    # rather than left to be every batch of every night.
+    refused: set[Any] = set()
+    while done + len(refused) < TENANT_ROW_BUDGET:
+        batch = min(SWEEP_BATCH_ROWS, TENANT_ROW_BUDGET - done - len(refused)) + len(refused)
+        read = (await session.execute(text(select_sql), {**params, "batch": batch})).all()
+        rows = [row for row in read if row[0] not in refused]
         if not rows:
-            return done, False
+            break
         try:
             # EVERY key on the row, not `row[1]` — see the docstring. `None` is a call
             # with no second recording, which is almost all of them.
             await storage.delete_objects(
                 [str(key) for row in rows for key in row[1:] if key is not None]
             )
+        except storage.ObjectsRefusedError as exc:
+            kept = {row[0] for row in rows if not exc.keys.isdisjoint(row[1:])}
+            refused |= kept
+            rows = [row for row in rows if row[0] not in kept]
         except storage.StorageUnavailableError as exc:
             log.warning(deferred_event, extra={"reason": str(exc), "pending": len(rows)})
+            _alarm_refused(len(refused))
             return done, True
         await session.execute(text(finish_sql), {"ids": [row[0] for row in rows]})
         done += len(rows)
-        if len(rows) < batch:
-            return done, False
-    return done, True
+        if len(read) < batch:
+            break
+    _alarm_refused(len(refused))
+    return done, bool(refused) or done >= TENANT_ROW_BUDGET
+
+
+def _alarm_refused(rows: int) -> None:
+    """Said once a night, not once a client: the cause is the store's, not theirs."""
+    if rows:
+        alert(
+            "WORKER_TERMINAL",
+            "retention_objects_refused",
+            detail=(
+                f"the file store refused to delete the files of {rows} record(s) past their "
+                "retention period in one account; the rest were deleted, and these are tried "
+                "again every night"
+            ),
+        )
 
 
 async def _sweep_recording_holds(session: AsyncSession) -> tuple[int, bool]:
@@ -1928,18 +1952,33 @@ async def _sweep_engine_payloads(
     """
     objects = 0
     calls = 0
-    while calls < TENANT_ROW_BUDGET:
-        batch = min(SWEEP_BATCH_ROWS, TENANT_ROW_BUDGET - calls)
+    refused: set[UUID] = set()
+    while calls + len(refused) < TENANT_ROW_BUDGET:
+        batch = min(SWEEP_BATCH_ROWS, TENANT_ROW_BUDGET - calls - len(refused)) + len(refused)
         page = (
             (await session.execute(text(_PAYLOAD_PAGE_SQL), {"cutoff": cutoff, "batch": batch}))
             .scalars()
             .all()
         )
-        if not page:
-            return objects, False
-        call_ids = [UUID(str(row)) for row in page]
+        call_ids = [c for c in (UUID(str(row)) for row in page) if c not in refused]
+        if not call_ids:
+            break
         try:
             objects += await _erase_engine_payloads(session, tenant_id=tenant_id, call_ids=call_ids)
+        except storage.ObjectsRefusedError as exc:
+            # The others are gone from the store; their references are cleared below.
+            kept = {
+                call_id
+                for call_id in call_ids
+                if any(
+                    key.startswith(
+                        storage.payload_call_prefix(tenant_id=tenant_id, call_id=call_id)
+                    )
+                    for key in exc.keys
+                )
+            }
+            refused |= kept
+            call_ids = [call_id for call_id in call_ids if call_id not in kept]
         except storage.StorageUnavailableError as exc:
             log.warning(
                 "engine_payload_expiry_deferred",
@@ -1962,9 +2001,10 @@ async def _sweep_engine_payloads(
             {"ids": call_ids},
         )
         calls += len(call_ids)
-        if len(call_ids) < batch:
-            return objects, False
-    return objects, True
+        if len(page) < batch:
+            break
+    _alarm_refused(len(refused))
+    return objects, bool(refused) or calls >= TENANT_ROW_BUDGET
 
 
 async def _sweep_kb_versions(

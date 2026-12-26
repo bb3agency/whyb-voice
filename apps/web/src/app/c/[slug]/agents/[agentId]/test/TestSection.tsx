@@ -25,7 +25,7 @@ import { TEXT_ACTION_SM } from "@/components/console/section";
 import { ProblemNotice, RestrictionNote, Skeleton } from "@/components/ui";
 import type { Agent } from "@/lib/api/agents";
 import { ApiProblem } from "@/lib/api/client";
-import { useWriteAccess } from "@/lib/api/hooks";
+import { useAiWithheld, useWriteAccess } from "@/lib/api/hooks";
 import {
   useMarkTestWrong,
   useRunTestConversations,
@@ -169,7 +169,8 @@ export function TestSection({
     handover: href(`/c/${slug}/agents/${agent.id}?section=${SETTING_LINK.handover.section}#${TRANSFER_ANCHOR}`),
     knowledge: href(`/c/${slug}/knowledge`),
   };
-  const canRun = data?.available === true && write.allowed && !testing;
+  const withheld = useAiWithheld(session);
+  const canRun = data?.available === true && write.allowed && withheld === null && !testing;
 
   return (
     <div className="space-y-5">
@@ -181,7 +182,7 @@ export function TestSection({
           </Link>
         </p>
       )}
-      <RestrictionNote reason={write.reason} />
+      <RestrictionNote reason={write.reason ?? withheld} />
 
       {tests.isLoading && <Skeleton rows={4} />}
       {tests.error && <ProblemNotice what="Its tests did not load." error={tests.error} onRetry={() => void tests.refetch()} />}

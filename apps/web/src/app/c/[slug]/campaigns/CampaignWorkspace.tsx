@@ -42,6 +42,7 @@ import {
 import type { AgentDirection } from "@/lib/api/agents";
 import { EMPTY_SCRIPT, type CallScript } from "@/lib/api/script";
 import { isScriptChangedElsewhere, useScriptVersions } from "@/lib/api/scriptVersions";
+import { useAiWithheld } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useBusinessCapabilities } from "@/lib/businessCapabilities";
 
@@ -183,7 +184,9 @@ function GenerateScript({
     : space.proposal?.status === "ready"
       ? "Review Pip's script below first."
       : undefined;
-  const held = !canWrite || ask.isPending;
+  const { session } = useClientRealm();
+  const withheld = useAiWithheld(session);
+  const held = !canWrite || withheld !== null || ask.isPending;
   return (
     // Everything that asks Pip stands on one ground in the section's colour; the band's own box gives way to it.
     <div
@@ -210,9 +213,9 @@ function GenerateScript({
             />
           </>
         }
-        disabled={!canWrite || savingLanguage || !hasTask || (space.proposal != null && !(failed && retryable(space.proposal.reason)))}
+        disabled={!canWrite || withheld !== null || savingLanguage || !hasTask || (space.proposal != null && !(failed && retryable(space.proposal.reason)))}
         reason={reason}
-        refusal={refusal}
+        refusal={withheld ?? refusal}
         label={space.script != null ? "Write it again" : GENERATE_LABEL}
         inline
         // The notice under it holds the one Try again.
@@ -390,6 +393,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
   const stopFeedback = useActionFeedback(clear, { errorTitle: "Could not stop Pip" });
   useActionFeedback(save, { errorDisplay: "inline", successToast: "Script saved" });
   const ask = useRequestCampaignScript(session, campaignId);
+  const withheld = useAiWithheld(session);
   const askFeedback = useActionFeedback(ask, { errorDisplay: "inline" });
   const reload = useReloadCampaignWorkspace(session, campaignId);
   const [editing, setEditing] = useState(false);
@@ -460,7 +464,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
     ? {
         languages: settings.offered_languages.map((tag) => ({ tag, name: languageName(tag) })),
         initial: main ?? settings.offered_languages[0] ?? "",
-        reason: !canWrite ? refusal : ask.isPending ? "Pip is writing." : undefined,
+        reason: withheld ?? (!canWrite ? refusal : ask.isPending ? "Pip is writing." : undefined),
         onGenerate: (part: string, language: string, instruction?: string) => {
           setEditing(false);
           askFeedback.run({
@@ -568,7 +572,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
       {proposal?.status === "failed" && (
         <PipFailed
           proposal={proposal}
-          canWrite={canWrite}
+          canWrite={canWrite && withheld === null}
           retrying={ask.isPending}
           dismissing={clear.isPending}
           onRetry={() => askFeedback.run(scriptAsk(asking))}
@@ -748,7 +752,7 @@ function ScriptSection({ campaignId, space, canWrite, refusal }: Props) {
           rewriteOutcomes={rewriteFeedback}
           onRewriteOutcomes={() => rewrite.mutateAsync()}
           onMapScenarios={
-            main ? () => askFeedback.run({ part: FLOW_PART, language: main }) : undefined
+            main && withheld === null ? () => askFeedback.run({ part: FLOW_PART, language: main }) : undefined
           }
           onWriteExamples={(part, language, instruction) =>
             askFeedback.run({ part, language, instruction, ...(asking.tone ? { tone: asking.tone } : {}) })

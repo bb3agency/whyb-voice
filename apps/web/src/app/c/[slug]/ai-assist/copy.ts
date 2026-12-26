@@ -34,8 +34,7 @@ export const usedOf = (allowance: string): string => `used of ${allowance} this 
 export const aboutMore = (count: string): string => `about ${count} more uses`;
 export const rowPrep = (count: string): string => `Of that, preparing your files and facts (${count})`;
 export const ceilingTitle = (month: string): string => `AI help is used up for ${month}`;
-export const ceilingWay = (starts: string, canAdd: boolean): string =>
-  canAdd ? `Add more, or wait for ${starts}.` : `It starts again on ${starts}.`;
+export const ceilingWay = (starts: string): string => `Add more, or wait for ${starts}.`;
 export const overBy = (amount: string): string => `You have used ${amount} more than this month's allowance.`;
 export const addedLine = (amount: string): string =>
   `${amount} taken from your credit. AI help is back on.`;

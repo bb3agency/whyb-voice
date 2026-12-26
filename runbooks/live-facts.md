@@ -9,7 +9,7 @@ changes before that. You type every key yourself. Your own calls can be tested a
 2. Choose the **Search** plan, not **Answers**. On 20 Dec 2026 it was $5 for 1,000 searches, with $5 of credit
    each month. It is prepaid: buy the smallest amount, and leave automatic top-up off if it is offered.
 3. Make an API key.
-4. Admin console, **Platform configuration**, **Credentials and keys**, **Live information on calls**: paste it into
+4. Admin console, **Platform configuration**, **Keys**, **Live information on calls**: paste it into
    `brave_search_api_key`, then **Test**. The test is one real search, about half a rupee.
 5. **Platform configuration**, **Live information on calls**, **Cost of one web lookup**: the price in rupees. At $5 for
    1,000 and ₹95 a dollar that is 0.4750. Use the rate your card is charged.

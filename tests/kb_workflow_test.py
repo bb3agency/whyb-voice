@@ -16,7 +16,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb import service
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from tests.conftest import accept_agreements, create_org_with_receptionist
+from tests.conftest import FakeS3, accept_agreements, create_org_with_receptionist
 from tests.impersonation_grant_test import view_as_headers
 
 
@@ -473,7 +473,7 @@ async def test_approval_lives_on_the_admin_surface_not_behind_impersonation() ->
         assert f"/v1/admin/tenants/{{tenant_id}}/kb/{{source_id}}/{action}" in paths
 
 
-async def test_the_approval_queue_is_readable_through_impersonation() -> None:
+async def test_the_approval_queue_is_readable_through_impersonation(s3: FakeS3) -> None:
     """Regression: the admin console's KB queue could never be read.
 
     Both KB reads were gated on `kb:write`. The queue is read through impersonation, which
@@ -511,7 +511,7 @@ async def test_the_approval_queue_is_readable_through_impersonation() -> None:
         )
 
     # And end to end: an operator viewing a client can see the queue.
-    tenant_id, agent_id = await _tenant_with_published_agent()
+    tenant_id, _agent_id = await _tenant_with_published_agent()
     async with tenant_session(tenant_id) as session:
         await service.submit_source(
             session,
@@ -530,9 +530,10 @@ async def test_the_approval_queue_is_readable_through_impersonation() -> None:
         headers = await view_as_headers(http, admin_token, slug, **{"X-Org-Slug": slug})
         listed = await http.get("/v1/kb/sources?status=pending_approval", headers=headers)
         submitted = await http.post(
-            "/v1/kb/sources",
+            "/v1/kb/uploads",
             headers=headers,
-            json={"agent_id": str(agent_id), "name": "Sneaky", "body": "x" * 20, "kind": "text"},
+            data={"name": "Sneaky"},
+            files={"file": ("note.txt", b"We open at nine every day.", "text/plain")},
         )
     assert listed.status_code == 200, listed.text
     assert len(listed.json()) == 1

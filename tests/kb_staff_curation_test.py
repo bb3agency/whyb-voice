@@ -50,14 +50,16 @@ from apps.api.core.context import Principal
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.kb import curation
 from apps.api.kb import service as kb_service
-from apps.api.kb.service import PUBLISH_KB_SOURCE_JOB
+from apps.api.kb.uploads import INGEST_KB_SOURCE_JOB
 from apps.api.main import app
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from tests.conftest import accept_agreements, create_org_with_receptionist
 from tests.impersonation_grant_test import view_as_headers
 
-SUBMIT = "/v1/kb/sources"
+pytestmark = pytest.mark.usefixtures("s3")
+
+SUBMIT = "/v1/kb/uploads"
 SWITCH = "/v1/kb/staff-curation"
 APPROVE = "/v1/admin/tenants/{tenant_id}/kb/{source_id}/approve"
 
@@ -127,13 +129,14 @@ def _h(token: str, slug: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
 
 
-def _submission() -> dict[str, str]:
-    return {"agent_id": "", "name": "Consultation fee", "body": BODY, "kind": "text"}
-
-
-async def _submit(http: AsyncClient, token: str, slug: str, agent_id: uuid.UUID):  # type: ignore[no-untyped-def]
-    payload = _submission() | {"agent_id": str(agent_id)}
-    return await http.post(SUBMIT, headers=_h(token, slug), json=payload)
+async def _submit(http: AsyncClient, token: str, slug: str) -> Response:
+    """A note added on the Knowledge page, which is sent as a text file."""
+    return await http.post(
+        SUBMIT,
+        headers=_h(token, slug),
+        data={"name": "Consultation fee"},
+        files={"file": ("fee.txt", BODY.encode(), "text/plain")},
+    )
 
 
 async def _pending_source(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
@@ -147,19 +150,20 @@ async def _pending_source(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> str:
     return str(created["id"])
 
 
-async def _publish_promised(source_id: object) -> bool:
-    """Whether the submission's transaction queued `publish_kb_source` for this source."""
+async def _goes_live_by_itself(source_id: object) -> bool:
+    """Whether the upload's transaction queued its read with the leave to publish it: what the
+    account's own people add needs no reviewer (D-658)."""
     async with untenanted_session() as session:
         return bool(
             (
                 await session.execute(
                     text(
-                        "SELECT 1 FROM outbox_messages WHERE job = :job "
-                        "AND payload->>'source_id' = :sid"
+                        "SELECT (payload->>'may_self_approve')::boolean FROM outbox_messages "
+                        "WHERE job = :job AND payload->>'source_id' = :sid"
                     ),
-                    {"job": PUBLISH_KB_SOURCE_JOB, "sid": str(source_id)},
+                    {"job": INGEST_KB_SOURCE_JOB, "sid": str(source_id)},
                 )
-            ).first()
+            ).scalar()
         )
 
 
@@ -175,10 +179,10 @@ async def test_a_staff_member_in_an_untouched_tenant_is_refused_exactly_as_befor
     platform is in the moment the migration lands. A staff member here gets the same 403
     they got yesterday from `requires("kb:write")`.
     """
-    tenant_id, agent_id, slug = await _tenant()
+    tenant_id, _agent_id, slug = await _tenant()
     _, staff = await _member(tenant_id, "staff")
     async with _client() as http:
-        response = await _submit(http, staff, slug, agent_id)
+        response = await _submit(http, staff, slug)
     assert response.status_code == 403, response.text
     assert response.json()["type"].endswith("/forbidden"), response.text
 
@@ -194,10 +198,10 @@ async def test_an_owner_turns_it_on_and_that_tenants_staff_may_then_curate() -> 
     """The whole point, end to end through HTTP — and the source goes live like the owner's.
 
     D-658: what the account's own people add needs no approval, staff included once the
-    owner let them in. It still goes through `kb.service.submit_source`, the one door, and
-    the publish is promised in the same transaction (an outbox row), not left to a person.
+    owner let them in. The publish is
+    promised in the same transaction (an outbox row), not left to a person.
     """
-    tenant_id, agent_id, slug = await _tenant()
+    tenant_id, _agent_id, slug = await _tenant()
     _, owner = await _member(tenant_id, "owner")
     _, staff = await _member(tenant_id, "staff")
 
@@ -208,18 +212,12 @@ async def test_an_owner_turns_it_on_and_that_tenants_staff_may_then_curate() -> 
         assert flipped.status_code == 200, flipped.text
         assert flipped.json() == {"staff_may_curate_knowledge": True}
 
-        submitted = await _submit(http, staff, slug, agent_id)
+        submitted = await _submit(http, staff, slug)
     assert submitted.status_code == 201, submitted.text
 
-    source_id = submitted.json()["id"]
-    async with tenant_session(tenant_id) as session:
-        status = (
-            await session.execute(
-                text("SELECT status FROM kb_sources WHERE id = :s"), {"s": source_id}
-            )
-        ).scalar()
-    assert status == "approved", "a staff member's knowledge waited for a reviewer (D-658)"
-    assert await _publish_promised(source_id)
+    assert await _goes_live_by_itself(submitted.json()["source_id"]), (
+        "a staff member's knowledge waited for a reviewer (D-658)"
+    )
 
 
 @pytest.mark.asyncio
@@ -231,8 +229,8 @@ async def test_one_owners_switch_does_not_reach_the_neighbours_staff() -> None:
     WHERE clause but a reader that opened the wrong session. Two accounts, one switched
     on, and the other's staff must be refused.
     """
-    on_tenant, on_agent, on_slug = await _tenant()
-    off_tenant, off_agent, off_slug = await _tenant()
+    on_tenant, _on_agent, on_slug = await _tenant()
+    off_tenant, _off_agent, off_slug = await _tenant()
     _, on_owner = await _member(on_tenant, "owner")
     _, on_staff = await _member(on_tenant, "staff")
     _, off_staff = await _member(off_tenant, "staff")
@@ -241,8 +239,8 @@ async def test_one_owners_switch_does_not_reach_the_neighbours_staff() -> None:
         await http.put(
             SWITCH, headers=_h(on_owner, on_slug), json={"staff_may_curate_knowledge": True}
         )
-        mine = await _submit(http, on_staff, on_slug, on_agent)
-        theirs = await _submit(http, off_staff, off_slug, off_agent)
+        mine = await _submit(http, on_staff, on_slug)
+        theirs = await _submit(http, off_staff, off_slug)
 
     assert mine.status_code == 201, mine.text
     assert theirs.status_code == 403, (
@@ -259,7 +257,7 @@ async def test_staff_cannot_turn_the_switch_on_for_themselves() -> None:
     does not hold — and deliberately NOT `requires_kb_curation()`, which would have made
     the switch guard itself.
     """
-    tenant_id, agent_id, slug = await _tenant()
+    tenant_id, _agent_id, slug = await _tenant()
     _, staff = await _member(tenant_id, "staff")
     async with _client() as http:
         attempt = await http.put(
@@ -268,7 +266,7 @@ async def test_staff_cannot_turn_the_switch_on_for_themselves() -> None:
         assert attempt.status_code == 403, attempt.text
         # And the refusal actually stored nothing: a 403 that had already written would be
         # the worst of both answers.
-        after = await _submit(http, staff, slug, agent_id)
+        after = await _submit(http, staff, slug)
     assert after.status_code == 403, after.text
 
     async with tenant_session(tenant_id) as session:
@@ -338,7 +336,7 @@ async def test_owner_behaviour_is_unchanged_in_both_positions_of_the_switch(
     only then asks the extra question, so an owner can never notice the switch exists.
     Both positions, same 201, same resulting status.
     """
-    tenant_id, agent_id, slug = await _tenant()
+    tenant_id, _agent_id, slug = await _tenant()
     _, owner = await _member(tenant_id, "owner")
     async with _client() as http:
         if switch:
@@ -346,18 +344,9 @@ async def test_owner_behaviour_is_unchanged_in_both_positions_of_the_switch(
                 SWITCH, headers=_h(owner, slug), json={"staff_may_curate_knowledge": True}
             )
             assert flipped.status_code == 200, flipped.text
-        response = await _submit(http, owner, slug, agent_id)
+        response = await _submit(http, owner, slug)
     assert response.status_code == 201, response.text
-
-    async with tenant_session(tenant_id) as session:
-        status = (
-            await session.execute(
-                text("SELECT status FROM kb_sources WHERE id = :s"),
-                {"s": response.json()["id"]},
-            )
-        ).scalar()
-    assert status == "approved"
-    assert await _publish_promised(response.json()["id"])
+    assert await _goes_live_by_itself(response.json()["source_id"])
 
 
 @pytest.mark.asyncio
@@ -373,13 +362,13 @@ async def test_the_switch_is_reversible_and_every_flip_lands_in_the_ledger() -> 
     idempotent repeat is REQUIRED to be one of those rows, because a request somebody made
     is a request an investigator must see even when it moved nothing.
     """
-    tenant_id, agent_id, slug = await _tenant()
+    tenant_id, _agent_id, slug = await _tenant()
     owner_id, owner = await _member(tenant_id, "owner")
     _, staff = await _member(tenant_id, "staff")
 
     async with _client() as http:
         await http.put(SWITCH, headers=_h(owner, slug), json={"staff_may_curate_knowledge": True})
-        opened = await _submit(http, staff, slug, agent_id)
+        opened = await _submit(http, staff, slug)
         assert opened.status_code == 201, opened.text
 
         repeat = await http.put(
@@ -388,7 +377,7 @@ async def test_the_switch_is_reversible_and_every_flip_lands_in_the_ledger() -> 
         assert repeat.status_code == 200, repeat.text
 
         await http.put(SWITCH, headers=_h(owner, slug), json={"staff_may_curate_knowledge": False})
-        after = await _submit(http, staff, slug, agent_id)
+        after = await _submit(http, staff, slug)
     assert after.status_code == 403, "turning it back off must close the capability again"
 
     async with tenant_session(tenant_id) as session:
@@ -428,13 +417,13 @@ async def test_the_grant_reaches_the_three_curation_routes_and_stops_there() -> 
     `test_the_two_grants_are_independent` below drives exactly the combination that would
     catch anyone collapsing them back into one.
     """
-    tenant_id, agent_id, slug = await _tenant()
+    tenant_id, _agent_id, slug = await _tenant()
     _, owner = await _member(tenant_id, "owner")
     _, staff = await _member(tenant_id, "staff")
 
     async with _client() as http:
         await http.put(SWITCH, headers=_h(owner, slug), json={"staff_may_curate_knowledge": True})
-        assert (await _submit(http, staff, slug, agent_id)).status_code == 201
+        assert (await _submit(http, staff, slug)).status_code == 201
 
         escalation = await http.put(
             SWITCH, headers=_h(staff, slug), json={"staff_may_curate_knowledge": False}
@@ -523,7 +512,7 @@ async def test_the_two_grants_are_independent() -> None:
     If somebody ever lets `copilot:use` stand in for `kb:write` at the tool gate, the second
     does. The two failures are the two ways this could go wrong.
     """
-    tenant_id, agent_id, slug = await _tenant()
+    tenant_id, _agent_id, slug = await _tenant()
     user_id, staff = await _member(tenant_id, "staff")
 
     async with tenant_session(tenant_id) as session:
@@ -553,7 +542,7 @@ async def test_the_two_grants_are_independent() -> None:
 
     # And the form agrees, over HTTP, which is the answer a person actually sees.
     async with _client() as http:
-        assert (await _submit(http, staff, slug, agent_id)).status_code == 403
+        assert (await _submit(http, staff, slug)).status_code == 403
 
 
 @pytest.mark.asyncio

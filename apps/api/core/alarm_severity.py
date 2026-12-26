@@ -647,13 +647,11 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # the one failure in this product that can put calls on the phones of people who asked
     # not to be called, which is a TRAI matter and not an engineering one.
     "dial_recall_unstopped": "page",
-    "dial_recall_incomplete": "page",
     "dial_recall_impossible": "page",
     "dial_recall_abandoned": "page",
     "dial_recall_not_queued": "page",
     # The same argument, per number, on the DNC path.
     "dnc_recall_undetermined": "page",
-    "dnc_recall_incomplete": "page",
     "dnc_recall_abandoned": "page",
     # No outbound line exists at all: NO campaign on the platform can dial.
     "outbound_pool_empty": "page",
@@ -675,6 +673,7 @@ ALARM_SEVERITY: dict[str, Severity] = {
     "retention_below_trai_floor": "page",
     "retention_sweep_truncated": "attention",
     "retention_sweep_incomplete": "attention",
+    "retention_objects_refused": "attention",
     "copilot_distil_worklist_failed": "attention",
     "weekly_summary_worklist_failed": "attention",
     "weekly_summary_sweep_incomplete": "attention",
@@ -820,6 +819,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Two of the three alarms `core/alerting.py` says this whole path exists for.
     "outbox_dead_letter": "page",
     "outbox_queue_unreachable": "page",
+    # The process that runs every cron has stopped: no campaign call, no lead, no email, and
+    # nothing else that could say so. Seen by the api (`reliability/workers_beat`).
+    "background_jobs_stopped": "page",
     # Bulk work held because no live bulk worker runs it (L5-01): a document read or a walk
     # a client is waiting on does not start until a person brings the worker back.
     "outbox_bulk_consumer_missing": "page",
@@ -934,7 +936,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # A captured recharge we could not credit: the client paid and the wallet does not show it.
     "auto_recharge_capture_unplaced": "page",
     "payment_notice_no_billing_email": "attention",
-    "rate_card_notice_fanout_budget_reached": "attention",
     "rate_card_notice_no_billing_email": "attention",
     "rate_card_withdrawal_undelivered": "attention",
     # Thirty days to put it right before anything stops.
@@ -1306,6 +1307,7 @@ ALARM_SEVERITY_FAMILIES: dict[str, Severity] = {
 #: `scripts/check_alarm_wiring.py` refuses an entry whose code is not a raised `page`.
 REPEAT_WHILE_OPEN_S: dict[str, float] = {
     "ai_provider_degraded": 3600.0,
+    "background_jobs_stopped": 3600.0,
 }
 
 

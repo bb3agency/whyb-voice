@@ -81,7 +81,7 @@ export function LeadSuggestions({
   onSaveAgain: () => void;
   savingAgain: boolean;
 }) {
-  const { query, accept, acceptAll, undo, dismiss, check } = api;
+  const { query, accept, acceptAll, undo, dismiss, check, checkHeld } = api;
   // A screen of one per campaign and line draws this many times over.
   const headingId = useId();
   useActionFeedback(undo, { errorTitle: "Could not put it back", successToast: "Put back" });
@@ -138,6 +138,8 @@ export function LeadSuggestions({
             status={checkingNow.status}
             retryable={checkingNow.retryable}
             pendingLabel="Starting…"
+            disabled={checkHeld !== null}
+            title={checkHeld ?? undefined}
             onClick={() => check.mutate()}
           >
             {data.state === "none" ? "Check now" : "Check again"}

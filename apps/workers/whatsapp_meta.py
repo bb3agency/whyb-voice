@@ -647,9 +647,18 @@ async def check_whatsapp_token(ctx: dict[str, Any], payload: dict[str, Any]) -> 
     next run instead of alarming about the old one. Two stops: the warning,
     `whatsapp_reconnect_warning_days` before, when the owner's screen already asks for a
     Reconnect; and the expiry itself, when the token is marked invalid so nothing tries it.
+
+    The next stop waits months in Redis, so the hourly walk asks the same of every connected
+    account (`_see_to_tokens`): with it still queued under its id nothing happens twice, and
+    one lost with Redis is queued again.
     """
-    tenant_id = UUID(str(payload["tenant_id"]))
-    account_id = UUID(str(payload["account_id"]))
+    del ctx
+    return await _see_to_token(
+        UUID(str(payload["tenant_id"])), UUID(str(payload["account_id"])), payload
+    )
+
+
+async def _see_to_token(tenant_id: UUID, account_id: UUID, payload: dict[str, Any]) -> str:
     ids = {"tenant_id": str(tenant_id), "account_id": str(account_id)}
     now = datetime.now(UTC)
     async with tenant_session(tenant_id) as session:
@@ -663,9 +672,16 @@ async def check_whatsapp_token(ctx: dict[str, Any], payload: dict[str, Any]) -> 
             await token_health.mark_token_invalid(session, account_id=account_id, cause="expired")
             return "expired"
         warn_at = expires - timedelta(days=get_settings().whatsapp_reconnect_warning_days)
-    if now < warn_at:
-        due, stage = warn_at, "warn"
-    else:
+    due, stage = (warn_at, "warn") if now < warn_at else (expires, "expire")
+    queued = await enqueue(
+        _TOKEN_JOB,
+        payload,
+        job_id=job_id_for(_TOKEN_JOB, str(account_id), str(int(expires.timestamp())), stage),
+        _defer_until=due,
+    )
+    if queued is None:
+        return "waiting"
+    if stage == "expire":
         alert(
             "WORKER_DELIVERY",
             "whatsapp_token_expiring",
@@ -675,13 +691,6 @@ async def check_whatsapp_token(ctx: dict[str, Any], payload: dict[str, Any]) -> 
             ),
             **ids,
         )
-        due, stage = expires, "expire"
-    await enqueue(
-        _TOKEN_JOB,
-        payload,
-        job_id=job_id_for(_TOKEN_JOB, str(account_id), str(int(expires.timestamp())), stage),
-        _defer_until=due,
-    )
     return "warned" if stage == "expire" else "scheduled"
 
 
@@ -756,6 +765,20 @@ async def _end_restrictions(session: AsyncSession, *, tenant_id: UUID) -> None:
             await sends.lift_restriction(session, account_id=account.id, info=info)
 
 
+async def _see_to_tokens(tenant_id: UUID) -> None:
+    async with tenant_session(tenant_id) as session:
+        rows = await session.execute(
+            text(
+                "SELECT id FROM whatsapp_accounts WHERE status <> 'disconnected' "
+                "AND token_expires_at IS NOT NULL AND token_invalid_at IS NULL"
+            )
+        )
+        accounts_held = [UUID(str(row)) for row in rows.scalars()]
+    for account_id in accounts_held:
+        payload = {"tenant_id": str(tenant_id), "account_id": str(account_id)}
+        await _see_to_token(tenant_id, account_id, payload)
+
+
 async def _queue_missing(tenant_id: UUID) -> bool:
     from apps.api.crm.swipe import connected_account
 
@@ -779,14 +802,16 @@ async def _queue_missing(tenant_id: UUID) -> bool:
 
 
 async def queue_missing_whatsapp_templates(ctx: dict[str, Any]) -> str:
-    """Hourly: queue the ready-made messages a connected account has never had, and read again a
-    number Meta restricted or said cannot send. A message is stored before it is sent to Meta, so
+    """Hourly: queue the ready-made messages a connected account has never had, read again a
+    number Meta restricted or said cannot send, and see that the check on a key that expires is
+    still queued (`check_whatsapp_token`). A message is stored before it is sent to Meta, so
     an account is queued once for each addition; one its owner deleted at Meta counts as had."""
     queued = failed = probed = 0
     tenants = await live_tenants()
     async for tenant_id in resumed_walk("whatsapp_templates", tenants, WalkBudget()):
         probed += 1
         try:
+            await _see_to_tokens(tenant_id)
             queued += await _queue_missing(tenant_id)
         except Exception:
             failed += 1
@@ -797,8 +822,8 @@ async def queue_missing_whatsapp_templates(ctx: dict[str, Any]) -> str:
             "whatsapp_templates_walk_incomplete",
             detail=(
                 f"{failed} client(s) could not be checked and {len(tenants) - probed} were not "
-                "reached for a ready-made WhatsApp message they still lack; the walk runs again "
-                "in an hour, after the last one reached"
+                "reached for a ready-made WhatsApp message they still lack or a WhatsApp key "
+                "about to expire; the walk runs again in an hour, after the last one reached"
             ),
         )
     return f"queued:{queued} failed:{failed} unreached:{len(tenants) - probed}"

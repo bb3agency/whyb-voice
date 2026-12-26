@@ -50,7 +50,7 @@ def _alarm_failed(code: str) -> None:
         detail=(
             f"Our speech and model keys could not be put in the Bolna account ({code}). Calls "
             "there run on the previous keys, or on Bolna's own at its rates where one is "
-            "missing. Test the keys from the ops console Secrets panel, then save one again, "
+            "missing. Test the keys in Platform configuration, Keys, then save one again, "
             "which retries all of them."
         ),
         reason=code,
@@ -72,8 +72,8 @@ def _alarm_missing(done: KeysInstalled) -> None:
             "bolna_keys_missing",
             detail=(
                 f"These keys are not saved in the console: {', '.join(done.missing)}. Calls on "
-                "Bolna use its own account for those parts, at its rates. Save them in the ops "
-                "console Secrets panel."
+                "Bolna use its own account for those parts, at its rates. Save them in "
+                "Platform configuration, Keys."
             ),
             episode="bolna:keys-missing",
         )

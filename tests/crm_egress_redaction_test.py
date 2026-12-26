@@ -206,11 +206,18 @@ def _assert_clean(response: httpx.Response, *, must_contain: str) -> bytes:
 # --- 1. the read surfaces a client looks at every day --------------------------
 
 
+async def _list(http: httpx.AsyncClient, path: str, headers: dict[str, str]) -> httpx.Response:
+    """One list screen's read. The Leads table's is a POST that writes nothing."""
+    if path == "/v1/leads/search":
+        return await http.post(path, json={}, headers=headers)
+    return await http.get(path, headers=headers)
+
+
 @pytest.mark.parametrize(
     ("path", "marker"),
     [
         ("/v1/calls", "needs_you"),
-        ("/v1/leads", "Ravi Kumar"),
+        ("/v1/leads/search", "Ravi Kumar"),
         ("/v1/attention", "items"),
         ("/v1/lead-sources/activity", "items"),
     ],
@@ -219,7 +226,7 @@ async def test_no_list_surface_carries_a_number_spoken_in_a_call(path: str, mark
     """The four list screens, over HTTP, as bytes."""
     fx = await _fixture()
     async with _client() as http:
-        response = await http.get(path, headers=fx.headers)
+        response = await _list(http, path, fx.headers)
     _assert_clean(response, must_contain=marker)
 
 
@@ -356,7 +363,7 @@ async def test_the_csv_export_carries_the_leads_number_and_never_the_spoken_one(
     """
     fx = await _fixture()
     async with _client() as http:
-        response = await http.get("/v1/leads/export.csv", headers=fx.headers)
+        response = await http.post("/v1/leads/export.csv", json={}, headers=fx.headers)
 
     assert response.status_code == 200, response.text
     body = response.text
@@ -389,7 +396,7 @@ async def test_the_export_audit_row_counts_leads_and_not_lines(
         )
     with caplog.at_level("INFO", logger="apps.api.compliance.audit"):
         async with _client() as http:
-            response = await http.get("/v1/leads/export.csv", headers=fx.headers)
+            response = await http.post("/v1/leads/export.csv", json={}, headers=fx.headers)
     assert response.status_code == 200, response.text
     # The audit SUMMARY is not a column — `compliance.audit.write_audit` hashes the row
     # and emits the summary on the log stream (the JSONL artifact), through
@@ -428,7 +435,7 @@ async def test_every_csv_cell_is_disarmed_including_a_hostile_name_and_the_phone
             text("UPDATE leads SET name = :n WHERE id = :id"), {"n": hostile, "id": fx.lead_id}
         )
     async with _client() as http:
-        response = await http.get("/v1/leads/export.csv", headers=fx.headers)
+        response = await http.post("/v1/leads/export.csv", json={}, headers=fx.headers)
 
     rows = [row for row in csv.reader(io.StringIO(response.text)) if row]
     at = {label: i for i, label in enumerate(rows[0])}
@@ -836,8 +843,8 @@ async def test_a_neighbour_sees_none_of_it() -> None:
     }
 
     async with _client() as http:
-        for path in ("/v1/leads", "/v1/calls", "/v1/attention"):
-            response = await http.get(path, headers=headers)
+        for path in ("/v1/leads/search", "/v1/calls", "/v1/attention"):
+            response = await _list(http, path, headers)
             assert response.status_code == 200, response.text
             assert str(fx.lead_id).encode() not in response.content
             assert str(fx.call_id).encode() not in response.content

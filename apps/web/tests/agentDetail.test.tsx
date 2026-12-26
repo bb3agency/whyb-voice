@@ -461,15 +461,6 @@ const TRAINING_READS = {
 };
 
 /** The value rendered under a `dt`, read off the `dd` beside it. */
-/** The value beside a label: a `<dd>` after its `<dt>`, or a `SettingRow`'s value cell. */
-function factValue(label: string): string {
-  const term = screen.getByText(label);
-  if (term.tagName === "DT") return term.nextElementSibling?.textContent ?? "";
-  const value = term.parentElement?.parentElement?.nextElementSibling?.firstElementChild;
-  expect(value, `no value beside "${label}"`).toBeTruthy();
-  return value?.textContent ?? "";
-}
-
 /** The open Voice row. */
 function voiceSection(): HTMLElement {
   expect(isOpen("Voice"), "the Voice row is not open").toBe(true);
@@ -606,11 +597,11 @@ describe("which voice callers are actually hearing", () => {
 
     // The first test to open the Voice tab pays for its lazy chunk's first import, which on
     // a loaded machine runs past the default one second.
-    await screen.findByText("Voice quality and rate", undefined, { timeout: 5000 });
     // The server's own digits, prefixed and never parsed (hard rule 7).
-    expect(factValue("Voice quality and rate")).toBe("Studio, ₹8.00 a minute");
+    const rate = await screen.findByRole("button", { name: "About this rate" }, { timeout: 5000 });
+    expect(rate.closest("p")?.textContent).toContain("Studio voice, ₹8.00 a minute");
     // The rate is on screen; how it is struck is one tap away, behind the ⓘ.
-    fireEvent.click(screen.getByRole("button", { name: "About Voice quality and rate" }));
+    fireEvent.click(screen.getByRole("button", { name: "About this rate" }));
     expect(
       await screen.findByText("1 later pack keeps its own rate.", { exact: false }),
     ).toBeTruthy();
@@ -621,10 +612,10 @@ describe("which voice callers are actually hearing", () => {
     // The state this build is in until the lots API ships the field, and the state of an
     // account with no open credit. A screen that filled the gap from the public rate card
     // would be quoting a price this client is not on; the whole Fact is absent instead.
-    const { container } = await renderClientPage(page, routes());
+    await renderClientPage(page, routes());
 
-    await screen.findByText("Voice callers hear");
-    expect(container.textContent).not.toContain("Voice quality");
+    await screen.findByRole("heading", { name: "Callers hear Ananya" });
+    expect(screen.queryByRole("button", { name: "About this rate" })).toBeNull();
     // The model's own surcharges share the Settings tab; the claim is about the voice.
     expect(voiceSection().textContent).not.toContain("/ min");
   });
@@ -671,16 +662,15 @@ describe("which voice callers are actually hearing", () => {
       }),
     );
 
-    await screen.findByText("Voice quality and rate");
-    expect(factValue("Voice quality and rate")).toBe("Studio, ₹8.00 a minute");
+    const rate = await screen.findByRole("button", { name: "About this rate" });
+    expect(rate.closest("p")?.textContent).toContain("Studio voice, ₹8.00 a minute");
     expect(container.textContent).not.toContain("5.0000");
   });
 
   it("shows one voice when the calling system is holding the configured one", async () => {
     const { container } = await renderClientPage(page, routes());
 
-    await screen.findByText("Voice callers hear");
-    expect(factValue("Voice callers hear")).toBe("Ananya");
+    await screen.findByRole("heading", { name: "Callers hear Ananya" });
     expect(container.textContent).not.toContain("New voice waiting");
   });
 
@@ -709,8 +699,7 @@ describe("which voice callers are actually hearing", () => {
       }),
     );
 
-    await screen.findByText("Voice callers hear");
-    expect(factValue("Voice callers hear")).toBe(ref);
+    await screen.findByRole("heading", { name: `Callers hear ${ref}` });
     expect(container.textContent).toContain(note);
   });
 
@@ -734,9 +723,8 @@ describe("which voice callers are actually hearing", () => {
       }),
     );
 
-    await screen.findByText("Voice callers hear");
-    expect(factValue("Voice callers hear")).toBe("sonic-3.5:legacy");
-    expect(factValue("New voice waiting")).toBe("Ananya");
+    await screen.findByRole("heading", { name: "Callers hear sonic-3.5:legacy" });
+    expect(screen.getByText(/New voice waiting:/).textContent).toBe("New voice waiting: Ananya. Not on calls yet.");
   });
 
   it("says a published agent's voice is unknown rather than claiming it is the configured one", async () => {
@@ -758,10 +746,9 @@ describe("which voice callers are actually hearing", () => {
       }),
     );
 
-    await screen.findByText("Voice callers hear");
-    expect(factValue("Voice callers hear")).toBe("We cannot say from here");
-    expect(container.textContent).not.toContain("Voice callers hearAnanya");
-    expect(factValue("New voice waiting")).toBe("Ananya");
+    await screen.findByRole("heading", { name: "We cannot say which voice callers hear" });
+    expect(container.textContent).not.toContain("Callers hear Ananya");
+    expect(screen.getByText(/New voice waiting:/).textContent).toBe("New voice waiting: Ananya. Not on calls yet.");
   });
 
   it("says an unpublished agent has no voice in force at all", async () => {
@@ -785,8 +772,7 @@ describe("which voice callers are actually hearing", () => {
       }),
     );
 
-    await screen.findByText("Voice callers hear");
-    expect(factValue("Voice callers hear")).toBe("Nothing yet");
+    await screen.findByRole("heading", { name: "No caller hears it yet" });
     expect(container.textContent).not.toContain("New voice waiting");
   });
 });
@@ -885,10 +871,10 @@ describe("the numbers come from the server", () => {
       }),
     );
 
-    await screen.findByText("Voice quality");
+    await screen.findByText(/No credit left, so no rate yet/);
     // The fix is a button on the row, to Billing.
     expect(screen.getByRole("link", { name: "Add credit" }).getAttribute("href")).toBe("/c/acme/billing");
-    fireEvent.click(screen.getByRole("button", { name: "About Voice quality" }));
+    fireEvent.click(screen.getByRole("button", { name: "About this rate" }));
     expect(await screen.findByText(/Your next credit pack sets the rate/)).toBeTruthy();
     expect(container.textContent).not.toContain(
       "We cannot put a per-minute price on this voice for your account right now.",
@@ -2529,8 +2515,7 @@ describe("the setup checklist reflects the real state", () => {
     // …and the Voice section says the same thing, rather than "we cannot say".
     openSection("voice");
     await renderClientPage(page, routes({ "/v1/agents/agent-1/pending": none }));
-    await screen.findByText("Voice callers hear");
-    expect(factValue("Voice callers hear")).toBe("None chosen");
+    await screen.findByRole("heading", { name: "No voice yet" });
     expect(document.body.textContent).toContain("No voice has been set on this agent.");
   });
 

@@ -57,6 +57,7 @@ from apps.api.db.result import rowcount_of
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.db.transition import _identifier
 from apps.api.tenancy.members import account_is_open
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 
 log = get_logger(__name__)
 
@@ -135,7 +136,7 @@ async def sweep_ended_conversations(ctx: dict[str, Any]) -> str:
 
     swept = 0
     files = 0
-    for tenant_id in tenants:
+    async for tenant_id in resumed_walk("copilot_transcripts", tenants, WalkBudget()):
         # THE FILES THEY ATTACHED TO PIP (D-781), in a transaction of their own: a store that
         # does not answer must not roll back the conversation's own deletion.
         try:

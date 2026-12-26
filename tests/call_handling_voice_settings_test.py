@@ -112,7 +112,7 @@ async def test_never_ask_and_the_edges_of_each_range_are_stored() -> None:
 
 
 async def test_an_agent_takes_each_setting_and_says_where_it_comes_from() -> None:
-    _tenant_id, agent_id, headers = await _tenant()
+    tenant_id, agent_id, headers = await _tenant()
     async with _client() as client:
         first = (await client.get(f"/v1/agents/{agent_id}/call-handling", headers=headers)).json()
         assert first["nudge_after_seconds"] is None
@@ -125,8 +125,8 @@ async def test_an_agent_takes_each_setting_and_says_where_it_comes_from() -> Non
         assert first["bounds"]["ambiences"] == ["off", "office", "office-quiet"]
 
         org = await client.put(
-            "/v1/organization/call-handling",
-            headers=headers,
+            f"/v1/admin/organizations/{tenant_id}/call-handling",
+            headers=await _operator(),
             json={
                 "turn_silence_ms": None,
                 "end_call_on_finish": None,
@@ -169,8 +169,8 @@ async def test_an_agent_takes_each_setting_and_says_where_it_comes_from() -> Non
 
         # A field left out of the account PUT is kept.
         kept = await client.put(
-            "/v1/organization/call-handling",
-            headers=headers,
+            f"/v1/admin/organizations/{tenant_id}/call-handling",
+            headers=await _operator(),
             json={"turn_silence_ms": 400, "end_call_on_finish": None},
         )
         assert kept.json()["ambience"] == "office"
@@ -206,17 +206,18 @@ async def test_an_agent_takes_each_setting_and_says_where_it_comes_from() -> Non
 async def test_an_out_of_range_setting_is_a_plain_problem(
     body: dict[str, object], field: str
 ) -> None:
-    _tenant_id, agent_id, headers = await _tenant()
+    tenant_id, agent_id, headers = await _tenant()
     async with _client() as client:
-        for method, path, payload in (
-            ("PATCH", f"/v1/agents/{agent_id}/call-handling", body),
+        for method, path, who, payload in (
+            ("PATCH", f"/v1/agents/{agent_id}/call-handling", headers, body),
             (
                 "PUT",
-                "/v1/organization/call-handling",
+                f"/v1/admin/organizations/{tenant_id}/call-handling",
+                await _operator(),
                 {"turn_silence_ms": None, "end_call_on_finish": None, **body},
             ),
         ):
-            response = await client.request(method, path, headers=headers, json=payload)
+            response = await client.request(method, path, headers=who, json=payload)
             assert response.status_code == 422, response.text
             assert response.headers["content-type"].startswith("application/problem+json")
             problem = response.json()
@@ -253,12 +254,12 @@ async def test_a_new_setting_queues_the_live_apply_once() -> None:
 
 
 async def test_an_account_sound_queues_the_client_when_a_live_agent_inherits_it() -> None:
-    tenant_id, agent_id, headers = await _tenant()
+    tenant_id, agent_id, _headers = await _tenant()
     await _make_live(tenant_id, agent_id)
     async with _client() as client:
         await client.put(
-            "/v1/organization/call-handling",
-            headers=headers,
+            f"/v1/admin/organizations/{tenant_id}/call-handling",
+            headers=await _operator(),
             json={"turn_silence_ms": None, "end_call_on_finish": None, "ambience": "office"},
         )
     assert await _runs(tenant_id) == [("tenant", None, ["call_handling"])]
@@ -312,8 +313,8 @@ async def test_the_published_config_carries_the_resolved_settings() -> None:
     assert await config() == (15, 1, None, 20, ("ఒక్క సెకండ్ అండి",), None, 15, False)
     async with _client() as client:
         await client.put(
-            "/v1/organization/call-handling",
-            headers=headers,
+            f"/v1/admin/organizations/{tenant_id}/call-handling",
+            headers=await _operator(),
             json={
                 "turn_silence_ms": None,
                 "end_call_on_finish": None,
