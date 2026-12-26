@@ -75,6 +75,19 @@ def test_ordinary_day_inside_and_outside_the_window() -> None:
     assert is_after_hours(CLINIC, _ist(2026, 8, 10, 18, 0)) is True
 
 
+def test_a_day_that_closes_at_2359_is_open_until_midnight() -> None:
+    """An hours box takes no later time, so it is how "open round the clock" is written."""
+    always = {day: {"opens": "00:00", "closes": "23:59"} for day in ("mon", "tue")}
+    assert is_after_hours(always, _ist(2026, 8, 10, 23, 59)) is False
+    assert is_after_hours(always, _ist(2026, 8, 11, 0, 0)) is False
+    evening = {"mon": {"opens": "18:00", "closes": "23:59"}, "tue": None}
+    assert is_after_hours(evening, _ist(2026, 8, 10, 23, 59)) is False
+    assert is_after_hours(evening, _ist(2026, 8, 11, 0, 0)) is True, "closed on the next day"
+    assert is_after_hours(evening, _ist(2026, 8, 10, 17, 59)) is True
+    # Any other closing time is still the minute the business stops.
+    assert is_after_hours({"mon": {"opens": "18:00", "closes": "23:58"}}, _ist(2026, 8, 10, 23, 58))
+
+
 def test_the_window_is_ist_not_the_servers_clock() -> None:
     """23:00 UTC on Sunday is 04:30 IST on Monday — before the clinic opens, and NOT
     the Sunday-closed answer a UTC-evaluated implementation would give."""

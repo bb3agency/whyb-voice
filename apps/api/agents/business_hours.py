@@ -47,7 +47,10 @@ window as well as today's. A same-day `opens <= t < closes` comparison — the o
 implementation — reports that bar as shut during its busiest hour.
 
 `opens` is inclusive, `closes` is exclusive: a call landing exactly at closing time is
-after-hours, which is the reading that makes "18:00" mean "we stop at 18:00".
+after-hours, which is the reading that makes "18:00" mean "we stop at 18:00". "23:59" is
+the one exception: it is the latest time an hours box takes, so it is how a business says
+"until midnight", and its last minute is inside. Read literally, a business open round the
+clock was shut for a minute every night, with nobody on duty to take a caller.
 """
 
 from __future__ import annotations
@@ -64,6 +67,10 @@ from whyb_shared.calling_window import IST
 # Monday = 0. Duplicated rather than imported: this module is on the call pipeline's read
 # path and stays free of the profile module's imports.
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+#: The latest closing time an hours box takes: the end of the day.
+_UNTIL_MIDNIGHT = time(23, 59)
 
 
 def _window(raw: Any) -> tuple[time, time] | None:
@@ -100,7 +107,7 @@ def _covers(window: tuple[time, time], at: time, *, from_previous_day: bool) -> 
         return spans_midnight and at < closes
     if spans_midnight:
         return at >= opens
-    return opens <= at < closes
+    return opens <= at and (at < closes or closes == _UNTIL_MIDNIGHT)
 
 
 def is_after_hours(business_hours: Mapping[str, Any] | None, at: datetime) -> bool | None:
