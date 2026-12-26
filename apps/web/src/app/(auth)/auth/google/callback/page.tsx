@@ -33,7 +33,7 @@ import {
 import { AUTHN_CODES, codeOf } from "@/lib/authn/problems";
 import { rememberPlace } from "@/lib/authn/lastPlace";
 import { safeNextPath, withNext } from "@/lib/authn/nextPath";
-import { businessSetupUrl } from "@/lib/authn/wayOnward";
+import { businessSetupUrl, noBusinessDestination } from "@/lib/authn/wayOnward";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
 
 type View =
@@ -65,7 +65,7 @@ export default function GoogleCallbackPage() {
       return;
     }
     completeGoogleSignIn({ code, state, invitationToken })
-      .then((done) => {
+      .then(async (done) => {
         const asked = safeNextPath(done.next, CLIENT_CONSOLE_PATH);
         // A person with no business goes to set one up, not through a dashboard they lack. The
         // partner's code goes too: it cannot be added to an account later.
@@ -73,12 +73,14 @@ export default function GoogleCallbackPage() {
           ? clientConsoleUrl(`/c/${done.joined_slug}`)
           : done.has_business
             ? clientConsoleUrl(asked ?? CLIENT_CONSOLE_PATH)
-            : businessSetupUrl(asked);
+            : done.account_created
+              ? businessSetupUrl(asked)
+              : await noBusinessDestination(asked);
         if (done.invitation_mismatch) {
           setView({ kind: "mismatch", destination });
           return;
         }
-        rememberPlace(done.has_business ? "dashboard" : "setup");
+        if (done.has_business || done.account_created) rememberPlace(done.has_business ? "dashboard" : "setup");
         window.location.replace(destination);
       })
       .catch((error: unknown) => setView({ kind: "failed", error }));

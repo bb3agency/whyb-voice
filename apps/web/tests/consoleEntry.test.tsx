@@ -156,6 +156,10 @@ describe("signing in with a password", () => {
       "GET /v1/auth/client/session": SIGNED_OUT,
       "POST /v1/auth/client/login": { status: "authenticated" },
       "GET /v1/auth/client/accounts": { accounts, more: false },
+      // Asked only of somebody with no business to open: whether theirs was closed.
+      ...(accounts.length === 0
+        ? { "GET /v1/me": problem(403, { type: "https://whybvoice.com/problems/forbidden", title: "No business" }) }
+        : {}),
     });
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "owner@sri.example" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "sample-pass-1" } });

@@ -35,6 +35,8 @@ import { Providers } from "@/app/providers";
 import { AuthPageFrame } from "@/components/authPage";
 import { Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
+import { ActionButton } from "@/components/arc/feedback";
+import { useSignOut } from "@/components/authn/sidebarSignOut";
 import { WayIn } from "@/components/authn/wayIn";
 import { LookMarker } from "@/components/lookMarker";
 import { Avatar, ProblemNotice, SECONDARY_BUTTON } from "@/components/ui";
@@ -44,7 +46,7 @@ import { FIRST_RUN_PATH, type FirstRun } from "@/lib/api/firstRun";
 import { GO_LIVE_PATH, type GoLive } from "@/lib/api/goLive";
 import { ROLE_COPY } from "@/lib/api/members";
 import { clientRealmSession } from "@/lib/authn/realmSessions";
-import { CLIENT_SIGN_IN_PATH } from "@/lib/authn/clientAuthn";
+import { CLIENT_SIGN_IN_PATH, clientAuthn } from "@/lib/authn/clientAuthn";
 import { rememberPlace } from "@/lib/authn/lastPlace";
 import { businessSetupUrl } from "@/lib/authn/wayOnward";
 import { clientConsoleUrl } from "@/lib/consoleOrigin";
@@ -165,6 +167,8 @@ function Resolve() {
   const several = me.error instanceof ApiProblem && me.error.code === "org_required";
   if (several) return <ChooseAccount />;
 
+  if (me.error instanceof ApiProblem && me.error.code === "account_closed") return <Closed error={me.error} />;
+
   if (me.error != null && !noWorkspace) {
     return (
       <Stopped>
@@ -181,6 +185,30 @@ function Resolve() {
 
   // The read, and the moment after it while the console's own page arrives.
   return <Opening />;
+}
+
+/** Their only business was closed. "Sign in again" would lead straight back here. */
+function Closed({ error }: { error: ApiProblem }) {
+  const leaving = useSignOut({ authn: clientAuthn, signInPath: CLIENT_SIGN_IN_PATH, asToast: true });
+  return (
+    <Stopped>
+      <h1 className="text-title text-ink">This account is closed</h1>
+      <ProblemNotice error={error} />
+      <div className="flex flex-wrap gap-2">
+        <ActionButton
+          variant="secondary"
+          status={leaving.busy ? "pending" : "idle"}
+          pendingLabel="Signing out…"
+          onClick={leaving.signOut}
+        >
+          Sign out
+        </ActionButton>
+        <a href={businessSetupUrl()} className={SECONDARY_BUTTON}>
+          Set up another business
+        </a>
+      </div>
+    </Stopped>
+  );
 }
 
 /** More than one business: the person picks. Oldest membership first, as `/v1/me` would. */
