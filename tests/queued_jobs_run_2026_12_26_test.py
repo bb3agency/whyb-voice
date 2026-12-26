@@ -4,19 +4,26 @@ handed the payload its writer sends. Each once well, once with what it names gon
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID
 
+import httpx
 import pytest
 from apps.api.actions import execution, in_call
 from apps.api.agents import script_builder
+from apps.api.billing import payments, reconciliation
+from apps.api.billing.razorpay_api import ProviderPayment
 from apps.api.campaigns import finish, improve
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.forwarding import testing
+from apps.api.main import app
+from apps.api.notifications import routes as notification_routes
 from apps.api.ops.service_told import Told
 from apps.api.reliability.service import claim_inbox_event
 from apps.workers import (
@@ -28,6 +35,7 @@ from apps.workers import (
     razorpay_jobs,
 )
 from apps.workers.settings import FUNCTIONS
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.api_security_test import _make_tenant
 from tests.campaign_controls_test import _account, _campaign
@@ -37,6 +45,7 @@ from tests.conftest import create_org_with_receptionist
 from tests.forwarding_fixtures import Rig
 from tests.forwarding_fixtures import rig_fixture as rig_fixture
 from tests.forwarding_verification_test import _client_with_line, _close_window, _start
+from tests.razorpay_payments_e2e_test import FakeApi
 from tests.script_draft_live_test import _line_with_draft, _script
 
 
@@ -57,6 +66,9 @@ async def test_a_forwarding_tests_two_jobs_end_its_calls_and_settle_it_once(rig:
     async with tenant_session(tenant_id) as session:
         assert (await testing.read_test(session, test.id)).status == "settled", settled
     assert await _run(testing.SETTLE_JOB, queued[testing.SETTLE_JOB]) == "already_settled"
+    ended = list(rig.engine.hung)
+    assert await _run(testing.HANG_UP_JOB, queued[testing.HANG_UP_JOB]) == "ended:0"
+    assert rig.engine.hung == ended != [], "a call that is over is not ended again"
 
     gone = {**queued[testing.SETTLE_JOB], "test_id": str(uuid.uuid4())}
     assert await _run(testing.HANG_UP_JOB, gone) == "ended:0"
@@ -157,6 +169,111 @@ async def test_a_sample_alert_goes_to_the_person_who_asked(monkeypatch: pytest.M
     assert await _run("send_alert_sample", payload) == "no_address" and len(sent) == 1
     gone = {**payload, "tenant_id": str(uuid.uuid4())}
     assert await _run("send_alert_sample", gone) == "account_closed"
+
+
+async def test_a_sample_asked_for_twice_is_queued_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The job sends each time it runs, so the second press stops at the queue."""
+    # One window holds every press, whatever the clock says.
+    monkeypatch.setattr(notification_routes, "SAMPLE_EVERY_MINUTES", 10**9)
+    tenant_id, _slug, token = await _make_tenant()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as http:
+        answers = [
+            await http.post(
+                "/v1/notifications/preferences/sample",
+                json={"channel": "email"},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            for _press in range(2)
+        ]
+    assert [(a.status_code, a.json()) for a in answers] == [
+        (200, {"queued": True}),
+        (200, {"queued": False}),
+    ]
+    async with untenanted_session() as session:
+        queued = await session.scalar(
+            text(
+                "SELECT count(*) FROM outbox_messages WHERE job = :j AND payload->>'tenant_id' = :t"
+            ),
+            {"j": notification_routes.SAMPLE_JOB, "t": str(tenant_id)},
+        )
+    assert queued == 1
+
+
+class _Sheet:
+    """One Google sheet over HTTP: rows of cells, column A holding the call."""
+
+    def __init__(self) -> None:
+        self.rows: list[list[str]] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if request.method == "GET":
+            ranges = request.url.params.get_list("ranges") or [path.rsplit("/", 1)[1]]
+            read = [
+                {"values": self.rows[:1] if a1.endswith("1:1") else [r[:1] for r in self.rows]}
+                for a1 in ranges
+            ]
+            return httpx.Response(200, json={"valueRanges": read, **read[0]})
+        body = json.loads(request.content)
+        if ":append" in path:
+            self.rows.extend(body["values"])
+            return httpx.Response(200, json={})
+        for cell in body["data"]:
+            at = re.fullmatch(r".*!([A-Z])(\d+)", cell["range"])
+            assert at is not None
+            column, row = ord(at[1]) - ord("A"), int(at[2]) - 1
+            while len(self.rows) <= row:
+                self.rows.append([])
+            self.rows[row] += [""] * (column + 1 - len(self.rows[row]))
+            self.rows[row][column] = cell["values"][0][0]
+        return httpx.Response(200, json={})
+
+
+async def test_a_sheet_row_saved_twice_for_one_call_is_one_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The executor itself, with only Google's sheet standing in: a job run again after its
+    worker was stopped must not leave the client the call twice."""
+    tenant_id, _slug, _token = await _make_tenant()
+    tool_id, sheet_id = uuid.uuid4(), uuid.uuid4().hex + "a" * 12
+    config = {
+        "operation": "record",
+        "spreadsheet_id": sheet_id,
+        "worksheet": "Calls",
+        "columns": [{"header": "Order", "param": "order_id"}],
+    }
+    params = [{"name": "order_id", "source": "ai", "description": "The order"}]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO action_tools (id, tenant_id, agent_id, kind, provider, name, "
+                "description, enabled, trigger, config, params) SELECT :i, :t, id, 'sheets', "
+                "'google', 'save_it', 'when asked', true, 'during_call', CAST(:c AS jsonb), "
+                "CAST(:p AS jsonb) FROM agents LIMIT 1"
+            ),
+            {"i": tool_id, "t": tenant_id, "c": json.dumps(config), "p": json.dumps(params)},
+        )
+
+    async def signed_in(*_args: object) -> str:
+        return "a-token"
+
+    sheet = _Sheet()
+    monkeypatch.setattr(execution, "_sheets_token", signed_in)
+    monkeypatch.setattr(
+        execution,
+        "egress_client",
+        lambda **_kw: httpx.AsyncClient(transport=httpx.MockTransport(sheet)),
+    )
+    payload = {
+        "tenant_id": str(tenant_id),
+        "tool_id": str(tool_id),
+        "call_ref": "a-call",
+        "job": None,
+        "args": {"order_id": "17"},
+    }
+    assert await _run(in_call.CLIENT_ACTION_JOB, payload) == "row_added"
+    assert await _run(in_call.CLIENT_ACTION_JOB, payload) == "row_updated"
+    assert [row[1:] for row in sheet.rows] == [["Order"], ["17"]]
 
 
 async def test_an_action_left_to_the_background_runs_as_the_call_asked(
@@ -276,31 +393,64 @@ async def test_a_services_own_word_settles_the_delivery_that_brought_it(
             text("SELECT status FROM webhook_inbox_events WHERE id = :i"), {"i": claim.row_id}
         )
     assert settled == "processed" and states == ["pipecat_cloud"] * 2
-
-
-async def test_a_reconciliation_asked_for_by_a_delivery_reports_what_it_found(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    async def reconcile() -> Any:
-        return SimpleNamespace(
-            payments_seen=3,
-            refunds_seen=1,
-            credited_late=["p"],
-            disputes_recorded_late=[],
-            unexplained=[],
+    # A service we no longer use: nothing is worked out, and its delivery is not left waiting.
+    async with untenanted_session() as session:
+        claim = await claim_inbox_event(
+            session,
+            provider="pipecat-cloud",
+            event_key=uuid.uuid4().hex,
+            payload_hash="h",
+            event_name="out",
+        )
+    gone = {"told": {**told.kept(), "service": "one-we-left"}, "inbox_id": str(claim.row_id)}
+    assert await _run("take_service_word", gone) == "malformed" and len(states) == 2
+    async with untenanted_session() as session:
+        assert (
+            await session.scalar(
+                text("SELECT status FROM webhook_inbox_events WHERE id = :i"), {"i": claim.row_id}
+            )
+            == "processed"
         )
 
-    monkeypatch.setattr(razorpay_jobs, "reconcile", reconcile)
+
+async def test_a_reconciliation_asked_for_twice_credits_a_payment_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With only Razorpay's own answers standing in. A payment for an account that is not here
+    is told to an operator and credited to nobody."""
+    tenant_id, _slug, _token = await _make_tenant()
+    ours, nobodys = (f"pay_{uuid.uuid4().hex[:14]}" for _ in range(2))
+
+    def paid(payment_id: str, tenant: UUID) -> ProviderPayment:
+        return ProviderPayment(
+            payment_id=payment_id,
+            status="captured",
+            amount_paise=15000,
+            currency="INR",
+            order_id=None,
+            method="upi",
+            international=False,
+            token_id=None,
+            customer_id=None,
+            notes={payments.NOTES_TENANT_KEY: str(tenant)},
+            error_code=None,
+            created_at=int(datetime.now(UTC).timestamp()),
+        )
+
+    api = FakeApi(payments=[paid(ours, tenant_id), paid(nobodys, uuid.uuid4())])
+    monkeypatch.setattr(reconciliation, "razorpay_api", lambda: api)
     monkeypatch.setattr(
         razorpay_jobs, "payment_capability", lambda: SimpleNamespace(creates_orders=True)
     )
-    assert await _run("reconcile_razorpay", {}) == {
-        "payments": 3,
-        "refunds": 1,
-        "credited_late": 1,
-        "disputes_late": 0,
-        "unexplained": 0,
-    }
+    first, second = [await _run("reconcile_razorpay", {}) for _ in range(2)]
+    found = {"payments": 2, "refunds": 0, "disputes_late": 0, "unexplained": 1}
+    assert first == {**found, "credited_late": 1}
+    assert second == {**found, "credited_late": 0}
+    async with tenant_session(tenant_id) as session:
+        entries = (
+            await session.execute(text("SELECT reason, delta, ref FROM credit_ledger"))
+        ).all()
+    assert [tuple(row) for row in entries] == [("topup", Decimal("150.0000"), ours)]
 
 
 async def test_an_old_script_stops_asking_for_the_agents_own_list_once(
