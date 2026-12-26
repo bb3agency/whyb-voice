@@ -669,13 +669,28 @@ ADJUSTMENT_REF_PREFIX: Final = "adjust"
 ADJUSTMENT_META_KIND: Final = "operator_adjustment"
 
 #: `meta.kind` of credit set aside while a refund (`refund_hold`) or a dispute (`disputes`) is
-#: decided. Named here because the correction rules below refuse them and both writers import
-#: this module.
+#: decided, and of the entries that end it. Named here because the correction rules below refuse
+#: them and their writers import this module.
 REFUND_HOLD_KIND: Final = "refund_hold"
+#: The hold given back because the refund processed and the `refund` row took it again.
+REFUND_HOLD_SETTLED_KIND: Final = "refund_hold_settled"
+#: The hold given back because the refund failed.
+REFUND_HOLD_RELEASED_KIND: Final = "refund_hold_released"
 DISPUTE_HOLD_KIND: Final = "dispute_hold"
-#: `meta.kind` of the entry giving a dispute's set-aside back.
 DISPUTE_RELEASE_KIND: Final = "dispute_release"
-SET_ASIDE_KINDS: Final = frozenset({REFUND_HOLD_KIND, DISPUTE_HOLD_KIND})
+#: Credit an expiry took, given back because a reversal of that same purchase takes it instead
+#: (`remove_credit_from_lots`).
+CREDIT_EXPIRY_RESTATED_META_KIND: Final = "credit_expiry_restated"
+SETTLED_BY_US_KINDS: Final = frozenset(
+    {
+        REFUND_HOLD_KIND,
+        REFUND_HOLD_SETTLED_KIND,
+        REFUND_HOLD_RELEASED_KIND,
+        DISPUTE_HOLD_KIND,
+        DISPUTE_RELEASE_KIND,
+        CREDIT_EXPIRY_RESTATED_META_KIND,
+    }
+)
 
 
 def adjustment_ref(*, entry_id: UUID, amount_inr: Decimal) -> str:
@@ -848,9 +863,12 @@ class CorrectableEntry:
 
     @property
     def settles_itself(self) -> bool:
-        """Is this credit set aside for a refund or a dispute? Its own outcome gives it back or
-        keeps it, so an operator's credit-back would put the same rupees on the wallet twice."""
-        return self.reason == "adjustment" and self.kind in SET_ASIDE_KINDS
+        """Is this one entry of a refund, of a dispute or of expired credit put back for either?
+        Each is one half of a pair that adds up. Credited back, the client has the money and the
+        credit; taken back, they lose credit that the other half took already."""
+        return self.reason == "refund" or (
+            self.reason == "adjustment" and self.kind in SETTLED_BY_US_KINDS
+        )
 
     @property
     def reversible_inr(self) -> Decimal:
@@ -1667,12 +1685,9 @@ class CreditRemoval:
     lot_restated_inr: Decimal = Decimal("0.00")
 
 
-#: `credit_ledger.meta.kind` of the row that gives back credit an expiry took, because a
-#: reversal of that same purchase is being recorded (`remove_credit_from_lots`).
-CREDIT_EXPIRY_RESTATED_META_KIND: Final = "credit_expiry_restated"
-
-#: On the row that releases a hold: how much of the hold had been met from lapsed credit, and
-#: the lot it lapsed on. The release gives none of it back, so it is lapsed again.
+#: On the row that released a hold on 25 or 26 Dec 2026: how much of the hold had been met from
+#: lapsed credit, and the lot it lapsed on. A release now writes a `credit_expiry` row for that
+#: part instead (`credit_hold.release_credit_hold`), so these keys are only read.
 EXPIRY_RELAPSED_KEY: Final = "expiry_relapsed_inr"
 EXPIRY_RELAPSED_LOT_KEY: Final = "expiry_relapsed_lot_id"
 
@@ -1681,8 +1696,7 @@ EXPIRY_RELAPSED_LOT_KEY: Final = "expiry_relapsed_lot_id"
 #: credit-back naming the expiry row (`meta.corrects_entry_id`, the key `reversed_amounts`
 #: counts). Reading only the first let a lapse an operator had restored be given back a
 #: second time when its purchase was later refunded or disputed. A hold met from the lapse and
-#: then released returns that part to the lapse (`EXPIRY_RELAPSED_KEY`, `credit_hold`), so it
-#: is there again for the next reversal of the same purchase.
+#: then released lapses that part again, so it is there for the next reversal of the purchase.
 _LAPSED_UNRESTATED_SQL: Final = (
     "WITH lapse AS (SELECT id, -delta AS amount FROM credit_ledger WHERE tenant_id = :tid "
     "AND reason = 'adjustment' AND meta->>'kind' = :lapsed AND meta->>'lot_id' = :lot) "
@@ -1695,7 +1709,7 @@ _LAPSED_UNRESTATED_SQL: Final = (
     "+ COALESCE((SELECT SUM(CAST(r.meta->>:relapsed AS numeric)) FROM credit_ledger r "
     "WHERE r.tenant_id = :tid AND r.reason = 'adjustment' "
     "AND r.meta->>:relapsed_lot = :lot), 0), "
-    "(SELECT id FROM lapse LIMIT 1)"
+    "(SELECT json_agg(json_build_array(id, CAST(amount AS text)) ORDER BY id) FROM lapse)"
 )
 
 
@@ -1703,7 +1717,7 @@ async def _restate_lapsed_credit(
     session: AsyncSession, *, tenant_id: UUID, lot_id: UUID, amount_inr: Decimal
 ) -> Decimal:
     """Give back up to `amount_inr` of what an expiry took off this lot and nothing earlier
-    gave back, as one compensating `adjustment` row; return how much. Zero for a lot that
+    gave back, as compensating `adjustment` rows; return how much. Zero for a lot that
     never lapsed."""
     from apps.api.billing.credit_expiry import CREDIT_EXPIRY_META_KIND
 
@@ -1720,30 +1734,44 @@ async def _restate_lapsed_credit(
             },
         )
     ).one()
-    lapsed, expiry_entry_id = row[0], row[1]
+    lapsed, expiries = row[0], [(UUID(str(e[0])), Decimal(e[1])) for e in row[1] or []]
     restated = min(amount_inr, Decimal(str(lapsed or 0)))
-    if restated <= 0 or expiry_entry_id is None:
+    if restated <= 0 or not expiries:
         return _ZERO_PAISE
-    await record_entry(
-        session,
-        tenant_id=tenant_id,
-        delta=restated,
-        reason="adjustment",
-        # Unique per reversal: the caller's own ref is its idempotency key and is checked
-        # under the credit lock before this runs.
-        ref=f"{CREDIT_EXPIRY_RESTATED_META_KIND}:{lot_id}:{uuid7()}",
-        meta={
-            "kind": CREDIT_EXPIRY_RESTATED_META_KIND,
-            "lot_id": str(lot_id),
-            "credits_inr": str(restated),
-            # So `reversed_amounts` counts this against the expiry row, and an operator
-            # cannot credit the same lapse back again on the adjustment route.
-            "corrects_entry_id": str(expiry_entry_id),
-        },
-        allow_negative=True,
-        # The reversal the caller writes next takes at least this back.
-        paired_with_inr=-restated,
+    # A lot lapses again when a hold met from its lapse is released, so it can have several
+    # expiry rows. Each is given back up to its own amount: naming one for all of it would leave
+    # the others open to an operator's credit-back of the same rupees.
+    given = await reversed_amounts(
+        session, tenant_id=tenant_id, entry_ids=[entry_id for entry_id, _ in expiries]
     )
+    left = restated
+    for position, (entry_id, amount) in enumerate(expiries, start=1):
+        part = min(left, max(amount - given.get(entry_id, _ZERO_PAISE), _ZERO_PAISE))
+        if position == len(expiries):
+            part = left
+        if part <= 0:
+            continue
+        left -= part
+        await record_entry(
+            session,
+            tenant_id=tenant_id,
+            delta=part,
+            reason="adjustment",
+            # Unique per reversal: the caller's own ref is its idempotency key and is checked
+            # under the credit lock before this runs.
+            ref=f"{CREDIT_EXPIRY_RESTATED_META_KIND}:{lot_id}:{uuid7()}",
+            meta={
+                "kind": CREDIT_EXPIRY_RESTATED_META_KIND,
+                "lot_id": str(lot_id),
+                "credits_inr": str(part),
+                # So `reversed_amounts` counts this against the expiry row, and an operator
+                # cannot credit the same lapse back again on the adjustment route.
+                "corrects_entry_id": str(entry_id),
+            },
+            allow_negative=True,
+            # The reversal the caller writes next takes at least this back.
+            paired_with_inr=-part,
+        )
     return restated
 
 

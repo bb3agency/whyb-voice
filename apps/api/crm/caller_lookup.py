@@ -36,8 +36,6 @@ Limits are the vendor's: at most 20 values, each at most 150 characters, scalars
 
 from __future__ import annotations
 
-import re
-import unicodedata
 from typing import Any, Final
 from uuid import UUID
 
@@ -49,6 +47,7 @@ from whyb_shared.engine import (
     EARLIER_CALLS_VARIABLE,
     WE_RANG_VARIABLE,
     call_variable_value,
+    person_name_value,
 )
 
 from apps.api.compliance.caller_memory import MEMORY_ON_SQL
@@ -58,18 +57,13 @@ from apps.api.crm.service import redacted_summary
 
 MAX_VALUES: Final = 20
 MAX_VALUE_CHARS: Final = 150
-NAME_MAX: Final = 40
-
-_SPACES = re.compile(r"\s+")
 
 
 def clean_name(raw: Any) -> str | None:
-    """Letters and spaces only, any script, at most `NAME_MAX` characters."""
-    if not isinstance(raw, str):
-        return None
-    kept = "".join(ch if unicodedata.category(ch)[0] in ("L", "M") else " " for ch in raw)
-    name = _SPACES.sub(" ", kept).strip()[:NAME_MAX].strip()
-    return name or None
+    """A lead's name as an agent may greet them by it (`person_name_value`), or None. Anybody
+    can fill in a web form with somebody else's number and a sentence for a name, and that
+    person is greeted by it when they ring back."""
+    return (person_name_value(raw) or None) if isinstance(raw, str) else None
 
 
 def bounded(values: dict[str, str]) -> dict[str, str]:

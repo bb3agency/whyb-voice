@@ -928,3 +928,41 @@ async def test_a_set_aside_cannot_be_credited_back_by_hand(
     failed = _ours("refund.failed", refund_id=rid, payment_id=pid, tenant_id=tenant_id)
     await payment_events.apply_refund_failed(failed)
     await _assert_wallet(tenant_id, "2500.00")
+
+
+async def _offered(tenant_id: UUID) -> dict[str, Decimal]:
+    """What the console offers to correct, by what each entry is."""
+    listed = await credit_routes.read_credits(tenant_id, _admin(), _request(), limit=50)
+    async with tenant_session(tenant_id) as session:
+        kinds = {
+            row[0]: str(row[1] or row[2])
+            for row in (
+                await session.execute(text("SELECT id, meta->>'kind', reason FROM credit_ledger"))
+            ).all()
+        }
+    return {kinds[entry.id]: entry.reversible_inr for entry in listed.entries}
+
+
+@pytest.mark.parametrize("processed", [True, False])
+async def test_no_half_of_a_settled_refund_can_be_corrected_by_hand(
+    monkeypatch: pytest.MonkeyPatch, processed: bool
+) -> None:
+    """The refund went through and the money is with the client: crediting its entry back gives
+    them the credit too. The entry that ends the set-aside is the other half of a pair: taking
+    it back takes the client's own credit."""
+    tenant_id, pid, rid = await _pending_refund(monkeypatch, tag="HALVES")
+    name = "refund.processed" if processed else "refund.failed"
+    event = _ours(name, refund_id=rid, payment_id=pid, tenant_id=tenant_id)
+    if processed:
+        await payment_events.apply_refund_processed(event, event=name, event_id=None, ip=None)
+    else:
+        await payment_events.apply_refund_failed(event)
+
+    offered = await _offered(tenant_id)
+    halves = (
+        {"refund_hold", "refund_hold_settled", "refund"}
+        if processed
+        else {"refund_hold", "refund_hold_released"}
+    )
+    assert halves <= set(offered)
+    assert {offered[half] for half in halves} == {Decimal("0.00")}

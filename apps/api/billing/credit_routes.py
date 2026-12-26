@@ -1250,11 +1250,10 @@ async def record_adjustment(
         if target.settles_itself:
             raise ProblemError.business_rule(
                 "entry_is_set_aside",
-                "This credit is set aside for a refund or a payment dispute, which gives it "
-                "back or keeps it when it is decided.",
+                "This entry is part of a refund or a payment dispute, which settles it by itself.",
                 remediation=(
                     "To give this client credit now, use Grant credit instead. Correcting "
-                    "this entry could give the same money back twice."
+                    "this entry would move the same money twice."
                 ),
             )
 

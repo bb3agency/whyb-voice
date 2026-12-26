@@ -37,15 +37,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from apps.api.billing.credit_hold import hold_credit, release_credit_hold
 from apps.api.billing.service import (
     REFUND_HOLD_KIND,
+    REFUND_HOLD_RELEASED_KIND,
+    REFUND_HOLD_SETTLED_KIND,
     find_entry_by_ref,
     record_entry,
     to_paise,
 )
 
-#: The hold given back because the refund processed and the `refund` row took it again.
-REFUND_HOLD_SETTLED_KIND: Final = "refund_hold_settled"
-#: The hold given back because the refund failed.
-REFUND_HOLD_RELEASED_KIND: Final = "refund_hold_released"
 #: The rows of a refund's set-aside: the hold, and the row that settles or releases it.
 #: Money readers count these with refunds, never as an operator correction or as credit
 #: added (`wallet.DRAWDOWN_BUCKETS_SQL`).

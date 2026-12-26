@@ -134,6 +134,7 @@ from whyb_shared.engine import (
     join_first_words,
     named_lead_opening,
     notice_fields,
+    person_name_value,
     placed_call_first_words,
     placed_call_line,
     said_as_taught,
@@ -6610,7 +6611,9 @@ async def dispatch_call(
             else CallerPrefill(),
             person,
         )
-        person = person or prefill.name
+        # Only what reads as a name, as the engine says it (`own_stack.call_variables`): with the
+        # rest dropped there, the opening that asks for the person asked for nobody.
+        person = person_name_value(person or prefill.name or "") or None
         recalled = (
             await earlier_calls(session, agent_id=agent_id, phone_e164=phone_e164)
             if hosted_agent_limits(engine).recalls_our_calls

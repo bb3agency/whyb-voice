@@ -67,7 +67,7 @@ touching a single campaign (`apps/workers/campaign_dispatch.py`).
    end, and no route in their API hangs up on a live caller. `dial_recall_unstopped`
    names those; treat the count as the number of phones that will still ring.
 
-   **To run another pass** — after a `dial_recall_incomplete` (the scan hit its cap) or
+   **To run another pass** — after a `dial_recall_incomplete` (no dial of a full scan could be stopped) or
    after clearing whatever caused `dial_recall_abandoned` / `dial_recall_not_queued` —
    re-post the SAME halt with the same `halt_outbound` header. Re-posting a halt already
    in force is safe and is the intended lever: the stamp means the second pass sees only

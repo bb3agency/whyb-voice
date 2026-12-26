@@ -15,9 +15,16 @@ from uuid import UUID
 import pytest
 from apps.api.billing import credit_expiry, payments
 from apps.api.billing.disputes import DisputeFacts, apply_dispute_event
-from apps.api.billing.service import find_topup, get_balance
+from apps.api.billing.service import (
+    find_topup,
+    get_balance,
+    payments_left_inr,
+    read_correctable_entry,
+)
+from apps.api.billing.tier_routes import _period
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
+from sqlalchemy import text
 from tests.credit_expiry_test import _accepts_terms
 from tests.credit_lots_helpers import make_tenant
 
@@ -101,4 +108,83 @@ async def test_a_dashboard_refund_that_failed_and_was_made_again_takes_no_other_
     again = await _refund("1000")
     async with tenant_session(tenant_id) as session:
         await payments.credit_refund(session, refund=again)
+    assert await _balance(tenant_id) == Decimal("1000")
+
+
+async def _refund_failed(tenant_id: UUID, payment_id: str, amount: str) -> None:
+    refund = payments.RefundEvent(_id("rfnd"), payment_id, tenant_id, Decimal(amount), "INR")
+    async with tenant_session(tenant_id) as session:
+        paid = await find_topup(session, tenant_id=tenant_id, ref=payment_id)
+        assert paid is not None
+        assert await payments.hold_dashboard_refund(
+            session, refund=refund, paid_entry_id=paid.entry_id
+        )
+    async with tenant_session(tenant_id) as session:
+        assert await payments.release_dashboard_refund_hold(session, refund=refund)
+
+
+async def test_a_refund_that_failed_is_shown_as_expired_credit_and_not_as_money_returned(
+    lapsed: tuple[UUID, str],
+) -> None:
+    """The client reads "Refunded" and "Expired" on its credit page, and what is left of a
+    payment decides what may still be taken back from it."""
+    tenant_id, payment_id = lapsed
+    await _refund_failed(tenant_id, payment_id, "400")
+    async with tenant_session(tenant_id) as session:
+        wallet = await _period(
+            session, tenant_id=tenant_id, period="all_time", start=None, end=None
+        )
+        left = await payments_left_inr(session, tenant_id=tenant_id, payment_refs=[payment_id])
+    assert (wallet.refunded_inr, wallet.expired_inr) == (Decimal("0"), Decimal("1000"))
+    assert wallet.added_inr == Decimal("2000")
+    assert left == {payment_id: Decimal("1000")}
+    assert await _balance(tenant_id) == Decimal("1000")
+
+
+async def test_a_dispute_we_won_is_not_shown_as_money_the_bank_holds(
+    lapsed: tuple[UUID, str],
+) -> None:
+    tenant_id, payment_id = lapsed
+    dispute_id = _id("disp")
+    for status in ("open", "won"):
+        async with tenant_session(tenant_id) as session:
+            await apply_dispute_event(
+                session,
+                tenant_id=tenant_id,
+                event=f"payment.dispute.{status}",
+                dispute=DisputeFacts(
+                    dispute_id, payment_id, Decimal("1000"), status, "chargeback", None, None
+                ),
+            )
+    async with tenant_session(tenant_id) as session:
+        wallet = await _period(
+            session, tenant_id=tenant_id, period="all_time", start=None, end=None
+        )
+    assert (wallet.disputed_inr, wallet.expired_inr) == (Decimal("0"), Decimal("1000"))
+
+
+async def test_expired_credit_used_for_a_refund_cannot_be_given_back_by_hand(
+    lapsed: tuple[UUID, str],
+) -> None:
+    """The credit lapsed in two rows after a refund of part of it failed. A refund of all of it
+    uses both, so neither may be credited back any more."""
+    tenant_id, payment_id = lapsed
+    await _refund_failed(tenant_id, payment_id, "400")
+    refund = payments.RefundEvent(_id("rfnd"), payment_id, tenant_id, Decimal("1000"), "INR")
+    async with tenant_session(tenant_id) as session:
+        await payments.credit_refund(session, refund=refund)
+    async with tenant_session(tenant_id) as session:
+        expiries = (
+            await session.execute(
+                text("SELECT id FROM credit_ledger WHERE meta->>'kind' = 'credit_expiry'")
+            )
+        ).scalars()
+        left = []
+        for entry_id in expiries.all():
+            entry = await read_correctable_entry(
+                session, tenant_id=tenant_id, entry_id=UUID(str(entry_id))
+            )
+            assert entry is not None
+            left.append(entry.reversible_inr)
+    assert left == [Decimal("0"), Decimal("0")]
     assert await _balance(tenant_id) == Decimal("1000")
