@@ -1,11 +1,11 @@
 import { QueryClient } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import PerformancePage from "@/app/c/[slug]/performance/page";
 import { PerformanceFilters } from "@/app/c/[slug]/performance/Filters";
 import { clampRange } from "@/app/c/[slug]/performance/PerformanceScreen";
-import { todayIST } from "@/components/arc/ist-dates";
+import { addDays, todayIST } from "@/components/arc/ist-dates";
 import type { CallGroups, Durations, Heatmap, Stats, Summary, Timeline } from "@/lib/api/analytics";
 import type { Me } from "@/lib/api/client";
 import type { Performance } from "@/lib/api/performance";
@@ -192,6 +192,20 @@ describe("the performance report", () => {
     });
     const short = { start: "2026-10-01", end: "2026-10-26" };
     expect(clampRange(short)).toBe(short);
+  });
+
+  it("counts the new day's calls on a page left open overnight", async () => {
+    const answers = routes({ "/v1/agents": [], "/v1/campaigns": [], "/v1/inbound-lines": { lines: [] } });
+    const tomorrow = Object.fromEntries(Object.entries(answers).map(([path, answer]) => [path.replace(TODAY, addDays(TODAY, 1)), answer]));
+    const { calls } = await renderClientPage(page, { ...answers, ...tomorrow });
+    const filters = await screen.findByRole("button", { name: "Filters" });
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 24 * 60 * 60_000 });
+    try {
+      await act(async () => fireEvent.click(filters));
+      await waitFor(() => expect(calls.some((call) => call.path === PATHS.stats.replace(TODAY, addDays(TODAY, 1)))).toBe(true));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says there is nothing to measure rather than reporting 0%", async () => {
