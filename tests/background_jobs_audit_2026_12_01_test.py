@@ -381,7 +381,7 @@ async def test_a_truncated_digest_week_resumes_after_the_last_agent_reached(
     monkeypatch.setattr(
         kb_aggregation,
         "_LIVE_AGENTS_SQL",
-        f"SELECT * FROM (VALUES {rows}) v(t, a) ORDER BY a LIMIT :limit",
+        f"SELECT * FROM (VALUES {rows}) v(t, a) ORDER BY a",
     )
     reached: list[UUID] = []
 
