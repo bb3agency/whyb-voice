@@ -16,7 +16,7 @@ from typing import Any
 from apps.api.core.settings import Settings
 from apps.api.crm.attention import failed_calls
 from apps.api.crm.performance import performance
-from apps.api.db.session import get_engine, tenant_session
+from apps.api.db.session import admin_session, get_engine, tenant_session
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.conftest import create_org_with_receptionist
@@ -44,7 +44,12 @@ async def _history(tenant_id: uuid.UUID) -> None:
     left in `calls` (CI picked `ix_calls_tenant_id`, 19 Oct 2026). Old rows plus fresh
     statistics make the time index the cheaper one, which is the production shape it
     exists for. ANALYZE needs the table owner, hence the owner connection.
+
+    Twice what other tests left at least: their calls are all of today, the planner counts what
+    is recent over the whole table, and in a table mostly of today the time index saves nothing.
     """
+    async with admin_session() as session:
+        others = int((await session.execute(text("SELECT count(*) FROM calls"))).scalar_one())
     async with tenant_session(tenant_id) as session:
         agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
         await session.execute(
@@ -52,10 +57,15 @@ async def _history(tenant_id: uuid.UUID) -> None:
                 "INSERT INTO calls (id, tenant_id, agent_id, engine_call_id, direction, status, "
                 "created_at, started_at, updated_at) SELECT gen_random_uuid(), :tid, :aid, "
                 "'history-' || :run || '-' || n, 'inbound', 'completed', at, at, now() "
-                "FROM generate_series(1, 600) AS n, "
+                "FROM generate_series(1, :calls) AS n, "
                 "LATERAL (SELECT now() - make_interval(days => 30 + n % 330) AS at) AS t"
             ),
-            {"tid": tenant_id, "aid": agent_id, "run": uuid.uuid4().hex},
+            {
+                "tid": tenant_id,
+                "aid": agent_id,
+                "run": uuid.uuid4().hex,
+                "calls": max(600, 2 * others),
+            },
         )
     owner_url = Settings().alembic_database_url
     assert owner_url, "ALEMBIC_DATABASE_URL required: ANALYZE needs the table owner"
