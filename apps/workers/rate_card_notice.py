@@ -97,13 +97,9 @@ NOTICE_JOB: Final = "notify_rate_card_change"
 WITHDRAWN_NOTICE_JOB: Final = "notify_rate_card_withdrawn"
 NOTICE_SENT_ACTION: Final = "rate_card.notice_sent"
 
-#: How many clients one fan-out tick will enqueue for. Bounded like every sweep in this
-#: fleet. It is a number WE provision — the count of accounts that have signed — not a
-#: caller's row count, and a book longer than this is a fact an operator has to know about
-#: rather than one a job may quietly truncate, so overflow is ALERTED and not paged past:
-#: the notice is a commitment with a date on it and a client silently missed from it is the
-#: failure this whole module exists to prevent.
-FANOUT_BUDGET: Final = 2000
+#: Clients read and promised at a time. Every page is asked for until none is left: the notice is
+#: a commitment with a date on it, so nothing here may end before the last client.
+PAGE: Final = 500
 
 #: Seconds before each retry, indexed by the attempt that just failed — one shorter than the
 #: budget, because the last attempt has nothing after it (`wallet_alerts.RETRY_BACKOFF_S`'
@@ -111,13 +107,11 @@ FANOUT_BUDGET: Final = 2000
 #: thirty days out.
 RETRY_BACKOFF_S: tuple[float, ...] = (60.0, 300.0)
 
-#: Ordered by id so a budget that truncates truncates the same way twice and an operator
-#: comparing two ticks is comparing the same list. The wallet filter is in SQL, ahead of the
-#: LIMIT: filtered after it, managed accounts used up the budget and the prepaid clients past it
-#: were never told. An account without a billing address is on the list: the notice goes to its
-#: owner (`account_alert_address`), and one that reaches nobody alarms.
+#: By id, each page after the last one read. An account without a billing address is on the list:
+#: the notice goes to its owner (`account_alert_address`), and one that reaches nobody alarms.
 _WALLET_TENANTS = (
-    f"SELECT id FROM organizations WHERE {PRICE_NOTICE_ACCOUNTS} ORDER BY id LIMIT :limit"
+    f"SELECT id FROM organizations WHERE {PRICE_NOTICE_ACCOUNTS} "
+    "AND (CAST(:after AS uuid) IS NULL OR id > :after) ORDER BY id LIMIT :limit"
 )
 
 _ORG = "SELECT slug, name FROM organizations WHERE id = :tid"
@@ -215,43 +209,38 @@ async def fan_out_rate_card_notice(ctx: dict[str, Any], payload: dict[str, Any])
     a cursor this job would have to keep, and would have to keep correctly across a crash.
 
     The two stores are touched in SEQUENCE and never at once: `db/session.py` runs
-    `max_overflow=0` and is safe only because no path holds two sessions, so the tenant
-    directory is read and closed before the outbox is written.
+    `max_overflow=0` and is safe only because no path holds two sessions, so each page
+    of the tenant directory is read and closed before its promises are written.
     """
     # PARSED AND DISCARDED, DELIBERATELY: the instant is not needed here (the children
     # carry it verbatim), but a payload whose date is malformed or naive must fail on the
     # PARENT rather than on every one of its children, an hour of retries later.
     _aware(str(payload["effective_from"]))
-    async with admin_session() as directory:
-        rows = (
-            await directory.execute(
+    prepaid = enqueued = 0
+    after: UUID | None = None
+    while True:
+        async with admin_session() as directory:
+            found = await directory.execute(
                 text(_WALLET_TENANTS),
-                # One past the budget, so exactly `FANOUT_BUDGET` clients is not a truncation.
-                {"limit": FANOUT_BUDGET + 1, "tiers": list(PREPAID_TIERS)},
+                {"after": after, "limit": PAGE, "tiers": list(PREPAID_TIERS)},
             )
-        ).all()
-    prepaid = [UUID(str(row[0])) for row in rows[:FANOUT_BUDGET]]
-    if len(rows) > FANOUT_BUDGET:
-        # NOT a silent truncation. The notice is a commitment with a date on it; a client
-        # missed from it is the exact failure this module exists to prevent, so the budget
-        # being reached is something an operator is told about rather than something they
-        # find by being asked why they were never told.
-        alert("WORKER_DELIVERY", "rate_card_notice_fanout_budget_reached")
-        log.warning("rate_card_notice_budget", extra={"budget": FANOUT_BUDGET})
-    enqueued = 0
-    async with untenanted_session() as session:
-        for tenant_id in prepaid:
-            message = await enqueue_outbox_once(
-                session,
-                job=NOTICE_JOB,
-                payload={"tenant_id": str(tenant_id), "effective_from": payload["effective_from"]},
-                dedupe_key=f"rate-card-notice:{payload['effective_from']}:{tenant_id}",
-            )
-            enqueued += message is not None
-    log.info(
-        "rate_card_notice_fanned_out",
-        extra={"prepaid": len(prepaid), "enqueued": enqueued},
-    )
+            page = [UUID(str(tenant_id)) for tenant_id in found.scalars()]
+        if not page:
+            break
+        async with untenanted_session() as session:
+            for tenant_id in page:
+                message = await enqueue_outbox_once(
+                    session,
+                    job=NOTICE_JOB,
+                    payload={
+                        "tenant_id": str(tenant_id),
+                        "effective_from": payload["effective_from"],
+                    },
+                    dedupe_key=f"rate-card-notice:{payload['effective_from']}:{tenant_id}",
+                )
+                enqueued += message is not None
+        prepaid, after = prepaid + len(page), page[-1]
+    log.info("rate_card_notice_fanned_out", extra={"prepaid": prepaid, "enqueued": enqueued})
     return f"enqueued:{enqueued}"
 
 
@@ -418,9 +407,9 @@ async def notify_rate_card_withdrawn(ctx: dict[str, Any], payload: dict[str, Any
 
 
 __all__ = [
-    "FANOUT_BUDGET",
     "NOTICE_JOB",
     "NOTICE_SENT_ACTION",
+    "PAGE",
     "RETRY_BACKOFF_S",
     "WITHDRAWN_NOTICE_JOB",
     "compose",

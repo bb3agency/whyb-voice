@@ -229,30 +229,24 @@ async def test_the_fan_out_skips_a_managed_client_whose_rates_are_negotiated() -
     assert await _promises(managed) == []
 
 
-async def test_managed_accounts_do_not_use_up_the_fan_out_budget(
+async def test_every_prepaid_client_is_promised_the_notice_however_many_there_are(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The budget bounds the clients TOLD, so it must count only those: filtered after the
-    LIMIT, every managed account ahead of a prepaid one (by id) cost that client a place."""
-    from apps.api.billing.rates import PREPAID_TIERS
-    from apps.api.db.session import admin_session
-
-    await _tenant("managed")
-    prepaid = await _tenant("self_serve")
-    async with admin_session() as directory:
-        ahead = (
-            await directory.execute(
-                text(
-                    "SELECT count(*) FROM organizations WHERE deleted_at IS NULL "
-                    "AND status <> 'churned' "
-                    "AND plan_tier = ANY(CAST(:tiers AS text[])) AND id <= :me"
-                ),
-                {"tiers": list(PREPAID_TIERS), "me": prepaid},
-            )
-        ).scalar_one()
-    monkeypatch.setattr(rate_card_notice, "FANOUT_BUDGET", int(ahead))
-    await fan_out_rate_card_notice({}, {"effective_from": CARD_AT.isoformat()})
-    assert await _promises(prepaid) == [f"rate-card-notice:{CARD_AT.isoformat()}:{prepaid}"]
+    """The notice carries a date we owe each of them, so a page ends nothing: the clients of the
+    next page, with managed accounts between them, are told in the same run."""
+    first, managed, last = [await _tenant(tier) for tier in ("self_serve", "managed", "self_serve")]
+    # One client to a page, from just before ours: other tests' accounts stay out of the walk.
+    monkeypatch.setattr(rate_card_notice, "PAGE", 1)
+    monkeypatch.setattr(
+        rate_card_notice,
+        "_WALLET_TENANTS",
+        rate_card_notice._WALLET_TENANTS.replace("ORDER BY", f"AND id >= '{first}' ORDER BY"),
+    )
+    assert await fan_out_rate_card_notice({}, {"effective_from": CARD_AT.isoformat()}) == (
+        "enqueued:2"
+    )
+    for tenant_id, told in ((first, 1), (managed, 0), (last, 1)):
+        assert len(await _promises(tenant_id)) == told
 
 
 async def test_running_the_fan_out_twice_promises_nothing_a_second_time() -> None:
@@ -456,19 +450,6 @@ async def test_a_transport_that_refuses_asks_arq_to_retry(monkeypatch: pytest.Mo
     )
     with pytest.raises(Retry):
         await notify_rate_card_change({}, _payload(tenant_id))
-
-
-async def test_the_fan_out_alerts_when_it_reaches_its_budget(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A client silently missed from a notice is the exact failure this module exists to
-    prevent, so the ceiling being reached is something an operator is TOLD about."""
-    await _tenant("self_serve")
-    alerted: list[str] = []
-    monkeypatch.setattr(rate_card_notice, "alert", lambda channel, key: alerted.append(key))
-    monkeypatch.setattr(rate_card_notice, "FANOUT_BUDGET", 1)
-    await fan_out_rate_card_notice({}, {"effective_from": CARD_AT.isoformat()})
-    assert alerted == ["rate_card_notice_fanout_budget_reached"]
 
 
 def test_the_ist_offset_of_a_card_recorded_far_ahead_is_stable() -> None:
