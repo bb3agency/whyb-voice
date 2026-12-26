@@ -699,10 +699,16 @@ server {
         proxy_pass http://whyb_api;
         include /etc/nginx/snippets/whyb-proxy.conf;
     }
-    # A campaign's own file, under the same cap as `/v1/kb/uploads`. The path carries the
-    # campaign id, so it needs a regex; the longest prefix here is the plain `/`, so nginx
+    # A campaign's own file, and an Inbound line's, under the same cap as `/v1/kb/uploads`. The
+    # path carries the id, so it needs a regex; the longest prefix here is the plain `/`, so nginx
     # tries it.
     location ~ ^/v1/campaigns/[^/]+/sources/upload$ {
+        limit_req zone=client_api burst=240 nodelay;
+        client_max_body_size 20544k;
+        proxy_pass http://whyb_api;
+        include /etc/nginx/snippets/whyb-proxy.conf;
+    }
+    location ~ ^/v1/inbound-lines/[^/]+/sources/upload$ {
         limit_req zone=client_api burst=240 nodelay;
         client_max_body_size 20544k;
         proxy_pass http://whyb_api;
