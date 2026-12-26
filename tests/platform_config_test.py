@@ -498,6 +498,8 @@ async def test_a_recovered_store_clears_the_stale_flag_without_a_rebuild(
     proving the recovery cost one sentinel read rather than a full rebuild.
     """
     await _write_row(DEMO_KEY, '"9.50"')
+    # An older version still cached would run out between the two reads and look like a change.
+    await get_redis().delete(pc._SENTINEL_KEY)
     healthy = await pc.refresh(force=True)
     assert healthy.degraded is False
 
