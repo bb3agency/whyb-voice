@@ -144,6 +144,7 @@ from apps.api.compliance.service import (
     BIG_RED_SWITCH_RULE,
     PERSON_CONTACT_PACING_RULE,
     PERSON_LEVEL_REFUSALS,
+    PERSON_ON_A_CALL_RULE,
     check_dispatch,
 )
 from apps.api.core.alerting import (
@@ -793,8 +794,15 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
         if not work.has_due_callback:
             continue
         try:
+            given = left.get(work.tenant_id, 0)
+            if not given and not any(work.tenant_id in pool.clients for pool in shared.pools):
+                # The sharing walks the accounts that have ever held an engine agent; this one only
+                # booked a call for later (`compliance/worklist`). Nothing of it can place one, so
+                # each is refused with what to do about it (`NO_ASSIGNMENT_RULE`). Given no line it
+                # would be tried by nobody, and end as late with no reason.
+                given = MAX_CALLBACKS_PER_TICK
             outcome = await dispatch_due_callbacks(
-                work.tenant_id, max(0, min(global_budget, left.get(work.tenant_id, 0)))
+                work.tenant_id, max(0, min(global_budget, given))
             )
         except Exception as exc:
             _tenant_failed(failures, work.tenant_id, "callbacks", exc)
@@ -820,7 +828,7 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
         await _settle_each([_Settling(t, c, r) for t, c, _s, r in running], failures)
         return f"pool_saturated active={total_active} callbacks={callbacks_dialled}"
 
-    dialled, blocked, exhausted, held = 0, 0, 0, 0
+    dialled, blocked, exhausted, unused = 0, 0, 0, False
     for index, (tenant_id, campaign_id, slots, retry_policy) in enumerate(running):
         if global_budget <= 0:
             await _settle_each([_Settling(t, c, r) for t, c, _s, r in running[index:]], failures)
@@ -831,7 +839,7 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
             await _settle_each([_Settling(tenant_id, campaign_id, retry_policy)], failures)
             continue
         try:
-            results = await _dispatch_for_campaign(tenant_id, campaign_id, take, retry_policy)
+            results = await _use_the_lines(tenant_id, campaign_id, take, retry_policy)
         except Exception as exc:
             _tenant_failed(failures, tenant_id, "campaign", exc)
             # Charged the whole slice, for the call-back loop's reason above.
@@ -844,9 +852,12 @@ async def _dispatch_fleet(pool: int, failures: list[_TenantFailure]) -> str:
         left[tenant_id] = left.get(tenant_id, slots) - results["dialled"]
         if not any(results.values()):
             await _hold_out_of_sharing(tenant_id, campaign_id)
-            held += 1
-    if held:
-        # The lines it did not use are the next client's, now rather than at the next tick.
+            unused = True
+        elif results["dialled"] < take and ("passed_over" in results or "shut_out" in results):
+            unused = True
+    if unused:
+        # The lines it did not use are for whoever is next, on its list or another client's, now
+        # rather than at the next tick.
         await ask_for_refill()
 
     short = shared.short()
@@ -940,6 +951,35 @@ async def _settle_out_of_hours(
             session, campaign_id, tenant_id=tenant_id, max_attempts=max_attempts
         )
         await _settle_finished_campaign(session, tenant_id=tenant_id, campaign_id=campaign_id)
+
+
+#: People one visit may pass over before the other campaigns have their turn: each costs a pass
+#: through the dial gate, and every claim asks the engine again about the dials it lost.
+PASSED_OVER_PER_VISIT: Final = 12
+
+
+async def _use_the_lines(
+    tenant_id: UUID, campaign_id: UUID, lines: int, retry_policy: dict[str, Any]
+) -> dict[str, int]:
+    """Go on down the list while lines are left over from people it did not ring.
+
+    One claim is as many people as there are lines. When the next people are all ones the
+    campaign may not ring now (called by another campaign this week, on do-not-call since the
+    start), stopping there left the lines idle until the next tick: a list of thousands with a
+    long run of them called nobody for hours."""
+    total = await _dispatch_for_campaign(tenant_id, campaign_id, lines, retry_policy)
+    last = total
+    while (
+        last.get("passed_over")
+        and not last.get("shut_out")
+        and total["dialled"] < lines
+        and total["passed_over"] < PASSED_OVER_PER_VISIT
+    ):
+        last = await _dispatch_for_campaign(
+            tenant_id, campaign_id, lines - total["dialled"], retry_policy
+        )
+        total = {key: total.get(key, 0) + last.get(key, 0) for key in total | last}
+    return total
 
 
 async def _settle_each(settling: list[_Settling], failures: list[_TenantFailure]) -> None:
@@ -1112,7 +1152,8 @@ async def _dispatch_for_campaign(
     transaction being held open across an engine HTTP round trip.
     """
     max_attempts = int(retry_policy.get("max_attempts", DEFAULT_RETRY_POLICY["max_attempts"]))
-    dialled = blocked = exhausted = 0
+    dialled = blocked = exhausted = passed_over = 0
+    shut_out = False
 
     await _resolve_unconfirmed_dials(tenant_id, campaign_id)
     async with tenant_session(tenant_id) as session:
@@ -1329,6 +1370,7 @@ async def _dispatch_for_campaign(
             if not (await session.execute(_STILL_INCLUDED_SQL, {"id": contact_id})).scalar():
                 await _refuse_contact(session, contact_id, rule=CONTACT_LEFT_OUT_RULE, prior=prior)
                 blocked += 1
+                passed_over += 1
                 continue
 
             # THE BIG RED SWITCH, READ PAST THE CACHE — here and in the call-back loop the
@@ -1388,6 +1430,10 @@ async def _dispatch_for_campaign(
                     wait_s=_seconds_until(decision.opens_at),
                 )
                 blocked += 1
+                if (decision.rule or "") in _ABOUT_THE_PERSON:
+                    passed_over += 1
+                else:
+                    shut_out = True
                 continue
 
             # The campaign's own "skip people reached recently" (D-1046), after the gate so a
@@ -1409,6 +1455,7 @@ async def _dispatch_for_campaign(
                         wait_s=_seconds_until(skip_until),
                     )
                     blocked += 1
+                    passed_over += 1
                     continue
 
             try:
@@ -1502,6 +1549,7 @@ async def _dispatch_for_campaign(
                     )
                     lines_full = lines_full or rule in _LINE_LIMIT_RULES
                     blocked += 1
+                    passed_over += rule in _ABOUT_THE_PERSON
                     log.warning(
                         "campaign_dial_refused",
                         extra={
@@ -1538,7 +1586,18 @@ async def _dispatch_for_campaign(
     async with tenant_session(tenant_id) as session:
         await _settle_finished_campaign(session, tenant_id=tenant_id, campaign_id=campaign_id)
 
-    return {"dialled": dialled, "blocked": blocked, "exhausted": exhausted}
+    if shut_out:
+        await _hold_out_of_sharing(tenant_id, campaign_id)
+    return {
+        "dialled": dialled,
+        "blocked": blocked,
+        "exhausted": exhausted,
+        # Named only when there were any. Both are parts of `blocked`: people refused for
+        # themselves, after whom the next may still be rung, and whether the campaign, its agent
+        # or its account was refused, which the next would be too.
+        **({"passed_over": passed_over} if passed_over else {}),
+        **({"shut_out": 1} if shut_out else {}),
+    }
 
 
 async def _campaign_dial(
@@ -1901,6 +1960,8 @@ _HOLD_RULES: Final = frozenset({"engine_rate_limited", *ENGINE_DOWN_CODES})
 #: instant, so the contact waits until then, attempt refunded, instead of being re-claimed
 #: and refused every thirty minutes until it does.
 _PACING_RULES: Final = frozenset({PERSON_CONTACT_PACING_RULE, RECENTLY_CALLED_RULE})
+#: Refusals that say nothing about the next person on the list, whose turn it is then.
+_ABOUT_THE_PERSON: Final = PERSON_LEVEL_REFUSALS | _PACING_RULES | {PERSON_ON_A_CALL_RULE}
 _SETTLE_HOLD_WAIT = (
     "status = 'pending', next_attempt_at = now() + make_interval(secs => :wait), "
     "attempts = attempts - 1"

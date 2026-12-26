@@ -83,7 +83,7 @@ async def test_a_person_campaign_a_reached_is_skipped_by_campaign_b_until_the_we
     # Day 3: still inside the week.
     await _age_calls(tenant_id, 2)
     result = await _tick(tenant_id, second)
-    assert result == {"dialled": 0, "blocked": 1, "exhausted": 0}, result
+    assert result == {"dialled": 0, "blocked": 1, "exhausted": 0, "passed_over": 1}, result
     status, attempts, next_at = await _contact(tenant_id, second)
     assert (status, attempts) == ("pending", 0), "held, never settled, the attempt refunded"
     assert next_at > datetime.now(UTC) + timedelta(days=4), next_at
@@ -158,7 +158,7 @@ async def test_a_person_rung_three_times_today_waits_for_the_cap_not_thirty_minu
         tenant_id, agent_id, number_id, template_id, name="Capped", phones=("9876610005",)
     )
     result = await _tick(tenant_id, campaign)
-    assert result == {"dialled": 0, "blocked": 1, "exhausted": 0}, result
+    assert result == {"dialled": 0, "blocked": 1, "exhausted": 0, "passed_over": 1}, result
     status, attempts, next_at = await _contact(tenant_id, campaign)
     assert (status, attempts) == ("pending", 0)
     expected = datetime.now(UTC) + timedelta(hours=14)

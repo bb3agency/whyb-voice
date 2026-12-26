@@ -161,12 +161,12 @@ LIVE_STATUSES: Final[frozenset[str]] = frozenset({"scheduled", "dialing"})
 #: one.
 TERMINAL_STATUSES: Final[frozenset[str]] = frozenset(STATUSES) - LIVE_STATUSES
 
-#: What a client is told when we ran out of time without the gate ever saying anything —
-#: the worker was down, or the whole window passed inside one outage. Rare, and it must
-#: still be a sentence rather than a blank cell.
+#: What a client is told when we ran out of time without the gate ever saying anything: every
+#: line was in use all along, calling was halted or in maintenance, or the worker was down.
+#: It names none of them, because the row does not know which.
 UNATTEMPTED_REASON: Final[str] = (
-    "We were not able to place this call in time. Nothing blocked it — it simply did not "
-    "go out while it still made sense to."
+    "We could not place this call in time, and nobody was rung. The fault was not yours. "
+    "Please call them back."
 )
 
 
