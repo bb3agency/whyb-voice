@@ -81,9 +81,10 @@ class PromptStore:
             self.give_up("conversation_long")
 
     def give_up(self, why: str) -> None:
-        if self._name is not None:
+        name = self._name
+        if name is not None:
             logger.bind(why=why).info("prompt_store_left")
-            self._name, name = None, self._name
+            self._name = None
             self._work = asyncio.create_task(self._forget(name), name="prompt-store")
 
     async def close(self) -> None:
@@ -91,8 +92,9 @@ class PromptStore:
         self._closed = True
         if self._work is not None and not self._work.done():
             await asyncio.wait({self._work}, timeout=_MADE_WITHIN_S)
-        if self._name is not None:
-            self._name, name = None, self._name
+        name = self._name
+        if name is not None:
+            self._name = None
             await self._forget(name)
 
     async def _make(self) -> None:
