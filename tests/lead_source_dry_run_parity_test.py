@@ -82,3 +82,25 @@ async def test_a_stale_submission_is_reported_as_never_calling() -> None:
 
     fresh = await _dry_run(tenant_id, webhook_id, submitted_at=datetime.now(UTC).isoformat())
     assert fresh.would_call is True  # type: ignore[attr-defined]
+
+
+async def test_an_account_with_call_new_leads_off_is_reported_as_never_calling() -> None:
+    """The real path keeps the lead and answers `NO_FOLLOW_UP_RULE`.
+
+    FAILS IF: the test tells a business whose "Call new leads" is off that the call would be
+    placed."""
+    from apps.api.follow_ups.runner import ensure_call_new_leads
+    from apps.api.ingest.service import NO_FOLLOW_UP_RULE
+
+    tenant_id, _agent_id, webhook_id = await _tenant_with_ingest(
+        mapping={"phone": "phone", "name": "name"}
+    )
+    async with tenant_session(tenant_id) as session:
+        await ensure_call_new_leads(session, tenant_id=tenant_id)
+    on = await _dry_run(tenant_id, webhook_id)
+    assert on.would_call is True  # type: ignore[attr-defined]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(text("UPDATE follow_ups SET status = 'off'"))
+    off = await _dry_run(tenant_id, webhook_id)
+    assert off.would_call is False  # type: ignore[attr-defined]
+    assert [s.rule for s in off.steps if not s.ok] == [NO_FOLLOW_UP_RULE]  # type: ignore[attr-defined]

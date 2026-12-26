@@ -1587,7 +1587,8 @@ async def test_webhook(
             ),
         ),
     ]
-    follow_up = matching_new_lead_follow_up(await live_follow_ups(session, "new_lead"), config.id)
+    live = await live_follow_ups(session, "new_lead")
+    follow_up = matching_new_lead_follow_up(live, config.id)
     call_step = service.first_call_step(follow_up)
     caller = await service.new_lead_caller(
         session,
@@ -1679,6 +1680,25 @@ async def test_webhook(
                     "be saved but not dialled."
                 ),
                 rule=STALE_SUBMISSION_RULE,
+            )
+        )
+        return LeadSourceDryRunOut(would_call=False, steps=steps)
+
+    # An account that never had "Call new leads" is given it, on, with its first lead.
+    off = follow_up is None and (live or await service.call_new_leads(session) is not None)
+    if off or (follow_up is not None and call_step is None):
+        steps.append(
+            LeadSourceDryRunStepOut(
+                step="agent",
+                ok=False,
+                detail=(
+                    "No live Follow-up calls new leads from this source — the lead would be "
+                    "saved but not dialled."
+                    if off
+                    else "Your Follow-up for new leads does not start with a call, so nobody is "
+                    "dialled at once."
+                ),
+                rule=service.NO_FOLLOW_UP_RULE if off else None,
             )
         )
         return LeadSourceDryRunOut(would_call=False, steps=steps)
