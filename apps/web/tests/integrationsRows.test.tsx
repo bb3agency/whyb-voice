@@ -183,7 +183,9 @@ describe("Zapier, Make and Pabbly (D-1222)", () => {
     const { button, line } = await row("Results go to");
     expect(line.textContent).toContain("Zapier");
     fireEvent.click(button);
-    expect(screen.getByRole("table", { name: "Your destinations" }).textContent).toContain("What happens next is set in Zapier");
+    const list = screen.getByRole("list", { name: "Your destinations" });
+    fireEvent.click(within(list).getByRole("button", { name: /^About what is sent to / }));
+    expect(list.textContent).toContain("What happens next is set in Zapier");
   });
 
   it("tells a link's service by its host alone", () => {

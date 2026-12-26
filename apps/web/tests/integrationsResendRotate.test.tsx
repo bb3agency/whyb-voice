@@ -92,7 +92,7 @@ describe("a delivery that finally failed", () => {
         true,
       ),
     );
-    expect(await screen.findByText("Sent again")).toBeTruthy();
+    expect(await screen.findByText(/Sent again/)).toBeTruthy();
   });
 
   it("is not offered to a reader who cannot change integrations", async () => {

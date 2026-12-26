@@ -1,20 +1,22 @@
 "use client";
 
 /**
- * "How customers see you" for a connected number: what Meta holds now, with Change picture and
- * Edit details. The name is Meta's to change, after its own review, so it links there.
+ * "Customers see your name, picture and address" for a connected number: opened, what Meta holds
+ * now, with Change picture and Edit details. The name is Meta's to change, after its own review, so it links there.
  *
  * A profile that could not be read says so. It is never drawn empty, because an owner would take
  * that for a profile that was wiped.
  */
 
 import { useId, useState } from "react";
+import { Eye } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type ActionFeedback } from "@/components/arc/feedback";
 import { Drawer } from "@/components/console/drawer";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { OpenUnder, RowOpener, SentenceRow } from "@/components/callSentence";
+import { TEXT_ACTION } from "@/components/console/section";
 import { useFormValidation } from "@/components/formValidation";
-import { NoticeBox, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
 import {
@@ -69,7 +71,8 @@ export type PictureSave = {
   feedback: ActionFeedback<PictureToSave>;
 };
 
-export function ProfileCard({
+/** A row of a `SentenceList`, for a number Meta still answers us about. */
+export function CustomersSee({
   session,
   account,
   profile,
@@ -90,38 +93,71 @@ export function ProfileCard({
   const sent = picture.mutation.variables?.accountId === account.id ? picture.mutation.variables : undefined;
   const saving = sent !== undefined && picture.mutation.isPending;
   const chosen = usePictureUrl(sent && !picture.mutation.isError ? sent.picture : null);
-  const reachable = account.token_state !== "invalid";
   const data = profile.data;
 
   const category = data?.category
     ? (form.data?.categories.find((c) => c.id === data.category)?.label ?? null)
     : null;
   const bare = data && !data.description && !data.address && !data.email && data.websites.length === 0;
+  const [open, setOpen] = useState(false);
+  // A picture that was refused is said where it was chosen.
+  const refused = sent && picture.feedback.error != null;
+  const row = { icon: Eye, place: "green", plain: true } as const;
 
-  return (
-    <Section headingLevel={3} title="How customers see you">
-      {!reachable ? (
-        <p className="text-body text-ink-muted">We can read this again once you reconnect.</p>
-      ) : profile.isPending ? (
-        <Skeleton rows={4} />
-      ) : profile.isError ? (
+  if (profile.isPending) {
+    return (
+      <SentenceRow {...row}>
+        <Skeleton rows={1} />
+      </SentenceRow>
+    );
+  }
+  if (profile.isError) {
+    return (
+      <SentenceRow {...row}>
         <ProblemNotice what="Your WhatsApp profile did not load." error={profile.error} onRetry={() => void profile.refetch()} />
-      ) : data?.state !== "ok" ? (
-        <NoticeBox
-          tone="neutral"
-          title="Meta did not show us your profile just now."
-          role="status"
-          action={
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => void profile.refetch()}>
-              Try again
-            </button>
-          }
-        />
-      ) : (
+      </SentenceRow>
+    );
+  }
+  if (data?.state !== "ok") {
+    return (
+      <SentenceRow
+        {...row}
+        end={
+          <button type="button" className={`${TEXT_ACTION} mx-0 -mr-2`} onClick={() => void profile.refetch()}>
+            Try again
+          </button>
+        }
+      >
+        <span role="status">Meta did not show us your profile just now.</span>
+      </SentenceRow>
+    );
+  }
+  const seen = [
+    "name",
+    data.picture_url || chosen ? "picture" : null,
+    bare ? null : "details",
+  ].filter((part) => part !== null);
+  return (
+    <SentenceRow {...row} end={<RowOpener label="Change" about="how customers see you" open={open || Boolean(refused)} onPress={() => setOpen(!open)} />}>
+      Customers see{" "}
+      <b className="font-semibold">
+        {seen.length < 2 ? "only your name" : `your ${seen.slice(0, -1).join(", ")} and ${seen.at(-1)}`}
+      </b>
+      {account.profile_error && !account.setup_error ? (
+        <span role="status" className="mt-0.5 block text-meta text-warn">
+          Your details are not on WhatsApp yet.{" "}
+          {account.profile_error === "whatsapp_profile_refused"
+            ? "Meta refused one of them. Press Change to fix it."
+            : "Meta was busy. Press Check now to try again."}
+        </span>
+      ) : bare ? (
+        <span className="mt-0.5 block text-meta text-ink-muted">Add what you do and where you are.</span>
+      ) : null}
+      <OpenUnder open={open || Boolean(refused)}>
         <div className="space-y-3">
           <ChatProfile
             pictureUrl={chosen ?? data.picture_url}
-            missing={bare ? "No details yet. Add what you do and where you are." : undefined}
+            missing={bare ? "No details yet." : undefined}
             details={{
               name: account.verified_name,
               number: account.display_phone_number,
@@ -148,9 +184,7 @@ export function ProfileCard({
               Edit details
             </button>
           </div>
-          {sent && picture.feedback.error != null && (
-            <ProblemNotice error={picture.feedback.error} onRetry={() => picture.feedback.run(sent)} />
-          )}
+          {refused && <ProblemNotice error={picture.feedback.error} onRetry={() => picture.feedback.run(sent)} />}
           {/* A declined name has this same way out on its own step. */}
           {account.name_status !== "DECLINED" && <p className="flex flex-wrap items-center gap-x-4 text-meta text-ink-muted">
             <a href={managerUrl} target="_blank" rel="noreferrer" className={TEXT_ACTION}>
@@ -162,7 +196,7 @@ export function ProfileCard({
             </Why>
           </p>}
         </div>
-      )}
+      </OpenUnder>
       {editing && data && form.data && (
         <EditDetails
           session={session}
@@ -172,7 +206,7 @@ export function ProfileCard({
           onClose={() => setEditing(false)}
         />
       )}
-    </Section>
+    </SentenceRow>
   );
 }
 

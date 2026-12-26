@@ -16,6 +16,7 @@ import {
   WHATSAPP_DETAIL_ROUTES,
   WHATSAPP_READY,
 } from "./fixtures/whatsapp";
+import { chooseIn } from "./campaignFixtures";
 import { problem, renderClientPage, type Routes } from "./harness";
 import { everyRowOpen } from "./rows";
 
@@ -209,15 +210,19 @@ describe("before connecting", () => {
   });
 });
 
+/** Opens what Meta holds, under "Customers see your name…". */
+const openProfile = async () => fireEvent.click(await screen.findByRole("button", { name: /^Change ?: how customers see you/ }));
+
 describe("a connected number", () => {
   it("shows the steps with what each waits for", async () => {
     await screenWith(NEW);
     // On the account's box and on its row, and in full inside the row.
     expect(await screen.findAllByText("3 of 5 done", { selector: "[data-pill]" })).toHaveLength(2);
     expect(screen.getByText("Setting up, 3 of 5 done")).toBeTruthy();
+    expect(screen.getByText("Business name, Ready-made messages")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "See the steps" }));
     expect(screen.getByText("In review at Meta.")).toBeTruthy();
     expect(screen.getByText("3 of 12 approved. Meta takes up to 24 hours.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
   });
 
   it("says why the name was declined and where to change it", async () => {
@@ -245,7 +250,7 @@ describe("a connected number", () => {
     expect(screen.getByText("Not known now")).toBeTruthy();
     expect(screen.queryByText("Quality high")).toBeNull();
     expect(screen.queryByText("12 of 12 approved.")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    await chooseIn(/^More actions for \+91/, "Disconnect");
     expect(await screen.findByText("Nothing is being sent from this number now.")).toBeTruthy();
   });
 
@@ -271,10 +276,11 @@ describe("a connected number", () => {
   it("calls payment working only from a message Meta billed, and a refusal a problem with one button", async () => {
     const first = await screenWith({});
     expect(await screen.findByText("Not confirmed")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Add payment in Meta" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add in Meta: payment" })).toBeTruthy();
     first.unmount();
     const second = await screenWith({ payment: "working", last_charged_at: "2026-12-18T06:00:00Z" });
     expect(await screen.findByText("Working")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "About paying for messages" }));
     expect(screen.getByText(/Meta last billed a message on/)).toBeTruthy();
     second.unmount();
     await screenWith({
@@ -284,7 +290,7 @@ describe("a connected number", () => {
       last_send_error_at: "2026-12-18T06:00:00Z",
     });
     expect(await screen.findAllByText("Payment problem")).toHaveLength(3);
-    expect(screen.getByRole("link", { name: "Fix payment in Meta" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Fix in Meta: payment" })).toBeTruthy();
     // Said once: the failed message is the same fact.
     expect(screen.queryByText("Last message not delivered")).toBeNull();
   });
@@ -296,6 +302,7 @@ describe("a connected number", () => {
     expect(screen.queryByText(/No details yet/)).toBeNull();
     state = "ok";
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await openProfile();
     expect(await screen.findByText("Shopping and Retail")).toBeTruthy();
   });
 
@@ -310,6 +317,7 @@ describe("a connected number", () => {
             : { ...PROFILE, description: "Rice only" },
       },
     );
+    await openProfile();
     const edit = await screen.findByRole("button", { name: "Edit details" });
     await waitFor(() => expect(edit.hasAttribute("disabled")).toBe(false));
     fireEvent.click(edit);
@@ -329,7 +337,7 @@ describe("a connected number", () => {
 
   it("opens what was sent, with numbers by their last four digits", async () => {
     await screenWith({});
-    fireEvent.click(await screen.findByRole("button", { name: "See history" }));
+    fireEvent.click(await screen.findByRole("button", { name: "See the messages sent" }));
     const drawer = await screen.findByRole("dialog", { name: "Messages we sent" });
     expect((await within(drawer).findByRole("link", { name: "Ravi" })).getAttribute("href")).toContain("/c/acme/leads/");
     expect(within(drawer).getByText("Number ending 7890")).toBeTruthy();
@@ -340,7 +348,7 @@ describe("a connected number", () => {
   it("keeps an operator's view on the way from a sent message to its lead", async () => {
     window.history.replaceState(null, "", "/c/acme/integrations?view=admin");
     await screenWith({});
-    fireEvent.click(await screen.findByRole("button", { name: "See history" }));
+    fireEvent.click(await screen.findByRole("button", { name: "See the messages sent" }));
     const drawer = await screen.findByRole("dialog", { name: "Messages we sent" });
     const lead = await within(drawer).findByRole("link", { name: "Ravi" });
     expect(new URL(lead.getAttribute("href") ?? "", "https://app.whybvoice.com").searchParams.get("view")).toBe("admin");
@@ -362,16 +370,19 @@ describe("a connected number", () => {
 
   it("offers no new PIN for a number kept on the phone's app", async () => {
     await screenWith({ onboarding: "business_app" });
-    await screen.findByText("Messages sent");
+    await screen.findByText("Messages sent from this number");
     expect(screen.queryByRole("button", { name: "Set a new PIN" })).toBeNull();
   });
 
   it("changes nothing for somebody who may only look", async () => {
     await screenWith({}, { "/v1/me": { ...OWNER, role: "staff", permissions: ["org:read"] } });
+    await openProfile();
     const edit = await screen.findByRole("button", { name: "Edit details" });
-    for (const button of [edit, screen.getByRole("button", { name: "Disconnect" }), screen.getByRole("button", { name: /Check now/ })]) {
+    for (const button of [edit, screen.getByRole("button", { name: /Check now/ })]) {
       expect(button.hasAttribute("disabled")).toBe(true);
     }
+    fireEvent.keyDown(screen.getByRole("button", { name: /^More actions for \+91/ }), { key: "Enter" });
+    expect((await screen.findByRole("menuitem", { name: "Disconnect" })).getAttribute("aria-disabled")).toBe("true");
   });
 });
 

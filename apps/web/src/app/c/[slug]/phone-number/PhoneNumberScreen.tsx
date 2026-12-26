@@ -357,7 +357,7 @@ function SaveNumberRow({ messages, session }: { messages: ReturnType<typeof useC
       <b className="font-semibold">{about}</b>
       {stuck ? <span className="text-warn"> Paused</span> : mine && !mine.enabled ? null : <span className="text-ink-muted"> {mine ? "On" : "Did not load"}</span>}
       <OpenUnder open={open}>
-        <CallerMessagesPanel session={session} only="save_number" title="The message they get" />
+        <CallerMessagesPanel session={session} only="save_number" />
       </OpenUnder>
     </SentenceRow>
   );

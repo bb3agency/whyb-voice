@@ -2,11 +2,12 @@
 
 import { MessagesSquare } from "lucide-react";
 
+import { RowCards } from "@/components/callSentence";
 import { CallerMessagesPanel } from "@/components/whatsapp/CallerMessages";
 import { useCallerMessages, type CallerMessage } from "@/lib/api/callerMessages";
 import type { Session } from "@/lib/api/client";
 
-import { RowBody, RowValue } from "@/components/console/rowValue";
+import { RowValue } from "@/components/console/rowValue";
 import { FoldSection, NOT_LOADED } from "../campaigns/FoldSection";
 import { CALLER_MESSAGES } from "./anchors";
 
@@ -40,9 +41,9 @@ export function CallerMessagesRow({ session }: { session: Session }) {
       }
       done={on.length > 0 && on.every((message) => message.sends)}
     >
-      <RowBody>
-        <CallerMessagesPanel session={session} title="Which ones they get" />
-      </RowBody>
+      <RowCards>
+        <CallerMessagesPanel session={session} />
+      </RowCards>
     </FoldSection>
   );
 }

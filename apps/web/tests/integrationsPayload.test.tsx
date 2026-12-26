@@ -153,7 +153,7 @@ describe("the retained delivery body", () => {
     expect(calls.filter((c) => c.path.endsWith("/payload"))).toEqual([]);
     expect(screen.queryByText(BODY)).toBeNull();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^See it/ }));
 
     await showExact();
     expect(await screen.findByText(BODY)).toBeTruthy();
@@ -177,7 +177,7 @@ describe("the retained delivery body", () => {
     });
     const payloadPath = "/v1/integrations/deliveries/d1/payload";
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^See it/ }));
     await showExact();
     expect(await screen.findByText(BODY)).toBeTruthy();
     expect(calls.filter((c) => c.path === payloadPath)).toHaveLength(1);
@@ -185,7 +185,7 @@ describe("the retained delivery body", () => {
     fireEvent.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: /^Close/ })[0]!);
     await waitFor(() => expect(screen.queryByText(BODY)).toBeNull());
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^See it/ }));
     await showExact();
     expect(await screen.findByText(BODY)).toBeTruthy();
     expect(calls.filter((c) => c.path === payloadPath)).toHaveLength(2);
@@ -201,7 +201,7 @@ describe("the retained delivery body", () => {
       "/v1/integrations/deliveries/d1/payload": PAYLOAD,
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^See it/ }));
     await showExact();
     expect(await screen.findByText(BODY)).toBeTruthy();
     fireEvent.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: /^Close/ })[0]!);
@@ -213,8 +213,8 @@ describe("the retained delivery body", () => {
     await renderClientPage(page, { ...routes({ "/v1/me": STAFF }) });
 
     // The delivery itself is still there — "did it arrive?" is staff's question too.
-    expect(await screen.findByText("Arrived", { ignore: "option" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+    expect(await screen.findByText(/Arrived/, { ignore: "option" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^See it/ })).toBeNull();
   });
 
   it("states the absence rather than offering a link into a refusal", async () => {
@@ -227,7 +227,7 @@ describe("the retained delivery body", () => {
     expect(
       await screen.findByText("No copy"),
     ).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^See it/ })).toBeNull();
   });
 
   it("shows a refusal, not an empty panel, when the copy is gone", async () => {
@@ -245,7 +245,7 @@ describe("the retained delivery body", () => {
       }),
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^See it/ }));
 
     const refusal = await screen.findByRole("alert");
     expect(refusal.textContent).toContain(
@@ -265,7 +265,7 @@ describe("the retained delivery body", () => {
       },
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^See it/ }));
 
     // The number is the SERVER's, and the sentence says our copy stops — a partial body
     // shown as if it were whole is a forensic record that lies.
@@ -298,13 +298,13 @@ describe("the payload offer when we could not check the permission", () => {
     });
 
     // The delivery log itself is unaffected — that read succeeded.
-    expect(await screen.findByText("Arrived", { ignore: "option" })).toBeTruthy();
+    expect(await screen.findByText(/Arrived/, { ignore: "option" })).toBeTruthy();
     // The sentence is PRESENT. "No View button" is also true of a staff user, of an
     // empty log, and of a card that failed to render at all.
     expect(container.textContent).toContain(
       "We could not check whether you can open a delivered payload",
     );
-    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^See it/ })).toBeNull();
   });
 
   it("stays quiet for a reader who genuinely lacks the permission", async () => {
@@ -316,9 +316,9 @@ describe("the payload offer when we could not check the permission", () => {
       ...routes({ "/v1/me": STAFF }),
     });
 
-    expect(await screen.findByText("Arrived", { ignore: "option" })).toBeTruthy();
+    expect(await screen.findByText(/Arrived/, { ignore: "option" })).toBeTruthy();
     expect(container.textContent).not.toContain("open a delivered payload");
-    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^See it/ })).toBeNull();
   });
 
   it("says nothing at all to a reader who has it", async () => {
@@ -326,7 +326,7 @@ describe("the payload offer when we could not check the permission", () => {
     // refusal stops being read.
     const { container } = await renderClientPage(page, { ...routes() });
 
-    expect(await screen.findByRole("button", { name: "Open" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^See it/ })).toBeTruthy();
     expect(container.textContent).not.toContain("open a delivered payload");
   });
 });
@@ -414,8 +414,8 @@ describe("why a delivery did not arrive", () => {
         delivery({ id: "d3" }),
       ],
     });
-    const log = await screen.findByRole("region", { name: "Delivery log" });
-    const toggles = within(log).getAllByText("Why?");
+    const log = await screen.findByRole("list", { name: "Delivery log" });
+    const toggles = within(log).getAllByRole("button", { name: /^Why\?/ });
     expect(toggles).toHaveLength(1);
     fireEvent.click(toggles[0]!);
     expect(within(log).getByText(why)).toBeTruthy();

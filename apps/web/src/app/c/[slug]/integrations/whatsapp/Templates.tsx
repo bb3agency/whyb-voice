@@ -12,9 +12,10 @@
 import { useId, useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { ListCard } from "@/components/callSentence";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
+import { ProblemNotice, Skeleton } from "@/components/ui";
 import { MessagePreview } from "@/components/whatsapp/MessagePreview";
 import { Why } from "@/components/why";
 import type { Session } from "@/lib/api/client";
@@ -79,15 +80,18 @@ export function Templates({
   );
 
   return (
-    <Section
-      headingLevel={3}
+    <ListCard
       title="Ready-made messages"
-      description="Chats must start with one Meta has approved."
-      info={<p>{`Meta reviews each one in up to ${TEMPLATE_REVIEW_HOURS} hours.`}</p>}
-      action={
+      info={
+        <>
+          <p>Chats must start with one Meta has approved.</p>
+          <p>{`Meta reviews each one in up to ${TEMPLATE_REVIEW_HOURS} hours.`}</p>
+        </>
+      }
+      end={
         <button
           type="button"
-          className={SECONDARY_BUTTON_SM}
+          className={TEXT_ACTION}
           disabled={!canWrite || account.status !== "connected"}
           onClick={() => setAdding(true)}
         >
@@ -97,7 +101,7 @@ export function Templates({
     >
       {adding && <NewMessage session={session} account={account} onClose={() => setAdding(false)} />}
       {unsent && (
-        <div className="mb-3 flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line py-3">
           <p className="text-body text-ink">Some standard messages did not reach Meta.</p>
           <ActionButton
             variant="secondary-sm"
@@ -117,26 +121,30 @@ export function Templates({
         </div>
       )}
       {templates.error && templates.data && (
-        <div className="mb-3">
+        <div className="py-3">
           <ProblemNotice what="Your ready-made messages did not load again." error={templates.error} onRetry={() => void templates.refetch()} />
         </div>
       )}
       {templates.isPending ? (
-        <Skeleton rows={4} />
+        <div className="py-3">
+          <Skeleton rows={4} />
+        </div>
       ) : !templates.data ? (
-        <ProblemNotice
-          what="Your ready-made messages did not load."
-          error={templates.error ?? new Error("Your ready-made messages did not load.")}
-          onRetry={() => void templates.refetch()}
-        />
+        <div className="py-3">
+          <ProblemNotice
+            what="Your ready-made messages did not load."
+            error={templates.error ?? new Error("Your ready-made messages did not load.")}
+            onRetry={() => void templates.refetch()}
+          />
+        </div>
       ) : templates.data.filter((t) => t.account_id === account.id).length === 0 ? (
-        <p className="text-body text-ink-muted">
+        <p className="py-3 text-body text-ink-muted">
           {account.templates_submitted
             ? "No messages yet."
             : "WHYB Voice's standard messages are on their way to Meta."}
         </p>
       ) : (
-        <ul className="divide-y divide-line border-t border-line">
+        <ul className="divide-y divide-line">
           {grouped(templates.data.filter((t) => t.account_id === account.id)).map((group) => (
             <MessageRow
               key={group.key}
@@ -149,7 +157,7 @@ export function Templates({
           ))}
         </ul>
       )}
-    </Section>
+    </ListCard>
   );
 }
 
@@ -181,20 +189,18 @@ function MessageRow({
   // Opened on the language that needs the owner, when one does.
   const startWith = group.templates.find((t) => NEEDS_OWNER.has(t.status)) ?? first;
   return (
-    <li className="py-3 last:pb-0">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <div className="min-w-0 grow basis-60">
-          <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{titleOf(first)}</p>
-          <p className="text-meta text-ink-muted">
-            {group.templates.map((t) => templateLanguageLabel(t.language)).join(", ")}
-          </p>
-        </div>
-        <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+    <li className="py-3">
+      <div className="flex items-center gap-3">
+        <p className="min-w-0 flex-1 text-body leading-snug text-ink [overflow-wrap:anywhere]">
+          <b className="font-semibold">{titleOf(first)}</b>{" "}
+          <span className="text-ink-muted">{group.templates.map((t) => templateLanguageLabel(t.language)).join(", ")}</span>{" "}
           {same ? (
             <StatusPill tone={state.tone}>{state.text}</StatusPill>
           ) : (
             <StatusPill tone="neutral">{`${approved} of ${group.templates.length} approved`}</StatusPill>
           )}
+        </p>
+        <span className="-mr-2 flex shrink-0 items-center gap-x-1 sm:gap-x-2 [&>*]:mx-0">
           <button
             type="button"
             className={TEXT_ACTION}
@@ -262,7 +268,7 @@ function LanguageRow({
   const state = templateState(t.status);
   const details = detailsOf(t);
   return (
-    <li className="mt-2">
+    <li className="mt-1.5">
       {named && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-ink">
           {templateLanguageLabel(t.language)}

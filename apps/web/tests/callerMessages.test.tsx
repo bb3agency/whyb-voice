@@ -72,7 +72,7 @@ describe("Messages to your callers", () => {
     ["removed", "English callers get nothing. The English message was removed at Meta.", "Send it again: Save our number"],
   ] as const)("says who gets nothing when only the English is missing: %s", async (english, words, button) => {
     await shown({ state: "ready", enabled: true, languages: ["hi"], english });
-    expect((await screen.findAllByText((_, el) => el?.tagName === "P" && el.textContent?.trim() === words)).length).toBe(2);
+    expect((await screen.findAllByText((_, el) => el?.tagName === "SPAN" && el.children.length === 0 && el.textContent?.trim() === words)).length).toBe(2);
     expect(screen.getAllByText("Goes in Hindi.")).toHaveLength(2);
     if (button) expect((await screen.findAllByRole(english === "refused" ? "link" : "button", { name: button })).length).toBeGreaterThan(0);
   });
@@ -120,7 +120,7 @@ describe("Messages to your callers", () => {
       languages: ["en", "hi"],
       last: { at: "2026-12-19T10:40:00Z", sent: false, reason: "whatsapp_unanswered" },
     });
-    expect(await screen.findAllByText(/Goes in English and Hindi\. Last one not sent, .* did not answer/)).toHaveLength(2);
+    expect(await screen.findAllByText((_, el) => el?.tagName === "SPAN" && /^Goes in English and Hindi\. Last one not sent, .* did not answer/.test(el.textContent ?? ""))).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Read the message Missed your call" }));
     expect(screen.getByText("This is [your business name]. We tried to call you. Thank you.")).toBeTruthy();
   });

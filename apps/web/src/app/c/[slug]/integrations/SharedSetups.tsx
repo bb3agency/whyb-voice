@@ -8,13 +8,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { PhoneCall, Plus } from "lucide-react";
+import { PhoneCall } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { ListCard, RowCards } from "@/components/callSentence";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
 import { IconTile } from "@/components/console/iconTile";
+import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION } from "@/components/console/section";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useActionSetups, useConnectionsStatus, useCredentials, useSaveSetups } from "@/lib/api/actions";
@@ -103,11 +105,30 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
   );
   const openedRow = rows.find((parts) => parts.some((p) => p.id === opened?.id));
   const takenNames = setups.data?.map((s) => s.name) ?? [];
-  const add = (
-    <button type="button" className={`${SECONDARY_BUTTON_SM} whitespace-nowrap`} disabled={!canWrite} onClick={() => setAdding("choosing")}>
-      <Plus aria-hidden className="h-3.5 w-3.5" />
+  const add = (look: string) => (
+    <button type="button" className={look} disabled={!canWrite} onClick={() => setAdding("choosing")}>
       Add an integration
     </button>
+  );
+
+  // In sight, on a phone too: an integration set up here does nothing until an agent has it and a
+  // campaign or line has it on.
+  const steps = (
+    <p className="text-meta text-ink-muted">
+      Set it up here, allow it for{" "}
+      <Link href={href(`/c/${session.orgSlug}/agents`)} className={STEP_LINK}>
+        your agents
+      </Link>
+      , then switch it on in a{" "}
+      <Link href={href(`/c/${session.orgSlug}/campaigns`)} className={STEP_LINK}>
+        campaign
+      </Link>{" "}
+      or{" "}
+      <Link href={href(`/c/${session.orgSlug}/inbound`)} className={STEP_LINK}>
+        line
+      </Link>
+      .
+    </p>
   );
 
   const toFix = rows.filter((parts) => integrationProblem(parts, creds.data)).length;
@@ -119,7 +140,6 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
         title="Used on calls"
         tone="people"
         icon={PhoneCall}
-        info={<p>To save somewhere else for one campaign or line, customise it on that campaign&rsquo;s or line&rsquo;s page.</p>}
         value={
           <RowValue chip={toFix > 0 ? `${toFix} to fix` : null}>
             {setups.data
@@ -131,67 +151,58 @@ export function SharedSetups({ session, canWrite }: { session: Session; canWrite
         }
         done={rows.length > 0 && toFix === 0}
       >
-        {/* In sight in the open row, on a phone too: an integration set up here does nothing until 2 and 3. */}
-        <ol aria-label="How to use one" className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-meta text-ink-muted">
-          <li>1. Set it up here, once.</li>
-          <li>
-            2. Allow it for{" "}
-            <Link href={href(`/c/${session.orgSlug}/agents`)} className={STEP_LINK}>
-              your agents
-            </Link>
-            .
-          </li>
-          <li>
-            3. Switch it on in a{" "}
-            <Link href={href(`/c/${session.orgSlug}/campaigns`)} className={STEP_LINK}>
-              campaign
-            </Link>{" "}
-            or{" "}
-            <Link href={href(`/c/${session.orgSlug}/inbound`)} className={STEP_LINK}>
-              line
-            </Link>
-            .
-          </li>
-        </ol>
         {setups.isPending ? (
           <Skeleton rows={3} label="Loading integrations…" />
         ) : !setups.data ? (
           <ProblemNotice what="What your agents use on calls did not load." error={setups.error} onRetry={() => void setups.refetch()} />
-        ) : rows.length === 0 ? (
-          <EmptyState illustration={<EmptySketch kind="deliveries" />} message="Nothing is set up yet." action={add} />
         ) : (
-          <AccountFixes session={session} accounts={creds.data}>
-            {(fixFor) => (
-              <ul className="-my-4 divide-y divide-line">
-                {rows.map((parts) => {
-                  const title = integrationTitle(parts, eg);
-                  const users = everyone(parts.map((p) => p.used_by));
-                  const id = parts[0]!.id;
-                  return (
-                    <ActionRow
-                      key={id}
-                      title={title}
-                      summary={integrationSummary(parts, creds.data)}
-                      logo={integrationLogo(parts)}
-                      icon={JOB_ICONS[jobOf(parts[0]!).id]}
-                      problem={integrationProblem(parts, creds.data)}
-                      note={
-                        parts.every((p) => p.every_agent)
-                          ? "Every agent"
-                          : users.length > 0
-                            ? `Used by ${namesOf(users)}`
-                            : "No agent uses it yet"
-                      }
-                      fix={canWrite ? fixFor(parts[0], title, () => setOpened({ id, changing: true })) : null}
-                      open={{ label: "Open", onClick: () => setOpened({ id, changing: false }) }}
-                    />
-                  );
-                })}
-              </ul>
+          <RowCards>
+            {rows.length === 0 ? (
+              <Panel>
+                <EmptyState illustration={<EmptySketch kind="deliveries" />} message="Nothing is set up yet." action={add(SECONDARY_BUTTON_SM)} />
+                {steps}
+              </Panel>
+            ) : (
+              <ListCard
+                title={rows.length === 1 ? "1 integration" : `${rows.length} integrations`}
+                info={<p>To save somewhere else for one campaign or line, customise it on that campaign&rsquo;s or line&rsquo;s page.</p>}
+                end={add(TEXT_ACTION)}
+              >
+                <AccountFixes session={session} accounts={creds.data}>
+                  {(fixFor) => (
+                    <ul className="divide-y divide-line">
+                      {rows.map((parts) => {
+                        const title = integrationTitle(parts, eg);
+                        const users = everyone(parts.map((p) => p.used_by));
+                        const id = parts[0]!.id;
+                        return (
+                          <ActionRow
+                            key={id}
+                            title={title}
+                            summary={integrationSummary(parts, creds.data)}
+                            logo={integrationLogo(parts)}
+                            icon={JOB_ICONS[jobOf(parts[0]!).id]}
+                            problem={integrationProblem(parts, creds.data)}
+                            note={
+                              parts.every((p) => p.every_agent)
+                                ? "Every agent"
+                                : users.length > 0
+                                  ? `Used by ${namesOf(users)}`
+                                  : "No agent uses it yet"
+                            }
+                            fix={canWrite ? fixFor(parts[0], title, () => setOpened({ id, changing: true })) : null}
+                            open={{ label: "Open", onClick: () => setOpened({ id, changing: false }) }}
+                          />
+                        );
+                      })}
+                    </ul>
+                  )}
+                </AccountFixes>
+                <div className="border-t border-line py-3">{steps}</div>
+              </ListCard>
             )}
-          </AccountFixes>
+          </RowCards>
         )}
-        {rows.length > 0 ? <div className="mt-4 border-t border-line pt-4">{add}</div> : null}
       </FoldSection>
 
       <FootedDrawer

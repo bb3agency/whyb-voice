@@ -101,6 +101,8 @@ function routes(over: Record<string, unknown> = {}) {
   };
 }
 
+/** The first destination's row is on screen, named by its address without "https://". */
+const shownRow = () => screen.findAllByText((_, el) => el?.tagName === "LI" && Boolean(el.textContent?.includes(URL_A.replace("https://", ""))));
 const stopButtons = (): HTMLElement[] =>
   screen.queryAllByRole("button", { name: /^Stop sending events to / });
 
@@ -123,12 +125,9 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
       }),
     });
 
-    await screen.findByText(URL_A);
-    // "Stop sending events", not "Turn off": it deletes the destination, and there is no turning back on.
-    expect(stopButtons().map((b) => b.textContent)).toEqual([
-      "Stop sending events",
-      "Stop sending events",
-    ]);
+    await shownRow();
+    // "Stop", not "Turn off": it deletes the destination, and there is no turning back on.
+    expect(stopButtons().map((b) => b.textContent)).toEqual(["Stop", "Stop"]);
     // …and each button's accessible name carries its own row, so two endpoints are two
     // distinct announcements.
     expect(stopButtons().map((b) => b.getAttribute("aria-label"))).toEqual([
@@ -140,7 +139,7 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
   it("sends nothing on the first press and names the endpoint and the cost", async () => {
     const { calls } = await renderClientPage(<IntegrationsPage />, routes());
 
-    await screen.findByText(URL_A);
+    await shownRow();
     fireEvent.click(stopButtons()[0]);
 
     const dialog = await screen.findByRole("dialog");
@@ -159,7 +158,7 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
       "/v1/integrations/endpoints/e1": {},
     });
 
-    await screen.findByText(URL_A);
+    await shownRow();
     fireEvent.click(stopButtons()[0]);
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
@@ -179,7 +178,7 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
   it("keeps the feed running when the client backs out", async () => {
     const { calls } = await renderClientPage(<IntegrationsPage />, routes());
 
-    await screen.findByText(URL_A);
+    await shownRow();
     fireEvent.click(stopButtons()[0]);
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
@@ -203,7 +202,7 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
       }),
     });
 
-    await screen.findByText(URL_A);
+    await shownRow();
     fireEvent.click(stopButtons()[0]);
     fireEvent.click(
       within(await screen.findByRole("dialog")).getByRole("button", {
@@ -223,7 +222,7 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
   it("is a real modal: labelled, described, and focus is inside it", async () => {
     await renderClientPage(<IntegrationsPage />, routes());
 
-    await screen.findByText(URL_A);
+    await shownRow();
     fireEvent.click(stopButtons()[0]);
 
     const dialog = await screen.findByRole("dialog");
@@ -252,7 +251,7 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
       }),
     });
 
-    await screen.findByText(URL_A);
+    await shownRow();
     expect(container.textContent).toContain(
       "Stopped. Add it again to restart.",
     );
@@ -268,7 +267,7 @@ describe("stopping an endpoint is confirmed, named and explained", () => {
       }),
     });
 
-    await screen.findByText(URL_A);
+    await shownRow();
     expect((stopButtons()[0] as HTMLButtonElement).disabled).toBe(true);
   });
 });

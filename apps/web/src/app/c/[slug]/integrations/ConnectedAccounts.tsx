@@ -25,7 +25,10 @@ import { KeyRound, Plus } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { AskUs } from "@/components/askUs/AskUs";
+import { RowMenu } from "@/components/arc/menu";
+import { OpenUnder, RowCards, RowEnds, ThingRow } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
+import { IconTile } from "@/components/console/iconTile";
 import { Panel } from "@/components/console/panel";
 import { TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
@@ -63,7 +66,7 @@ import { EVEN_ROWS, OPEN_ALL_UNDER, RowValue } from "@/components/console/rowVal
 import { FoldGroup, FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
 import { INTEGRATIONS_ON_CALLS, INTEGRATION_ACCOUNTS, INTEGRATION_KEYS } from "./anchors";
 import { CallerMessagesRow } from "./CallerMessagesRow";
-import { AccountLine, KeyBox, KeyGrid, ServiceBox, ServiceGrid } from "./ProviderBox";
+import { AccountLine, ServiceBox, ServiceGrid } from "./ProviderBox";
 import { SectionBoundary } from "./SectionBoundary";
 import { UsedBy, WhatStops } from "./UsedBy";
 import { useAccountSignIn } from "./useAccountSignIn";
@@ -160,10 +163,10 @@ export function ConnectedAccounts({
   // The service whose accounts are open under its box.
   const [managing, setManaging] = useState<OAuthKind | null>(null);
   const [replacing, setReplacing] = useState<string | null>(null);
-  // The key just replaced: its form is gone, so its row says so and its button takes the focus.
+  // The key just replaced: its form is gone, so its row says so and its Test takes the focus.
   const [replaced, setReplaced] = useState<string | null>(null);
   useEffect(() => {
-    if (replaced) document.getElementById(replaceId(replaced))?.focus();
+    if (replaced) document.getElementById(testId(replaced))?.focus();
   }, [replaced]);
   // The key just added: its form is gone, so its box says so and what to do next.
   const [added, setAdded] = useState<string | null>(null);
@@ -244,6 +247,8 @@ export function ConnectedAccounts({
       </p>
     ) : null;
 
+  const hasResult = (c: IntegrationCredential) => (probe.isError && probe.variables === c.id) || tested?.id === c.id;
+
   /** What the last sign-in for this service came to, in its own row. */
   const signInResult = (kind: OAuthKind) => {
     if (signInError) {
@@ -293,107 +298,127 @@ export function ConnectedAccounts({
         </RowValue>
       }
     >
-      <div ref={keysRef} className="scroll-mt-20 space-y-4">
-        <button
-          type="button"
-          className={SECONDARY_BUTTON_SM}
-          disabled={!canConnect}
-          onClick={() => setAdding((v) => !v)}
-          aria-expanded={adding}
-        >
-          <Plus aria-hidden className="h-3.5 w-3.5" />
-          Add a key
-        </button>
-        {adding ? (
-          <div className="max-w-xl">
-            <AddKey
-              key={addKind}
-              session={session}
-              initialKind={addKind}
-              onDone={(id) => {
-                setAdding(false);
-                setAdded(id ?? null);
-                focusDue.current = id !== undefined;
-              }}
-            />
-          </div>
-        ) : null}
-        {/* The same read as the accounts list, whose notice carries the retry: here the
-            failure is named, never left as an empty card that reads like "no keys". */}
-        {creds.isPending ? (
-          <Skeleton rows={2} label="Loading your keys…" />
-        ) : creds.isError ? (
-          <p className="text-body text-ink-muted">Your keys did not load.</p>
-        ) : null}
-        {creds.data && keys.length === 0 && !adding ? (
-          <p className="text-body text-ink-muted">No keys yet.</p>
-        ) : null}
-        {keys.length > 0 ? (
-          <KeyGrid>
-            {keys.map((c) => (
-              <KeyBox
-                key={c.id}
-                service={c.kind}
-                icon={KeyRound}
-                name={c.label}
-                what={
-                  <>
-                    <p>
-                      {wordsFor(PROVIDER_LABELS, c.kind)} · ····{c.last_four}
-                    </p>
+      <RowCards>
+        <div ref={keysRef} className="scroll-mt-20">
+          <Panel className="py-1!">
+            {/* The same read as the accounts list, whose notice carries the retry: here the
+                failure is named, never left as an empty card that reads like "no keys". */}
+            {creds.isPending ? (
+              <div className="py-3">
+                <Skeleton rows={2} label="Loading your keys…" />
+              </div>
+            ) : creds.isError ? (
+              <p className="py-3 text-body text-ink-muted">Your keys did not load.</p>
+            ) : null}
+            {creds.data && keys.length === 0 && !adding ? <p className="py-3 text-body text-ink-muted">No keys yet.</p> : null}
+            {keys.length > 0 ? (
+              <ul aria-label="Your keys" className="divide-y divide-line">
+                {keys.map((c) => (
+                  <ThingRow
+                    key={c.id}
+                    mark={<IconTile service={c.kind} icon={KeyRound} className="h-9! w-9!" />}
+                    end={
+                      <RowEnds>
+                        <ActionButton
+                          variant="text"
+                          id={testId(c.id)}
+                          status={probe.variables === c.id ? probeFeedback.status : "idle"}
+                          disabled={!canWrite || (probe.isPending && probe.variables !== c.id)}
+                          onClick={() => probe.mutate(c.id, { onSuccess: (result) => setTested({ id: c.id, result }) })}
+                          aria-label={`Test ${c.label}`}
+                          pendingLabel="Testing…"
+                          successLabel="Tested"
+                        >
+                          Test
+                        </ActionButton>
+                        {canConnect ? (
+                          <RowMenu
+                            label={c.label}
+                            items={[
+                              ...(KEY_KINDS.some((k) => k.kind === c.kind)
+                                ? [
+                                    {
+                                      id: "replace",
+                                      label: "Replace",
+                                      ariaLabel: `Replace ${c.label}`,
+                                      onSelect: () => {
+                                        setReplaced(null);
+                                        setReplacing(c.id);
+                                      },
+                                    },
+                                  ]
+                                : []),
+                              {
+                                id: "disconnect",
+                                label: "Disconnect",
+                                ariaLabel: `Disconnect ${c.label}`,
+                                tone: "danger" as const,
+                                onSelect: () => setPendingDelete(c),
+                              },
+                            ]}
+                          />
+                        ) : null}
+                      </RowEnds>
+                    }
+                  >
+                    <b className="font-semibold text-ink">{c.label}</b>{" "}
+                    <span className="text-ink-muted">
+                      {wordsFor(PROVIDER_LABELS, c.kind)}, ends in {c.last_four}
+                    </span>
                     <UsedBy usage={usage.data} ids={[c.id]} />
-                  </>
-                }
-                result={
-                  <>
-                    {checkResult(c)}
-                    {replacing === c.id ? (
-                      <ReplaceKey
-                        session={session}
-                        saved={c}
-                        onDone={(done) => {
-                          setReplacing(null);
-                          if (done) setReplaced(c.id);
-                        }}
-                      />
-                    ) : null}
-                    {added === c.id && tested?.id !== c.id && replacing !== c.id ? (
-                      <p role="status" className="text-meta text-ink-muted">
-                        Saved. Press Test to check that it works.
-                      </p>
-                    ) : null}
-                    {replaced === c.id && replacing !== c.id ? (
-                      <p role="status" className="text-meta text-ink-muted">
-                        Replaced. What uses it carries on.
-                      </p>
-                    ) : null}
-                  </>
-                }
-                action={
-                  <>
-                    {accountActions(c)}
-                    {canConnect && KEY_KINDS.some((k) => k.kind === c.kind) ? (
-                      <button
-                        type="button"
-                        id={replaceId(c.id)}
-                        className={TEXT_ACTION}
-                        aria-expanded={replacing === c.id}
-                        aria-label={`Replace ${c.label}`}
-                        onClick={() => {
-                          setReplaced(null);
-                          setReplacing((open) => (open === c.id ? null : c.id));
-                        }}
-                      >
-                        Replace
-                      </button>
-                    ) : null}
-                  </>
-                }
-              />
-            ))}
-          </KeyGrid>
-        ) : null}
-      </div>
+                    <OpenUnder open={hasResult(c) || replacing === c.id || added === c.id || replaced === c.id}>
+                      <div className="space-y-3">
+                        {checkResult(c)}
+                        {replacing === c.id ? (
+                          <ReplaceKey
+                            session={session}
+                            saved={c}
+                            onDone={(done) => {
+                              setReplacing(null);
+                              if (done) setReplaced(c.id);
+                            }}
+                          />
+                        ) : null}
+                        {added === c.id && tested?.id !== c.id && replacing !== c.id ? (
+                          <p role="status" className="text-meta text-ink-muted">
+                            Saved. Press Test to check that it works.
+                          </p>
+                        ) : null}
+                        {replaced === c.id && replacing !== c.id ? (
+                          <p role="status" className="text-meta text-ink-muted">
+                            Replaced. What uses it carries on.
+                          </p>
+                        ) : null}
+                      </div>
+                    </OpenUnder>
+                  </ThingRow>
+                ))}
+              </ul>
+            ) : null}
+            <div className="border-t border-line py-1.5 first:border-t-0">
+              <button type="button" className={TEXT_ACTION} disabled={!canConnect} onClick={() => setAdding((v) => !v)} aria-expanded={adding}>
+                Add a key
+              </button>
+              {adding ? (
+                <div className="mt-1.5 mb-2.5 rounded-card bg-app p-4">
+                  <div className="max-w-xl">
+                    <AddKey
+                      key={addKind}
+                      session={session}
+                      initialKind={addKind}
+                      onDone={(id) => {
+                        setAdding(false);
+                        setAdded(id ?? null);
+                        focusDue.current = id !== undefined;
+                      }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          </Panel>
+        </div>
+      </RowCards>
     </FoldSection>
   );
 
@@ -579,8 +604,6 @@ export function ConnectedAccounts({
 }
 
 const testId = (credentialId: string) => `test-account-${credentialId}`;
-
-const replaceId = (credentialId: string) => `replace-key-${credentialId}`;
 
 /** A new key in the old one's place, so nothing that uses it has to be set up again. */
 function ReplaceKey({

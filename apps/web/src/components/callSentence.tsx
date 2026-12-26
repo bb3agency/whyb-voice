@@ -35,11 +35,14 @@ export function SettingLine({
   before,
   end,
   endBelow = false,
+  endInset = "max-sm:pl-12",
 }: {
   children: ReactNode;
   className?: string;
   /** On a phone what stands at the end goes under the sentence: two buttons leave the words no room. */
   endBelow?: boolean;
+  /** Under the sentence the end starts where the words do: past a 36px mark unless said otherwise. */
+  endInset?: string;
   /** Stand beside the sentence, over what it opens: a row's icon, and the word at its end. */
   before?: ReactNode;
   end?: ReactNode;
@@ -53,7 +56,7 @@ export function SettingLine({
           <div className={`flex items-center gap-3 sm:gap-3.5 ${endBelow ? "max-sm:flex-wrap max-sm:gap-y-1.5" : ""}`}>
             {before}
             <div className={`min-w-0 flex-1 ${endBelow ? "max-sm:basis-2/3" : ""}`}>{line}</div>
-            {end ? <div className={`shrink-0 ${endBelow ? "max-sm:w-full max-sm:pl-12" : ""}`}>{end}</div> : null}
+            {end ? <div className={`shrink-0 ${endBelow ? `max-sm:w-full ${endInset}` : ""}`}>{end}</div> : null}
           </div>
         ) : (
           line
@@ -205,6 +208,39 @@ export function SentenceRow({
       </SettingLine>
     </li>
   );
+}
+
+/** A row about one thing: its own mark in place of an icon, what it is, and what can be done with it. */
+export function ThingRow({
+  ref,
+  mark,
+  end,
+  endBelow,
+  endInset,
+  className = "",
+  children,
+}: {
+  ref?: Ref<HTMLLIElement>;
+  /** 36px square: an `IconTile`, a picture or a dot. */
+  mark?: ReactNode;
+  end?: ReactNode;
+  endBelow?: boolean;
+  endInset?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <li ref={ref} className={`py-3 ${className}`}>
+      <SettingLine className="text-body leading-snug! [overflow-wrap:anywhere]" before={mark} end={end} endBelow={endBelow} endInset={endInset}>
+        {children}
+      </SettingLine>
+    </li>
+  );
+}
+
+/** What stands at a row's end when it is more than one word. */
+export function RowEnds({ children }: { children: ReactNode }) {
+  return <span className="-mx-2 flex flex-wrap items-center gap-1 [&>*]:mx-0!">{children}</span>;
 }
 
 /** The word at a row's end that opens what the row is about, and closes it again. */

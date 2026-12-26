@@ -10,14 +10,15 @@
  * line only with the code it describes.
  */
 
-import { Check, X } from "lucide-react";
+import { Check, CreditCard, Lock, MessageSquareText, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { RowInfo, SentenceRow } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Drawer } from "@/components/console/drawer";
-import { Section } from "@/components/console/section";
+import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatIST, type NoticeTone } from "@/components/ui";
 import { Why } from "@/components/why";
@@ -74,31 +75,6 @@ export function WhatWeCanDo() {
   );
 }
 
-function ControlRow({
-  label,
-  pill,
-  children,
-  action,
-}: {
-  label: string;
-  pill?: ReactNode;
-  children?: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-      <div className="min-w-0 grow basis-60">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-body font-semibold text-ink">{label}</span>
-          {pill}
-        </p>
-        {children && <div className="mt-0.5 text-body text-ink-muted">{children}</div>}
-      </div>
-      {action && <div className="shrink-0">{action}</div>}
-    </li>
-  );
-}
-
 type PaymentWords = { pill: string; tone: NoticeTone; line: string; button: string };
 
 /**
@@ -113,7 +89,7 @@ export function paymentWords(account: WhatsAppAccount): PaymentWords {
       pill: "Not known now",
       tone: "neutral",
       line: "We cannot see this until you reconnect.",
-      button: "Open payment in Meta",
+      button: "Open Meta",
     };
   }
   if (account.payment === "problem") {
@@ -122,7 +98,7 @@ export function paymentWords(account: WhatsAppAccount): PaymentWords {
       pill: "Problem",
       tone: "stop",
       line: `Meta could not charge for a message${at}.`,
-      button: "Fix payment in Meta",
+      button: "Fix in Meta",
     };
   }
   if (account.payment === "working") {
@@ -130,36 +106,45 @@ export function paymentWords(account: WhatsAppAccount): PaymentWords {
       pill: "Working",
       tone: "ok",
       line: `Meta last billed a message on ${formatIST(account.last_charged_at)}.`,
-      button: "Open payment in Meta",
+      button: "Open Meta",
     };
   }
   return {
     pill: "Not confirmed",
     tone: "neutral",
     line: "Add UPI or a card in Meta. It pays for messages.",
-    button: "Add payment in Meta",
+    button: "Add in Meta",
   };
 }
 
 function PaymentRow({ account, url }: { account: WhatsAppAccount; url: string }) {
   const words = paymentWords(account);
   return (
-    <ControlRow
-      label="Payment"
-      pill={<StatusPill tone={words.tone}>{words.pill}</StatusPill>}
-      action={
+    <SentenceRow
+      icon={CreditCard}
+      place={words.tone === "stop" ? "sunrise" : "festival"}
+      plain
+      endBelow
+      end={
         <a href={url} target="_blank" rel="noreferrer" className={SECONDARY_BUTTON_SM}>
           {words.button}
+          <span className="sr-only">: payment</span>
         </a>
       }
     >
-      <p>{words.line}</p>
-      <Why inline label="How does this work?">
-        Meta charges you for WhatsApp messages, at its own prices. We add nothing. Your WHYB
-        credits pay for calls. Meta does not tell us if payment is added, so this changes when Meta
-        bills or refuses a message. In WhatsApp Manager, open Payment settings, then Add funds.
-      </Why>
-    </ControlRow>
+      Meta charges you for messages <StatusPill tone={words.tone}>{words.pill}</StatusPill>
+      <RowInfo about="paying for messages">
+        {words.tone === "stop" ? null : <p>{words.line}</p>}
+        <p>
+          Meta charges you for WhatsApp messages, at its own prices. We add nothing. Your WHYB credits pay for calls.
+        </p>
+        <p>
+          Meta does not tell us if payment is added, so this changes when Meta bills or refuses a message. In WhatsApp
+          Manager, open Payment settings, then Add funds.
+        </p>
+      </RowInfo>
+      {words.tone === "stop" ? <span className="mt-0.5 block text-meta text-danger">{words.line}</span> : null}
+    </SentenceRow>
   );
 }
 
@@ -174,23 +159,29 @@ function PinRow({ session, account, canWrite, onPin }: {
   const set = useNewWhatsAppPin(session);
   const feedback = useActionFeedback(set, { errorDisplay: "inline" });
   return (
-    <ControlRow
-      label="Number's PIN"
-      action={
+    <SentenceRow
+      icon={Lock}
+      place="sea"
+      plain
+      end={
         <button
           type="button"
-          className={SECONDARY_BUTTON_SM}
+          className={ROW_WORD}
           disabled={!canWrite}
+          aria-label="Set a new PIN"
           onClick={() => {
             set.reset();
             setAsking(true);
           }}
         >
-          Set a new PIN
+          Set a new one
         </button>
       }
     >
-      Meta asks for it if you move the number.
+      PIN for moving the number
+      <RowInfo about="the number's PIN">
+        <p>Meta asks for it if you move the number to another company.</p>
+      </RowInfo>
       {asking && (
         <ConfirmDialog
           title="Set a new PIN?"
@@ -211,10 +202,13 @@ function PinRow({ session, account, canWrite, onPin }: {
           <p>The old PIN stops working. We show the new one once.</p>
         </ConfirmDialog>
       )}
-    </ControlRow>
+    </SentenceRow>
   );
 }
 
+const ROW_WORD = `${TEXT_ACTION} mx-0 -mr-2`;
+
+/** Rows of a `SentenceList`: payment, what was sent, the PIN, and whose the number is. */
 export function YourAccount({
   session,
   account,
@@ -233,42 +227,46 @@ export function YourAccount({
   // A number kept on the WhatsApp Business app has the PIN its owner set on the phone.
   const pinIsOurs = account.registered && account.onboarding !== "business_app" && account.token_state !== "invalid";
   return (
-    <Section headingLevel={3} title="Your account, your control">
-      <ul className="divide-y divide-line">
-        <ControlRow
-          label="Owner"
-          pill={<StatusPill tone="ok">You</StatusPill>}
-          action={
-            <a href={managerUrl} target="_blank" rel="noreferrer" className={SECONDARY_BUTTON_SM}>
-              Open WhatsApp Manager
-            </a>
-          }
-        >
-          The number and the account are yours in Meta.
-        </ControlRow>
-        <PaymentRow account={account} url={managerUrl} />
-        <ControlRow
-          label="Messages sent"
-          action={
-            <button type="button" className={SECONDARY_BUTTON_SM} onClick={() => setHistory(true)}>
-              See history
-            </button>
-          }
-        >
-          What we sent from this number.
-        </ControlRow>
-        {pinIsOurs && <PinRow session={session} account={account} canWrite={canWrite} onPin={onPin} />}
-      </ul>
-      <Drawer
-        open={history}
-        onClose={() => setHistory(false)}
-        title="Messages we sent"
-        description="The latest 50 from this number."
-        initialFocus="container"
+    <>
+      <PaymentRow account={account} url={managerUrl} />
+      <SentenceRow
+        icon={MessageSquareText}
+        place="evening"
+        plain
+        end={
+          <button type="button" className={ROW_WORD} aria-label="See the messages sent" onClick={() => setHistory(true)}>
+            See them
+          </button>
+        }
       >
-        {history && <History session={session} account={account} onOpenLead={() => setHistory(false)} />}
-      </Drawer>
-    </Section>
+        Messages sent from this number
+        <Drawer
+          open={history}
+          onClose={() => setHistory(false)}
+          title="Messages we sent"
+          description="The latest 50 from this number."
+          initialFocus="container"
+        >
+          {history && <History session={session} account={account} onOpenLead={() => setHistory(false)} />}
+        </Drawer>
+      </SentenceRow>
+      {pinIsOurs && <PinRow session={session} account={account} canWrite={canWrite} onPin={onPin} />}
+      <SentenceRow
+        icon={UserRound}
+        place="sunrise"
+        plain
+        end={
+          <a href={managerUrl} target="_blank" rel="noreferrer" className={ROW_WORD}>
+            Open Meta
+          </a>
+        }
+      >
+        You own the number and the account in Meta
+        <RowInfo about="what WHYB Voice can do">
+          <WhatWeCanDo />
+        </RowInfo>
+      </SentenceRow>
+    </>
   );
 }
 

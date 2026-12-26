@@ -68,44 +68,6 @@ export function ServiceGrid({ children }: { children: ReactNode }) {
   );
 }
 
-/** The saved keys, two to a row: each holds a name and three buttons. */
-export function KeyGrid({ children }: { children: ReactNode }) {
-  return <ul className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[repeat(auto-fit,minmax(24rem,1fr))]">{children}</ul>;
-}
-
-/** One saved key, with its buttons at the foot, so boxes side by side keep them level. */
-export function KeyBox({
-  service,
-  icon,
-  name,
-  what,
-  result,
-  action,
-}: {
-  service: string;
-  /** Drawn for a provider we hold no logo of. */
-  icon?: Parameters<typeof IconTile>[0]["icon"];
-  name: string;
-  what: ReactNode;
-  /** What the last press here came to: a refusal, or what to do next. */
-  result?: ReactNode;
-  action: ReactNode;
-}) {
-  return (
-    <li className="flex min-w-0 flex-col rounded-card border border-line bg-surface p-4 sm:p-5">
-      <div className="flex min-w-0 items-start gap-3.5">
-        <IconTile service={service} icon={icon} />
-        <div className="min-w-0">
-          <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{name}</p>
-          <div className="text-meta text-ink-muted">{what}</div>
-        </div>
-      </div>
-      {result ? <div className="mt-3 space-y-3 empty:hidden">{result}</div> : null}
-      <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-1 pt-4">{action}</div>
-    </li>
-  );
-}
-
 /** A connected account: who it is and who uses it, with its buttons at the end of the line. */
 export function AccountLine({
   children,

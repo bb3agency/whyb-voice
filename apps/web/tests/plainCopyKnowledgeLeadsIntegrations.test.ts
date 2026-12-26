@@ -25,9 +25,9 @@ const ROOT = "src/app/c/[slug]/";
 const AREAS = ["knowledge", "lead-sources", "integrations"];
 
 const HIDDEN: Hidden = {
-  elements: new Set(["InfoTip", "Why"]),
-  attrs: /^info$/,
-  props: new Set(["info"]),
+  elements: new Set(["InfoTip", "RowInfo", "Why"]),
+  attrs: /^(info|why)$/,
+  props: new Set(["info", "why"]),
   // `*_WHY` holds the lines that open under a "Why?" and nowhere else.
   constants: /_(REQUEST|WHY)$/,
 };

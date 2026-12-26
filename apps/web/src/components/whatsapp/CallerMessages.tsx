@@ -6,22 +6,23 @@
  *
  * A switch that is on says "on" only for a message that can go: when it cannot, the line under it
  * says so. What stops the whole account (not connected, sign in again, no payment) is said once
- * above the messages; what stops one message is said on its row.
+ * above the messages; what stops one message is said on its row. Each message is one sentence.
  */
 
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
+import { Contact, PhoneMissed, TriangleAlert, type LucideIcon } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { OpenUnder, RowInfo, SentenceList, SentenceRow } from "@/components/callSentence";
 import { Drawer } from "@/components/console/drawer";
-import { Section, TEXT_ACTION } from "@/components/console/section";
+import { Panel } from "@/components/console/panel";
 import { StatusPill } from "@/components/console/statusPill";
 import { CopyButton } from "@/components/interior/copy-button";
 import {
   FIELD,
   FIELD_HINT,
   FIELD_LABEL,
-  NoticeBox,
   ProblemNotice,
   SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
@@ -54,6 +55,7 @@ import {
 } from "@/lib/api/whatsapp";
 import { capabilitiesOf, offerNoun } from "@/lib/businessCapabilities";
 import { lookup } from "@/lib/lookup";
+import type { Place } from "@/lib/places";
 
 type Trouble = { tone: NoticeTone; words: string; action: "connect" | "reconnect" | "section" | "meta" | "again" | null; button: string };
 
@@ -95,81 +97,90 @@ function englishTrouble(state: CallerMessageState | null): Trouble | undefined {
 /** Nothing could carry the message, so it cannot be switched on (`write_switch` refuses it too). */
 const NOTHING_CARRIES = new Set<CallerMessageState>(["not_connected", "provider_setup"]);
 
-function useWords(session: Session): Record<CallerMessageName, { title: string; hint: string }> {
+/** Each message as the end of a sentence: when it goes, then its name. */
+function useWords(session: Session): Record<CallerMessageName, { title: string; when: string }> {
   // Named for what this business is judged to take; a call back until then (G1-1).
   const offer = offerNoun(capabilitiesOf(useBusinessCopy(session).data));
   return {
-    missed_call: { title: "Missed your call", hint: "After a campaign's last try, if nobody answered." },
+    missed_call: { title: "Missed your call", when: "After a campaign's last try, send" },
     save_number: {
       title: "Save our number",
-      hint: offer ? `Once to each caller, after ${offer} or a call-back.` : "Once to each caller, after a call-back.",
+      when: offer ? `Once, after ${offer} or a call-back, send` : "Once, after a call-back, send",
     },
   };
 }
 
+/** What a message goes to and costs, behind each one's (i). */
+const MORE: Record<CallerMessageName, string> = {
+  missed_call: "It goes when nobody answered.",
+  save_number: "Each caller gets it one time.",
+};
+
 export function CallerMessagesPanel({
   session,
   only,
-  title = "Messages to your callers",
 }: {
   session: Session;
   /** One message, on the screen it belongs to. Left out, both. */
   only?: CallerMessageName;
-  title?: string;
 }) {
   const messages = useCallerMessages(session);
   const words = useWords(session);
   const shown = (messages.data?.messages ?? []).filter((m) => !only || m.message === only);
-  // A message this account does not have: a title over nothing says less than no panel.
+  // A message this account does not have: a card with nothing in it says less than none.
   if (only && messages.data && !messages.error && shown.length === 0) return null;
   const account = shown.map((m) => m.state).find((state) => ACCOUNT_TROUBLE[state]);
+  // After a refused payment the next message is still tried, unless Meta has said the number cannot send.
+  const nothingGoes = shown.some((m) => m.enabled) && shown.every((m) => !m.sends);
+  if (!messages.data) {
+    return (
+      <Panel>
+        {messages.isLoading ? (
+          <Skeleton rows={only ? 1 : 2} label="Loading the messages" />
+        ) : (
+          <ProblemNotice
+            what="These messages did not load."
+            error={messages.error ?? new Error("These messages did not load.")}
+            onRetry={() => void messages.refetch()}
+          />
+        )}
+      </Panel>
+    );
+  }
   return (
-    <Section
-      panel
-      title={title}
-      description="Sent from your own WhatsApp number."
-      info="Only people who agreed to messages get one, and never a number on your do-not-call list. Meta charges you for each."
-    >
-      {messages.isLoading ? (
-        <Skeleton rows={only ? 1 : 2} label="Loading the messages" />
-      ) : !messages.data ? (
-        <ProblemNotice
-          what="These messages did not load."
-          error={messages.error ?? new Error("These messages did not load.")}
-          onRetry={() => void messages.refetch()}
-        />
-      ) : (
-        <div className="space-y-4">
-          {/* Above the switches, never instead of them: a set-up being typed is inside one. */}
-          {messages.error && (
-            <ProblemNotice
-              what="These messages did not load again."
-              error={messages.error}
-              onRetry={() => void messages.refetch()}
-            />
-          )}
-          {account && <AccountTrouble session={session} trouble={ACCOUNT_TROUBLE[account]!} />}
-          <ul className="divide-y divide-line">
-            {shown.map((message) => (
-              <li key={message.message} className="py-4 first:pt-0 last:pb-0">
-                <MessageSwitch session={session} message={message} {...words[message.message]} />
-              </li>
-            ))}
-          </ul>
-        </div>
+    <SentenceList label="Messages to your callers">
+      {/* Above the switches, never instead of them: a set-up being typed is inside one. */}
+      {messages.error && (
+        <li className="py-3">
+          <ProblemNotice
+            what="These messages did not load again."
+            error={messages.error}
+            onRetry={() => void messages.refetch()}
+          />
+        </li>
       )}
-    </Section>
+      {account && <AccountTrouble session={session} trouble={ACCOUNT_TROUBLE[account]!} nothingGoes={nothingGoes} />}
+      {shown.map((message) => (
+        <MessageRow key={message.message} session={session} message={message} {...words[message.message]} />
+      ))}
+    </SentenceList>
   );
 }
 
-function AccountTrouble({ session, trouble }: { session: Session; trouble: Trouble }) {
+function AccountTrouble({ session, trouble, nothingGoes }: { session: Session; trouble: Trouble; nothingGoes: boolean }) {
   return (
-    <NoticeBox
-      tone={trouble.tone}
-      title={trouble.words}
-      role={trouble.tone === "stop" ? "alert" : "status"}
-      action={<Fix session={session} trouble={trouble} />}
-    />
+    <SentenceRow
+      icon={TriangleAlert}
+      place={trouble.tone === "stop" ? "sunrise" : "festival"}
+      plain
+      endBelow
+      end={<Fix session={session} trouble={trouble} />}
+    >
+      <span role={trouble.tone === "stop" ? "alert" : "status"}>
+        {nothingGoes ? <b className="font-semibold">Nothing is sent now. </b> : null}
+        <span>{trouble.words}</span>
+      </span>
+    </SentenceRow>
   );
 }
 
@@ -232,16 +243,25 @@ function SendAgain({ session, message, title, label, allowed }: {
 
 const INK: Partial<Record<NoticeTone, string>> = { stop: "text-danger", warn: "text-warn" };
 
-function MessageSwitch({
+const ICONS: Record<CallerMessageName, { icon: LucideIcon; place: Place }> = {
+  missed_call: { icon: PhoneMissed, place: "green" },
+  save_number: { icon: Contact, place: "sea" },
+};
+
+/** A word in the small line under a row's sentence that opens something. */
+const LINE_WORD =
+  "relative rounded-sm font-semibold text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:text-ink-faint disabled:no-underline touch:after:absolute touch:after:-inset-x-1 touch:after:-inset-y-3 touch:after:content-['']";
+
+function MessageRow({
   session,
   message,
   title,
-  hint,
+  when,
 }: {
   session: Session;
   message: CallerMessage;
   title: string;
-  hint: string;
+  when: string;
 }) {
   const flip = useSwitchCallerMessage(session, message.message);
   // The switch says it is saving; a refusal is drawn under it.
@@ -249,104 +269,118 @@ function MessageSwitch({
   const write = useWriteAccess(session, "org:manage", "change the messages your callers get");
   const [reading, setReading] = useState(false);
   const [settingUp, setSettingUp] = useState(false);
-  const wordsId = useId();
   const trouble = MESSAGE_TROUBLE[message.state] ?? englishTrouble(message.english);
   const stuck = message.enabled && !message.sends;
   // Waiting at Meta, or paused by it, says so in its own words below.
   const heldUp = stuck && message.state !== "waiting" && message.state !== "paused";
   const provider = message.provider;
   return (
-    <div className="space-y-2">
-      <ToggleSwitch
-        label={
+    <SentenceRow
+      {...ICONS[message.message]}
+      plain
+      end={
+        <ToggleSwitch
+          label={<span className="sr-only">{title}</span>}
+          checked={flip.isPending ? flip.variables : message.enabled}
+          status={flipped.status}
+          disabled={!write.allowed || (!message.enabled && NOTHING_CARRIES.has(message.state))}
+          onChange={(next) => flip.mutate(next)}
+        />
+      }
+    >
+      {when} <b className="font-semibold">{title}</b>
+      {heldUp && (
+        <>
+          {" "}
+          <StatusPill tone="warn">Paused</StatusPill>
+        </>
+      )}
+      <RowInfo about={title}>
+        <p>{MORE[message.message]}</p>
+        <p>
+          It is sent from your own WhatsApp number, only to people who agreed to messages, and never to a number on your
+          do-not-call list. Meta charges you for each.
+        </p>
+      </RowInfo>
+      {trouble && trouble.action !== null && (
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1.5" role="status">
+          <span className={`text-meta ${INK[trouble.tone] ?? "text-ink-muted"}`}>
+            {trouble.words}
+          </span>
+          {trouble.action === "again" ? (
+            <SendAgain session={session} message={message} title={title} label={trouble.button} allowed={write.allowed} />
+          ) : (
+            <Fix session={session} trouble={trouble} />
+          )}
+        </span>
+      )}
+      {message.state === "provider_setup" && (
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1.5" role="status">
+          <span className="text-meta text-ink">Add this message at {providerList(message)} first.</span>
+          <button type="button" className={SECONDARY_BUTTON_SM} disabled={!write.allowed} onClick={() => setSettingUp(true)}>
+            Show me how
+          </button>
+        </span>
+      )}
+      {heldUp && <span className="mt-0.5 block text-meta text-ink">On, but nothing is sent until this is fixed.</span>}
+      <span className="mt-0.5 block text-meta text-ink-muted">
+        {/* Nothing to press: it goes on by itself, so it stands in the line. */}
+        {trouble?.action === null && (
           <>
-            {title}
-            {heldUp && (
-              <StatusPill tone="warn" className="ml-2 align-middle">
-                Paused
-              </StatusPill>
-            )}
-          </>
-        }
-        hint={hint}
-        checked={flip.isPending ? flip.variables : message.enabled}
-        status={flipped.status}
-        disabled={!write.allowed || (!message.enabled && NOTHING_CARRIES.has(message.state))}
-        onChange={(next) => flip.mutate(next)}
-      />
-      {/* Beside the switch's own words, clear of its track. */}
-      <div className="space-y-2 pl-12">
-        {trouble && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2" role="status">
-            <p className={`text-meta ${INK[trouble.tone] ?? "text-ink"}`}>
+            <span role="status" className={INK[trouble.tone]}>
               {trouble.words}
               {message.state === "waiting" && message.enabled ? " It starts by itself." : ""}
-            </p>
-            {trouble.action === "again" ? (
-              <SendAgain session={session} message={message} title={title} label={trouble.button} allowed={write.allowed} />
-            ) : (
-              <Fix session={session} trouble={trouble} />
-            )}
-          </div>
-        )}
-        {message.state === "provider_setup" && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2" role="status">
-            <p className="text-meta text-ink">Add this message at {providerList(message)} first.</p>
-            <button
-              type="button"
-              className={SECONDARY_BUTTON_SM}
-              disabled={!write.allowed}
-              onClick={() => setSettingUp(true)}
-            >
-              Show me how
-            </button>
-          </div>
-        )}
-        {heldUp && (
-          <p className="text-meta text-ink">On, but nothing is sent until this is fixed.</p>
+            </span>{" "}
+          </>
         )}
         {message.sends && (
-          <p className="text-meta text-ink-muted">
-            {provider
-              ? `Through ${PROVIDER_NAME[provider.kind]}, in ${templateLanguageLabel(provider.language)}.`
-              : `Goes in ${languageList(message.languages)}.`}
-            {message.last && message.state === "ready" && (
-              <>
-                {" "}
-                {message.last.sent
-                  ? `Last sent ${formatIST(message.last.at)}.`
-                  : `Last one not sent, ${formatIST(message.last.at)}. ${notSentWords(message.last.reason)}`}
-              </>
-            )}
-          </p>
+          <>
+            <span>
+              {provider
+                ? `Through ${PROVIDER_NAME[provider.kind]}, in ${templateLanguageLabel(provider.language)}.`
+                : `Goes in ${languageList(message.languages)}.`}
+            </span>
+            {message.last && message.state === "ready"
+              ? ` ${
+                  message.last.sent
+                    ? `Last sent ${formatIST(message.last.at)}.`
+                    : `Last one not sent, ${formatIST(message.last.at)}. ${notSentWords(message.last.reason)}`
+                }`
+              : null}{" "}
+          </>
         )}
-        {flip.error != null && <ProblemNotice error={flip.error} />}
-        {/* Their height under a finger hangs out of the row, so the panel does not end in a gap. */}
-        <div className="flex flex-wrap gap-x-4 gap-y-1 not-has-[[aria-expanded=true]]:-mb-1 touch:-my-2.5 touch:gap-y-0">
-          <button
-            type="button"
-            className={TEXT_ACTION}
-            aria-expanded={reading}
-            aria-controls={wordsId}
-            aria-label={`${reading ? "Hide" : "Read"} the message ${title}`}
-            onClick={() => setReading((was) => !was)}
-          >
-            {reading ? "Hide message" : "Read message"}
-          </button>
-          {provider && (
-            <button type="button" className={TEXT_ACTION} disabled={!write.allowed} onClick={() => setSettingUp(true)}>
+        <button
+          type="button"
+          className={LINE_WORD}
+          aria-expanded={reading}
+          aria-label={`${reading ? "Hide" : "Read"} the message ${title}`}
+          onClick={() => setReading((was) => !was)}
+        >
+          {reading ? "Hide it" : "Read it"}
+        </button>
+        {provider && (
+          <>
+            {" "}
+            <button type="button" className={`${LINE_WORD} ml-2`} disabled={!write.allowed} onClick={() => setSettingUp(true)}>
               Change where it goes from
             </button>
-          )}
+          </>
+        )}
+      </span>
+      <OpenUnder open={flip.error != null}>
+        <ProblemNotice error={flip.error} />
+      </OpenUnder>
+      <OpenUnder open={reading}>
+        <div className="space-y-2">
+          {message.words.map((w) => (
+            <Words key={w.language} language={w.language} text={sample(message, w.body)} />
+          ))}
         </div>
-        <div id={wordsId} hidden={!reading} className="space-y-2 pt-1">
-          {reading && message.words.map((w) => <Words key={w.language} language={w.language} text={sample(message, w.body)} />)}
-        </div>
-      </div>
+      </OpenUnder>
       {settingUp && (
         <ProviderSetUp session={session} message={message} title={title} onClose={() => setSettingUp(false)} />
       )}
-    </div>
+    </SentenceRow>
   );
 }
 

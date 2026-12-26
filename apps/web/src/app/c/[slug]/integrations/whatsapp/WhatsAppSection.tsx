@@ -22,20 +22,28 @@
  * customers see me, and what have I given away. Everything that needs them has one button.
  */
 
-import { MessageCircle, Smartphone, Store } from "lucide-react";
+import { Check, Clock3, ListChecks, MessageCircle, Smartphone, Store, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { RowMenu } from "@/components/arc/menu";
+import {
+  OpenUnder,
+  RowCards,
+  RowInfo,
+  RowOpener,
+  SentenceList,
+  SentenceRow,
+  ThingRow,
+} from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { Checklist, type ChecklistItem } from "@/components/console/checklist";
 import { Chooser, ChooserItem } from "@/components/console/chooser";
-import { PanelSections } from "@/components/console/panel";
-import { Section, TEXT_ACTION, TEXT_ACTION_DANGER } from "@/components/console/section";
+import { Panel } from "@/components/console/panel";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { CopyButton } from "@/components/interior/copy-button";
 import { StatusPill } from "@/components/console/statusPill";
 import {
-  DISCLOSURE_LIST,
-  Disclosure,
   NoticeBox,
   PRIMARY_BUTTON_SM,
   ProblemNotice,
@@ -44,7 +52,6 @@ import {
   formatIST,
   formatISTDay,
 } from "@/components/ui";
-import { Why } from "@/components/why";
 import { PROVIDER_LABELS, useCredentialUsage, type IntegrationCredential } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
 import {
@@ -74,12 +81,12 @@ import { RowValue } from "@/components/console/rowValue";
 import { FoldSection, NOT_LOADED, openFold } from "../../campaigns/FoldSection";
 import { INTEGRATION_KEYS } from "../anchors";
 import { WhatStops } from "../UsedBy";
-import { WhatWeCanDo, YourAccount } from "./AccountControl";
+import { YourAccount } from "./AccountControl";
 import { BusinessDetails, detailsOf, type BusinessOnWhatsApp } from "./BusinessDetails";
 import { ProfilePicture } from "./ChatProfile";
 import { KeyGuides } from "./KeyGuides";
 import { MetaGuide } from "./MetaGuide";
-import { ProfileCard, type PictureSave } from "./ProfileCard";
+import { CustomersSee, type PictureSave } from "./ProfileCard";
 import { Templates } from "./Templates";
 import { connectionSteps, headline, lastSendFailed, rowState, type ConnectionStep, type StepState } from "./steps";
 
@@ -197,7 +204,8 @@ export function WhatsAppSection({
       }
       done={waits === null && (live.length > 0 || providerKeys.length > 0)}
     >
-      <div ref={top} className="scroll-mt-20 space-y-8">
+      <RowCards>
+      <div ref={top} className="scroll-mt-20 space-y-3">
         {overview.isError && <ProblemNotice what="Your WhatsApp did not load." error={overview.error} onRetry={() => void overview.refetch()} />}
         {pin && (
           <div ref={pinNotice} tabIndex={-1}>
@@ -232,33 +240,39 @@ export function WhatsAppSection({
             paymentUrl={setup.payment_method_url}
             picture={{ mutation: savePicture, feedback: pictureFeedback }}
             onFinished={(result) => settled(result, firstPicture)}
+            usedBy={live.length === 1 ? usedBy : null}
             onPin={setPin}
           />
         ))}
 
-        {live.length > 0 || sendsByKey ? usedBy : null}
+        {live.length > 1 && usedBy ? <div className="px-1 empty:hidden">{usedBy}</div> : null}
 
         {live.length === 0 && sendsByKey && (
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <div className="min-w-0 grow basis-60">
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body font-semibold text-ink">
-                <span className="[overflow-wrap:anywhere]">{providerKeys.map((c) => c.label).join(", ")}</span>
-                <StatusPill tone="ok">Connected</StatusPill>
-              </p>
-              <p className="text-meta text-ink-muted">
+          <SentenceList label="Sending with a key">
+            <SentenceRow
+              icon={MessageCircle}
+              place="green"
+              plain
+              endBelow
+              end={
+                <button type="button" className={SECONDARY_BUTTON_SM} disabled={!canWrite} onClick={() => setMoving(true)}>
+                  Connect your own number
+                </button>
+              }
+            >
+              <b className="font-semibold">{providerKeys.map((c) => c.label).join(", ")}</b> <StatusPill tone="ok">Connected</StatusPill>
+              <span className="mt-0.5 block text-meta text-ink-muted">
                 Your agents send through {[...new Set(providerKeys.map((c) => wordsFor(PROVIDER_LABELS, c.kind)))].join(" and ")}.{" "}
                 <a href={`#${INTEGRATION_KEYS}`} className="underline underline-offset-2">
                   Change the key
                 </a>
-              </p>
-            </div>
-            <button type="button" className={SECONDARY_BUTTON_SM} disabled={!canWrite} onClick={() => setMoving(true)}>
-              Connect your own number
-            </button>
-          </div>
+              </span>
+              {usedBy}
+            </SentenceRow>
+          </SentenceList>
         )}
         {live.length === 0 && !sendsByKey && (
-          <div className="space-y-6">
+          <Panel className="space-y-6">
             {moving && choice === null && (
               <button type="button" className={TEXT_ACTION} onClick={() => setMoving(false)}>
                 ← Keep the key
@@ -343,9 +357,10 @@ export function WhatsAppSection({
                 <KeyGuides canWrite={canWrite} onPasteKey={onPasteKey} />
               </Section>
             )}
-          </div>
+          </Panel>
         )}
       </div>
+      </RowCards>
     </FoldSection>
   );
 }
@@ -570,7 +585,41 @@ function ConnectSteps({
   );
 }
 
-/** What the owner has to do now, each with its one button. Nothing is drawn when all is well. */
+/** One fault of the number: what it is, what it means, and its one button. */
+function Trouble({
+  title,
+  tail,
+  stop = false,
+  action,
+  why,
+  children,
+}: {
+  title: string;
+  /** The rest of the title's sentence. */
+  tail?: string;
+  /** Nothing is sent until it is fixed. */
+  stop?: boolean;
+  action?: ReactNode;
+  why?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <SentenceRow icon={TriangleAlert} place={stop ? "sunrise" : "festival"} plain endBelow end={action}>
+      <span role={stop ? "alert" : "status"}>
+        <b className="font-semibold">{title}</b>
+        {tail}
+      </span>
+      {why ? (
+        <RowInfo about={title}>
+          <p>{why}</p>
+        </RowInfo>
+      ) : null}
+      {children ? <span className="mt-0.5 block text-meta text-ink-muted">{children}</span> : null}
+    </SentenceRow>
+  );
+}
+
+/** What the owner has to do now, each a row with its one button. Nothing is drawn when all is well. */
 function Problems({
   account,
   canWrite,
@@ -596,12 +645,14 @@ function Problems({
   );
 
   // Worst first: only the first is open, so four notices never read as four equal faults.
+  const [more, setMore] = useState(false);
   const notices: ReactNode[] = [];
   if (account.token_state !== "ok") {
     notices.push(
-      <NoticeBox
+      <Trouble
         key="link"
-        tone={expired ? "stop" : "warn"}
+        stop={expired}
+        tail={expired || account.removed_in_meta ? undefined : ", or messages stop"}
         title={
           account.removed_in_meta
             ? "You removed WHYB Voice in Meta"
@@ -609,7 +660,11 @@ function Problems({
               ? "Reconnect WhatsApp to keep sending"
               : `Reconnect WhatsApp before ${formatISTDay(account.token_expires_at) ?? "it expires"}`
         }
-        role={expired ? "alert" : "status"}
+        why={
+          account.removed_in_meta
+            ? undefined
+            : "Meta can end its link to your number, and it ends if the app is removed in Meta Business settings. Reconnecting signs in again. Your templates and actions stay."
+        }
         action={
           <button
             type="button"
@@ -622,25 +677,18 @@ function Problems({
           </button>
         }
       >
-        {account.removed_in_meta ? (
-          "Nothing is sent now. Your number is still yours."
-        ) : (
-          <Why inline about="Reconnect WhatsApp">
-            Meta can end its link to your number, and it ends if the app is removed in Meta
-            Business settings. Reconnecting signs in again. Your templates and actions stay.
-          </Why>
-        )}
-      </NoticeBox>,
+        {account.removed_in_meta ? "Nothing is sent now. Your number is still yours." : null}
+      </Trouble>,
     );
   }
   if (alert) {
     const notice = (
-      <NoticeBox key="alert" tone="warn" title={alert} action={manager}>
-        <Why inline about={alert}>
-          Meta told us{account.account_alert_at ? ` on ${formatIST(account.account_alert_at)}` : ""}. You fix
-          it in WhatsApp Manager, and this updates when Meta does.
-        </Why>
-      </NoticeBox>
+      <Trouble
+        key="alert"
+        title={alert}
+        action={manager}
+        why={`Meta told us${account.account_alert_at ? ` on ${formatIST(account.account_alert_at)}` : ""}. You fix it in WhatsApp Manager, and this updates when Meta does.`}
+      />
     );
     // A restriction stops messages today; a link that only expires soon does not.
     if (expired) notices.push(notice);
@@ -648,29 +696,29 @@ function Problems({
   }
   if (account.setup_error && !expired) {
     notices.push(
-      <NoticeBox key="setup" tone="warn" title="One step did not finish" role="status" action={finish}>
+      <Trouble key="setup" title="One step did not finish" action={finish}>
         Nothing was charged.
-      </NoticeBox>,
+      </Trouble>,
     );
   }
   if (account.send_block_code && account.payment !== "problem" && !alert && !expired && !account.setup_error) {
     notices.push(
-      <NoticeBox key="block" tone="warn" title="Meta says this number cannot send yet" action={manager}>
+      <Trouble key="block" title="Meta says this number cannot send yet" action={manager}>
         {sendErrorWords(account.send_block_code) === sendErrorWords(null)
           ? "WhatsApp Manager shows what Meta needs."
           : sendErrorWords(account.send_block_code)}
-      </NoticeBox>,
+      </Trouble>,
     );
   }
   if (sendFailedLast) {
     notices.push(
-      <NoticeBox key="failed" tone="warn" title="Last message not delivered">
-        {sendErrorWords(account.last_send_error)}{" "}
-        <Why inline about="Last message not delivered">
-          Meta reported it{account.last_send_error_at ? ` on ${formatIST(account.last_send_error_at)}` : ""}. The
-          caller&rsquo;s lead shows which message it was.
-        </Why>
-      </NoticeBox>,
+      <Trouble
+        key="failed"
+        title="Last message not delivered"
+        why={`Meta reported it${account.last_send_error_at ? ` on ${formatIST(account.last_send_error_at)}` : ""}. The caller's lead shows which message it was.`}
+      >
+        {sendErrorWords(account.last_send_error)}
+      </Trouble>,
     );
   }
   if (notices.length === 0) return null;
@@ -679,10 +727,16 @@ function Problems({
     <>
       {worst}
       {rest.length > 0 && (
-        <Disclosure variant="inline" headingLevel={4} title={`${rest.length} more to look at`}>
-          <div className="space-y-4">{rest}</div>
-        </Disclosure>
+        <SentenceRow
+          icon={ListChecks}
+          place="festival"
+          plain
+          end={<RowOpener label="Show" about="what else to look at" open={more} onPress={() => setMore(!more)} />}
+        >
+          {rest.length} more to look at
+        </SentenceRow>
       )}
+      {more ? rest : null}
     </>
   );
 }
@@ -719,12 +773,67 @@ function stepItems(steps: ConnectionStep[], managerUrl: string, templatesId: str
   }));
 }
 
+/** How far the connection is, in one sentence, with every step under it. */
+function StepsRow({
+  steps,
+  managerUrl,
+  templatesId,
+  check,
+}: {
+  steps: ConnectionStep[];
+  managerUrl: string;
+  templatesId: string;
+  /** Asks Meta now; not offered while a step has its own "Finish set-up". */
+  check: ReactNode;
+}) {
+  const left = steps.filter((step) => step.state !== "done");
+  const wrong = left.some((step) => step.state === "problem");
+  const [choice, setChoice] = useState<boolean | null>(null);
+  // A step that needs the owner is in sight without a press.
+  const open = choice ?? wrong;
+  return (
+    <SentenceRow
+      icon={wrong ? TriangleAlert : left.length === 0 ? Check : Clock3}
+      place={wrong ? "festival" : left.length === 0 ? "green" : "sea"}
+      plain
+      end={check}
+    >
+      {left.length === 0 ? (
+        `All ${steps.length} set-up steps are done`
+      ) : (
+        <>
+          {left.length === 1 ? "One step" : `${left.length} steps`} left:{" "}
+          <b className="font-semibold">{left.map((step) => step.label).join(", ")}</b>
+        </>
+      )}
+      <span className="mt-0.5 block text-meta text-ink-muted">
+        {left.length === 0 ? "" : `${steps.length - left.length} of ${steps.length} done. `}
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setChoice(!open)}
+          className="relative rounded-sm font-semibold text-brand-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
+        >
+          {open ? "Hide the steps" : "See the steps"}
+        </button>
+      </span>
+      <OpenUnder open={open}>
+        <div className="space-y-3">
+          <Checklist label="Connection" foldDone={left.length > 0} items={stepItems(steps, managerUrl, templatesId)} />
+          <p className="text-meta text-ink-muted">This updates by itself when Meta tells us.</p>
+        </div>
+      </OpenUnder>
+    </SentenceRow>
+  );
+}
+
 function ConnectedAccount({
   session,
   account,
   canWrite,
   paymentUrl,
   picture,
+  usedBy,
   onFinished,
   onPin,
 }: {
@@ -733,6 +842,8 @@ function ConnectedAccount({
   canWrite: boolean;
   paymentUrl: string;
   picture: PictureSave;
+  /** Who sends with it, where it is the only number. */
+  usedBy: ReactNode;
   /** The set-up step answered: it may carry the number's PIN, which is shown once. */
   onFinished: (result: WhatsAppConnected) => void;
   onPin: (pin: string) => void;
@@ -753,9 +864,9 @@ function ConnectedAccount({
   const quality = qualityLabel(account.quality_rating);
   const limit = limitLabel(account.messaging_limit);
   const name = account.verified_name ?? "Your WhatsApp";
-  const finishButton = (label: string, done: string) => (
+  const finishButton = (label: string, done: string, variant: "secondary-sm" | "text") => (
     <ActionButton
-      variant="secondary-sm"
+      variant={variant}
       // Answered, with a step still refused by Meta: not a finished set-up.
       status={finish.data?.failed_step ? "idle" : finishFeedback.status}
       disabled={!canWrite}
@@ -766,135 +877,106 @@ function ConnectedAccount({
       {label}
     </ActionButton>
   );
-  const allDone = steps.every((step) => step.state === "done");
-  const connection = (
-    <div className="space-y-4">
-      <Checklist
-        label="Connection"
-        foldDone={!allDone}
-        items={stepItems(steps, paymentUrl, templatesId)}
-      />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {!account.setup_error && finishButton("Check now", "Checked")}
-        <span className="text-meta text-ink-muted">This updates by itself when Meta tells us.</span>
-      </div>
-    </div>
-  );
-  const profileCard = (
-    <div className="space-y-3">
-      {account.profile_error && !account.setup_error && (
-        <NoticeBox tone="warn" title="Your details are not on WhatsApp yet" role="status">
-          {account.profile_error === "whatsapp_profile_refused"
-            ? "Meta refused one of them. Press Edit details to fix it."
-            : "Meta was busy. Press Check now to try again."}
-        </NoticeBox>
-      )}
-      <ProfileCard
-        session={session}
-        account={account}
-        profile={profile}
-        canWrite={canWrite}
-        managerUrl={paymentUrl}
-        picture={picture}
-      />
-    </div>
-  );
-
   return (
-    <PanelSections>
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-4">
+    <>
+      <SentenceList label={name}>
+        <ThingRow
+          mark={
             <ProfilePicture
               name={name}
               url={reachable ? (profile.data?.picture_url ?? null) : null}
               className="h-12 w-12"
               initialsClassName="text-base"
             />
-            <div className="min-w-0">
-              <p className="text-body font-semibold text-ink [overflow-wrap:anywhere]">{name}</p>
-              <p className="text-meta text-ink-muted tabular-nums">
-                {account.display_phone_number ?? "Number being set up"}
-              </p>
-            </div>
-          </div>
-          <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            {/* Spoken when it changes, because it changes by itself. */}
-            <span role="status">
-              <StatusPill tone={state.tone}>{state.text}</StatusPill>
-            </span>
-            <button type="button" className={TEXT_ACTION_DANGER} disabled={!canWrite} onClick={() => setConfirming(true)}>
-              Disconnect
-            </button>
+          }
+          end={
+            <RowMenu
+              label={account.display_phone_number ?? name}
+              items={[
+                { id: "disconnect", label: "Disconnect", tone: "danger", disabled: !canWrite, onSelect: () => setConfirming(true) },
+              ]}
+            />
+          }
+        >
+          <b className="font-semibold text-ink">{name}</b>{" "}
+          {/* Spoken when it changes, because it changes by itself. While it is being set up the row
+              under this one says how far it is. */}
+          <span role="status" className={state.tone === "neutral" ? "sr-only" : ""}>
+            <StatusPill tone={state.tone}>{state.text}</StatusPill>
+          </span>{" "}
+          {reachable && quality ? <StatusPill tone={quality.tone}>{quality.text}</StatusPill> : null}
+          <span className="mt-0.5 block text-meta text-ink-muted">
+            <span className="whitespace-nowrap tabular-nums">{account.display_phone_number ?? "Number being set up"}</span>
+            {reachable && limit ? `. ${limit}` : ""}
+            {reachable && (quality || limit) ? (
+              <RowInfo about="quality and limits">
+                <p>
+                  Meta rates your number by how customers react to your messages, and limits how many people it can start a chat
+                  with in 24 hours.
+                </p>
+              </RowInfo>
+            ) : null}
           </span>
-        </div>
-        {reachable && (quality || limit) && (
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta">
-            {quality && <StatusPill tone={quality.tone}>{quality.text}</StatusPill>}
-            {limit && <span className="text-meta text-ink-muted">{limit}</span>}
-            <Why inline>
-              Meta rates your number by how customers react to your messages, and limits how many
-              people it can start a chat with in 24 hours.
-            </Why>
-          </p>
-        )}
-
+          {usedBy}
+        </ThingRow>
         {reconnecting ? (
-          <ConnectFlow
-            session={session}
-            choice="reconnect"
-            pricingUrl=""
-            details={null}
-            onBack={() => setReconnecting(false)}
-            onConnected={(result) => {
-              setReconnecting(false);
-              onFinished(result);
-            }}
-            onShowKeys={() => undefined}
-          />
+          <li className="py-4">
+            <ConnectFlow
+              session={session}
+              choice="reconnect"
+              pricingUrl=""
+              details={null}
+              onBack={() => setReconnecting(false)}
+              onConnected={(result) => {
+                setReconnecting(false);
+                onFinished(result);
+              }}
+              onShowKeys={() => undefined}
+            />
+          </li>
         ) : (
           <Problems
             account={account}
             canWrite={canWrite}
             managerUrl={paymentUrl}
-            finish={finishButton("Finish set-up", "Finished")}
+            finish={finishButton("Finish set-up", "Finished", "secondary-sm")}
             onReconnect={() => setReconnecting(true)}
           />
         )}
-        {finish.data?.failed_step && (
-          <p role="status" className="text-body text-warn">
-            Meta still refused one step. Try again in a few minutes.
-          </p>
-        )}
-        {finish.isError && <ProblemNotice error={finish.error} />}
-      </div>
+        {/* While Meta refuses our key it tells us none of this: the row above is all there is to do. */}
+        {reachable ? (
+          <StepsRow
+            steps={steps}
+            managerUrl={paymentUrl}
+            templatesId={templatesId}
+            check={account.setup_error ? null : finishButton("Check now", "Checked", "text")}
+          />
+        ) : null}
+        {finish.data?.failed_step || finish.isError ? (
+          <li className="space-y-2 py-3">
+            {finish.data?.failed_step && (
+              <p role="status" className="text-body text-warn">
+                Meta still refused one step. Try again in a few minutes.
+              </p>
+            )}
+            {finish.isError && <ProblemNotice error={finish.error} />}
+          </li>
+        ) : null}
+      </SentenceList>
 
-      {/* While Meta refuses our key it tells us none of this: the notice above is all there is to do. */}
-      {!reachable ? null : allDone ? (
-        <>
-          {profileCard}
-          <div className={DISCLOSURE_LIST}>
-            <Disclosure variant="row" headingLevel={3} title="Connection" status={`All ${steps.length} steps done`}>
-              {connection}
-            </Disclosure>
-            <Disclosure variant="row" headingLevel={3} title="What WHYB Voice can do">
-              <WhatWeCanDo />
-            </Disclosure>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-2">
-            {connection}
-            {profileCard}
-          </div>
-          <Disclosure variant="inline" headingLevel={3} title="What WHYB Voice can do">
-            <WhatWeCanDo />
-          </Disclosure>
-        </>
-      )}
-
-      <YourAccount session={session} account={account} canWrite={canWrite} managerUrl={paymentUrl} onPin={onPin} />
+      <SentenceList label="Your account">
+        {reachable ? (
+          <CustomersSee
+            session={session}
+            account={account}
+            profile={profile}
+            canWrite={canWrite}
+            managerUrl={paymentUrl}
+            picture={picture}
+          />
+        ) : null}
+        <YourAccount session={session} account={account} canWrite={canWrite} managerUrl={paymentUrl} onPin={onPin} />
+      </SentenceList>
 
       {account.status === "connected" && (
         <div id={templatesId} className="scroll-mt-20">
@@ -922,6 +1004,6 @@ function ConnectedAccount({
           <p>Your number, account and messages stay yours in Meta.</p>
         </ConfirmDialog>
       )}
-    </PanelSections>
+    </>
   );
 }

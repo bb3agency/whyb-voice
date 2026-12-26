@@ -4,10 +4,11 @@ import { Code, Plus, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { RowCards } from "@/components/callSentence";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { LinkRow } from "@/components/console/linkRows";
 import { PageTop } from "@/components/console/pageTop";
-import { PageStack } from "@/components/console/panel";
+import { PageStack, Panel } from "@/components/console/panel";
 import {
   PRIMARY_BUTTON,
   ProblemNotice,
@@ -34,7 +35,7 @@ import {
 import { useClientRealm } from "@/lib/api/session";
 import { useWhatsApp } from "@/lib/api/whatsapp";
 
-import { RowBody, RowValue } from "@/components/console/rowValue";
+import { RowValue } from "@/components/console/rowValue";
 import { FoldSection, NOT_LOADED, openFold } from "../campaigns/FoldSection";
 import { CopyRow } from "../lead-sources/IssuedSecretNotice";
 import { AddDestinationDrawer, type DestinationKind } from "./AddDestinationDrawer";
@@ -240,6 +241,7 @@ export function IntegrationsScreen() {
           }
           done={live.length > 0 && !cutOff && paused === 0}
         >
+          <RowCards>
           {/* §52: the forms are withheld until the options read answers, and a failed (or
               paused) read is a refusal here rather than four plausible checkboxes. */}
           {/* When the destinations failed too, their one notice speaks for both reads and
@@ -252,7 +254,7 @@ export function IntegrationsScreen() {
             />
           )}
           {deactivate.error && !stopping && <ProblemNotice error={deactivate.error} />}
-          <RowBody>
+          <Panel className="py-1!">
           <EndpointList
             endpoints={endpoints}
             fresh={fresh}
@@ -267,12 +269,13 @@ export function IntegrationsScreen() {
               if (options.error) void options.refetch();
             }}
           />
-          </RowBody>
           {send.allowed && endpoints.data ? (
-            <div className={endpoints.data.length > 0 ? "mt-4 border-t border-line pt-4" : ""}>
+            <div className={endpoints.data.length > 0 ? "border-t border-line" : ""}>
               <PlaceChoices first={endpoints.data.length === 0} disabled={!mayAdd} onChoose={addTo} />
             </div>
           ) : null}
+          </Panel>
+          </RowCards>
         </FoldSection>
         </SectionBoundary>
       </ConnectedAccounts>

@@ -1,18 +1,15 @@
 "use client";
 
-import { Webhook } from "lucide-react";
-
-import { ServiceLogo } from "@/components/console/serviceLogo";
-import { SECONDARY_BUTTON_SM } from "@/components/ui";
+import { Plus } from "lucide-react";
 
 import { AUTOMATIONS } from "./automations";
 import type { DestinationKind } from "./AddDestinationDrawer";
 
-const PLACES: readonly { kind: DestinationKind; name: string; logo: string | null }[] = [
-  { kind: "sheet", name: "Google Sheet", logo: "google_sheets" },
-  ...AUTOMATIONS.map((app) => ({ kind: app.kind, name: app.name, logo: app.kind })),
-  { kind: "leadsquared", name: "LeadSquared", logo: null },
-  { kind: "webhook", name: "Your own system", logo: null },
+const PLACES: readonly { kind: DestinationKind; name: string }[] = [
+  { kind: "sheet", name: "Google Sheet" },
+  ...AUTOMATIONS.map((app) => ({ kind: app.kind, name: app.name })),
+  { kind: "leadsquared", name: "LeadSquared" },
+  { kind: "webhook", name: "Your own system" },
 ];
 
 /** Every place results can go, one press each: the row says what it can do, not only that it is empty. */
@@ -27,17 +24,18 @@ export function PlaceChoices({
   onChoose: (kind: DestinationKind) => void;
 }) {
   return (
-    <div>
-      <p className="text-meta text-ink-muted">{first ? "Send your leads and call results to:" : "Add another:"}</p>
-      <ul className="mt-2 flex flex-wrap gap-2">
+    <div className="py-3">
+      <p className={first ? "mb-2 text-body text-ink" : "sr-only"}>{first ? "Send your leads and call results to:" : "Add another:"}</p>
+      <ul className="flex flex-wrap gap-2">
         {PLACES.map((place) => (
           <li key={place.kind}>
-            <button type="button" className={SECONDARY_BUTTON_SM} disabled={disabled} onClick={() => onChoose(place.kind)}>
-              {place.logo ? (
-                <ServiceLogo service={place.logo} className="h-4 w-4" />
-              ) : (
-                <Webhook aria-hidden className="h-4 w-4 text-ink-muted" />
-              )}
+            <button
+              type="button"
+              className="press inline-flex min-h-9 items-center gap-1.5 rounded-[0.625rem] border border-(--button-line) bg-surface px-3 py-1.5 text-body leading-snug text-ink hover:bg-ink/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:cursor-not-allowed disabled:text-ink-faint touch:min-h-11"
+              disabled={disabled}
+              onClick={() => onChoose(place.kind)}
+            >
+              <Plus aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
               {place.name}
             </button>
           </li>
