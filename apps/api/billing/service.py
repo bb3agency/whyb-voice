@@ -1747,12 +1747,10 @@ _LAPSED_UNRESTATED_SQL: Final = (
 )
 
 
-async def _restate_lapsed_credit(
-    session: AsyncSession, *, tenant_id: UUID, lot_id: UUID, amount_inr: Decimal
-) -> Decimal:
-    """Give back up to `amount_inr` of what an expiry took off this lot and nothing earlier
-    gave back, as compensating `adjustment` rows; return how much. Zero for a lot that
-    never lapsed."""
+async def still_lapsed_inr(
+    session: AsyncSession, *, tenant_id: UUID, lot_id: UUID
+) -> tuple[Decimal, list[tuple[UUID, Decimal]]]:
+    """What expired on this lot and no return of its purchase has used, and the expiry rows."""
     from apps.api.billing.credit_expiry import CREDIT_EXPIRY_META_KIND
 
     row = (
@@ -1768,8 +1766,17 @@ async def _restate_lapsed_credit(
             },
         )
     ).one()
-    lapsed, expiries = row[0], [(UUID(str(e[0])), Decimal(e[1])) for e in row[1] or []]
-    restated = min(amount_inr, Decimal(str(lapsed or 0)))
+    return Decimal(str(row[0] or 0)), [(UUID(str(e[0])), Decimal(e[1])) for e in row[1] or []]
+
+
+async def _restate_lapsed_credit(
+    session: AsyncSession, *, tenant_id: UUID, lot_id: UUID, amount_inr: Decimal
+) -> Decimal:
+    """Give back up to `amount_inr` of what an expiry took off this lot and nothing earlier
+    gave back, as compensating `adjustment` rows; return how much. Zero for a lot that
+    never lapsed."""
+    lapsed, expiries = await still_lapsed_inr(session, tenant_id=tenant_id, lot_id=lot_id)
+    restated = min(amount_inr, lapsed)
     if restated <= 0 or not expiries:
         return _ZERO_PAISE
     # A lot lapses again when a hold met from its lapse is released, so it can have several
@@ -4574,6 +4581,7 @@ __all__ = [
     "reversed_amounts",
     "set_low_balance_line",
     "split_overage",
+    "still_lapsed_inr",
     "tier_usage",
     "to_paise",
     "unpriced_usage_rows",
