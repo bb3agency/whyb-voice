@@ -147,6 +147,8 @@ async def test_a_sample_alert_goes_to_the_person_who_asked(monkeypatch: pytest.M
     async with tenant_session(tenant_id) as session:
         await session.execute(text("DELETE FROM memberships WHERE user_id = :u"), {"u": user_id})
     assert await _run("send_alert_sample", payload) == "no_address" and len(sent) == 1
+    gone = {**payload, "tenant_id": str(uuid.uuid4())}
+    assert await _run("send_alert_sample", gone) == "account_closed"
 
 
 async def test_an_action_left_to_the_background_runs_as_the_call_asked(
