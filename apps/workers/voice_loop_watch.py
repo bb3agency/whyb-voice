@@ -51,6 +51,16 @@ Trouble = Literal["down", "secret", "full", "unread"]
 PIPECAT_CLOUD_UNREAD: Final = "pipecat_cloud_unread"
 
 
+#: Seen well, the loop closes each of its alarms, or they read "Still happening" for an hour more
+#: and a second stop inside that hour is mailed to nobody (`core/alerting.resolve_alert`).
+_CLOSED_WHEN_WELL: Final = (
+    "voice_loop_down",
+    "voice_loop_secret_refused",
+    "voice_loop_full",
+    "voice_loop_stood_in",
+)
+
+
 def trouble(health: LoopHealth) -> Trouble | None:
     """What this reading calls for an alarm about. A loop with no address has an alarm of its own
     (`voice_worker_not_configured`)."""
@@ -131,7 +141,8 @@ async def watch_voice_loop(ctx: dict[str, Any]) -> str:
         return "not_made"
     if found is None or (found == "unread" and not get_settings().pipecat_cloud_private_key):
         # With no key saved there is nobody to ask; `own_loop_heal` says the key is missing.
-        resolve_alert("WORKER_STALL", "voice_loop_stood_in")
+        for code in _CLOSED_WHEN_WELL:
+            resolve_alert("WORKER_STALL", code)
         return "ok"
     await asyncio.sleep(SECOND_LOOK_S)
     health = await read_loop_health(get_settings())
