@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -20,6 +20,7 @@ from apps.api.core.redis import get_redis
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import (
+    call_translation,
     caller_embeddings,
     carrier_reconcile,
     copilot_memory,
@@ -65,6 +66,9 @@ class _Rows:
 
     def all(self) -> list[Any]:
         return self.rows
+
+    def __iter__(self) -> Iterator[Any]:
+        return iter(self.rows)
 
 
 class _OneEach(WalkBudget):
@@ -308,6 +312,40 @@ async def test_an_account_that_always_has_text_to_translate_does_not_have_every_
         await kb_gloss.write_knowledge_glosses({"job_try": 1})
     assert asked == [busy, behind]
     assert Counter(rekeyed) == {busy: 2, behind: 2}, "the free half reaches everybody each time"
+
+
+async def test_a_busy_accounts_calls_do_not_take_every_tick_from_a_quiet_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _forget("whyb:fleet-walk:call_translations_queued")
+    busy, quiet = _two()
+    now = datetime.now(UTC)
+    old = uuid.uuid4()
+    queued: list[str] = []
+
+    async def candidates(tenant_id: UUID, _budget: object, *, notes: bool = False) -> list[Any]:
+        if notes:
+            return []
+        if tenant_id == quiet:
+            return [(now - timedelta(days=29), old)]
+        return [(now, uuid.uuid4()), (now, uuid.uuid4())]
+
+    async def enqueue(_job: str, payload: dict[str, Any], *, job_id: str) -> str:
+        queued.append(payload["call_id"])
+        return job_id
+
+    @asynccontextmanager
+    async def directory() -> AsyncIterator[Any]:
+        yield SimpleNamespace(execute=_returning(_Rows([busy, quiet])))
+
+    monkeypatch.setattr(call_translation, "BACKFILL_BATCH", 1)
+    monkeypatch.setattr(call_translation, "admin_session", directory)
+    monkeypatch.setattr(call_translation, "_settle_interrupted", _returning(0))
+    monkeypatch.setattr(call_translation, "_untried_candidates", candidates)
+    monkeypatch.setattr(call_translation, "enqueue", enqueue)
+    for _tick in range(2):
+        await call_translation.backfill_call_translations({})
+    assert queued[1] == str(old) != queued[0]
 
 
 async def test_every_agent_gets_its_weekly_digest_however_many_there_are(

@@ -482,6 +482,31 @@ async def test_the_backfill_finds_the_call_once_and_again_when_the_owner_changes
     assert row.notes_language == "te-IN"
 
 
+async def test_a_change_of_language_that_came_half_way_is_put_right_after_a_change_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The details are in no one language after it, and the account they are shown to may be on
+    the language the call was in before."""
+    tenant_id, call_id, lead_id = await _saved_call()
+    english = {"detail.need": NEED_EN, "detail.name": NAME_EN}
+    _model(monkeypatch, english)
+    assert await call_notes.settle_notes(tenant_id, call_id, source="translate_call") == "written"
+
+    async with tenant_session(tenant_id) as session:
+        await note_language.write_language(session, tenant_id, language="hi-IN")
+    _model(monkeypatch, {"detail.need": "हरी मिर्च 20 किलो चाहिए"})
+    assert await call_notes.settle_notes(tenant_id, call_id, source="translate_call") == "partly"
+    async with tenant_session(tenant_id) as session:
+        await note_language.write_language(session, tenant_id, language="en-IN")
+
+    assert await _due(tenant_id) == [call_id]
+    _model(monkeypatch, english)
+    assert await call_notes.settle_notes(tenant_id, call_id, source="translate_call") == "written"
+    row = await _reading(tenant_id, call_id)
+    assert row.data["need"] == NEED_EN and row.notes_language == "en-IN"
+    assert (await _lead_row(tenant_id, lead_id)).name == NAME_EN
+
+
 async def test_a_call_is_tried_twice_in_one_language_and_no_more(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

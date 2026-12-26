@@ -42,6 +42,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from itertools import islice, zip_longest
 from typing import Any, Final, Literal
 from uuid import UUID
 
@@ -77,7 +78,7 @@ from apps.api.tenancy.business_profile import BUSINESS_LANGUAGE_SQL
 from apps.workers import call_language, call_notes, reading_truth, step_truth
 from apps.workers.background_turn import ask_again, background_turn
 from apps.workers.chat import TokenUsage, sum_usage
-from apps.workers.fleet_walk import WalkBudget, resumed_walk
+from apps.workers.fleet_walk import WalkBudget, WalkCursor, resumed_walk
 from apps.workers.redaction import redact
 
 log = get_logger(__name__)
@@ -843,8 +844,8 @@ async def _untried_candidates(
 
 
 async def backfill_call_translations(ctx: dict[str, Any]) -> str:
-    """THE BACKFILL TICK. Finds the newest untranslated calls of the last 30 days across
-    every client and queues one `translate_call` job each, at our cost. Idempotent: a call
+    """THE BACKFILL TICK. Finds the newest untranslated calls of the last 30 days, in turn over
+    the clients, and queues one `translate_call` job each, at our cost. Idempotent: a call
     is queued at most once (`_ATTEMPTED_KEY`), and once nothing is left a tick is one read
     per client and returns. Ids only in the log (hard rule 6)."""
     del ctx
@@ -879,17 +880,25 @@ async def backfill_call_translations(ctx: dict[str, Any]) -> str:
             (at, tenant_id, call_id, True) for at, call_id in notes if call_id not in with_them
         )
 
-    found.sort(key=lambda item: item[0], reverse=True)
+    waiting: dict[UUID, list[tuple[Any, UUID, UUID, bool]]] = {}
+    for item in sorted(found, key=lambda item: item[0], reverse=True):
+        waiting.setdefault(item[1], []).append(item)
+    # Each account's newest, then each one's next, starting after the account the last tick
+    # ended with. Newest over the whole fleet, a busy account would have every tick and a quiet
+    # one's calls would leave the window as they were.
+    turns = WalkCursor("call_translations_queued")
+    rounds = zip_longest(*(waiting[tenant_id] for tenant_id in await turns.order(list(waiting))))
     queued = 0
-    for _at, tenant_id, call_id, notes_only in found:
-        if queued >= BACKFILL_BATCH:
-            break
+    for _at, tenant_id, call_id, notes_only in islice(
+        (item for each in rounds for item in each if item is not None), BACKFILL_BATCH
+    ):
         payload = {"tenant_id": str(tenant_id), "call_id": str(call_id), "payer": "platform"}
         await enqueue(
             JOB_NAME,
             payload | {"notes_only": True} if notes_only else payload,
             job_id=job_id_for(JOB_NAME, "notes" if notes_only else "backfill", str(call_id)),
         )
+        await turns.reached(tenant_id)
         queued += 1
     if settled:
         log.warning("call_translation_interrupted", extra={"calls": settled})
