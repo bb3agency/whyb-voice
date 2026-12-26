@@ -32,6 +32,7 @@ from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy
 from pipecat.turns.user_stop import EagerUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.workers.runner import WorkerRunner
+from whyb_shared import loudness
 from whyb_shared.line_quality import CallerLine
 from whyb_shared.speech_stops import SpeechWatch
 from whyb_shared.turn_checks import looks_something_up
@@ -656,13 +657,19 @@ async def talk(
         await _close(websocket)
         return None
     # Off the loop's own thread: a list that changed has patterns to build, and other calls talk.
-    await asyncio.to_thread(use_lists_of, session)
+    await asyncio.to_thread(_make_ready, session)
     call = Call(websocket, stream, session, cfg, api, arrival)
     with logger.contextualize(engine_call_id=session.engine_call_id):
         log.info("call_started")
         on_connected(call)
         await call.run()
     return call
+
+
+def _make_ready(session: VoiceSession) -> None:
+    use_lists_of(session)
+    stand_in = session.speaking.stand_in
+    loudness.prepare(session.speaking.gain_db, stand_in.gain_db if stand_in is not None else None)
 
 
 async def settle(call: Call, api: ApiClient) -> None:
