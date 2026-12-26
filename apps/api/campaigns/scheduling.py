@@ -166,6 +166,7 @@ from apps.api.core.errors import InvalidStatusTransitionError, ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
 from apps.api.ingest.lead_policy import business_holidays
+from apps.api.integrations import events as integration_events
 
 log = get_logger(__name__)
 
@@ -1665,16 +1666,27 @@ async def _rewrite_schedule(
 
     `next_at is None` means the `until` date has passed. The column goes to NULL, which
     is the same end state as a stopped repeat: a campaign carrying a rule that can never
-    produce another occurrence would sit on screen promising a next run forever.
+    produce another occurrence would sit on screen promising a next run forever. One whose
+    last run was skipped still waits for it, and nothing would ever move it on, so it ends
+    here: `completed` when an earlier run called people, else a draft again.
     """
     if next_at is None:
-        await session.execute(
-            text(
-                "UPDATE campaigns SET schedule = NULL, updated_at = now() "
-                "WHERE id = :cid AND schedule->>'start_at' = :key"
-            ),
-            {"cid": campaign_id, "key": occurrence_key},
-        )
+        ended = (
+            await session.execute(
+                text(
+                    "UPDATE campaigns SET schedule = NULL, status = CASE "
+                    "  WHEN status <> 'scheduled' THEN status "
+                    "  WHEN launched_at IS NULL THEN 'draft' ELSE 'completed' END, "
+                    "updated_at = now() "
+                    "WHERE id = :cid AND schedule->>'start_at' = :key RETURNING status"
+                ),
+                {"cid": campaign_id, "key": occurrence_key},
+            )
+        ).scalar()
+        if ended == "completed":
+            await integration_events.emit_campaign_status_changed(
+                session, campaign_ids=[campaign_id], change="completed"
+            )
         from apps.api.compliance.audit import write_audit
 
         await write_audit(
