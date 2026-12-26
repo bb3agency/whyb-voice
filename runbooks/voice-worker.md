@@ -161,7 +161,7 @@ The stand-in is on once Pipecat Cloud's address and name are saved and calls run
 is sent on when their stream to our server fails. People we ring go the same way, and are not rung before a
 copy is up. Keeping it ready costs at most 15 knocks an hour: a second or two each while the copy is there, and
 never more than 30 minutes of Pipecat Cloud's minute in an hour ($0.30 at $0.01, read 19 Dec 2026). To spare
-also the first callers the quiet: Ops > Pipecat Cloud > Save instances, **Kept warm** 1, at the price shown there.
+also the first callers the quiet: Ops > Pipecat Cloud, **Kept warm** 1, **Save copies**, at the price shown there.
 
 ### Looking after the server
 
@@ -332,7 +332,7 @@ Needs our account there (gates P-1..P-6 in `docs/OPERATIONS.md`).
 5. From the repository root: `pipecat cloud deploy --config-file apps/voice-worker/pcc-deploy.toml`.
    The panel then shows the agent, its instances and the calls on it.
 
-**Instances.** One instance carries one call. Ops > Pipecat Cloud > Save instances sets "Kept warm"
+**Instances.** One instance carries one call. Ops > Pipecat Cloud > Save copies sets "Kept warm"
 (each one billed 1,440 warm minutes a day) and "Most at once"; the dial gate stops dialling when the
 calls on it reach the most, and an inbound caller then gets the business's backup line. A deploy from
 `pcc-deploy.toml` sets both back to its `[scaling]` (0 warm while we test); one from GitHub leaves them.
@@ -838,7 +838,7 @@ reaches the next call.
 - **What the providers measured.** Each report carries `service_timings` (Pipecat's own time to
   first byte and processing time for the hearing, the model and the voice: median, p90, most) and
   `service_spend` (Pipecat's count of what `spend` counts). The model's and the voice's first byte
-  and the hearing's processing are on **Ops → Reply times** ("Model's own first token", "Voice's
+  and the hearing's processing are on **Ops → Response time** ("Model's own first token", "Voice's
   own first audio"): beside the call's own steps, a slow turn with a quick provider is our
   handling. Each part's `spend` is checked against its `service_spend` as it is reported, less
   its `side_spend`: what the loop asked of a provider directly, which Pipecat never counts (the turn

@@ -372,7 +372,7 @@ Everywhere else, and whenever you want to step in, by hand:
 1. **Write to the client.** It gets one email and a bell note about its own next step: verify the business,
    send a certificate, confirm the number, or send its callers to it. *Write to all* takes only the clients
    on the screen that were not told yet.
-2. **Send its documents.** The drawer shows exactly what leaves and to whom. It asks for your code.
+2. **Send documents.** The drawer shows exactly what leaves and to whom. It asks for your code.
 3. Its answer is read every 15 minutes (on Plivo also as soon as Plivo says it changed), and once a day after that: an accepted application can be suspended
    later, and its number is then refused every call (`number_application_turned_down`). **Check now** asks at
    once.

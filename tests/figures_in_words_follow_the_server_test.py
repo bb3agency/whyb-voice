@@ -22,7 +22,7 @@ from apps.api.api_keys import service as api_keys
 from apps.api.authn.otp import OTP_LIFETIME
 from apps.api.authn.sessions import REALM_TIMEOUTS
 from apps.api.authn.tokens import TOKEN_LIFETIMES
-from apps.api.billing.rates import CLIENT_PULSE_SECONDS
+from apps.api.billing.rates import CLIENT_PULSE_SECONDS, VOICE_TIER_LABELS
 from apps.api.callbacks.service import GRACE
 from apps.api.campaigns.service import DEFAULT_RETRY_POLICY
 from apps.api.compliance import kyc_documents
@@ -98,6 +98,7 @@ _RESET = f"Works once, for {_hours(TOKEN_LIFETIMES['password_reset'])} hour."
 _RETRYING = sum(integrations.WEBHOOK_RETRY_SCHEDULE, timedelta())
 _STEP = int(CLIENT_PULSE_SECONDS)
 _OPEN, _SHUT = DEFAULT_WINDOW
+_CLEAR, _STUDIO = VOICE_TIER_LABELS["clear"], VOICE_TIER_LABELS["studio"]
 _LINK_LIFE = tuple(
     int(_bound(schema.PaymentLinkConfig, "expire_minutes", kind)) for kind in (Ge, Le)
 )
@@ -262,6 +263,13 @@ SAID: list[tuple[str, str]] = [
         f"stop after {api_keys.LIFETIME.days} days",
     ),
     (f"{CLIENT}/integrations/DeliveryLog.tsx", f"failed for {_word(breaker.STREAK.days)} days"),
+    # What a client calls the two voices, where a screen has no answer from the API to read
+    ("lib/firstAgent.ts", f"{_STUDIO} voices aren't available right now, so it uses a {_CLEAR}"),
+    ("lib/helpPages.ts", f"depends on the voice: {_CLEAR} or {_STUDIO}."),
+    ("components/engineCatalogueList.tsx", f"A {_CLEAR} voice plays a short sample"),
+    ("components/engineCatalogueList.tsx", f"{_STUDIO} voices are not available"),
+    (f"{CLIENT}/agents/panels/voiceTuning.tsx", f"Loudness and emotion need a {_STUDIO} voice."),
+    (f"{CLIENT}/billing/VoiceTiers.tsx", f"{_CLEAR} or {_STUDIO}"),
     # How a call is counted
     (f"{GUIDES}/ai-calling-agent-price-in-india.ts", f"Counted in {_STEP}-second steps"),
     (f"{GUIDES}/how-fast-to-call-a-new-lead.ts", f"in {_STEP}-second steps"),

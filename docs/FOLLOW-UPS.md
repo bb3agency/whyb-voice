@@ -140,7 +140,7 @@ and `settings.max_days` (default 14, at most the console's `follow_up_max_days`,
   exists. The run waits on the call. The post-call pipeline, on finishing a call whose
   call-back row carries a `follow-up:` key, advances the run with the call's outcome. Not
   answered and tries left: another call-back after `retry_minutes`. A dial refused for good
-  (`ENGINE_PERSON_REFUSALS`, DNC, opted out) ends the run `do_not_call`; a refusal that clears
+  (`DO_NOT_CALL_RULES`, DNC, opted out) ends the run `do_not_call`; a refusal that clears
   (hours, lines, halt) is the call-back's own deferral. A call that was accepted and then never
   placed (`calls.not_placed_reason`: every line in use, our account refused, the dial lost)
   rang nobody, so the run stays at the step with its tries instead of leaving `not_reached`.
