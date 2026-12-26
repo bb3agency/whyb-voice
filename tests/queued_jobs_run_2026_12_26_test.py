@@ -12,6 +12,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.actions import execution, in_call
+from apps.api.agents import script_builder
 from apps.api.campaigns import finish, improve
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session, untenanted_session
@@ -32,10 +33,11 @@ from tests.api_security_test import _make_tenant
 from tests.campaign_controls_test import _account, _campaign
 from tests.campaign_improve_test import _best_hours_data
 from tests.campaigns_test import _daytime as _daytime
+from tests.conftest import create_org_with_receptionist
 from tests.forwarding_fixtures import Rig
 from tests.forwarding_fixtures import rig_fixture as rig_fixture
 from tests.forwarding_verification_test import _client_with_line, _close_window, _start
-from tests.script_draft_live_test import _line_with_draft
+from tests.script_draft_live_test import _line_with_draft, _script
 
 
 async def _run(job: str, payload: dict[str, Any], *, job_try: int = 1) -> Any:
@@ -299,3 +301,51 @@ async def test_a_reconciliation_asked_for_by_a_delivery_reports_what_it_found(
         "disputes_late": 0,
         "unexplained": 0,
     }
+
+
+async def test_an_old_script_stops_asking_for_the_agents_own_list_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A version written before D-1028 still carries the list; `rebuild_collect` takes it out."""
+    created = await create_org_with_receptionist(
+        name="Bedroom Homes",
+        slug=f"old-{uuid.uuid4().hex[:8]}",
+        vertical_template="real_estate",
+        billing_email=None,
+        created_by=None,
+    )
+    tenant_id, agent_id = created["id"], created["agent_id"]
+
+    async with tenant_session(tenant_id) as session:
+        saved = await script_builder.save_agent_script(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            script=_script("Which size do you need?"),
+            notes=None,
+            created_by=None,
+        )
+        assert saved is not None
+        await session.execute(
+            text(
+                "UPDATE prompt_versions SET body = body || E'\\n[WHAT TO COLLECT]\\n- Budget' "
+                "WHERE id = (SELECT system_prompt_id FROM agents WHERE id = :a)"
+            ),
+            {"a": agent_id},
+        )
+    payload = {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
+    assert await _run("rebuild_collect", payload) == "rebuilt"
+    async with tenant_session(tenant_id) as session:
+        held = await session.scalar(
+            text(
+                "SELECT pv.body FROM agents a JOIN prompt_versions pv "
+                "ON pv.id = a.system_prompt_id WHERE a.id = :a"
+            ),
+            {"a": agent_id},
+        )
+    assert "Which size" in held and "WHAT TO COLLECT" not in held
+    assert await _run("rebuild_collect", payload) == "unchanged"
+    assert await _run("rebuild_collect", {**payload, "agent_id": str(uuid.uuid4())}) in (
+        "refused",
+        "unchanged",
+    )
