@@ -275,9 +275,9 @@ describe("what the handover panel promises about the person answering", () => {
       routes({ [HANDOFF_PATH]: handoff() }),
     );
     await panelHeading();
-    // THE SENTENCE THAT MUST NOT DISAPPEAR, now under "How it works". If a future edit
+    // THE SENTENCE THAT MUST NOT DISAPPEAR, behind the row's (i). If a future edit
     // removes it, a client is left to assume the founder's original request was built.
-    expect(screen.getAllByRole("heading", { level: 4, name: "How it works" }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "About transfers" }));
     expect(container.textContent).toContain("Your team member is not briefed first.");
   });
 
@@ -287,6 +287,7 @@ describe("what the handover panel promises about the person answering", () => {
       routes({ [HANDOFF_PATH]: handoff() }),
     );
     await panelHeading();
+    fireEvent.click(screen.getByRole("button", { name: "About transfers" }));
     expect(container.textContent).toContain(
       "If they miss it, the agent books a call-back.",
     );
@@ -298,7 +299,7 @@ describe("what the handover panel promises about the person answering", () => {
       routes({ [HANDOFF_PATH]: handoff() }),
     );
     await panelHeading();
-    expect(container.textContent).toContain("Right now, callers reach Ravi");
+    expect(container.textContent).toContain("Right now they reach Ravi.");
   });
 
   it("prints the server's remedy when the opening hours are missing", async () => {
@@ -407,7 +408,7 @@ describe("recent handovers and saving the list", () => {
         }),
       }),
     );
-    await screen.findByText("Recent handovers");
+    fireEvent.click(await screen.findByRole("button", { name: "Open: Recent handovers" }));
     expect(container.textContent).toContain("Recorded separately");
     expect(container.textContent).toContain(
       "Kept like the rest of the call",
@@ -426,9 +427,11 @@ describe("recent handovers and saving the list", () => {
     await panelHeading();
 
     // The editor fails closed until `/v1/me` has said this session holds `org:manage`.
-    const moveUp = screen.getAllByRole("button", { name: /^Move .+ up$/ })[1];
-    await waitFor(() => expect(moveUp.hasAttribute("disabled")).toBe(false));
-    fireEvent.click(moveUp);
+    const more = screen.getByRole("button", { name: "More actions for Priya" });
+    await waitFor(() => expect(more.matches(":disabled")).toBe(false));
+    fireEvent.click(more);
+    expect(screen.getByRole("menuitem", { name: "Move Priya down" }).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move Priya up" }));
     fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
 
     await waitFor(() => {
@@ -441,6 +444,24 @@ describe("recent handovers and saving the list", () => {
       };
       // ONE REQUEST CARRYING THE WHOLE ORDER — never a PATCH per row.
       expect(body.members.map((row) => row.contact_id)).toEqual(["c2", "c1"]);
+    });
+  });
+
+  it("adds someone from the profile, and takes someone off", async () => {
+    const { calls } = await renderClientPage(page, routes({ [HANDOFF_PATH]: handoff({ members: [member()] }) }));
+    await panelHeading();
+    const add = screen.getByRole("combobox", { name: "Add someone" });
+    await waitFor(() => expect(add.matches(":disabled")).toBe(false));
+    fireEvent.change(add, { target: { value: "c2" } });
+    // Everybody in the profile is on the list now, so there is nobody left to offer.
+    expect(screen.queryByRole("combobox", { name: "Add someone" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Ravi" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove Ravi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save the list" }));
+    await waitFor(() => {
+      const put = calls.find((call) => call.method === "PUT" && call.path === HANDOFF_PATH);
+      const body = JSON.parse(put?.body ?? "{}") as { members?: { contact_id: string }[] };
+      expect(body.members?.map((row) => row.contact_id)).toEqual(["c2"]);
     });
   });
 
@@ -545,13 +566,14 @@ describe("recent handovers and saving the list", () => {
     await waitFor(() => expect(calls.some((call) => call.path === "/v1/me")).toBe(true));
     await panelHeading();
 
-    for (const name of [/^Move .+ up$/, /^Move .+ down$/, /^Add a note about /]) {
+    for (const name of [/^More actions for (Ravi|Priya)$/, /^Add a note about /]) {
       for (const button of screen.getAllByRole("button", { name })) {
         expect(button.matches(":disabled"), `${name} is pressable`).toBe(true);
       }
     }
     // `.click()`, as a browser does, honours the disabled fieldset around it.
-    screen.getAllByRole("button", { name: /^Move .+ up$/ })[1].click();
+    screen.getByRole("button", { name: "More actions for Priya" }).click();
+    expect(screen.queryByRole("menu")).toBeNull();
     // Nothing moved, so there is nothing to save.
     expect(screen.queryByRole("button", { name: "Save the list" })).toBeNull();
     expect(calls.some((call) => call.method === "PUT")).toBe(false);

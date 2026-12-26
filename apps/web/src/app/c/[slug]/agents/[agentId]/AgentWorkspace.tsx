@@ -63,7 +63,7 @@ import { PAGE_HOLDS, ROW_ABOUT } from "./sections/aboutRows";
 import { AgentCalls } from "./sections/agentCalls";
 import { AgentCallsLink, AgentHeader } from "./sections/agentHeader";
 import { JobOpenings, JobRows } from "./sections/agentJobsList";
-import { RowBody, RowParts, useRowAddress } from "./sections/agentRows";
+import { RowBody, RowCards, useRowAddress } from "./sections/agentRows";
 import { AGENT_TABS, NOTED_SECTIONS, ROW_ID, type AgentRow } from "./sections/agentSections";
 import { useActionsLine, useKnowsChip, voiceWords } from "./sections/rowWords";
 import { SetUp } from "./sections/setUp";
@@ -390,10 +390,10 @@ function Rows({
         >
           <RowBody row="opening" onOpen={onOpen}>
             {() => (
-              <RowParts>
+              <RowCards>
                 <OpeningNotices agent={agent} />
                 <JobOpenings agent={agent} slug={slug} />
-              </RowParts>
+              </RowCards>
             )}
           </RowBody>
         </FoldSection>
@@ -435,11 +435,7 @@ function Rows({
           done={actions.done}
         >
           <RowBody row="actions" onOpen={onOpen}>
-            {() => (
-              <RowParts>
-                <Actions agentId={agent.id} agentName={agent.name} session={session} />
-              </RowParts>
-            )}
+            {() => <Actions agentId={agent.id} agentName={agent.name} session={session} />}
           </RowBody>
         </FoldSection>
         <FoldSection

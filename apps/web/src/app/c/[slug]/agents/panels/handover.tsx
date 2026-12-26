@@ -41,21 +41,19 @@
  */
 
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { History, Plus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
+import { OpenUnder, PickChip, RowInfo, SentenceRow, ValueChip } from "@/components/callSentence";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { HowItWorks } from "@/components/console/howItWorks";
+import { Panel } from "@/components/console/panel";
 import { SaveBar } from "@/components/console/saveBar";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import {
-  FIELD,
-  FIELD_LABEL,
   ProblemNotice,
-  SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
   Skeleton,
   ToggleSwitch,
@@ -75,6 +73,7 @@ import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 
+import { RowCards, SentenceCard } from "../[agentId]/sections/agentRows";
 import { move, ontoLatest, toDraft, type HandoverDraft } from "./handoverDraft";
 import { HandoverRow } from "./handoverRow";
 
@@ -93,7 +92,7 @@ export function Handover({ agent }: { agent: Agent }) {
   // The list the rows were opened on. A save names its digest, so one changed elsewhere since is
   // refused rather than written over.
   const [base, setBase] = useState<HandoffOut | null>(null);
-  const [adding, setAdding] = useState("");
+  const [showRecent, setShowRecent] = useState(false);
 
   /*
    * THE SERVER'S ANSWER SEEDS THE DRAFT, and only while the draft is clean. A refetch
@@ -184,175 +183,167 @@ export function Handover({ agent }: { agent: Agent }) {
   }
 
   return (
-    <>
-      <ReadAgainFailed
-        className="mb-3"
-        what="Who takes its calls did not load again."
-        read={handoff.error ? handoff : profile}
-      />
-      <h3 className="text-body font-semibold text-ink">Transfer to a person</h3>
-      <p className="mt-1 text-body text-ink-muted">
-        Choose who takes the call, from your{" "}
-        <Link href={contactsHref} className="font-emphasis text-brand-strong hover:underline">
-          business profile
-        </Link>
-        .
-      </p>
-
+    <RowCards>
+      <ReadAgainFailed what="Who takes its calls did not load again." read={handoff.error ? handoff : profile} />
       <form
+        className="space-y-3"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
           if (dirty) save.mutate(payload, { onSuccess: () => setDirty(false) });
         }}
       >
-      {/* Held while it saves: a change made then would be read over by the saved list. */}
-      <fieldset disabled={!write.allowed || save.isPending} className="min-w-0">
-        <div className="mt-4">
-          <ToggleSwitch
-            checked={enabled}
-            onChange={(next) => {
-              setDirty(true);
-              setEnabled(next);
-            }}
-            label="Let callers reach your team"
-            hint="When off, callers who ask for a person get a call-back."
-          />
-        </div>
+        {/* Held while it saves: a change made then would be read over by the saved list. */}
+        <fieldset disabled={!write.allowed || save.isPending} className="min-w-0 space-y-3">
+          <SentenceCard title="Transfer to a person">
+            <SentenceRow
+              icon={Users}
+              place="sea"
+              plain
+              end={
+                <ToggleSwitch
+                  checked={enabled}
+                  onChange={(next) => {
+                    setDirty(true);
+                    setEnabled(next);
+                  }}
+                  label={<span className="sr-only">Let callers reach your team</span>}
+                />
+              }
+            >
+              Callers who ask for a person reach your team
+              <RowInfo about="transfers">
+                <ul className="list-disc space-y-1 pl-5">
+                  <li>The first free person is rung. If they miss it, the agent books a call-back.</li>
+                  <li>Callers go straight through. Your team member is not briefed first.</li>
+                  <li>Away? Switch them off. They keep their place.</li>
+                  <li>To pass to another agent, add its number to your profile.</li>
+                </ul>
+                <p>
+                  People come from your{" "}
+                  <Link href={contactsHref} className="font-emphasis text-brand-strong hover:underline">
+                    business profile
+                  </Link>
+                  .
+                </p>
+              </RowInfo>
+              <span className="mt-0.5 block text-meta text-ink-muted">
+                {enabled && !dirty && onDuty ? <span>Right now they reach {onDuty}. </span> : null}
+                <span>When off, they get a call-back.</span>
+              </span>
+              {quietNote ? <span className="block text-meta text-ink-muted">{quietNote}</span> : null}
+              <OpenUnder open={nobodyChosen}>
+                <p role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
+                  Nobody is chosen to take calls. Callers get a call-back.
+                </p>
+              </OpenUnder>
+              <OpenUnder open={needsHours && !!data.remediation}>
+                <p role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
+                  {data.remediation}
+                </p>
+              </OpenUnder>
+            </SentenceRow>
+          </SentenceCard>
 
-        {nobodyChosen && (
-          <p role="status" className={`mt-4 ${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
-            Nobody is chosen to take calls. Callers get a call-back.
-          </p>
-        )}
-        {needsHours && data.remediation && (
-          <p role="status" className={`mt-4 ${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
-            {data.remediation}
-          </p>
-        )}
-        {quietNote && <p className="mt-3 text-meta text-ink-muted">{quietNote}</p>}
-        {enabled && !dirty && onDuty && (
-          <p className="mt-3 text-meta text-ink-muted">
-            Right now, callers reach <strong className="font-semibold text-ink">{onDuty}</strong>.
-          </p>
-        )}
-
-        {profile.data.contacts.length === 0 ? (
-          <EmptyState illustration={<EmptySketch kind="numbers" />}
-            className="mt-4"
-            message="Nobody can take calls yet."
-            hint="Add them to your business profile first."
-            action={
-              <Link href={contactsHref} className={SECONDARY_BUTTON_SM}>
-                Add people
-              </Link>
-            }
-          />
-        ) : (
-          <ul className="mt-4 divide-y divide-line border-y border-line">
-            {rows.map((row, index) => (
-              <HandoverRow
-                key={row.key}
-                row={row}
-                index={index}
-                last={index === rows.length - 1}
-                contact={contacts.get(row.contact_id)}
-                onChange={(patch) =>
-                  change(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)))
+          {profile.data.contacts.length === 0 ? (
+            <Panel>
+              <EmptyState
+                illustration={<EmptySketch kind="numbers" />}
+                message="Nobody can take calls yet."
+                hint="Add them to your business profile first."
+                action={
+                  <Link href={contactsHref} className={SECONDARY_BUTTON_SM}>
+                    Add people
+                  </Link>
                 }
-                onMove={(to) => change(move(rows, index, to))}
-                onRemove={() => change(rows.filter((_, i) => i !== index))}
               />
-            ))}
-          </ul>
-        )}
-
-        <div className="mt-3 flex flex-wrap items-end gap-2">
-          {available.length > 0 && (
-            <>
-              <label className="block min-w-0">
-                <span className={FIELD_LABEL}>Add someone</span>
-                <select
-                  className={FIELD}
-                  value={adding}
-                  onChange={(event) => setAdding(event.target.value)}
-                >
-                  <option value="">Choose a person</option>
-                  {available.map((contact) => (
-                    <option key={contact.id} value={contact.id}>
-                      {contact.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                className={SECONDARY_BUTTON}
-                disabled={adding === ""}
-                onClick={() => {
-                  change([
-                    ...rows,
-                    { key: `new-${adding}-${rows.length}`, contact_id: adding, active: true, note: "", hours: null },
-                  ]);
-                  setAdding("");
-                }}
-              >
-                <Plus aria-hidden className="h-4 w-4" />
-                Add
-              </button>
-            </>
+            </Panel>
+          ) : (
+            <SentenceCard title="Who takes the call, in order">
+              {rows.map((row, index) => (
+                <HandoverRow
+                  key={row.key}
+                  row={row}
+                  index={index}
+                  last={index === rows.length - 1}
+                  contact={contacts.get(row.contact_id)}
+                  onChange={(patch) => change(rows.map((r, i) => (i === index ? { ...r, ...patch } : r)))}
+                  onMove={(to) => change(move(rows, index, to))}
+                  onRemove={() => change(rows.filter((_, i) => i !== index))}
+                />
+              ))}
+              {available.length > 0 ? (
+                <li className="flex items-center gap-3 py-3 leading-9 text-ink">
+                  <span aria-hidden className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-app text-ink-muted">
+                    <Plus className="size-3.5" />
+                  </span>
+                  <span className="min-w-0">
+                    Add{" "}
+                    <PickChip
+                      label="Add someone"
+                      value=""
+                      onChange={(id) =>
+                        id &&
+                        change([
+                          ...rows,
+                          { key: `new-${id}-${rows.length}`, contact_id: id, active: true, note: "", hours: null },
+                        ])
+                      }
+                      options={[
+                        { value: "", label: "someone from your team" },
+                        ...available.map((contact) => ({ value: contact.id, label: contact.label })),
+                      ]}
+                    />
+                  </span>
+                </li>
+              ) : null}
+            </SentenceCard>
           )}
-        </div>
-      </fieldset>
-      {(dirty || save.isPending) && (
-        <div className="mt-4 space-y-3">
-          {isChangedElsewhere(save.error) && <LoadTheLatest onLoad={loadLatest} />}
-          <SaveBar
-            label="Save the list"
-            status={saveFeedback.status}
-            disabled={!write.allowed}
-            title={write.reason ?? undefined}
-            error={save.error}
-            onCancel={() => {
-              save.reset();
-              setDirty(false);
-            }}
-          />
-        </div>
-      )}
+        </fieldset>
+        {(dirty || save.isPending) && (
+          <Panel className="space-y-3">
+            {isChangedElsewhere(save.error) && <LoadTheLatest onLoad={loadLatest} />}
+            <SaveBar
+              label="Save the list"
+              status={saveFeedback.status}
+              disabled={!write.allowed}
+              title={write.reason ?? undefined}
+              error={save.error}
+              onCancel={() => {
+                save.reset();
+                setDirty(false);
+              }}
+            />
+          </Panel>
+        )}
       </form>
 
-      <HowItWorks
-        items={[
-          "The first free person is rung. If they miss it, the agent books a call-back.",
-          "Callers go straight through. Your team member is not briefed first.",
-          "Away? Switch them off. They keep their place.",
-          "To pass to another agent, add its number to your profile.",
-        ]}
-      />
-
       {data.recent.length > 0 && (
-        <div className="mt-5">
-          <h4 className="text-body font-semibold text-ink">Recent handovers</h4>
-          <ul className="mt-1 divide-y divide-line text-body">
-            {data.recent.map((attempt) => (
-              <li key={attempt.id} className="py-2.5 last:pb-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-semibold">{attempt.member ?? "Someone since removed"}</span>
-                  <span className="text-meta text-ink-muted">{formatIST(attempt.started_at)}</span>
-                </div>
-                <p className="mt-1 text-ink-muted">{attempt.explanation}</p>
-                {attempt.second_recording_at_platform && (
-                  <p className="mt-1 text-meta text-ink-faint">
-                    Recorded separately. Kept like the rest of the call.
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <SentenceCard title="Recent handovers">
+          <SentenceRow icon={History} place="evening">
+            Handovers lately:{" "}
+            <ValueChip name="Recent handovers" verb="Open" open={showRecent} onPress={() => setShowRecent(!showRecent)}>
+              {data.recent.length === 1 ? "1 call" : `${data.recent.length} calls`}
+            </ValueChip>
+            <OpenUnder open={showRecent}>
+              <ul className="-my-2.5 divide-y divide-line text-body leading-normal">
+                {data.recent.map((attempt) => (
+                  <li key={attempt.id} className="py-2.5">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-semibold">{attempt.member ?? "Someone since removed"}</span>
+                      <span className="text-meta text-ink-muted">{formatIST(attempt.started_at)}</span>
+                    </div>
+                    <p className="mt-1 text-ink-muted">{attempt.explanation}</p>
+                    {attempt.second_recording_at_platform && (
+                      <p className="mt-1 text-meta text-ink-faint">Recorded separately. Kept like the rest of the call.</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </OpenUnder>
+          </SentenceRow>
+        </SentenceCard>
       )}
-    </>
+    </RowCards>
   );
 }
-

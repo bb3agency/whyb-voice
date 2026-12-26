@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, TriangleAlert } from "lucide-react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Section, TEXT_ACTION_SM } from "@/components/console/section";
+import { OpenUnder, SentenceRow, ValueChip } from "@/components/callSentence";
+import { TEXT_ACTION_SM } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import { useEnterClass } from "@/components/live/arrivals";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
@@ -57,76 +58,75 @@ const STATE_TONES: Record<MistakeState, NoticeTone> = {
  * says who has it now; a row only asks the owner for what only they can give: an answer a caller
  * wanted, Pip turned on, a draft to review. What a good receptionist does instead sits behind a
  * tap, so the closed list is a label, a count and a state. At most `shown` rows, the rest behind
- * "Show all".
+ * "Show all". On the agent's page it is one row (founder, 26 Dec 2026): how many, and at its end how
+ * many of them need the owner.
  */
-export function CallMistakes({
-  agentId,
-  headingLevel = 2,
-  className,
-}: {
-  agentId: string;
-  headingLevel?: 2 | 3;
-  className?: string;
-}) {
+export function CallMistakes({ agentId }: { agentId: string }) {
   const { session } = useClientRealm();
   const mistakes = useAgentMistakes(session, agentId);
   const title = "Mistakes on real calls";
   const enter = useEnterClass(mistakes.data ? mistakes.data.items.map((m) => m.kind) : null);
+  const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
   const listId = useId();
 
-  if (mistakes.isLoading) {
-    return (
-      <Section panel title={title} headingLevel={headingLevel} className={className}>
-        <Skeleton rows={2} label="Loading the mistakes on real calls" />
-      </Section>
-    );
-  }
   if (!mistakes.data) {
     return (
-      <Section panel title={title} headingLevel={headingLevel} className={className}>
-        <ProblemNotice
-          what="The mistakes on real calls did not load."
-          error={mistakes.error ?? new Error("Nothing came back.")}
-          onRetry={() => void mistakes.refetch()}
-        />
-      </Section>
+      <SentenceRow icon={TriangleAlert} place="rose" plain>
+        {mistakes.isLoading ? (
+          <Skeleton rows={1} label="Loading the mistakes on real calls" />
+        ) : (
+          <ProblemNotice
+            what="The mistakes on real calls did not load."
+            error={mistakes.error ?? new Error("Nothing came back.")}
+            onRetry={() => void mistakes.refetch()}
+          />
+        )}
+      </SentenceRow>
     );
   }
 
   const { items, window_days, shown } = mistakes.data;
   const visible = all ? items : items.slice(0, Math.max(1, shown));
-  const more = all || items.length > visible.length;
+  // What only the owner can give comes before what went well: a shut row must not hide it.
+  const theirs = items.filter((m) => STATE_TONES[m.state] === "warn").length;
+  const settled = items.filter((m) => STATE_TONES[m.state] === "ok").length;
+  const again = <ReadAgainFailed what="The mistakes on real calls did not load again." read={mistakes} />;
+  if (items.length === 0) {
+    return (
+      <SentenceRow icon={CheckCircle2} place="green" plain>
+        {again}
+        No mistakes found on real calls in the last {window_days === 1 ? "day" : `${window_days} days`}
+      </SentenceRow>
+    );
+  }
   return (
-    <Section panel title={title} headingLevel={headingLevel} className={className}>
-      <ReadAgainFailed className="pb-3" what="The mistakes on real calls did not load again." read={mistakes} />
-      {items.length === 0 ? (
-        <p className="flex items-center gap-2 text-body text-ink-muted">
-          <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0 text-brand-strong" />
-          <span>No mistakes found on real calls in the last {window_days === 1 ? "day" : `${window_days} days`}.</span>
-        </p>
-      ) : (
-        // The last text button's empty height is taken back, so the panel ends as it begins. On a
-        // phone a row ends on its outlined buttons, which have none to give.
-        <div className={more ? "-mb-2 touch:-mb-3" : "sm:-mb-2"}>
-          <ul id={listId} className="divide-y divide-line" aria-label={title}>
-            {visible.map((mistake) => (
-              <MistakeRow
-                key={mistake.kind}
-                agentId={agentId}
-                mistake={mistake}
-                windowDays={window_days}
-                enterClass={enter(mistake.kind)}
-                rowHeading={headingLevel === 3 ? "h4" : "h3"}
-              />
-            ))}
-          </ul>
-          {more ? (
-            <ShowAll count={items.length} shown={visible.length} all={all} onChange={setAll} listId={listId} />
-          ) : null}
-        </div>
-      )}
-    </Section>
+    <SentenceRow
+      icon={TriangleAlert}
+      place="rose"
+      end={
+        theirs > 0 ? (
+          <StatusPill tone="warn">{`${theirs} ${theirs === 1 ? "needs" : "need"} you`}</StatusPill>
+        ) : settled > 0 ? (
+          <StatusPill tone="ok">{`${settled} fixed`}</StatusPill>
+        ) : undefined
+      }
+    >
+      {again}
+      Got{" "}
+      <ValueChip name={title} verb="Open" open={open} onPress={() => setOpen(!open)}>
+        {items.length === 1 ? "1 thing" : `${items.length} things`}
+      </ValueChip>{" "}
+      wrong on real calls
+      <OpenUnder open={open}>
+        <ul id={listId} className="divide-y divide-line" aria-label={title}>
+          {visible.map((mistake) => (
+            <MistakeRow key={mistake.kind} agentId={agentId} mistake={mistake} windowDays={window_days} enterClass={enter(mistake.kind)} rowHeading="h4" />
+          ))}
+        </ul>
+        <ShowAll count={items.length} shown={visible.length} all={all} onChange={setAll} listId={listId} />
+      </OpenUnder>
+    </SentenceRow>
   );
 }
 
@@ -141,7 +141,7 @@ function MistakeRow({
   mistake: AgentMistake;
   windowDays: number;
   enterClass: string;
-  rowHeading: "h3" | "h4";
+  rowHeading: "h4";
 }) {
   const { session, href } = useClientRealm();
   const [open, setOpen] = useState(false);

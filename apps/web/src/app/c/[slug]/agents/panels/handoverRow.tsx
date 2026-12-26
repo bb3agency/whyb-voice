@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
 
 import { useEffect, useRef, useState } from "react";
 
 import { TEXT_ACTION_SM } from "@/components/console/section";
-import { FIELD, FIELD_LABEL, QUIET_ICON_BUTTON, ToggleSwitch, formatPhone } from "@/components/ui";
+import { RowMenu } from "@/components/arc/menu";
+import { FIELD, FIELD_LABEL, ToggleSwitch, formatPhone } from "@/components/ui";
 import type { BusinessContact } from "@/lib/api/businessProfile";
 
 import type { HandoverDraft } from "./handoverDraft";
@@ -38,36 +39,28 @@ export function HandoverRow({
     if (noting) noteBox.current?.focus();
   }, [noting]);
   return (
-    <li className="py-3.5">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 w-4 shrink-0 text-meta font-semibold tabular-nums text-ink-faint">{index + 1}</span>
-        <div className="min-w-0 flex-1">
-          <p className="text-body font-emphasis text-ink [overflow-wrap:anywhere]">
-            {name}
+    <li className="py-3">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden
+          data-place="green"
+          className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-(--place-tint) text-meta font-semibold tabular-nums text-(--place)"
+        >
+          {index + 1}
+        </span>
+        <div className="min-w-0 flex-1 leading-snug">
+          <p className="text-body text-ink">
+            <span className="font-semibold [overflow-wrap:anywhere]">{name}</span>{" "}
+            {contact && <span className="whitespace-nowrap tabular-nums text-ink-muted">{formatPhone(contact.phone_e164)}</span>}
           </p>
-          {contact && (
-            <p className="text-meta tabular-nums text-ink-muted">{formatPhone(contact.phone_e164)}</p>
-          )}
-          {noteOpen ? (
-            <label className="mt-2 block">
-              <span className={FIELD_LABEL}>Note for this agent (optional)</span>
-              <input
-                className={FIELD}
-                value={row.note}
-                maxLength={500}
-                placeholder="Ask for the manager first"
-                ref={noteBox}
-                onChange={(event) => {
-                  // Clearing it leaves the box open to write another.
-                  setNoting(true);
-                  onChange({ note: event.target.value });
-                }}
-              />
-            </label>
-          ) : (
+          {noteOpen && !noting ? (
+            <p className="text-meta text-ink-muted [overflow-wrap:anywhere]">{row.note}</p>
+          ) : null}
+          {row.active ? null : <p className="text-meta text-ink-muted">Away</p>}
+          {noteOpen ? null : (
             <button
               type="button"
-              className={`${TEXT_ACTION_SM} -mx-2`}
+              className={`${TEXT_ACTION_SM} -mx-2 -my-1`}
               aria-label={`Add a note about ${name}`}
               onClick={() => setNoting(true)}
             >
@@ -75,43 +68,34 @@ export function HandoverRow({
             </button>
           )}
         </div>
+        <ToggleSwitch
+          checked={row.active}
+          onChange={(next) => onChange({ active: next })}
+          label={<span className="sr-only">{name} takes calls</span>}
+        />
+        <RowMenu
+          label={name}
+          items={[
+            { id: "up", label: "Move up", ariaLabel: `Move ${name} up`, disabled: index === 0, icon: <ArrowUp className="h-4 w-4" />, onSelect: () => onMove(index - 1) },
+            { id: "down", label: "Move down", ariaLabel: `Move ${name} down`, disabled: last, icon: <ArrowDown className="h-4 w-4" />, onSelect: () => onMove(index + 1) },
+            { id: "note", label: row.note === "" ? "Add a note" : "Change the note", icon: <Pencil className="h-4 w-4" />, onSelect: () => setNoting(true) },
+            { id: "remove", label: "Remove", ariaLabel: `Remove ${name}`, tone: "danger", separated: true, icon: <Trash2 className="h-4 w-4" />, onSelect: onRemove },
+          ]}
+        />
       </div>
-      {/* One row: the switch, then the order and removal as quiet icons, so a list of five
-          people does not read as five toolbars. Why "Available" exists is in How it works. */}
-      <div className="mt-2 flex items-center justify-between gap-2 pl-7">
-        <ToggleSwitch checked={row.active} onChange={(next) => onChange({ active: next })} label="Available" />
-        <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            className={QUIET_ICON_BUTTON}
-            aria-label={`Move ${name} up`}
-            title="Move up"
-            disabled={index === 0}
-            onClick={() => onMove(index - 1)}
-          >
-            <ArrowUp aria-hidden className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            className={QUIET_ICON_BUTTON}
-            aria-label={`Move ${name} down`}
-            title="Move down"
-            disabled={last}
-            onClick={() => onMove(index + 1)}
-          >
-            <ArrowDown aria-hidden className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            className={QUIET_ICON_BUTTON}
-            aria-label={`Remove ${name}`}
-            title="Remove"
-            onClick={onRemove}
-          >
-            <Trash2 aria-hidden className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      {noting ? (
+        <label className="mt-2 block pl-9.5">
+          <span className={FIELD_LABEL}>Note for this agent (optional)</span>
+          <input
+            className={FIELD}
+            value={row.note}
+            maxLength={500}
+            placeholder="Ask for the manager first"
+            ref={noteBox}
+            onChange={(event) => onChange({ note: event.target.value })}
+          />
+        </label>
+      ) : null}
     </li>
   );
 }

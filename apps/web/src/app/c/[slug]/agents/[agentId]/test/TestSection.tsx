@@ -57,16 +57,20 @@ export function TestSection({
   agent,
   slug,
   declare = true,
+  run: given,
 }: {
   agent: Pick<Agent, "id" | "direction"> & Partial<Pick<Agent, "reply_languages">>;
   slug: string;
   /** Whether this panel is on screen and so the one the assistant should see. */
   declare?: boolean;
+  /** The row's own run, whose "Test again" and what came of it are the same as this section's. */
+  run?: ReturnType<typeof useRunTestConversations>;
 }) {
   const session = useClientSession();
   const { href } = useClientRealm();
   const tests = useTestConversations(session, agent.id);
-  const run = useRunTestConversations(session, agent.id);
+  const own = useRunTestConversations(session, agent.id);
+  const run = given ?? own;
   const markWrong = useMarkTestWrong(session, agent.id);
   // Every refusal here is drawn on the section (and "nothing changed" as calm guidance), so
   // none is toasted; the buttons carry pending and failure.

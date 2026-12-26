@@ -13,13 +13,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { History, Sheet } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { EmptySketch } from "@/components/console/emptySketch";
 import { EmptyState } from "@/components/console/emptyState";
-import { PageColumns, PageStack, Panel } from "@/components/console/panel";
-import { Section, TEXT_ACTION, TEXT_ACTION_SM } from "@/components/console/section";
+import { SentenceRow } from "@/components/callSentence";
+import { Panel } from "@/components/console/panel";
+import { Section, TEXT_ACTION } from "@/components/console/section";
 import { NoticeBox, ProblemNotice, RestrictionNote, SECONDARY_BUTTON_SM, Skeleton } from "@/components/ui";
 import { useAgentActions, useAllowIntegration, useCredentials, useUseShared, type ActionTool } from "@/lib/api/actions";
 import type { Session } from "@/lib/api/client";
@@ -28,6 +30,7 @@ import { useClientRealm } from "@/lib/api/session";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { noFill } from "@/lib/copilot/types";
 
+import { RowCards, SentenceCard } from "../[agentId]/sections/agentRows";
 import { useRowSurface } from "../rowSurface";
 import { INTEGRATIONS_ON_CALLS, SEND_RESULTS } from "../../integrations/anchors";
 import { AccountFixes } from "./AccountFixes";
@@ -157,7 +160,7 @@ export function Actions({
   const openedRow = rows.find((r) => r.key === opened);
 
   return (
-    <PageStack>
+    <RowCards>
       {actions.error ? <ProblemNotice what={UNREAD} error={actions.error} onRetry={() => void actions.refetch()} /> : null}
       {write.reason || onWithheld ? (
         <div className="space-y-3">
@@ -171,29 +174,39 @@ export function Actions({
         </NoticeBox>
       ) : null}
 
-      <PageColumns
-        side={
-          <Section panel headingLevel={3} title="After the call">
-            <div className="flex flex-wrap gap-3">
-              <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)}>
-                Send results to a sheet or CRM
-              </Link>
-              <Link className={SECONDARY_BUTTON_SM} href={href(`/c/${session.orgSlug}/follow-ups`)}>
-                Follow up after a call
-              </Link>
-            </div>
-          </Section>
-        }
-      >
         <Section
           panel
           headingLevel={3}
           title={`What ${agentName} may use on calls`}
           info={
-            <p>
-              New campaigns and lines start with these. To save somewhere else for one campaign or line, open that
-              campaign or line and customise it there.
-            </p>
+            <>
+              {/* The same three steps the Integrations page lists. */}
+              <ol aria-label="How to use one" className="list-decimal space-y-1 pl-4">
+                <li>
+                  Set it up once, on{" "}
+                  <Link href={integrationsPage} className={STEP_LINK}>
+                    Integrations
+                  </Link>
+                  .
+                </li>
+                <li>Allow it here.</li>
+                <li>
+                  Switch it on in a{" "}
+                  <Link href={href(`/c/${session.orgSlug}/campaigns`)} className={STEP_LINK}>
+                    campaign
+                  </Link>{" "}
+                  or{" "}
+                  <Link href={href(`/c/${session.orgSlug}/inbound`)} className={STEP_LINK}>
+                    line
+                  </Link>
+                  .
+                </li>
+              </ol>
+              <p>
+                New campaigns and lines start with these. To save somewhere else for one campaign or line, open that
+                campaign or line and customise it there.
+              </p>
+            </>
           }
           action={
             rows.length > 0 ? (
@@ -203,28 +216,6 @@ export function Actions({
             ) : undefined
           }
         >
-          {/* The same three steps the Integrations page lists. */}
-          <ol aria-label="How to use one" className="mb-4 flex flex-wrap gap-x-6 gap-y-1 text-meta text-ink-muted">
-            <li>
-              1. Set it up once, on{" "}
-              <Link href={integrationsPage} className={STEP_LINK}>
-                Integrations
-              </Link>
-              .
-            </li>
-            <li>2. Allow it here.</li>
-            <li>
-              3. Switch it on in a{" "}
-              <Link href={href(`/c/${session.orgSlug}/campaigns`)} className={STEP_LINK}>
-                campaign
-              </Link>{" "}
-              or{" "}
-              <Link href={href(`/c/${session.orgSlug}/inbound`)} className={STEP_LINK}>
-                line
-              </Link>
-              .
-            </li>
-          </ol>
           {rows.length === 0 ? (
             <EmptyState
               illustration={<EmptySketch kind="deliveries" />}
@@ -263,8 +254,33 @@ export function Actions({
             </AccountFixes>
           )}
         </Section>
-        <PublicLookups agentId={agentId} session={session} canChange={write.allowed} onWithheld={onWithheld} />
-      </PageColumns>
+        <SentenceCard title="Live information, and after the call">
+          <PublicLookups agentId={agentId} session={session} canChange={write.allowed} onWithheld={onWithheld} />
+          <SentenceRow
+            icon={Sheet}
+            place="green"
+            plain
+            end={
+              <Link className={`${TEXT_ACTION} mx-0 -mr-2`} href={href(`/c/${session.orgSlug}/integrations#${SEND_RESULTS}`)}>
+                Set up<span className="sr-only">: send results to a sheet or CRM</span>
+              </Link>
+            }
+          >
+            After a call, send results to a sheet or CRM
+          </SentenceRow>
+          <SentenceRow
+            icon={History}
+            place="evening"
+            plain
+            end={
+              <Link className={`${TEXT_ACTION} mx-0 -mr-2`} href={href(`/c/${session.orgSlug}/follow-ups`)}>
+                Set up<span className="sr-only">: follow up after a call</span>
+              </Link>
+            }
+          >
+            After a call, follow up
+          </SentenceRow>
+        </SentenceCard>
 
       {openedRow ? (
         <AgentIntegrationDrawer
@@ -301,7 +317,7 @@ export function Actions({
           <p>{agentName}&apos;s own settings for it are lost.</p>
         </ConfirmDialog>
       ) : null}
-    </PageStack>
+    </RowCards>
   );
 }
 
@@ -381,18 +397,6 @@ function IntegrationRow({
             <>
               {on ? <span>{jobs.length > 0 ? `On in ${namesOf(jobs)}` : "Not on in any campaign or line yet"}</span> : null}
               {own ? <span>Has its own settings</span> : null}
-              {own ? (
-                // Words at the row's own size, so they start and wrap with the row.
-                <button
-                  type="button"
-                  className={`${TEXT_ACTION_SM} -mx-2 -my-1.5 touch:-my-3`}
-                  disabled={!canWrite}
-                  aria-label={`Use the shared settings for ${title}`}
-                  onClick={onUseShared}
-                >
-                  Use the shared settings
-                </button>
-              ) : null}
             </>
           ) : null
         }
@@ -406,7 +410,20 @@ function IntegrationRow({
           onChange: flip,
         }}
         fix={fixFor(row.tools.find((t) => t.stopped) ?? row.parts[0]!, title)}
-        open={{ label: "Details", onClick: onOpen }}
+        menu={[
+          { id: "details", label: "Details", ariaLabel: `Details ${title}`, onSelect: onOpen },
+          ...(own
+            ? [
+                {
+                  id: "shared",
+                  label: "Use the shared settings",
+                  ariaLabel: `Use the shared settings for ${title}`,
+                  disabled: !canWrite,
+                  onSelect: onUseShared,
+                },
+              ]
+            : []),
+        ]}
         answer={
           pressed && allow.error ? (
             <ProblemNotice error={allow.error} />

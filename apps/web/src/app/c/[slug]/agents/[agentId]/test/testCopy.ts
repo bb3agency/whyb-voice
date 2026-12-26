@@ -275,14 +275,19 @@ export function scoreOf(counts: RunCounts): { right: number; of: number } {
   return scored > 0 ? { right: counts.passed, of: scored } : { right: counts.works, of: counts.works };
 }
 
+/** The last run's score as every place says it, the verdict card's number: an all-OK run counts every
+ *  OK test, rule checks too. */
+export function lastRunScore(counts: RunCounts): { right: number; of: number } {
+  return counts.failing === 0 && counts.works > 0 ? { right: counts.works, of: counts.works } : scoreOf(counts);
+}
+
 /** The closed "Practice callers" row's line for a finished run. */
 export function lastRunLine(counts: RunCounts, fixesWaiting: boolean): string {
   const extra = [
     counts.unchecked > 0 ? `${counts.unchecked} to check` : null,
     fixesWaiting ? "fixes ready" : null,
   ].filter((part): part is string => part !== null);
-  // The same number as the verdict card: an all-OK run counts every OK test, rule checks too.
-  const { right, of } = counts.failing === 0 && counts.works > 0 ? { right: counts.works, of: counts.works } : scoreOf(counts);
+  const { right, of } = lastRunScore(counts);
   return [of === 0 ? "Nothing to score" : okWords(right, of), ...extra].join(", ");
 }
 

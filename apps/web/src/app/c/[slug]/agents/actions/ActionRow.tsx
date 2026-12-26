@@ -11,6 +11,7 @@ import type { ComponentType, ReactNode, SVGProps } from "react";
 import { ChevronRight } from "lucide-react";
 
 import type { FeedbackStatus } from "@/components/arc/feedback";
+import { RowMenu, type MenuItem } from "@/components/arc/menu";
 import { IconTile } from "@/components/console/iconTile";
 import { TEXT_ACTION } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
@@ -37,6 +38,7 @@ export function ActionRow({
   toggle,
   fix = null,
   open,
+  menu,
   holdOpen = false,
   answer,
 }: {
@@ -54,6 +56,8 @@ export function ActionRow({
   /** The button that mends its account (`AccountFixes`). */
   fix?: ReactNode;
   open?: { label: string; onClick: () => void };
+  /** What else can be done with it, behind a ⋯ at the row's end: the agent's own page. */
+  menu?: MenuItem[];
   /** Keep that place empty although no row of this list opens: a list beside it has one. */
   holdOpen?: boolean;
   /** What came of the last press on this row: a refusal, or the next thing to do. */
@@ -63,7 +67,7 @@ export function ActionRow({
     <li className="py-4">
       {/* On a phone the switch stands on the title's line and the words run the full width under
           both; beside it they were left about 150px. From `sm` it is one line. */}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 sm:flex sm:gap-4">
+      <div className={`grid ${menu ? "grid-cols-[auto_minmax(0,1fr)_auto_auto]" : "grid-cols-[auto_minmax(0,1fr)_auto]"} items-center gap-x-3 sm:flex sm:gap-4`}>
         <IconTile service={logo} icon={icon} />
         <div className="contents sm:block sm:min-w-0 sm:flex-1">
           <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-body font-semibold text-ink">
@@ -104,7 +108,11 @@ export function ActionRow({
             onChange={toggle.onChange}
           />
         ) : null}
-        {open ? (
+        {menu ? (
+          <span className="col-start-4 row-start-1">
+            <RowMenu label={title} items={menu} />
+          </span>
+        ) : open ? (
           <button
             type="button"
             data-open
