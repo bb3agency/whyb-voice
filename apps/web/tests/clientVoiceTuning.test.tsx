@@ -10,6 +10,7 @@ import {
   stepped,
   valueOf,
 } from "@/app/c/[slug]/agents/panels/voiceTuning";
+import { SentenceList } from "@/components/callSentence";
 import type { ClientVoiceTuning as Tuning } from "@/lib/api/voiceTuning";
 
 import { problem, renderClientPage, type Routes } from "./harness";
@@ -46,16 +47,20 @@ function tuning(over: Partial<Tuning> = {}): Tuning {
   };
 }
 
+/** One value of the sentence, pressed. It is a value to press once this person is known to be its owner. */
+async function press(name: "Speed" | "Loudness" | "Emotion") {
+  fireEvent.click(await screen.findByRole("button", { name: `Change: ${name}` }));
+}
+
 async function mount(routes: Routes) {
   const view = await renderClientPage(
-    <ClientVoiceTuning agentId={AGENT} voiceId="byok:cv-1" />,
+    <SentenceList>
+      <ClientVoiceTuning agentId={AGENT} voiceId="byok:cv-1" />
+    </SentenceList>,
     { "/v1/me": OWNER, ...routes },
   );
-  await screen.findByRole("heading", { name: "How it sounds" });
-  // The controls are held until it is known that this person may change them.
-  if (!("/v1/me" in routes)) {
-    await waitFor(() => expect(screen.getByRole("slider", { name: "Speed" }).matches(":disabled")).toBe(false));
-  }
+  await screen.findByText(/Speaks at/);
+  if (!("/v1/me" in routes)) await press("Speed");
   return view;
 }
 
@@ -119,10 +124,9 @@ describe("How it sounds", () => {
       "/v1/me": { ...OWNER, role: "staff", permissions: ["agents:read", "org:read"] },
       [`GET ${PATH}`]: tuning({ speed: "1.20" }),
     });
-    const speed = await screen.findByRole("slider", { name: "Speed" });
-    expect(speed.matches(":disabled")).toBe(true);
-    expect(speed.getAttribute("aria-valuetext")).toBe("1.2 times normal");
-    expect(screen.getByRole("button", { name: /^Save/ }).matches(":disabled")).toBe(true);
+    expect((await screen.findByText(/Speaks at/)).textContent).toContain("Speaks at 1.2× speed, normal loudness and sounds calm");
+    expect(screen.queryByRole("button", { name: /^Change:/ })).toBeNull();
+    expect(screen.queryByRole("slider")).toBeNull();
   });
 
   it("saves the sliders and the emotion, Normal and none as null", async () => {
@@ -140,7 +144,11 @@ describe("How it sounds", () => {
     expect(speed.getAttribute("aria-valuetext")).toBe("Normal");
     expect((speed as HTMLInputElement).value).toBe("50");
 
+    // What was changed and not saved stays in view beside the next one opened.
+    await press("Loudness");
+    expect(screen.getByRole("slider", { name: "Speed" })).toBeTruthy();
     fireEvent.change(screen.getByRole("slider", { name: "Loudness" }), { target: { value: "75" } });
+    await press("Emotion");
     const emotion = screen.getByRole("combobox", { name: "Emotion" });
     expect(Array.from((emotion as HTMLSelectElement).options).map((o) => o.text)).toEqual([
       "None (the words decide)",
@@ -182,8 +190,8 @@ describe("How it sounds", () => {
         return held;
       },
     });
-    expect(screen.queryByRole("slider", { name: "Loudness" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Emotion" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change: Loudness" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change: Emotion" })).toBeNull();
     fireEvent.change(screen.getByRole("slider", { name: "Speed" }), { target: { value: "100" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     // What was held for a platform that follows them stays held.
@@ -203,6 +211,7 @@ describe("How it sounds", () => {
       },
     });
     expect(screen.getByText("3 of 20 samples left today")).toBeTruthy();
+    await press("Emotion");
     fireEvent.change(screen.getByRole("combobox", { name: "Emotion" }), {
       target: { value: "happy" },
     });
@@ -219,11 +228,14 @@ describe("How it sounds", () => {
           <button type="button" onClick={() => setVoice("byok:cv-2")}>
             Pick another voice
           </button>
-          <ClientVoiceTuning agentId={AGENT} voiceId={voice} />
+          <SentenceList>
+            <ClientVoiceTuning agentId={AGENT} voiceId={voice} />
+          </SentenceList>
         </>
       );
     }
     await renderClientPage(<Switcher />, { "/v1/me": OWNER, [`GET ${PATH}`]: tuning({ speed: "1.20" }) });
+    await press("Speed");
     const speed = await screen.findByRole("slider", { name: "Speed" });
     fireEvent.click(await screen.findByRole("button", { name: "Reset speed to normal" }));
     expect(speed.getAttribute("aria-valuetext")).toBe("Normal");
@@ -265,6 +277,7 @@ describe("How it sounds", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Hear it" }));
     expect(await screen.findByText("A sample cannot be played now")).toBeTruthy();
+    await press("Loudness");
     const loudness = screen.getByRole("slider", { name: "Loudness" });
     expect((loudness as HTMLInputElement).disabled).toBe(false);
     fireEvent.change(loudness, { target: { value: "100" } });
@@ -286,8 +299,8 @@ describe("How it sounds", () => {
       },
     });
     expect(screen.getByText(/Speed applies from the next call/)).toBeTruthy();
-    expect(screen.queryByRole("slider", { name: "Loudness" })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: "Emotion" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change: Loudness" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change: Emotion" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Hear it" })).toBeNull();
     expect(screen.queryByText(/samples left today/)).toBeNull();
     const speed = screen.getByRole("slider", { name: "Speed" });

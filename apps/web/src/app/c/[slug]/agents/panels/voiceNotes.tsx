@@ -7,13 +7,13 @@
  * retired, never deleted.
  */
 
-import { Plus } from "lucide-react";
+import { GraduationCap, Plus } from "lucide-react";
 import { isImeComposing } from "@/lib/imeEnter";
 import { languageLabel } from "@/lib/languageNames";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
+import { OpenUnder, RowInfo, RowOpener, SentenceRow, ValueChip } from "@/components/callSentence";
 import { FIELD, ProblemNotice, Skeleton, formatIST } from "@/components/ui";
 import { useClientSession } from "@/lib/api/session";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
@@ -42,28 +42,43 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
     teach.mutate({ note, language: "", source: "Agent page" }, { onSuccess: () => setTyped("") });
   };
 
-  return (
-    <Section
-      panel
-      headingLevel={3}
-      title="What you taught it"
-      description="It follows these from the next call."
-      info={
-        <p>
-          Notes you wrote after hearing it, here or in a campaign&apos;s call steps. They hold on
-          every line and campaign it works on.
-        </p>
-      }
-    >
-      {notes.isLoading && <Skeleton rows={2} label="Loading what it was taught" />}
-      {notes.error != null && (
-        <div className="pb-3">
+  const [open, setOpen] = useState(false);
+  if (!notes.data) {
+    return (
+      <SentenceRow icon={GraduationCap} place="festival" plain>
+        {notes.error != null ? (
           <ProblemNotice what="What it was taught did not load." error={notes.error} onRetry={() => notes.refetch()} />
-        </div>
+        ) : (
+          <Skeleton rows={1} label="Loading what it was taught" />
+        )}
+      </SentenceRow>
+    );
+  }
+  return (
+    <SentenceRow
+      icon={GraduationCap}
+      place="festival"
+      end={canWrite ? <RowOpener label="Teach it" about="how to sound" open={open} onPress={() => setOpen(!open)} /> : undefined}
+    >
+      {items.length === 0 ? (
+        "Nothing taught yet"
+      ) : (
+        <>
+          You taught it{" "}
+          <ValueChip name="What you taught it" verb="Open" open={open} onPress={() => setOpen(!open)}>
+            {items.length === 1 ? "1 thing" : `${items.length} things`}
+          </ValueChip>
+        </>
       )}
-      {notes.data && items.length === 0 && <p className="text-body text-ink-muted">Nothing taught yet.</p>}
+      <RowInfo about="what you taught it">
+        <p>
+          Notes you wrote after hearing it, here or in a campaign&apos;s call steps. It follows them from the next
+          call, on every line and campaign it works on.
+        </p>
+      </RowInfo>
+      <OpenUnder open={open}>
       {items.length > 0 && (
-        <ul className="-mt-2.5 divide-y divide-line">
+        <ul className="-mt-2.5 divide-y divide-line leading-normal">
           {items.map((n) => (
             <li key={n.id} className="flex items-start gap-3 py-2.5">
               <div className="min-w-0 flex-1">
@@ -127,6 +142,7 @@ export function AgentVoiceNotes({ agentId, canWrite = true }: { agentId: string;
           <ProblemNotice error={teach.error} />
         </div>
       )}
-    </Section>
+      </OpenUnder>
+    </SentenceRow>
   );
 }

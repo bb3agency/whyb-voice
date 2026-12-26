@@ -25,13 +25,12 @@ function engineVoiceState(published: boolean): PendingState {
 }
 
 describe("VoiceNow with a voice the calling platform supplies", () => {
-  it("names the voice as the row's value, through the server's headline, and prices its rung", () => {
+  it("names the voice in the title, through the server's headline, and prices its rung", () => {
     render(<VoiceNow state={engineVoiceState(true)} published />);
 
     expect(screen.queryByText("Chosen")).toBeNull();
-    expect(screen.getByText("Callers hear Anika.")).toBeTruthy();
-    expect(screen.getByText("Voice quality and rate")).toBeTruthy();
-    expect(screen.getByText(/Clear, ₹2\.50 a minute/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Callers hear Anika" })).toBeTruthy();
+    expect(screen.getByText(/Clear voice, ₹2\.50 a minute/)).toBeTruthy();
   });
 
   it("says it is used once switched on before the agent is published, with no rate yet", () => {
@@ -42,6 +41,6 @@ describe("VoiceNow with a voice the calling platform supplies", () => {
       screen.getByText("This agent is not on the voice platform yet; publishing it will use Anika."),
     ).toBeTruthy();
     // The rate priced is the LIVE voice's, and nothing is live yet.
-    expect(screen.queryByText("Voice quality and rate")).toBeNull();
+    expect(screen.queryByText(/a minute/)).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ import { useVoicePreview } from "@/lib/api/voicePreview";
 
 /** 36px round, 44px on touch (WCAG 2.5.8), so a row's play target stays reachable. */
 /** The round icon-only shape, on top of `ActionButton`'s secondary-sm look. */
-const COMPACT_BUTTON = "h-9 w-9 shrink-0 rounded-full! px-0! py-0! touch:h-11 touch:w-11";
+export const COMPACT_BUTTON = "h-9 w-9 shrink-0 rounded-full! px-0! py-0! touch:h-11 touch:w-11";
 
 /**
  * The one clip playing on the page. Pressing play on a second voice pauses the first —

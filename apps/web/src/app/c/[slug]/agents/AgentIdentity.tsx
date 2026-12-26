@@ -314,7 +314,7 @@ export function AgentIdentity({ agent }: { agent: Agent }) {
         <EditableSetting
           name="It also replies in"
           hint="Callers who speak these are answered in them."
-          value={storedExtras.length ? said(storedExtras.map(languageLabel)) : "no other language"}
+          value={storedExtras.length ? languagesSaid(storedExtras.map(languageLabel)) : "no other language"}
           {...setting("extras", extras)}
         >
           <RowEditor
@@ -368,7 +368,7 @@ function fill<T>(editor: { open: () => void; setForm: (value: T) => void }, valu
 }
 
 /** "English, Hindi and Tamil". */
-function said(names: string[]): string {
+export function languagesSaid(names: string[]): string {
   return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
