@@ -61,6 +61,7 @@ from whyb_shared.backoff import jittered_delay_s
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import WORKER_MAX_TRIES, job_try
+from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.quality.sampling import draw_week_sample, ist_week_start
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
@@ -195,7 +196,8 @@ async def draw_qa_samples(ctx: dict[str, Any]) -> str:
             detail=(
                 f"the weekly draw failed for all {totals['tenants_probed']} tenant(s) "
                 "it reached after "
-                f"{attempt} attempt(s); this week's 5% sample is undrawn and the next "
+                f"{attempt} attempt(s); this week's "
+                f"{get_settings().qa_sample_percent}% sample is undrawn and the next "
                 "tick is seven days away"
             ),
         )

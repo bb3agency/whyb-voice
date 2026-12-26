@@ -24,13 +24,14 @@ What this module adds:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal, NamedTuple
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import MAX_AHEAD, within_window
 
 from apps.api.actions import whatsapp as wa
 from apps.api.actions.schema import WhatsAppConfig
@@ -154,13 +155,9 @@ async def set_call_follow_up(
 
 # --- call back later ------------------------------------------------------------------
 
-#: The window a scheduled call-back may be put in, IST. The same hours outbound calling
-#: keeps (`whyb_shared.calling_window`), checked here so a person picking 21:30 is told
-#: at once rather than finding the call refused at fire time.
-WINDOW_OPENS: Final = time(9, 0)
-WINDOW_CLOSES: Final = time(21, 0)
+#: Outbound calling's own hours and furthest day (`whyb_shared.calling_window`) are checked
+#: here too, so a person picking 21:30 is told at once rather than at fire time.
 MIN_LEAD_TIME: Final = timedelta(minutes=2)
-MAX_AHEAD: Final = timedelta(days=30)
 
 
 class ScheduleCallbackOut(BaseModel):
@@ -180,12 +177,12 @@ def check_schedule_time(at: datetime, *, now: datetime) -> None:
     if at.tzinfo is None:
         raise _bad_time("Send the time with its offset, for example 2026-10-25T16:00:00+05:30.")
     local = at.astimezone(IST)
-    if not (WINDOW_OPENS <= local.time() < WINDOW_CLOSES):
+    if not within_window(local):
         raise _bad_time("Pick a time between 9am and 9pm India time.")
     if at < now + MIN_LEAD_TIME:
         raise _bad_time("Pick a time at least two minutes from now.")
     if at > now + MAX_AHEAD:
-        raise _bad_time("Pick a time within the next 30 days.")
+        raise _bad_time(f"Pick a time within the next {MAX_AHEAD.days} days.")
 
 
 def _bad_time(detail: str) -> ProblemError:
@@ -194,7 +191,8 @@ def _bad_time(detail: str) -> ProblemError:
         code="callback_time_not_allowed",
         title="That time cannot be used",
         detail=detail,
-        remediation="Choose a time between 9am and 9pm India time, within the next 30 days.",
+        remediation="Choose a time between 9am and 9pm India time, within the next "
+        f"{MAX_AHEAD.days} days.",
     )
 
 
@@ -820,7 +818,6 @@ async def record_whatsapp_not_delivered(
 
 __all__ = [
     "CANCELLED_BY_CLIENT",
-    "MAX_AHEAD",
     "NOT_DELIVERED_RULE",
     "CallFollowUpIn",
     "CallFollowUpOut",
