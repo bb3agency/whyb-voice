@@ -11,7 +11,14 @@ import { createPortal } from "react-dom";
  * It counts what was drawn rather than asking each one: their reasons live in several different reads,
  * and a second copy of those conditions here would drift from the notices themselves.
  */
-export function ShellNotices({ children }: { children: ReactNode }) {
+export function ShellNotices({
+  children,
+  edge = false,
+}: {
+  children: ReactNode;
+  /** The page has the window to itself and no margin of its own ("Meet your agent"). */
+  edge?: boolean;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
   const [slot, setSlot] = useState<Element | null>(null);
@@ -31,7 +38,7 @@ export function ShellNotices({ children }: { children: ReactNode }) {
   const rest = count - 1;
   return (
     <>
-      <div ref={box} className={`mb-4 space-y-2 empty:hidden lg:mb-5 ${open ? "" : "[&>*:nth-child(n+2)]:hidden"}`}>
+      <div ref={box} className={`${edge ? "px-4 pt-3 lg:px-3" : "mb-4 lg:mb-5"} space-y-2 empty:hidden ${open ? "" : "[&>*:nth-child(n+2)]:hidden"}`}>
         {children}
       </div>
       {rest > 0 && slot

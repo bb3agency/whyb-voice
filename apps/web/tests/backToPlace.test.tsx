@@ -9,9 +9,10 @@ vi.mock("next/navigation", () => ({ usePathname: () => path }));
 
 /** The console's frame: `<main>` scrolls, and the page in it is as tall as `height` says. */
 let height = 5000;
+const LIST = "/c/acme/leads";
 const Frame = () => (
   <main id={MAIN_CONTENT_ID} tabIndex={-1}>
-    <a href="/c/acme/leads" data-way-back="">
+    <a href={LIST} data-way-back="">
       All leads
     </a>
     <MainFocus />
