@@ -385,7 +385,8 @@ async def test_one_item_per_mistake_however_many_calls_show_it(loop_in_use: None
             await session.execute(
                 text(
                     "SELECT a.detail FROM heal_actions a JOIN heal_incidents i "
-                    "ON i.id = a.incident_id WHERE i.dedupe_key = :k AND i.resolved_at IS NULL"
+                    "ON i.id = a.incident_id WHERE i.dedupe_key = :k AND i.resolved_at IS NULL "
+                    "AND a.step = 'escalate'"
                 ),
                 {"k": key},
             )

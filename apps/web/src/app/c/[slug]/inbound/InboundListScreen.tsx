@@ -131,10 +131,11 @@ function LineRow({
   href: string;
 }) {
   const counts = todayOf(today, line.id);
-  // Under `xl` the numbers and the day's counts take a second line, under the name.
+  // Under 1400px the numbers and the day's counts take a second line, under the name: at `xl`
+  // the fixed columns leave the status label no width, and it draws over the agent.
   return (
-    <li className="relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] xl:min-h-15.5 xl:grid-cols-[minmax(0,10.5rem)_minmax(0,1fr)_minmax(0,7rem)_9.25rem_minmax(0,17rem)_auto_auto]">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 xl:contents">
+    <li className="relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3.5 first:pt-0 last:pb-0 before:pointer-events-none before:absolute before:-inset-x-3 before:inset-y-0 before:z-below before:rounded-md before:transition-colors before:duration-(--duration-fast) hover:before:bg-ink/[0.03] min-[1400px]:min-h-15.5 min-[1400px]:grid-cols-[minmax(0,10.5rem)_minmax(0,1fr)_minmax(0,7rem)_9.25rem_minmax(0,17rem)_auto_auto]">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 min-[1400px]:contents">
         <Link
           href={href}
           className="min-w-0 rounded-sm text-body font-semibold text-ink [overflow-wrap:anywhere] after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
@@ -146,11 +147,11 @@ function LineRow({
           {line.numbers.length === 0 ? <StatusPill tone="warn">No number yet</StatusPill> : null}
         </span>
       </div>
-      <span className="min-w-0 truncate text-body text-ink-muted max-xl:hidden" title={line.agent_name}>
+      <span className="min-w-0 truncate text-body text-ink-muted max-[1400px]:hidden" title={line.agent_name}>
         <AgentName id={line.agent_id} name={line.agent_name} />
       </span>
-      <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 xl:contents">
-        <span className="text-body text-ink-muted xl:hidden">
+      <div className="col-start-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 min-[1400px]:contents">
+        <span className="text-body text-ink-muted min-[1400px]:hidden">
           <AgentName id={line.agent_id} name={line.agent_name} />
         </span>
         <span className="min-w-0 text-body tabular-nums text-ink-muted">
@@ -163,10 +164,10 @@ function LineRow({
         </span>
         <TodayCounts slug={slug} lineId={line.id} line={line.name} day={today?.day} today={counts} failed={todayFailed} />
       </div>
-      <span className="flex justify-end max-xl:col-start-1 max-xl:justify-start max-xl:empty:hidden xl:w-32">
+      <span className="flex justify-end max-[1400px]:col-start-1 max-[1400px]:justify-start max-[1400px]:empty:hidden min-[1400px]:w-32">
         <CallBackButton slug={slug} lineId={line.id} line={line.name} waiting={counts?.waiting ?? 0} />
       </span>
-      <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint max-xl:col-start-2 max-xl:row-span-2 max-xl:row-start-1" />
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-faint max-[1400px]:col-start-2 max-[1400px]:row-span-2 max-[1400px]:row-start-1" />
     </li>
   );
 }
