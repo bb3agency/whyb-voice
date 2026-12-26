@@ -806,6 +806,9 @@ class Settings(BaseSettings):
     #: chosen per agent: Clear speaks on Sarvam, Studio on Cartesia.
     own_stack_stt_model: str = Field(default="saaras:v4", max_length=64)
     own_stack_clear_tts_model: str = Field(default="bulbul:v4-flash", max_length=64)
+    #: The model of every Studio agent with none of its own (`agents.studio_voice_model`).
+    #: `sonic-3.6`, which follows Cartesia's latest stable snapshot, rather than the dated
+    #: `sonic-3.6-2026-08-27` (D-983, founder, 12 Nov 2026).
     own_stack_studio_tts_model: str = Field(default="sonic-3.6", max_length=64)
     #: The models that take over on Bolna when the one that hears (Google's) or the one that
     #: answers (Sarvam's) fails during a call, each on a key of ours.

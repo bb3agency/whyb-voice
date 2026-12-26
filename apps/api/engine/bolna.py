@@ -839,7 +839,9 @@ def wire_text(words: str) -> str:
 
 
 def _studio_model(model: str) -> str:
-    return next((m for m in _STUDIO_MODELS if model == m or model.startswith(f"{m}-")), "sonic-3.6")
+    return next(
+        (m for m in _STUDIO_MODELS if model == m or model.startswith(f"{m}-")), _STUDIO_MODELS[0]
+    )
 
 
 def _spoken(cfg: AgentConfig) -> SpokenVoice:

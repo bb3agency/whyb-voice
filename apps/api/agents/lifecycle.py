@@ -102,11 +102,7 @@ from apps.api.agents.service import (
 )
 from apps.api.agents.starters import JobChoice, apply_starter, direction_for, starter_jobs
 from apps.api.agents.voice_pick import voice_gender
-from apps.api.agents.voice_tuning import (
-    DEFAULT_STUDIO_MODEL,
-    fit_speed,
-    is_studio_voice,
-)
+from apps.api.agents.voice_tuning import fit_speed, is_studio_voice
 from apps.api.agents.write_guard import archived_refusal
 from apps.api.compliance.disclosure import (
     ai_disclosure_for,
@@ -674,9 +670,6 @@ async def update_agent(
         voice=(set_engine_voice_id, engine_voice_id),
         model=(set_engine_model_id, engine_model_id),
     )
-    becomes_studio = (
-        set_engine_voice_id and is_studio_voice(engine_voice_id) and not is_studio_voice(row[2])
-    )
 
     # ONE STATEMENT WITH `coalesce`, NOT AN ASSEMBLED ASSIGNMENT LIST. Building
     # `SET name = :name, ...` from the fields that were supplied is the obvious shape and
@@ -714,11 +707,8 @@ async def update_agent(
             # No default emotion (D-983): Sonic 3.6 adapts emotion and pacing to the words
             # "without SSML tags or explicit instructions" (docs.cartesia.ai tts-models/latest,
             # read 12 Nov 2026); D-843's `calm` held a whole call in one tone.
-            # D-977, D-983: a voice that becomes a Studio one goes on `sonic-3.6`, unless an
-            # operator set a model, so it never speaks the key's own `sonic-3`.
-            "studio_voice_model = CASE WHEN CAST(:studio_default_model AS text) IS NOT NULL "
-            "AND studio_voice_model IS NULL "
-            "THEN CAST(:studio_default_model AS text) ELSE studio_voice_model END, "
+            # No model either: an agent with none of its own speaks the console's
+            # (`Settings.own_stack_studio_tts_model`), so moving that moves every Studio agent.
             # D-884: the agent's speed follows it to the new voice, fitted to that rung's
             # range (`voice_tuning.fit_speed`), so the next publish sends a value it takes.
             "studio_voice_speed = CASE WHEN :set_engine_voice_id "
@@ -742,7 +732,6 @@ async def update_agent(
             "set_engine_voice_id": set_engine_voice_id,
             "engine_model_id": engine_model_id,
             "set_engine_model_id": set_engine_model_id,
-            "studio_default_model": DEFAULT_STUDIO_MODEL if becomes_studio else None,
             "fitted_speed": fit_speed(
                 Decimal(str(row[6])) if row[6] is not None else None,
                 studio=is_studio_voice(engine_voice_id),
