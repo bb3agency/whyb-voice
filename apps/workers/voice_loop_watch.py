@@ -15,9 +15,11 @@ from sqlalchemy import text
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.settings import get_settings
 from apps.api.db.session import untenanted_session
+from apps.api.engine import on_engine
 from apps.api.engine.health import count_engine_failure
 from apps.api.engine.loop_health import LoopHealth, read_loop_health, take_reading
 from apps.api.engine.loop_wake import keep_the_stand_in_awake
+from apps.api.engine.outage import hold_now
 from apps.api.reliability.loop_reading import ANSWER_READING_S, kept_reading, place_for
 
 #: Every odd minute, between the sweeps of its calls.
@@ -145,6 +147,12 @@ async def watch_voice_loop(ctx: dict[str, Any]) -> str:
             "server run scripts/voice-loop-check.sh.",
         )
         return "stood_in"
+    if found in ("down", "secret"):
+        # Every dial is refused while it lasts, and only a refused dial would start the hold: with
+        # nobody dialling, the alarm said no call can be placed beside "Answering" in Operations,
+        # and clients were told nothing. The dispatch tick's probe lifts it once the loop answers.
+        with on_engine("pipecat"):
+            await hold_now()
     _raise(found, health)
     return found
 

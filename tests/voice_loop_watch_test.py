@@ -126,6 +126,24 @@ async def test_a_loop_that_is_back_on_the_second_look_raises_nothing(
     asked[:] = [httpx.ConnectError("restarting"), _facts()]
     assert await voice_loop_watch.watch_voice_loop({}) == "passing"
     assert raised == []
+    assert not await outage.hold_is_on()
+
+
+@pytest.mark.parametrize(
+    "answer,held",
+    [
+        (httpx.ConnectError("no"), True),
+        (_facts(api="refused"), True),
+        (_facts(calls=20, full=True), False),
+    ],
+)
+async def test_both_consoles_say_so_before_anybody_dials(
+    asked: list[Any], raised: list[str], answer: Any, held: bool
+) -> None:
+    """The hold is what Operations and every client's page read (`ops/engine_health_routes`)."""
+    asked[:] = [answer]
+    await voice_loop_watch.watch_voice_loop({})
+    assert await outage.hold_is_on() is held
 
 
 @pytest.mark.parametrize(

@@ -120,7 +120,8 @@ def outage_hold_error() -> ProblemError:
         code=OUTAGE_HOLD_CODE,
         title="Calls are paused for a moment",
         detail="The phone system is not answering right now, so this call was not placed.",
-        remediation="It will be tried again automatically once the phone system answers.",
+        # Only a person who asked for one call reads this, and nothing asks again for them.
+        remediation="Try again in a few minutes. Campaigns go on by themselves.",
         failure_stage="CORE_LOGIC",
     )
 
