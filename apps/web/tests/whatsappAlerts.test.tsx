@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 // The opt-in panel moved from the client overview to People (D-661), so the operator half
 // renders the People page; nothing it asserts changed.
@@ -19,9 +19,10 @@ import {
   stillLoading,
   type Routes,
 } from "./harness";
-import { everyRowOpen } from "./rows";
 
-everyRowOpen();
+/** Opens one part of Alerts, as a link that names it does. */
+const at = (part: string) => window.history.replaceState(null, "", `/#${part}`);
+afterEach(() => window.history.replaceState(null, "", "/"));
 
 /**
  * WhatsApp hot-lead alerts — the client's own opt-in, and the operator's record of one.
@@ -105,6 +106,7 @@ const DAILY_SUMMARY_OFF: Routes = {
 };
 
 describe("the client's own WhatsApp alert opt-in", () => {
+  beforeEach(() => at("who-hears"));
   it("renders the server's wording and records the version it showed", async () => {
     const { calls, container } = await renderClientPage(
       <AlertsPage />,
@@ -512,6 +514,7 @@ describe("the operator's record of a client's opt-in", () => {
  * this suite gives: jsdom applies no Tailwind, so the class string IS the decision.
  */
 describe("the owner's daily summary (D-944)", () => {
+  beforeEach(() => at("daily-summary"));
   it("is off until the owner switches it on, and saves the switch", async () => {
     const { calls } = await renderClientPage(
       <AlertsPage />,
@@ -535,6 +538,7 @@ describe("the owner's daily summary (D-944)", () => {
 });
 
 describe("granting and withdrawing consent sit in the same weight class", () => {
+  beforeEach(() => at("who-hears"));
   it("does not style withdrawal as a destructive action", async () => {
     await renderClientPage(
       <AlertsPage />,

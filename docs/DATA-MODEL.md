@@ -251,7 +251,11 @@ agents(id, tenant_id, name, direction ENUM[inbound,outbound,both],
     -- (`agents/reply_length.py`); sent on every publish (Bolna's `max_tokens`).
   system_prompt_id → prompt_versions, extraction_schema_id → extraction_schemas,
   business_hours JSONB, escalation_config JSONB,   -- business_hours: unread since D-695 (the profile)
-  business_outcomes JSONB,   -- c4e9a2f7b183, D-836. The agent's own call outcomes, at most 8
+  business_outcomes JSONB,   -- RETIRED on agents (D-1226, migration c8e2a5d7f190): the same three
+    -- columns, with `business_outcomes_draft_at` (when the draft's state last moved), are on
+    -- `campaigns` and `inbound_lines`, and that is where they are written and read. Here they
+    -- are read only for a call of no job, and a later release drops them.
+    -- c4e9a2f7b183, D-836. The job's own call outcomes, at most 8
     -- `{key, label, meaning, lead_status ∈ contacted|interested|hot}` (CHECK: array, length
     -- <= 8). NULL until drafted or saved by the owner; extraction then offers the neutral
     -- `whyb_shared.business_outcomes.STARTING_OUTCOMES`. `[]` = the owner wants none.

@@ -7,9 +7,9 @@
  * goal (`apps/api/campaigns/brief.py`). The limits are the server's and are set by the call:
  * the two together must fit the one value the voice platform carries per call.
  *
- * The goal can be picked from the agent's own outcomes that move a lead up (interested or
- * hot). Those are drafted for this business from its details and the agent's job, so the
- * suggestions fit the trade without this screen naming any.
+ * The goal can be picked from the endings the business's other campaigns and lines have that move
+ * a lead up (interested or hot). Those were written for this business, so the suggestions fit the
+ * trade without this screen naming any; before the first of them there are none.
  */
 
 import { useId } from "react";
@@ -52,15 +52,18 @@ export function briefValue(value: string): string | null {
   return line === "" ? null : line;
 }
 
-/** The agent's outcomes that move a lead up, as short goal suggestions. */
-function useGoalSuggestions(agentId: string): string[] {
+/** The business's own endings that move a lead up, as short goal suggestions, newest job first. */
+function useGoalSuggestions(): string[] {
   const { session } = useClientRealm();
   const outcomes = useCallOutcomes(session);
-  const agent = outcomes.data?.agents.find((a) => a.id === agentId);
-  return (agent?.outcomes ?? [])
+  // Shortcuts to a box anyone can type in, so none are offered until they are read.
+  if (!outcomes.data) return [];
+  const labels = outcomes.data.jobs
+    .filter((job) => !job.starting)
+    .flatMap((job) => job.outcomes)
     .filter((o) => o.lead_status !== "contacted" && spokenLength(o.label) <= GOAL_MAX)
-    .map((o) => o.label)
-    .slice(0, MAX_SUGGESTIONS);
+    .map((o) => o.label);
+  return [...new Set(labels)].slice(0, MAX_SUGGESTIONS);
 }
 
 /**
@@ -71,10 +74,10 @@ function Room({ id, text, room }: { id: string; text: string; room: number }) {
   return text.trim() === "" ? null : <RoomCounter id={id} text={text} room={room} />;
 }
 
-export function BriefFields({ form, agentId }: { form: CampaignFormState; agentId: string }) {
+export function BriefFields({ form }: { form: CampaignFormState }) {
   const purposeId = useId();
   const goalId = useId();
-  const suggestions = useGoalSuggestions(agentId);
+  const suggestions = useGoalSuggestions();
   return (
     <div className="space-y-6">
       <div>

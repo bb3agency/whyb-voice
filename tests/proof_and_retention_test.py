@@ -338,11 +338,20 @@ async def test_the_client_sees_its_own_weekly_reply_speed_without_test_calls() -
 async def test_cost_per_result_divides_wallet_spend_by_each_result() -> None:
     tenant_id, _slug, token = await _make_tenant()
     yesterday = _today_ist() - timedelta(days=1)
+    line_id = uuid.uuid4()
     async with tenant_session(tenant_id) as session:
         agent_id = await _agent(session)
         await session.execute(
-            text("UPDATE agents SET business_outcomes = CAST(:o AS jsonb) WHERE id = :a"),
-            {"o": json.dumps([_INSTALLED, _ASKED]), "a": agent_id},
+            text(
+                "INSERT INTO inbound_lines (id, tenant_id, agent_id, name, business_outcomes) "
+                "VALUES (:l, :t, :a, 'App help', CAST(:o AS jsonb))"
+            ),
+            {
+                "l": line_id,
+                "t": tenant_id,
+                "a": agent_id,
+                "o": json.dumps([_INSTALLED, _ASKED]),
+            },
         )
         await _call(session, tenant_id, agent_id, at=_ist(yesterday, 10), outcome="app_installed")
         await _call(session, tenant_id, agent_id, at=_ist(yesterday, 11), outcome="asked_price")
@@ -358,6 +367,7 @@ async def test_cost_per_result_divides_wallet_spend_by_each_result() -> None:
             outcome="app_installed",
             trial=True,
         )
+        await session.execute(text("UPDATE calls SET inbound_line_id = :l"), {"l": line_id})
         # Four people on record (the fixture's own and three more); two became a lead.
         at = _ist(yesterday, 10)
         await _lead(session, tenant_id, agent_id, at=at, phone="+919876543201")

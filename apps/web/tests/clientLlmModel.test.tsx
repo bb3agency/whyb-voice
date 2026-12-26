@@ -136,6 +136,11 @@ function radio(name: RegExp): HTMLInputElement {
   return screen.getByRole("radio", { name }) as HTMLInputElement;
 }
 
+/** The same, among the model tiers only: the agent page has a way of handling calls called Standard too. */
+function tier(name: RegExp): HTMLInputElement {
+  return within(screen.getByRole("group", { name: "Choose how well it thinks" })).getByRole("radio", { name }) as HTMLInputElement;
+}
+
 /** The radio once it can take a click: the picker stays disabled until the write permission
  * is read, and a click before that is silently dropped. */
 async function enabledRadio(name: RegExp): Promise<HTMLInputElement> {
@@ -614,7 +619,7 @@ describe("where one agent's model tier came from", () => {
     );
     await openModel();
 
-    await waitFor(() => expect(radio(/^Standard/).disabled).toBe(false));
+    await waitFor(() => expect(tier(/^Standard/).disabled).toBe(false));
     expect(radio(/^Plus/).disabled).toBe(true);
     expect(container.textContent).toContain("contact us to switch it on");
     expect(container.textContent).not.toContain("deployment");

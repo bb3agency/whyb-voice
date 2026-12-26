@@ -808,7 +808,7 @@ _TOMORROW_NOON_IST = (
 ).isoformat() + "T12:00:00+05:30"
 
 #: `{kind}` and `{job_id}` name other things on other routes; here they are a line and its id.
-_JOB_PATH = "/v1/job-integrations/{kind}/{job_id}"
+_JOB_PATHS = ("/v1/job-integrations/{kind}/{job_id}", "/v1/call-outcomes/{kind}/{job_id}")
 
 
 #: Routes in `_IDOR_ROUTES` that take a multipart form rather than JSON: a JSON body would be
@@ -1002,7 +1002,7 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("GET", "/v1/inbound-lines/{line_id}", {}, {}),
     ("PATCH", "/v1/inbound-lines/{line_id}", {"name": "Taken"}, {}),
     ("PUT", "/v1/inbound-lines/{line_id}/sources", {"source_ids": []}, {}),
-    # D-1178: a job's own integrations, as a line's (`_JOB_PATH`). The campaign or line is
+    # D-1178: a job's own integrations, as a line's (`_JOB_PATHS`). The campaign or line is
     # read under RLS first.
     ("GET", "/v1/job-integrations/{kind}/{job_id}", {}, {}),
     (
@@ -1185,14 +1185,14 @@ _IDOR_ROUTES: tuple[tuple[str, str, dict[str, object], dict[str, str]], ...] = (
     ("POST", "/v1/agents/{agent_id}/activate", {}, {}),
     ("POST", "/v1/agents/{agent_id}/prepare", {}, {}),
     # D-836/D-841: a neighbour's outcome list rewritten or its AI draft re-queued (and
-    # charged to the neighbour's allowance) if the agent id resolved across tenants.
+    # charged to the neighbour's allowance) if the job id resolved across tenants.
     (
         "PUT",
-        "/v1/agents/{agent_id}/call-outcomes",
+        "/v1/call-outcomes/{kind}/{job_id}",
         {"outcomes": [{"label": "idor sweep", "lead_status": "contacted"}]},
         {},
     ),
-    ("POST", "/v1/agents/{agent_id}/call-outcomes/draft", {}, {}),
+    ("POST", "/v1/call-outcomes/{kind}/{job_id}/draft", {}, {}),
     ("POST", "/v1/agents/{agent_id}/deactivate", {}, {}),
     ("POST", "/v1/agents/{agent_id}/archive", {}, {}),
     ("POST", "/v1/agents/{agent_id}/restore", {}, {}),
@@ -1567,8 +1567,8 @@ async def test_a_neighbours_object_id_is_not_found_and_never_forbidden(
         for index, (method, template, body, extra_headers) in enumerate(_IDOR_ROUTES):
             monkeypatch.setattr(ratelimit, "KEY_PREFIX", f"{prefix}:r{index}")
             path = template
-            if template.startswith(_JOB_PATH):
-                path = path.replace(_JOB_PATH, f"/v1/job-integrations/line/{ids['line_id']}")
+            if template.startswith(_JOB_PATHS):
+                path = path.replace("{kind}/{job_id}", f"line/{ids['line_id']}")
             for key, value in ids.items():
                 path = path.replace("{" + key + "}", value)
             assert "{" not in path, f"{template}: the sweep has no id for this parameter"

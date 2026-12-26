@@ -893,12 +893,16 @@ _ONBOARDING_OUTCOMES: list[dict[str, Any]] = [
 
 
 async def _set_outcomes(t: Tenant, outcomes: list[dict[str, Any]]) -> None:
-    """What the AI draft, or the owner's edit, writes to the agent."""
+    """What the AI draft, or the owner's edit, writes to the job; the agent's list too, which
+    is where it stood when the migration below ran."""
+    bound = {"o": json.dumps(outcomes), "aid": t.agent_id}
     async with tenant_session(t.tenant_id) as session:
-        await session.execute(
-            text("UPDATE agents SET business_outcomes = CAST(:o AS jsonb) WHERE id = :aid"),
-            {"o": json.dumps(outcomes), "aid": t.agent_id},
-        )
+        for sql in (
+            "UPDATE agents SET business_outcomes = CAST(:o AS jsonb) WHERE id = :aid",
+            "UPDATE campaigns SET business_outcomes = CAST(:o AS jsonb) WHERE agent_id = :aid",
+            "UPDATE inbound_lines SET business_outcomes = CAST(:o AS jsonb) WHERE agent_id = :aid",
+        ):
+            await session.execute(text(sql), bound)
 
 
 async def _after_outcome(t: Tenant, key: str, *, hot: bool = False) -> str:
@@ -918,12 +922,12 @@ async def _after_outcome(t: Tenant, key: str, *, hot: bool = False) -> str:
         )
 
 
-async def test_an_unsaved_rule_ticks_every_positive_outcome_the_agent_has_now() -> None:
+async def test_an_unsaved_rule_ticks_every_positive_outcome_its_calls_have_now() -> None:
     t = await _tenant()
     fresh = await _read_rule(t)
     assert not fresh.saved
     assert set(fresh.rule.on_outcomes) == {"interested"}, (
-        "a new agent reads the starting set, and its positive outcomes are ticked"
+        "a new line reads the starting set, and its positive outcomes are ticked"
     )
 
     await _set_outcomes(t, _ONBOARDING_OUTCOMES)

@@ -359,7 +359,7 @@ describe("a business that buys its own number", () => {
       }),
     );
     expect(await screen.findByRole("heading", { name: "3. Buy a number" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Hyderabad (4 free)" })).toBeTruthy();
+    expect(await screen.findByRole("option", { name: "Hyderabad (4 free)" })).toBeTruthy();
     expect(screen.getByText("Pick a Hyderabad one.")).toBeTruthy();
   });
 

@@ -93,16 +93,17 @@ function notes(fields: ReturnType<typeof field>[] = [], digest = "d1") {
   return { agent_id: "a1", agent_name: "Anjali", fields, core_fields: [], digest, applied_now: true };
 }
 
-/** Each agent's own call outcomes (D-836): none by default, so the lead-field tests stay about fields. */
+/** Each campaign's and line's own call outcomes (D-836): none by default, so the lead-field tests stay about fields. */
 function callOutcomes(over: Partial<CallOutcomes> = {}): CallOutcomes {
-  return { max_outcomes: 8, agents: [], ...over };
+  return { max_outcomes: 8, jobs: [], ...over };
 }
 
-const STARTING_AGENT: CallOutcomes["agents"][number] = {
-  id: "a1",
+const STARTING_LINE: CallOutcomes["jobs"][number] = {
+  kind: "line",
+  id: "l1",
   name: "Shop counter",
-  direction: "inbound",
-  status: "live",
+  agent_id: "a1",
+  agent_name: "Asha",
   starting: true,
   draft: "queued",
   digest: "o1",
@@ -411,23 +412,32 @@ describe("the core in the business's own words", () => {
 });
 
 describe("how calls end (D-836)", () => {
-  it("offers no deleted agent to choose", async () => {
-    const deleted = { ...STARTING_AGENT, id: "a2", name: "Old counter", status: "archived" };
+  it("shows one campaign's or line's endings at a time, and the chosen one's", async () => {
+    const reminders = {
+      ...STARTING_LINE,
+      kind: "campaign" as const,
+      id: "c1",
+      name: "Payment reminders",
+      starting: false,
+      outcomes: [{ ...STARTING_LINE.outcomes[0]!, key: "will_pay", label: "Will pay today" }],
+    };
     await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": callOutcomes({ agents: [STARTING_AGENT, { ...STARTING_AGENT, id: "a3", name: "Sales desk" }, deleted] }),
+      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE, reminders] }),
     });
     await screen.findByRole("heading", { name: "How calls end" });
-    expect(screen.getByRole("button", { name: /Sales desk/ })).toBeTruthy();
-    expect(screen.queryByText("Old counter")).toBeNull();
+    expect(screen.queryByDisplayValue("Will pay today")).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Campaign or line" }), { target: { value: "c1" } });
+    expect(screen.getByDisplayValue("Will pay today")).toBeTruthy();
+    expect(screen.queryByDisplayValue("Wants to buy or book")).toBeNull();
   });
 
-  it("says the general outcomes are in use while the agent's own are written", async () => {
+  it("says the general outcomes are in use while the line's own are written", async () => {
     await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": callOutcomes({ agents: [STARTING_AGENT] }),
+      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE] }),
     });
     await screen.findByRole("heading", { name: "How calls end" });
     expect(screen.getByText(/Writing yours now/)).toBeTruthy();
@@ -441,8 +451,8 @@ describe("how calls end (D-836)", () => {
     const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": callOutcomes({ agents: [{ ...STARTING_AGENT, starting: false, draft: "done" }] }),
-      "PUT /v1/agents/a1/call-outcomes": { ...STARTING_AGENT, starting: false, draft: "done" },
+      "/v1/call-outcomes": callOutcomes({ jobs: [{ ...STARTING_LINE, starting: false, draft: "done" }] }),
+      "PUT /v1/call-outcomes/line/l1": { ...STARTING_LINE, starting: false, draft: "done" },
     });
     await screen.findByRole("heading", { name: "How calls end" });
     fireEvent.click(screen.getByRole("button", { name: "Add an outcome" }));
@@ -452,7 +462,7 @@ describe("how calls end (D-836)", () => {
     expect(screen.queryByRole("button", { name: "Save outcomes" })).toBeNull();
     await waitFor(
       () => {
-        const put = calls.find((c) => c.path === "/v1/agents/a1/call-outcomes");
+        const put = calls.find((c) => c.path === "/v1/call-outcomes/line/l1");
         const sent = JSON.parse(put?.body ?? "{}") as { outcomes: { key: string | null; label: string }[] };
         expect(sent.outcomes.map((o) => [o.key, o.label])).toEqual([
           ["wants_to_buy", "Wants to buy or book"],
@@ -462,16 +472,16 @@ describe("how calls end (D-836)", () => {
       },
       { timeout: 4000 },
     );
-    expect(calls.filter((c) => c.path === "/v1/agents/a1/call-outcomes")).toHaveLength(1);
+    expect(calls.filter((c) => c.path === "/v1/call-outcomes/line/l1")).toHaveLength(1);
   });
 
   it("asks before an outcome is deleted, and Cancel keeps it", async () => {
-    const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
+    const owned = { ...STARTING_LINE, starting: false, draft: "done" as const };
     const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": callOutcomes({ agents: [owned] }),
-      "PUT /v1/agents/a1/call-outcomes": owned,
+      "/v1/call-outcomes": callOutcomes({ jobs: [owned] }),
+      "PUT /v1/call-outcomes/line/l1": owned,
     });
     await screen.findByRole("heading", { name: "How calls end" });
     const bin = () => screen.getByRole("button", { name: /^Delete .*Not interested/, hidden: true });
@@ -494,12 +504,12 @@ describe("how calls end (D-836)", () => {
   });
 
   it("saves the other outcomes while a new one still has no name", async () => {
-    const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
+    const owned = { ...STARTING_LINE, starting: false, draft: "done" as const };
     const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": callOutcomes({ agents: [owned] }),
-      "PUT /v1/agents/a1/call-outcomes": owned,
+      "/v1/call-outcomes": callOutcomes({ jobs: [owned] }),
+      "PUT /v1/call-outcomes/line/l1": owned,
     });
     await screen.findByRole("heading", { name: "How calls end" });
     fireEvent.click(screen.getByRole("button", { name: "Add an outcome" }));
@@ -515,7 +525,7 @@ describe("how calls end (D-836)", () => {
   });
 
   it("keeps the field being typed in when an autosave lands, and learns the new outcome's key", async () => {
-    const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
+    const owned = { ...STARTING_LINE, starting: false, draft: "done" as const };
     const stored = {
       ...owned,
       digest: "o2",
@@ -525,8 +535,8 @@ describe("how calls end (D-836)", () => {
     const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": () => callOutcomes({ agents: [saves > 0 ? stored : owned] }),
-      "PUT /v1/agents/a1/call-outcomes": () => {
+      "/v1/call-outcomes": () => callOutcomes({ jobs: [saves > 0 ? stored : owned] }),
+      "PUT /v1/call-outcomes/line/l1": () => {
         saves += 1;
         return stored;
       },
@@ -544,7 +554,7 @@ describe("how calls end (D-836)", () => {
     fireEvent.change(box, { target: { value: "Asked the price" } });
     await waitFor(
       () => {
-        const last = calls.filter((c) => c.path === "/v1/agents/a1/call-outcomes").at(-1);
+        const last = calls.filter((c) => c.path === "/v1/call-outcomes/line/l1").at(-1);
         const sent = JSON.parse(last?.body ?? "{}") as { outcomes: { key: string | null; label: string }[] };
         expect(sent.outcomes.at(-1)).toMatchObject({ key: "asked_price", label: "Asked the price" });
         expect(JSON.parse(last?.body ?? "{}").expected_digest).toBe("o2");
@@ -554,7 +564,7 @@ describe("how calls end (D-836)", () => {
   });
 
   it("says saved once the list read again holds what was typed, when the save's answer was lost", async () => {
-    const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
+    const owned = { ...STARTING_LINE, starting: false, draft: "done" as const };
     const stored = {
       ...owned,
       digest: "o2",
@@ -567,8 +577,8 @@ describe("how calls end (D-836)", () => {
       {
         "/v1/me": OWNER,
         "/v1/lead-fields": leadFields(),
-        "/v1/call-outcomes": () => callOutcomes({ agents: [saves > 0 ? stored : owned] }),
-        "PUT /v1/agents/a1/call-outcomes": () => {
+        "/v1/call-outcomes": () => callOutcomes({ jobs: [saves > 0 ? stored : owned] }),
+        "PUT /v1/call-outcomes/line/l1": () => {
           saves += 1;
           return problem(502, { title: "Bad gateway", detail: "No answer.", kind: "unavailable" });
         },
@@ -589,7 +599,7 @@ describe("how calls end (D-836)", () => {
   });
 
   it("stops at a list somebody else changed, then saves what was typed onto the latest", async () => {
-    const owned = { ...STARTING_AGENT, starting: false, draft: "done" as const };
+    const owned = { ...STARTING_LINE, starting: false, draft: "done" as const };
     const [buy, not] = owned.outcomes;
     const theirs = {
       ...owned,
@@ -600,8 +610,8 @@ describe("how calls end (D-836)", () => {
     const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": () => callOutcomes({ agents: [elsewhere ? theirs : owned] }),
-      "PUT /v1/agents/a1/call-outcomes": () => {
+      "/v1/call-outcomes": () => callOutcomes({ jobs: [elsewhere ? theirs : owned] }),
+      "PUT /v1/call-outcomes/line/l1": () => {
         if (elsewhere) return theirs;
         elsewhere = true;
         return problem(409, {
@@ -651,7 +661,7 @@ describe("how calls end (D-836)", () => {
     const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": callOutcomes({ agents: [STARTING_AGENT] }),
+      "/v1/call-outcomes": callOutcomes({ jobs: [STARTING_LINE] }),
     });
     await screen.findByRole("heading", { name: "How calls end" });
     fireEvent.change(screen.getAllByRole("textbox", { name: "Outcome name" })[1], {
@@ -679,19 +689,19 @@ describe("how calls end (D-836)", () => {
 
 describe("write them for me (D-841)", () => {
   it("offers the draft again after it failed, and asks the server for it", async () => {
-    const failed = { ...STARTING_AGENT, draft: "failed" as const };
+    const failed = { ...STARTING_LINE, draft: "failed" as const };
     const { calls } = await renderOpen(<LeadDetailsScreen />, {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
-      "/v1/call-outcomes": callOutcomes({ agents: [failed] }),
-      "POST /v1/agents/a1/call-outcomes/draft": { ...STARTING_AGENT, draft: "queued" },
+      "/v1/call-outcomes": callOutcomes({ jobs: [failed] }),
+      "POST /v1/call-outcomes/line/l1/draft": { ...STARTING_LINE, draft: "queued" },
     });
     await screen.findByRole("heading", { name: "How calls end" });
     expect(screen.getByText(/could not be written/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Write them for me" }));
     await waitFor(() => {
       expect(
-        calls.some((c) => c.method === "POST" && c.path === "/v1/agents/a1/call-outcomes/draft"),
+        calls.some((c) => c.method === "POST" && c.path === "/v1/call-outcomes/line/l1/draft"),
       ).toBe(true);
     });
   });
@@ -701,12 +711,12 @@ describe("write them for me (D-841)", () => {
       "/v1/me": OWNER,
       "/v1/lead-fields": leadFields(),
       "/v1/call-outcomes": callOutcomes({
-        agents: [STARTING_AGENT, { ...STARTING_AGENT, id: "a2", name: "Own list", starting: false, draft: "done" }],
+        jobs: [STARTING_LINE, { ...STARTING_LINE, id: "l2", name: "Own list", starting: false, draft: "done" }],
       }),
     });
     await screen.findByRole("heading", { name: "How calls end" });
     expect(screen.queryByRole("button", { name: "Write them for me" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Own list" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Campaign or line" }), { target: { value: "l2" } });
     expect(screen.queryByRole("button", { name: "Write them for me" })).toBeNull();
   });
 });

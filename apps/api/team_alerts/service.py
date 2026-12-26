@@ -64,7 +64,7 @@ from whyb_shared.lead_fields import business_only
 
 from apps.api.agents import call_outcomes
 from apps.api.authn import codes
-from apps.api.campaigns.job_ref import job_of_call
+from apps.api.campaigns.job_ref import Job, job_of_call
 from apps.api.compliance.audit import write_audit
 from apps.api.core.edit_digest import assert_not_changed, digest_of
 from apps.api.core.errors import ProblemError
@@ -593,20 +593,23 @@ async def in_call_live(session: AsyncSession, agent_id: UUID) -> bool:
     return await load_in_call(session, agent_id) and bool(await live_contacts(session))
 
 
-async def _agent_outcomes(session: AsyncSession, agent_id: UUID) -> list[Choice]:
-    """The agent's business outcomes, as the owner may pick them for a job of that agent."""
+async def _assert_agent(session: AsyncSession, agent_id: UUID) -> None:
+    """404 for an agent that is not in this tenant."""
     row = (
         await session.execute(
-            text("SELECT business_outcomes FROM agents WHERE id = :aid AND deleted_at IS NULL"),
-            {"aid": agent_id},
+            text("SELECT 1 FROM agents WHERE id = :aid AND deleted_at IS NULL"), {"aid": agent_id}
         )
     ).first()
     if row is None:
         raise ProblemError.not_found("Agent")
+
+
+async def _job_outcomes(session: AsyncSession, job: HolderRef) -> list[Choice]:
+    """How the job's calls can end, as the owner may pick them."""
     # Local: `crm.schemas` reaches this module through `agents.service`, a cycle at import.
     from apps.api.crm.lead_definition import LEAD_BAND
 
-    outcomes, _starting = call_outcomes.outcomes_in_use(row[0])
+    outcomes = await call_outcomes.outcomes_of_job(session, Job(job.kind, job.id))
     return [
         Choice(o.key, o.label, positive=o.lead_status in LEAD_BAND, goal=o.lead_status == "hot")
         for o in outcomes
@@ -628,7 +631,7 @@ _AGENT_JOBS_SQL: Final = (
 
 
 async def read_agent_alerts(session: AsyncSession, *, agent_id: UUID) -> AgentAlertsView:
-    await _agent_outcomes(session, agent_id)  # the agent exists, in this tenant
+    await _assert_agent(session, agent_id)
     rows = (await session.execute(text(_AGENT_JOBS_SQL), {"aid": agent_id, "n": MAX_HOLDERS})).all()
     in_call = await load_in_call(session, agent_id)
     heard_by = len(await live_contacts(session))
@@ -651,7 +654,7 @@ async def save_in_call(
 ) -> AgentAlertsView:
     """Switch the agent's in-call action on or off, and bring every engine agent its
     campaigns and lines hold in line now."""
-    await _agent_outcomes(session, agent_id)
+    await _assert_agent(session, agent_id)
     if in_call:
         await _assert_room_for_action(session, agent_id)
     await session.execute(
@@ -746,7 +749,7 @@ async def read_job_rule(session: AsyncSession, job: HolderRef) -> JobRuleView:
     if row is None:
         raise ProblemError.not_found("Campaign" if job.kind == "campaign" else "Inbound line")
     agent_id = UUID(str(row[0]))
-    outcomes = await _agent_outcomes(session, agent_id)
+    outcomes = await _job_outcomes(session, job)
     fields = _enum_choices(business_only(row[2] or []))
     saved = stored_rule(row[3])
     return JobRuleView(
@@ -791,7 +794,7 @@ async def save_job_rule(
         detail="Someone else changed these alerts while you were editing.",
     )
     if any(k not in {o.key for o in view.outcomes} for k in rule.on_outcomes):
-        raise _refuse_choice("One of the chosen outcomes is no longer one of its agent's.")
+        raise _refuse_choice("One of the chosen outcomes is no longer one of its own.")
     if len(rule.on_fields) > MAX_FIELD_TRIGGERS:
         raise _refuse_choice(f"Choose at most {MAX_FIELD_TRIGGERS} answers to watch.")
     if len({t.key for t in rule.on_fields}) != len(rule.on_fields):
@@ -826,7 +829,7 @@ async def _job_rule_for_call(session: AsyncSession, call_id: UUID, agent_id: UUI
     saved = stored_rule(raw)
     if saved is not None:
         return saved
-    return default_rule(await _agent_outcomes(session, agent_id))
+    return default_rule(await _job_outcomes(session, job))
 
 
 async def _assert_room_for_action(session: AsyncSession, agent_id: UUID) -> None:

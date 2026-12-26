@@ -1,4 +1,4 @@
-"""D-836: each agent's own call outcomes, beside the system-fact outcome.
+"""D-836, D-1226: how each campaign's and line's calls can end, beside the system-fact outcome.
 
 The founder's 20 Oct 2026 call (a caller asked to buy 2 kg of chilli delivered to Guntur) read
 "No outcome". These pin: the model's word for a hint is read however it is spelled; the
@@ -18,17 +18,19 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from apps.api.agents import call_outcomes, lifecycle
+from apps.api.agents import call_outcomes
 from apps.api.billing import rates
 from apps.api.billing.models import (
     ABSORBED_ASSIST_FEATURES,
     ASSIST_FEATURE_BUSINESS_OUTCOMES,
     ASSIST_FEATURE_BUSINESS_OUTCOMES_ABSORBED,
 )
+from apps.api.campaigns.job_ref import Job
 from apps.api.core.errors import ProblemError
 from apps.api.crm import service as crm_service
 from apps.api.crm.outcomes import hint_of
 from apps.api.db.session import tenant_session, untenanted_session
+from apps.api.inbound import lines
 from apps.api.main import app
 from apps.workers import business_outcomes_draft as drafter
 from apps.workers import chat, script_assist
@@ -229,6 +231,15 @@ def test_a_business_outcome_moves_the_lead_up_and_never_down() -> None:
 # --- 3. the pipeline --------------------------------------------------------------------
 
 
+async def _on_a_line(tenant_id: UUID, call_id: UUID) -> Job:
+    job = await _job_of(tenant_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE calls SET inbound_line_id = :l WHERE id = :c"), {"l": job.id, "c": call_id}
+        )
+    return job
+
+
 async def test_without_pip_a_call_queues_no_outcomes_draft(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -245,13 +256,13 @@ async def test_without_pip_a_call_queues_no_outcomes_draft(
     )
     monkeypatch.setattr(extraction_module, "get_extractor", lambda: runner)
     tenant_id, execution_id, call_id = await _completed_call("buyer")
+    job = await _on_a_line(tenant_id, call_id)
     await _run_pipeline(tenant_id, call_id, execution_id)
 
     assert [o.key for o in runner.offered] == [o.key for o in STARTING_OUTCOMES]
-    agent_id = await _scalar(tenant_id, "SELECT agent_id FROM calls WHERE id = :c", c=call_id)
     assert (
         await _scalar(
-            tenant_id, "SELECT business_outcomes_draft FROM agents WHERE id = :a", a=agent_id
+            tenant_id, "SELECT business_outcomes_draft FROM inbound_lines WHERE id = :a", a=job.id
         )
         is None
     )
@@ -260,9 +271,9 @@ async def test_without_pip_a_call_queues_no_outcomes_draft(
 async def test_a_buying_call_reads_as_the_agents_outcome_and_moves_the_lead(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The 20 Oct call: the agent had no outcomes of its own yet, so the starting set is
+    """The 20 Oct call: its line had no outcomes of its own yet, so the starting set is
     offered, the model picks "wants to buy", the call shows it, and the lead is Interested.
-    The agent's one draft is queued by that first call."""
+    The line's one draft is queued by that first call."""
     runner = _Runner(
         {
             "summary": "Asked for 2 kg of dried chilli delivered to Guntur.",
@@ -273,6 +284,7 @@ async def test_a_buying_call_reads_as_the_agents_outcome_and_moves_the_lead(
     )
     monkeypatch.setattr(extraction_module, "get_extractor", lambda: runner)
     tenant_id, execution_id, call_id = await _completed_call("buyer")
+    job = await _on_a_line(tenant_id, call_id)
     await turn_pip_on_for_tests(tenant_id)
     await _run_pipeline(tenant_id, call_id, execution_id)
 
@@ -282,9 +294,9 @@ async def test_a_buying_call_reads_as_the_agents_outcome_and_moves_the_lead(
             await session.execute(
                 text(
                     "SELECT c.business_outcome, c.business_outcome_label, c.outcome_tag, "
-                    "l.status, a.business_outcomes_draft, ce.business_outcome "
+                    "l.status, n.business_outcomes_draft, ce.business_outcome "
                     "FROM calls c JOIN leads l ON l.id = c.lead_id "
-                    "JOIN agents a ON a.id = c.agent_id "
+                    "JOIN inbound_lines n ON n.id = c.inbound_line_id "
                     "JOIN call_extractions ce ON ce.call_id = c.id WHERE c.id = :c"
                 ),
                 {"c": call_id},
@@ -299,15 +311,14 @@ async def test_a_buying_call_reads_as_the_agents_outcome_and_moves_the_lead(
         detail = await crm_service.get_call(session, call_id)
     assert listed[call_id].business_outcome_lead_status == "interested"
     assert detail.business_outcome_lead_status == "interested"
-    agent_id = await _scalar(tenant_id, "SELECT agent_id FROM calls WHERE id = :c", c=call_id)
     async with untenanted_session() as session:
         queued = (
             await session.execute(
                 text(
                     "SELECT count(*) FROM outbox_messages WHERE job = :job "
-                    "AND payload->>'agent_id' = :aid"
+                    "AND payload->>'job_id' = :aid"
                 ),
-                {"job": call_outcomes.DRAFT_JOB, "aid": str(agent_id)},
+                {"job": call_outcomes.DRAFT_JOB, "aid": str(job.id)},
             )
         ).scalar()
     assert queued == 1
@@ -323,9 +334,9 @@ async def test_a_buying_call_reads_as_the_agents_outcome_and_moves_the_lead(
             await session.execute(
                 text(
                     "SELECT count(*) FROM outbox_messages WHERE job = :job "
-                    "AND payload->>'agent_id' = :aid"
+                    "AND payload->>'job_id' = :aid"
                 ),
-                {"job": call_outcomes.DRAFT_JOB, "aid": str(agent_id)},
+                {"job": call_outcomes.DRAFT_JOB, "aid": str(job.id)},
             )
         ).scalar()
     assert again == 1
@@ -406,28 +417,46 @@ def _trial(monkeypatch: pytest.MonkeyPatch, on: bool) -> None:
     monkeypatch.setattr(drafter, "trial_billing_active", _active)
 
 
-async def _agent_of(tenant_id: UUID) -> UUID:
-    return UUID(str(await _scalar(tenant_id, "SELECT id FROM agents LIMIT 1")))
+async def _job_of(tenant_id: UUID, name: str = "Desk") -> Job:
+    """An Inbound line in the account's one agent's voice."""
+    agent_id = UUID(str(await _scalar(tenant_id, "SELECT id FROM agents LIMIT 1")))
+    async with tenant_session(tenant_id) as session:
+        line_id = await lines.create_line(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            name=name,
+            main_task="Take orders",
+            created_by=None,
+        )
+    return Job("line", line_id)
 
 
-async def _queue(tenant_id: UUID, agent_id: UUID) -> bool:
+def _path(job: Job) -> str:
+    return f"/v1/call-outcomes/{job.kind}/{job.id}"
+
+
+async def _queue(tenant_id: UUID, job: Job) -> bool:
     await turn_pip_on_for_tests(tenant_id)
     async with tenant_session(tenant_id) as session:
-        return await call_outcomes.queue_draft(session, tenant_id=tenant_id, agent_id=agent_id)
+        return await call_outcomes.queue_draft(session, tenant_id=tenant_id, job=job)
 
 
-async def _draft(tenant_id: UUID, agent_id: UUID) -> str:
+async def _draft(tenant_id: UUID, job: Job) -> str:
     return await drafter.draft_business_outcomes(
-        {}, {"tenant_id": str(tenant_id), "agent_id": str(agent_id)}
+        {}, {"tenant_id": str(tenant_id), "kind": job.kind, "job_id": str(job.id)}
     )
 
 
-async def _agent_row(tenant_id: UUID, agent_id: UUID) -> Any:
+async def _job_row(tenant_id: UUID, job: Job) -> Any:
     async with tenant_session(tenant_id) as session:
         return (
             await session.execute(
-                text("SELECT business_outcomes, business_outcomes_draft FROM agents WHERE id = :a"),
-                {"a": agent_id},
+                text(
+                    "SELECT business_outcomes, business_outcomes_draft FROM inbound_lines "
+                    "WHERE id = :a"
+                ),
+                {"a": job.id},
             )
         ).one()
 
@@ -455,29 +484,29 @@ async def test_the_draft_is_queued_once_and_stored_on_the_allowance(
     monkeypatch.setattr(drafter, "ask_json", model)
     _trial(monkeypatch, False)
     tenant_id, _slug, _token = await _make_tenant()
-    agent_id = await _agent_of(tenant_id)
-    assert await _queue(tenant_id, agent_id) is True
-    assert await _queue(tenant_id, agent_id) is False, "once per agent"
+    job = await _job_of(tenant_id)
+    assert await _queue(tenant_id, job) is True
+    assert await _queue(tenant_id, job) is False, "once per job"
 
-    assert await _draft(tenant_id, agent_id) == "stored"
-    stored, state = await _agent_row(tenant_id, agent_id)
+    assert await _draft(tenant_id, job) == "stored"
+    stored, state = await _job_row(tenant_id, job)
     assert state == "done" and [o["key"] for o in stored] == ["wants_to_buy", "asked_price_only"]
     assert "Business name:" in model.calls[0]["description"]
     assert "never propose them" in model.calls[0]["instruction"]
     assert model.calls[0]["health_leg"] == "business_outcomes"
     assert await _features(tenant_id) == {ASSIST_FEATURE_BUSINESS_OUTCOMES}
     assert ASSIST_FEATURE_BUSINESS_OUTCOMES not in ABSORBED_ASSIST_FEATURES
-    assert await _draft(tenant_id, agent_id) == "not_queued", "never drafted twice"
-    assert await _queue(tenant_id, agent_id) is False
+    assert await _draft(tenant_id, job) == "not_queued", "never drafted twice"
+    assert await _queue(tenant_id, job) is False
 
 
 async def test_a_trials_draft_is_ours(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(drafter, "ask_json", _Model())
     _trial(monkeypatch, True)
     tenant_id, _slug, _token = await _make_tenant()
-    agent_id = await _agent_of(tenant_id)
-    await _queue(tenant_id, agent_id)
-    assert await _draft(tenant_id, agent_id) == "stored"
+    job = await _job_of(tenant_id)
+    await _queue(tenant_id, job)
+    assert await _draft(tenant_id, job) == "stored"
     assert await _features(tenant_id) == {ASSIST_FEATURE_BUSINESS_OUTCOMES_ABSORBED}
     assert ASSIST_FEATURE_BUSINESS_OUTCOMES_ABSORBED in ABSORBED_ASSIST_FEATURES
 
@@ -494,10 +523,10 @@ async def test_a_used_up_allowance_skips_the_draft_and_spends_nothing(
 
     monkeypatch.setattr(drafter, "require_ai_assist", _ceiling)
     tenant_id, _slug, _token = await _make_tenant()
-    agent_id = await _agent_of(tenant_id)
-    await _queue(tenant_id, agent_id)
-    assert await _draft(tenant_id, agent_id) == "skipped"
-    assert tuple(await _agent_row(tenant_id, agent_id)) == (None, "skipped")
+    job = await _job_of(tenant_id)
+    await _queue(tenant_id, job)
+    assert await _draft(tenant_id, job) == "skipped"
+    assert tuple(await _job_row(tenant_id, job)) == (None, "skipped")
     assert model.calls == []
 
 
@@ -505,18 +534,37 @@ async def test_the_owners_list_wins_over_a_draft_in_flight(monkeypatch: pytest.M
     monkeypatch.setattr(drafter, "ask_json", _Model())
     _trial(monkeypatch, False)
     tenant_id, _slug, _token = await _make_tenant()
-    agent_id = await _agent_of(tenant_id)
-    await _queue(tenant_id, agent_id)
+    job = await _job_of(tenant_id)
+    await _queue(tenant_id, job)
     async with tenant_session(tenant_id) as session:
         await call_outcomes.save_outcomes(
             session,
-            agent_id=agent_id,
+            job=job,
             expected_digest=None,
             items=[call_outcomes.OutcomeDraft(None, "Booked a pickup", "", "interested")],
         )
-    assert await _draft(tenant_id, agent_id) == "kept_own"
-    stored, state = await _agent_row(tenant_id, agent_id)
+    assert await _draft(tenant_id, job) == "kept_own"
+    stored, state = await _job_row(tenant_id, job)
     assert [o["label"] for o in stored] == ["Booked a pickup"] and state == "done"
+
+
+async def test_the_draft_reads_its_own_job_and_no_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    """FAILS IF: another line in the same voice tells the model what these calls are for."""
+    model = _Model()
+    monkeypatch.setattr(drafter, "ask_json", model)
+    _trial(monkeypatch, False)
+    tenant_id, _slug, _token = await _make_tenant()
+    job, other = await _job_of(tenant_id), await _job_of(tenant_id, "Payments")
+    async with tenant_session(tenant_id) as session:
+        await lines.update_line(session, other.id, main_task="Remind people to pay")
+    await _queue(tenant_id, job)
+    assert await _draft(tenant_id, job) == "stored"
+    said = model.calls[0]["description"]
+    assert "Inbound line 'Desk': what it does: Take orders" in said
+    assert "Remind people" not in said and "Payments" not in said
+    # What the release before queued for an agent is let go: its jobs queue their own.
+    old = {"tenant_id": str(tenant_id), "agent_id": str(job.id)}
+    assert await drafter.draft_business_outcomes({}, old) == "not_queued"
 
 
 async def test_a_failed_draft_is_recorded_and_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -525,11 +573,11 @@ async def test_a_failed_draft_is_recorded_and_not_retried(monkeypatch: pytest.Mo
     )
     _trial(monkeypatch, False)
     tenant_id, _slug, _token = await _make_tenant()
-    agent_id = await _agent_of(tenant_id)
-    await _queue(tenant_id, agent_id)
-    assert await _draft(tenant_id, agent_id) == "failed"
-    assert tuple(await _agent_row(tenant_id, agent_id)) == (None, "failed")
-    assert await _queue(tenant_id, agent_id) is False
+    job = await _job_of(tenant_id)
+    await _queue(tenant_id, job)
+    assert await _draft(tenant_id, job) == "failed"
+    assert tuple(await _job_row(tenant_id, job)) == (None, "failed")
+    assert await _queue(tenant_id, job) is False
 
 
 def test_the_draft_job_is_registered() -> None:
@@ -549,12 +597,13 @@ async def _http(method: str, path: str, token: str, slug: str, body: Any = None)
 
 async def test_the_owner_reads_the_starting_set_and_saves_their_own() -> None:
     tenant_id, slug, token = await _make_tenant()
-    agent_id = await _agent_of(tenant_id)
+    job = await _job_of(tenant_id)
     got = await _http("GET", "/v1/call-outcomes", token, slug)
     assert got.status_code == 200, got.text
-    agent = got.json()["agents"][0]
-    assert agent["starting"] is True and agent["draft"] is None
-    assert [o["key"] for o in agent["outcomes"]] == [o.key for o in STARTING_OUTCOMES]
+    read = got.json()["jobs"][0]
+    assert (read["kind"], read["id"]) == ("line", str(job.id))
+    assert read["starting"] is True and read["draft"] is None
+    assert [o["key"] for o in read["outcomes"]] == [o.key for o in STARTING_OUTCOMES]
 
     body = {
         "outcomes": [
@@ -562,7 +611,7 @@ async def test_the_owner_reads_the_starting_set_and_saves_their_own() -> None:
             {"label": "Asked price only", "meaning": "Only a price.", "lead_status": "contacted"},
         ]
     }
-    put = await _http("PUT", f"/v1/agents/{agent_id}/call-outcomes", token, slug, body)
+    put = await _http("PUT", _path(job), token, slug, body)
     assert put.status_code == 200, put.text
     saved = put.json()
     assert saved["starting"] is False
@@ -571,35 +620,38 @@ async def test_the_owner_reads_the_starting_set_and_saves_their_own() -> None:
         ("asked_price_only", "contacted"),
     ]
     stored = await _scalar(
-        tenant_id, "SELECT business_outcomes FROM agents WHERE id = :a", a=agent_id
+        tenant_id, "SELECT business_outcomes FROM inbound_lines WHERE id = :a", a=job.id
     )
     assert json.loads(json.dumps(stored))[1]["label"] == "Asked price only"
 
 
-async def test_a_deleted_agent_comes_after_the_ones_still_working() -> None:
-    """The editor opens on the first agent; a deleted one there could not be saved."""
+async def test_two_jobs_of_one_agent_end_their_calls_in_their_own_ways() -> None:
+    """FAILS IF: what one campaign or line sorts its calls into shows on another in the same
+    voice, or an archived one is still offered (D-1226)."""
     tenant_id, slug, token = await _make_tenant()
-    oldest = await _agent_of(tenant_id)
+    desk, reminders = await _job_of(tenant_id), await _job_of(tenant_id, "Payments")
+    body = {"outcomes": [{"label": "Will pay today", "lead_status": "hot"}]}
+    assert (await _http("PUT", _path(reminders), token, slug, body)).status_code == 200
+    got = (await _http("GET", "/v1/call-outcomes", token, slug)).json()["jobs"]
+    read = {job["id"]: job for job in got}
+    assert [o["label"] for o in read[str(reminders.id)]["outcomes"]] == ["Will pay today"]
+    assert read[str(desk.id)]["starting"] is True
     async with tenant_session(tenant_id) as session:
-        working = await lifecycle.create_agent(
-            session, tenant_id=tenant_id, name="Desk", direction="inbound", language_primary=None
-        )
         await session.execute(
-            text("UPDATE agents SET status = 'archived', archived_at = now() WHERE id = :a"),
-            {"a": oldest},
+            text("UPDATE inbound_lines SET archived_at = now() WHERE id = :l"), {"l": desk.id}
         )
-    got = (await _http("GET", "/v1/call-outcomes", token, slug)).json()
-    assert [agent["id"] for agent in got["agents"]] == [str(working), str(oldest)]
+    got = (await _http("GET", "/v1/call-outcomes", token, slug)).json()["jobs"]
+    assert [job["id"] for job in got] == [str(reminders.id)]
 
 
 async def test_a_save_over_a_list_changed_meanwhile_is_refused() -> None:
     """FAILS IF: the last of two editors to save drops the other's outcome."""
     tenant_id, slug, token = await _make_tenant()
-    path = f"/v1/agents/{await _agent_of(tenant_id)}/call-outcomes"
+    path = _path(await _job_of(tenant_id))
 
     async def opened() -> str:
         read = (await _http("GET", "/v1/call-outcomes", token, slug)).json()
-        return str(read["agents"][0]["digest"])
+        return str(read["jobs"][0]["digest"])
 
     def names(put: Any) -> list[str]:
         return [o["label"] for o in put.json()["outcomes"]]
@@ -626,24 +678,26 @@ async def test_a_save_over_a_list_changed_meanwhile_is_refused() -> None:
 
 async def test_two_outcomes_with_one_name_are_refused() -> None:
     tenant_id, slug, token = await _make_tenant()
-    agent_id = await _agent_of(tenant_id)
+    job = await _job_of(tenant_id)
     body = {"outcomes": [{"label": "Wants"}, {"label": "wants"}]}
-    put = await _http("PUT", f"/v1/agents/{agent_id}/call-outcomes", token, slug, body)
+    put = await _http("PUT", _path(job), token, slug, body)
     assert put.status_code == 422 and put.json()["type"].endswith("/call_outcomes_invalid")
 
 
-async def test_staff_cannot_change_them_and_nobody_reaches_another_accounts_agent() -> None:
+async def test_staff_cannot_change_them_and_nobody_reaches_another_accounts_job() -> None:
     _mine, slug, staff = await _make_tenant(role="staff")
     theirs, _s, _t = await _make_tenant()
-    their_agent = await _agent_of(theirs)
+    their_job = await _job_of(theirs)
     body = {"outcomes": [{"label": "Wants to buy"}]}
-    refused = await _http("PUT", f"/v1/agents/{their_agent}/call-outcomes", staff, slug, body)
+    refused = await _http("PUT", _path(their_job), staff, slug, body)
     assert refused.status_code == 403
     _owner_tenant, owner_slug, owner = await _make_tenant()
-    hidden = await _http("PUT", f"/v1/agents/{their_agent}/call-outcomes", owner, owner_slug, body)
+    hidden = await _http("PUT", _path(their_job), owner, owner_slug, body)
     assert hidden.status_code == 404
     assert (
-        await _scalar(theirs, "SELECT business_outcomes FROM agents WHERE id = :a", a=their_agent)
+        await _scalar(
+            theirs, "SELECT business_outcomes FROM inbound_lines WHERE id = :a", a=their_job.id
+        )
         is None
     )
 
@@ -651,16 +705,16 @@ async def test_staff_cannot_change_them_and_nobody_reaches_another_accounts_agen
 # --- 6. a draft that died, and "Write them for me" (D-841) -------------------------------
 
 
-async def _outbox_drafts(agent_id: UUID) -> int:
+async def _outbox_drafts(job: Job) -> int:
     async with untenanted_session() as session:
         return int(
             (
                 await session.execute(
                     text(
                         "SELECT count(*) FROM outbox_messages WHERE job = :job "
-                        "AND payload->>'agent_id' = :a"
+                        "AND payload->>'job_id' = :a"
                     ),
-                    {"job": call_outcomes.DRAFT_JOB, "a": str(agent_id)},
+                    {"job": call_outcomes.DRAFT_JOB, "a": str(job.id)},
                 )
             ).scalar_one()
         )
@@ -680,32 +734,35 @@ async def test_a_draft_whose_worker_died_reads_failed_and_the_owner_can_ask_agai
 ) -> None:
     _route_trial(monkeypatch, True)
     tenant_id, slug, token = await _make_tenant()
-    agent_id = await _agent_of(tenant_id)
-    await _queue(tenant_id, agent_id)
+    job = await _job_of(tenant_id)
+    await _queue(tenant_id, job)
     async with tenant_session(tenant_id) as session:
         # The claim, then a worker killed before it wrote anything else.
         await session.execute(
-            text("UPDATE agents SET business_outcomes_draft = 'running' WHERE id = :a"),
-            {"a": agent_id},
+            text("UPDATE inbound_lines SET business_outcomes_draft = 'running' WHERE id = :a"),
+            {"a": job.id},
         )
     got = await _http("GET", "/v1/call-outcomes", token, slug)
-    assert got.json()["agents"][0]["draft"] == "running", "a run in progress is not dead"
+    assert got.json()["jobs"][0]["draft"] == "running", "a run in progress is not dead"
 
     async with tenant_session(tenant_id) as session:
         await session.execute(
-            text("UPDATE agents SET updated_at = now() - make_interval(mins => :m) WHERE id = :a"),
-            {"a": agent_id, "m": call_outcomes.DRAFT_STALE_MINUTES + 1},
+            text(
+                "UPDATE inbound_lines SET business_outcomes_draft_at = "
+                "now() - make_interval(mins => :m) WHERE id = :a"
+            ),
+            {"a": job.id, "m": call_outcomes.DRAFT_STALE_MINUTES + 1},
         )
     got = await _http("GET", "/v1/call-outcomes", token, slug)
-    assert got.json()["agents"][0]["draft"] == "failed"
+    assert got.json()["jobs"][0]["draft"] == "failed"
 
-    before = await _outbox_drafts(agent_id)
-    asked = await _http("POST", f"/v1/agents/{agent_id}/call-outcomes/draft", token, slug)
+    before = await _outbox_drafts(job)
+    asked = await _http("POST", _path(job) + "/draft", token, slug)
     assert asked.status_code == 202, asked.text
     assert asked.json()["draft"] == "queued"
-    assert await _outbox_drafts(agent_id) == before + 1
-    again = await _http("POST", f"/v1/agents/{agent_id}/call-outcomes/draft", token, slug)
-    assert again.status_code == 202 and await _outbox_drafts(agent_id) == before + 1, (
+    assert await _outbox_drafts(job) == before + 1
+    again = await _http("POST", _path(job) + "/draft", token, slug)
+    assert again.status_code == 202 and await _outbox_drafts(job) == before + 1, (
         "a draft already queued is not queued twice"
     )
 
@@ -722,10 +779,10 @@ async def test_write_them_for_me_spends_the_allowance_and_is_refused_when_it_is_
 
     monkeypatch.setattr(call_outcomes_routes, "require_ai_assist", _ceiling)
     tenant_id, slug, token = await _make_tenant()
-    agent_id = await _agent_of(tenant_id)
-    refused = await _http("POST", f"/v1/agents/{agent_id}/call-outcomes/draft", token, slug)
+    job = await _job_of(tenant_id)
+    refused = await _http("POST", _path(job) + "/draft", token, slug)
     assert refused.status_code == 422 and refused.json()["type"].endswith("/ai_quota_exceeded")
-    assert await _outbox_drafts(agent_id) == 0
+    assert await _outbox_drafts(job) == 0
 
 
 async def test_write_them_for_me_never_replaces_the_owners_own_list(
@@ -733,13 +790,11 @@ async def test_write_them_for_me_never_replaces_the_owners_own_list(
 ) -> None:
     _route_trial(monkeypatch, True)
     tenant_id, slug, token = await _make_tenant()
-    agent_id = await _agent_of(tenant_id)
+    job = await _job_of(tenant_id)
     body = {"outcomes": [{"label": "Booked a pickup", "lead_status": "interested"}]}
-    assert (
-        await _http("PUT", f"/v1/agents/{agent_id}/call-outcomes", token, slug, body)
-    ).is_success
-    asked = await _http("POST", f"/v1/agents/{agent_id}/call-outcomes/draft", token, slug)
+    assert (await _http("PUT", _path(job), token, slug, body)).is_success
+    asked = await _http("POST", _path(job) + "/draft", token, slug)
     assert asked.status_code == 409 and asked.json()["type"].endswith(
         "/call_outcomes_already_written"
     )
-    assert await _outbox_drafts(agent_id) == 0
+    assert await _outbox_drafts(job) == 0

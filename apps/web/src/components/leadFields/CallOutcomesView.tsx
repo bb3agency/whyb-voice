@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * HOW A CALL CAN END FOR THIS BUSINESS — each agent's own call outcomes (D-836).
+ * HOW A CALL CAN END: each campaign's and line's own call outcomes (D-836, D-1226).
  *
  * Beside the outcomes every business shares (Missed, Hung up early, Call-back booked,
- * Transferred, Needs you), which the platform decides from what happened, each agent has up
+ * Transferred, Needs you), which the platform decides from what happened, each job has up
  * to eight of its own: a short name, what it means, and how far a call like that moves the
- * lead. The AI drafts them once from the business details and the agent's job; the owner
+ * lead. The AI drafts them once from the business details and the job's script; the owner
  * edits them here. A call keeps the name it was given, so an edit never rewrites a past call.
  */
 
@@ -14,10 +14,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, PenLine, Plus, Trash2, PhoneOff } from "lucide-react";
 import type { UseMutationResult } from "@tanstack/react-query";
 
-import { ActionButton } from "@/components/arc/feedback";
+import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
+import { FilterSelect } from "@/components/arc/filter-toolbar";
 import { LoadTheLatest, isChangedElsewhere } from "@/components/changedElsewhere";
 import { ConfirmDialog } from "@/components/confirmDialog";
-import { AgentMark } from "@/components/console/agentMark";
 import { SavedTick } from "@/components/console/savedTick";
 import { useFormValidation } from "@/components/formValidation";
 import { useStageLabel } from "@/lib/api/leadStages";
@@ -27,18 +27,25 @@ import {
   Disclosure,
   FIELD,
   FIELD_LABEL,
-  FilterChip,
   ProblemNotice,
   SECONDARY_BUTTON,
   SECONDARY_BUTTON_SM,
+  Skeleton,
 } from "@/components/ui";
 import {
   type CallOutcomeIn,
   type CallOutcomes,
-  type CallOutcomesAgent,
+  type CallOutcomesJob,
+  type OutcomesJob,
   type LeadMove,
   type SaveCallOutcomes,
+  useCallOutcomes,
+  useDraftCallOutcomes,
+  useSaveCallOutcomes,
 } from "@/lib/api/callOutcomes";
+import { useClientRealm } from "@/lib/api/session";
+import { FoldSection, NOT_LOADED } from "@/app/c/[slug]/campaigns/FoldSection";
+import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import { LeadPart } from "./LeadPart";
 import { OutcomeDot } from "@/app/c/[slug]/calls/callColumns";
 import { businessOutcomeKind } from "@/lib/callReview";
@@ -73,8 +80,8 @@ const CONDITION_MAX = 120;
 let nextUid = 0;
 const uid = () => `outcome-${(nextUid += 1)}`;
 
-export function toRows(agent: Pick<CallOutcomesAgent, "outcomes">): OutcomeRow[] {
-  return agent.outcomes.map((o) => ({
+export function toRows(job: Pick<CallOutcomesJob, "outcomes">): OutcomeRow[] {
+  return job.outcomes.map((o) => ({
     uid: uid(),
     key: o.key,
     label: o.label,
@@ -191,42 +198,49 @@ function sameWords(rows: readonly OutcomeRow[]): string {
 
 /** Why the list cannot be saved yet, said about the list; null when it can. */
 export function outcomesProblem(rows: readonly OutcomeRow[], max: number): string | null {
-  if (rows.length > max) return `An agent can have at most ${max} outcomes.`;
+  if (rows.length > max) return `A campaign or line can have at most ${max} outcomes.`;
   const names = rows.map((row) => row.label.trim().toLowerCase());
   if (names.some((name) => name === "")) return "Give every outcome a name.";
   if (new Set(names).size !== names.length) return "Two outcomes have the same name.";
   return null;
 }
 
-/** Where the agent's list came from, in one sentence. */
-export function originLine(agent: Pick<CallOutcomesAgent, "starting" | "draft">): string {
-  if (agent.draft === "queued" || agent.draft === "running") {
+/** Where the list came from, in one sentence. */
+export function originLine(job: Pick<CallOutcomesJob, "starting" | "draft">): string {
+  if (job.draft === "queued" || job.draft === "running") {
     return "Writing yours now. Until then, the general ones apply.";
   }
-  if (agent.starting && agent.draft === "skipped") {
+  if (job.starting && job.draft === "skipped") {
     return "General outcomes. AI help was paused or used up.";
   }
-  if (agent.starting && agent.draft === "failed") {
+  if (job.starting && job.draft === "failed") {
     return "General outcomes. Yours could not be written.";
   }
-  if (agent.starting) {
-    return "General outcomes for now. Yours come when it goes live.";
+  if (job.starting) {
+    return "General outcomes for now. Yours come once it has a script.";
   }
   return "Written for your business. Changes apply next call.";
 }
 
 /** The mutation behind "Write them for me". */
-export type DraftOutcomes = UseMutationResult<CallOutcomesAgent, Error, { agentId: string }>;
+export type DraftOutcomes = UseMutationResult<CallOutcomesJob, Error, { job: OutcomesJob }>;
 
 /**
- * "Write them for me" is offered while the agent still reads the general outcomes and its own
+ * "Write them for me" is offered while the calls still read the general outcomes and its own
  * were never written: the draft never ran, could not be written, or was skipped. The server
  * refuses it otherwise, so the screen does not offer what would be refused.
  */
-export function canAskForDraft(agent: Pick<CallOutcomesAgent, "starting" | "draft">): boolean {
-  return agent.starting && (agent.draft === null || agent.draft === "failed" || agent.draft === "skipped");
+export function canAskForDraft(job: Pick<CallOutcomesJob, "starting" | "draft">): boolean {
+  return job.starting && (job.draft === null || job.draft === "failed" || job.draft === "skipped");
 }
 
+/** What an ending is not, said once wherever they are edited. */
+const ENDINGS_INFO =
+  "Missed, Hung up early, Call-back booked, Transferred and Needs you come from what happened on the call. Your own endings move the lead to the stage you pick, never to won or lost.";
+
+const JOB_NOUN = { campaign: "Campaign", line: "Inbound line" } as const;
+
+/** Every campaign and line on What is noted, one at a time. */
 export function CallOutcomesView({
   data,
   canWrite,
@@ -234,20 +248,10 @@ export function CallOutcomesView({
   reload,
   draft,
   examples = examplesFor(null),
-}: {
-  data: CallOutcomes;
-  canWrite: boolean;
-  save: SaveCallOutcomes;
-  /** Read the lists again now: what "Load the latest" puts the typing onto. Rejects when it cannot. */
-  reload: () => Promise<CallOutcomes>;
-  draft: DraftOutcomes;
-  /** The account's own examples (`useVerticalExamples`, D-827); trade-neutral without them. */
-  examples?: OutcomeExamples;
-}) {
+}: EditorWrites & { data: CallOutcomes; canWrite: boolean }) {
   const [selected, setSelected] = useState<string | null>(null);
-  // A deleted agent takes no calls, so its outcomes are nothing to choose here.
-  const agents = data.agents.filter((each) => each.status !== "archived");
-  const agent = agents.find((each) => each.id === selected) ?? agents[0];
+  const { jobs } = data;
+  const job = jobs.find((each) => each.id === selected) ?? jobs[0];
   return (
     <LeadPart
       row
@@ -255,36 +259,31 @@ export function CallOutcomesView({
       tone="results"
       icon={PhoneOff}
       value={
-        agents.length === 0
-          ? "No agents yet"
-          : agents.length === 1
-            ? agents[0].outcomes.map((outcome) => outcome.label).join(", ")
-            : `${agents.length} agents, each with its own`
+        jobs.length === 0
+          ? "No campaigns or lines yet"
+          : jobs.length === 1
+            ? endingsInWords(jobs[0]!)
+            : `${jobs.length} campaigns and lines, each with its own`
       }
       title="How calls end"
-      description="How each agent sorts your calls."
-      info="Missed, Hung up early, Call-back booked, Transferred and Needs you come from what happened on the call. Your own outcomes move the lead to the stage you pick, never to won or lost."
+      description="How each campaign and line sorts its calls."
+      info={ENDINGS_INFO}
     >
-      {!agent ? (
-        <p className="text-body text-ink-muted">No agents yet. Outcomes show here once you create one.</p>
+      {!job ? (
+        <p className="text-body text-ink-muted">None yet. They show here once you make a campaign or a line.</p>
       ) : (
         <div className="space-y-4">
-          {agents.length > 1 && (
-            <div role="group" aria-label="Agent" className="flex flex-wrap gap-2">
-              {agents.map((each) => (
-                <FilterChip
-                  key={each.id}
-                  label={each.name}
-                  mark={<AgentMark id={each.id} name={each.name} />}
-                  active={each.id === agent.id}
-                  onClick={() => setSelected(each.id)}
-                />
-              ))}
-            </div>
+          {jobs.length > 1 && (
+            <FilterSelect
+              label="Campaign or line"
+              value={job.id}
+              options={jobs.map((each) => ({ value: each.id, label: `${each.name}, ${JOB_NOUN[each.kind].toLowerCase()}` }))}
+              onChange={setSelected}
+            />
           )}
           <OutcomesEditor
-            key={agent.id}
-            agent={agent}
+            key={job.id}
+            job={job}
             max={data.max_outcomes}
             canWrite={canWrite}
             save={save}
@@ -298,31 +297,80 @@ export function CallOutcomesView({
   );
 }
 
+/**
+ * One campaign's or line's own endings, as a row on its page beside what it notes: the agent is
+ * only the voice, and the same one may sell on one campaign and collect payments on another (D-1226).
+ */
+export function JobCallOutcomes({ kind, jobId, canWrite }: { kind: CallOutcomesJob["kind"]; jobId: string; canWrite: boolean }) {
+  const { session } = useClientRealm();
+  const outcomes = useCallOutcomes(session);
+  const save = useSaveCallOutcomes(session);
+  const draft = useDraftCallOutcomes(session);
+  const examples = useVerticalExamples();
+  useActionFeedback(save, { errorDisplay: "inline" });
+  useActionFeedback(draft, { errorDisplay: "inline-only" });
+  const job = outcomes.data?.jobs.find((each) => each.kind === kind && each.id === jobId);
+  // An archived job is not on the list: its calls are over, so there is nothing to sort.
+  if (outcomes.data && !job) return null;
+  return (
+    <FoldSection
+      id={`${kind}-endings`}
+      title="Endings"
+      tone="results"
+      icon={PhoneOff}
+      info={ENDINGS_INFO}
+      hint="How its calls can end, and what each does to the lead."
+      value={job ? endingsInWords(job) : outcomes.error ? NOT_LOADED : undefined}
+      done={job !== undefined && !job.starting}
+    >
+      {outcomes.error && !job ? (
+        <ProblemNotice what="How its calls can end did not load." error={outcomes.error} onRetry={() => void outcomes.refetch()} />
+      ) : !job ? (
+        <Skeleton rows={3} label="Loading how its calls can end" />
+      ) : (
+        <OutcomesEditor
+          job={job}
+          max={outcomes.data!.max_outcomes}
+          canWrite={canWrite}
+          save={save}
+          draft={draft}
+          examples={examples}
+          reload={async () => (await outcomes.refetch({ throwOnError: true })).data ?? outcomes.data!}
+        />
+      )}
+    </FoldSection>
+  );
+}
+
+function endingsInWords(job: CallOutcomesJob): string {
+  return job.outcomes.map((outcome) => outcome.label).join(", ") || "Not sorted";
+}
+
+type EditorWrites = {
+  save: SaveCallOutcomes;
+  /** Read the lists again now: what "Load the latest" puts the typing onto. Rejects when it cannot. */
+  reload: () => Promise<CallOutcomes>;
+  draft: DraftOutcomes;
+  /** The account's own examples (`useVerticalExamples`, D-827); trade-neutral without them. */
+  examples?: OutcomeExamples;
+};
+
 function OutcomesEditor({
-  agent,
+  job,
   max,
   canWrite,
   save,
   reload,
   draft,
-  examples,
-}: {
-  agent: CallOutcomesAgent;
-  max: number;
-  canWrite: boolean;
-  save: SaveCallOutcomes;
-  /** Read the lists again now: what "Load the latest" puts the typing onto. Rejects when it cannot. */
-  reload: () => Promise<CallOutcomes>;
-  draft: DraftOutcomes;
-  examples: OutcomeExamples;
-}) {
+  examples = examplesFor(null),
+}: EditorWrites & { job: CallOutcomesJob; max: number; canWrite: boolean }) {
   const moveWords = leadMoveWords(useStageLabel());
-  const [rows, setRows] = useState<OutcomeRow[]>(() => toRows(agent));
+  const [rows, setRows] = useState<OutcomeRow[]>(() => toRows(job));
   const validation = useFormValidation();
   // The stored list these rows were opened on. A save names its digest, so it moves only when
   // the rows take in a newer list: never under typing, or the next save would write over
   // somebody else's change as if it had been seen.
-  const [base, setBase] = useState(agent);
+  const [base, setBase] = useState(job);
   const saved = useMemo(() => JSON.stringify(toWire(toRows(base))), [base]);
   const finished = rows.filter((row) => !unnamed(row));
   const naming = finished.length < rows.length;
@@ -343,23 +391,23 @@ function OutcomesEditor({
   // A newer stored list replaces rows nobody has changed here, each row keeping its identity so
   // a focused field keeps its focus. The list is compared with the last one seen, not with
   // `base`: after a save `base` is ahead of a list that could not be read again.
-  const seen = useRef(agent.digest);
+  const seen = useRef(job.digest);
   useEffect(() => {
-    if (isPending || agent.digest === seen.current) return;
+    if (isPending || job.digest === seen.current) return;
     if (dirty) {
       // The save whose answer was lost had been done: the list read again since is what was typed.
-      if (wire !== refused || sameWords(toRows(agent)) !== sameWords(finished)) return;
-      seen.current = agent.digest;
-      setBase(agent);
-      setRows((current) => aroundUnnamed(current, (mine) => followServer(mine, toRows(agent), saved, wire)));
+      if (wire !== refused || sameWords(toRows(job)) !== sameWords(finished)) return;
+      seen.current = job.digest;
+      setBase(job);
+      setRows((current) => aroundUnnamed(current, (mine) => followServer(mine, toRows(job), saved, wire)));
       setRefused(null);
       reset();
       return;
     }
-    seen.current = agent.digest;
-    if (agent.digest === base.digest) return;
-    setBase(agent);
-    setRows((current) => aroundUnnamed(current, (mine) => followServer(mine, toRows(agent), saved, null)));
+    seen.current = job.digest;
+    if (job.digest === base.digest) return;
+    setBase(job);
+    setRows((current) => aroundUnnamed(current, (mine) => followServer(mine, toRows(job), saved, null)));
     // The typing a refusal held was taken back, so nothing is waiting on the latest any more.
     if (conflict) {
       setConflict(false);
@@ -367,11 +415,11 @@ function OutcomesEditor({
     }
     // `finished` is `wire` before it was written out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent, base, conflict, dirty, isPending, refused, reset, saved, wire]);
+  }, [job, base, conflict, dirty, isPending, refused, reset, saved, wire]);
   const parseOutcomes = (body: string): CallOutcomeIn[] => JSON.parse(body);
   const send = (body: string) => {
     mutate(
-      { agentId: agent.id, outcomes: parseOutcomes(body), expectedDigest: base.digest },
+      { job, outcomes: parseOutcomes(body), expectedDigest: base.digest },
       {
         onSuccess: (stored) => {
           setBase(stored);
@@ -385,7 +433,7 @@ function OutcomesEditor({
     );
   };
   const loadLatest = async () => {
-    const latest = (await reload()).agents.find((each) => each.id === agent.id);
+    const latest = (await reload()).jobs.find((each) => each.id === job.id);
     if (latest) {
       seen.current = latest.digest;
       setRows((current) => ontoLatest(toRows(base), current, toRows(latest)));
@@ -403,7 +451,7 @@ function OutcomesEditor({
     return () => window.clearTimeout(timer);
     // `send` is rebuilt each render and reads only what these dependencies cover.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent.id, base.digest, canWrite, conflict, dirty, isPending, problem, refused, wire]);
+  }, [job.id, base.digest, canWrite, conflict, dirty, isPending, problem, refused, wire]);
 
   function patch(id: string, change: Partial<OutcomeRow>) {
     setRows((current) => current.map((row) => (row.uid === id ? { ...row, ...change } : row)));
@@ -452,15 +500,15 @@ function OutcomesEditor({
         send(wire);
       })}
     >
-      <p className="max-w-prose text-meta text-ink-muted [text-wrap:pretty]">{originLine(agent)}</p>
-      {canWrite && canAskForDraft(agent) && (
+      <p className="max-w-prose text-meta text-ink-muted [text-wrap:pretty]">{originLine(job)}</p>
+      {canWrite && canAskForDraft(job) && (
         <div className="space-y-2">
           <ActionButton
             variant="secondary"
             status={draft.isPending ? "pending" : "idle"}
             pendingLabel="Asking…"
             waitingFor={dirty ? "Your changes are saving; ask once they are saved." : null}
-            onClick={() => draft.mutate({ agentId: agent.id })}
+            onClick={() => draft.mutate({ job })}
           >
             <PenLine aria-hidden className="h-4 w-4" />
             Write them for me

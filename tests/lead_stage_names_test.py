@@ -48,6 +48,7 @@ from apps.workers.whatsapp import _compose_variables
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 from tests.lead_fields_test import _agent_id, _tenant
 
 APP = {"hot": "App installed"}
@@ -240,6 +241,20 @@ async def test_two_stages_under_one_name_are_refused_by_name() -> None:
     assert code == 422, body
 
 
+async def _line_ends(
+    session: AsyncSession, tenant_id: uuid.UUID, agent_id: uuid.UUID, outcomes: list[dict[str, str]]
+) -> None:
+    """The account's one Inbound line ends its calls in these ways."""
+    await session.execute(text("DELETE FROM inbound_lines"))
+    await session.execute(
+        text(
+            "INSERT INTO inbound_lines (id, tenant_id, agent_id, name, business_outcomes) "
+            "VALUES (:id, :t, :a, 'Desk', CAST(:o AS jsonb))"
+        ),
+        {"id": uuid.uuid4(), "t": tenant_id, "a": agent_id, "o": json.dumps(outcomes)},
+    )
+
+
 @pytest.mark.rls
 async def test_suggestions_come_from_the_businesss_own_outcomes_and_goals() -> None:
     tenant_id, token = await _tenant("custom", "Rytu Khata")
@@ -249,10 +264,7 @@ async def test_suggestions_come_from_the_businesss_own_outcomes_and_goals() -> N
         {"key": "wants_demo", "label": "Wants a demo", "lead_status": "interested"},
     ]
     async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("UPDATE agents SET business_outcomes = CAST(:o AS jsonb) WHERE id = :aid"),
-            {"o": json.dumps(outcomes), "aid": agent_id},
-        )
+        await _line_ends(session, tenant_id, agent_id, outcomes)
         await session.execute(
             text(
                 "INSERT INTO campaigns (id, tenant_id, agent_id, name, classification, status, "
@@ -278,10 +290,7 @@ async def test_the_platforms_starting_outcomes_are_not_offered_and_a_stage_offer
 
     async def offered(outcomes: list[dict[str, str]]) -> dict[str, list[str]]:
         async with tenant_session(tenant_id) as session:
-            await session.execute(
-                text("UPDATE agents SET business_outcomes = CAST(:o AS jsonb) WHERE id = :aid"),
-                {"o": json.dumps(outcomes), "aid": agent_id},
-            )
+            await _line_ends(session, tenant_id, agent_id, outcomes)
         code, body = await _call("GET", "/v1/lead-stages/suggestions", token)
         assert code == 200, body
         return {s["key"]: s["names"] for s in body["suggestions"]}
@@ -309,10 +318,7 @@ async def test_a_name_already_read_or_already_offered_is_not_offered() -> None:
         {"key": "ring", "label": "Ring 9876543210", "lead_status": "interested"},
     ]
     async with tenant_session(tenant_id) as session:
-        await session.execute(
-            text("UPDATE agents SET business_outcomes = CAST(:o AS jsonb) WHERE id = :aid"),
-            {"o": json.dumps(outcomes), "aid": agent_id},
-        )
+        await _line_ends(session, tenant_id, agent_id, outcomes)
         await session.execute(
             text("UPDATE organizations SET lead_stage_labels = CAST(:l AS jsonb) WHERE id = :tid"),
             {"l": json.dumps({"won": "Regular client"}), "tid": tenant_id},
