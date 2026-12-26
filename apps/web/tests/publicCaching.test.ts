@@ -1,4 +1,3 @@
-import { pathToRegexp } from "next/dist/compiled/path-to-regexp";
 import { describe, expect, it } from "vitest";
 
 import nextConfig from "../next.config";
@@ -42,11 +41,10 @@ describe("what a browser may keep", () => {
 });
 
 describe("what a search engine is told to leave out", () => {
-  // Next's own matcher: the rule is written with named parts, which a plain RegExp cannot read.
   const listed = async (path: string) => {
     const rules = ((await nextConfig.headers?.()) ?? []) as Rule[];
     return !rules.some(
-      (rule) => rule.headers.some((header) => header.key === "X-Robots-Tag") && pathToRegexp(rule.source).test(path),
+      (rule) => rule.headers.some((header) => header.key === "X-Robots-Tag") && new RegExp(`^${rule.source}$`).test(path),
     );
   };
 

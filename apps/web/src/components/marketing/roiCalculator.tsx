@@ -257,13 +257,13 @@ function RadioCards<T extends string | number>({
   // A radio group is one Tab stop, and the arrows move the choice (WAI-ARIA APG, "Radio Group"):
   // a screen reader announces "radio" and its reader presses an arrow.
   const chosen = Math.max(0, options.findIndex((option) => option.id === value));
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : ["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 0;
     const next = options.at((chosen + step) % options.length);
     if (step === 0 || next === undefined) return;
     event.preventDefault();
     onChange(next.id);
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[options.indexOf(next)]?.focus();
+    event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[options.indexOf(next)]?.focus();
   };
   return (
     <fieldset className="border-0 p-0">
@@ -271,7 +271,6 @@ function RadioCards<T extends string | number>({
       <div
         role="radiogroup"
         aria-label={legend}
-        onKeyDown={onKeyDown}
         className={
           // THREE COLUMNS ONLY WHERE THREE COLUMNS FIT. Unprefixed `grid-cols-3` gave each
           // option about 75px inside this panel on a 360px phone, and the options are
@@ -294,6 +293,7 @@ function RadioCards<T extends string | number>({
               role="radio"
               aria-checked={selected}
               tabIndex={i === chosen ? 0 : -1}
+              onKeyDown={onKeyDown}
               onClick={() => onChange(option.id)}
               className={
                 (columns === 2 ? "sm:last:odd:col-span-2 " : "") +

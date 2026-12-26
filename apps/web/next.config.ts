@@ -238,10 +238,10 @@ const nextConfig: NextConfig = {
       // The consoles and the sign-in doors are nobody's search result. robots.txt keeps crawlers out
       // of `/c/` and `/admin/`, but not of the two front doors `/c` and `/admin`, and an address it
       // closes can still be listed when somebody links to it.
-      {
-        source: "/:door(c|admin|auth|oauth|invite)/:rest*",
+      ...["/(c|admin|auth|oauth|invite)", "/(c|admin|auth|oauth|invite)/(.*)"].map((source) => ({
+        source,
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
+      })),
       {
         source: "/((?!_next|version\\.json|share|c/|admin|auth|invite|oauth|signup|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|avif|woff2?)$).*)",
         has: [{ type: "host", value: publicHost() }],
