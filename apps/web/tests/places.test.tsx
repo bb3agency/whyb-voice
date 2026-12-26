@@ -123,3 +123,16 @@ describe("an agent's light", () => {
     expect(mark().style.backgroundImage).toBe("");
   });
 });
+
+describe("a page's title on a phone", () => {
+  it("keeps its words whole: the buttons go under it where there is no room beside it", () => {
+    const phone = CSS.slice(CSS.indexOf("@media (max-width: 39.99rem)"));
+    const rule = (at: string) => {
+      const from = phone.indexOf(`[data-campaign-top="list"]) [data-slot="page-top"]${at} {`);
+      return from < 0 ? "" : phone.slice(from, phone.indexOf("}", from));
+    };
+    expect(rule("")).not.toContain("nowrap");
+    expect(rule(" > :nth-child(2)")).toContain("min-width: min-content");
+    expect(rule(" h1")).toContain("overflow-wrap: break-word");
+  });
+});
