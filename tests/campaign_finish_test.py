@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import sys
 import time
 from datetime import UTC, date, datetime, timedelta
 
@@ -94,16 +95,23 @@ def test_a_campaign_that_cannot_end_has_no_finish() -> None:
 
 def test_ten_thousand_people_are_foreseen_in_well_under_a_second() -> None:
     """Three tries each with other times of day for the retries, over about a week. Measured at
-    0.2 to 0.4 s on a laptop, in this process's own time: other work on the machine is not
-    counted."""
+    0.2 to 0.6 s, in this process's own time: other work on the machine is not counted, and
+    neither is the coverage run's tracer, which makes this arithmetic seven times slower."""
     waiting = [
         Waiting(tried, NOW + timedelta(minutes=10 * n), 100) for tried in (0, 1) for n in range(50)
     ]
     rest = _rest(1, waiting=waiting, max_tries=3, spread_retries=True)
-    began = time.process_time()
-    finish = foresee(rest, _shape(1000, rate=0.35), seed=4)
+    shape = _shape(1000, rate=0.35)
+    tracer = sys.gettrace()
+    sys.settrace(None)
+    try:
+        began = time.process_time()
+        finish = foresee(rest, shape, seed=4)
+        took = time.process_time() - began
+    finally:
+        sys.settrace(tracer)
     assert finish is not None
-    assert time.process_time() - began < 3.0
+    assert took < 3.0
 
 
 def test_a_campaigns_own_calls_take_over_from_everybodys() -> None:
