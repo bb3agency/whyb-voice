@@ -14,6 +14,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.campaigns.job_ref import Job, job_table
+
 #: The newest open jobs read for one agent. More would crowd its scripts out of the prompt.
 MAX_JOBS: Final = 5
 
@@ -76,6 +78,30 @@ async def agent_jobs(session: AsyncSession, agent_id: UUID) -> list[AgentJob]:
     ]
 
 
+async def job_brief(session: AsyncSession, job: Job) -> AgentJob | None:
+    """One open campaign or line as `agent_jobs` reads it; None for one that is gone."""
+    aims = "purpose, goal" if job.kind == "campaign" else "NULL, NULL"
+    row = (
+        await session.execute(
+            text(
+                f"SELECT name, main_task, {aims}, script FROM {job_table(job.kind)} "
+                "WHERE id = :jid AND archived_at IS NULL"
+            ),
+            {"jid": job.id},
+        )
+    ).first()
+    if row is None:
+        return None
+    return AgentJob(
+        kind=job.kind,
+        name=str(row[0]),
+        main_task=row[1] or "",
+        purpose=row[2] or "",
+        goal=row[3] or "",
+        script=row[4] if isinstance(row[4], dict) else None,
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class ScriptOutline:
     business_line: str = ""
@@ -116,5 +142,6 @@ __all__ = [
     "AgentJob",
     "ScriptOutline",
     "agent_jobs",
+    "job_brief",
     "script_outline",
 ]

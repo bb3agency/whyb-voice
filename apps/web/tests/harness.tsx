@@ -570,6 +570,12 @@ export function stubApi(routes: Routes): ApiCall[] {
         if (scoped === "GET /v1/campaigns/limits") {
           return jsonResponse(DEFAULT_CAMPAIGN_LIMITS);
         }
+        // HOW CALLS CAN END (D-1226), answered with no campaign or line: every campaign's and
+        // line's page reads them, and draws no such row without its own. A test about them names
+        // the route itself.
+        if (scoped === "GET /v1/call-outcomes") {
+          return jsonResponse({ max_outcomes: 8, jobs: [] });
+        }
         // THE CALL LOG'S RETENTION LINE and THE INBOUND DAY (W4.1, W12.9), answered with the
         // defaults and a quiet day: the call log, the lines list and every line page read
         // them. A test about either names the route itself.

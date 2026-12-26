@@ -157,7 +157,6 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.agents.call_handling_routes import router as call_handling_router
     from apps.api.agents.call_mistake_routes import ops_router as ops_call_mistakes_router
     from apps.api.agents.call_mistake_routes import router as agent_call_mistakes_router
-    from apps.api.agents.call_outcomes_routes import agent_router as call_outcomes_agent_router
     from apps.api.agents.call_outcomes_routes import router as call_outcomes_router
     from apps.api.agents.company_training_routes import router as company_training_router
     from apps.api.agents.engine_catalogue_routes import router as engine_catalogue_router
@@ -486,7 +485,6 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(lead_fields_admin_router)
     application.include_router(job_notes_admin_router)
     application.include_router(call_outcomes_router)
-    application.include_router(call_outcomes_agent_router)
     application.include_router(business_type_router)
     application.include_router(regulated_caller_router)
     application.include_router(campaigns_router)

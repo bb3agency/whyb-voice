@@ -743,10 +743,15 @@ async def duplicate_campaign(
         goal=row[10],
     )
     # The copy skips the people its source skipped; a new campaign's default would quietly
-    # change who it calls.
+    # change who it calls. Its calls can end the ways the source's could.
     await session.execute(
-        text("UPDATE campaigns SET skip_recent_days = :days WHERE id = :cid"),
-        {"days": row[11], "cid": campaign_id},
+        text(
+            "UPDATE campaigns n SET skip_recent_days = :days, "
+            "business_outcomes = s.business_outcomes, business_outcomes_draft = "
+            "CASE WHEN s.business_outcomes IS NOT NULL THEN 'done' END "
+            "FROM campaigns s WHERE n.id = :cid AND s.id = :source"
+        ),
+        {"days": row[11], "cid": campaign_id, "source": source_id},
     )
     await copy_workspace(session, tenant_id=tenant_id, source_id=source_id, target_id=campaign_id)
     if not with_unreached:

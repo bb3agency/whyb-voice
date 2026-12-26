@@ -159,18 +159,15 @@ def message_step(steps: list[d.AnyStep]) -> d.WhatsAppStep | None:
     return next((s for s in steps if isinstance(s, d.WhatsAppStep)), None)
 
 
-async def outcome_labels(session: AsyncSession, agent_id: UUID | None) -> dict[str, str]:
+async def outcome_labels(session: AsyncSession, campaign_id: UUID) -> dict[str, str]:
     """Every outcome key a campaign call can end with, to the words the owner reads: the
-    platform's own outcomes and the campaign agent's business outcomes."""
-    from apps.api.agents.call_outcomes import outcomes_in_use
+    platform's own outcomes and the campaign's own."""
+    from apps.api.agents.call_outcomes import outcomes_of_job
+    from apps.api.campaigns.job_ref import Job
     from apps.api.crm.export_words import OUTCOME_WORDS
 
-    raw = (
-        await session.execute(
-            text("SELECT business_outcomes FROM agents WHERE id = :aid"), {"aid": agent_id}
-        )
-    ).scalar()
-    return {**OUTCOME_WORDS, **{o.key: o.label for o in outcomes_in_use(raw)[0]}}
+    own = await outcomes_of_job(session, Job("campaign", campaign_id))
+    return {**OUTCOME_WORDS, **{o.key: o.label for o in own}}
 
 
 async def _counts(session: AsyncSession, follow_up_id: UUID) -> tuple[int, int]:
@@ -188,7 +185,7 @@ async def _counts(session: AsyncSession, follow_up_id: UUID) -> tuple[int, int]:
     return int(row[0]), int(row[1])
 
 
-async def _made(session: AsyncSession, follow_up_id: UUID, agent_id: UUID | None) -> Made:
+async def _made(session: AsyncSession, follow_up_id: UUID, campaign_id: UUID) -> Made:
     row = await service.get(session, follow_up_id)
     step = message_step(row.steps)
     template = None
@@ -199,7 +196,7 @@ async def _made(session: AsyncSession, follow_up_id: UUID, agent_id: UUID | None
                 {"tid": step.template_id},
             )
         ).first()
-    labels = await outcome_labels(session, agent_id)
+    labels = await outcome_labels(session, campaign_id)
     trigger = row.trigger
     keys = (trigger.outcomes or []) if isinstance(trigger, d.CallEndedTrigger) else []
     wait = next((s for s in row.steps if isinstance(s, d.WaitStep)), None)
@@ -228,7 +225,7 @@ async def card(session: AsyncSession, campaign_id: UUID) -> Card:
     connected = await connected_account(session) is not None
     follow_up_id = await made_id(session, campaign_id)
     writing = campaign[2] in ("queued", "running") and not campaign[4]
-    made = await _made(session, follow_up_id, campaign[1]) if follow_up_id else None
+    made = await _made(session, follow_up_id, campaign_id) if follow_up_id else None
     if writing:
         phase: Phase = "writing"
     elif made is not None:

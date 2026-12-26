@@ -77,7 +77,9 @@ TAGLINE: Final = "We Help Your Business."
 DOMAIN: Final = _DOMAIN
 #: The logo an email header shows (served by the web app from `apps/web/public/brand/`).
 #: Absolute, because a mail client has no base URL to resolve a relative one against.
-LOGO_URL: Final = f"https://app.{DOMAIN}/brand/whyb-full-logo-without-tagline.png"
+#: The wordmark with a white rim: a phone's mail app turns the card dark and leaves pictures
+#: alone, where the plain wordmark is black on black. On the light card the rim is not seen.
+LOGO_URL: Final = f"https://app.{DOMAIN}/brand/whyb-email-logo.png"
 
 #: MIRROR `LEGAL_ENTITY_NAME` and `REGISTERED_ADDRESS` in
 #: `apps/web/src/lib/legal/placeholders.ts`, the values the legal pages publish, so an email

@@ -149,7 +149,6 @@ from whyb_shared.spoken_style import CallWhy, thinking_lines, trial_call_opening
 
 from apps.api.agents import (
     assignment,
-    call_outcomes,
     caller_help,
     company_training,
     field_suggestions,
@@ -3658,9 +3657,6 @@ async def publish_agent(
         )
         if rowcount_of(result) == 0:
             raise _deleted_during_publish()
-        # D-836: its own call outcomes, drafted once, queued in this transaction so a failed
-        # publish queues nothing. A no-op for an agent that has them or was drafted before.
-        await call_outcomes.queue_draft(session, tenant_id=tenant_id, agent_id=agent_id)
         # D-889: the first look at whether its jobs' lead details fit the business, once each.
         await field_suggestions.queue_agent(
             session, tenant_id=tenant_id, agent_id=agent_id, first=True
@@ -3796,7 +3792,6 @@ async def _publish_without_engine_agent(
     with, which clears the voice-divergence banner as any publish does.
     """
     agent_id = UUID(str(agent["id"]))
-    await call_outcomes.queue_draft(session, tenant_id=tenant_id, agent_id=agent_id)
     await field_suggestions.queue_agent(session, tenant_id=tenant_id, agent_id=agent_id, first=True)
     await caller_help.queue_first_pass(session, tenant_id=tenant_id, agent_id=agent_id)
     routing = await route_inbound_numbers(

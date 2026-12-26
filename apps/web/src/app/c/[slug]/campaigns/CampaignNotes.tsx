@@ -38,7 +38,9 @@ import {
 import { useInboundLines } from "@/lib/api/inboundLines";
 import type { LeadField } from "@/lib/api/leadFields";
 import { useLeadSuggestions, type LeadSuggestionsApi } from "@/lib/api/leadSuggestions";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
+import { JobCallOutcomes } from "@/components/leadFields/CallOutcomesView";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
 import type { VerticalExamples } from "@/lib/verticalExamples";
@@ -203,6 +205,12 @@ export function JobNotes(props: JobProps) {
   );
 }
 
+/** Its own permission: the endings move leads for the whole business, as on What is noted. */
+function CampaignEndings({ campaignId }: { campaignId: string }) {
+  const write = useWriteAccess(useClientRealm().session, "org:manage", "change how calls can end");
+  return <JobCallOutcomes kind="campaign" jobId={campaignId} canWrite={write.allowed} />;
+}
+
 type CampaignProps = {
   slug: string;
   campaignId: string;
@@ -214,14 +222,17 @@ type CampaignProps = {
 
 export function CampaignNotes({ campaignId, status, canWrite, refusal }: CampaignProps) {
   return (
-    <JobNotes
-      kind="campaign"
-      jobId={campaignId}
-      title="Notes"
-      canWrite={canWrite}
-      refusal={refusal}
-      takeEffect={(now) => notesTakeEffect(now, status)}
-    />
+    <>
+      <JobNotes
+        kind="campaign"
+        jobId={campaignId}
+        title="Notes"
+        canWrite={canWrite}
+        refusal={refusal}
+        takeEffect={(now) => notesTakeEffect(now, status)}
+      />
+      <CampaignEndings campaignId={campaignId} />
+    </>
   );
 }
 

@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Each agent's own call outcomes (D-836): how a call can end for this business, and how far
- * each moves the lead. Read with `/v1/call-outcomes`; one agent's list is replaced with
- * `PUT /v1/agents/{id}/call-outcomes`. The AI draft is queued by the server, once per agent.
+ * How each campaign's and Inbound line's calls can end (D-836, D-1226), and how far each ending
+ * moves the lead. Read with `/v1/call-outcomes`; one job's list is replaced with
+ * `PUT /v1/call-outcomes/{kind}/{id}`. The AI draft is queued by the server, once per job.
  */
 
 import {
@@ -21,7 +21,9 @@ import type { components } from "./schema";
 type Schemas = components["schemas"];
 
 export type CallOutcomes = Schemas["CallOutcomesOut"];
-export type CallOutcomesAgent = Schemas["CallOutcomesAgentOut"];
+export type CallOutcomesJob = Schemas["CallOutcomesJobOut"];
+/** One campaign or line. */
+export type OutcomesJob = Pick<CallOutcomesJob, "kind" | "id">;
 export type CallOutcome = Schemas["CallOutcomeOut"];
 export type CallOutcomeIn = Schemas["CallOutcomeIn"];
 export type LeadMove = CallOutcome["lead_status"];
@@ -30,11 +32,13 @@ export const callOutcomesKeys = {
   client: (org: string) => ["call-outcomes", org] as const,
 };
 
-/** While an agent's draft is being written the screen asks again on this interval. */
+const outcomesPath = (job: OutcomesJob) => `/v1/call-outcomes/${job.kind}/${encodeURIComponent(job.id)}`;
+
+/** While a draft is being written the screen asks again on this interval. */
 const DRAFT_POLL_MS = 4000;
 
 function drafting(data: CallOutcomes | undefined): boolean {
-  return Boolean(data?.agents.some((a) => a.draft === "queued" || a.draft === "running"));
+  return Boolean(data?.jobs.some((a) => a.draft === "queued" || a.draft === "running"));
 }
 
 export function useCallOutcomes(session: Session): UseQueryResult<CallOutcomes> {
@@ -45,12 +49,12 @@ export function useCallOutcomes(session: Session): UseQueryResult<CallOutcomes> 
   });
 }
 
-/** One agent's whole list, with the `digest` of the list the editor was showing: a list changed
+/** One job's whole list, with the `digest` of the list the editor was showing: a list changed
  *  since is refused (`call_outcomes_changed_elsewhere`) rather than written over. */
 export type SaveCallOutcomes = UseMutationResult<
-  CallOutcomesAgent,
+  CallOutcomesJob,
   Error,
-  { agentId: string; outcomes: CallOutcomeIn[]; expectedDigest: string }
+  { job: OutcomesJob; outcomes: CallOutcomeIn[]; expectedDigest: string }
 >;
 
 export function useSaveCallOutcomes(
@@ -58,10 +62,10 @@ export function useSaveCallOutcomes(
 ): SaveCallOutcomes {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ agentId, outcomes, expectedDigest }) =>
-      apiRequest<CallOutcomesAgent>(
+    mutationFn: ({ job, outcomes, expectedDigest }) =>
+      apiRequest<CallOutcomesJob>(
         session,
-        `/v1/agents/${encodeURIComponent(agentId)}/call-outcomes`,
+        outcomesPath(job),
         { method: "PUT", body: { outcomes, expected_digest: expectedDigest } },
       ),
     onSuccess: () => client.invalidateQueries({ queryKey: callOutcomesKeys.client(session.orgSlug) }),
@@ -69,19 +73,19 @@ export function useSaveCallOutcomes(
 }
 
 /**
- * "Write them for me": `POST /v1/agents/{id}/call-outcomes/draft` queues the AI draft again for
- * an agent whose draft never ran, could not be written or was skipped. The list is then polled
+ * "Write them for me": `POST /v1/call-outcomes/{kind}/{id}/draft` queues the AI draft again for
+ * a job whose draft never ran, could not be written or was skipped. The list is then polled
  * like any draft being written.
  */
 export function useDraftCallOutcomes(
   session: Session,
-): UseMutationResult<CallOutcomesAgent, Error, { agentId: string }> {
+): UseMutationResult<CallOutcomesJob, Error, { job: OutcomesJob }> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ agentId }) =>
-      apiRequest<CallOutcomesAgent>(
+    mutationFn: ({ job }) =>
+      apiRequest<CallOutcomesJob>(
         session,
-        `/v1/agents/${encodeURIComponent(agentId)}/call-outcomes/draft`,
+        `${outcomesPath(job)}/draft`,
         { method: "POST" },
       ),
     onSuccess: () => client.invalidateQueries({ queryKey: callOutcomesKeys.client(session.orgSlug) }),

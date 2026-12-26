@@ -12,6 +12,7 @@ import uuid
 from typing import Any
 
 from apps.api.agents import caller_help, lead_fields
+from apps.api.campaigns.job_ref import Job
 from apps.api.db.session import tenant_session
 from apps.api.inbound import lines
 from apps.workers import business_outcomes_draft, pipeline
@@ -145,12 +146,10 @@ async def test_the_agents_passes_read_its_lines_and_judge_again_when_one_changes
     assert "Inbound line 'App help': what it does: Help callers install" in inputs.description
     assert "Its script on 'App help':" in inputs.description
 
-    told = await business_outcomes_draft.agent_context(
-        tenant_id, agent_id, name="Anjali", direction="both"
-    )
-    assert "answers and places calls" in told
-    assert "What 'App help' is for, in its script: Get the app installed" in told
-    assert "The steps of 'App help': Install the app" in told
+    told = await business_outcomes_draft.job_context(tenant_id, Job("line", line_id))
+    assert "answered for the business" in told
+    assert "What the calls are for, in their script: Get the app installed" in told
+    assert "The steps of the calls: Install the app" in told
 
 
 async def test_a_custom_business_with_nothing_kept_has_nothing_to_start_again_from() -> None:

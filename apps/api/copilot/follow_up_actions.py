@@ -155,8 +155,12 @@ def _problem_text(problems: Sequence[d.Problem]) -> str:
 # --- follow_ups_list (read) ----------------------------------------------------------
 
 
+#: The most campaigns and lines whose outcomes are named to Pip, newest first.
+MAX_JOBS_NAMED: Final = 20
+
+
 async def _ingredients(session: AsyncSession) -> list[str]:
-    from apps.api.agents.call_outcomes import outcomes_in_use
+    from apps.api.agents.call_outcomes import jobs_with_outcomes, outcomes_in_use
     from apps.api.agents.dial_through import holder_resolves_sql
     from apps.api.whatsapp import templates
 
@@ -174,8 +178,13 @@ async def _ingredients(session: AsyncSession) -> list[str]:
         calls = str(agent[2]) in ("outbound", "both")
         # Something to place the call through: its own engine agent or a live line (D-1019).
         state = ("calls" if agent[3] else "calls once published") if calls else "answers only"
+        # A call a step places belongs to no campaign or line, so it is read against these.
         keys = ", ".join(o.key for o in outcomes_in_use(agent[4])[0])
         lines.append(f"- agent [{agent[0]}] {_clean(str(agent[1]))} ({state}); outcomes: {keys}")
+    for job in (await jobs_with_outcomes(session))[:MAX_JOBS_NAMED]:
+        keys = ", ".join(o.key for o in job["outcomes"])
+        noun = "campaign" if job["kind"] == "campaign" else "inbound line"
+        lines.append(f"- how calls of the {noun} {_clean(job['name'])} can end: {keys}")
     lines.append(f"- call outcomes any decide may name: {', '.join(_CALL_OUTCOMES)}")
     messages = (
         await session.execute(
