@@ -24,7 +24,7 @@ export function FollowUpsCard({ slug }: AccountCardProps) {
       <WithAccountImprove label="Counting who is waiting">
         {({ follow_ups: f }) =>
           f.hot_leads === 0 && f.callbacks_due === 0 ? (
-            <Quiet>No one is waiting on a follow-up or a call-back.</Quiet>
+            <Quiet>Nobody has reached the goal, and no call-back is promised.</Quiet>
           ) : (
             <ActionRows label={FOLLOW_UPS_TITLE}>
               <Count
