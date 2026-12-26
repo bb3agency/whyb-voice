@@ -195,18 +195,19 @@ export function useResendInvitation(session: Session) {
  *
  * Kept beside the control that sets them rather than in a tooltip: "owner" and "staff"
  * are OUR words, and someone deciding whether a receptionist should be one is deciding
- * about billing access and full phone numbers without being told so anywhere else.
+ * about billing access and exports without being told so anywhere else. Both roles see callers'
+ * numbers in full (D-436), so the staff line says that they do.
  * The list mirrors `ROLE_PERMISSIONS` in `apps/api/core/rbac.py` — if that table gains
  * a permission that matters to a client, this copy is the other half of the change.
  */
 export const ROLE_COPY: Record<string, { label: string; can: string }> = {
   owner: {
     label: "Owner",
-    can: "Everything: billing, campaigns, team, full numbers.",
+    can: "Everything: billing, campaigns, team, exports.",
   },
   staff: {
     label: "Staff",
-    can: "Leads, calls and agents. No billing or team; numbers masked.",
+    can: "Leads and calls, with phone numbers. No billing, campaigns, team or exports.",
   },
 };
 

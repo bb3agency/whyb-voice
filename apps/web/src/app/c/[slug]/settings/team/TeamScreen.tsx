@@ -447,7 +447,7 @@ export function TeamScreen() {
       )}
 
       {me.data && !mayReadRoster && people && people.length > 0 && (
-        <p className="text-meta text-ink-muted">Emails are shown to owners only.</p>
+        <p className="text-meta text-ink-muted">Owners also see the emails of people who have joined.</p>
       )}
       </div>
     </Section>

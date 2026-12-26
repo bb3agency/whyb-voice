@@ -21,11 +21,11 @@ export function RolesMock() {
   const roles = [
     {
       label: "Owner",
-      can: "Everything: billing, campaigns, team, full numbers.",
+      can: "Everything: billing, campaigns, team, exports.",
     },
     {
       label: "Staff",
-      can: "Leads, calls and agents. No billing or team; numbers masked.",
+      can: "Leads and calls, with phone numbers. No billing, campaigns, team or exports.",
     },
   ] as const;
   return (

@@ -9,5 +9,5 @@ export const ROLES: MemberRole[] = ["owner", "staff"];
 /** One short line per role, under the role an invite gives. */
 export const ROLE_SHORT: Record<MemberRole, string> = {
   owner: "Everything, including billing and the team.",
-  staff: "Leads, calls and agents. No billing, team or full numbers.",
+  staff: "Leads and calls, with phone numbers. No billing, campaigns, team or exports.",
 };
