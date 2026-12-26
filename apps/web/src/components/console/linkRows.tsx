@@ -2,14 +2,30 @@ import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
 import { Check, ChevronRight } from "lucide-react";
 
+import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import type { Place } from "@/lib/places";
 
-/** One white card of `LinkRow`s, with an optional quiet heading over it. */
-export function LinkRows({ heading, children }: { heading?: string; children: ReactNode }) {
+import { OPEN_ROW_QUIET } from "./openRowQuiet";
+import { EVEN_ROWS } from "./rowValue";
+
+/**
+ * One white card of `LinkRow`s, with an optional quiet heading over it. `fold` is a `FoldSection` that
+ * leads the card: a row that opens in place rather than on a page of its own.
+ */
+export function LinkRows({ heading, fold, children }: { heading?: string; fold?: ReactNode; children: ReactNode }) {
   return (
     <section>
       {heading ? <h2 className="mb-2 px-0.5 text-body font-semibold text-ink-muted">{heading}</h2> : null}
-      <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{children}</ul>
+      {fold === undefined ? (
+        <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{children}</ul>
+      ) : (
+        <FoldGroup rows className={`${EVEN_ROWS} ${OPEN_ROW_QUIET}`}>
+          {fold}
+          <ul data-fold-row className="divide-y divide-line overflow-hidden border-line bg-surface">
+            {children}
+          </ul>
+        </FoldGroup>
+      )}
     </section>
   );
 }
