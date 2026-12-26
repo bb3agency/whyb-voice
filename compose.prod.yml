@@ -234,9 +234,10 @@ services:
     # costs a retry cycle; give the current job a chance to finish.
     stop_grace_period: 60s
     # NO healthcheck: ARQ exposes no listener, and a `pgrep`-shaped check would report a
-    # wedged worker as healthy. The real signal is external and already exists —
-    # `/healthz/ready` on api reports queue depth and oldest-waiting age, i.e. stale-worker
-    # detection measured from the QUEUE rather than from the process (OPERATIONS §4).
+    # wedged worker as healthy. The signal is outside this process: the outbox tick notes the
+    # time it finished and the api pages after ten minutes without one
+    # (`reliability/workers_beat`), and `/healthz/ready` on api shows queue depth and the
+    # oldest wait to whoever asks (OPERATIONS §4).
 
   # The slow-job worker (D-929): document reads and OCR, agent test runs, AI copy, walks
   # over every agent of an account (`core/queue.BULK_JOBS`). It reads its own queue, so
