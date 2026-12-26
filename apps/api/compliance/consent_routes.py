@@ -36,6 +36,7 @@ from pydantic import Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.campaigns import passed_over
 from apps.api.compliance import consent
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.consent_policy import read_policy, write_policy
@@ -308,6 +309,10 @@ async def record_call(
         evidence=payload.evidence,
         expires_at=payload.expires_at,
     )
+    if payload.status == "granted":
+        # A campaign refused them for want of it, saying to record it before dialling.
+        assert state.phone_e164 is not None  # the writer normalised or refused
+        await passed_over.put_back(session, phone_e164=state.phone_e164)
     if payload.status in _CONSENT_LOST:
         # ⚠ **A WITHDRAWAL REACHES DIALS ALREADY QUEUED, AND IT USED NOT TO (18 Sep 2026).**
         # `check_dispatch` reads consent live per contact, so the NEXT tick was always safe —

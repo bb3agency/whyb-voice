@@ -7,10 +7,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from apps.api.callbacks import service as callbacks
-from apps.api.compliance import dnc
+from apps.api.compliance import consent_routes, dnc
 from apps.api.compliance.service import NO_ASSIGNMENT_RULE
+from apps.api.core.errors import install_error_handlers
 from apps.api.db.session import tenant_session
 from apps.workers import campaign_dispatch
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from tests.campaign_controls_test import Account, _call, _campaign, _client, _one
 from tests.campaign_journey_2026_12_25_test import (
@@ -214,6 +217,47 @@ async def test_a_number_taken_off_the_list_is_called_by_the_campaigns_that_have_
     assert await standing() == ["dialing", "dnc_blocked"]
 
 
+async def test_somebody_whose_permission_is_recorded_can_be_called_by_the_campaign() -> None:
+    """An account that calls only people who agreed. Refused for want of it, the owner reads
+    "capture consent before dialling", does, and there was still no way to have them called."""
+    account = await _ready()
+    async with tenant_session(account.tenant_id) as session:
+        await session.execute(text("UPDATE organizations SET outbound_requires_consent = true"))
+    campaign_id = await _campaign(account, contacts=2)
+    await _start(account, campaign_id)
+    await campaign_dispatch.dispatch_campaign_tick({})
+
+    async def standing() -> tuple[str, list[str]]:
+        row = await _one(
+            account.tenant_id,
+            "SELECT c.status, array_agg(cc.status ORDER BY cc.phone_e164) FROM campaigns c "
+            "JOIN campaign_contacts cc ON cc.campaign_id = c.id WHERE c.id = :c GROUP BY 1",
+            c=campaign_id,
+        )
+        return str(row[0]), list(row[1])
+
+    assert await standing() == ("completed", ["dnc_blocked", "dnc_blocked"])
+    api = FastAPI()
+    install_error_handlers(api)
+    api.include_router(consent_routes.call_router)
+    async with AsyncClient(transport=ASGITransport(app=api), base_url="http://api") as client:
+        said = await client.post(
+            "/v1/compliance/call-consent",
+            headers=account.headers,
+            json={
+                "phone": "98765 00001",
+                "status": "granted",
+                "source": "offline_form_optin",
+                "evidence": {"form": "Booking form 12"},
+            },
+        )
+    assert said.status_code == 201, said.text
+    assert await standing() == ("completed", ["dnc_blocked", "pending"])
+    await _start(account, campaign_id)
+    await campaign_dispatch.dispatch_campaign_tick({})
+    assert await standing() == ("running", ["dnc_blocked", "dialing"])
+
+
 # --- a call booked on an account with nothing live ------------------------------------------------
 
 
@@ -237,7 +281,5 @@ async def test_a_call_booked_where_nothing_can_place_it_says_so_at_its_time() ->
             language=None,
         )
     await campaign_dispatch.dispatch_campaign_tick({})
-    row = await _one(
-        account.tenant_id, "SELECT status, last_refusal_rule FROM scheduled_callbacks"
-    )
+    row = await _one(account.tenant_id, "SELECT status, last_refusal_rule FROM scheduled_callbacks")
     assert tuple(row) == ("refused", NO_ASSIGNMENT_RULE)
