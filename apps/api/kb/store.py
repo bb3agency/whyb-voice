@@ -3,15 +3,14 @@ search (D-893 L8).
 
 What it is made of is not new: facts and pinned facts (`kb_facts`), typed notes
 (`kb_sources` kind `text`), files, photos and links (`kb_uploads`, with the words read into
-`kb_documents`), the business profile (`organizations.intake`) and rules waiting for a script
-(`agent_rule_proposals`). This module reads them through their own owners' readers where one
-exists (`teach.facts`, `kb.uploads`, `tenancy.business_profile`) and gives each a readable
-reference — `file:<id>`, `note:<id>`, `fact:<id>` — so a model can name one item without
-holding a list of ids.
+`kb_documents`) and the business profile (`organizations.intake`). This module reads them
+through their own owners' readers where one exists (`teach.facts`, `kb.uploads`,
+`tenancy.business_profile`) and gives each a readable reference — `file:<id>`, `note:<id>`,
+`fact:<id>` — so a model can name one item without holding a list of ids.
 
 `agents_use` is the honest half: whether this item's words reach the agents today. A PDF does
 once its words were read, a link once the platform read the page (D-868); anything waiting
-for review, still being read, refused, or a rule not yet in a script does not.
+for review, still being read or refused does not.
 
 Reads only, except `rename_source`, which the page's Rename and Pip's `knowledge_rename` both
 call. Every query runs in the caller's tenant session (RLS is the tenancy control).
@@ -43,25 +42,24 @@ from apps.api.retrieval.query_terms import expanded, words
 from apps.api.teach import facts as fact_store
 from apps.api.teach.facts import FACTS_SOURCE_NAME
 
-ItemKind = Literal["pinned_fact", "fact", "note", "file", "photo", "link", "profile", "rule"]
+ItemKind = Literal["pinned_fact", "fact", "note", "file", "photo", "link", "profile"]
 ItemState = Literal[
     "in_use", "not_used_yet", "being_read", "getting_ready", "in_review", "needs_attention",
-    "waiting", "removed",
+    "removed",
 ]  # fmt: skip
 
 ITEM_KINDS: Final[tuple[str, ...]] = (
-    "pinned_fact", "fact", "note", "file", "photo", "link", "profile", "rule",
+    "pinned_fact", "fact", "note", "file", "photo", "link", "profile",
 )  # fmt: skip
 #: The states a find can filter on. "removed" (a note that can be put back) is listed but
 #: not offered as a filter: this vocabulary is spelled out in `knowledge_sources`' schema,
 #: which every Pip request pays for, and a removed note is found by its name.
 ITEM_STATES: Final[tuple[str, ...]] = (
     "in_use", "not_used_yet", "being_read", "getting_ready", "in_review", "needs_attention",
-    "waiting",
 )  # fmt: skip
 
 #: Items one find returns at most; the store itself is bounded by its sources' ceilings
-#: (300 facts, 200 notes, `MAX_UPLOADS_PAGE` uploads, 200 waiting rules).
+#: (300 facts, 200 notes, `MAX_UPLOADS_PAGE` uploads).
 MAX_FIND: Final = 25
 #: Chunks shown per reading page of a document with no page numbers (a link, a note).
 CHUNKS_PER_PART: Final = 4
@@ -72,7 +70,7 @@ MAX_HITS: Final = 8
 
 _UPLOAD_KINDS_SHOWN: Final[dict[str, ItemKind]] = {"url": "link", "image": "photo"}
 _STUCK: Final = ("conversion_unavailable", "conversion_failed", "error")
-_REF = re.compile(r"^(pinned_fact|fact|note|file|photo|link|profile|rule)(?::([0-9a-fA-F-]{36}))?$")
+_REF = re.compile(r"^(pinned_fact|fact|note|file|photo|link|profile)(?::([0-9a-fA-F-]{36}))?$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -333,38 +331,12 @@ async def _profile_lines(session: AsyncSession, tenant_id: UUID) -> list[str]:
     return await profile_fact_lines(session, tenant_id=tenant_id)
 
 
-_RULES_SQL = """
-SELECT r.id, r.text, r.created_at, a.name
-FROM agent_rule_proposals r JOIN agents a ON a.id = r.agent_id
-WHERE r.status = 'pending'
-ORDER BY r.created_at DESC
-LIMIT 200
-"""
-
-
-async def _rules(session: AsyncSession) -> list[StoreItem]:
-    rows = (await session.execute(text(_RULES_SQL))).all()
-    return [
-        StoreItem(
-            ref=item_ref("rule", rule_id),
-            kind="rule",
-            name=_fact_name(str(rule_text)),
-            state="waiting",
-            agents_use=False,
-            changed_at=created_at,
-            note=f"waiting to be added to {agent_name}'s script",
-        )
-        for rule_id, rule_text, created_at, agent_name in rows
-    ]
-
-
 async def all_items(session: AsyncSession, *, tenant_id: UUID) -> list[StoreItem]:
     """Every item, newest change first."""
     items = [
         *await _facts(session),
         *await _notes(session),
         *await _uploads(session),
-        *await _rules(session),
     ]
     if await _profile_lines(session, tenant_id):
         items.append(
@@ -541,9 +513,9 @@ async def read_item(session: AsyncSession, *, tenant_id: UUID, ref: str, page: i
             sections=[("", "\n".join(part))],
         )
     assert item_id is not None
-    for item in await (_rules(session) if kind == "rule" else _facts(session)):
+    for item in await _facts(session):
         if item.ref == item_ref(kind, item_id):
-            body = await _single_text(session, kind, item_id)
+            body = await _fact_text(session, item_id)
             return ItemText(
                 ref=item.ref,
                 kind=item.kind,
@@ -560,12 +532,13 @@ async def read_item(session: AsyncSession, *, tenant_id: UUID, ref: str, page: i
     raise ProblemError.not_found("Knowledge item")
 
 
-async def _single_text(session: AsyncSession, kind: ItemKind, item_id: UUID) -> str:
-    if kind == "rule":
-        sql = "SELECT text, NULL FROM agent_rule_proposals WHERE id = :id"
-    else:
-        sql = "SELECT text, question FROM kb_facts WHERE id = :id AND removed_at IS NULL"
-    row = (await session.execute(text(sql), {"id": item_id})).first()
+async def _fact_text(session: AsyncSession, item_id: UUID) -> str:
+    row = (
+        await session.execute(
+            text("SELECT text, question FROM kb_facts WHERE id = :id AND removed_at IS NULL"),
+            {"id": item_id},
+        )
+    ).first()
     if row is None:
         raise ProblemError.not_found("Knowledge item")
     return f"{row[1]}\n{row[0]}" if row[1] else str(row[0])
@@ -696,10 +669,10 @@ async def search_store(
 
     asked = _words(expanded(question))
     if asked:
-        for item in [*await _facts(session), *await _rules(session)]:
+        for item in await _facts(session):
             item_id = parse_ref(item.ref)[1]
             if item_id is not None and asked & _words(item.name):
-                body = await _single_text(session, item.kind, item_id)
+                body = await _fact_text(session, item_id)
                 hits.append(
                     StoreHit(
                         ref=item.ref,

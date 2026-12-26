@@ -265,3 +265,21 @@ async def test_pip_rename_undo_goes_by_the_note_id_recorded_with_it(s3: FakeS3) 
             await session.execute(text("SELECT name FROM kb_sources WHERE id = :i"), {"i": note_id})
         ).scalar()
     assert name == "Parking"
+
+
+async def test_a_rule_taught_before_the_scripts_moved_is_not_listed_as_waiting() -> None:
+    """Nothing puts a taught rule into a script since D-1017, so one kept from before is neither
+    knowledge nor on its way anywhere."""
+    tenant_id, agent_id = await _tenant_with_published_agent()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO agent_rule_proposals (id, tenant_id, agent_id, text) "
+                "VALUES (:i, :t, :a, 'Always ask for the area.')"
+            ),
+            {"i": uuid.uuid4(), "t": tenant_id, "a": agent_id},
+        )
+        items, _total = await store.find_items(session, tenant_id=tenant_id)
+        hits = await store.search_store(session, tenant_id=tenant_id, question="ask for the area")
+    assert [i.name for i in items if "area" in i.name.lower()] == []
+    assert hits == []

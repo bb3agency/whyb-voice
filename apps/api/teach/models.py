@@ -133,9 +133,9 @@ class KbTeaching(PKMixin, TimestampMixin, Base):
 
 
 class AgentRuleProposal(PKMixin, TimestampMixin, Base):
-    """A rule the owner taught for one agent, waiting to be written into its script as an
-    'anytime' rule. The script builder lists the pending ones and marks each applied or
-    dismissed."""
+    """Rules an owner taught before D-1017, when the teach box also sorted out rules for a
+    script. Nothing writes, reads or applies one since; only an account's erasure deletes them.
+    Kept under hard rule 8 until the migration that drops the table."""
 
     __tablename__ = "agent_rule_proposals"
     __table_args__ = (
