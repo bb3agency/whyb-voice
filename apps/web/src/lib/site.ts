@@ -141,9 +141,9 @@ export const GUIDE_PAGES: readonly DatedPage[] = [
   { slug: "ivr-vs-ai-phone-agent", label: "IVR or AI phone agent?", updated: "2026-12-24" },
   { slug: "auto-dialer-vs-ai-calling-agent", label: "Auto dialer or AI calling agent?", updated: "2026-12-24" },
   { slug: "ai-receptionist-for-small-business", label: "AI receptionist for a small business", updated: "2026-12-24" },
-  { slug: "choosing-a-telugu-ai-voice-agent", label: "Choosing a Telugu AI voice agent", updated: "2026-12-24" },
+  { slug: "choosing-a-telugu-ai-voice-agent", label: "Choosing a Telugu AI voice agent", updated: "2026-12-26" },
   { slug: "forward-your-number-to-an-ai-agent", label: "Forward calls to an AI agent", updated: "2026-12-24" },
-  { slug: "how-fast-to-call-a-new-lead", label: "How fast to call new leads", updated: "2026-12-24" },
+  { slug: "how-fast-to-call-a-new-lead", label: "How fast to call new leads", updated: "2026-12-26" },
   { slug: "appointment-reminder-call-script", label: "Appointment reminder call scripts", updated: "2026-12-24" },
   { slug: "payment-reminder-call-script", label: "Payment reminder call scripts", updated: "2026-12-24" },
 ];
@@ -176,7 +176,7 @@ export const INTEGRATION_PAGES: readonly DatedPage[] = [
   { slug: "whatsapp", label: "WhatsApp", updated: "2026-12-24" },
   { slug: "razorpay", label: "Razorpay", updated: "2026-12-24" },
   { slug: "your-own-api", label: "Your own API", updated: "2026-12-24" },
-  { slug: "google-sheets", label: "Google Sheets", updated: "2026-12-24" },
+  { slug: "google-sheets", label: "Google Sheets", updated: "2026-12-26" },
   { slug: "zoho-crm", label: "Zoho CRM", updated: "2026-12-24" },
   { slug: "hubspot", label: "HubSpot", updated: "2026-12-24" },
 ];

@@ -38,7 +38,7 @@ from apps.api.compliance.retention_defaults import (
 )
 from apps.api.follow_ups import definition as follow_ups
 from apps.api.follow_ups.service import RESULT_DAYS
-from apps.api.forwarding.models import DEFAULT_RING_SECONDS
+from apps.api.forwarding.models import DEFAULT_RING_SECONDS, RING_SECONDS
 from apps.api.forwarding.quiet import QUIET_AFTER
 from apps.api.healer.status import HISTORY_DAYS
 from apps.api.ingest.lead_policy import OPEN_PLUS
@@ -212,6 +212,10 @@ SAID: list[tuple[str, str]] = [
     (
         f"{GUIDES}/ai-receptionist-for-small-business.ts",
         f"rings for about {DEFAULT_RING_SECONDS} seconds",
+    ),
+    (
+        "components/forwarding/copy.ts",
+        f"take {min(RING_SECONDS)} to {max(RING_SECONDS)} seconds",
     ),
     (
         f"{CLIENT}/phone-number/ExistingNumber.tsx",
