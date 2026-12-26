@@ -1488,9 +1488,7 @@ async def _last_step_at(incident_id: UUID, step: str) -> datetime | None:
     async with untenanted_session() as session:
         value = (
             await session.execute(
-                text(
-                    "SELECT max(at) FROM heal_actions WHERE incident_id = :iid AND step = :step"
-                ),
+                text("SELECT max(at) FROM heal_actions WHERE incident_id = :iid AND step = :step"),
                 {"iid": incident_id, "step": step},
             )
         ).scalar_one()
