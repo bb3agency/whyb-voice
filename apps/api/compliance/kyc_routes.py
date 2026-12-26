@@ -442,10 +442,9 @@ async def start_verification(
             remediation="Choose how the business is registered and try again.",
         )
     # A person at the business, never an operator viewing as them: the consent is theirs.
+    assert_view_as_may(principal, "compliance.digilocker")
     owner = principal.client_user_id
-    if owner is None:
-        assert_view_as_may(principal, "compliance.digilocker")
-        raise ProblemError.forbidden("Only somebody at the business can verify who they are.")
+    assert owner is not None  # client realm, and not an operator's view of it
     capability = available_provider()
     if capability.provider is None:
         # The SAME selector the read route reports, so a screen can never offer a button

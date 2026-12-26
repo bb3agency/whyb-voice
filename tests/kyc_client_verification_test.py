@@ -45,6 +45,7 @@ from tests.conftest import (
     create_org_with_receptionist,
     put_business_on_file_for_tests,
 )
+from tests.impersonation_grant_test import _make_admin, view_as_headers
 
 pytestmark = [pytest.mark.rls]
 
@@ -740,3 +741,23 @@ async def test_a_second_late_delivery_expires_nothing_and_is_a_replay() -> None:
             )
         ).scalar_one()
     assert stamped == 1, "the expiry is one event, however many times it is redelivered"
+
+
+async def test_an_operator_viewing_as_the_business_cannot_start_its_verification() -> None:
+    """The person who starts it consents to sharing who they are, so it is the business's own."""
+    org = await _tenant()
+    await put_business_on_file_for_tests(
+        uuid.UUID(str(org["id"])), entity_type="sole_proprietorship"
+    )
+    async with _client() as http:
+        _admin, token = await _make_admin()
+        refused = await http.post(
+            START_PATH,
+            headers=await view_as_headers(http, token, str(org["slug"])),
+            json={"entity_type": "sole_proprietorship", "consent_version": CONSENT_VERSION},
+        )
+    assert refused.status_code == 403, refused.text
+    assert "DigiLocker" in refused.text
+    async with tenant_session(uuid.UUID(str(org["id"]))) as session:
+        begun = await session.scalar(text("SELECT count(*) FROM kyc_verification_requests"))
+    assert begun == 0
