@@ -560,6 +560,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "owner verifies with it directly, with no company in between. NOT "
                 "MATERIAL: less is received than before, and no document.",
             ),
+            Revision(
+                "36",
+                False,
+                "D-1213: section 4 names DigiLocker's reference where it still said an "
+                "intermediary's. NOT MATERIAL: the same reference is kept.",
+            ),
         ),
         effective_date="2026-12-18",
     ),
