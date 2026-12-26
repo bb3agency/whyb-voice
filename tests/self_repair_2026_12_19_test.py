@@ -24,6 +24,8 @@ import pytest
 from apps.api.agents import (
     call_mistake_routes,
     call_mistakes,
+    mistake_board,
+    mistake_fixes,
     own_stack_chat,
     repair_cases,
     repair_map,
@@ -339,8 +341,9 @@ async def _forget() -> None:
         await session.execute(
             text(
                 "UPDATE heal_incidents SET state = 'resolved', resolved_at = now() - "
-                "interval '60 days' WHERE playbook = 'call_mistake_reaching'"
-            )
+                "interval '60 days' WHERE playbook IN (:item, :script)"
+            ),
+            {"item": mistake_board.ITEM_PLAYBOOK, "script": mistake_fixes.PLAYBOOK},
         )
         await session.execute(text("DELETE FROM platform_call_rules"))
         # One still waiting for every agent would take in the next test's own.
@@ -1201,7 +1204,12 @@ async def test_operators_are_emailed_once_and_the_bell_shows_it_until_it_is_deci
     place = await _agent()
     await _call(place, "several_actions")
     await _heal(place)
-    _admin_id, admin = await _operator()
+    admin_id, admin = await _operator()
+    mine = f"operator-{admin_id.hex[:8]}@example.com"
+    async with untenanted_session() as session:
+        await session.execute(
+            text("UPDATE admin_users SET email = :e WHERE id = :id"), {"e": mine, "id": admin_id}
+        )
     async with _http() as http:
         await call_mistake_watch.watch_call_mistakes({})
         # Nobody was reached, so it is said on the board and tried again the next hour.
@@ -1210,7 +1218,8 @@ async def test_operators_are_emailed_once_and_the_bell_shows_it_until_it_is_deci
         await call_mistake_watch.watch_call_mistakes({})
         told = len(mailbox.sent)
         await call_mistake_watch.watch_call_mistakes({})
-        assert told and len(mailbox.sent) == told, "one email each, not one an hour"
+        assert len(mailbox.sent) == told, "one email each, not one an hour"
+        assert [mail["to"] for mail in mailbox.sent].count(mine) == 1
         mail = mailbox.sent[0]
         assert LESSONS["several_actions"].label in mail["subject"]
         assert "/admin/ops/call-mistakes" in mail["body"]
