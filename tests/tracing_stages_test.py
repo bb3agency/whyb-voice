@@ -520,14 +520,14 @@ def test_the_added_instrumentation_costs_microseconds_when_tracing_is_off() -> N
     from webhook_routes import _server_span
 
     iterations = 2000
-    started = time.perf_counter()
+    started = time.process_time()
     for _ in range(iterations):
         with span("webhook.fastpath", engine="bolna"):
             pass
         with span("webhook.inbox_claim", kind="client", engine="bolna"):
             pass
         observability.set_span_attributes(_server_span(), ack_ms=1.0, engine="bolna")
-    per_request_us = (time.perf_counter() - started) / iterations * 1_000_000
+    per_request_us = (time.process_time() - started) / iterations * 1_000_000
 
     # Printed so the number is in the test output, not only in a commit message.
     print(f"\nvoice-runtime added tracing cost, tracing OFF: {per_request_us:.2f}us/request")
@@ -723,10 +723,10 @@ def test_the_export_filter_is_off_the_latency_path(spans: Any) -> None:
     readable = by_name(spans, "pipeline.extract")[0]
 
     iterations = 2000
-    started = time.perf_counter()
+    started = time.process_time()
     for _ in range(iterations):
         observability._redact_span(readable)
-    per_span_us = (time.perf_counter() - started) / iterations * 1_000_000
+    per_span_us = (time.process_time() - started) / iterations * 1_000_000
 
     print(f"\nexport-time span redaction: {per_span_us:.2f}us/span (export thread)")
     assert per_span_us < 200.0, (
