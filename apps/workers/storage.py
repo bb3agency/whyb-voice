@@ -244,6 +244,18 @@ class StorageUnavailableError(Retry):
         return self.message
 
 
+class ObjectsRefusedError(StorageUnavailableError):
+    """The store answered a delete and refused some of the keys (a lock on the object, a
+    policy). The others it was asked for are gone, so a caller that works through a queue can
+    finish those and go past the refused ones."""
+
+    def __init__(self, keys: Iterable[str]) -> None:
+        self.keys = frozenset(keys)
+        # Keys are not named: a delivery-body key contains the subject's row id, and a
+        # recording key names one of the client's calls (hard rule 6).
+        super().__init__(f"object delete refused {len(self.keys)} key(s)")
+
+
 #: What botocore will sign requests as. Read here rather than left to the SDK's own
 #: lookup so the client cache below can notice a change; the SESSION is still what
 #: resolves them, exactly as before. These are botocore's documented variable names and
@@ -1452,15 +1464,17 @@ async def delete_objects(keys: Sequence[str]) -> int:
 
     def _delete() -> None:
         client = _client()
+        refused: set[str] = set()
         for chunk in _chunks(keys, _DELETE_BATCH):
             response = client.delete_objects(
                 Bucket=bucket, Delete={"Objects": [{"Key": key} for key in chunk], "Quiet": True}
             )
-            errors = response.get("Errors") or []
-            if errors:
-                # Keys are not logged: a delivery-body key contains the subject's row id,
-                # and a recording key names one of the client's calls (hard rule 6).
-                raise StorageUnavailableError(f"object delete refused {len(errors)} key(s)")
+            for error in response.get("Errors") or []:
+                # One that names no key of ours is a refusal of the whole request.
+                named = error.get("Key")
+                refused.update([named] if named in chunk else chunk)
+        if refused:
+            raise ObjectsRefusedError(refused)
 
     try:
         await _in_thread(_delete, deadline_s=STORE_BULK_DEADLINE_S)
@@ -1952,6 +1966,7 @@ __all__ = [
     "RECORDING_RETRY_DEFER_S",
     "RECORDING_UPLOAD_DEADLINE_S",
     "UPLOAD_PART_BYTES",
+    "ObjectsRefusedError",
     "RecordingLeg",
     "StorageUnavailableError",
     "UploadWriter",

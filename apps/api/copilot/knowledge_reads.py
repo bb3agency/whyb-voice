@@ -36,7 +36,6 @@ _STATE_WORDS: Final[dict[str, str]] = {
     "getting_ready": "going to the agents",
     "in_review": "waiting for review",
     "needs_attention": "needs attention",
-    "waiting": "waiting for the script",
     "removed": "removed, agents don't use it",
 }
 

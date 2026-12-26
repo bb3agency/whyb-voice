@@ -126,6 +126,7 @@ from apps.api.retrieval.models import EMBED_READY, EMBED_REFUSED
 from apps.workers import chat, gemini_native
 from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.set_aside import (
+    CRASHED_SET_ASIDE,
     REFUSED_INPUT_SET_ASIDE,
     RefusalStreak,
     set_aside,
@@ -478,6 +479,7 @@ async def _sweep_tenant(
         async with tenant_session(tenant_id) as session:
             tally.projected += await _discover(session, tenant_id=tenant_id, projection=projection)
         while allowed and remaining > 0:
+            keys: list[ChunkKey] = []
             try:
                 async with tenant_session(tenant_id) as session:
                     rows = (
@@ -496,7 +498,7 @@ async def _sweep_tenant(
                     ).all()
                     if not rows:
                         break
-                    keys: list[ChunkKey] = [(UUID(str(row[0])), int(row[1])) for row in rows]
+                    keys = [(UUID(str(row[0])), int(row[1])) for row in rows]
                     remaining -= len(keys)
                     tally.embedded += await _embed_claimed(
                         session, projection=projection, keys=keys, leg=leg
@@ -505,6 +507,13 @@ async def _sweep_tenant(
             except httpx.HTTPStatusError as failure:
                 if not chat.refused_this_input(failure):
                     raise
+            except (httpx.HTTPError, TimeoutError):
+                raise
+            except Exception:
+                # Told by the caller, and kept from heading this account's next claim.
+                crashed = [_set_aside_key(projection.subject_kind, key) for key in keys]
+                await set_aside(_SET_ASIDE_SWEEP, crashed, for_=CRASHED_SET_ASIDE)
+                raise
             stored, refused, stop = await _embed_singly(
                 tenant_id, projection=projection, keys=keys, leg=leg
             )

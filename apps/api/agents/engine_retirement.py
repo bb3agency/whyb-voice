@@ -73,8 +73,12 @@ _PASSING_CODES: Final = frozenset(
 )
 
 _AGENTS_SQL: Final = (
-    "SELECT id, engine_agent_ref FROM agents WHERE engine_agent_ref IS NOT NULL "
-    "ORDER BY created_at, id LIMIT :cap"
+    "SELECT a.id, a.engine_agent_ref FROM agents a LEFT JOIN agent_engine_retirements r "
+    "ON r.agent_id = a.id AND r.old_ref = a.engine_agent_ref "
+    "WHERE a.engine_agent_ref IS NOT NULL "
+    # Never looked at first, then longest ago: a held agent keeps its ref, and by age alone
+    # the held ones would be every run's whole read.
+    "ORDER BY r.updated_at NULLS FIRST, a.created_at, a.id LIMIT :cap"
 )
 _AGENT_SQL: Final = (
     "SELECT engine_agent_ref, direction, deleted_at IS NULL FROM agents WHERE id = :aid"
@@ -403,12 +407,24 @@ async def retire_for_tenant(*, tenant_id: UUID, dry_run: bool) -> RetirementRun:
         raise _creation_still_on()
     async with tenant_session(tenant_id) as session:
         rows = (await session.execute(text(_AGENTS_SQL), {"cap": MAX_AGENTS_PER_RUN})).all()
-    done = [
-        await retire_agent(
-            tenant_id=tenant_id, agent_id=UUID(str(agent_id)), ref=str(ref), dry_run=dry_run
-        )
-        for agent_id, ref in rows
-    ]
+    done: list[AgentRetirement] = []
+    failures: list[Exception] = []
+    for agent_id, ref in rows:
+        try:
+            done.append(
+                await retire_agent(
+                    tenant_id=tenant_id, agent_id=UUID(str(agent_id)), ref=str(ref), dry_run=dry_run
+                )
+            )
+        except Exception as failure:
+            # Said once the others are done: raised here, no run would get past this agent.
+            log.warning(
+                "agent_engine_retirement_agent_failed",
+                extra={"agent_id": str(agent_id), "error": type(failure).__name__},
+            )
+            failures.append(failure)
+    if failures:
+        raise failures[0]
     log.info(
         "agent_engine_retirement_run",
         extra={"tenant_id": str(tenant_id), "dry_run": dry_run, "agents": len(done)},

@@ -47,12 +47,16 @@ from apps.api.reliability.service import enqueue_outbox
 #: The ARQ job that drafts them (`apps/workers/business_outcomes_draft.JOB_NAME`).
 DRAFT_JOB: Final = "draft_business_outcomes"
 
-#: The list a stored call was read against, where `calls` is aliased `c` and its agent `a`.
+#: The list a stored call was read against, where `calls` is aliased `c` and its agent `a`, by
+#: `outcomes_for_call`'s rule: a call of a job never reads the agent's old list, not even while
+#: the job has none (NULL, the starting set), because the same key may move a lead further there.
 CALL_OUTCOMES_SQL: Final = (
-    "COALESCE((SELECT oc.business_outcomes FROM campaigns oc "
-    f"WHERE oc.id = {CALL_CAMPAIGN_SQL}), "
-    "(SELECT ol.business_outcomes FROM inbound_lines ol WHERE ol.id = c.inbound_line_id), "
-    "a.business_outcomes)"
+    f"CASE WHEN {CALL_CAMPAIGN_SQL} IS NOT NULL THEN "
+    "(SELECT oc.business_outcomes FROM campaigns oc "
+    f"WHERE oc.id = {CALL_CAMPAIGN_SQL}) "
+    "WHEN c.inbound_line_id IS NOT NULL THEN "
+    "(SELECT ol.business_outcomes FROM inbound_lines ol WHERE ol.id = c.inbound_line_id) "
+    "ELSE a.business_outcomes END"
 )
 
 

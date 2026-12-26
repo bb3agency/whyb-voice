@@ -35,7 +35,7 @@ from apps.api.engine.line_capacity import read_capacity
 from apps.api.engine.line_events import ask_for_refill
 from apps.api.engine.line_pool import clients_relaying, phone_lines_on
 from apps.workers.carrier_reconcile import _by_tenant, _listed, _plivo
-from apps.workers.fleet_walk import WalkBudget
+from apps.workers.fleet_walk import WalkBudget, resumed_walk
 from apps.workers.voice_calls import SWEEP_CAP, apply_event
 
 log = get_logger(__name__)
@@ -104,20 +104,20 @@ async def _end_what_plivo_has_not(plivo: PlivoCarrier, listed: set[str], began: 
     ended = 0
     budget = WalkBudget(BUDGET)
     wanted = await records.scan_calls("unsettled", since=began, cap=SWEEP_CAP)
-    for row in await _by_tenant(wanted):
-        if (
-            row.carrier != "plivo"
-            or row.carrier_call_id is None
-            or row.carrier_over_at is not None
-            or row.carrier_call_id in listed
-            or began - row.created_at < YOUNG
-        ):
-            continue
-        if budget.spent():
-            break
+    asked = {
+        str(row.id): (row, row.carrier_call_id)
+        for row in await _by_tenant(wanted)
+        if row.carrier == "plivo"
+        and row.carrier_call_id is not None
+        and row.carrier_over_at is None
+        and row.carrier_call_id not in listed
+        and began - row.created_at >= YOUNG
+    }
+    async for key in resumed_walk("plivo_lines", list(asked), budget):
+        row, carrier_call_id = asked[key]
         try:
             account = await line_of_number(plivo, row.facts().ours, strict=True)
-            stated = await account.call(row.carrier_call_id)
+            stated = await account.call(carrier_call_id)
         except Exception as exc:  # one call's account must not stop the rest
             log.warning("plivo_line_unread", extra={"error": type(exc).__name__})
             continue

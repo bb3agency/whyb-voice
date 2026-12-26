@@ -924,6 +924,8 @@ async def send_alert_sample(ctx: dict[str, Any], payload: dict[str, Any]) -> str
     user_id = UUID(str(payload["user_id"]))
     channel = str(payload["channel"])
     async with tenant_session(tenant_id) as session:
+        if not await account_is_open(session, tenant_id):
+            return "account_closed"
         slug = str((await session.execute(_SLUG)).scalar_one())
         address = (
             await session.execute(

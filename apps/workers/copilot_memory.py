@@ -50,6 +50,7 @@ instead of growing.
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from typing import Any, Final
 from uuid import UUID
 
@@ -89,6 +90,8 @@ log = get_logger(__name__)
 
 #: The `set_aside` name for conversations the provider refused to read.
 _SET_ASIDE_SWEEP: Final = "copilot_distil"
+#: How long a person whose conversations raised is left out: past the next run, not for good.
+FAILED_SET_ASIDE: Final = timedelta(hours=36)
 
 
 #: When the daily run fires, in IST (`settings.CRON_TIMEZONE`): 03:25, when nobody is in the
@@ -559,6 +562,18 @@ async def distil_copilot_memories(ctx: dict[str, Any]) -> str:
                     if refusals.refused():
                         break
                     continue
+                except (httpx.HTTPError, TimeoutError):
+                    raise
+                except Exception:
+                    # A fault with THIS person's conversations, as a refusal is: they have been
+                    # quiet longest, so left where they are they would head every run and the
+                    # colleagues behind them would never be read.
+                    log.exception(
+                        "copilot_distil_person_failed", extra={"tenant_id": str(tenant_id)}
+                    )
+                    await set_aside(_SET_ASIDE_SWEEP, [str(user_id)], for_=FAILED_SET_ASIDE)
+                    failed += 1
+                    continue
                 refusals.answered()
         except (httpx.HTTPError, TimeoutError) as failure:
             # The provider, for THIS tenant's call. The episodes keep their NULL
@@ -579,9 +594,9 @@ async def distil_copilot_memories(ctx: dict[str, Any]) -> str:
             "WORKER_TERMINAL",
             "copilot_distil_sweep_incomplete",
             detail=(
-                f"{failed} of {len(tenants)} tenant(s) failed the Pip memory distillation "
-                "sweep; their conversations stay undistilled and the sweep runs again "
-                "tomorrow"
+                f"the Pip memory distillation sweep failed {failed} time(s) over {len(tenants)} "
+                "account(s); those conversations stay undistilled and are read again on a "
+                "later night"
             ),
         )
 

@@ -22,8 +22,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns import archive
 from apps.api.compliance.audit import write_audit
@@ -73,15 +71,6 @@ class AdminArchiveOut(BaseModel):
     call_backs_called_off: int = 0
 
 
-async def _slug(session: AsyncSession, tenant_id: UUID) -> str:
-    row = (
-        await session.execute(
-            text("SELECT slug FROM organizations WHERE id = :tid"), {"tid": tenant_id}
-        )
-    ).scalar()
-    return str(row or "")
-
-
 @router.post(
     "/{campaign_id}/archive",
     response_model=AdminArchiveOut,
@@ -121,7 +110,6 @@ async def admin_archive(
                 event=EVENT_ARCHIVED,
                 campaign=result.name,
                 reason=reason,
-                slug=await _slug(scoped, tenant_id),
                 call_backs=result.call_backs_called_off,
             )
             await write_audit(
@@ -217,7 +205,6 @@ async def admin_delete(
             event=EVENT_DELETED,
             campaign=deleted.name,
             reason=reason,
-            slug=await _slug(scoped, tenant_id),
             draft=deleted.status_before == "draft",
         )
         await write_audit(

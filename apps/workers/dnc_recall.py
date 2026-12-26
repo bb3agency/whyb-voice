@@ -58,7 +58,13 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine
 from apps.api.reliability.service import enqueue_outbox
-from apps.workers.dial_recall import QueuedDial, close_called_off_dial, engine_of_dial
+from apps.workers.dial_recall import (
+    RECALL_RUN,
+    QueuedDial,
+    close_called_off_dial,
+    engine_of_dial,
+)
+from apps.workers.fleet_walk import WalkBudget
 from apps.workers.retention import CALLBACK_ERASED_REASON
 
 log = get_logger(__name__)
@@ -147,9 +153,10 @@ async def _has_not_rung(engine: VoiceEngine, dial: QueuedDial) -> bool:
 
 async def _stop_dials(
     engine: VoiceEngine, dials: list[QueuedDial], *, unrung_only: bool, callback_reason: str
-) -> tuple[dict[RecallOutcome, list[UUID]], list[UUID], list[UUID]]:
+) -> tuple[dict[RecallOutcome, list[UUID]], list[UUID], list[UUID], list[QueuedDial]]:
     """Ask the engine to stop each dial; the verdicts, the dials it refused or could not be
-    asked about, and (with `unrung_only`) the dials left alone because they had rung.
+    asked about, (with `unrung_only`) the dials left alone because they had rung, and the ones
+    there was no time for (`dial_recall.RECALL_RUN`), which are the next run's.
 
     `unrung_only` is the erasure's rule: a booked dial is called off, but a phone already
     ringing or a call already answered is not hung up on. A dial that starts ringing
@@ -158,7 +165,10 @@ async def _stop_dials(
     verdicts: dict[RecallOutcome, list[UUID]] = defaultdict(list)
     refused: list[UUID] = []
     rung: list[UUID] = []
-    for dial in dials:
+    clock = WalkBudget(RECALL_RUN)
+    for at, dial in enumerate(dials):
+        if at and clock.spent():
+            return verdicts, refused, rung, dials[at:]
         holder = engine_of_dial(dial, engine)
         if holder is None:
             # A dial of a retired engine: nothing can stop it, and nothing is asked (C2).
@@ -195,7 +205,7 @@ async def _stop_dials(
             [dial.call_id],
             called_off_reason=callback_reason if outcome is RecallOutcome.PREVENTED else None,
         )
-    return verdicts, refused, rung
+    return verdicts, refused, rung, []
 
 
 #: The erased dials still to be asked about: the enqueue's predicates again, because a
@@ -223,7 +233,7 @@ async def _recall_erased(tenant_id: UUID, call_ids: list[str], scope: str) -> st
         log.info("erasure_recall_nothing_booked", extra={"tenant_id": str(tenant_id)})
         return "found=0"
 
-    verdicts, refused, rung = await _stop_dials(
+    verdicts, refused, rung, unasked = await _stop_dials(
         engine, dials, unrung_only=True, callback_reason=CALLBACK_ERASED_REASON
     )
     prevented = verdicts[RecallOutcome.PREVENTED]
@@ -232,8 +242,9 @@ async def _recall_erased(tenant_id: UUID, call_ids: list[str], scope: str) -> st
     )
     # A tenant erasure can name more dials than one run asks about. The rest go to a run of
     # their own rather than an alarm: the list only shrinks, so the chain ends.
-    reached = {str(dial.call_id) for dial in dials}
-    rest = [c for c in call_ids if c not in reached] if len(dials) >= DNC_RECALL_SCAN_LIMIT else []
+    reached = {str(dial.call_id) for dial in dials} - {str(dial.call_id) for dial in unasked}
+    more = unasked or len(dials) >= DNC_RECALL_SCAN_LIMIT
+    rest = [c for c in call_ids if c not in reached] if more else []
     if rest:
         async with tenant_session(tenant_id) as session:
             await enqueue_outbox(
@@ -278,9 +289,12 @@ async def _recall_erased(tenant_id: UUID, call_ids: list[str], scope: str) -> st
 
 async def _recall(phones: list[str], tenant_id: UUID | None, payload: dict[str, Any]) -> str:
     """One suppression's worth of recall, and the verdict for each dial it reached. `payload`
-    is the job's own, sent again for the dials a full run did not reach."""
+    is the job's own, sent again for the dials a full run did not reach, with the ones it could
+    not stop (`passed`)."""
     engine = get_engine()
-    dials = await _queued_dials_to(phones, tenant_id, DNC_RECALL_SCAN_LIMIT)
+    passed = {str(call_id) for call_id in payload.get("passed") or []}
+    found = await _queued_dials_to(phones, tenant_id, DNC_RECALL_SCAN_LIMIT + len(passed))
+    dials = [dial for dial in found if str(dial.call_id) not in passed][:DNC_RECALL_SCAN_LIMIT]
     if not dials:
         # The overwhelmingly common case, and it is a real answer rather than a no-op:
         # nothing was queued to these numbers, so the suppression cost nothing to honour.
@@ -290,7 +304,7 @@ async def _recall(phones: list[str], tenant_id: UUID | None, payload: dict[str, 
         )
         return "found=0"
 
-    verdicts, refused, _rung = await _stop_dials(
+    verdicts, refused, _rung, unasked = await _stop_dials(
         engine, dials, unrung_only=False, callback_reason=_callback_reason(payload)
     )
 
@@ -303,14 +317,18 @@ async def _recall(phones: list[str], tenant_id: UUID | None, payload: dict[str, 
         verdicts[RecallOutcome.ALREADY_RUNNING] + verdicts[RecallOutcome.UNKNOWN] + refused
     )
 
-    capped = len(dials) >= DNC_RECALL_SCAN_LIMIT
-    # Every dial with a verdict is stamped and leaves the scan, so the next run starts at the
-    # ones this one did not reach and the chain ends. A run in which every stop was refused
-    # would find the same dials again: that one is an alarm.
-    continued = capped and any(verdicts.values())
-    if continued:
+    capped = bool(unasked) or len(dials) >= DNC_RECALL_SCAN_LIMIT
+    if capped:
+        # A dial with a verdict is stamped and leaves the scan. One without stays in it, so the
+        # next run is told which: read again they would keep it from the dials behind them.
+        # Every run takes some out one way or the other, so the chain ends.
+        left = {call_id for ids in verdicts.values() for call_id in ids}
+        left |= {dial.call_id for dial in unasked}
+        passed |= {str(dial.call_id) for dial in dials if dial.call_id not in left}
         async with untenanted_session() as session:
-            await enqueue_outbox(session, job=DNC_RECALL_JOB, payload=payload)
+            await enqueue_outbox(
+                session, job=DNC_RECALL_JOB, payload={**payload, "passed": sorted(passed)}
+            )
 
     log.info(
         "dnc_recall",
@@ -322,24 +340,9 @@ async def _recall(phones: list[str], tenant_id: UUID | None, payload: dict[str, 
             "already_running": len(verdicts[RecallOutcome.ALREADY_RUNNING]),
             "unknown": len(verdicts[RecallOutcome.UNKNOWN]),
             "refused": len(refused),
-            "capped": capped,
-            "continued": continued,
+            "continued": capped,
         },
     )
-
-    if capped and not continued:
-        # BEFORE the verdict alarm, because a
-        # capped run's counts are a floor, and "prevented 100" off a scan that stopped
-        # looking at 100 is the one wrong sentence to leave on this screen.
-        alert(
-            "WORKER_STALL",
-            "dnc_recall_incomplete",
-            detail=(
-                f"the DNC recall scan hit its {DNC_RECALL_SCAN_LIMIT}-dial cap and none of "
-                "those dials could be stopped, so more dials to these suppressed numbers may "
-                "still be queued at the vendor"
-            ),
-        )
 
     if undetermined:
         named = ", ".join(str(c) for c in undetermined[:_ALERT_ID_LIMIT])

@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -127,6 +128,8 @@ TICK_SECONDS = frozenset({0, 15, 30, 45})
 COMPLETION_OWED_KEY = "whyb:maintenance:completion-owed"
 _RESTORE_CURSOR_KEY = "whyb:maintenance:restore:{window_id}:{step}"
 _RESTORE_TTL_S = 7 * 24 * 3600
+#: Beside a step's cursor: the accounts it failed for and has still to do.
+_FAILED: Final = ":failed"
 #: What an operator reads as the cause of the live apply an unrestored agent is owed.
 RESTORE_RETRY_REASON: Final = "maintenance_ended"
 
@@ -241,10 +244,15 @@ async def probe_in_flight(budget: WalkBudget | None = None) -> InFlight:
     unreached = 0
     for index, tenant_id in enumerate(tenants):
         if walk.spent():
-            unreached = len(tenants) - index
+            unreached += len(tenants) - index
             break
-        async with tenant_session(tenant_id) as session:
-            calls += int((await session.execute(_ACTIVE_CALL_SQL)).scalar() or 0)
+        try:
+            async with tenant_session(tenant_id) as session:
+                calls += int((await session.execute(_ACTIVE_CALL_SQL)).scalar() or 0)
+        except Exception as exc:
+            # Not counted is not "nobody on a call", and not a reason to stop counting.
+            unreached += 1
+            _account_failed("probe", tenant_id, exc)
     return InFlight(calls=calls, jobs=queued, tenants_unreached=unreached, complete=unreached == 0)
 
 
@@ -379,12 +387,17 @@ async def _speak_maintenance(window: MaintenanceWindow, budget: WalkBudget) -> E
     unreached = 0
     for index, tenant_id in enumerate(tenants):
         if budget.spent():
-            unreached = len(tenants) - index
+            unreached += len(tenants) - index
             break
-        async with tenant_session(tenant_id) as session:
-            rows = (await session.execute(_ANSWERING_AGENTS_SQL)).all()
-            # Its own engine agent while it answers as itself, and each live line's.
-            targets = [await agents_service.answering_refs(session, row=row) for row in rows]
+        try:
+            async with tenant_session(tenant_id) as session:
+                rows = (await session.execute(_ANSWERING_AGENTS_SQL)).all()
+                # Its own engine agent while it answers as itself, and each live line's.
+                targets = [await agents_service.answering_refs(session, row=row) for row in rows]
+        except Exception as exc:
+            unreached += 1
+            _account_failed("message", tenant_id, exc)
+            continue
         for row, refs in zip(rows, targets, strict=True):
             greeting = _maintenance_greeting(
                 window, _posture_of_row(row), call_is_recorded=recorded
@@ -446,18 +459,26 @@ async def _restore_scripts(window: MaintenanceWindow, budget: WalkBudget) -> Eng
 
     applied = 0
     failed = 0
-    tenants, cursor = await _restore_remaining(window, "scripts")
+    progress = await _RestoreProgress.read(window, "scripts")
+    tenants = progress.remaining
     unreached = 0
     for index, tenant_id in enumerate(tenants):
         if budget.spent():
-            unreached = len(tenants) - index
+            unreached += len(tenants) - index
             break
-        async with tenant_session(tenant_id) as session:
-            if not await account_is_open(session, tenant_id):
-                # Its publishes are refused; reopening it queues one for each of its agents.
-                await _restore_reached(cursor, tenant_id)
-                continue
-            agent_ids = [row[0] for row in (await session.execute(_ANSWERING_AGENTS_SQL)).all()]
+        try:
+            async with tenant_session(tenant_id) as session:
+                # A closed one's publishes are refused; reopening it queues one for each agent.
+                agent_ids = (
+                    [row[0] for row in (await session.execute(_ANSWERING_AGENTS_SQL)).all()]
+                    if await account_is_open(session, tenant_id)
+                    else []
+                )
+        except Exception as exc:
+            unreached += 1
+            _account_failed("scripts", tenant_id, exc)
+            await progress.passed(tenant_id, done=False)
+            continue
         for agent_id in agent_ids:
             try:
                 async with tenant_session(tenant_id) as session:
@@ -481,64 +502,107 @@ async def _restore_scripts(window: MaintenanceWindow, budget: WalkBudget) -> Eng
                     )
             else:
                 applied += 1
-        await _restore_reached(cursor, tenant_id)
+        await progress.passed(tenant_id, done=True)
     return EngineScriptOutcome(
         applied=applied, failed=failed, unsupported=False, unreached=unreached
     )
 
 
-async def _restore_remaining(window: MaintenanceWindow, step: str) -> tuple[list[UUID], str]:
-    """The tenants a restoration step of `window` has not reached yet, in id order, and
-    the cursor key it records progress under. Does not wrap round, unlike
-    `fleet_walk.resumed_walk`: a step that reaches the end is finished, and a pass that
-    wrapped would republish the head again instead of ending."""
-    cursor = _RESTORE_CURSOR_KEY.format(window_id=window.id, step=step)
-    try:
-        after = await get_redis().get(cursor)
-    except Exception as exc:
-        log.warning("maintenance_restore_cursor_unreadable", extra={"error": type(exc).__name__})
-        after = None
-    async with untenanted_session() as session:
-        tenants = list((await session.execute(_CALLABLE_TENANTS_SQL)).scalars().all())
-    ordered = sorted(tenants, key=str)
-    if isinstance(after, str) and after:
-        ordered = [tenant_id for tenant_id in ordered if str(tenant_id) > after]
-    return ordered, cursor
+@dataclass(slots=True)
+class _RestoreProgress:
+    """How far one restoration step of a window has got, kept in Redis between ticks.
 
+    Does not wrap round, unlike `fleet_walk.resumed_walk`: a step that reaches the end is
+    finished, and a pass that wrapped would republish the first accounts again instead of
+    ending. An account that failed is passed over and read again after the others, so it
+    holds up neither them nor the next step."""
 
-async def _restore_reached(cursor: str, tenant_id: UUID) -> None:
-    try:
-        await get_redis().set(cursor, str(tenant_id), ex=_RESTORE_TTL_S)
-    except Exception as exc:
-        log.warning("maintenance_restore_cursor_unwritable", extra={"error": type(exc).__name__})
+    key: str
+    after: str | None
+    #: Not yet reached, in id order, then the ones that failed.
+    remaining: list[UUID]
+
+    @classmethod
+    async def read(cls, window: MaintenanceWindow, step: str) -> _RestoreProgress:
+        key = _RESTORE_CURSOR_KEY.format(window_id=window.id, step=step)
+        after, failed = None, set[str]()
+        try:
+            after = await get_redis().get(key) or None
+            failed = {str(m) for m in await get_redis().zrange(f"{key}{_FAILED}", 0, -1)}
+        except Exception as exc:
+            log.warning(
+                "maintenance_restore_cursor_unreadable", extra={"error": type(exc).__name__}
+            )
+        async with untenanted_session() as session:
+            tenants = list((await session.execute(_CALLABLE_TENANTS_SQL)).scalars().all())
+        ordered = sorted(tenants, key=str)
+        if after is None:
+            return cls(key, after, ordered)
+        later = [t for t in ordered if str(t) > after]
+        return cls(key, after, later + [t for t in ordered if str(t) <= after and str(t) in failed])
+
+    async def passed(self, tenant_id: UUID, *, done: bool) -> None:
+        member = str(tenant_id)
+        try:
+            async with get_redis().pipeline(transaction=True) as pipe:
+                if done:
+                    pipe.zrem(f"{self.key}{_FAILED}", member)
+                else:
+                    pipe.zadd(f"{self.key}{_FAILED}", {member: time.time()})
+                    pipe.expire(f"{self.key}{_FAILED}", _RESTORE_TTL_S)
+                if self.after is None or member > self.after:
+                    pipe.set(self.key, member, ex=_RESTORE_TTL_S)
+                await pipe.execute()
+        except Exception as exc:
+            log.warning(
+                "maintenance_restore_cursor_unwritable", extra={"error": type(exc).__name__}
+            )
+        if self.after is None or member > self.after:
+            self.after = member
 
 
 async def _pause_campaigns(window: MaintenanceWindow, budget: WalkBudget) -> int:
     """Pause every running campaign in the fleet, one audit row each. A walk the budget
     cut short alerts, naming how many tenants it did not reach."""
-    paused = 0
+    paused = failed = 0
     async with untenanted_session() as session:
         tenants = list((await session.execute(_CALLABLE_TENANTS_SQL)).scalars().all())
     for index, tenant_id in enumerate(tenants):
         if budget.spent():
             _alert_unreached(window, step="campaign pause", unreached=len(tenants) - index)
             break
-        async with tenant_session(tenant_id) as session:
-            for campaign_id in await pause_campaigns_for_maintenance(session, window_id=window.id):
-                # ONE ROW PER CAMPAIGN, like the client's own pause button and like
-                # `complaint_spike`: "who stopped the calls, and when" must have one
-                # answer whether the answer is a person, a safety or a window.
-                await write_audit(
-                    session,
-                    action="campaign.paused",
-                    actor_type="system",
-                    tenant_id=tenant_id,
-                    object_type="campaign",
-                    object_id=str(campaign_id),
-                    summary={"reason": "platform_maintenance", "window_id": str(window.id)},
-                )
-                paused += 1
+        try:
+            async with tenant_session(tenant_id) as session:
+                campaigns = await pause_campaigns_for_maintenance(session, window_id=window.id)
+                for campaign_id in campaigns:
+                    # ONE ROW PER CAMPAIGN, like the client's own pause button and like
+                    # `complaint_spike`: "who stopped the calls, and when" must have one
+                    # answer whether the answer is a person, a safety or a window.
+                    await write_audit(
+                        session,
+                        action="campaign.paused",
+                        actor_type="system",
+                        tenant_id=tenant_id,
+                        object_type="campaign",
+                        object_id=str(campaign_id),
+                        summary={"reason": "platform_maintenance", "window_id": str(window.id)},
+                    )
+            paused += len(campaigns)
+        except Exception as exc:
+            _account_failed("pause", tenant_id, exc)
+            failed += 1
+    if failed:
+        _alert_unreached(window, step="campaign pause", unreached=failed)
     return paused
+
+
+def _account_failed(step: str, tenant_id: UUID, exc: Exception) -> None:
+    """One account's failure in a fleet step. It must not cost the accounts after it theirs:
+    raised, every later tick would stop at the same account."""
+    log.warning(
+        "maintenance_account_failed",
+        extra={"step": step, "tenant_id": str(tenant_id), "error": type(exc).__name__},
+    )
 
 
 def _alert_unreached(window: MaintenanceWindow, *, step: str, unreached: int) -> None:
@@ -546,8 +610,8 @@ def _alert_unreached(window: MaintenanceWindow, *, step: str, unreached: int) ->
         "WORKER_STALL",
         "maintenance_walk_truncated",
         detail=(
-            f"the {step} for window {window.id} ran out of its time budget with "
-            f"{unreached} tenant(s) not reached"
+            f"the {step} for window {window.id} did not reach {unreached} tenant(s): its time "
+            "budget ran out, or they failed. The next tick tries them again."
         ),
     )
 
@@ -555,27 +619,33 @@ def _alert_unreached(window: MaintenanceWindow, *, step: str, unreached: int) ->
 async def _resume_campaigns(window: MaintenanceWindow, budget: WalkBudget) -> tuple[int, int]:
     """Put back exactly the campaigns this window paused. Returns how many, and how many
     tenants the budget left for the next tick."""
-    resumed = 0
-    tenants, cursor = await _restore_remaining(window, "campaigns")
+    resumed = failed = 0
+    progress = await _RestoreProgress.read(window, "campaigns")
+    tenants = progress.remaining
     for index, tenant_id in enumerate(tenants):
         if budget.spent():
-            return resumed, len(tenants) - index
-        async with tenant_session(tenant_id) as session:
-            for campaign_id in await resume_campaigns_after_maintenance(
-                session, window_id=window.id
-            ):
-                await write_audit(
-                    session,
-                    action="campaign.resumed",
-                    actor_type="system",
-                    tenant_id=tenant_id,
-                    object_type="campaign",
-                    object_id=str(campaign_id),
-                    summary={"reason": "platform_maintenance", "window_id": str(window.id)},
-                )
-                resumed += 1
-        await _restore_reached(cursor, tenant_id)
-    return resumed, 0
+            return resumed, failed + len(tenants) - index
+        try:
+            async with tenant_session(tenant_id) as session:
+                campaigns = await resume_campaigns_after_maintenance(session, window_id=window.id)
+                for campaign_id in campaigns:
+                    await write_audit(
+                        session,
+                        action="campaign.resumed",
+                        actor_type="system",
+                        tenant_id=tenant_id,
+                        object_type="campaign",
+                        object_id=str(campaign_id),
+                        summary={"reason": "platform_maintenance", "window_id": str(window.id)},
+                    )
+            resumed += len(campaigns)
+        except Exception as exc:
+            failed += 1
+            _account_failed("resume", tenant_id, exc)
+            await progress.passed(tenant_id, done=False)
+        else:
+            await progress.passed(tenant_id, done=True)
+    return resumed, failed
 
 
 async def _open_tenants() -> list[UUID]:
@@ -870,8 +940,11 @@ async def _restore_fleet(window: MaintenanceWindow, *, budget: WalkBudget, verb:
         try:
             await get_redis().delete(
                 COMPLETION_OWED_KEY,
-                _RESTORE_CURSOR_KEY.format(window_id=window.id, step="campaigns"),
-                _RESTORE_CURSOR_KEY.format(window_id=window.id, step="scripts"),
+                *(
+                    _RESTORE_CURSOR_KEY.format(window_id=window.id, step=step) + kept
+                    for step in ("campaigns", "scripts")
+                    for kept in ("", _FAILED)
+                ),
             )
         except Exception as exc:
             log.warning("maintenance_completion_uncleared", extra={"error": type(exc).__name__})

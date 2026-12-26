@@ -1106,17 +1106,10 @@ def _sweep_only(monkeypatch: pytest.MonkeyPatch, *tenant_ids: uuid.UUID) -> None
     """Point `_sweep`'s enumeration at THESE tenants and nobody else.
 
     `_LIVE_AGENTS_SQL` reads every active row of `engine_agent_routes`, a deliberately
-    GLOBAL table, and caps the tick at `KB_DIGEST_MAX_AGENTS` (1500) ordered by tenant.
-    Tenant ids are uuid7, so they order by creation — which means that once a shared
-    development database holds more than 1500 live routes, the rows a test just wrote are
-    the ones past the cap, and the test fails with "nobody was mailed" for a reason that
-    has nothing to do with the code under test. That is not hypothetical: this suite met
-    it at 2088 live pairs.
-
-    Scoping the enumeration is the fix rather than deleting other rows (four suites share
-    this database) or raising the cap (the cap is the thing several of these tests are
-    about). Everything below the enumeration is still the real thing — `_sweep`'s loop,
-    `_digest_one`, the tenant session, RLS, the render and the transport.
+    GLOBAL table, and a database other suites have filled holds thousands: the pass's clock
+    would run out before the rows a test just wrote. Everything below the enumeration is still
+    the real thing: `_sweep`'s loop, `_digest_one`, the tenant session, RLS, the render and the
+    transport.
     """
     scoped = _LIVE_AGENTS_SQL_SCOPED.format(
         tenants=", ".join(f"'{tenant_id}'::uuid" for tenant_id in tenant_ids)
@@ -1126,7 +1119,7 @@ def _sweep_only(monkeypatch: pytest.MonkeyPatch, *tenant_ids: uuid.UUID) -> None
 
 _LIVE_AGENTS_SQL_SCOPED = (
     "SELECT DISTINCT tenant_id, agent_id FROM engine_agent_routes "
-    "WHERE active AND tenant_id IN ({tenants}) ORDER BY tenant_id, agent_id LIMIT :limit"
+    "WHERE active AND tenant_id IN ({tenants}) ORDER BY tenant_id, agent_id"
 )
 
 

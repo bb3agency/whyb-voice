@@ -36,7 +36,7 @@ from typing import Any
 
 import pytest
 from apps.api.db.session import get_engine, tenant_session
-from apps.workers import retention
+from apps.workers import retention, storage
 from apps.workers.fleet_walk import WalkBudget
 from apps.workers.retention import REDACTED_MARK, sweep_tenant, sweep_tenants
 from sqlalchemy import event, text
@@ -289,6 +289,58 @@ async def test_one_enormous_tenant_cannot_starve_the_rest(
         {"anon": retention.ANONYMIZED_PHONE[:9]},
     )
     assert remaining is not None and remaining[0] == 0
+
+
+@pytest.mark.parametrize("held", ["recording", "engine_payload"])
+async def test_a_file_the_store_will_not_delete_does_not_keep_the_others(
+    monkeypatch: pytest.MonkeyPatch, s3: FakeS3, held: str
+) -> None:
+    """The oldest is refused every night. The ones behind it expire all the same, its own
+    reference stays, and somebody is told."""
+    tenant_id, agent_id = await _org()
+    calls = [await _call(tenant_id, agent_id, days_ago=900 - n) for n in range(3)]
+    column = "recording_url" if held == "recording" else "engine_payload_ref"
+    keys = [
+        f"{storage.payload_call_prefix(tenant_id=tenant_id, call_id=call_id)}one.json"
+        for call_id in calls
+    ]
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("DELETE FROM retention_policies WHERE data_category = :h"), {"h": held}
+        )
+        await session.execute(
+            text(
+                "INSERT INTO retention_policies (id, tenant_id, data_category, ttl_days, action, "
+                "created_at) VALUES (:i, :t, :h, 365, 'delete', now())"
+            ),
+            {"i": uuid.uuid4(), "t": tenant_id, "h": held},
+        )
+        await session.execute(text("UPDATE calls SET recording_url = NULL"))
+        for call_id, key in zip(calls, keys, strict=True):
+            s3.objects[key] = b"x"
+            await session.execute(
+                text(f"UPDATE calls SET {column} = :k WHERE id = :c"),
+                {"k": key, "c": call_id},
+            )
+    delete = s3.delete_objects
+
+    def refusing(**asked: Any) -> dict[str, Any]:
+        wanted = [o for o in asked["Delete"]["Objects"] if o["Key"] != keys[0]]
+        delete(Bucket=asked["Bucket"], Delete={"Objects": wanted})
+        refused = len(wanted) < len(asked["Delete"]["Objects"])
+        return {"Errors": [{"Key": keys[0], "Code": "AccessDenied"}]} if refused else {}
+
+    told: list[str] = []
+    monkeypatch.setattr(s3, "delete_objects", refusing)
+    monkeypatch.setattr(retention, "SWEEP_BATCH_ROWS", 1)
+    monkeypatch.setattr(retention, "alert", lambda _stage, code, **_kw: told.append(code))
+    await sweep_tenants([tenant_id])
+    async with tenant_session(tenant_id) as session:
+        left = (
+            await session.execute(text(f"SELECT id FROM calls WHERE {column} IS NOT NULL"))
+        ).scalars()
+        assert list(left) == [calls[0]]
+    assert list(s3.objects) == [keys[0]] and told == ["retention_objects_refused"]
 
 
 async def test_leads_written_in_the_same_minute_anonymise_without_colliding() -> None:

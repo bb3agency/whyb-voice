@@ -128,8 +128,8 @@ _CONTENT_SHA_SQL: Final = (
 
 #: The live chunks box 3 does not hold at the digest it should. `LEFT JOIN` + `IS NULL` is
 #: the "never sent" arm and the `<>` is the "sent, then the text or the gloss moved" arm —
-#: one statement, because they are one question. Ordered so a truncated scan hands the next
-#: tick the same prefix rather than a planner's whim (`_GLOSSED_AGENTS_SQL`'s reason).
+#: one statement, because they are one question. In no order: a document box 3 refuses stays
+#: stale, and past `:limit` of them a fixed order would send nothing else on any tick.
 #:
 #: `tenant_id` is restated on every half on top of RLS for `kb/service.project_chunks`'
 #: reason: the one mistake RLS cannot see is a caller passing tenant A's id on B's session.
@@ -143,7 +143,7 @@ LEFT JOIN kb_index_documents x ON x.document_id = c.document_id AND x.tenant_id 
 WHERE c.tenant_id = :tid AND c.is_active
   AND (CAST(:sid AS uuid) IS NULL OR c.source_id = CAST(:sid AS uuid))
   AND (x.document_id IS NULL OR x.content_sha256 <> {_CONTENT_SHA_SQL})
-ORDER BY c.document_id
+ORDER BY random()
 LIMIT :limit
 """
 
@@ -160,6 +160,9 @@ WHERE x.tenant_id = :tid
 ORDER BY x.document_id
 LIMIT :limit
 """
+
+#: The answers that refuse the document sent rather than fail to serve it.
+_DOCUMENT_REFUSED: Final = frozenset({400, 413, 415, 422})
 
 #: What box 3 accepted. `ON CONFLICT (document_id)` for `_PROJECT_SQL`'s reason one table
 #: over: a republish must be idempotent in the DATABASE and not in a read-then-write.
@@ -274,18 +277,25 @@ class SupermemoryIndexer:
                 {"tid": tenant_id, "sid": str(source_id) if source_id else None, "limit": limit},
             )
         ).all()
-        ingested = 0
+        ingested = refused = 0
         for document_id, chunk_source_id, version, content, name, sha in rows:
-            body = await self._client.ingest(
-                # The scope is minted HERE, so the tags on the document and the tenant it
-                # was published under cannot disagree.
-                TenantScope.for_publish(tenant_id=tenant_id),
-                document_id=UUID(str(document_id)),
-                content=content,
-                source_id=UUID(str(chunk_source_id)),
-                source_label=str(name),
-                document_version=int(version),
-            )
+            try:
+                body = await self._client.ingest(
+                    # The scope is minted HERE, so the tags on the document and the tenant it
+                    # was published under cannot disagree.
+                    TenantScope.for_publish(tenant_id=tenant_id),
+                    document_id=UUID(str(document_id)),
+                    content=content,
+                    source_id=UUID(str(chunk_source_id)),
+                    source_label=str(name),
+                    document_version=int(version),
+                )
+            except httpx.HTTPStatusError as failure:
+                if failure.response.status_code not in _DOCUMENT_REFUSED:
+                    raise
+                # About this document, so the ones after it are still sent.
+                refused += 1
+                continue
             # THE LEDGER MOVES ONLY AFTER THE VENDOR TOOK IT. A row written first would
             # claim box 3 holds a document it refused, and the difference — the one thing
             # that makes a retry happen — would be gone.
@@ -301,6 +311,16 @@ class SupermemoryIndexer:
             )
             await self._meter(body, tenant_id=tenant_id)
             ingested += 1
+        if refused:
+            alert(
+                "CORE_LOGIC",
+                "supermemory_index_sync_failed",
+                detail=(
+                    f"the search index refused {refused} document(s) of this account, so "
+                    "dashboard search does not find what is in them; the rest were sent"
+                ),
+                tenant_id=str(tenant_id),
+            )
         return ingested
 
     async def _withdraw_orphans(

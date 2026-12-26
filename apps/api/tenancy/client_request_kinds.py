@@ -152,7 +152,7 @@ async def _send_full_numbers(
         raise ProblemError.conflict(
             "client_request_target_gone",
             "The client has stopped this destination, so there is nothing to change.",
-            remediation="Decline the request and say so.",
+            remediation="Decline it and tell the client why.",
         )
 
 

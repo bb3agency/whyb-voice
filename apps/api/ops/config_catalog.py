@@ -2175,7 +2175,7 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "language-models",
         "azure",
         "Azure OpenAI deployment",
-        "The deployment id calls address; it must serve the Azure model below.",
+        "The deployment our requests name; it must serve the Azure model below.",
     ),
     "azure_openai_model": _m(
         "language-models",
@@ -3855,7 +3855,7 @@ HIGH_RISK: Final[dict[str, str]] = {
     "healer_enabled": "Off stops every automatic repair.",
     "first_party_auth_enabled": "Off locks everyone out, operators included.",
     "self_serve_signup_enabled": "Decides whether anyone can open an account unaided.",
-    "azure_openai_resource": "A resource in another region moves where calls are processed.",
+    "azure_openai_resource": "Another region moves where our backup AI's text is processed.",
 }
 
 

@@ -62,10 +62,8 @@ async def _source_of(session: AsyncSession, ref: str) -> tuple[str, UUID, UUID |
         raise WriteRefusedError("`item` is not a reference from `knowledge_sources`") from None
     if kind in ("fact", "pinned_fact"):
         raise WriteRefusedError("facts are changed with the facts tools, not this one")
-    if kind in ("profile", "rule") or item_id is None:
-        raise WriteRefusedError(
-            "the business profile and waiting rules are changed on their own screens"
-        )
+    if kind == "profile" or item_id is None:
+        raise WriteRefusedError("the business profile is changed on its own screen")
     if kind == "note":
         row = (
             await session.execute(

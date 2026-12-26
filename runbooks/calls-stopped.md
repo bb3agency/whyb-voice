@@ -499,6 +499,9 @@ Read the two columns apart — they are different incidents wearing one alarm:
   `dialing`. Ten minutes on, once the engine answers, it is looked up by our reference:
   found, it is adopted like any other call; not found, it is closed `dial_lost` and the
   person is retried with the attempt refunded. Such a campaign cannot complete until then.
+  Where the engine answers but still says nothing useful about that call a day later, the person
+  is finished with rather than called again (`campaign_dial_unconfirmed_given_up` in the log),
+  because their phone may have rung.
 - **Publishes failed.** An agent whose publish failed is NOT live. Re-publish and confirm
   from the agent's own screen after the engine recovers.
 - **Nothing is dead-lettered by this.** Do not run an outbox replay; that is a different

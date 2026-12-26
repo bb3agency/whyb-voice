@@ -48,6 +48,10 @@ stale in the direction of silence. So every set here is computed:
   unless it is acknowledged in `DYNAMIC_ENQUEUE_SITES` with a reason — an unresolvable
   name is precisely the hole shape 3 hides in.
 
+AND THE SHAPE. A name both sides agree on still fails at run time when the producer leaves out
+a key the job reads as `payload["key"]`, or hands it one argument more than it takes. Nothing
+types that call, so `misshapen_payloads` compares the two where both are spelled in the source.
+
 REFUSING RATHER THAN PASSING — `check_wiring.blind_spots()` (D-176) is the precedent and
 this is the same argument on a different registry, followed rather than re-invented.
 Four of the five sets above can go empty for reasons that have nothing to do with the
@@ -62,7 +66,7 @@ from __future__ import annotations
 
 import ast
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
@@ -485,6 +489,165 @@ def stale_exemptions(sites: Iterable[EnqueueSite] | None = None) -> list[str]:
     ]
 
 
+# --- the shape a job is handed ------------------------------------------------
+
+#: Payload keys a job reads by subscript only for the producers that send them, so a producer
+#: without one is right. `job: {key: when it is read}`; `stale_conditional_keys` fails on an
+#: entry no producer leaves out any more.
+CONDITIONAL_KEYS: dict[str, dict[str, str]] = {
+    "send_payment_notice": {"held_inr": "only for the kind that says a payment is held"},
+    "send_push": {"test_device_id": "only for the test button's own push"},
+}
+
+
+class HandedPayload(NamedTuple):
+    job: str
+    location: str
+    #: How many positional arguments follow the job name.
+    count: int
+    #: The payload's keys, or None where it is not a dict spelled at the call.
+    keys: frozenset[str] | None
+
+
+def handed_payloads(roots: Iterable[Path] | None = None) -> list[HandedPayload]:
+    """What each producer hands a job, where the call spells it: one dict literal without a
+    spread. A payload built elsewhere is not judged."""
+    found: list[HandedPayload] = []
+    for root in ENQUEUE_SCAN_ROOTS if roots is None else tuple(roots):
+        for path in _python_files(root):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            constants = _module_string_constants(tree)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                func = node.func
+                callee = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+                if callee not in ("enqueue", "enqueue_outbox", "enqueue_outbox_once"):
+                    continue
+                argument = _job_argument(node, callee)
+                if isinstance(argument, ast.Constant):
+                    job = str(argument.value)
+                elif isinstance(argument, ast.Name) and argument.id in constants:
+                    job = constants[argument.id]
+                else:
+                    continue
+                if callee == "enqueue":
+                    handed: list[ast.expr] = list(node.args[1:])
+                else:
+                    handed = [k.value for k in node.keywords if k.arg == "payload"]
+                if any(isinstance(one, ast.Starred) for one in handed):
+                    continue
+                keys: frozenset[str] | None = None
+                if len(handed) == 1 and isinstance(payload := handed[0], ast.Dict):
+                    names = [k.value if isinstance(k, ast.Constant) else None for k in payload.keys]
+                    if None not in names:
+                        keys = frozenset(str(name) for name in names)
+                found.append(
+                    HandedPayload(job, f"{_relative(path)}:{node.lineno}", len(handed), keys)
+                )
+    return found
+
+
+def _subscripts(
+    function: ast.AsyncFunctionDef | ast.FunctionDef,
+    variable: str,
+    module: Mapping[str, ast.AsyncFunctionDef | ast.FunctionDef],
+    seen: set[tuple[str, str]],
+) -> set[str]:
+    """The keys `function` reads as `variable["key"]`, there or in a helper of its own module
+    it hands the whole payload to."""
+    if (function.name, variable) in seen:
+        return set()
+    seen.add((function.name, variable))
+    keys: set[str] = set()
+    for node in ast.walk(function):
+        if (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.ctx, ast.Load)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == variable
+            and isinstance(node.slice, ast.Constant)
+        ):
+            keys.add(str(node.slice.value))
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            helper = module.get(node.func.id)
+            if helper is None:
+                continue
+            names = [arg.arg for arg in helper.args.args]
+            handed = [(names[i], a) for i, a in enumerate(node.args) if i < len(names)]
+            handed += [(k.arg, k.value) for k in node.keywords if k.arg]
+            for name, value in handed:
+                if isinstance(value, ast.Name) and value.id == variable:
+                    keys |= _subscripts(helper, name, module, seen)
+    return keys
+
+
+def job_signatures() -> dict[str, tuple[int, int, set[str]]]:
+    """Per job: the fewest and the most arguments it takes after `ctx`, and the keys it cannot
+    run without."""
+    found: dict[str, tuple[int, int, set[str]]] = {}
+    for path in _python_files(WORKERS_ROOT):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        module = {
+            node.name: node
+            for node in tree.body
+            if isinstance(node, ast.AsyncFunctionDef | ast.FunctionDef)
+        }
+        for function in module.values():
+            names = [arg.arg for arg in function.args.args]
+            if not isinstance(function, ast.AsyncFunctionDef) or names[:1] != ["ctx"]:
+                continue
+            most = len(names) - 1
+            keys = _subscripts(function, names[1], module, set()) if most == 1 else set()
+            found[function.name] = (most - len(function.args.defaults), most, keys)
+    return found
+
+
+def misshapen_payloads(
+    handed: Iterable[HandedPayload] | None = None,
+    signatures: Mapping[str, tuple[int, int, set[str]]] | None = None,
+) -> list[str]:
+    """A job handed fewer or more arguments than it takes, or a payload without a key it reads
+    by subscript: arq calls it, it raises `TypeError` or `KeyError`, and no retry can mend it."""
+    known = job_signatures() if signatures is None else signatures
+    offenders: list[str] = []
+    for one in handed_payloads() if handed is None else handed:
+        if one.job not in known:
+            continue
+        fewest, most, needed = known[one.job]
+        if not fewest <= one.count <= most:
+            offenders.append(
+                f"{one.location} hands {one.job} {one.count} argument(s); it takes "
+                f"{fewest if fewest == most else f'{fewest} to {most}'} after `ctx`."
+            )
+        elif one.keys is not None:
+            missing = needed - one.keys - set(CONDITIONAL_KEYS.get(one.job, {}))
+            if missing:
+                offenders.append(
+                    f"{one.location} hands {one.job} a payload without "
+                    f"{', '.join(sorted(missing))}, which it reads by subscript. Send it, or "
+                    "read it with `.get` and say what its absence means; a key read only for "
+                    "some producers goes in `check_job_wiring.CONDITIONAL_KEYS`."
+                )
+    return offenders
+
+
+def stale_conditional_keys(
+    handed: Iterable[HandedPayload] | None = None,
+    signatures: Mapping[str, tuple[int, int, set[str]]] | None = None,
+) -> list[str]:
+    known = job_signatures() if signatures is None else signatures
+    payloads = list(handed_payloads() if handed is None else handed)
+    return [
+        f"CONDITIONAL_KEYS names {job}'s {key}, which every producer sends or the job no longer "
+        "reads by subscript; delete the entry."
+        for job, keys in CONDITIONAL_KEYS.items()
+        for key in keys
+        if key not in known.get(job, (0, 0, set()))[2]
+        or not any(p.job == job and p.keys is not None and key not in p.keys for p in payloads)
+    ]
+
+
 # --- the scan's own health ----------------------------------------------------
 
 
@@ -587,6 +750,8 @@ def main() -> int:
     crons = registered_crons()
     known = functions | crons
     sites = enqueue_sites()
+    handed = handed_payloads()
+    signatures = job_signatures()
 
     sections: tuple[tuple[str, list[str]], ...] = (
         ("the scan itself", blindness(definitions, known, sites)),
@@ -598,6 +763,8 @@ def main() -> int:
         ("jobs enqueued by a name no worker answers to", enqueued_but_not_registered(sites, known)),
         ("enqueue sites whose job name cannot be read", unresolvable_enqueue_sites(sites)),
         ("dynamic-site exemptions that no longer hold", stale_exemptions(sites)),
+        ("jobs handed what they do not take", misshapen_payloads(handed, signatures)),
+        ("conditional keys that no longer hold", stale_conditional_keys(handed, signatures)),
     )
     failed = False
     for title, offenders in sections:
@@ -617,6 +784,7 @@ def main() -> int:
     print(
         f"JOB WIRING: OK ({len(definitions)} job functions, {len(functions)} queued + "
         f"{len(crons)} cron registrations, {len(sites)} enqueue site(s), "
+        f"{sum(p.keys is not None for p in handed)} payload(s) checked key by key, "
         f"{len(DYNAMIC_ENQUEUE_SITES)} dynamic site(s) recorded)"
     )
     return 0

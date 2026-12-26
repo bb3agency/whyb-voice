@@ -33,6 +33,11 @@ _KEY: Final = "whyb:set-aside:{sweep}"
 #: by a fault since fixed on our side comes back the same day.
 REFUSED_INPUT_SET_ASIDE: Final = timedelta(hours=6)
 
+#: How long an item whose handling raised something unforeseen is kept out: past the next tick
+#: or two, so the ones behind it are reached, and short, because it may be our fault and soon
+#: mended.
+CRASHED_SET_ASIDE: Final = timedelta(hours=1)
+
 #: Refusals in a row after which a sweep stops asking for this tenant this tick. Two
 #: distinct inputs refused back to back is more likely a request the provider refuses
 #: whatever it carries (a configuration fault) than two bad inputs, and asking on through
@@ -119,6 +124,7 @@ class RefusalStreak:
 
 
 __all__ = [
+    "CRASHED_SET_ASIDE",
     "REFUSALS_IN_A_ROW_STOP",
     "REFUSAL_COUNT_KEPT",
     "REFUSED_INPUT_SET_ASIDE",
