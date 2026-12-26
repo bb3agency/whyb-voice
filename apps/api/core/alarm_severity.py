@@ -647,7 +647,6 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # the one failure in this product that can put calls on the phones of people who asked
     # not to be called, which is a TRAI matter and not an engineering one.
     "dial_recall_unstopped": "page",
-    "dial_recall_incomplete": "page",
     "dial_recall_impossible": "page",
     "dial_recall_abandoned": "page",
     "dial_recall_not_queued": "page",

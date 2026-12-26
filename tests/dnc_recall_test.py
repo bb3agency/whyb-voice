@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -205,6 +206,27 @@ async def test_dials_that_cannot_be_stopped_do_not_keep_a_run_from_the_ones_behi
             runs += 1
         assert ("WORKER_STALL", "dnc_recall_undetermined") in fired
         assert engine.stopped == [dial for dial in dials if dial not in stuck]
+
+
+async def test_a_phone_system_that_does_not_answer_is_asked_over_several_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run stops itself before arq would end it, and the next one takes up the rest."""
+    phone = f"+9198{uuid.uuid4().int % 10**8:08d}"
+    dials = [f"ex-{uuid.uuid4().hex[:8]}" for _ in range(3)]
+    tenant_id, _ = await _tenant_with_dials(
+        [{"engine_call_id": dial, "to": phone} for dial in dials]
+    )
+    monkeypatch.setattr(dnc_recall, "RECALL_RUN", timedelta(0))
+    engine = _StubEngine(refuse={dials[0]})
+    await _run(monkeypatch, engine, phones=[phone], tenant_id=tenant_id)
+    runs = 1
+    while (payload := await _next_run(phone)) is not None:
+        assert runs < 5, "the chain ends"
+        await dnc_recall.recall_dials_for_dnc({}, payload)
+        runs += 1
+    assert runs == 3
+    assert engine.stopped == dials[1:]
 
 
 async def test_a_global_suppression_reaches_every_tenant(monkeypatch: pytest.MonkeyPatch) -> None:
