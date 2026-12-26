@@ -76,7 +76,7 @@ describe("asking for more calls at once", () => {
       wanted: 4,
       note: "Festival rush",
     });
-    await screen.findByText(/Asked for 4 on .*We.ll let you know\./);
+    await screen.findByText(/Asked for 4 on 5 Nov\. We will tell you here\./);
     expect(screen.queryByRole("button", { name: "Need more? Ask us." })).toBeNull();
   });
 
@@ -94,7 +94,7 @@ describe("asking for more calls at once", () => {
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await screen.findByText("Sent. We'll let you know.")).toBeTruthy();
+    expect(await screen.findByText("Sent. We will tell you here.")).toBeTruthy();
   });
 
   it("shows an open request instead of a second button", async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { AskUs } from "@/components/askUs/AskUs";
 import { useState } from "react";
 
 import { ActionButton, useAsyncAction, useActionFeedback } from "@/components/arc/feedback";
@@ -175,10 +176,18 @@ export function EditEndpointDrawer({
               <span className="block text-meta text-ink-faint">
                 {rawPhone
                   ? "Untick to send numbers masked from now on."
-                  : "Numbers go masked, even on resends. Ask us to undo."}
+                  : "Numbers go masked, even on resends. You can ask us to undo."}
               </span>
             </span>
           </label>
+        )}
+        {!eventsOnly && !endpoint.include_raw_phone && (
+          <p className="text-meta text-ink-muted">
+            Phone numbers go masked.{" "}
+            <AskUs session={session} kind="full_numbers" subject={endpoint.id}>
+              Ask us for full numbers
+            </AskUs>
+          </p>
         )}
         {!eventsOnly && (
           <EndpointExtras

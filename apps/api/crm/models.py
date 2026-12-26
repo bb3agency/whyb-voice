@@ -388,6 +388,14 @@ class Call(PKMixin, TimestampMixin, Base):
     refusal_reason: Mapped[str | None] = mapped_column(String)
     #: Why `goal_reached` is what it is, one English sentence, stored redacted.
     goal_reason: Mapped[str | None] = mapped_column(Text)
+    #: The language this call's notes are in now (D-1221), the account's when they were last
+    #: written; NULL until they have been put in one (`workers/call_notes`).
+    notes_language: Mapped[str | None] = mapped_column(Text)
+    #: The prose notes in that language when it is not English: `{"language": tag, "summary":
+    #: {"of": md5 of the English it says, "text": ...}, ..., "moments": {English label: ...}}`.
+    #: The English columns stay the copy every check and the agent's own prompt read;
+    #: `crm/note_language.shown_note` is how a reader shows this one.
+    notes_local: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     #: The caller asked to be called back (the extraction's reading), booked or not.
     callback_requested: Mapped[bool | None] = mapped_column(Boolean)
     #: Whether `transcript_turns.text_en` has been written for this call.
@@ -618,6 +626,10 @@ class CallExtraction(PKMixin, TimestampMixin, Base):
     #: (D-889, `ExtractionOutput.unlisted`). Caller words, so erased with `data` by the same
     #: three sweeps. NULL when there were none.
     unlisted: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    #: `{field_key: the caller's own words}` for each value of `data` or `unlisted` that is a
+    #: translation of them (D-1221). What the checks of a value against the call compare, and
+    #: what a message to the caller says. Erased with `data`. NULL when no value is translated.
+    data_said: Mapped[dict[str, str] | None] = mapped_column(JSONB)
     #: WHEN WE DESTROYED THIS ROW'S CONTENTS — never when the agent captured nothing
     #: (migration f2a6d81b39c4). `data = '{}'` is written both by an extraction that found
     #: nothing and by all three sweeps in `workers/retention.py` that empty one, and the
@@ -660,6 +672,9 @@ class Lead(PKMixin, TimestampMixin, Base):
     status_set_at: Mapped[datetime | None]
     # keys per extraction schema version
     data: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    #: The caller's own words for each value of `data` that is a translation of them, as
+    #: `CallExtraction.data_said`.
+    data_said: Mapped[dict[str, str] | None] = mapped_column(JSONB)
     schema_version: Mapped[int | None] = mapped_column(Integer)
     first_call_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))
     last_call_id: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))

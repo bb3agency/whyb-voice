@@ -149,6 +149,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "campaign",
     "campaigns",
     "campaign-check",
+    // How its calls can end, and the AI draft's state (D-1226).
+    "call-outcomes",
     // The pledge and the confirmed caller IDs are asked of a call back and of a test call too.
     "callback-check",
     "trial",
@@ -317,7 +319,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "agent-pending",
     "agent-test-cases",
     "call-test-case-draft",
-    // Each agent's outcomes and its AI draft's state live on the `agents` row (D-836).
+    // How each line's calls can end, and its AI draft's state (D-1226): `inbound_lines` announces
+    // `agents`, and a campaign's is under `campaigns`.
     "call-outcomes",
     // Suggested changes to an agent's lead details, and their pass's state (D-889).
     "lead-suggestions",
@@ -422,6 +425,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "lead-call-permission",
     // The call notices every call opens with are on `organizations` too (D-1021).
     "call-notices",
+    // The language our notes about calls are in is on `organizations` (D-1221).
+    "notes-language",
     // Every agent's row reads them, with its first words and the accepted memory statement; so
     // do the privacy notices, beside how long calls are kept.
     "agent",
@@ -449,6 +454,12 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "holder-give-time",
     // The team addresses are the account's (D-904).
     "team-alerts",
+    // What the account asked us for (D-1225). Our yes opens older credit entries and every lead
+    // filter, so what shows those is read again with it.
+    "client-requests",
+    "admin/client-requests",
+    "wallet",
+    "lead-facets",
     // The account's AI-written examples (D-827): a run writes `business_copies`.
     "business-copy",
     "admin/business-copy",

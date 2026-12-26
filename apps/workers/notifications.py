@@ -71,6 +71,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.core.transport import EmailPurpose, get_transport
 from apps.api.crm.lead_definition import stage_name
+from apps.api.crm.note_language import shown_note
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
@@ -157,7 +158,8 @@ async def notify_hot_lead(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
         row = (
             await session.execute(
                 text(
-                    "SELECT l.name, l.phone_e164, l.status, COALESCE(c.summary, c.summary_local), "
+                    "SELECT l.name, l.phone_e164, l.status, "
+                    f"COALESCE({shown_note('c', 'summary')}, c.summary_local), "
                     "o.slug, c.business_outcome_label, "
                     "(c.trial_call OR c.paid_test_call), o.name "
                     "FROM leads l JOIN calls c ON c.id = :cid "

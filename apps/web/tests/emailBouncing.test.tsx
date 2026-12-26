@@ -74,7 +74,7 @@ describe("emails that bounce", () => {
     const { unmount } = await renderClientPage(<EmailBouncing canWrite reason={null} />, reads);
     const link = await screen.findByRole("link", { name: "Settings" });
     expect(link.getAttribute("href")).toBe("/c/acme/settings#billing-address");
-    expect(screen.getByRole("link", { name: "ask us" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask us to change any other" })).toBeTruthy();
     unmount();
 
     for (const me of [

@@ -32,6 +32,7 @@ from whyb_shared.events import CallStatus
 from apps.api.compliance.trial_access import ist_day_start
 from apps.api.core.errors import ProblemError
 from apps.api.crm.live_calls import engine_live_status
+from apps.api.crm.note_language import shown_note
 from apps.api.crm.outcomes import normalise as normalise_outcome
 from apps.api.crm.schemas import CallOutcome
 
@@ -68,7 +69,8 @@ class TestCallOut(BaseModel):
 
 _COLUMNS: Final = (
     "SELECT c.id, c.agent_id, a.name, c.status, c.created_at, c.started_at, c.duration_s, "
-    "c.outcome_tag, c.business_outcome_label, c.headline, c.engine_call_id, c.from_e164 "
+    f"c.outcome_tag, c.business_outcome_label, {shown_note('c', 'headline')}, "
+    "c.engine_call_id, c.from_e164 "
     "FROM calls c JOIN agents a ON a.id = c.agent_id "
     "WHERE c.tenant_id = :tid AND (c.trial_call OR c.paid_test_call) "
 )

@@ -1,10 +1,11 @@
 "use client";
 
+import { AskUs } from "@/components/askUs/AskUs";
+import { ApiProblem } from "@/lib/api/client";
 import Link from "next/link";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
 import { NoticeBox, ProblemNotice, formatCount } from "@/components/ui";
-import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { INLINE_LINK } from "@/components/contactUs";
 import { BILLING_ADDRESS_ANCHOR, useOwnsBillingAddress } from "@/lib/api/billingAddress";
 import { useEmailHealth, useRetryEmail, type BouncingAddress } from "@/lib/api/emailHealth";
@@ -60,11 +61,10 @@ export function EmailBouncing({ canWrite, reason }: { canWrite: boolean; reason:
         ) : (
           "An owner can change the billing address in Settings"
         )}
-        . For any other address,{" "}
-        <a href={`mailto:${SUPPORT_EMAIL}`} className={INLINE_LINK}>
-          ask us
-        </a>
-        .
+        .{" "}
+        <AskUs session={session} kind="change_email">
+          Ask us to change any other
+        </AskUs>
       </p>
     </NoticeBox>
   );
@@ -106,6 +106,14 @@ function BouncingRow({
         </ActionButton>
       </div>
       {retry.error != null ? <ProblemNotice error={retry.error} /> : null}
+      {/* Only we can start sending to an address nobody here has confirmed. */}
+      {retry.error instanceof ApiProblem && retry.error.code === "email_address_not_confirmed" ? (
+        <p className="mt-1 text-meta text-ink-muted">
+          <AskUs session={session} kind="email_block" subject={entry.address}>
+            Ask us to look at this address
+          </AskUs>
+        </p>
+      ) : null}
     </li>
   );
 }

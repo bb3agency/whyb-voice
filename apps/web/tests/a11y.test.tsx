@@ -77,6 +77,7 @@ import TenantMembersPage from "@/app/admin/tenants/[tenantId]/members/page";
 import HeldAccountsPage from "@/app/admin/holds/page";
 import AnnouncementsPage from "@/app/admin/announcements/page";
 import KycReviewsPage from "@/app/admin/kyc-reviews/page";
+import ClientRequestsPage from "@/app/admin/client-requests/page";
 import CallComplaintsPage from "@/app/admin/call-complaints/page";
 import CallingNumbersPage from "@/app/admin/calling-numbers/page";
 import NewNumbersPage from "@/app/admin/new-numbers/page";
@@ -263,6 +264,7 @@ import {
   NO_ACCOUNT_READINESS,
   ROSTER_READINESS_PATH,
   BILLING_ADDRESS,
+  NOTES_LANGUAGE,
 } from "./fixtures/sharedReads";
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { noneReady, notShared } from "./fixtures/actions";
@@ -2575,6 +2577,7 @@ const CLIENT_SCREENS: Screen[] = [
         forwarded_to_phone: false,
         not_placed_reason: null,
         translation_state: "not_needed",
+        notes_language: "en-IN",
         language: "te-IN",
         quality: null,
         signals: [],
@@ -4181,6 +4184,7 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/invitations": [],
       "/v1/team-alerts/contacts": teamAlertReads()["/v1/team-alerts/contacts"],
       "/v1/organization/call-notices": { ai_disclosure_enabled: true, recording_notice_enabled: false },
+      "/v1/organization/notes-language": NOTES_LANGUAGE,
       "/v1/organization/llm-defaults": clientLlmTiers(),
       "/v1/dnc?limit=500": [],
       "/v1/legal/readiness": LEGAL_READINESS,
@@ -5003,6 +5007,33 @@ const ADMIN_SCREENS: Screen[] = [
           digilocker_offered: true,
           submitted_at: "2026-02-01T06:00:00Z",
         },
+      ],
+    },
+  },
+  {
+    // D-1225: a yes that is the whole of it, work a person does, and more calls at once.
+    file: "admin/client-requests/page.tsx",
+    realm: "admin",
+    element: () => <ClientRequestsPage />,
+    routes: {
+      "/v1/admin/me": { ...ADMIN_ME, permissions: ["org:read", "admin:tenants"] },
+      "/v1/admin/client-requests": (["opens", "work"] as const).map((how, i) => ({
+        id: `r${i}`,
+        tenant_id: "t1",
+        name: "Sri Clinic",
+        kind: how === "work" ? "phone_number" : "older_credit_history",
+        title: how === "work" ? "A phone number" : "Older credit history",
+        subject: null,
+        note: how === "work" ? "One in Guntur" : null,
+        asked_by: "Lakshmi",
+        created_at: "2026-12-24T06:30:00Z",
+        how,
+        then: "What a yes does.",
+        admin_href: how === "work" ? "/admin/tenants/t1/numbers" : null,
+        answer_required: false,
+      })),
+      "/v1/admin/call-line-requests": [
+        { tenant_id: "t2", name: "Anjali Diagnostics", lines_at_request: 2, wanted_lines: 5, created_at: "2026-12-23T06:30:00Z" },
       ],
     },
   },

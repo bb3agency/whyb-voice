@@ -83,6 +83,7 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
     forwarded_to_phone: false,
     not_placed_reason: null,
     translation_state: "not_needed",
+    notes_language: "en-IN",
     language: "te-IN",
     summary: "Caller asked for a Tuesday slot.",
     lead_id: "l1",

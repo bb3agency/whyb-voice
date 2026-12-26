@@ -91,7 +91,7 @@ describe("where such a business would start a call", () => {
       "/v1/agents": [AGENT],
     });
     expect(await screen.findByText(NEEDS_1600_COPY.title)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Contact us" }).getAttribute("href")).toMatch(/^mailto:/);
+    expect(screen.getByRole("button", { name: "Ask us to check" })).toBeTruthy();
     await waitFor(() => expect(page.calls.some((call) => call.path === "/v1/agents")).toBe(true));
     expect(page.calls.filter((call) => call.method === "POST")).toEqual([]);
   });
@@ -107,7 +107,7 @@ describe("where such a business would start a call", () => {
     fireEvent.click((await screen.findAllByRole("button", { name: "Start campaign" }))[0]!);
     const box = await screen.findByRole("dialog");
     expect(box.textContent).toContain("Your business can only answer calls for now.");
-    expect(box.textContent).toContain("contact us and we will check");
+    expect(box.textContent).toContain("ask us and we will check");
     // Verifying the business would not let it call out either, so it is not asked for here.
     expect(box.textContent).not.toMatch(/fix these|outlined in red|verify/i);
     expect((within(box).getByRole("button", { name: "Start campaign" }) as HTMLButtonElement).disabled).toBe(true);

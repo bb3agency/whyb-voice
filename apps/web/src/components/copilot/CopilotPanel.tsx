@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, Info, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 
-import { AcceptChargeDialog, extraUnavailableSentence } from "@/components/aiExtraDialog";
+import { AcceptChargeDialog, ExtraUnavailable } from "@/components/aiExtraDialog";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { ConfirmDialog } from "@/components/confirmDialog";
 import { TEXT_ACTION_SM } from "@/components/console/section";
@@ -1011,7 +1011,7 @@ export function CopilotPanel({
                   </button>
                 ) : (
                   <p className="mt-1 text-meta text-ink-muted">
-                    {extraUnavailableSentence(quota.data)}
+                    <ExtraUnavailable session={session} quota={quota.data} />
                   </p>
                 )}
               </div>

@@ -322,6 +322,24 @@ class CapturedFieldOut(Strict):
     _choices: tuple[str, ...] = PrivateAttr(default=())
 
 
+class NotesLanguageChoice(Strict):
+    """One language an account may read its notes in, by our tag and its plain name."""
+
+    tag: str
+    name: str
+
+
+class NotesLanguageOut(Strict):
+    """The language what we write about calls is in (D-1221), and what it may be."""
+
+    language: str
+    choices: list[NotesLanguageChoice]
+
+
+class NotesLanguageIn(Strict):
+    language: str = Field(min_length=2, max_length=20)
+
+
 class CapturedFieldsOut(Strict):
     fields: list[CapturedFieldOut]
 
@@ -621,6 +639,10 @@ class CallDetailOut(CallSummaryOut):
     extraction_needs_review: dict[str, str] = Field(default_factory=dict)
     has_recording: bool = False
     disclosure_played: bool | None = None
+    #: BCP-47 tag of the language `summary`, `headline`, `next_step`, the goal's reason and
+    #: the moments' names are in: the account's language of notes (D-1221), or English while
+    #: they are still being put in it. Required for `moments`' reason.
+    notes_language: str
     #: The same summary in the call's language, for the "show in Telugu" toggle. Redacted
     #: like `summary`. NULL for an English call or when none could be written.
     summary_local: str | None = None
@@ -628,7 +650,7 @@ class CallDetailOut(CallSummaryOut):
     summary_language: str | None = None
     #: Who wrote `summary`: the voice platform's own (`engine`) or our extraction model.
     summary_source: Literal["engine", "extraction"] | None = None
-    #: What the business should do next, English, redacted. NULL when nothing.
+    #: What the business should do next, in `notes_language`, redacted. NULL when nothing.
     next_step: str | None = None
     #: The voice platform's reading of the call (D-940), null when it did not read it.
     #: Required for `moments`' reason.

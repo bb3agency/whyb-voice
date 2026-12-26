@@ -42,6 +42,7 @@ function detail(over: Record<string, unknown> = {}) {
     summary: null,
     summary_state: "pending",
     translation_state: "not_needed",
+    notes_language: "en-IN",
     sentiment: null,
     outcome_tag: null,
     lead_id: null,

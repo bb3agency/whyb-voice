@@ -191,6 +191,7 @@ from apps.api.core.queue import WORKER_MAX_TRIES, enqueue, job_id_for, job_try
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
 from apps.api.crm.cut_short import cut_short_sql, was_cut_short
+from apps.api.crm.note_language import ENGLISH, read_language, said_after
 from apps.api.crm.outcomes import CallFacts, derive_outcome, hint_of
 from apps.api.crm.service import emit_lead_created, emit_lead_updated
 from apps.api.crm.step_progress import StepProgress, holder_script, stored_progress
@@ -226,6 +227,7 @@ from apps.api.tenancy.business_copy import capabilities_for
 from apps.api.tenancy.business_profile import BUSINESS_LANGUAGE_SQL
 from apps.workers import (
     call_language,
+    call_notes,
     call_timeline,
     reading_truth,
     step_progress,
@@ -241,7 +243,7 @@ from apps.workers.after_call_callbacks import (
 )
 from apps.workers.agent_jobs import script_outline
 from apps.workers.caller_evidence import brief_texts, without_borrowed
-from apps.workers.caller_name import self_names, without_self_names
+from apps.workers.caller_name import NAME_KEYS, self_names, without_self_names
 from apps.workers.engine_delivery import (
     UNSTATED_STATUS,
     FindsPlacedCalls,
@@ -2053,6 +2055,7 @@ async def _run_post_call_stages(
             snapshot,
             direction=direction,
             data=extraction.data if extraction else {},
+            data_said=extraction.said if extraction else None,
             schema_version=schema_version,
             outcome=call_outcome,
             reading=extraction if extraction is not None and model_answered(extraction) else None,
@@ -2328,6 +2331,10 @@ async def _extract_stage(
         # A campaign's goal is judged in the same request (no second model call) and settles
         # the verdict against the steps below.
         goal = await _campaign_goal(tenant_id, call_id) if needs_extraction else None
+        # The account's language of notes (D-1221): a call held in another one is asked for
+        # its details in English as well, in this same request.
+        spoken_already = True
+        account = ENGLISH
         if needs_extraction and extraction is None:
             # Through the module, so a test that substitutes `extraction.get_extractor`
             # substitutes the pass that is metered too.
@@ -2337,12 +2344,17 @@ async def _extract_stage(
             # Key moments ride in the SAME request (founder, 11 Oct 2026): no second model
             # call, only the extra output tokens, metered below with the rest.
             brief = await load_moments_brief(tenant_id, agent_id, call_id=call_id)
+            languages = await _agent_languages(tenant_id, agent_id)
+            async with tenant_session(tenant_id) as session:
+                account = await read_language(session, tenant_id)
+            spoken_already = _held_in(snapshot.transcript, languages, tenant_id, account)
             extraction = await extract_call(
                 spec,
                 transcript_text,
                 extractor=extractor,
                 moments=brief,
-                languages=await _agent_languages(tenant_id, agent_id),
+                languages=languages,
+                in_english=account == ENGLISH and not spoken_already,
                 outcomes=business_outcomes,
                 retry_without_unlisted=True,
                 goal=goal,
@@ -2354,6 +2366,16 @@ async def _extract_stage(
                     steps=step_truth.prompt_note(facts) if facts is not None else None,
                 ),
             )
+            if extraction.in_english:
+                name = await _business_name(tenant_id)
+                extraction = extraction.model_copy(
+                    update={
+                        "in_english": {
+                            k: spell_business_name(v, name)
+                            for k, v in extraction.in_english.items()
+                        }
+                    }
+                )
             extraction = reconcile_goal(extraction, goal=goal, outcomes=business_outcomes)
             kept, borrowed = without_borrowed(
                 extraction.data,
@@ -2386,6 +2408,8 @@ async def _extract_stage(
             extract_reused=reused,
         )
 
+    #: The details as read, so a value our own code writes after this is known for ours.
+    as_read = dict(extraction.data) if extraction is not None else {}
     if extraction is not None:
         # Before anything is made of a call back: the booking, the outcome, the goal's reason.
         extraction = as_the_caller_said(extraction, snapshot.transcript or [])
@@ -2411,12 +2435,42 @@ async def _extract_stage(
             turns=snapshot.transcript or [],
             caller_names=await _known_caller_names(tenant_id, call_id),
         )
-        if dropped:
+        # The English of each detail is held to the same two checks: a name the caller's
+        # letters hid, and a step the call did not reach, are both read in English.
+        words = {
+            key: value
+            for key, value in extraction.in_english.items()
+            if extraction.data.get(key) == as_read.get(key)
+        }
+        _, english_dropped = without_self_names(
+            words,
+            agent_names=agent_names,
+            business_names=business_names,
+            turns=[],
+        )
+        if english_dropped:
+            cleaned = {k: v for k, v in cleaned.items() if k not in NAME_KEYS}
+        if dropped or english_dropped:
             extraction = extraction.model_copy(update={"data": cleaned})
             log.info(
                 "extraction_self_name_dropped",
                 extra={"tenant_id": str(tenant_id), "call_id": str(call_id)},
             )
+        if facts is not None and words:
+            held = {k: v for k, v in words.items() if extraction.data.get(k) is not None}
+            settled_words, _ = step_truth.settle(
+                extraction.model_copy(update={"data": extraction.data | held}),
+                facts,
+                spec,
+                goal=goal,
+                outcomes=business_outcomes,
+            )
+            untrue = held.keys() - settled_words.data.keys()
+            words |= {k: str(v) for k, v in settled_words.data.items() if k in held}
+            if untrue:
+                extraction = extraction.model_copy(
+                    update={"data": {k: v for k, v in extraction.data.items() if k not in untrue}}
+                )
         # STEP 3d' — the call back the caller asked for and the call did not book. Before the
         # moments, whose "claimed but not done" check counts a call back booked on this call:
         # booked after them, the first run marked a claim the same run made good, and only a
@@ -2494,6 +2548,18 @@ async def _extract_stage(
                 "extraction_callback_time_resolved",
                 extra={"call_id": str(call_id), "fields": sorted(resolved)},
             )
+        # Last: every check above compares a value with the caller's own words.
+        extraction = call_notes.in_english(
+            extraction,
+            spec,
+            words=words,
+            ours=frozenset(
+                key for key, value in extraction.data.items() if value != as_read.get(key)
+            ),
+            fresh=not reused and model_answered(extraction),
+            account=account,
+            spoken_already=spoken_already,
+        )
         with span(
             "pipeline.extraction_persist",
             call_id=str(call_id),
@@ -2517,6 +2583,19 @@ async def _extract_stage(
                 )
 
     return extraction
+
+
+def _held_in(
+    turns: Sequence[TranscriptTurn], languages: Sequence[str], tenant_id: UUID, notes_tag: str
+) -> bool:
+    """Whether the call was held in the language its account reads notes in."""
+    texts = [turn.text for turn in turns]
+    agent = languages[0] if languages else platform_default_language(tenant_id)
+    return call_notes.speaks(
+        texts,
+        call_tag=call_language.call_language(texts, agent_language=agent),
+        notes_tag=notes_tag,
+    )
 
 
 async def book_asked_callback(
@@ -3316,7 +3395,8 @@ async def _settled_extraction(
                     "       c.summary, c.sentiment, ce.outcome_hint, ce.out_of_scope, "
                     "       c.callback_requested, c.headline, c.next_step, ce.business_outcome, "
                     "       c.goal_reached, "
-                    "       ce.unlisted, c.next_step_by, c.goal_reason, c.refusal_reason "
+                    "       ce.unlisted, c.next_step_by, c.goal_reason, c.refusal_reason, "
+                    "       ce.data_said, c.notes_language "
                     "FROM call_extractions ce "
                     "JOIN calls c ON c.id = ce.call_id AND c.tenant_id = ce.tenant_id "
                     "WHERE ce.call_id = :cid AND ce.tenant_id = :tid "
@@ -3352,14 +3432,27 @@ async def _settled_extraction(
         next_step_by,
         goal_reason,
         refusal_reason,
+        data_said,
+        notes_language,
     ) = row
     errors = errors if isinstance(errors, dict) else {}
     if MODEL_FAILURE in errors:
         return None
+    # Back to the caller's own words, which the checks compare with the call, with what they
+    # were put into beside them (`call_notes.in_english` puts it back at the end).
+    data = dict(data) if isinstance(data, dict) else {}
+    unlisted = dict(unlisted) if isinstance(unlisted, dict) else {}
+    translated: dict[str, str] = {}
+    for key, words in (data_said if isinstance(data_said, dict) else {}).items():
+        held = unlisted if key in unlisted else data
+        if isinstance(held.get(key), str):
+            translated[key], held[key] = held[key], words
     # The same coercions `extract_call` applies to a fresh answer, so a reconstructed
     # object and a fresh one cannot be judged by two different rules.
     return ExtractionOutput(
-        data=data if isinstance(data, dict) else {},
+        data=data,
+        in_english=translated,
+        notes_language=notes_language,
         summary=str(summary or ""),
         headline=str(headline or ""),
         next_step=str(next_step or ""),
@@ -3375,7 +3468,7 @@ async def _settled_extraction(
         valid=bool(valid),
         errors=errors,
         needs_review=needs_review if isinstance(needs_review, dict) else {},
-        unlisted=unlisted if isinstance(unlisted, dict) else {},
+        unlisted=unlisted,
     )
 
 
@@ -3414,11 +3507,11 @@ async def _persist_extraction(
             text(
                 "INSERT INTO call_extractions (id, tenant_id, call_id, schema_version, data, "
                 "model, valid, errors, needs_review, moments, outcome_hint, out_of_scope, "
-                "business_outcome, unlisted, created_at, updated_at) VALUES "
+                "business_outcome, unlisted, data_said, created_at, updated_at) VALUES "
                 "(:id, :tid, :cid, :ver, CAST(:data AS jsonb), :model, :valid, "
                 "CAST(:errors AS jsonb), CAST(:needs_review AS jsonb), "
                 "CAST(:moments AS jsonb), :hint, :out_of_scope, :business, "
-                "CAST(:unlisted AS jsonb), now(), now()) "
+                "CAST(:unlisted AS jsonb), CAST(:said AS jsonb), now(), now()) "
                 "ON CONFLICT (tenant_id, call_id) DO UPDATE SET "
                 "  schema_version = EXCLUDED.schema_version, "
                 "  model = COALESCE(EXCLUDED.model, call_extractions.model), "
@@ -3431,6 +3524,7 @@ async def _persist_extraction(
                 "  needs_review = EXCLUDED.needs_review, "
                 "  moments = EXCLUDED.moments, "
                 "  unlisted = EXCLUDED.unlisted, "
+                "  data_said = EXCLUDED.data_said, "
                 "  updated_at = now()"
             ),
             {
@@ -3453,6 +3547,7 @@ async def _persist_extraction(
                 ),
                 "moments": _json(moments) if moments is not None else None,
                 "unlisted": _json(extraction.unlisted) if extraction.unlisted else None,
+                "said": _json(extraction.said) if extraction.said else None,
             },
         )
         # The summary and the outcome are NOT written here: the summary has a second
@@ -3465,7 +3560,7 @@ async def _persist_extraction(
                 "UPDATE calls SET sentiment = :sentiment, "
                 "callback_requested = :callback_requested, goal_reached = :goal_reached, "
                 "goal_reason = :goal_reason, next_step_by = :next_step_by, "
-                "refusal_reason = :refusal_reason, "
+                "refusal_reason = :refusal_reason, notes_language = :notes_language, "
                 "updated_at = now() WHERE id = :id AND tenant_id = :tid"
             ),
             {
@@ -3480,6 +3575,7 @@ async def _persist_extraction(
                 ),
                 "next_step_by": extraction.next_step_by if answered else None,
                 "refusal_reason": extraction.refusal_reason if answered else None,
+                "notes_language": extraction.notes_language,
                 "id": call_id,
                 "tid": tenant_id,
             },
@@ -3511,6 +3607,9 @@ class _Reading:
     language_pass_key: str | None = None
     #: The call's turns are already in English (`ready`): the pass writes only summaries.
     summaries_only: bool = False
+    #: What the notes pass still owes this call (D-1221, `call_notes.settle_notes`), as the key
+    #: of its own job when there is no language pass to run it; None when it owes nothing.
+    notes_key: str | None = None
 
 
 def _settle_summaries(
@@ -3672,6 +3771,7 @@ async def _record_reading(
                 {"cid": call_id, "tid": tenant_id},
             )
         ).first()
+        account = await read_language(session, tenant_id)
         turns = (
             await session.execute(
                 text(
@@ -3815,7 +3915,26 @@ async def _record_reading(
         headline=headline or None,
         language_pass_key=pass_key,
         summaries_only=translation_state == "ready",
+        notes_key=_notes_owed(
+            account,
+            extraction if answered else None,
+            prose=(english, headline or "", next_step or ""),
+        ),
     )
+
+
+def _notes_owed(
+    account: str, extraction: ExtractionOutput | None, *, prose: Sequence[str]
+) -> str | None:
+    """The key of what is still to be put in the account's language of notes, or None. An
+    account that reads English owes only the details its reading left in the caller's words."""
+    if account == ENGLISH:
+        if extraction is None or extraction.notes_language == ENGLISH:
+            return None
+    elif extraction is None and not any(prose):
+        return None
+    held = extraction.data if extraction is not None else {}
+    return sha256(f"{account}|{'|'.join(prose)}|{_json(held)}".encode()).hexdigest()[:16]
 
 
 async def queue_language_pass(
@@ -3829,8 +3948,23 @@ async def queue_language_pass(
     (`call_language.LANGUAGE_PASS_BUDGET_S`). Once per owed piece of work
     (`_Reading.language_pass_key`); `translation_state` turns `pending` only when a job was
     actually queued, so the screen's "Translating…" always has a job behind it.
+
+    The same job then puts the notes in the account's language (D-1221). A call that owes only
+    that gets a job of its own, which leaves `translation_state` alone.
     """
     if reading.language_pass_key is None:
+        if reading.notes_key is not None:
+            await enqueue_outbox_once(
+                session,
+                job=LANGUAGE_PASS_JOB,
+                payload={
+                    "tenant_id": str(tenant_id),
+                    "call_id": str(call_id),
+                    "payer": "pipeline",
+                    "notes_only": True,
+                },
+                dedupe_key=f"call-notes:{call_id}:{reading.notes_key}",
+            )
         return False
     queued = await enqueue_outbox_once(
         session,
@@ -4487,6 +4621,20 @@ async def _campaign_contact_name(session: Any, *, campaign_id: Any, phone: str) 
     return str(name).strip() or None if name is not None else None
 
 
+def _said_after_a_call(*, new_wins: bool) -> str:
+    return said_after(
+        held="leads.data_said",
+        held_data="leads.data",
+        new="EXCLUDED.data_said",
+        new_data="EXCLUDED.data",
+        new_wins=new_wins,
+    )
+
+
+_SAID_BY_NEWER: Final = _said_after_a_call(new_wins=True)
+_SAID_BY_OLDER: Final = _said_after_a_call(new_wins=False)
+
+
 async def _upsert_lead(
     tenant_id: UUID,
     agent_id: UUID,
@@ -4495,6 +4643,7 @@ async def _upsert_lead(
     *,
     direction: str,
     data: dict[str, Any],
+    data_said: dict[str, str] | None = None,
     schema_version: int,
     outcome: OutcomeTag | None = None,
     reading: ExtractionOutput | None = None,
@@ -4579,13 +4728,18 @@ async def _upsert_lead(
             await session.execute(
                 text(
                     "INSERT INTO leads (id, tenant_id, agent_id, phone_e164, name, source, "
-                    "status, data, schema_version, first_call_id, last_call_id, call_count, "
-                    "is_repeat_caller, created_at, updated_at) VALUES (:id, :tid, :aid, :phone, "
-                    ":name, :source, 'new', CAST(:data AS jsonb), :ver, :cid, :cid, 1, false, "
+                    "status, data, data_said, schema_version, first_call_id, last_call_id, "
+                    "call_count, is_repeat_caller, created_at, updated_at) "
+                    "VALUES (:id, :tid, :aid, :phone, :name, :source, 'new', "
+                    "CAST(:data AS jsonb), CAST(:said AS jsonb), :ver, :cid, :cid, 1, false, "
                     "now(), now()) "
                     "ON CONFLICT (tenant_id, phone_e164, agent_id) DO UPDATE SET "
                     f"  data = CASE WHEN {_LEAD_CALL_IS_LATEST} "
                     "    THEN leads.data || EXCLUDED.data ELSE EXCLUDED.data || leads.data END, "
+                    # The caller's own words behind a translated detail go with the call
+                    # whose detail stood (D-1221).
+                    f"  data_said = CASE WHEN {_LEAD_CALL_IS_LATEST} "
+                    f"    THEN {_SAID_BY_NEWER} ELSE {_SAID_BY_OLDER} END, "
                     f"  schema_version = CASE WHEN {_LEAD_CALL_IS_LATEST} "
                     "    THEN EXCLUDED.schema_version ELSE leads.schema_version END, "
                     # A name a call heard only fills a lead that has none. The one it
@@ -4625,6 +4779,7 @@ async def _upsert_lead(
                     "source": source,
                     "trial": trial,
                     "data": _json(data),
+                    "said": _json(data_said) if data_said else None,
                     "ver": schema_version,
                     "cid": call_id,
                     "cid_text": str(call_id),

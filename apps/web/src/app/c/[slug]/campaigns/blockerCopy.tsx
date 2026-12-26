@@ -108,7 +108,7 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
     text: "Your business can only answer calls for now.",
     why:
       "Insurance, bank and finance businesses may call out only from a number starting 1600, " +
-      "and we cannot supply one yet. If no finance or insurance regulator licenses you, contact us and we will check.",
+      "and we cannot supply one yet. If no finance or insurance regulator licenses you, ask us and we will check.",
     owner: "whyb",
   },
   number_not_on_carrier: {

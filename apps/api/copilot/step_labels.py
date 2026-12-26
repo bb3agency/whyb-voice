@@ -228,6 +228,7 @@ STEP_LABELS: Final[dict[str, StepLabel]] = {
     "admin_rate_card": _l("Reading the rate card", "Read the rate card"),
     "healer_retry": _l("Running the repair again", "Ran the repair again"),
     "healer_resolve": _l("Marking the problem handled", "Marked the problem handled"),
+    "admin_client_requests": _l("Checking client requests", "Checked client requests"),
     "admin_call_line_requests": _l("Checking requests for more lines", "Checked line requests"),
     "admin_dead_letters": _l("Checking failed messages", "Checked failed messages"),
     "admin_call_lines_raise": _l("Raising the calls at once", "Raised the calls at once"),

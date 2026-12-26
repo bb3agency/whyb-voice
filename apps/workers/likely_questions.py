@@ -33,6 +33,7 @@ from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.crm import assist as crm_assist
+from apps.api.crm.note_language import asked_in, read_language
 from apps.api.db.session import tenant_session
 from apps.api.teach import questions
 from apps.api.teach.holding import HOLDING_RULE
@@ -161,6 +162,7 @@ async def _find(tenant_id: UUID, kind: questions.HolderKind, holder_id: UUID) ->
         except ProblemError:
             return "no_allowance"
         settled = await questions.settled_questions(session)
+        language = await read_language(session, tenant_id)
     leg = google_assist_leg()
     if not leg.serves_dashboard:
         return "no_model"
@@ -175,7 +177,7 @@ async def _find(tenant_id: UUID, kind: questions.HolderKind, holder_id: UUID) ->
     try:
         answer: JsonAnswer[list[Likely]] = await ask_json(
             prompt_for(context, description, known, settled),
-            SYSTEM_PROMPT,
+            asked_in(SYSTEM_PROMPT, language, "each question"),
             parse=lambda raw: parse_likely(raw, known),
             azure_format={
                 "type": "json_schema",

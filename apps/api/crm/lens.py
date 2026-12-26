@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.billing.plans import IST
 from apps.api.core.errors import ProblemError
+from apps.api.crm.note_language import in_callers_words
 from apps.api.crm.schemas import CallLensIn, CapturedFieldFilterIn, LeadLensIn
 from apps.api.db.like import contains_pattern
 
@@ -318,11 +319,12 @@ def lead_row_clauses(filters: LeadRowFilters, params: dict[str, Any]) -> list[st
     for index, wanted in enumerate(filters.captured):
         params[f"lens_ck{index}"] = wanted.key
         if wanted.op == "equals":
-            out.append(f"lower(l.data ->> :lens_ck{index}) = lower(:lens_cv{index})")
+            matches = f"lower({{value}}) = lower(:lens_cv{index})"
             params[f"lens_cv{index}"] = wanted.value
         else:
-            out.append(f"(l.data ->> :lens_ck{index}) ILIKE :lens_cv{index}")
+            matches = f"{{value}} ILIKE :lens_cv{index}"
             params[f"lens_cv{index}"] = contains_pattern(wanted.value)
+        out.append(in_callers_words("l", f":lens_ck{index}", matches))
     return out
 
 

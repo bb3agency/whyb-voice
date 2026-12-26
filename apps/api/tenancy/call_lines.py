@@ -36,7 +36,12 @@ from apps.api.engine.dial_lines import (
     lines_busy,
 )
 from apps.api.engine.line_pool import LinePool
-from apps.api.tenancy.call_line_requests import LineRequest, ask_for_more, close_on_raise
+from apps.api.tenancy.call_line_requests import (
+    LineRequest,
+    ask_for_more,
+    close_on_raise,
+    trial_lines_sentence,
+)
 from apps.api.tenancy.models import CALL_LINES_MAX, CALL_LINES_MIN
 
 log = get_logger(__name__)
@@ -222,9 +227,9 @@ async def self_serve_room(
     return SelfServeRoom(lines=state.lines, up_to=up_to, refusal=refusal)
 
 
-#: What the client is told when a raise waits for an operator, by refusal.
+#: What the client is told when a raise waits for an operator, by refusal. A trial is refused
+#: outright, with its own number in the sentence (`trial_lines_sentence`).
 SELF_SERVE_REFUSALS: Final[dict[SelfServeRefusal, str]] = {
-    "on_trial": "A free trial has one call at a time. Once you pay, you can add more.",
     "above_self_serve": ("That many at once is set up by our team. We have asked them."),
     "pool_busy": (
         "Lines are busy across our service, so our team will add this one. We have asked them."
@@ -264,7 +269,7 @@ async def raise_call_lines_self_serve(
             kind="business_rule",
             code=f"call_lines_self_serve_{room.refusal}",
             title="You can't add a line right now",
-            detail=SELF_SERVE_REFUSALS[room.refusal],
+            detail=trial_lines_sentence(before.lines, "add more"),
         )
     if room.refusal is not None:
         request, _created = await ask_for_more(

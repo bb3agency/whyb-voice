@@ -14,6 +14,7 @@ import { DNC_LIST_LIMIT, useDncList } from "@/lib/api/dnc";
 import { useKycRecord } from "@/lib/api/kyc";
 import { useOrganizationLlmDefaults } from "@/lib/api/llmModels";
 import { useMembers, usePendingInvitations } from "@/lib/api/members";
+import { notesLanguageName, useNotesLanguage } from "@/lib/api/notesLanguage";
 import { useClientRealm } from "@/lib/api/session";
 import { useTeamContacts } from "@/lib/api/teamAlerts";
 import { useOutboundPledge } from "@/lib/api/verifyBusiness";
@@ -24,6 +25,7 @@ import { placeOf } from "@/lib/places";
 
 import { stepStatuses } from "../verify-business/Steps";
 import { BillingAddressRow } from "./BillingAddress";
+import { NotesLanguageRow } from "./NotesLanguage";
 
 /** What a row says of its page now. Nothing at all while that is not read, or may not be. */
 type Now = { value?: string; chip?: string; done?: boolean };
@@ -31,7 +33,7 @@ type Now = { value?: string; chip?: string; done?: boolean };
 /** The rows, by the last word of their address, in the menu's own order under each heading. */
 const PARTS: readonly { heading: string; fold?: ReactNode; rows: readonly string[] }[] = [
   { heading: "Business", rows: ["business", "team", "alerts"] },
-  { heading: "Calls", rows: ["call-notices", "models", "do-not-call", "messaging-consent"] },
+  { heading: "Calls", fold: <NotesLanguageRow />, rows: ["call-notices", "models", "do-not-call", "messaging-consent"] },
   { heading: "Papers", rows: ["agreements", "verify-business", "data-rights", "caller-notice", "breach-playbook"] },
   { heading: "Account", fold: <BillingAddressRow />, rows: ["close-account"] },
 ];
@@ -41,7 +43,8 @@ export const SETTINGS_ROWS = PARTS.flatMap((part) => part.rows);
  * EVERYTHING SET ONCE, AND THE PAPERS, as one page of rows (founder, 26 Dec 2026): each says what it holds
  * now and opens its own page. The figures are the pages' own reads, from the same cache. One that is on
  * its way, failed or is not this person's to see leaves its row without a figure, and the page it opens
- * says why. The billing address has no page of its own: its row opens in place.
+ * says why. The billing address and the language of notes have no page of their own: their rows open
+ * in place.
  */
 export function SettingsScreen() {
   const { session, href } = useClientRealm();
@@ -49,6 +52,7 @@ export function SettingsScreen() {
   const slug = session.orgSlug;
   const owner = useOwnsBillingAddress(session);
   const billing = useBillingAddress(session, owner).data;
+  const notes = useNotesLanguage(session).data;
   const items = new Map(clientNavigation(slug).flatMap((group) => group.items).map((item): [string, NavItem] => [item.href.split("/").pop() ?? "", item]));
 
   useCopilotSurface({
@@ -62,6 +66,11 @@ export function SettingsScreen() {
         label: items.get(key)?.label ?? key,
         value: [value, chip].filter(Boolean).join(", ") || "not read yet",
       })),
+      {
+        key: "notes_language",
+        label: "Language of notes: summaries and details from calls",
+        value: notes ? notesLanguageName(notes) : "not read yet",
+      },
       {
         key: "billing_address",
         label: "Billing address (the address itself is not sent)",

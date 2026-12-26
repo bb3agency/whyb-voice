@@ -6,6 +6,8 @@ import { ChevronDown, Receipt } from "lucide-react";
 
 import { CARD } from "@/components/console/dataTable";
 import { EmptySketch } from "@/components/console/emptySketch";
+import { ActionButton } from "@/components/arc/feedback";
+import { AskUs } from "@/components/askUs/AskUs";
 import { EmptyState } from "@/components/console/emptyState";
 import { Section } from "@/components/console/section";
 import {
@@ -21,6 +23,7 @@ import {
 } from "@/components/ui";
 import {
   WALLET_LEDGER_LIMIT,
+  useOlderEntries,
   useWalletLedger,
   walletEntryLabel,
   type WalletEntry,
@@ -91,7 +94,15 @@ export function WalletLedgerPanel({
   // A TYPE FILTER (founder, REDESIGN-2) over the reason the server records. A rental is a
   // `usage` row with its own label, so it sits under "Calls and rentals".
   const [kind, setKind] = useState<LedgerKind>("all");
-  const shown = ledger.data ? ledger.data.entries.filter((entry) => LEDGER_KINDS[kind].reasons.includes(entry.reason) || kind === "all") : [];
+  // Older entries, once we have opened them to this account and somebody asks to see them. They
+  // follow the last entry on screen, so a new one on top reads them again from there.
+  const [wantsOlder, setWantsOlder] = useState(false);
+  const latest = ledger.data?.entries ?? [];
+  const mayOpenOlder = ledger.data?.older_open === true && ledger.data.has_older;
+  const older = useOlderEntries(session, latest.at(-1)?.id, wantsOlder && mayOpenOlder);
+  const entries = [...latest, ...(older.data?.pages.flatMap((page) => page.entries) ?? [])];
+  const moreToOpen = mayOpenOlder && (!older.data || older.hasNextPage);
+  const shown = entries.filter((entry) => LEDGER_KINDS[kind].reasons.includes(entry.reason) || kind === "all");
 
   return (
     <Section panel title="Credit history" action={action?.(shown)}>
@@ -117,13 +128,13 @@ export function WalletLedgerPanel({
             </div>
             {shown.length === 0 ? (
               <p className="py-6 text-body text-ink-muted">
-                None in your latest {formatCountOf(ledger.data.entries.length, "entry", "entries")}.
+                None in your latest {formatCountOf(entries.length, "entry", "entries")}.
               </p>
             ) : (
             <ScrollRegion label="Credit history">
               <table className={`relative w-full border-collapse text-body sm:min-w-[32rem] ${CARD.table}`}>
                 <caption className="sr-only">
-                  Your credit history, newest first — {formatCountOf(ledger.data.entries.length, "entry", "entries")}
+                  Your credit history, newest first — {formatCountOf(entries.length, "entry", "entries")}
                 </caption>
                 <thead className={CARD.head}>
                   <tr className={CARD.headRow}>
@@ -157,14 +168,36 @@ export function WalletLedgerPanel({
               </table>
             </ScrollRegion>
             )}
-            {ledger.data.entries.length >= WALLET_LEDGER_LIMIT && (
-              /* HONEST ABOUT THE PAGE. The list is bounded, so a client looking for an
-                 entry from six months ago has to be told it is not missing — it is off
-                 the end. Saying nothing is how a support ticket starts. */
+            {/* HONEST ABOUT THE PAGE: a client looking for an entry from six months ago is told it
+                is not missing, and where to get it. */}
+            {ledger.data.has_older && !mayOpenOlder ? (
               <p className="mt-3 text-meta text-ink-muted">
-                Your latest {WALLET_LEDGER_LIMIT} entries. Ask us for older ones.
+                Your latest {WALLET_LEDGER_LIMIT} entries.{" "}
+                <AskUs session={session} kind="older_credit_history">
+                  Ask us for older ones
+                </AskUs>
               </p>
-            )}
+            ) : null}
+            {older.error ? (
+              <div className="mt-3">
+                <ProblemNotice what="Your older entries did not load." error={older.error} onRetry={() => void older.refetch()} />
+              </div>
+            ) : null}
+            {moreToOpen && !older.error ? (
+              <div className="mt-3">
+                <ActionButton
+                  variant="secondary-sm"
+                  status={older.isFetching ? "pending" : "idle"}
+                  pendingLabel="Loading…"
+                  onClick={() => {
+                    if (wantsOlder) void older.fetchNextPage();
+                    else setWantsOlder(true);
+                  }}
+                >
+                  Show older entries
+                </ActionButton>
+              </div>
+            ) : null}
           </>
         ))}
 
