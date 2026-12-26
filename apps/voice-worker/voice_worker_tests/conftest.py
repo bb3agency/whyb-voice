@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import itertools
+import random
 import socket
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -35,9 +36,18 @@ _VOICES = {
 
 
 def free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
+    """A port for a server this run is about to start. Not one the system picks: those are the
+    ports it also gives to every outgoing connection, so with several runs on one machine another
+    had taken it before the server was up, and every call test of the run failed."""
+    for _ in range(200):
+        port = random.randrange(20_000, 32_000)
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError:
+                continue
+            return port
+    raise RuntimeError("no free port for the test servers")
 
 
 def worker_settings(doubles: str, **over: Any) -> WorkerSettings:
