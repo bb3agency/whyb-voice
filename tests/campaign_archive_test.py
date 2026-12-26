@@ -358,7 +358,7 @@ class _WhatsApp:
 async def test_the_client_is_told_in_the_app_by_email_and_on_whatsapp_only_if_opted_in(
     monkeypatch: pytest.MonkeyPatch, opted_in: bool
 ) -> None:
-    tenant_id, slug, _token = await _make_tenant()
+    tenant_id, _slug, _token = await _make_tenant()
     mail, chat = _Mail(), _WhatsApp()
     monkeypatch.setattr(notice, "get_transport", lambda _purpose=None: mail)
     monkeypatch.setattr(notice, "get_whatsapp_transport", lambda: chat)
@@ -377,7 +377,6 @@ async def test_the_client_is_told_in_the_app_by_email_and_on_whatsapp_only_if_op
             "event": "archived",
             "campaign": "Diwali follow-up",
             "reason": "Several people asked not to be called",
-            "slug": slug,
         },
     )
     assert outcome == "sent"
@@ -388,13 +387,14 @@ async def test_the_client_is_told_in_the_app_by_email_and_on_whatsapp_only_if_op
         posted = (
             await session.execute(
                 text(
-                    "SELECT message FROM platform_announcements WHERE target_tenant_id = :t "
-                    "AND audience = 'tenant'"
+                    "SELECT message, link_url FROM platform_announcements "
+                    "WHERE target_tenant_id = :t AND audience = 'tenant'"
                 ),
                 {"t": tenant_id},
             )
         ).all()
     assert len(posted) == 1 and "Diwali follow-up" in posted[0][0]
+    assert posted[0][1] == "/campaigns?archived=1", "the dashboard puts the account in front"
 
 
 async def test_a_finished_campaign_an_operator_deletes_is_not_called_a_draft_to_the_client(

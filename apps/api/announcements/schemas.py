@@ -23,7 +23,8 @@ MAX_LINK_LABEL_CHARS = 40
 def _link(value: str | None) -> str | None:
     """A link is an https address or a path inside the console ("/billing"). Anything else
     — `http:`, `javascript:`, a bare word — is refused, because the bar renders it as a link
-    every client clicks."""
+    every client clicks. A console path is one inside the account ("/billing"): the client's
+    dashboard puts the account in front, so one that names an account opens nothing."""
     if value is None:
         return None
     value = value.strip()
@@ -36,6 +37,8 @@ def _link(value: str | None) -> str | None:
     # does for the sign-in return path.
     if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
         raise ValueError("a link cannot contain tabs, line breaks or control characters")
+    if value.startswith("/c/"):
+        raise ValueError("leave the account out of a console path: /billing, not /c/name/billing")
     if value.startswith("https://") or (value.startswith("/") and value[1:2] not in ("/", "\\")):
         return value
     raise ValueError("a link is an https:// address or a console path starting with /")

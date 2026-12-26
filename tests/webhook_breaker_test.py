@@ -273,6 +273,75 @@ def test_the_notice_names_the_host_never_the_address() -> None:
     assert named == "your Google Sheet “Diwali calls”"
 
 
+class _Mail:
+    name = "recorded"
+
+    def __init__(self) -> None:
+        self.sent: list[dict[str, Any]] = []
+
+    def send(self, **kwargs: Any) -> bool:
+        self.sent.append(kwargs)
+        return True
+
+
+async def _told_in_app(tenant_id: uuid.UUID) -> list[tuple[str, str]]:
+    async with untenanted_session() as session:
+        rows = await session.execute(
+            text(
+                "SELECT message, link_url FROM platform_announcements WHERE target_tenant_id = :t"
+            ),
+            {"t": tenant_id},
+        )
+        return [(str(r[0]), str(r[1])) for r in rows]
+
+
+@pytest.mark.parametrize("sheet", [None, "Diwali calls", "D" * 200])
+async def test_the_owner_of_a_paused_destination_is_told_by_the_job_it_queued(
+    monkeypatch: pytest.MonkeyPatch, sheet: str | None
+) -> None:
+    """The longest name a spreadsheet may have (200) must not cost the owner the notice."""
+    tenant_id, slug, _ = await _make_tenant()
+    endpoint_id = await _endpoint(tenant_id, kind="google_sheets" if sheet else "webhook")
+    if sheet:
+        async with tenant_session(tenant_id) as session:
+            await session.execute(
+                text(
+                    "UPDATE outbound_webhooks SET mapping = "
+                    "jsonb_build_object('spreadsheet_name', CAST(:name AS text)) WHERE id = :id"
+                ),
+                {"name": sheet, "id": endpoint_id},
+            )
+    await _delivery(tenant_id, endpoint_id, status="failed", hours_ago=80)
+    await _delivery(tenant_id, endpoint_id, status="failed", hours_ago=2)
+    await _pause(tenant_id)
+    async with untenanted_session() as session:
+        payload = await session.scalar(
+            text(
+                "SELECT payload FROM outbox_messages "
+                "WHERE payload->>'endpoint_id' = :e AND job = :j"
+            ),
+            {"e": str(endpoint_id), "j": breaker.PAUSED_NOTICE_JOB},
+        )
+    mail = _Mail()
+    monkeypatch.setattr(webhooks_breaker, "get_transport", lambda _purpose=None: mail)
+
+    assert await webhooks_breaker.notify_endpoint_paused({"job_try": 1}, payload) == "sent"
+    assert mail.sent and f"/c/{slug}/integrations" in mail.sent[0]["body"]
+    ((message, link),) = await _told_in_app(tenant_id)
+    assert link == "/integrations", "the dashboard puts the account in front"
+    assert message.endswith(". Nothing is lost: resume it on Integrations.")
+    assert (sheet or "crm.example")[:100] in message
+
+    # A second try of the email posts no second notice, and one resumed meanwhile says nothing.
+    await webhooks_breaker.notify_endpoint_paused({"job_try": 2}, payload)
+    assert len(await _told_in_app(tenant_id)) == 1
+    async with tenant_session(tenant_id) as session:
+        await breaker.resume_endpoint(session, endpoint_id=endpoint_id)
+    mail.sent.clear()
+    assert await webhooks_breaker.notify_endpoint_paused({"job_try": 1}, payload) == "not_paused"
+    assert mail.sent == [] and len(await _told_in_app(tenant_id)) == 1
+
+
 async def test_a_test_delivery_is_signed_marked_and_tried_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

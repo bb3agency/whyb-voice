@@ -24,6 +24,7 @@ from sqlalchemy import text
 from whyb_shared.backoff import ladder_delay_s
 
 from apps.api.announcements import service as announcements
+from apps.api.announcements.models import MAX_MESSAGE_CHARS
 from apps.api.announcements.schemas import AnnouncementIn
 from apps.api.core.alerting import alert
 from apps.api.core.console_links import CONSOLE_BASE
@@ -111,6 +112,15 @@ def compose(*, business: str, destination: str, since: datetime | None, slug: st
     )
 
 
+def in_app_message(destination: str) -> str:
+    """The bell's words. A long spreadsheet or host name is cut, never what to do about it:
+    a message over the limit is refused, and the owner would then hear nothing at all."""
+    said = f"We paused sending to {destination}"
+    then = ". Nothing is lost: resume it on Integrations."
+    room = MAX_MESSAGE_CHARS - len(then)
+    return (said if len(said) <= room else f"{said[: room - 1]}…") + then
+
+
 async def notify_endpoint_paused(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
     tenant_id = UUID(str(payload["tenant_id"]))
     endpoint_id = UUID(str(payload["endpoint_id"]))
@@ -139,8 +149,8 @@ async def notify_endpoint_paused(ctx: dict[str, Any], payload: dict[str, Any]) -
             await announcements.create(
                 session,
                 AnnouncementIn(
-                    message=f"{email.subject}. Nothing is lost: resume it on Integrations.",
-                    link_url=f"/c/{slug}/integrations",
+                    message=in_app_message(destination),
+                    link_url="/integrations",
                     link_label="Open Integrations",
                     tone="warning",
                     audience="tenant",

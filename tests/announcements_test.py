@@ -49,9 +49,11 @@ async def _end_every_announcement_afterwards() -> AsyncIterator[None]:
         "/billing\r\nX: y",
         "http://evil.example",
         "javascript:alert(1)",
+        # The dashboard puts the account in front, so this would open /c/x/c/x/billing.
+        "/c/some-client/billing",
     ],
 )
-def test_a_link_that_a_browser_reads_as_another_site_is_refused(link: str) -> None:
+def test_a_link_that_does_not_open_its_page_is_refused(link: str) -> None:
     with pytest.raises(ValidationError):
         AnnouncementIn(message="x", link_url=link)
     with pytest.raises(ValidationError):
