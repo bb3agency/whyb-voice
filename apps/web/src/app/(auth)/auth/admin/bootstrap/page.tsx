@@ -1,10 +1,11 @@
 "use client";
 
 /**
- * `/auth/admin/bootstrap?token=…` — the first administrator's setup link (D-171, D-174).
+ * `/auth/admin/bootstrap?token=…` — an operator's setup link (D-171, D-174).
  *
- * How a deployment acquires its first operator. Unauthenticated by necessity: there is
- * nobody to authenticate as until it succeeds. What stands in for a session is the token —
+ * How a deployment acquires its first operator, and how each one a super admin adds later sets
+ * their first password (`authn/operators.create_operator` mails the same link). Unauthenticated by
+ * necessity: there is nobody to authenticate as until it succeeds. What stands in for a session is the token —
  * 256 bits, mailed to an address a deploying operator named on the command line, single-use,
  * one hour, and refused outright once the named account already has a password, so a leaked
  * link from a finished deploy opens nothing.
@@ -36,12 +37,12 @@ export default function AdminBootstrapPage() {
         <AuthCard>
           <SetPasswordForm
             realm="admin"
-            title="Set up the first operator account"
+            title="Set up your operator account"
             submitLabel="Set the password"
             intro={
               <>
                 <p>
-                  Your password makes the linked address an operator.
+                  Choose the password you will sign in with.
                 </p>
                 <p className="text-meta">
                   The address is fixed in the link. Wrong one? Get a new link.
@@ -59,7 +60,7 @@ export default function AdminBootstrapPage() {
               <>
                 <AuthHeading
                   arrived
-                  title="The first operator account is ready"
+                  title="Your operator account is ready"
                   lead="Sign in with this address and an emailed code."
                 />
                 <Link href={ADMIN_SIGN_IN_PATH} className={`${PRIMARY_BUTTON} ${AUTH_BUTTON}`}>
@@ -68,7 +69,7 @@ export default function AdminBootstrapPage() {
               </>
             )}
             renderMissingToken={
-              <MissingLinkCode remedy="Or ask whoever set up the server for a new link." />
+              <MissingLinkCode remedy="Or ask whoever gave you the account for a new link." />
             }
           />
         </AuthCard>

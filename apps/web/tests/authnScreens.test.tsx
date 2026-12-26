@@ -986,6 +986,13 @@ describe("how long a password is", () => {
 });
 
 describe("an operator setup link that is used or expired", () => {
+  it("speaks to whichever operator opened their setup link, not only the first", async () => {
+    window.history.replaceState(null, "", `/auth/admin/bootstrap?token=${"t".repeat(40)}`);
+    await renderPage(<AdminBootstrapPage />, SIGNED_OUT);
+    expect(await screen.findByRole("heading", { name: "Set up your operator account" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/first operator/i);
+  });
+
   it("drops the form and offers the operator sign-in", async () => {
     window.history.replaceState(null, "", `/auth/admin/bootstrap?token=${"t".repeat(40)}`);
     await renderPage(<AdminBootstrapPage />, {
