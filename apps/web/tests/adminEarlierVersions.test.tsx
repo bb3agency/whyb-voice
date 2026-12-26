@@ -40,7 +40,7 @@ const version = (over: Partial<KbVersion> = {}): KbVersion => ({
   chunks: 4,
   ...over,
 });
-const VERSIONS = [version({ source_id: "v2", version: 2, made_by: "us", person: "Asha", chunks: 1 }), version()];
+const VERSIONS = [version({ source_id: "v2", version: 2, made_by: "operator", person: "Asha", chunks: 1 }), version()];
 
 function open(live: KbSource[], over: Routes = {}) {
   return renderAdminPage(

@@ -43693,7 +43693,7 @@
           "made_by": {
             "enum": [
               "client",
-              "us",
+              "operator",
               "read_again"
             ],
             "title": "Made By",
@@ -129482,6 +129482,7 @@
     },
     "/v1/lead-stages": {
       "get": {
+        "description": "In a view-as session too: every screen names a stage by these, and refused, an operator\nread \"Goal reached\" where the client on the phone reads their own word.",
         "operationId": "get_stages_v1_lead_stages_get",
         "responses": {
           "200": {

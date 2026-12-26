@@ -39,7 +39,7 @@ _CAN_BE_PUT_BACK: Final = (
 
 #: Who made a version: somebody at the client, somebody here, or our own second reading of a
 #: page or file they had added, which records nobody.
-MadeBy = Literal["client", "us", "read_again"]
+MadeBy = Literal["client", "operator", "read_again"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,8 +106,8 @@ async def list_versions(session: AsyncSession, *, source_id: UUID) -> Versions:
 
 def _made_by(*, kind: str, submitted_by: object, operator: bool) -> MadeBy:
     if submitted_by is None:
-        return "us" if kind == "text" else "read_again"
-    return "us" if operator else "client"
+        return "operator" if kind == "text" else "read_again"
+    return "operator" if operator else "client"
 
 
 async def earlier_counts(session: AsyncSession, source_ids: list[UUID]) -> dict[UUID, int]:

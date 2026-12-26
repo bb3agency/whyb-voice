@@ -14211,7 +14211,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every lead stage, by the name this business reads it */
+        /**
+         * Every lead stage, by the name this business reads it
+         * @description In a view-as session too: every screen names a stage by these, and refused, an operator
+         *     read "Goal reached" where the client on the phone reads their own word.
+         */
         get: operations["get_stages_v1_lead_stages_get"];
         /**
          * Name the lead stages in the business's own words
@@ -34129,7 +34133,7 @@ export interface components {
              * Made By
              * @enum {string}
              */
-            made_by: "client" | "us" | "read_again";
+            made_by: "client" | "operator" | "read_again";
             /** Person */
             person: string | null;
             /**
