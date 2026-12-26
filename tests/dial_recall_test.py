@@ -457,6 +457,28 @@ async def test_a_second_press_part_way_through_takes_over_at_the_next_dial(
     assert engine.stopped == refs and told == []
 
 
+async def test_a_second_press_that_could_not_be_queued_does_not_stop_the_first(
+    monkeypatch: pytest.MonkeyPatch, queue: list[dict[str, Any]], told: list[tuple[str, str]]
+) -> None:
+    ref = f"ex-{uuid.uuid4().hex[:8]}"
+    tenant_id, _ = await _tenant_with_dials([{"engine_call_id": ref}])
+    await _only_this_client(monkeypatch, tenant_id)
+    engine = _StubEngine()
+    monkeypatch.setattr(dial_recall, "get_engine", lambda: engine)
+    await halt.queue_dial_recall()
+
+    async def lost(*_args: object) -> str:
+        raise ConnectionError("redis")
+
+    paged: list[str] = []
+    monkeypatch.setattr(halt, "alert", lambda _stage, code, **_kw: paged.append(code))
+    monkeypatch.setattr(halt, "enqueue", lost)
+    await halt.queue_dial_recall()
+    assert paged == ["dial_recall_not_queued"]
+    await _until_quiet(queue)
+    assert engine.stopped == [ref]
+
+
 async def test_a_dial_another_recall_has_stopped_is_not_called_unstoppable(
     monkeypatch: pytest.MonkeyPatch, queue: list[dict[str, Any]], told: list[tuple[str, str]]
 ) -> None:

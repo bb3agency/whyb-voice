@@ -10,12 +10,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Final
-from uuid import uuid4
 
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue
 from apps.api.core.redis import get_redis
+from apps.api.db.base import uuid7
 
 log = get_logger(__name__)
 
@@ -25,6 +25,8 @@ DIAL_RECALL_JOB: Final = "recall_queued_dials"
 #: The newest recall. A recall of many dials is a chain of runs, and only the newest goes on
 #: (`is_newest`): the switch pressed twice must not have two chains asking for the same dials,
 #: and the later one is kept because it also sees what was dialled since the first one looked.
+#: Written once that recall is queued, never before: the older one may only stop for one that
+#: will run. A recall's id is a uuid7, so the newer of two is the greater.
 _NEWEST_KEY: Final = "whyb:dial-recall:newest"
 _NEWEST_TTL_S: Final = 24 * 3600
 
@@ -39,18 +41,19 @@ async def queue_dial_recall() -> None:
     and refusing now would tell an operator the switch did not throw when it did.
     `dial_recall_not_queued` is the row in `runbooks/alarm-index.md`.
     """
-    recall = uuid4().hex
+    recall = uuid7().hex
+    if not await go_on_with_recall({"recall": recall}):
+        return
     try:
         await get_redis().set(_NEWEST_KEY, recall, ex=_NEWEST_TTL_S)
     except Exception as exc:
         # An older recall may then go on beside this one: dials asked twice, none left out.
         log.warning("dial_recall_not_marked_newest", extra={"error": type(exc).__name__})
-    await go_on_with_recall({"recall": recall})
 
 
-async def go_on_with_recall(payload: Mapping[str, Any]) -> None:
+async def go_on_with_recall(payload: Mapping[str, Any]) -> bool:
     """Queue one run of a recall: its first, or the one after a run that did not reach every
-    dial. Never raises, for `queue_dial_recall`'s reason."""
+    dial. False when it could not be. Never raises, for `queue_dial_recall`'s reason."""
     try:
         await enqueue(DIAL_RECALL_JOB, dict(payload))
     except Exception as exc:
@@ -63,6 +66,8 @@ async def go_on_with_recall(payload: Mapping[str, Any]) -> None:
                 "platform will ring unless the halt is re-posted"
             ),
         )
+        return False
+    return True
 
 
 async def is_newest(recall: str | None) -> bool:
@@ -75,7 +80,7 @@ async def is_newest(recall: str | None) -> bool:
     except Exception as exc:
         log.warning("dial_recall_newest_unread", extra={"error": type(exc).__name__})
         return True
-    return newest is None or str(newest) == recall
+    return newest is None or str(newest) <= recall
 
 
 __all__ = ["DIAL_RECALL_JOB", "go_on_with_recall", "is_newest", "queue_dial_recall"]
