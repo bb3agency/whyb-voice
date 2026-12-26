@@ -496,7 +496,7 @@ async def _refuse_taken_address(
         raise ProblemError.conflict(
             "invitation_already_pending",
             "There is already an unused invitation for that address.",
-            remediation="Press Send again beside it for a new link, or Cancel invite first.",
+            remediation="Send it again from the list of people for a new link, or cancel it first.",
         )
 
 
