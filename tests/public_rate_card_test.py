@@ -33,6 +33,8 @@ from pathlib import Path
 import pytest
 from apps.api.billing.credit_packs import PACK_CATALOGUE, pack_talk_time_minutes
 from apps.api.billing.payment_routes import (
+    _NOT_YET_OPENED_NOTICE,
+    _UNPRICED_VOICE_NOTICE,
     RATE_CARD_CACHE_CONTROL,
     CreditPackOut,
     CreditPacksOut,
@@ -254,3 +256,10 @@ async def test_a_bearer_or_org_header_changes_nothing() -> None:
         )
     assert decorated.status_code == 200, decorated.text
     assert decorated.json() == plain
+
+
+def test_a_voice_that_is_not_open_is_said_so_to_somebody_with_no_account() -> None:
+    """The sentence stands on the public home and pricing pages, whose reader has no account."""
+    for sentence in (_NOT_YET_OPENED_NOTICE, _UNPRICED_VOICE_NOTICE):
+        assert sentence.startswith("Not open yet")
+        assert "your account" not in sentence

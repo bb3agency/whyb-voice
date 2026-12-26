@@ -788,7 +788,7 @@ _UNPRICED_VOICE_NOTICE: Final = (
 )
 #: On an engine whose own voices are sold by band (D-681), a rung no band is sold as.
 _NOT_YET_OPENED_NOTICE: Final = (
-    "Not open on your account yet. Credit you buy today keeps its rate, and moving an agent "
+    "Not open yet. Credit you buy today keeps its rate, and moving an agent "
     "onto it later costs nothing."
 )
 
