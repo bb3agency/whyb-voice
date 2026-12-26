@@ -264,6 +264,7 @@ import {
   NO_ACCOUNT_READINESS,
   ROSTER_READINESS_PATH,
   BILLING_ADDRESS,
+  NOTES_LANGUAGE,
 } from "./fixtures/sharedReads";
 import { operatorEngineCatalogue } from "./fixtures/engineCatalogue";
 import { noneReady, notShared } from "./fixtures/actions";
@@ -2576,6 +2577,7 @@ const CLIENT_SCREENS: Screen[] = [
         forwarded_to_phone: false,
         not_placed_reason: null,
         translation_state: "not_needed",
+        notes_language: "en-IN",
         language: "te-IN",
         quality: null,
         signals: [],
@@ -4182,6 +4184,7 @@ const CLIENT_SCREENS: Screen[] = [
       "/v1/invitations": [],
       "/v1/team-alerts/contacts": teamAlertReads()["/v1/team-alerts/contacts"],
       "/v1/organization/call-notices": { ai_disclosure_enabled: true, recording_notice_enabled: false },
+      "/v1/organization/notes-language": NOTES_LANGUAGE,
       "/v1/organization/llm-defaults": clientLlmTiers(),
       "/v1/dnc?limit=500": [],
       "/v1/legal/readiness": LEGAL_READINESS,

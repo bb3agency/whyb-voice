@@ -59,6 +59,7 @@ from whyb_shared.verticals import FactSlot
 from apps.api.agents.test_conversations import PRICE_PATTERN, missing_facts
 from apps.api.copilot.consent import account_content_may_reach_models
 from apps.api.core.errors import ProblemError
+from apps.api.crm.note_language import quote, quotes_shown
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
 from apps.api.insights.detection import topics_in, withheld_topics
@@ -268,12 +269,15 @@ async def _open_questions(
     rows = (await session.execute(text(_GAPS_SQL), {"aid": agent_id, "limit": MAX_QUESTIONS})).all()
     caps = await capabilities_for(session, tenant_id)
     withheld = withheld_topics(caps)
+    # The caller's line in English once their call has it (D-1221); the gap keeps their words.
+    shown = await quotes_shown(session, [r.example for r in rows])
     found: dict[str, Question] = {}
     for r in rows:
         key = str(r.topic_key)
+        example = quote(shown, r.example)
         found[key] = Question(
             key=key,
-            question=_gap_question(key, str(r.label), r.example, withheld, r.wording),
+            question=_gap_question(key, str(r.label), example, withheld, r.wording),
             topic=str(r.label),
             why="callers",
             callers=int(r.calls),
@@ -281,7 +285,7 @@ async def _open_questions(
             agent_ids=tuple(sorted(r.agents)),
             latest_call_id=r.last_call,
             latest_at=r.last_seen,
-            example=(r.example or None),
+            example=(example or None),
         )
 
     # The setup questions ask only for what this business has: no price list from one that

@@ -31,6 +31,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import Mapped, mapped_column
 from whyb_shared.engine import LLM_MODEL_NAMES
+from whyb_shared.languages import built_language_tags
 
 from apps.api.agents.models import (
     TURN_SILENCE_MAX_MS,
@@ -125,6 +126,9 @@ class Organization(PKMixin, TimestampMixin, Base):
         CheckConstraint("slug ~ '^[a-z0-9-]{3,40}$'", name="slug_shape"),
         CheckConstraint(f"status IN {ORG_STATUSES!r}".replace("(", "(", 1), name="status_enum"),
         CheckConstraint(f"plan_tier IN {PLAN_TIERS!r}", name="plan_tier_enum"),
+        CheckConstraint(
+            f"notes_language IN {built_language_tags()!r}", name="notes_language_built"
+        ),
         # How an account first paid (D-697, migration a2f7c4e9d61b), and the two together.
         CheckConstraint(
             f"first_paid_via IS NULL OR first_paid_via IN {FIRST_PAID_VIA!r}",
@@ -349,6 +353,10 @@ class Organization(PKMixin, TimestampMixin, Base):
     #: When it goes (D-1048): `evening` at 20:58 IST with everything since the evening before, or
     #: `morning` at 08:00 IST with the day before.
     owner_digest_slot: Mapped[str] = mapped_column(Text, nullable=False, server_default="evening")
+    #: The language this account reads what we write about its calls in (D-1221): the summary,
+    #: the details, the next step. English until its owner chooses another. Not the language its
+    #: agents speak, and not the screens', which are English.
+    notes_language: Mapped[str] = mapped_column(Text, nullable=False, server_default="en-IN")
     #: THE ACCOUNT'S OUTBOUND IS SERVICE/TRANSACTIONAL, AND THE GATE ENFORCES IT (D-624).
     #:
     #: ⚠ **THIS COLUMN EXISTS BECAUSE A BACKSTOP WAS REMOVED, AND IT IS THE ONLY THING THAT

@@ -11714,6 +11714,10 @@
             ],
             "title": "Not Placed Reason"
           },
+          "notes_language": {
+            "title": "Notes Language",
+            "type": "string"
+          },
           "outcome_tag": {
             "anyOf": [
               {
@@ -11909,6 +11913,7 @@
           "unclear_fields",
           "next_step_by",
           "goal",
+          "notes_language",
           "insights",
           "translation_state",
           "language",
@@ -51804,6 +51809,65 @@
           "restorable"
         ],
         "title": "NoteOut",
+        "type": "object"
+      },
+      "NotesLanguageChoice": {
+        "additionalProperties": false,
+        "description": "One language an account may read its notes in, by our tag and its plain name.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "name"
+        ],
+        "title": "NotesLanguageChoice",
+        "type": "object"
+      },
+      "NotesLanguageIn": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "maxLength": 20,
+            "minLength": 2,
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "NotesLanguageIn",
+        "type": "object"
+      },
+      "NotesLanguageOut": {
+        "additionalProperties": false,
+        "description": "The language what we write about calls is in (D-1221), and what it may be.",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/NotesLanguageChoice"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "choices"
+        ],
+        "title": "NotesLanguageOut",
         "type": "object"
       },
       "NotesOut": {
@@ -140495,6 +140559,72 @@
         "summary": "Choose the AI model tier this account's agents run by default",
         "tags": [
           "agents"
+        ],
+        "x-whyb-permission": "org:manage"
+      }
+    },
+    "/v1/organization/notes-language": {
+      "get": {
+        "description": "The language of what we write about calls: summaries, details, next steps, key moments. English for every account until its owner chooses another. A transcript stays as it was spoken, and nothing said or sent to a caller changes. New calls follow at once; calls of the last 30 days follow in the background, newest first.",
+        "operationId": "get_notes_language_v1_organization_notes_language_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesLanguageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "The language this account reads its call notes in (D-1221)",
+        "tags": [
+          "crm"
+        ],
+        "x-whyb-permission": "org:read"
+      },
+      "put": {
+        "description": "The language of what we write about calls: summaries, details, next steps, key moments. English for every account until its owner chooses another. A transcript stays as it was spoken, and nothing said or sent to a caller changes. New calls follow at once; calls of the last 30 days follow in the background, newest first.",
+        "operationId": "set_notes_language_v1_organization_notes_language_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotesLanguageIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotesLanguageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "RFC-9457 problem+json"
+          }
+        },
+        "summary": "Choose the language this account reads its call notes in (D-1221)",
+        "tags": [
+          "crm"
         ],
         "x-whyb-permission": "org:manage"
       }

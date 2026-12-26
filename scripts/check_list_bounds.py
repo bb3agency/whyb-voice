@@ -316,7 +316,13 @@ _HEALER_INCIDENT = BoundedByConstruction(
     by="one problem's script lines at fault, at most healer/board.SCRIPT_LINES_MAX."
 )
 
+_NOTES_LANGUAGES = BoundedByConstruction(
+    by="the languages built into the product, seven today (`crm/note_language.offered`)."
+)
+
 BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
+    "GET /v1/organization/notes-language": _NOTES_LANGUAGES,
+    "PUT /v1/organization/notes-language": _NOTES_LANGUAGES,
     "GET /v1/ops/loop-place": _LOOP_PLACES,
     "GET /v1/ops/engine-drift/agents": BoundedByConstruction(
         by="the SQL's own LIMIT, `agents/reconciliation.DRIFTED_AGENTS_LIMIT` (50); the count "

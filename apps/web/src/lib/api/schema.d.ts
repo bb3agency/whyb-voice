@@ -18344,6 +18344,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organization/notes-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The language this account reads its call notes in (D-1221)
+         * @description The language of what we write about calls: summaries, details, next steps, key moments. English for every account until its owner chooses another. A transcript stays as it was spoken, and nothing said or sent to a caller changes. New calls follow at once; calls of the last 30 days follow in the background, newest first.
+         */
+        get: operations["get_notes_language_v1_organization_notes_language_get"];
+        /**
+         * Choose the language this account reads its call notes in (D-1221)
+         * @description The language of what we write about calls: summaries, details, next steps, key moments. English for every account until its owner chooses another. A transcript stays as it was spoken, and nothing said or sent to a caller changes. New calls follow at once; calls of the last 30 days follow in the background, newest first.
+         */
+        put: operations["set_notes_language_v1_organization_notes_language_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/performance": {
         parameters: {
             query?: never;
@@ -22912,6 +22936,8 @@ export interface components {
             next_step_by: ("business" | "caller" | "nobody") | null;
             /** Not Placed Reason */
             not_placed_reason: string | null;
+            /** Notes Language */
+            notes_language: string;
             /** Outcome Tag */
             outcome_tag?: ("call_back_booked" | "needs_you" | "answered" | "transferred" | "hung_up_early" | "missed") | null;
             quality: components["schemas"]["CallQualityOut"] | null;
@@ -37256,6 +37282,31 @@ export interface components {
             still_in_scripts?: components["schemas"]["ScriptStillSaysOut"][];
             /** Version */
             version: number;
+        };
+        /**
+         * NotesLanguageChoice
+         * @description One language an account may read its notes in, by our tag and its plain name.
+         */
+        NotesLanguageChoice: {
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+        };
+        /** NotesLanguageIn */
+        NotesLanguageIn: {
+            /** Language */
+            language: string;
+        };
+        /**
+         * NotesLanguageOut
+         * @description The language what we write about calls is in (D-1221), and what it may be.
+         */
+        NotesLanguageOut: {
+            /** Choices */
+            choices: components["schemas"]["NotesLanguageChoice"][];
+            /** Language */
+            language: string;
         };
         /** NotesOut */
         NotesOut: {
@@ -85473,6 +85524,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientLlmDefaultsOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_notes_language_v1_organization_notes_language_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotesLanguageOut"];
+                };
+            };
+            /** @description RFC-9457 problem+json */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    set_notes_language_v1_organization_notes_language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotesLanguageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotesLanguageOut"];
                 };
             };
             /** @description RFC-9457 problem+json */

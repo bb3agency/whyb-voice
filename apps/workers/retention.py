@@ -297,7 +297,7 @@ DERIVED_COPIES: Mapping[str, tuple[str, ...]] = {
         # the engine's insights (the customer's objections in their words) are all prose about
         # the conversation, and `transcript_turns.text_en` is the conversation itself in
         # English: the transcript's clock, every one.
-        "calls.summary+summary_local+headline+next_step+goal_reason+insights",
+        "calls.summary+summary_local+headline+next_step+goal_reason+insights+notes_local",
         "transcript_turns.text_en",
         # The same call heard a second time for an operator (D-1175).
         "recording_hearings.words",
@@ -764,6 +764,7 @@ def _reading_holds_words(row: str = "") -> str:
     caller said."""
     return (
         f"({row}data <> '{{}}'::jsonb OR {row}unlisted IS NOT NULL "
+        f"OR {row}data_said IS NOT NULL "
         f"OR COALESCE({row}moments, '[]'::jsonb) <> '[]'::jsonb "
         f"OR {row}errors IS NOT NULL OR {row}needs_review IS NOT NULL)"
     )
@@ -803,7 +804,7 @@ SELECT r.data_category, r.ttl_days, r.action,
       SELECT 1 FROM calls c
       WHERE (c.summary IS NOT NULL OR c.summary_local IS NOT NULL
         OR c.headline IS NOT NULL OR c.next_step IS NOT NULL OR c.goal_reason IS NOT NULL
-        OR c.insights IS NOT NULL)
+        OR c.insights IS NOT NULL OR c.notes_local IS NOT NULL)
         AND {_CLOCK} < now() - make_interval(days => r.ttl_days))
       -- The vector projection of the TRANSCRIPT scopes, on this same clock (D-503). Asked
       -- in the PROBE and not only in the arm, because a category the probe reports as
@@ -1351,11 +1352,11 @@ WHERE id IN (
 # already treats it as personal data.
 _SUMMARY_SQL = f"""
 UPDATE calls SET summary = NULL, summary_local = NULL, headline = NULL, next_step = NULL,
-  goal_reason = NULL,
+  goal_reason = NULL, notes_local = NULL,
   insights = NULL, updated_at = now() WHERE id IN (
   SELECT c.id FROM calls c WHERE (c.summary IS NOT NULL OR c.summary_local IS NOT NULL
     OR c.headline IS NOT NULL OR c.next_step IS NOT NULL OR c.goal_reason IS NOT NULL
-    OR c.insights IS NOT NULL)
+    OR c.insights IS NOT NULL OR c.notes_local IS NOT NULL)
     AND {_CLOCK} < :cutoff
   ORDER BY {_CLOCK} LIMIT :batch)
 """
@@ -1443,7 +1444,8 @@ WITH picked AS MATERIALIZED (
     AND left(phone_e164, length(:anon)) <> :anon
   ORDER BY updated_at LIMIT :batch FOR UPDATE SKIP LOCKED)
 UPDATE leads SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12), name = NULL,
-  data = '{}'::jsonb, deleted_at = COALESCE(deleted_at, now()), updated_at = now()
+  data = '{}'::jsonb, data_said = NULL, deleted_at = COALESCE(deleted_at, now()),
+  updated_at = now()
 WHERE id IN (SELECT id FROM picked)
 """
 
@@ -1578,7 +1580,7 @@ WITH picked AS MATERIALIZED (
     + """
 UPDATE call_extractions
    SET data = '{}'::jsonb, moments = NULL, errors = NULL, needs_review = NULL,
-       unlisted = NULL, scrubbed_at = now(), updated_at = now()
+       unlisted = NULL, data_said = NULL, scrubbed_at = now(), updated_at = now()
 WHERE id IN (SELECT id FROM picked)
 """
 )
@@ -3485,7 +3487,7 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                     # sweep would then try to delete them again.
                     "transfer_recording_url = NULL, "
                     "summary = NULL, summary_local = NULL, headline = NULL, next_step = NULL, "
-                    "goal_reason = NULL, "
+                    "goal_reason = NULL, notes_local = NULL, "
                     "insights = NULL, "
                     "erased_subject_ref = :ref, updated_at = now() "
                     "WHERE id = ANY(:ids)"
@@ -3506,7 +3508,8 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
                     # of one per sweep, which is how the marker stays true when the next
                     # reader asks a question the erasure predicate does not answer.
                     "UPDATE call_extractions SET data = '{}'::jsonb, moments = NULL, "
-                    "errors = NULL, needs_review = NULL, unlisted = NULL, scrubbed_at = now(), "
+                    "errors = NULL, needs_review = NULL, unlisted = NULL, data_said = NULL, "
+                    "scrubbed_at = now(), "
                     "updated_at = now() "
                     f"WHERE call_id = ANY(:ids) AND {_reading_holds_words()}"
                 ),
@@ -3536,7 +3539,8 @@ async def execute_deletion_request(ctx: dict[str, Any], payload: dict[str, Any])
             await session.execute(
                 text(
                     "UPDATE leads SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12), "
-                    "name = NULL, data = '{}'::jsonb, deleted_at = now(), updated_at = now() "
+                    "name = NULL, data = '{}'::jsonb, data_said = NULL, deleted_at = now(), "
+                    "updated_at = now() "
                     "WHERE id = ANY(:ids)"
                 ),
                 {"ids": list(leads), "anon": ANONYMIZED_PHONE[:9]},
@@ -4162,7 +4166,7 @@ async def _erase_tenant_calls(
                 # gives (D-533).
                 "transfer_recording_url = NULL, "
                 "summary = NULL, summary_local = NULL, headline = NULL, next_step = NULL, "
-                "goal_reason = NULL, "
+                "goal_reason = NULL, notes_local = NULL, "
                 "insights = NULL, "
                 "updated_at = now() WHERE id = ANY(:ids)"
             ),
@@ -4175,7 +4179,8 @@ async def _erase_tenant_calls(
                 # `scrubbed_at`, as in both sweeps above — one definition of "we
                 # destroyed this extraction", recorded by every path that does it.
                 "UPDATE call_extractions SET data = '{}'::jsonb, moments = NULL, "
-                "errors = NULL, needs_review = NULL, unlisted = NULL, scrubbed_at = now(), "
+                "errors = NULL, needs_review = NULL, unlisted = NULL, data_said = NULL, "
+                "scrubbed_at = now(), "
                 "updated_at = now() "
                 f"WHERE call_id = ANY(:ids) AND {_reading_holds_words()}"
             ),
@@ -4239,7 +4244,8 @@ async def _erase_tenant_leads(session: AsyncSession, *, tenant_id: UUID) -> tupl
         await session.execute(
             text(
                 "UPDATE leads SET phone_e164 = :anon || right(replace(id::text, '-', ''), 12), "
-                "name = NULL, data = '{}'::jsonb, deleted_at = COALESCE(deleted_at, now()), "
+                "name = NULL, data = '{}'::jsonb, data_said = NULL, "
+                "deleted_at = COALESCE(deleted_at, now()), "
                 "updated_at = now() WHERE id = ANY(:ids)"
             ),
             {"ids": lead_ids, "anon": anon},

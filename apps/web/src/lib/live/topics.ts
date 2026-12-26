@@ -425,6 +425,8 @@ export const TOPIC_FAMILIES: Record<LiveTopic, readonly string[]> = {
     "lead-call-permission",
     // The call notices every call opens with are on `organizations` too (D-1021).
     "call-notices",
+    // The language our notes about calls are in is on `organizations` (D-1221).
+    "notes-language",
     // Every agent's row reads them, with its first words and the accepted memory statement; so
     // do the privacy notices, beside how long calls are kept.
     "agent",

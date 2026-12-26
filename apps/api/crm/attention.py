@@ -81,6 +81,7 @@ from apps.api.core.logging import get_logger
 from apps.api.crm import cut_short_people
 from apps.api.crm.cut_short_people import WAITING_OTHERS_SQL
 from apps.api.crm.lead_definition import BECAME_LEADS_SQL, REAL_CALL_SQL
+from apps.api.crm.note_language import shown_note
 from apps.api.crm.schemas import AttentionKind
 from apps.api.crm.stage_labels import stage_labels
 from apps.api.db.session import session_tenant
@@ -1122,7 +1123,8 @@ async def calls_needing_you(
     rows = (
         await session.execute(
             text(
-                "SELECT c.id, l.name, c.next_step, c.created_at, count(*) OVER () AS matching "
+                f"SELECT c.id, l.name, {shown_note('c', 'next_step')}, c.created_at, "
+                "count(*) OVER () AS matching "
                 "FROM calls c LEFT JOIN leads l ON l.id = c.lead_id AND l.deleted_at IS NULL "
                 "WHERE (c.outcome_tag = 'needs_you' OR c.follow_up_state = 'needs_you') "
                 "  AND c.follow_up_state IS DISTINCT FROM 'resolved' "

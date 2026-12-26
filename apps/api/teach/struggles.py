@@ -22,6 +22,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.crm.note_language import quote, quotes_shown, shown_note
 from apps.api.crm.outcomes import HANDOFF_CONNECTED
 
 #: How far back the "needed you" calls go. Older ones were followed up or are history.
@@ -89,6 +90,7 @@ async def list_struggles(
             params,
         )
     ).all()
+    shown = await quotes_shown(session, [q for r in gap_rows for q in (r[5], r[6])])
     out = [
         Struggle(
             id=r[0],
@@ -97,8 +99,8 @@ async def list_struggles(
             agent_id=r[1],
             agent_name=r[2],
             topic=r[3],
-            question=r[5] or None,
-            answer=r[6] or None,
+            question=quote(shown, r[5]) or None,
+            answer=quote(shown, r[6]) or None,
             times=int(r[7]),
             calls=int(r[8]),
             last_call_id=r[10],
@@ -120,7 +122,7 @@ async def list_struggles(
     call_rows = (
         await session.execute(
             text(
-                "SELECT c.id, c.agent_id, a.name, c.headline, "
+                f"SELECT c.id, c.agent_id, a.name, {shown_note('c', 'headline')}, "
                 "  COALESCE(c.ended_at, c.started_at, c.created_at) AS at "
                 "FROM calls c LEFT JOIN agents a ON a.id = c.agent_id "
                 "WHERE c.outcome_tag = 'needs_you' AND c.forwarding_test_id IS NULL "

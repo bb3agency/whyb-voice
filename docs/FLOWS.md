@@ -543,6 +543,20 @@ A provider failure is retried at 30 s and 120 s; after the third the call stays 
 with its own-language summary ("No English yet", "Try again"), the hourly backfill tries it
 once more, and `call_language_pass_exhausted` is an `attention` row, never a mail.
 
+**In the language the account reads (D-1221).** `organizations.notes_language` is English until
+the owner chooses another on Settings. On an English account, a call held in another language has
+its text details read twice in the one request: in the caller's own words, which the checks
+compare with the call, and in English, which `call_notes.in_english` puts in last, so the lead,
+the alerts and `call.completed` carry English from the start. What that request could not give is
+owed to the notes pass (`call_notes.settle_notes`), which the language pass's job runs after it,
+or a job of its own (`notes_only`): another language's summary, headline, next step, goal reason
+and moment names, and any detail still in the caller's words. A provider failure is retried on
+the same ladder, then left to the hourly backfill, which also finds every call of the last 30 days
+whose notes are not in the account's language now. Per consumer: on an account that does not read
+English the alerts and `call.completed` go out at once in English and one `call.updated` follows;
+the backfill sends nothing. A message to the caller, the details an agent is told before ringing,
+filters and Follow-up conditions read the caller's own words (`crm/note_language.said_first`).
+
 **What a call came to (D-836).** Two readings, stored side by side. `calls.outcome_tag` is
 decided from facts (`crm/outcomes.derive_outcome`: missed, call_back_booked, transferred,
 needs_you, hung_up_early, else the model's hint, usually answered) and is the same for every
