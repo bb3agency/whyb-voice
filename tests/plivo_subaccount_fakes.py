@@ -10,6 +10,7 @@ that keeps `numbers` and `applications` dicts; `PlivoReseller` is it on its own.
 from __future__ import annotations
 
 import json
+import re
 import uuid
 from typing import Any
 
@@ -22,8 +23,28 @@ _OTHER_ACCOUNT = (
 )
 
 
+_APP_NAME = re.compile(r"[A-Za-z0-9_-]+")
+
+
 def _error(status: int, what: str) -> httpx.Response:
     return httpx.Response(status, json={"api_id": str(uuid.uuid4()), "error": what})
+
+
+def _page(request: httpx.Request, rows: list[dict[str, Any]]) -> httpx.Response:
+    """ "Results per page. Maximum 20", from `offset`."""
+    offset = int(request.url.params.get("offset", 0))
+    limit = int(request.url.params.get("limit", 20))
+    assert limit <= 20, "Maximum 20."
+    meta = {"total_count": len(rows), "limit": limit, "offset": offset}
+    return httpx.Response(200, json={"meta": meta, "objects": rows[offset : offset + limit]})
+
+
+def _application(held: dict[str, Any]) -> dict[str, Any]:
+    """The Application object: the sub-account under the name its page's example gives it."""
+    return {
+        **{k: v for k, v in held.items() if k != "subaccount"},
+        "sub_account": held["subaccount"],
+    }
 
 
 class SubaccountRoutes:
@@ -33,6 +54,9 @@ class SubaccountRoutes:
     def _init_subaccounts(self) -> None:
         self.subaccounts: dict[str, dict[str, Any]] = {}
         self.voice_apps: dict[str, dict[str, Any]] = {}
+        #: Whether a listed application says which sub-account it is on. The page's example of a
+        #: list leaves it out, and its example of one application read by its id has it.
+        self.lists_say_whose = False
         #: Each sub-account deleted, with the `cascade` it was asked with.
         self.deleted_subaccounts: list[tuple[str, str | None]] = []
 
@@ -62,7 +86,7 @@ class SubaccountRoutes:
             rows = [
                 r for r in self.numbers.values() if owner is None or r.get("subaccount") == owner
             ]
-            return httpx.Response(200, json={"meta": {"total_count": len(rows)}, "objects": rows})
+            return _page(request, rows)
         if path.startswith("/Number/"):
             return self._number(request, path.split("/")[2])
         return None
@@ -76,17 +100,7 @@ class SubaccountRoutes:
                 return httpx.Response(
                     201, json={"auth_id": made, "auth_token": token, "message": "created"}
                 )
-            rows = list(self.subaccounts.values())
-            offset = int(request.url.params.get("offset", 0))
-            limit = int(request.url.params.get("limit", 20))
-            assert limit <= 20, "Maximum 20."
-            return httpx.Response(
-                200,
-                json={
-                    "meta": {"total_count": len(rows), "limit": limit, "offset": offset},
-                    "objects": rows[offset : offset + limit],
-                },
-            )
+            return _page(request, list(self.subaccounts.values()))
         row = self.subaccounts.get(auth_id)
         if row is None:
             return _error(404, "not found")
@@ -114,6 +128,9 @@ class SubaccountRoutes:
                 owner = body.get("subaccount")
                 if owner is not None and owner not in self.subaccounts:
                     return _error(400, f"There is no subaccount with auth_id {owner}")
+                # Create: both required, and the name's characters.
+                assert body.get("answer_url"), "answer_url is required"
+                assert _APP_NAME.fullmatch(body["app_name"]), "alphanumeric, hyphen, underscore"
                 # Over the main account and its sub-accounts together: the live account's own
                 # words, 26 Dec 2026. The application page does not say it.
                 if any(a["app_name"] == body["app_name"] for a in self.voice_apps.values()):
@@ -131,23 +148,20 @@ class SubaccountRoutes:
                 for a in self.voice_apps.values()
                 if a["app_name"].startswith(name) and (owner is None or a["subaccount"] == owner)
             ]
-            offset = int(request.url.params.get("offset", 0))
-            limit = int(request.url.params.get("limit", 20))
-            assert limit <= 20, "Maximum 20."
-            return httpx.Response(
-                200,
-                json={
-                    "meta": {"total_count": len(rows), "limit": limit, "offset": offset},
-                    "objects": rows[offset : offset + limit],
-                },
-            )
+            return _page(request, [self._as_listed(a) for a in rows])
         if ident not in self.voice_apps:
             return _error(404, "not found")
+        if request.method == "GET":
+            return httpx.Response(200, json=_application(self.voice_apps[ident]))
         if request.method == "DELETE":
             del self.voice_apps[ident]
             return httpx.Response(204)
         self.voice_apps[ident] |= json.loads(request.content)
         return httpx.Response(202, json={"message": "changed"})
+
+    def _as_listed(self, application: dict[str, Any]) -> dict[str, Any]:
+        row = _application(application)
+        return row if self.lists_say_whose else {k: v for k, v in row.items() if k != "sub_account"}
 
     def _number(self, request: httpx.Request, number: str) -> httpx.Response:
         held = self.numbers.get(number)
@@ -234,7 +248,10 @@ class PlivoReseller(SubaccountRoutes):
         for sub in self.subaccounts:
             prefix = f"/v1/Account/{sub}/Call/"
             if request.url.path == prefix and request.method == "POST":
-                self.sub_dials.setdefault(sub, []).append(json.loads(request.content))
+                body = json.loads(request.content)
+                if (refused := self._dial_refused(sub, body["from"])) is not None:
+                    return refused
+                self.sub_dials.setdefault(sub, []).append(body)
                 made = f"r-{len(self.sub_dials[sub])}"
                 return httpx.Response(201, json={"message": "call fired", "request_uuid": made})
             if request.url.path.startswith(prefix):
@@ -263,6 +280,24 @@ class PlivoReseller(SubaccountRoutes):
         if path.startswith("/PhoneNumber/") and request.method == "POST":
             return self._rent(path.split("/")[2], json.loads(request.content))
         raise AssertionError(f"Plivo's pages describe no {request.method} {path}")
+
+    def _dial_refused(self, sub: str, caller_id: str) -> httpx.Response | None:
+        """Make a Call, "India Compliance Errors"."""
+        held = self.numbers.get(caller_id)
+        if held is None or held.get("subaccount") != sub:
+            return _error(
+                400,
+                f"from parameter is invalid. +{caller_id} is not associated with your account. "
+                "Use a phone number rented on your account.",
+            )
+        papers = self.applications.get(held.get("compliance_application_id") or "")
+        if papers is None or papers["status"] != "accepted":
+            return _error(
+                400,
+                f"from number +{caller_id} cannot place calls as its compliance application is not "
+                "in 'accepted' status.",
+            )
+        return None
 
     def _paper(self, request: httpx.Request, ref: str) -> httpx.Response:
         row = self.applications.get(ref)

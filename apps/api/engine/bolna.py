@@ -2287,7 +2287,7 @@ class BolnaEngine:
         require_capability("numbers", engine=self)
         payload = await self.request("GET", "/compliance/list", route="/compliance/list")
         found: list[NumberApplication] = []
-        for row in _rows(payload, "applications", "compliance_applications"):
+        for row in _listed(payload, "applications", "compliance_applications"):
             ref = _text(row.get("id"))
             if ref is None:
                 continue

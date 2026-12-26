@@ -59,6 +59,23 @@ def subaccount_of(row: Mapping[str, Any]) -> str | None:
     return found if _AUTH_ID.match(found) else None
 
 
+async def application_owned(request: Request, row: dict[str, Any]) -> dict[str, Any]:
+    """A listed application with the sub-account it is on. The page's example of one in a list
+    leaves `sub_account` out and its example of one read by its id has it (`account_api_
+    application.md`, List and Retrieve, mirrored 2 Dec 2026), so a row that does not say is read by
+    its id. Taken as nobody's, a client's own application is never found, and Plivo refuses the
+    second of its name: no second number, no attach."""
+    if {"sub_account", "subaccount"} & row.keys():
+        return row
+    found = await request(
+        "GET",
+        f"/Application/{quote(str(row['app_id']), safe='')}/",
+        route="/Application/{id}/",
+        absent_is_success=True,
+    )
+    return {**row, **found}
+
+
 @dataclass(frozen=True, slots=True)
 class Subaccount:
     auth_id: str
@@ -163,7 +180,8 @@ class PlivoSubaccounts:
                 key="objects",
                 params={"subaccount": auth_id},
             )
-            if row.get("app_id") and subaccount_of(row) == auth_id
+            if row.get("app_id")
+            and subaccount_of(await application_owned(self._request, row)) == auth_id
         ]
 
     async def delete_application(self, app_id: str) -> None:
@@ -223,6 +241,7 @@ __all__ = [
     "NAME_PREFIX",
     "PlivoSubaccounts",
     "Subaccount",
+    "application_owned",
     "subaccount_name",
     "subaccount_of",
 ]

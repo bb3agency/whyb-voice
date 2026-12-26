@@ -57,13 +57,18 @@ from apps.api.engine.carrier_refusals import (
 from apps.api.engine.dial_pace import take_dial_slot
 from apps.api.engine.number_papers import PLIVO_NUMBER_TYPE, application_not_accepted
 from apps.api.engine.number_shapes import renting_carrier
-from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, subaccount_of
+from apps.api.engine.plivo_subaccounts import (
+    PlivoSubaccounts,
+    application_owned,
+    subaccount_of,
+)
 from apps.api.engine.plivo_units import DOCUMENTED, confirmed_currency, plivo_inr_per_usd
 from apps.api.engine.vendor_http import (
     REQUEST_TIMEOUT_S,
     EngineRateLimitedError,
     EngineRejectedError,
     listed_rows,
+    unreadable_answer,
     vendor_request,
 )
 from apps.api.reliability.call_claims import (
@@ -1143,11 +1148,11 @@ class PlivoCarrier:
             )
             rows = listed_rows(page, "objects")
             for row in rows:
-                if (
-                    row.get("app_name") == name
-                    and row.get("app_id")
-                    and subaccount_of(row) == subaccount
-                ):
+                if row.get("app_name") != name or not row.get("app_id"):
+                    continue
+                if subaccount is not None:
+                    row = await application_owned(self.request, row)
+                if subaccount_of(row) == subaccount:
                     return row
             offset += len(rows)
             total = (page.get("meta") or {}).get("total_count")
@@ -1270,6 +1275,10 @@ class _SubaccountScope(PlivoCarrier):
 
     async def every_account(self) -> tuple[list[PlivoCarrier], int]:
         return [self], 0
+
+
+#: Where paging Exotel's list of numbers stops: a list that never ends is not read as whole.
+_EXOTEL_MOST_PAGES: Final = 40
 
 
 class ExotelCarrier:
@@ -1463,22 +1472,37 @@ class ExotelCarrier:
         )
 
     async def numbers(self) -> Sequence[ProvisionedNumber]:
-        found = await self._request(
-            "GET",
-            "/IncomingPhoneNumbers",
-            route="/IncomingPhoneNumbers",
-            version="v2_beta/Accounts",
-        )
-        return [
-            ProvisionedNumber(
-                e164=plus(row.get("phone_number")),
-                provider="exotel",
-                engine_number_ref=str(row["sid"]),
-                engine_owned=True,
+        """Every number of the account. The answer states its `page` and `page_size` (50,
+        `exotel/exophones_api-reference_list-numbers.md`) and names no parameter for the next one,
+        so `page` is asked for by the name it is answered under. A full page that brings nothing
+        new is a list we could not read to its end, and raises: the numbers left out would be
+        reported as gone."""
+        held: dict[str, ProvisionedNumber] = {}
+        for number in range(_EXOTEL_MOST_PAGES):
+            found = await self._request(
+                "GET",
+                "/IncomingPhoneNumbers",
+                route="/IncomingPhoneNumbers",
+                version="v2_beta/Accounts",
+                params={"page": number} if number else {},
             )
-            for row in found.get("data") or found.get("incoming_phone_numbers") or ()
-            if isinstance(row, dict) and row.get("sid") and row.get("phone_number")
-        ]
+            key = "data" if "data" in found else "incoming_phone_numbers"
+            rows = listed_rows(found, key)
+            fresh = {str(row["sid"]): row for row in rows if row.get("sid")}.keys() - held.keys()
+            for row in rows:
+                if row.get("sid") and row.get("phone_number"):
+                    held[str(row["sid"])] = ProvisionedNumber(
+                        e164=plus(row.get("phone_number")),
+                        provider="exotel",
+                        engine_number_ref=str(row["sid"]),
+                        engine_owned=True,
+                    )
+            size = found.get("page_size")
+            if not isinstance(size, int) or len(rows) < size:
+                return list(held.values())
+            if not fresh:
+                break
+        raise unreadable_answer("a list of numbers cut short")
 
     async def answer_here(self, e164: E164, ref: str, *, on: bool) -> None:
         """Point the number at the flow whose Voicebot step asks us for the stream address.

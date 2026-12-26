@@ -911,3 +911,28 @@ async def test_exotel_notes_a_caller_our_loop_cannot_take_and_still_gives_the_ad
     answer = await hooks.get(_at("exotel/answer", **asked))
     assert _claim_in(answer.json()["url"]).carrier_call_id == "ex-7"
     assert noted == [("ex-7", "loop_full")]
+
+
+def _exotel_numbers(count: int, *, pages: bool, size: int = 50) -> Answer:
+    """The list as its page shows it: `page`, `page_size`, `incoming_phone_numbers`."""
+    rows = [{"sid": f"s{n}", "phone_number": f"+9180{n:08d}"} for n in range(count)]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        page = int(request.url.params.get("page", 0)) if pages else 0
+        shown = rows[page * size : (page + 1) * size]
+        body = {"page": page, "page_size": size, "incoming_phone_numbers": shown}
+        return httpx.Response(200, json=body)
+
+    return answer
+
+
+async def test_exotels_numbers_are_read_past_the_first_page_or_not_called_all() -> None:
+    """Numbers left on a page nobody read would be reported as gone from the account."""
+    for count in (3, 50, 120):
+        held = await ExotelCarrier(_client(_exotel_numbers(count, pages=True), [])).numbers()
+        assert len(held) == count
+    with pytest.raises(ProblemError) as cut:
+        await ExotelCarrier(_client(_exotel_numbers(120, pages=False), [])).numbers()
+    assert cut.value.code == "engine_bad_response"
+    with pytest.raises(ProblemError):
+        await ExotelCarrier(_client(_always(200, {"error": "try later"}), [])).numbers()
