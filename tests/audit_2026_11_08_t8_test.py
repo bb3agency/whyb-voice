@@ -221,7 +221,7 @@ async def test_a_page_whose_record_fails_is_not_sent_again(
             app_env="test",
         ),
     )
-    monkeypatch.setattr(healer, "_founder_destination", _founder)
+    monkeypatch.setattr(healer, "founder_destination", _founder)
     monkeypatch.setattr(whatsapp, "get_whatsapp_transport", lambda: _Transport())
     monkeypatch.setattr(ledger, "record", _record_fails)
     try:

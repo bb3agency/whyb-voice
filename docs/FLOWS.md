@@ -1187,9 +1187,14 @@ test fails when the two differ or a new kind has no entry.
    that one rule out and a different one is tried. Calls from before the rule was published to the
    agent's lines, or of an engine no longer in use, decide nothing. An operator can take one rule
    out of one agent on Ops, Call mistakes ("Rules tried"); it is not tried on that agent again.
-6. **A person**, when the tries are used up (`speech_heal_max_tries`), or when the same rule won on
+   Once the tries are used up (`speech_heal_max_tries`) the best rule goes in once on trial: the one
+   that made the mistake rarer on its replays, or, where no replay can judge the mistake, the first
+   ready one (D-1224). Its calls decide, as for any other rule.
+6. **A person**, when that rule failed on calls too or no rule helps, or when the same rule won on
    several agents, which makes it our own rules' fault: one item per mistake on Ops, Call mistakes,
    with the calls, what was tried, what each replay showed and a proposed rule to accept or dismiss.
+   Every operator gets an email, the founder a WhatsApp where that is set up, and the console's bell
+   shows it until it is decided (`workers/mistake_notices`, D-1224).
    It closes by itself once nothing is left to decide.
 
 Failure handling: a replay that cannot run (the day's rupee ceiling, the model, an unattested price,

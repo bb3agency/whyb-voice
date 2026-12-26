@@ -220,6 +220,62 @@ async def test_a_calls_gaps_are_refiled_under_the_topic_the_model_names(
     assert await _topics(tenant_id) == [("t_soil_testing", "Soil testing", 4)]
 
 
+async def test_a_line_that_asked_nothing_is_dropped_and_the_rest_keep_their_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A farmer brushing the agent off was put to the owner as "What is the primary benefit of
+    using the app for farmers?" (founder, 26 Dec 2026, D-1223)."""
+    tenant_id, agent_id = await _tenant()
+    call_id = await _call_with_gaps(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        for idx, (speaker, said) in enumerate(
+            [
+                ("agent", "The app keeps your crop records in one place."),
+                ("caller", "Can my soil sample be checked?"),
+                ("agent", "I don't know about that."),
+            ]
+        ):
+            await session.execute(
+                text(
+                    "INSERT INTO transcript_turns (id, tenant_id, call_id, idx, speaker, text, "
+                    "text_redacted) VALUES (:id, :t, :c, :i, :s, :x, :x)"
+                ),
+                {
+                    "id": uuid.uuid4(),
+                    "t": tenant_id,
+                    "c": call_id,
+                    "i": idx,
+                    "s": speaker,
+                    "x": said,
+                },
+            )
+    seen = _model(
+        monkeypatch,
+        {
+            "topics": [
+                {"n": 1, "asks": False, "key": None, "name": "", "question": ""},
+                {
+                    "n": 2,
+                    "asks": True,
+                    "key": None,
+                    "name": "Soil testing",
+                    "question": "Can you test my soil?",
+                },
+            ]
+        },
+    )
+    outcome = await gap_topics.name_gap_topics(
+        {}, {"tenant_id": str(tenant_id), "agent_id": str(agent_id), "call_id": str(call_id)}
+    )
+    assert outcome == "named"
+    assert await _topics(tenant_id) == [("t_soil_testing", "Soil testing", 1)]
+    # What was said just before tells a shrug from a question.
+    assert "Agent: The app keeps your crop records in one place." in seen["prompt"]
+    async with tenant_session(tenant_id) as session:
+        asked = (await session.execute(text("SELECT question FROM teach_questions"))).scalar_one()
+    assert asked == "Can you test my soil?"
+
+
 async def test_a_renaming_of_gaps_a_redrive_replaced_changes_nothing() -> None:
     tenant_id, agent_id = await _tenant()
     call_id = await _call_with_gaps(tenant_id, agent_id)

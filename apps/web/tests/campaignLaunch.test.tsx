@@ -642,7 +642,7 @@ describe("launching", () => {
     await screen.findByRole("button", { name: "Call 120 people" });
     await vi.waitFor(() =>
       expect(otherSettings().textContent).toContain(
-        "Your account's limit. This campaign is set to 3. Trial: one line. More once you pay.",
+        "Your account's limit. This campaign is set to 3. Trial: 1 call at once. More once you pay.",
       ),
     );
     expect(within(otherSettings()).queryByRole("link", { name: "Ask for more lines", hidden: true })).toBeNull();

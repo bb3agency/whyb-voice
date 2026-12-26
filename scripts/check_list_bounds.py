@@ -461,6 +461,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     # D-1156: one item per kind of mistake; inside it, each agent lists at most
     # `call_mistake_routes.CASE_EXAMPLES` calls and `CASE_TRIES` tries.
     "GET /v1/ops/call-mistakes/repairs": _CALL_MISTAKES,
+    "GET /v1/ops/call-mistakes/waiting": BoundedByConstruction(
+        by="the healer's open items about call mistakes, LIMIT `mistakes_waiting.WAITING_READ`."
+    ),
     # W6.2: `controls.left_out_people` reads at most `controls.MAX_LEAVE_OUT` rows.
     "GET /v1/campaigns/{campaign_id}/left-out": BoundedByConstruction(
         by="at most `campaigns/controls.MAX_LEAVE_OUT` people, by the LIMIT in its query."

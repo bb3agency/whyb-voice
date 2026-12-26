@@ -3,11 +3,12 @@
 /**
  * THE AGENT PAGE'S ROWS (founder, 26 Dec 2026; six tabs before that). Its jobs come first, each a
  * row that opens the job. Under them, one row for each part of the agent, in the order an owner
- * sets one up: Opening · Voice · What it knows · Actions · What it notes · Hand over to · Settings.
+ * sets one up: Opening · Voice · What it knows · Actions · Hand over to · Settings.
  *
  * The agent is the staff member with no script of its own (D-997): what a call says is written on
  * its job, a campaign or an Inbound line. Opening lists the first words of each job with the way to
  * where they are changed, so an agent's words are found on the agent without being stored twice.
+ * What a call notes and how it can end belong to the job too (founder, 26 Dec 2026), and are on it.
  *
  * `rowFor` keeps every older address working: a bookmark, a link Pip, an email or the server builds
  * (`agents/readiness.py` `?section=training`, `crm/attention.py` `?section=settings#call-handling`)
@@ -23,7 +24,6 @@ export const AGENT_TABS = {
   voice: "Voice",
   knowledge: "What it knows",
   actions: "Actions",
-  notes: "What it notes",
   handover: "Hand over to",
   settings: "Settings",
 } as const;
@@ -39,7 +39,6 @@ export const ROW_ID: Readonly<Record<AgentRow, string>> = {
   voice: "agent-voice",
   knowledge: "agent-knowledge",
   actions: "agent-actions",
-  notes: "agent-notes",
   handover: TRANSFER_ANCHOR,
   settings: "agent-settings",
 };
@@ -53,10 +52,12 @@ const LEGACY_SECTIONS: Readonly<Record<string, AgentRow>> = {
   calls: "settings",
   training: "knowledge",
   test: "knowledge",
-  captured: "notes",
   model: "settings",
   advanced: "settings",
 };
+
+/** `?section=` values for what its calls note: each job's own, all together on What is noted. */
+export const NOTED_SECTIONS: readonly string[] = ["captured", "notes"];
 
 /** In Settings: What it is (name, direction, languages), and how it handles calls. */
 export const WHAT_IT_IS_ANCHOR = "what-it-is";

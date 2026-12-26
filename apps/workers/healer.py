@@ -1932,7 +1932,7 @@ async def _summarize_resolved(tally: Counter[str]) -> None:
 # --- telling people ---------------------------------------------------------------------------
 
 
-async def _founder_destination() -> Any:
+async def founder_destination() -> Any:
     """The founder's WhatsApp, with the console write that set it as the opt-in evidence.
 
     A number that came from the environment rather than the console has no such record,
@@ -1984,7 +1984,7 @@ async def _page_founder(tally: Counter[str]) -> None:
     settings = get_settings()
     if not settings.whatsapp_enabled:
         return
-    destination = await _founder_destination()
+    destination = await founder_destination()
     if destination is None or destination.opt_in_at is None:
         return
     async with untenanted_session() as session:

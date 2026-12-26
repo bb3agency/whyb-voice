@@ -37,7 +37,7 @@ export function AskForMoreLines({ session }: { session: Session }) {
   // Before the account's lines are known there is nothing to ask against, and the same words
   // without the button read as a link that does not work.
   if (!data) return null;
-  if (data.on_trial) return <span>Trial: one line. More once you pay.</span>;
+  if (data.on_trial) return <span>Trial: {callsAtOnce(data.call_lines)}. More once you pay.</span>;
 
   const request = data.request;
   if (request?.status === "open") {

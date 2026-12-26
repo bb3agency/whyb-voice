@@ -50,7 +50,7 @@ describe("integrations links in an operator's view-as session", () => {
       "/v1/integrations/deliveries": [],
       "/v1/integrations/events": { events: ["call.completed"], sheets_delivery_available: false },
     });
-    const link = await screen.findByRole("link", { name: "API keys" });
+    const link = await screen.findByRole("link", { name: /^For developers/ });
     expect(viewAs(link)).toBe("admin");
   });
 

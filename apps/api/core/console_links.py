@@ -189,6 +189,19 @@ def ops_alerts_link() -> str:
     return f"{ADMIN_CONSOLE_BASE}{ADMIN_OPS_ALERTS_PATH}"
 
 
+#: Where an operator decides about the call mistakes the healer could not settle.
+ADMIN_CALL_MISTAKES_PATH = "/admin/ops/call-mistakes"
+ADMIN_HEALER_PATH = "/admin/ops/healer"
+
+
+def admin_call_mistakes_link() -> str:
+    return f"{ADMIN_CONSOLE_BASE}{ADMIN_CALL_MISTAKES_PATH}"
+
+
+def admin_healer_link() -> str:
+    return f"{ADMIN_CONSOLE_BASE}{ADMIN_HEALER_PATH}"
+
+
 #: The query the client's Numbers page reads to open its "Calls at once" control.
 CALL_LINES_FOCUS_QUERY = "focus=call-lines"
 
@@ -207,7 +220,9 @@ __all__ = [
     "ADMIN_AUTH_PREFIX",
     "ADMIN_BALANCES_PATH",
     "ADMIN_BOOTSTRAP_PATH",
+    "ADMIN_CALL_MISTAKES_PATH",
     "ADMIN_CONSOLE_BASE",
+    "ADMIN_HEALER_PATH",
     "ADMIN_OPS_ALERTS_PATH",
     "ADMIN_ORIGIN_PREFIXES",
     "ADMIN_REALM_PREFIXES",
@@ -224,6 +239,8 @@ __all__ = [
     "admin_bootstrap_link",
     "admin_call_lines_link",
     "admin_call_lines_path",
+    "admin_call_mistakes_link",
+    "admin_healer_link",
     "client_console_redirect",
     "console_base",
     "ops_alerts_link",
