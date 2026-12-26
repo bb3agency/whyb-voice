@@ -664,6 +664,13 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:60b544e73891ad88535bc0f48058a7dc3a7341c04eac6854f8a9a0ccc6fea712",
       },
+      // D-1239: clause 6.1 says credit lasts at least 12 months and lapses on the date shown for it.
+      // NOT MATERIAL: the term a client was promised stays the least they get.
+      {
+        revision: "28",
+        material: false,
+        contentHash: "sha256:5a1a581e4b4ce20296e62cbbd0352b0f93a0ffd7e1b77e7d65722b0bd8c62f15",
+      },
     ],
     effectiveDate: "2026-12-26",
   },
@@ -1300,8 +1307,15 @@ export const LEGAL_VERSIONS: Readonly<Record<string, LegalVersionEntry>> = {
         material: false,
         contentHash: "sha256:dc9658523cd8af464e5532c72552656b9e787406e8bcb36a9a0afdfac7546483",
       },
+      // D-1239: credit lasts at least 12 months and lapses on the date shown for it, as clause 6.1
+      // of the Terms says. NOT MATERIAL: it is the least a client gets.
+      {
+        revision: "10",
+        material: false,
+        contentHash: "sha256:2c6343aefb3e79dbe706ae2a768f50277779c0ea1e5c0e905f3fb149a66a51ac",
+      },
     ],
-    effectiveDate: "2026-12-19",
+    effectiveDate: "2026-12-26",
   },
   grievance: {
     title: "Grievance Redressal",

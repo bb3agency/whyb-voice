@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { EngineHealthPanel } from "@/app/admin/ops/EngineHealthPanel";
 import { TestCallForm } from "@/app/c/[slug]/campaigns/CampaignBoosters";
 import { CampaignStatusPill } from "@/app/c/[slug]/campaigns/campaignStatus";
-import { PhoneServiceBanner } from "@/components/phoneService";
+import { OutgoingStoppedNotice, PhoneServiceBanner } from "@/components/phoneService";
 import { ProblemNotice } from "@/components/ui";
 import { ApiProblem } from "@/lib/api/client";
 import {
@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/phoneServiceCodes";
 
 import { expectNoA11yViolations } from "./a11y";
+import { OWNER_ME } from "./fixtures/sharedReads";
 import { renderAdminPage, renderClientPage } from "./harness";
 
 /**
@@ -28,9 +29,37 @@ vi.mock("@/lib/api/trialCalls", async (original) => ({
   useTestRingsFrom: () => ({ data: undefined }),
 }));
 
-const DOWN = { state: "not_answering", since: "2026-11-25T18:53:00Z" };
-const UP = { state: "answering", since: null };
+const DOWN = { state: "not_answering", since: "2026-11-25T18:53:00Z", outgoing_stopped: false };
+const UP = { state: "answering", since: null, outgoing_stopped: false };
 const PROVIDER = /bolna|vendor|engine/i;
+
+describe("the notice that our team paused outgoing calls", () => {
+  const me = (status: string) => ({ ...OWNER_ME, organization: { ...OWNER_ME.organization, status } });
+
+  it("says it on every page, that callers get through and that nothing is needed", async () => {
+    const view = await renderClientPage(<OutgoingStoppedNotice />, {
+      "/v1/me": me("active"),
+      "/v1/phone-service": { ...UP, outgoing_stopped: true },
+    });
+    const line = await view.findByRole("button", { name: /^Outgoing calls are paused/ });
+    expect(line.textContent).toContain("Callers still get through");
+    fireEvent.click(line);
+    expect(view.container.textContent).toContain("You do not need to do anything.");
+    expect(view.container.textContent).toContain("Campaigns wait, then carry on where they stopped.");
+    expect(view.container.textContent).not.toMatch(PROVIDER);
+    await expectNoA11yViolations(view.container, "the paused calls notice");
+  });
+
+  it.each([
+    ["calls go out", UP, "active"],
+    ["the phone service is down, which says it already", { ...DOWN, outgoing_stopped: true }, "active"],
+    ["the account is suspended, which says it already", { ...UP, outgoing_stopped: true }, "suspended"],
+  ])("says nothing while %s", async (_why, service, status) => {
+    const view = await renderClientPage(<OutgoingStoppedNotice />, { "/v1/me": me(status), "/v1/phone-service": service });
+    await waitFor(() => expect(view.calls.map((c) => c.path)).toEqual(expect.arrayContaining(["/v1/me", "/v1/phone-service"])));
+    await waitFor(() => expect(view.container.textContent).toBe(""));
+  });
+});
 
 describe("the calls-paused banner", () => {
   it("says calls are paused in one line, with the rest when it is pressed", async () => {

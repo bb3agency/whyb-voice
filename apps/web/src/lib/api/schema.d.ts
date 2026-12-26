@@ -18208,7 +18208,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Is the phone service answering? Backs the 'calls are paused' banner
+         * Is the phone service answering, and are outgoing calls going out? Backs two notices
          * @description Of the engines this account's own agents work on: another one's trouble is not its.
          */
         get: operations["phone_service_v1_phone_service_get"];
@@ -38679,6 +38679,8 @@ export interface components {
         };
         /** PhoneServiceOut */
         PhoneServiceOut: {
+            /** Outgoing Stopped */
+            outgoing_stopped: boolean;
             /** Since */
             since?: string | null;
             /**

@@ -480,7 +480,7 @@ export function stubApi(routes: Routes): ApiCall[] {
         }
         // THE PHONE SERVICE, answered "answering" by default: the client shell's banner and
         // every test-call button read it. A test about an outage names the route itself.
-        if (scoped === "GET /v1/phone-service") return jsonResponse({ state: "answering", since: null });
+        if (scoped === "GET /v1/phone-service") return jsonResponse({ state: "answering", since: null, outgoing_stopped: false });
         // WHAT IS LEFT AT EACH OUTSIDE SERVICE, answered "nothing in use" by default: the admin
         // shell's strip reads it. A test about a service running out names the route itself.
         if (scoped === "GET /v1/ops/balances") {

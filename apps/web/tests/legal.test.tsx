@@ -857,11 +857,14 @@ describe("what each document must contain", () => {
     ).toContain(promise);
 
     // THE CREDIT TERM (D-840, founder 20 Oct 2026, switched on 27 Oct 2026, revision 19).
-    // `billing/credit_expiry.TERMS_EXPIRY_MONTHS` refuses a shorter console setting against
-    // these words, and lots bought before the date carry no term in the database.
+    // "At least" since revision 28 (D-1239): `billing/credit_expiry.TERMS_EXPIRY_MONTHS` refuses a
+    // shorter console setting against these words, a longer one is allowed, and lots bought before the date carry no term in the database.
     expect(terms).toContain(
-      "Credit you buy lasts 12 months from the day it is added to your account, unless we " +
+      "Credit you buy lasts at least 12 months from the day it is added to your account, unless we " +
         "have agreed a different term with you in writing.",
+    );
+    expect(terms, "a bare 12 months is untrue once the console sets a longer term").not.toMatch(
+      /lasts 12 months/,
     );
     expect(terms).toContain("Credit bought before 27 October 2026 keeps the terms it was bought on");
     expect(terms).toMatch(/We show you the date it lapses when you buy it/);
@@ -883,9 +886,9 @@ describe("what each document must contain", () => {
     const refunds = textOf(bySlug("refunds")).replace(/\s+/g, " ");
     expect(refunds).toMatch(/own per-minute rates/);
     expect(refunds).toMatch(/spent oldest purchase first/);
-    expect(refunds).toMatch(/lasts 12 months from the day it is added/);
+    expect(refunds).toMatch(/lasts at least 12 months from the day it is added/);
     expect(refunds).toMatch(/credit bought before 27 October 2026 does not expire/);
-    expect(refunds).toMatch(/Credit that has lapsed because it was not used within 12 months/);
+    expect(refunds).toMatch(/not used by the date we showed for it, at least 12 months after it was bought/);
 
     // NO VENDOR IS NAMED AS A PRODUCT CHOICE (founder, 7 September 2026). A client picks a
     // voice QUALITY; the companies behind them are a disclosure and belong on the

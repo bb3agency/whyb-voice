@@ -810,6 +810,12 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1236: clause 14.3 says that published follow-up messages are deleted with the "
                 "account, and no longer names two records that stayed. NOT MATERIAL: less is kept.",
             ),
+            Revision(
+                "28",
+                False,
+                "D-1239: clause 6.1 says credit bought lasts at least 12 months and lapses on the "
+                "date shown for it. NOT MATERIAL: the term promised stays the least a client gets.",
+            ),
         ),
         effective_date="2026-12-26",
     ),
@@ -1491,8 +1497,14 @@ DOCUMENTS: tuple[LegalDocumentSpec, ...] = (
                 "D-1131: a refund's corrected document is a corrected invoice, not a bill of "
                 "supply. NOT MATERIAL: no term about money changes.",
             ),
+            Revision(
+                "10",
+                False,
+                "D-1239: credit bought lasts at least 12 months and lapses on the date shown for "
+                "it, as clause 6.1 of the Terms says. NOT MATERIAL: it is the least a client gets.",
+            ),
         ),
-        effective_date="2026-12-19",
+        effective_date="2026-12-26",
     ),
     LegalDocumentSpec(
         slug="grievance",

@@ -8,6 +8,9 @@ to a client whose calls go out on another. The client is told that one fact
 and when it began; not the route, the error class or the counts, which they cannot act on,
 and never the provider's name (D-679).
 
+Beside it stands the other reason no call goes out: our own team stopped all outgoing calls. Its
+reason is written for operators and stays with them. While maintenance is on, that notice says it.
+
 The operator gets the hold beside the run of failures across every request
 (`engine/answering.py`: what failed last, on which route, since when), the five-minute counts
 behind the spike alarm, and whether the hold's own page is open.
@@ -27,6 +30,7 @@ from apps.api.agents.where_it_works import engines_of_account
 from apps.api.core.auth import requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db, global_db
+from apps.api.core.loadshed import get_platform_status
 from apps.api.core.rbac import permission_meta
 from apps.api.core.schemas import Instant
 from apps.api.engine import on_engine
@@ -54,6 +58,8 @@ class PhoneServiceOut(BaseModel):
     state: Literal["answering", "not_answering"]
     #: When the hold began; null while answering, or when it is on but its start is unknown.
     since: Instant | None = None
+    #: Our team has stopped every outgoing call of the platform. Callers still get through.
+    outgoing_stopped: bool
 
 
 class EngineHealthOut(BaseModel):
@@ -97,7 +103,7 @@ class EngineHealthOut(BaseModel):
     "",
     response_model=PhoneServiceOut,
     openapi_extra=permission_meta("org:read"),
-    summary="Is the phone service answering? Backs the 'calls are paused' banner",
+    summary="Is the phone service answering, and are outgoing calls going out? Backs two notices",
 )
 async def phone_service(session: ClientSession, _: AnyClient) -> PhoneServiceOut:
     """Of the engines this account's own agents work on: another one's trouble is not its."""
@@ -107,10 +113,14 @@ async def phone_service(session: ClientSession, _: AnyClient) -> PhoneServiceOut
             if await hold_is_on():
                 held = True
                 since.append(await hold_started_at())
+    platform = await get_platform_status()
+    stopped = platform.outbound_halted and platform.maintenance == "none"
     if not held:
-        return PhoneServiceOut(state="answering")
+        return PhoneServiceOut(state="answering", outgoing_stopped=stopped)
     return PhoneServiceOut(
-        state="not_answering", since=min((at for at in since if at is not None), default=None)
+        state="not_answering",
+        since=min((at for at in since if at is not None), default=None),
+        outgoing_stopped=stopped,
     )
 
 

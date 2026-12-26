@@ -19,6 +19,7 @@ import pytest
 from apps.api.agents import trial_calls
 from apps.api.campaigns import notes_live
 from apps.api.core.errors import ProblemError
+from apps.api.core.loadshed import PlatformStatus
 from apps.api.core.queue import WORKER_MAX_TRIES
 from apps.api.db.session import untenanted_session
 from apps.api.engine import answering as outage
@@ -208,11 +209,33 @@ async def test_the_client_banner_read_says_only_whether_calls_go_through(
         down = await http.get("/v1/phone-service", headers=headers)
         anonymous = await http.get("/v1/phone-service")
     assert up.status_code == 200, up.text
-    assert up.json() == {"state": "answering", "since": None}
+    assert up.json() == {"state": "answering", "since": None, "outgoing_stopped": False}
     assert down.json()["state"] == "not_answering"
     assert datetime.fromisoformat(down.json()["since"]) == started
-    assert set(down.json()) == {"state", "since"}
+    assert set(down.json()) == {"state", "since", "outgoing_stopped"}
     assert anonymous.status_code in (401, 403)
+
+
+@pytest.mark.parametrize(
+    ("platform", "said"),
+    [
+        (PlatformStatus(mode="normal", outbound_halted=True), True),
+        (PlatformStatus(mode="normal", outbound_halted=False), False),
+        # Maintenance has its own notice, with when it ends.
+        (PlatformStatus(mode="normal", outbound_halted=True, maintenance="draining"), False),
+    ],
+)
+async def test_a_client_is_told_that_we_stopped_outgoing_calls_and_never_why(
+    monkeypatch: pytest.MonkeyPatch, platform: PlatformStatus, said: bool
+) -> None:
+    async def status() -> PlatformStatus:
+        return platform
+
+    monkeypatch.setattr(engine_health_routes, "get_platform_status", status)
+    headers = await _owner(await _tenant())
+    async with _client() as http:
+        answer = (await http.get("/v1/phone-service", headers=headers)).json()
+    assert answer == {"state": "answering", "since": None, "outgoing_stopped": said}
 
 
 async def test_the_operator_panel_shows_the_hold_the_run_and_its_last_error(
