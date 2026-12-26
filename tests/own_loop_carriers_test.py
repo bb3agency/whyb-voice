@@ -128,6 +128,7 @@ async def test_an_exotel_call_that_may_be_put_through_is_placed_through_the_flow
     assert await exotel.dial(**way, movable=True) == "ex-1"
     asked = parse_qs(sent[0].content.decode())
     assert asked["Url"][0].endswith("/exoml/start_voice/4242")
+    assert asked["TimeOut"] == [str(get_settings().own_loop_ring_seconds)]
     assert not {"StreamUrl", "StreamType", "StatusCallbackEvents[]"} & set(asked)
     assert "/exotel/status?" in asked["StatusCallback"][0]
 

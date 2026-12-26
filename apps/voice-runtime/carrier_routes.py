@@ -1592,7 +1592,8 @@ async def _take_in(
         response=response,
         started=started,
         meter=meter,
-        signed=False,
+        # Exotel signs nothing; every Plivo request that comes this far was signed by it.
+        signed=carrier == "plivo",
     )
 
 

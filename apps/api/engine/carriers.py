@@ -1341,7 +1341,10 @@ class ExotelCarrier:
         way: dict[str, Any] = (
             {
                 "Url": f"https://my.exotel.com/{cfg.exotel_account_sid}/exoml/start_voice/"
-                f"{cfg.exotel_flow_id}"
+                f"{cfg.exotel_flow_id}",
+                # Named for a call in a flow only; the page for one straight into a stream lists no
+                # such field.
+                "TimeOut": str(cfg.own_loop_ring_seconds),
             }
             if movable
             else {
