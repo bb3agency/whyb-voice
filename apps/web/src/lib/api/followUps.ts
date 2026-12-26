@@ -11,6 +11,7 @@
  *   POST /v1/follow-ups/{id}/publish|pause|resume|turn-off   `leads:dispatch`
  *   POST /v1/follow-ups/{id}/start                   `leads:dispatch`
  *   GET  /v1/follow-ups/{id}/runs?cursor=            `leads:read`
+ *   GET  /v1/follow-ups/{id}/runs/{run_id}           `leads:read`, with each step it took
  *   POST /v1/follow-ups/{id}/runs/{run_id}/stop      `leads:dispatch`
  *   GET  /v1/follow-ups/{id}/results                 `leads:read`
  *
@@ -265,6 +266,14 @@ export function useFollowUpRuns(session: Session, id: string) {
       ),
     initialPageParam: null as string | null,
     getNextPageParam: (last: FollowUpRunsOut) => last.next_cursor,
+  });
+}
+
+/** One lead's way through, with every step it took (`events`); the list carries only the last. */
+export function useFollowUpRun(session: Session, id: string, runId: string): UseQueryResult<FollowUpRunOut> {
+  return useQuery({
+    queryKey: [...followUpKeys.runs(session.orgSlug, id), runId],
+    queryFn: () => apiRequest<FollowUpRunOut>(session, `${PATH}/${id}/runs/${runId}`),
   });
 }
 
