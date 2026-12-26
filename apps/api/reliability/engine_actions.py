@@ -57,6 +57,7 @@ from apps.api.actions.schema import CALLER_AGREED_ARG, CALLER_WORDS_ARG, ParamSp
 from apps.api.actions.service import LoadedTool
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.alerting import alert
+from apps.api.core.console_links import DOMAIN
 from apps.api.core.envelope import Envelope, envelope_from_row, seal, unseal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
@@ -669,7 +670,7 @@ def _refuse_private_base() -> None:
             ),
             remediation=(
                 "Set ENGINE_ACTIONS_BASE_URL in the ops console to the API's public secure "
-                "address, such as api.whybvoice.com, and publish again."
+                f"address, such as api.{DOMAIN}, and publish again."
             ),
         )
 

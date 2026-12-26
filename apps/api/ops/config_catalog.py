@@ -25,6 +25,8 @@ from typing import Final
 from whyb_shared.config import OWN_KEY_ENGINES
 from whyb_shared.engine import EngineCapabilities
 
+from apps.api.core.console_links import DOMAIN
+
 #: The section a key with no catalogue entry lands in. Only served when something is in it.
 OTHER_SECTION: Final = "other"
 
@@ -3772,10 +3774,10 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "db_pool_size": ControlHint(unit="connections"),
     "worker_max_jobs": ControlHint(unit="jobs"),
     # ---- formats --------------------------------------------------------------------
-    "engine_actions_base_url": ControlHint(placeholder="https://api.whybvoice.com"),
+    "engine_actions_base_url": ControlHint(placeholder=f"https://api.{DOMAIN}"),
     "voice_worker_stream_url": ControlHint(placeholder="wss://ap-south.api.pipecat.daily.co"),
     "voice_worker_service_host": ControlHint(help="name.organisation, as Pipecat Cloud shows it."),
-    "voice_worker_standby_url": ControlHint(placeholder="wss://voice.whybvoice.com"),
+    "voice_worker_standby_url": ControlHint(placeholder=f"wss://voice.{DOMAIN}"),
     "voice_server_disk_percent": ControlHint(unit="percent"),
     "voice_server_steal_percent": ControlHint(unit="percent"),
     "voice_server_certificate_days": ControlHint(unit="days"),
@@ -3785,7 +3787,7 @@ CONTROL_HINTS: Final[dict[str, ControlHint]] = {
     "plivo_known_applications": ControlHint(help="Application ids, comma separated."),
     "exotel_api_host": ControlHint(placeholder="api.in.exotel.com"),
     "exotel_flow_id": ControlHint(help="Digits only, from the flow's address in Exotel."),
-    "tls_origin_address": ControlHint(placeholder="api.whybvoice.com:443", help="host:port"),
+    "tls_origin_address": ControlHint(placeholder=f"api.{DOMAIN}:443", help="host:port"),
     "google_cloud_project_number": ControlHint(help="Digits only, from the Google Cloud console."),
     "whatsapp_cloud_graph_version": ControlHint(placeholder="v25.0"),
     "whatsapp_template_locale": ControlHint(placeholder="en"),

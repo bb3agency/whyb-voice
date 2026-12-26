@@ -31,6 +31,7 @@ from apps.api.core.console_links import (
     ADMIN_ORIGIN_PREFIXES,
     APEX_CREDENTIALED_PREFIXES,
     CONSOLE_BASE,
+    DOMAIN,
     VIEW_AS_HANDOFF_PATHS,
 )
 from apps.api.core.errors import ProblemError
@@ -83,7 +84,7 @@ _Handler = Callable[[int, FrameType | None], Any] | int | signal.Handlers | None
 # runs and `www` never becomes a document origin. Adding an origin that cannot occur
 # widens the CSRF allowlist for nothing.
 #: The marketing site, which also serves the sign-in, forgot-password and reset screens.
-MARKETING_ORIGIN = "https://whybvoice.com"
+MARKETING_ORIGIN = f"https://{DOMAIN}"
 
 DEFAULT_CORS_ORIGINS = [
     MARKETING_ORIGIN,

@@ -123,6 +123,7 @@ from uuid import UUID
 
 import httpx
 
+from apps.api.actions.whatsapp import META_GRAPH_HOST
 from apps.api.core.alerting import alert
 from apps.api.core.logging import get_logger
 from apps.api.ingest.meta import (
@@ -146,7 +147,7 @@ log = get_logger(__name__)
 # looking for a provider no adapter answers to.
 PROVIDER: Final = GRAPH_PROVIDER
 
-GRAPH_HOST: Final = "https://graph.facebook.com"
+GRAPH_HOST: Final = META_GRAPH_HOST
 # See the docstring: pinned in code, from Meta's own SDKs, never from configuration.
 GRAPH_API_VERSION: Final = "v26.0"
 # A Graph node id as it may appear in a path segment: admits a digit-string id (the shape of

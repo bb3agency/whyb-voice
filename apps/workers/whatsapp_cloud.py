@@ -150,7 +150,7 @@ from typing import Any
 
 import httpx
 
-from apps.api.actions.whatsapp import template_text
+from apps.api.actions.whatsapp import META_GRAPH_HOST, template_text
 from apps.api.core.logging import get_logger
 from apps.api.integrations.egress_guard import egress_client
 from apps.api.reliability.service_refusals import doubt
@@ -170,7 +170,7 @@ log = get_logger(__name__)
 # The provider name that selects this adapter (`WHATSAPP_PROVIDER=meta_cloud_api`).
 PROVIDER = "meta_cloud_api"
 
-GRAPH_HOST = "https://graph.facebook.com"
+GRAPH_HOST = META_GRAPH_HOST
 
 # **Greppable claim, deliberately False.** No WABA, no credentials, and graph.facebook.com
 # is egress-blocked from this environment, so not one request built here has ever been

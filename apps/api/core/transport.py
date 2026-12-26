@@ -128,7 +128,8 @@ SMTP_TIMEOUT_S = 15.0
 RESEND_API_CONTRACT_VERIFIED = False
 
 #: READ AT SOURCE (`resend-openapi/resend.yaml`, `resend-python/resend/emails/_emails.py`).
-RESEND_SEND_URL = "https://api.resend.com/emails"
+RESEND_API = "https://api.resend.com"
+RESEND_SEND_URL = f"{RESEND_API}/emails"
 
 # THE TIMEOUT IS THE POINT — the reason `SMTP_TIMEOUT_S` above exists, and the reason an
 # HTTP transport needs its own answer: a call with no deadline parks the alerting daemon
@@ -766,6 +767,7 @@ def get_transport(purpose: EmailPurpose = EmailPurpose.NOTIFICATIONS) -> Transpo
 
 
 __all__ = [
+    "RESEND_API",
     "RESEND_API_CONTRACT_VERIFIED",
     "RESEND_SEND_URL",
     "RESEND_TIMEOUT_BUDGET_S",
