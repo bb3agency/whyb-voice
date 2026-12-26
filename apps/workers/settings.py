@@ -353,6 +353,7 @@ from apps.workers.kyc_notices import (
     notify_kyc_decision,
 )
 from apps.workers.kyc_owner_id_purge import PURGE_HOUR, PURGE_MINUTE, sweep_abandoned_owner_ids
+from apps.workers.late_crons import AT_AN_HOUR, LOOK_MINUTES, note_run, run_late_crons
 from apps.workers.lead_fields_draft import draft_lead_fields
 from apps.workers.likely_questions import find_likely_questions
 from apps.workers.line_refill import refill_call_lines
@@ -1124,6 +1125,15 @@ CRON_JOBS = [
         walk=bounded("one untenanted session, one bounded batch of outbox rows"),
         second={0, 10, 20, 30, 40, 50},
         run_at_startup=True,
+    ),
+    # At every start, and twice an hour for one whose place in the queue was lost.
+    _cron(
+        traced_job(run_late_crons),
+        walk=bounded("one Redis hash read, and one enqueue per once-a-day job that was missed"),
+        minute=LOOK_MINUTES,
+        second={10},
+        run_at_startup=True,
+        max_tries=WORKER_MAX_TRIES,
     ),
     # The outbound webhook retry schedule's clock: a delivery waiting as a `retrying` row
     # is re-enqueued once its `next_attempt_at` passes. Every ten seconds because the
@@ -2498,6 +2508,8 @@ CRON_JOBS = [
     ),
 ]
 
+AT_AN_HOUR.update({job.name: job for job in CRON_JOBS if job.hour is not None})
+
 
 #: `ARQ_JOB_FAILED_TEMPLATE` (`core.logging`, which also withholds its message) is arq's
 #: template for a job that ended by RAISING. Arg 2 is the class name (`arq/worker.py:630`).
@@ -2839,6 +2851,7 @@ async def on_job_start(ctx: dict[str, Any]) -> None:
     fx.__enter__()
     ctx[_FX_SCOPE_KEY] = fx
     ctx[_EMAIL_SCOPE_KEY] = email_job_scope(ctx.get("job_id"))
+    await note_run(ctx.get("job_id"))
 
 
 async def on_job_end(ctx: dict[str, Any]) -> None:
