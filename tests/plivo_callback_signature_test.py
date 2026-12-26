@@ -18,11 +18,14 @@ from apps.api.core.alerting import alert_scope
 from apps.api.core.errors import ProblemError
 from apps.api.core.redis import get_redis
 from apps.api.core.settings import get_settings
+from apps.api.db.session import untenanted_session
 from apps.api.reliability import carrier_signing
 from apps.api.reliability.call_claims import CARRIER_PATH
 from apps.api.reliability.engine_intake_keys import engine_callback_secret
+from apps.workers import carrier_signing as signing_job
 from apps.workers.carrier_signing import keep_carrier_signing
 from main import app as voice_app
+from sqlalchemy import text
 from tests.own_loop_fakes import LOOP_SETTINGS, plivo_headers
 from whyb_shared.plivo_signature import (
     MAIN_SIGNATURE_HEADER,
@@ -114,6 +117,25 @@ async def test_a_request_plivo_signed_is_admitted_on_every_route(
     answered, raised = await _post(hooks, path, signed)
     assert answered.status_code < 400, answered.text
     assert "webhook_source_rejected" not in raised
+
+
+async def test_the_record_of_a_delivery_says_that_plivo_signed_it_and_exotel_did_not(
+    hooks: httpx.AsyncClient, queued: list[dict[str, Any]]
+) -> None:
+    await _keep()
+    told = {**FORM, "CallUUID": f"c-{uuid.uuid4()}", "CallStatus": f"said-{uuid.uuid4().hex[:12]}"}
+    path = _at("plivo/hangup")
+    signed = plivo_headers(_as_written(path), params=told)
+    assert (await _post(hooks, path, signed, told))[0].status_code == 202
+    other = {"CallSid": f"ex-{uuid.uuid4()}", "Status": f"said-{uuid.uuid4().hex[:12]}"}
+    assert (await hooks.post(_at("exotel/status"), data=other)).status_code == 200
+    async with untenanted_session() as session:
+        for said, was_signed in ((told["CallStatus"], True), (other["Status"], False)):
+            kept = await session.scalar(
+                text("SELECT signature_valid FROM webhook_deliveries WHERE event_type = :t"),
+                {"t": f"over:{said}"},
+            )
+            assert kept is was_signed
 
 
 async def test_plivos_get_is_signed_over_the_address_with_its_fields_in_it(
@@ -269,6 +291,27 @@ async def test_the_workers_keep_the_deployments_token_sealed(
     monkeypatch.setattr(get_settings(), "plivo_auth_token", None)
     assert await keep_carrier_signing({}) == "none"
     assert await get_redis().get(carrier_signing.KEY) is None
+
+
+@pytest.mark.parametrize("why", ["saved", "database_away"])
+async def test_a_worker_that_has_not_read_the_token_leaves_the_one_that_is_kept(
+    hooks: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, why: str
+) -> None:
+    """One started while the database was away holds no credential of the console's. The token it
+    cleared then was what every incoming call is checked with, so each caller was refused."""
+    assert await keep_carrier_signing({}) == "kept"
+    monkeypatch.setattr(get_settings(), "plivo_auth_token", None)
+    if why == "saved":
+        monkeypatch.setattr(signing_job, "_SAVED_SQL", text("SELECT true"))
+    else:
+        monkeypatch.setattr(signing_job, "_SAVED_SQL", text("SELECT nothing FROM nowhere"))
+    assert await keep_carrier_signing({}) == "unread"
+    carrier_signing.forget()
+    assert await carrier_signing.plivo_tokens() == (TOKEN,)
+    path = _at("plivo/answer")
+    signed = plivo_headers(_as_written(path), params=FORM)
+    answered, raised = await _post(hooks, path, signed)
+    assert answered.status_code == 200 and raised == []
 
 
 # --- only what was signed is believed ------------------------------------------------------------

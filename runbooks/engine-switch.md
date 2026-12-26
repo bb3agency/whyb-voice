@@ -64,7 +64,10 @@ and checked on the new engine before the old one is retired. A failure leaves th
 was, working, with the reason beside it and a retry.
 
 **Numbers are the part that needs a person.** A number Bolna rents cannot answer an agent on our
-loop, and a number of a carrier Bolna is not connected to cannot answer one on Bolna. Rent a replacement, have the client publish it or forward the old one to it,
+loop, and a number of a carrier Bolna is not connected to cannot answer one on Bolna. A paying client's
+number is in its own Plivo sub-account (D-1126), while Bolna is connected to one Plivo account: whether it
+sees the numbers of that account's sub-accounts is not known until it is tried once with both real accounts,
+so plan as if it does not. Rent a replacement, have the client publish it or forward the old one to it,
 and only then let the old number go. A campaign whose number stayed behind calls from another of the
 client's numbers on the new engine; with none there it stops calling, says so on the campaign and in the
 client's Needs attention, and goes on by itself once the client has one. The switch screen says

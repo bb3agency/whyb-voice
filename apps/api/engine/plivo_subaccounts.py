@@ -9,9 +9,10 @@ activates only that sub-account's pending numbers; one filed on the main account
 every pending number not linked to a sub-account's, so one client's acceptance could switch on
 another's number under the wrong papers.
 
-We act with the main credentials everywhere. A sub-account's own Auth Token is returned by every
-read of it (`https://www.plivo.com/docs/account/api/subaccount.md`, read 11 Dec 2026) and is
-dropped here without being kept or logged: nothing we do needs it.
+We act with the main credentials wherever Plivo documents a `subaccount` parameter. A sub-account's
+own Auth Token is returned by every read of it (`https://www.plivo.com/docs/account/api/
+subaccount.md`, read 11 Dec 2026) and is never kept or logged: it is handed only to a request made
+as that sub-account (`PlivoCarrier.acting_as`).
 
 Vendor shapes stay in this module. The rows it reads name a sub-account either by its Auth ID or
 by a resource URI ending in it, and the application object's example spells the field
@@ -57,6 +58,23 @@ def subaccount_of(row: Mapping[str, Any]) -> str | None:
     last = [part for part in str(value).split("/") if part]
     found = last[-1] if last else ""
     return found if _AUTH_ID.match(found) else None
+
+
+async def application_owned(request: Request, row: dict[str, Any]) -> dict[str, Any]:
+    """A listed application with the sub-account it is on. The page's example of one in a list
+    leaves `sub_account` out and its example of one read by its id has it (`account_api_
+    application.md`, List and Retrieve, mirrored 2 Dec 2026), so a row that does not say is read by
+    its id. Taken as nobody's, a client's own application is never found, and Plivo refuses the
+    second of its name: no second number, no attach."""
+    if {"sub_account", "subaccount"} & row.keys():
+        return row
+    found = await request(
+        "GET",
+        f"/Application/{quote(str(row['app_id']), safe='')}/",
+        route="/Application/{id}/",
+        absent_is_success=True,
+    )
+    return {**row, **found}
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,7 +181,8 @@ class PlivoSubaccounts:
                 key="objects",
                 params={"subaccount": auth_id},
             )
-            if row.get("app_id") and subaccount_of(row) == auth_id
+            if row.get("app_id")
+            and subaccount_of(await application_owned(self._request, row)) == auth_id
         ]
 
     async def delete_application(self, app_id: str) -> None:
@@ -211,18 +230,24 @@ class PlivoSubaccounts:
             absent_is_success=True,
         )
 
-    async def every(self) -> list[Subaccount]:
+    async def with_tokens(self) -> list[tuple[Subaccount, str]]:
+        """Every sub-account with its own token, empty where the row has none, for a sweep that
+        acts as each (`PlivoCarrier.every_account`). Never logged or kept past it."""
         return [
-            found
+            (found, str(row.get("auth_token") or ""))
             async for row in self._pages("/Subaccount/", route="/Subaccount/", key="objects")
             if (found := _read(row)) is not None
         ]
+
+    async def every(self) -> list[Subaccount]:
+        return [found for found, _token in await self.with_tokens()]
 
 
 __all__ = [
     "NAME_PREFIX",
     "PlivoSubaccounts",
     "Subaccount",
+    "application_owned",
     "subaccount_name",
     "subaccount_of",
 ]

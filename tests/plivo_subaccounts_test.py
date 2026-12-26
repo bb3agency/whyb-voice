@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import uuid
 from decimal import Decimal
 from typing import Any
@@ -362,6 +363,24 @@ async def test_a_number_held_while_its_agent_is_broken_is_held_inside_its_sub_ac
     assert plivo.voice_apps == {} and plivo.numbers[number]["application"] is None
 
 
+@pytest.mark.parametrize("says_whose", [True, False])
+async def test_a_clients_own_application_is_found_again_whether_or_not_the_list_says_whose_it_is(
+    plivo: PlivoReseller, says_whose: bool
+) -> None:
+    """Plivo's example of a listed application has no `sub_account`; its example of one read by its
+    id has. Not found, a second one of its name is asked for and refused: the client's second
+    number could not be bought, and its first not pointed at us again."""
+    plivo.lists_say_whose = says_whose
+    sub = plivo.make_subaccount("whyb-x")
+    carrier = PlivoCarrier(plivo.client())
+    first = await carrier._application(sub)
+    assert await carrier._application(sub) == first and len(plivo.voice_apps) == 1
+    accounts = PlivoSubaccounts(carrier.request)
+    assert await accounts.applications(sub) == [first]
+    ours = await carrier._application()
+    assert await carrier._application() == ours != first
+
+
 async def test_a_number_held_before_it_moved_can_be_held_again_in_the_sub_account(
     plivo: PlivoReseller,
 ) -> None:
@@ -557,6 +576,8 @@ async def test_a_closed_accounts_sub_account_is_deleted_once_it_is_empty(
             yield t
 
     monkeypatch.setattr(carrier_jobs, "resumed_walk", only_these)
+    # Calls run on the backup engine meanwhile: a closed client's account is no less to be deleted.
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
     tally = await carrier_jobs.check_carrier_accounts({})
     assert '"closed": 1' in tally and '"fine": 1' in tally
     assert plivo.deleted_subaccounts == [(sub, "false")]
@@ -568,11 +589,13 @@ async def test_a_closed_accounts_sub_account_is_deleted_once_it_is_empty(
     assert await close_carrier_account(tenant_id) == "none"
 
 
-async def test_the_check_does_nothing_off_plivo_and_counts_what_it_could_not_read(
+async def test_the_check_does_nothing_without_plivos_keys_and_counts_what_it_could_not_read(
     plivo: PlivoReseller, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
-    assert '"fine": 0' in await carrier_jobs.check_carrier_accounts({})
+    token = get_settings().plivo_auth_token
+    monkeypatch.setattr(get_settings(), "plivo_auth_token", None)
+    assert not any(json.loads(await carrier_jobs.check_carrier_accounts({})).values())
+    monkeypatch.setattr(get_settings(), "plivo_auth_token", token)
     _on_plivo(monkeypatch)
     tenant_id = await _org()
     await ensure_carrier_account(tenant_id)
@@ -706,12 +729,22 @@ async def test_a_dial_from_a_clients_number_is_placed_by_its_sub_account(
     plivo: PlivoReseller,
 ) -> None:
     sub = plivo.make_subaccount("whyb-x")
-    plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": sub}
+    papers = plivo.paper("submitted", sub)
+    plivo.numbers[plivo.sold] = {
+        "number": plivo.sold,
+        "subaccount": sub,
+        "compliance_application_id": papers,
+    }
     line = await line_of_number(PlivoCarrier(plivo.client()), f"+{plivo.sold}", strict=True)
-    placed = await line.dial(
-        to="+919000000001", caller_id=f"+{plivo.sold}", ref="r", time_limit_s=60, movable=False
-    )
-    assert placed == "r-1"
+    way: dict[str, Any] = {"to": "+919000000001", "ref": "r", "time_limit_s": 60, "movable": False}
+    with pytest.raises(ProblemError) as early:
+        await line.dial(caller_id=f"+{plivo.sold}", **way)
+    assert early.value.code == "carrier_number_papers_not_accepted"
+    with pytest.raises(ProblemError) as stranger:
+        await line.dial(caller_id="+918000000009", **way)
+    assert stranger.value.code == "carrier_number_not_on_account"
+    plivo.applications[papers]["status"] = "accepted"
+    assert await line.dial(caller_id=f"+{plivo.sold}", **way) == "r-1"
     assert plivo.sub_dials[sub][0]["from"] == plivo.sold
 
 
@@ -721,6 +754,16 @@ async def test_every_account_skips_and_counts_a_sub_account_it_cannot_act_as(
     good, bad = plivo.make_subaccount("a"), plivo.make_subaccount("b")
     plivo.make_subaccount("off", enabled=False)
     plivo.subaccounts[bad]["auth_token"] = ""
+    asked: list[str] = []
+    answer = plivo.answer
+
+    def counted(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.path.rsplit("/Subaccount/", 1)[1])
+        return answer(request)
+
+    plivo.answer = counted  # type: ignore[method-assign]
     main = PlivoCarrier(plivo.client())
     accounts, unread = await main.every_account()
     assert [a.subaccount for a in accounts] == [None, good] and unread == 1
+    # One request for the list, and one more only for the client whose token was not in it.
+    assert asked == ["", f"{bad}/"]

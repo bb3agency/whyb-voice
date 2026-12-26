@@ -303,19 +303,22 @@ async def _listed(
     plivo: PlivoCarrier, status: plivo_calls.ListedStatus
 ) -> tuple[dict[str, PlivoCarrier], int]:
     """Every call Plivo lists as `status` on our account and on each client's sub-account
-    (D-1126), each with the account that listed it, and how many sub-accounts could not be read.
+    (D-1126), each with the account that listed it, and how many lists were not read whole.
     Raises when our own account's list cannot be read."""
     accounts, unread = await plivo.every_account()
     listed: dict[str, PlivoCarrier] = {}
     for account in accounts:
         try:
-            ids = await plivo_calls.listed_call_ids(account, status)
+            ids, whole = await plivo_calls.listed_call_ids(account, status)
         except Exception as exc:
             if account is plivo:
                 raise
             unread += 1
             log.warning("plivo_subaccount_calls_unread", extra={"error": type(exc).__name__})
             continue
+        if not whole:
+            unread += 1
+            log.warning("plivo_call_list_cut_short", extra={"list": status, "listed": len(ids)})
         # A call a sub-account lists is that sub-account's to hang up, even if ours lists it.
         listed.update(dict.fromkeys(ids, account))
     return listed, unread

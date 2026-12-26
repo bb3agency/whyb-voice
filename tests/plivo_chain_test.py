@@ -81,6 +81,7 @@ class Phones(PlivoWithSubaccounts):
         self.bought: list[dict[str, Any]] = []
         #: The next purchases' answers: `lost`, `pending`, `refused`, `gone` (our sub-account).
         self.next_buys: list[str] = []
+        self.slow: httpx.Request | None = None
         self.filing_down = 0
         self.unrent_down = False
         self.search_down = False
@@ -133,6 +134,11 @@ class Phones(PlivoWithSubaccounts):
         page = rows[start_at : start_at + int(asked["limit"])]
         return httpx.Response(200, json={"meta": {"total_count": len(rows)}, "objects": page})
 
+    def finish_slow_buy(self) -> None:
+        """The purchase whose answer nobody waited for is made."""
+        assert self.slow is not None
+        assert super().answer(self.slow).status_code == 201
+
     def _buy(self, request: httpx.Request, number: str) -> httpx.Response:
         self.bought.append({"number": number, **json.loads(request.content)})
         how = self.next_buys.pop(0) if self.next_buys else ""
@@ -140,6 +146,11 @@ class Phones(PlivoWithSubaccounts):
             return httpx.Response(400, json={"error": "Number is not available."})
         if how == "gone":
             return httpx.Response(404, json={"error": "There is no subaccount with auth_id SA1"})
+        if how == "unsent":
+            raise httpx.ConnectError("no connection", request=request)
+        if how == "slow":
+            self.slow = request
+            raise httpx.ReadTimeout("no answer", request=request)
         if how == "unanswered":
             return httpx.Response(502, json={"error": "bad gateway"})
         answered = super().answer(request)
@@ -1000,6 +1011,39 @@ async def test_a_lost_purchase_is_finished_from_a_new_window_and_never_bought_tw
     assert (await _buy(tenant_id, wanted, key=new_window)).replayed
     assert len(phones.bought) == 1 and len(await _numbers(tenant_id)) == 1
     assert await balance_of(tenant_id) == before - price
+    async with tenant_session(tenant_id) as session:
+        assert await unfinished_purchase(session, tenant_id=tenant_id) is None
+
+
+async def test_a_number_sold_after_we_stopped_waiting_is_still_the_clients(
+    phones: Phones, store: dict[str, bytes]
+) -> None:
+    """Plivo answered nothing and had not sold the number yet when we looked. Closed as refused
+    then, the number it sold a moment later was rented for nobody, and its buyer told that somebody
+    else holds it."""
+    price = await attested_price()
+    tenant_id = await _ready(phones, store)
+    wanted, key = phones.on_sale("BENGALURU"), _key()
+    before = await balance_of(tenant_id)
+    phones.next_buys = ["slow"]
+    with pytest.raises(ProblemError) as unclear:
+        await _buy(tenant_id, wanted, key=key)
+    assert unclear.value.code == "engine_number_purchase_unconfirmed"
+    phones.finish_slow_buy()
+    finished = await _buy(tenant_id, wanted, key=key)
+    assert (finished.e164, finished.first_period) == (f"+{wanted}", "charged")
+    assert len(phones.bought) == 1 and await balance_of(tenant_id) == before - price
+
+
+async def test_a_purchase_that_never_reached_the_phone_company_is_over_at_once(
+    phones: Phones, store: dict[str, bytes]
+) -> None:
+    await attested_price()
+    tenant_id = await _ready(phones, store)
+    phones.next_buys = ["unsent"]
+    with pytest.raises(ProblemError) as refused:
+        await _buy(tenant_id, phones.on_sale("BENGALURU"))
+    assert refused.value.code == "engine_unreachable"
     async with tenant_session(tenant_id) as session:
         assert await unfinished_purchase(session, tenant_id=tenant_id) is None
 

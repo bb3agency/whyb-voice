@@ -154,7 +154,8 @@ async def _route(session: AsyncSession, hold: OpenHold) -> bool:
 
 async def _apply(tenant_id: UUID, hold: OpenHold, tally: Counter[str]) -> datetime:
     """Set a new hold's release date, and return it. Anchored on our own `created_at`: the
-    client's paid period runs from it, and no platform we use reports a number's rent day."""
+    client's paid period runs from it. Plivo states its own next billing date of a number
+    (`renewal_date`, `numbers/account-phone-numbers.md`), which may be earlier; it is not read."""
     if hold.engine_number_ref is None:
         raise ValueError("a held number has no platform handle")
     anchors = [hold.recorded_at]
