@@ -1215,16 +1215,27 @@ class PlivoCarrier:
                     json=wanted,
                 )
             return app_id
-        made = await self.request(
-            "POST",
-            "/Application/",
-            route="/Application/",
-            json={
-                "app_name": name,
-                **wanted,
-                **({"subaccount": subaccount} if subaccount else {}),
-            },
-        )
+        try:
+            made = await self.request(
+                "POST",
+                "/Application/",
+                route="/Application/",
+                json={
+                    "app_name": name,
+                    **wanted,
+                    **({"subaccount": subaccount} if subaccount else {}),
+                },
+            )
+        except EngineRejectedError as exc:
+            # Two first uses at once: the other one's is made, and Plivo refuses this name.
+            other = (
+                await self.application_named(name, subaccount=subaccount)
+                if exc.vendor_status == 400
+                else None
+            )
+            if other is None:
+                raise
+            made = other
         app_id = made.get("app_id")
         if not app_id:
             raise _unusable("The phone company made an application without naming it.")

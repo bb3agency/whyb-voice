@@ -123,6 +123,12 @@ async def hold_number(e164: E164, *, to: E164) -> bool:
             if current is not None and was is None:
                 log.warning("carrier_hold_unknown_answering", extra={"carrier": "plivo"})
                 return False
+            if owner is not None:
+                # Held on the main account before it was moved here, and pointing elsewhere
+                # since: Plivo keeps one of a name over all accounts (`calls_application`).
+                left = await plivo.application_named(name)
+                if left is not None:
+                    await plivo.delete_application(str(left["app_id"]))
             app_id = await plivo.save_application(
                 name,
                 answer_url=forward_address(to, was=was or _NONE),

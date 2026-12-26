@@ -35,6 +35,7 @@ from apps.api.engine import carrier_hold
 from apps.api.engine.carrier_refusals import plivo_papers_refusal
 from apps.api.engine.carriers import PlivoCarrier, install_carrier, line_of_number
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts, subaccount_of
+from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.ops import trial_number
 from apps.workers import carrier_accounts as carrier_jobs
 from apps.workers.fleet_walk import resumed_walk
@@ -255,6 +256,34 @@ async def test_each_account_has_an_application_of_its_own_name(plivo: PlivoResel
     assert [await carrier._application(owner) for owner in (None, *subs)] == made
 
 
+async def test_two_first_uses_at_once_share_the_one_application(
+    plivo: PlivoReseller, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sub = plivo.make_subaccount("whyb-x")
+    first, second = PlivoCarrier(plivo.client()), PlivoCarrier(plivo.client())
+    read, reads = second.application_named, 0
+
+    async def before_the_first_made_it(name: str, *, subaccount: str | None = None) -> Any:
+        nonlocal reads
+        reads += 1
+        if reads > 1:
+            return await read(name, subaccount=subaccount)
+        found = await read(name, subaccount=subaccount)
+        await first._application(sub)
+        return found
+
+    monkeypatch.setattr(second, "application_named", before_the_first_made_it)
+    app_id = await second._application(sub)
+    assert list(plivo.voice_apps) == [app_id] and app_id == await first._application(sub)
+
+
+async def test_a_refused_application_that_nobody_made_stays_refused(
+    plivo: PlivoReseller,
+) -> None:
+    with pytest.raises(EngineRejectedError):
+        await PlivoCarrier(plivo.client())._application("SA2025RK4E639VJFZAMM")
+
+
 async def test_our_own_application_is_found_behind_a_full_page_of_client_ones(
     plivo: PlivoReseller,
 ) -> None:
@@ -331,6 +360,23 @@ async def test_a_number_held_while_its_agent_is_broken_is_held_inside_its_sub_ac
     assert await carrier_hold.hold_number(e164, to="+919000000002")
     assert await carrier_hold.release_number(e164)
     assert plivo.voice_apps == {} and plivo.numbers[number]["application"] is None
+
+
+async def test_a_number_held_before_it_moved_can_be_held_again_in_the_sub_account(
+    plivo: PlivoReseller,
+) -> None:
+    sub, e164 = plivo.make_subaccount("whyb-x"), f"+{plivo.sold}"
+    carrier = PlivoCarrier(plivo.client())
+    plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": None, "application": None}
+    await carrier.answer_here(e164, plivo.sold, on=True)
+    assert await carrier_hold.hold_number(e164, to="+919000000001")
+    await carrier.move_into(e164, sub)
+
+    assert await carrier_hold.hold_number(e164, to="+919000000001")
+
+    holds = [a for a in plivo.voice_apps.values() if a["app_name"] == carrier_hold.hold_name(e164)]
+    assert [a["subaccount"] for a in holds] == [sub]
+    assert plivo.answering_of(plivo.sold) is holds[0]
 
 
 async def test_a_number_our_main_account_holds_moves_into_the_client_before_it_is_linked(
