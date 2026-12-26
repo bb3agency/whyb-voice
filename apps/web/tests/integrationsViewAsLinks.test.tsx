@@ -1,12 +1,13 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import DevelopersPage from "@/app/c/[slug]/integrations/developers/page";
 import IntegrationsPage from "@/app/c/[slug]/integrations/page";
+import { FindByMeaning } from "@/app/c/[slug]/knowledge/KnowledgeNotices";
 import { AddCallLine } from "@/app/c/[slug]/phone-number/AddCallLine";
 import { useClientRealm } from "@/lib/api/session";
 
-import { renderClientPage } from "./harness";
+import { problem, renderClientPage } from "./harness";
 import { WHATSAPP_OFF_ROUTES } from "./fixtures/whatsapp";
 import { everyRowOpen } from "./rows";
 
@@ -104,6 +105,16 @@ describe("what stays the client's in an operator's view-as session", () => {
     });
     expect(await screen.findByText(/^This stays with the client, so you cannot make or stop API keys/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Make a key" })).toBeNull();
+  });
+
+  it("asks nothing about Pip, which an operator has no part in here", async () => {
+    const { calls } = await renderClientPage(<FindByMeaning />, {
+      "/v1/me": OPERATOR,
+      "/v1/copilot/consent": problem(403, { title: "Not available in a view-as session" }),
+    });
+    await act(async () => {});
+    expect(calls.filter((call) => call.path === "/v1/copilot/consent")).toEqual([]);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("holds adding calls at once", async () => {

@@ -22,11 +22,7 @@ import { useAgents } from "@/lib/api/agents";
 import { makeCallHref } from "@/lib/api/oneCall";
 import { useClientRealm } from "@/lib/api/session";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
-import {
-  useCall,
-  useCallbackEligibility,
-  useWriteAccess,
-} from "@/lib/api/hooks";
+import { useActAccess, useCall, useCallbackEligibility, useWriteAccess } from "@/lib/api/hooks";
 import { MakeCallTest } from "@/components/improvement/MakeCallTest";
 import { useCopilotSurface } from "@/lib/copilot/registry";
 import { noFill } from "@/lib/copilot/types";
@@ -204,7 +200,7 @@ export function CallDetailScreen({
   // The save's own permission (`POST /v1/calls/{call_id}/test-case`), which Pip's
   // `call_test_prepare` also holds (D-822).
   const testWrite = useWriteAccess(session, "agents:write", "save a call as a test");
-  const englishWrite = useWriteAccess(session, "org:manage", "prepare the English of a call");
+  const englishWrite = useActAccess(session, "org:manage", "billing.ai_assist", "prepare the English of a call");
   const retryEnglish = useRetryEnglish(session, callId);
   // Its failure is drawn in the transcript card, beside the control that asked.
   useActionFeedback(retryEnglish, { errorDisplay: "inline" });

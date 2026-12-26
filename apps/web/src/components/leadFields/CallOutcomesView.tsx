@@ -43,6 +43,7 @@ import {
   useDraftCallOutcomes,
   useSaveCallOutcomes,
 } from "@/lib/api/callOutcomes";
+import { useAiWithheld } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { FoldSection, NOT_LOADED } from "@/app/c/[slug]/campaigns/FoldSection";
 import { useVerticalExamples } from "@/lib/useVerticalExamples";
@@ -380,6 +381,7 @@ function OutcomesEditor({
   // The fields stay open while a save is on its way: the list saves itself as it is edited,
   // so locking it during each save would swallow what the owner types next.
   const disabled = !canWrite;
+  const withheld = useAiWithheld(useClientRealm().session);
   const wire = JSON.stringify(toWire(finished));
   // The list a save was refused for: not sent again until the owner changes it, so a
   // refusal is read rather than retried every pause.
@@ -507,6 +509,8 @@ function OutcomesEditor({
             variant="secondary"
             status={draft.isPending ? "pending" : "idle"}
             pendingLabel="Asking…"
+            disabled={withheld !== null}
+            title={withheld ?? undefined}
             waitingFor={dirty ? "Your changes are saving; ask once they are saved." : null}
             onClick={() => draft.mutate({ job })}
           >

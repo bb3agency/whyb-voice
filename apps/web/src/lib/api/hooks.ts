@@ -240,6 +240,18 @@ export function useActAccess(
 }
 
 /**
+ * Why Pip may not be asked to write anything here, or null. An operator viewing the account may
+ * change its scripts by hand, but asking spends the account's own AI allowance, which the server
+ * keeps from them on every route that asks (`billing.ai_assist`).
+ */
+export function useAiWithheld(session: Session): string | null {
+  const withheld = useMe(session).data?.withheld_acts?.includes("billing.ai_assist") === true;
+  return withheld
+    ? "AI help here spends the client's own allowance, so it stays with them. Ask them to do it."
+    : null;
+}
+
+/**
  * Whether this session may do what the client does signed in as themselves: pay, set their own
  * limit, make a key or a destination that sends their data out.
  *
