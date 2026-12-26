@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Final
 from uuid import UUID
@@ -88,6 +88,11 @@ OPEN_REFUNDS_MINUTE: Final = 28
 
 _RETRY_S: Final = (60.0, 300.0, 900.0)
 
+#: How long each of the recharge sweep's four steps may take. Each asks Razorpay account by
+#: account, and a slow answer in one must leave time for the last, which tops wallets up; the
+#: next sweep, five minutes later, goes on after the last account reached.
+RECHARGE_STEP: Final = timedelta(seconds=50)
+
 #: Closed accounts too: a refund asked for before the closure still has to settle.
 _EVERY_CLIENT_SQL: Final = "SELECT id FROM organizations WHERE deleted_at IS NULL ORDER BY id"
 
@@ -109,14 +114,21 @@ async def sweep_auto_recharge(ctx: dict[str, Any]) -> dict[str, int]:
                 )
             ).all()
         ]
-    for tenant_id in pending_tenants:
+    async for tenant_id in resumed_walk(
+        "auto_recharge_expire", pending_tenants, WalkBudget(RECHARGE_STEP)
+    ):
         try:
             expired += await expire_unanswered(tenant_id)
         except Exception:
             # One tenant's failure must not stop every other wallet's recharge this tick.
             log.exception("auto_recharge_expire_crashed", extra={"tenant_id": str(tenant_id)})
             crashed += 1
-    for tenant_id, customer_id, token_id in await pending_mandates():
+    async for tenant_id, customer_id, token_id in resumed_walk(
+        "auto_recharge_refresh",
+        await pending_mandates(),
+        WalkBudget(RECHARGE_STEP),
+        key=lambda mandate: str(mandate[0]),
+    ):
         try:
             if await refresh_pending_mandate(tenant_id, customer_id, token_id):
                 refreshed += 1
@@ -127,7 +139,9 @@ async def sweep_auto_recharge(ctx: dict[str, Any]) -> dict[str, int]:
                 "auto_recharge_mandate_refresh_crashed", extra={"tenant_id": str(tenant_id)}
             )
             crashed += 1
-    for tenant_id in await standing_mandates():
+    async for tenant_id in resumed_walk(
+        "auto_recharge_withdraw", await standing_mandates(), WalkBudget(RECHARGE_STEP)
+    ):
         try:
             withdrawn += await withdraw_orphaned_mandate(tenant_id)
         except ProblemError:
@@ -137,7 +151,9 @@ async def sweep_auto_recharge(ctx: dict[str, Any]) -> dict[str, int]:
                 "auto_recharge_mandate_withdraw_crashed", extra={"tenant_id": str(tenant_id)}
             )
             crashed += 1
-    for tenant_id in await due_tenants():
+    async for tenant_id in resumed_walk(
+        "auto_recharge_start", await due_tenants(), WalkBudget(RECHARGE_STEP)
+    ):
         try:
             outcome = await maybe_start_recharge(tenant_id)
         except Exception:

@@ -346,8 +346,15 @@ async def reconcile_engine_numbers(ctx: dict[str, Any]) -> str:
     ours = {listed_handle(str(row[4])) for row in rows if row[4]}
     for number_id, tenant_id, *_rest in rows:
         # One given to a client before a monthly price was set is charged from its next renewal.
-        async with tenant_session(tenant_id) as scoped:
-            await price_recorded_number(scoped, number_id=number_id)
+        try:
+            async with tenant_session(tenant_id) as scoped:
+                await price_recorded_number(scoped, number_id=number_id)
+        except Exception as exc:
+            # Asked again tomorrow; the comparison below is for every other number too.
+            log.error(
+                "number_price_not_recorded",
+                extra={"number_id": str(number_id), "error": type(exc).__name__},
+            )
     recorded = await _recorded_digits()
     unknown_to_us = {
         n.engine_number_ref

@@ -22,6 +22,7 @@ from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers import (
     call_translation,
     caller_embeddings,
+    carrier_complaints,
     carrier_reconcile,
     copilot_memory,
     copilot_plans,
@@ -34,6 +35,8 @@ from apps.workers import (
     line_truth,
     live_apply,
     maintenance,
+    razorpay_jobs,
+    recording_hearings,
 )
 from apps.workers.fleet_walk import WalkBudget
 from apps.workers.set_aside import set_aside_ids
@@ -775,3 +778,103 @@ async def test_what_a_caller_said_that_crashes_is_not_embedded_first_every_time(
         assert done == [waiting]
     finally:
         await _forget(f"whyb:set-aside:{sweep}")
+
+
+async def test_a_slow_bank_never_keeps_the_last_wallet_from_being_topped_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The sweep's four steps each have their own time, and each goes on where it stopped."""
+    steps = ("expire", "refresh", "withdraw", "start")
+    await _forget(*(f"whyb:fleet-walk:auto_recharge_{step}" for step in steps))
+    first, second = _two()
+    asked: dict[str, list[UUID]] = {step: [] for step in steps}
+
+    def noting(step: str) -> Callable[..., Awaitable[Any]]:
+        async def ask(tenant_id: UUID, *_a: object) -> bool:
+            asked[step].append(tenant_id)
+            return False
+
+        return ask
+
+    @asynccontextmanager
+    async def pending() -> AsyncIterator[Any]:
+        yield SimpleNamespace(execute=_returning(_Rows([(first,), (second,)])))
+
+    monkeypatch.setattr(
+        razorpay_jobs, "payment_capability", lambda: SimpleNamespace(creates_orders=True)
+    )
+    monkeypatch.setattr(razorpay_jobs, "untenanted_session", pending)
+    monkeypatch.setattr(razorpay_jobs, "WalkBudget", _OneEach)
+    mandates = [(first, "c", "t"), (second, "c", "t")]
+    monkeypatch.setattr(razorpay_jobs, "pending_mandates", _returning(mandates))
+    monkeypatch.setattr(razorpay_jobs, "standing_mandates", _returning([first, second]))
+    monkeypatch.setattr(razorpay_jobs, "due_tenants", _returning([first, second]))
+    monkeypatch.setattr(razorpay_jobs, "expire_unanswered", noting("expire"))
+    monkeypatch.setattr(razorpay_jobs, "refresh_pending_mandate", noting("refresh"))
+    monkeypatch.setattr(razorpay_jobs, "withdraw_orphaned_mandate", noting("withdraw"))
+    monkeypatch.setattr(razorpay_jobs, "maybe_start_recharge", noting("start"))
+    for _sweep in range(2):
+        await razorpay_jobs.sweep_auto_recharge({})
+    assert asked == {step: [first, second] for step in steps}
+
+
+async def test_a_hearing_that_cannot_be_closed_lets_the_next_one_close(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stuck, waiting = _two()
+    closed: list[UUID] = []
+
+    @asynccontextmanager
+    async def directory() -> AsyncIterator[Any]:
+        rows = [(uuid.uuid4(), stuck), (uuid.uuid4(), waiting)]
+        yield SimpleNamespace(execute=_returning(_Rows(rows)))
+
+    @asynccontextmanager
+    async def tenant(_tenant_id: UUID) -> AsyncIterator[Any]:
+        yield SimpleNamespace(scalar=_returning(True))
+
+    async def fail(_session: object, *, hearing_id: UUID, failure: str) -> bool:
+        if hearing_id == stuck:
+            raise TimeoutError
+        closed.append(hearing_id)
+        return True
+
+    monkeypatch.setattr(recording_hearings, "admin_session", directory)
+    monkeypatch.setattr(recording_hearings, "tenant_session", tenant)
+    monkeypatch.setattr(recording_hearings.call_hearing, "fail", fail)
+    with pytest.raises(RuntimeError, match="1 of 2"):
+        await recording_hearings.close_unanswered_hearings({})
+    assert closed == [waiting]
+
+
+async def test_a_business_that_cannot_be_told_does_not_hide_the_next_complaints_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stuck, waiting = _two()
+    soon = datetime.now(UTC) + timedelta(hours=1)
+    complaints = [
+        SimpleNamespace(
+            status=sorted(carrier_complaints.AWAITING_PROOF)[0],
+            proof_due_at=soon,
+            reference_id=str(tenant_id),
+            tenant_id=tenant_id,
+        )
+        for tenant_id in (stuck, waiting)
+    ]
+    paged: list[str] = []
+
+    @asynccontextmanager
+    async def tenant(tenant_id: UUID) -> AsyncIterator[Any]:
+        if tenant_id == stuck:
+            raise TimeoutError
+        yield SimpleNamespace()
+
+    monkeypatch.setattr(carrier_complaints, "every_complaint", _returning(complaints))
+    monkeypatch.setattr(carrier_complaints, "tenant_session", tenant)
+    monkeypatch.setattr(carrier_complaints, "post_bell", _returning(None))
+    monkeypatch.setattr(
+        carrier_complaints, "alert", lambda _stage, _code, **kw: paged.append(kw["tenant_id"])
+    )
+    with pytest.raises(RuntimeError, match="1 business"):
+        await carrier_complaints.check_complaint_deadlines({})
+    assert paged == [str(stuck), str(waiting)]

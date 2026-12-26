@@ -152,7 +152,7 @@ async def check_complaint_deadlines(ctx: dict[str, Any]) -> str:
     del ctx
     now = datetime.now(UTC)
     warn = timedelta(hours=get_settings().ucc_proof_warn_hours)
-    near = overdue = 0
+    near = overdue = failed = 0
     for complaint in await every_complaint():
         if complaint.status not in AWAITING_PROOF or complaint.proof_due_at - now > warn:
             continue
@@ -180,18 +180,28 @@ async def check_complaint_deadlines(ctx: dict[str, Any]) -> str:
                 episode=f"ucc_proof_due_soon:{complaint.reference_id}",
                 tenant_id=str(complaint.tenant_id),
             )
-        async with tenant_session(complaint.tenant_id) as session:
-            await post_bell(
-                session,
-                tenant_id=complaint.tenant_id,
-                kind=BELL_KIND,
-                dedupe_key=f"complaint:{complaint.reference_id}:due",
-                title="Proof for a complaint is due soon",
-                detail="Send our team proof this person agreed to your calls.",
-                href=CLIENT_HREF,
+        try:
+            async with tenant_session(complaint.tenant_id) as session:
+                await post_bell(
+                    session,
+                    tenant_id=complaint.tenant_id,
+                    kind=BELL_KIND,
+                    dedupe_key=f"complaint:{complaint.reference_id}:due",
+                    title="Proof for a complaint is due soon",
+                    detail="Send our team proof this person agreed to your calls.",
+                    href=CLIENT_HREF,
+                )
+        except Exception as exc:
+            # The complaints after it have deadlines of their own to be paged about.
+            failed += 1
+            log.warning(
+                "carrier_complaint_bell_failed",
+                extra={"reference_id": complaint.reference_id, "error": type(exc).__name__},
             )
     summary = {"near": near, "overdue": overdue}
-    log.info("carrier_complaint_deadlines_checked", extra=summary)
+    log.info("carrier_complaint_deadlines_checked", extra={**summary, "failed": failed})
+    if failed:
+        raise RuntimeError(f"{failed} business(es) could not be told a complaint's proof is due")
     return json.dumps(summary)
 
 

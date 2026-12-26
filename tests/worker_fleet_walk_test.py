@@ -167,7 +167,7 @@ async def test_a_digest_sweep_that_runs_out_of_time_stops_before_it_mails_anyone
     monkeypatch.setattr(
         kb_aggregation,
         "_LIVE_AGENTS_SQL",
-        "SELECT gen_random_uuid(), gen_random_uuid() LIMIT :limit",
+        "SELECT gen_random_uuid(), gen_random_uuid()",
     )
 
     summary = await kb_aggregation._sweep(kb_aggregation.datetime.now(kb_aggregation.UTC))
