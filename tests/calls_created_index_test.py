@@ -16,7 +16,7 @@ from typing import Any
 from apps.api.core.settings import Settings
 from apps.api.crm.attention import failed_calls
 from apps.api.crm.performance import performance
-from apps.api.db.session import admin_session, get_engine, tenant_session
+from apps.api.db.session import get_engine, tenant_session
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.conftest import create_org_with_receptionist
@@ -36,6 +36,22 @@ async def _tenant() -> uuid.UUID:
     return uuid.UUID(str(created["id"]))
 
 
+async def _analyzed_rows() -> int:
+    """Refresh the statistics of `calls`; how many rows they say it has."""
+    owner_url = Settings().alembic_database_url
+    assert owner_url, "ALEMBIC_DATABASE_URL required: ANALYZE needs the table owner"
+    engine = create_async_engine(owner_url)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text("ANALYZE calls"))
+            rows = await conn.execute(
+                text("SELECT reltuples::bigint FROM pg_class WHERE oid = 'calls'::regclass")
+            )
+            return int(rows.scalar_one())
+    finally:
+        await engine.dispose()
+
+
 async def _history(tenant_id: uuid.UUID) -> None:
     """Give the tenant a realistic history: months of calls, none inside the read windows.
 
@@ -48,8 +64,8 @@ async def _history(tenant_id: uuid.UUID) -> None:
     Twice what other tests left at least: their calls are all of today, the planner counts what
     is recent over the whole table, and in a table mostly of today the time index saves nothing.
     """
-    async with admin_session() as session:
-        others = int((await session.execute(text("SELECT count(*) FROM calls"))).scalar_one())
+    # From the statistics: no session of ours may count another tenant's calls.
+    others = await _analyzed_rows()
     async with tenant_session(tenant_id) as session:
         agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
         await session.execute(
@@ -67,14 +83,7 @@ async def _history(tenant_id: uuid.UUID) -> None:
                 "calls": max(600, 2 * others),
             },
         )
-    owner_url = Settings().alembic_database_url
-    assert owner_url, "ALEMBIC_DATABASE_URL required: ANALYZE needs the table owner"
-    engine = create_async_engine(owner_url)
-    try:
-        async with engine.begin() as conn:
-            await conn.execute(text("ANALYZE calls"))
-    finally:
-        await engine.dispose()
+    await _analyzed_rows()
 
 
 async def test_the_reads_by_creation_time_use_the_index() -> None:
