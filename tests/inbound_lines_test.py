@@ -22,6 +22,7 @@ from uuid import UUID
 
 import pytest
 from apps.api.agents import service as agents_service
+from apps.api.agents.lifecycle import update_agent
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
@@ -168,6 +169,28 @@ async def test_a_live_line_says_an_edit_is_not_on_calls_yet_until_it_is_put_live
     assert await awaits(), "callers still hear the old voice"
     await put_line_live(tenant_id=tenant_id, line_id=line_id)
     assert not await awaits()
+
+
+async def test_a_new_name_is_on_calls_and_the_line_does_not_say_otherwise() -> None:
+    """The rename saves the script and puts it live in one transaction. Stamped with the
+    transaction's start, the line read as put live before its script was saved: "Last change not
+    live", for a change callers already hear."""
+    _fresh_engine()
+    tenant_id, agent_id, _ = await _live_agent()
+    async with tenant_session(tenant_id) as session:
+        name = (await session.execute(text("SELECT name FROM agents LIMIT 1"))).scalar_one()
+        line_id = await lines.create_line(
+            session, tenant_id=tenant_id, agent_id=agent_id, name="Front desk", created_by=None
+        )
+        said = CallScript(opening_line=f"Namaste, this is {name}. How can I help you today?")
+        await lines.save_script(session, line_id, said, author="owner")
+    await put_line_live(tenant_id=tenant_id, line_id=line_id)
+    async with tenant_session(tenant_id) as session:
+        await update_agent(session, tenant_id=tenant_id, agent_id=agent_id, name="Latha")
+    async with tenant_session(tenant_id) as session:
+        line = await lines.read_line(session, line_id)
+    assert line.script is not None and "this is Latha" in line.script.opening_line
+    assert line.live and not line.awaits_put_live
 
 
 async def test_a_silenced_voice_silences_its_lines_and_a_restore_gives_them_back() -> None:
