@@ -7,7 +7,9 @@ from typing import Any
 
 import numpy as np
 import pytest
+from voice_worker import providers
 from voice_worker.providers import last_words
+from whyb_shared import loudness
 from whyb_shared.voice_session import VoiceSession
 
 from voice_worker_tests.conftest import Stand, report_of, worker_settings
@@ -38,6 +40,25 @@ async def test_a_call_adds_what_the_voice_needs(stand: Stand, voice: str) -> Non
     assert _peak(phone.received) == pytest.approx(_COMES * 1.995, rel=_NEAR)
     await phone.hang_up()
     assert (await report_of(call))["stand_in_why"] == ""
+
+
+async def test_nothing_is_worked_out_while_the_caller_waits_for_a_sound(
+    stand: Stand, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loudness._table.cache_clear()
+    made_at: list[int] = []
+    lift = providers.lifted
+
+    def watched(sound: bytes, gain_db: float | None) -> bytes:
+        made_at.append(loudness._table.cache_info().misses)
+        return lift(sound, gain_db)
+
+    monkeypatch.setattr(providers, "lifted", watched)
+    phone, _ = await _opening(
+        stand, "plivo", speaking={"gain_db": 7.0, "stand_in": {**STAND_IN, "gain_db": -3.0}}
+    )
+    await phone.hang_up()
+    assert made_at and set(made_at) == {2} and loudness._table.cache_info().misses == 2
 
 
 async def test_a_voice_nobody_has_measured_plays_as_it_comes(stand: Stand) -> None:

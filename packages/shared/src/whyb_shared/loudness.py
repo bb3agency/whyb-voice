@@ -5,8 +5,9 @@ to be strained for. A voice is measured once, from a whole sentence of it; what 
 the same for all it says, so a call can add it to each piece of sound as it arrives without
 waiting to hear more.
 
-Plain Python, because the API has no numpy: a lifted sample is looked up in a table, which costs a
-call well under a millisecond for each second of speech.
+Plain Python, because the API has no numpy: a lifted sample is looked up in a table, a few
+milliseconds for each second of speech. Making the table takes longer than a piece of sound may
+wait, so a call has it made while it opens (`prepare`).
 """
 
 from __future__ import annotations
@@ -76,8 +77,22 @@ def _table(tenths: int) -> array[int]:
     """Every 16-bit sample lifted by `tenths` of a decibel. A negative sample finds its own entry
     from the end, as Python counts."""
     by = 10 ** (tenths / 200)
-    up = [_bent(s * by) for s in range(_FULL)]
-    return array("h", [*up, *(-_bent(s * by) for s in range(_FULL, 0, -1))])
+    bends_at = min(_FULL, int(_BEND * _FULL / by) + 1)
+    up = [round(s * by) for s in range(bends_at)]
+    up += [_bent(s * by) for s in range(bends_at, _FULL)]
+    # The lowest sample has no positive of its own, and is as loud as the highest.
+    return array("h", [*up, -up[-1], *(-s for s in reversed(up[1:]))])
+
+
+def _changes(gain_db: float | None) -> bool:
+    return gain_db is not None and abs(gain_db) >= _HEARD_DB
+
+
+def prepare(*gains_db: float | None) -> None:
+    """Makes ready what `lifted` needs for these, so the first piece of sound does not wait."""
+    for gain_db in gains_db:
+        if gain_db is not None and _changes(gain_db):
+            _table(round(gain_db * 10))
 
 
 def lifted_samples(samples: Sequence[int], gain_db: float) -> array[int]:
@@ -102,7 +117,7 @@ def _bytes(samples: array[int]) -> bytes:
 def lifted(pcm: bytes, gain_db: float | None) -> bytes:
     """`pcm` (16-bit little-endian) `gain_db` louder. Half a sample is not sound this can read, so
     it comes back as it was."""
-    if gain_db is None or abs(gain_db) < _HEARD_DB or len(pcm) % 2:
+    if gain_db is None or not _changes(gain_db) or len(pcm) % 2:
         return pcm
     return _bytes(lifted_samples(_samples(pcm), gain_db))
 
@@ -194,6 +209,7 @@ __all__ = [
     "levelled_wav",
     "lifted",
     "lifted_samples",
+    "prepare",
     "speech_level",
     "volume_db",
 ]

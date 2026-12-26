@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import struct
 from array import array
+from itertools import pairwise
 
 import pytest
 from whyb_shared import loudness
@@ -73,6 +74,27 @@ def test_a_lifted_peak_bends_and_never_wraps_round() -> None:
     assert up[0] <= 32767 and up[1] == -up[0]
     assert up[2] >= up[0] and up[3] <= up[1]
     assert up[4:] == (1000, -1000, 0)
+
+
+def test_every_sample_has_its_place_in_the_table() -> None:
+    for gain in (-7, 0.5, 15, 24):
+        table = loudness._table(round(gain * 10))
+        by = 10 ** (gain / 20)
+        for sample in (0, 1, 2, 500, 5000, 22000, 22938, 32766, 32767):
+            assert table[sample] == loudness._bent(sample * by)
+            assert table[-sample] == -table[sample]
+        assert len(table) == 65536 and table[-32768] == table[-32767]
+        assert all(a <= b for a, b in pairwise(table[:32768]))
+
+
+def test_a_call_makes_its_tables_ready_before_the_first_sound() -> None:
+    loudness._table.cache_clear()
+    loudness.prepare(17.0, None, 0.2, -6.0)
+    assert loudness._table.cache_info().currsize == 2, "none for what nobody would hear"
+    made = loudness._table.cache_info().misses
+    for gain in (17.0, None, 0.2, -6.0):
+        loudness.lifted(_pcm(_speech(0.2)), gain)
+    assert loudness._table.cache_info().misses == made
 
 
 def test_a_piece_at_a_time_is_the_same_as_all_at_once() -> None:
