@@ -5,6 +5,7 @@ import type { Browser } from "playwright-core";
 import {
   AUTHENTICATED_REALM_NOTE,
   AXE_TAGS,
+  focusHiddenWalkingBack,
   formatScan,
   launchBrowser,
   PALETTES,
@@ -166,6 +167,14 @@ describe("browser accessibility gate (WCAG 2.2 A/AA, real Chromium)", () => {
           `first past the edge: ${s.sidewaysCulprit ?? "not found"}`,
       );
     expect(wide, wide.join("\n")).toEqual([]);
+  });
+
+  it("never puts the keyboard on something the header covers", async () => {
+    for (const path of ["/", "/pricing"]) {
+      const { walked, hidden } = await focusHiddenWalkingBack(browser, `${server.baseUrl}${path}`, 60);
+      expect(walked, `${path}: the walk stopped early`).toBeGreaterThan(30);
+      expect(hidden, `${path}: under the header while focused`).toEqual([]);
+    }
   });
 
   it("prints what it checked, so a green tick can be audited", () => {
