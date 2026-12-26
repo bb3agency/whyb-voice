@@ -211,17 +211,19 @@ TENANT_ERASURE_LIMITATIONS: tuple[str, ...] = (
     "erasure is done, and the telephone numbers are given up by the account's closure; this "
     "certificate does not confirm either, and a call that still reaches us after it is what "
     "raises the alarm that one is outstanding.",
-    "The knowledge base this client's agents answered from is not erased — the sources "
-    "they uploaded, the version currently live, any copy a third-party voice platform "
-    "holds, and "
-    "the sealed knowledge packs described next. This erasure has no subject to search "
-    "that content FOR, so unlike a single person's request it does not look. What does "
-    "reach PART of it is the account's own knowledge-base retention period, which "
-    "deletes the documents this client replaced or had rejected once they pass it. It "
-    "does not reach the packs: until 13 October 2026 every publish froze the approved "
-    "text into a sealed pack that the agent answered out of during calls, and nothing "
-    "in this system deletes one — not this erasure, not that retention period. Removing "
-    "the live content is manual work on every copy, and so is removing a pack.",
+    "The knowledge base this client's agents answered from is deleted: every source, "
+    "published or not, with its documents and search copies, what the business told us about "
+    "itself, and the sealed knowledge packs an earlier version of the product answered calls "
+    "from. The words of every agent's script and every campaign are emptied with it. Four "
+    "copies are not reached. Any copy a third-party voice platform holds is on that "
+    "platform's own record, which this system cannot delete. Two kinds of record are written "
+    "once and can never be changed or deleted, by design, and both can quote this knowledge: "
+    "the exact instructions an agent was running with, kept by that earlier version of the "
+    "product, and the published versions of the follow-up messages. The account's name, its "
+    "agents' notice sentences and the names of the outcomes on its calls stay with the records "
+    "they belong to. And an answer looked up during the last calls can stay in temporary "
+    "memory for up to three hours. An account erased before knowledge was part of this "
+    "erasure has it deleted by the clear-up that runs over erased accounts.",
     "The files this client uploaded are not deleted by this erasure, and that is stated "
     "here because nothing else states it. Three sets of them: the documents uploaded as "
     "knowledge for the agents to answer from, and the identity and registration paperwork "
@@ -366,34 +368,25 @@ TENANT_ERASURE_EXCEPTIONS: tuple[ErasureLimitation, ...] = (
     ErasureLimitation(
         what="The knowledge base this client's agents answered from.",
         keyword="knowledge base",
-        outcome="not_searched",
+        outcome="deleted_except_fixed_records",
         why=(
-            "The sources this client uploaded, the live version of each and any copy a "
-            "third-party voice platform holds are neither read nor changed by this "
-            "erasure — it ends "
-            "an engagement rather than answering one person, so there is no number to "
-            "search the content for. Documents the client replaced or had rejected are "
-            "deleted once they pass this account's knowledge-base retention period. "
-            "A COPY THAT CLOCK DOES NOT REACH, named because leaving it out would make "
-            "the sentence above read as the whole story: until 13 October 2026 each publish "
-            "froze the approved text into a sealed, content-addressed knowledge pack — the "
-            "copy an agent "
-            "actually answered out of on a call — and no erasure arm and no retention "
-            "period deletes a pack, superseded or live. If caller details were put into "
-            "the live content, finding and removing them is manual work on every copy, "
-            "the packs included. Where an agent ran on a third-party voice platform, "
-            "every knowledge base we recorded there for this client is quoted by that "
-            "platform's identifier in the written deletion request opened above, because "
-            "such a platform may file every client's documents in one account and those "
-            "identifiers are the only thing that can find this client's again."
+            "Every source this client uploaded or taught, published or not, is deleted with its "
+            "documents and search copies, the business details, and the sealed knowledge packs "
+            "an earlier version of the product answered calls from; the words of every script "
+            "and campaign are emptied. What can still quote them: any copy a third-party voice "
+            "platform holds, which this system cannot delete and which the written deletion "
+            "request opened above asks for by naming every agent we recorded there; the exact "
+            "instructions an agent was running with under that earlier version, and the "
+            "published versions of the follow-up messages, both written once and never changed "
+            "or deleted; and an answer looked up during the last calls, in temporary memory for "
+            "up to three hours. The account's name, the agents' notice sentences and the names "
+            "of the outcomes on its calls stay with the records they belong to."
         ),
         authority=(
-            "SECURITY-COMPLIANCE §4 enumerates the erasure scope as calls, transcript "
-            "turns, extracted fields, leads and recordings. DATA-MODEL §9's retention "
-            "categories now include `kb` (D-179), which is what expires the superseded "
-            "versions; the per-subject register (`deletion.KB_OUTCOME`) states the "
-            "narrower thing an erasure with a subject can do. One store, two statements "
-            "that agree, pinned by `tests/kb_retention_test.py`."
+            "D-1231: no law requires a closed account's knowledge, so it goes with the account. "
+            "The two records that stay are append-only (hard rule 4). An account erased before "
+            "that decision has the same removed by the hourly clear-up over erased accounts, "
+            "and its own certificate says what was true on the day it was written."
         ),
     ),
     ErasureLimitation(

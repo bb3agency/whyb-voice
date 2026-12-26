@@ -32,7 +32,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
-from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.teach import facts as fact_store
 from apps.api.teach import pinned as pinned_store
@@ -200,7 +199,8 @@ async def drop_voice_note(session: AsyncSession, *, tenant_id: UUID, teaching_id
     in the knowledge folder under the teaching's own id (`teach/routes.teach_upload`)."""
     await enqueue_outbox(
         session,
-        job=DELETE_KB_UPLOAD_OBJECTS_JOB,
+        # The literal, so `scripts/check_job_wiring` reads it at its enqueue site.
+        job="delete_kb_upload_objects",
         payload={"tenant_id": str(tenant_id), "upload_id": str(teaching_id)},
     )
 

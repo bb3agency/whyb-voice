@@ -635,7 +635,7 @@ async def test_the_sweep_ends_what_an_already_erased_account_still_has_open() ->
     assert await _still_open(open_account) == (1, 1, 1)
     async with tenant_session(erased) as session:
         again = await clear_erased_account(session, tenant_id=erased)
-    assert again == {"lead_sources": 0, "connections": 0, "leads": 0}
+    assert again == {"lead_sources": 0, "connections": 0, "leads": 0, "knowledge": 0}
 
 
 @pytest.mark.asyncio

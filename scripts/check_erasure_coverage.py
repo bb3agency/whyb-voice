@@ -197,6 +197,7 @@ ERASURE_SOURCES: tuple[Path, ...] = (
     # `execute_tenant_erasure` rather than taking it on trust from a docstring.
     REPO_ROOT / "apps" / "api" / "retrieval" / "supermemory_index.py",
     REPO_ROOT / "apps" / "api" / "insights" / "service.py",
+    REPO_ROOT / "apps" / "workers" / "account_words.py",
 )
 
 #: Where an erasure BEGINS. The walk starts here and follows calls, so the retention
@@ -379,11 +380,6 @@ ERASURE_EXEMPT: dict[str, str] = {
         "Configuration rows: a flag, a tenant and the operator's `reason` for setting it. "
         "The client's account configuration rather than any caller's record."
     ),
-    "prompt_versions": (
-        "The agent's own SCRIPT — the prompt body and our notes on it, authored by the "
-        "client or by us. It is what the agent SAYS, not what any caller said; a caller's "
-        "words never reach it."
-    ),
     "dlt_templates": (
         "Registered DLT template bodies. Regulator-approved message text with variable "
         "placeholders, authored by the client and registered with the DLT platform — no "
@@ -474,6 +470,11 @@ ERASURE_EXEMPT: dict[str, str] = {
 #: reaches fails, and so does one that duplicates `ERASURE_EXEMPT`.
 ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
     "execute_deletion_request": {
+        "prompt_versions": (
+            "The agent's own SCRIPT, the prompt body and our notes on it, written by the client "
+            "or by us: what the agent SAYS, never a caller's words, so a caller's deletion "
+            "request has nothing to match here. The tenant erasure empties it (D-1231)."
+        ),
         "carrier_complaints": (
             "A complaint the phone company forwarded under TRAI's UCC process: the reference, "
             "the business's number, the complainant's number and where the complaint stands. "
@@ -630,22 +631,7 @@ ENTRYPOINT_EXEMPT: dict[str, dict[str, str]] = {
             "it, which is why it is registered here rather than in ERASURE_EXEMPT."
         ),
     },
-    "execute_tenant_erasure": {
-        "kb_documents": (
-            "The client's own knowledge content — the price lists, FAQs and staff details "
-            "they uploaded for their agents to quote. The per-subject erasure SEARCHES it "
-            "for the number and reports a count without changing it "
-            "(`deletion.KB_OUTCOME = 'searched_not_erased'`); the tenant erasure does not "
-            "even search, because ending an engagement gives it no subject to search FOR. "
-            "Both positions are published: `tenant_erasure.TENANT_ERASURE_EXCEPTIONS` "
-            "keyword 'knowledge base' says the content is 'not searched and not changed' "
-            "and names the three copies, and what DOES reach part of it is the account's "
-            "own `kb` retention policy, which deletes superseded and rejected versions on "
-            "its own clock (D-179). Erasing a live knowledge document here would also be "
-            "the wrong act: it is the client's own authored content, not a caller's "
-            "record."
-        ),
-    },
+    "execute_tenant_erasure": {},
 }
 
 

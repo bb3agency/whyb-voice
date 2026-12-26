@@ -241,7 +241,10 @@ UNWIRED_BASELINE: dict[str, str] = {
     "CallEngineLatency.time_to_first_audio_ms": _D770_REASON,
     # D-763: one reason, one entry per column.
     "Agent.knowledge_pack_recorded_at": _D763_REASON,
-    "Agent.knowledge_pack_sha256": _D763_REASON,
+    "Agent.knowledge_pack_sha256": (
+        "D-763: names the last sealed pack of an engine that is gone. Only an account's erasure "
+        "reads it (`workers/account_words`), to know there are packs to delete, and clears it"
+    ),
     "AgentConfigAttestation.agent_config_version_id": _D763_REASON,
     "AgentConfigAttestation.prompt_sha256": _D763_REASON,
     "AgentConfigVersion.composed_prompt": _D763_REASON,
