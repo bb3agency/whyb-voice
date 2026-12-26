@@ -21,10 +21,9 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from apps.api.billing.credit_expiry import CREDIT_EXPIRY_META_KIND, credit_expiry_ref
 from apps.api.billing.lots import LotSplit, read_lot, return_credits, split_meta
 from apps.api.billing.service import (
-    EXPIRY_RELAPSED_KEY,
-    EXPIRY_RELAPSED_LOT_KEY,
     EntryLot,
     LotRates,
     apply_credit_to_lots,
@@ -145,20 +144,34 @@ async def release_credit_hold(
     )
     from_lapse = Decimal(str(restated or 0))
     amount = abs(hold_amount_inr) - from_lapse
-    if from_lapse > 0 and lot is not None:
-        meta = {
-            **meta,
-            EXPIRY_RELAPSED_KEY: str(from_lapse),
-            EXPIRY_RELAPSED_LOT_KEY: str(lot.lot_id),
-        }
+    if from_lapse > 0:
+        assert lot is not None, "a hold is met from a lapse only through its purchase's lot"
+        # That credit lapses again, by a row of its own: the hold was met from it by a row that
+        # put it back (`service._restate_lapsed_credit`), and the release below gives back the
+        # whole hold. Netting the two into one smaller release left the wallet saying for good
+        # that money was refunded or disputed when it was not.
+        await record_entry(
+            session,
+            tenant_id=tenant_id,
+            delta=-from_lapse,
+            reason="adjustment",
+            ref=f"{credit_expiry_ref(lot.lot_id)}:{ref}",
+            meta={
+                "kind": CREDIT_EXPIRY_META_KIND,
+                "lot_id": str(lot.lot_id),
+                "credits_inr": str(from_lapse),
+            },
+            allow_negative=True,
+            paired_with_inr=from_lapse,
+        )
     balance = await record_entry(
         session,
         tenant_id=tenant_id,
-        delta=amount,
+        delta=abs(hold_amount_inr),
         reason="adjustment",
         ref=ref,
         meta=meta,
-        allow_zero=True,
+        paired_with_inr=-from_lapse,
     )
     released = await find_entry_by_ref(session, tenant_id=tenant_id, reason="adjustment", ref=ref)
     assert released is not None
