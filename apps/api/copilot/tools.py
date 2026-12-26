@@ -197,7 +197,7 @@ class ReadTool:
     #: where they hold whether or not the provider honoured `strict`.
     parameters: dict[str, Any]
     #: The permission a caller must hold, spelled exactly as the route serving the same
-    #: data spells it — `GET /v1/crm/performance` is `calls:read`, `GET /v1/leads` is
+    #: data spells it — `GET /v1/crm/performance` is `calls:read`, `POST /v1/leads/search` is
     #: `leads:read`, `GET /v1/campaigns` is `leads:read`, `GET /v1/agents` is
     #: `agents:read`. A tool that judged itself by a looser permission than its own screen
     #: would be a way around that screen.
@@ -1617,7 +1617,7 @@ READ_TOOLS: Final[tuple[ReadTool, ...]] = (
             "required": ["question", "status", "limit"],
             "additionalProperties": False,
         },
-        # THE SAME PERMISSION THE SCREEN SERVING THIS DATA DECLARES — `GET /v1/leads` is
+        # THE SAME PERMISSION THE SCREEN SERVING THIS DATA DECLARES — `POST /v1/leads/search` is
         # `leads:read`, and this returns the same rows in a different order.
         permission="leads:read",
         run=_leads_semantic_search,

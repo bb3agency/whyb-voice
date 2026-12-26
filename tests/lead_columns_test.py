@@ -43,6 +43,7 @@ from apps.api.db.session import get_engine, tenant_session, untenanted_session
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event, text
+from tests.lead_lens import lens
 from whyb_shared.extraction import ExtractionField
 from whyb_shared.lead_fields import CORE_LEAD_FIELDS
 
@@ -239,8 +240,8 @@ async def test_the_export_header_is_the_screens_column_list() -> None:
     query = "?agent_id=" + str(t.agent_id) + "&columns=name,budget_band,phone"
 
     async with _client() as http:
-        listed = await http.get(f"/v1/leads{query}", headers=t.headers)
-        exported = await http.get(f"/v1/leads/export.csv{query}", headers=t.headers)
+        listed = await http.post("/v1/leads/search", json=lens(query), headers=t.headers)
+        exported = await http.post("/v1/leads/export.csv", json=lens(query), headers=t.headers)
 
     assert listed.status_code == 200, listed.text
     assert exported.status_code == 200, exported.text
@@ -256,8 +257,12 @@ async def test_with_no_chooser_the_two_surfaces_still_agree() -> None:
     t = await _tenant()
     await _lead(t, data={"budget_band": "over_50l"})
     async with _client() as http:
-        listed = await http.get(f"/v1/leads?agent_id={t.agent_id}", headers=t.headers)
-        exported = await http.get(f"/v1/leads/export.csv?agent_id={t.agent_id}", headers=t.headers)
+        listed = await http.post(
+            "/v1/leads/search", json=lens(f"agent_id={t.agent_id}"), headers=t.headers
+        )
+        exported = await http.post(
+            "/v1/leads/export.csv", json=lens(f"agent_id={t.agent_id}"), headers=t.headers
+        )
     assert _rows(exported.text)[0] == [c["label"] for c in listed.json()["columns"]]
 
 
@@ -270,8 +275,8 @@ async def test_a_facet_filter_narrows_the_file_exactly_as_it_narrows_the_screen(
     query = f"?agent_id={t.agent_id}&f=budget_band:over_50l&columns=name"
 
     async with _client() as http:
-        listed = await http.get(f"/v1/leads{query}", headers=t.headers)
-        exported = await http.get(f"/v1/leads/export.csv{query}", headers=t.headers)
+        listed = await http.post("/v1/leads/search", json=lens(query), headers=t.headers)
+        exported = await http.post("/v1/leads/export.csv", json=lens(query), headers=t.headers)
 
     assert [lead["name"] for lead in listed.json()["items"]] == ["Hot One"]
     assert [row[0] for row in _rows(exported.text)[1:]] == ["Hot One"]
@@ -295,8 +300,10 @@ async def test_every_selectable_column_is_disarmed(column: str) -> None:
     # and timestamps whose writers are constrained — the guard covers them regardless,
     # which is the property under test.
     async with _client() as http:
-        response = await http.get(
-            f"/v1/leads/export.csv?agent_id={t.agent_id}&columns={column}", headers=t.headers
+        response = await http.post(
+            "/v1/leads/export.csv",
+            json=lens(f"agent_id={t.agent_id}&columns={column}"),
+            headers=t.headers,
         )
     assert response.status_code == 200, response.text
     for row in _rows(response.text):
@@ -312,8 +319,10 @@ async def test_a_hostile_extraction_value_and_label_survive_the_chooser() -> Non
     t = await _tenant(schema=[{"key": "note", "label": HOSTILE, "type": "text", "reason": "x"}])
     await _lead(t, data={"note": HOSTILE})
     async with _client() as http:
-        response = await http.get(
-            f"/v1/leads/export.csv?agent_id={t.agent_id}&columns=note", headers=t.headers
+        response = await http.post(
+            "/v1/leads/export.csv",
+            json=lens(f"agent_id={t.agent_id}&columns=note"),
+            headers=t.headers,
         )
     rows = _rows(response.text)
     # Name and Phone lead every file; the chosen column is the third.
@@ -329,11 +338,15 @@ async def test_an_unknown_column_narrows_the_table_and_says_so() -> None:
     t = await _tenant()
     await _lead(t)
     async with _client() as http:
-        listed = await http.get(
-            f"/v1/leads?agent_id={t.agent_id}&columns=name,vanished", headers=t.headers
+        listed = await http.post(
+            "/v1/leads/search",
+            json=lens(f"agent_id={t.agent_id}&columns=name,vanished"),
+            headers=t.headers,
         )
-        exported = await http.get(
-            f"/v1/leads/export.csv?agent_id={t.agent_id}&columns=name,vanished", headers=t.headers
+        exported = await http.post(
+            "/v1/leads/export.csv",
+            json=lens(f"agent_id={t.agent_id}&columns=name,vanished"),
+            headers=t.headers,
         )
     assert listed.status_code == 200
     body = listed.json()
@@ -348,11 +361,15 @@ async def test_an_unknown_filter_is_refused_rather_than_ignored() -> None:
     t = await _tenant()
     await _lead(t)
     async with _client() as http:
-        listed = await http.get(
-            f"/v1/leads?agent_id={t.agent_id}&f=vanished:whatever", headers=t.headers
+        listed = await http.post(
+            "/v1/leads/search",
+            json=lens(f"agent_id={t.agent_id}&f=vanished:whatever"),
+            headers=t.headers,
         )
-        exported = await http.get(
-            f"/v1/leads/export.csv?agent_id={t.agent_id}&f=vanished:whatever", headers=t.headers
+        exported = await http.post(
+            "/v1/leads/export.csv",
+            json=lens(f"agent_id={t.agent_id}&f=vanished:whatever"),
+            headers=t.headers,
         )
     for response in (listed, exported):
         assert response.status_code == 422, response.text
@@ -362,8 +379,8 @@ async def test_an_unknown_filter_is_refused_rather_than_ignored() -> None:
 async def test_a_malformed_filter_is_refused_with_a_sentence() -> None:
     t = await _tenant()
     async with _client() as http:
-        response = await http.get(
-            f"/v1/leads?agent_id={t.agent_id}&f=budget_band", headers=t.headers
+        response = await http.post(
+            "/v1/leads/search", json=lens(f"agent_id={t.agent_id}&f=budget_band"), headers=t.headers
         )
     assert response.status_code == 422
     assert response.json()["type"].endswith("/lead_filter_malformed")
@@ -382,8 +399,10 @@ async def test_facet_counts_follow_every_other_filter_and_ignore_their_own() -> 
     await _lead(t, name="C", data={"budget_band": "under_20l"})
 
     async with _client() as http:
-        response = await http.get(
-            f"/v1/leads/facets?agent_id={t.agent_id}&f=budget_band:over_50l", headers=t.headers
+        response = await http.post(
+            "/v1/leads/facets",
+            json=lens(f"agent_id={t.agent_id}&f=budget_band:over_50l"),
+            headers=t.headers,
         )
     assert response.status_code == 200, response.text
     facet = response.json()["facets"][0]
@@ -399,7 +418,9 @@ async def test_a_value_the_schema_no_longer_declares_is_still_offered_and_flagge
     t = await _tenant()
     await _lead(t, data={"budget_band": "legacy_band"})
     async with _client() as http:
-        response = await http.get(f"/v1/leads/facets?agent_id={t.agent_id}", headers=t.headers)
+        response = await http.post(
+            "/v1/leads/facets", json=lens(f"agent_id={t.agent_id}"), headers=t.headers
+        )
     values = {v["value"]: v for v in response.json()["facets"][0]["values"]}
     assert values["legacy_band"]["declared"] is False
     assert values["legacy_band"]["count"] == 1
@@ -433,7 +454,9 @@ async def test_the_undeclared_tail_is_bounded_in_the_query_not_only_in_the_respo
     event.listen(engine, "before_cursor_execute", _capture)
     try:
         async with _client() as http:
-            response = await http.get(f"/v1/leads/facets?agent_id={t.agent_id}", headers=t.headers)
+            response = await http.post(
+                "/v1/leads/facets", json=lens(f"agent_id={t.agent_id}"), headers=t.headers
+            )
     finally:
         event.remove(engine, "before_cursor_execute", _capture)
 
@@ -463,7 +486,9 @@ async def test_a_rare_declared_value_survives_a_crowded_undeclared_tail() -> Non
         await _lead(t, name=f"M{n}", phone=f"+9198200{n:05d}", data={"budget_band": f"drift_{n}"})
 
     async with _client() as http:
-        response = await http.get(f"/v1/leads/facets?agent_id={t.agent_id}", headers=t.headers)
+        response = await http.post(
+            "/v1/leads/facets", json=lens(f"agent_id={t.agent_id}"), headers=t.headers
+        )
     values = {v["value"]: v for v in response.json()["facets"][0]["values"]}
     assert values["over_50l"]["count"] == 1, (
         "the one declared value with rows was cut by the LIMIT and zero-filled back in — "
@@ -516,7 +541,9 @@ async def test_a_client_with_more_enum_fields_than_the_cap_is_told_how_many_are_
     t = await _tenant(schema=schema)
 
     async with _client() as http:
-        response = await http.get(f"/v1/leads/facets?agent_id={t.agent_id}", headers=t.headers)
+        response = await http.post(
+            "/v1/leads/facets", json=lens(f"agent_id={t.agent_id}"), headers=t.headers
+        )
 
     body = response.json()
     assert len(body["facets"]) == MAX_FACET_FIELDS, "the rail offered more than its budget buys"
@@ -561,7 +588,9 @@ async def test_the_facet_aggregate_is_fenced_off_from_its_own_ordering() -> None
     event.listen(engine, "before_cursor_execute", _capture)
     try:
         async with _client() as http:
-            response = await http.get(f"/v1/leads/facets?agent_id={t.agent_id}", headers=t.headers)
+            response = await http.post(
+                "/v1/leads/facets", json=lens(f"agent_id={t.agent_id}"), headers=t.headers
+            )
     finally:
         event.remove(engine, "before_cursor_execute", _capture)
 
@@ -585,7 +614,9 @@ async def test_a_non_string_value_is_not_offered_as_a_facet() -> None:
     t = await _tenant()
     await _lead(t, data={"budget_band": {"amount": 5}})
     async with _client() as http:
-        response = await http.get(f"/v1/leads/facets?agent_id={t.agent_id}", headers=t.headers)
+        response = await http.post(
+            "/v1/leads/facets", json=lens(f"agent_id={t.agent_id}"), headers=t.headers
+        )
     values = {v["value"]: v["count"] for v in response.json()["facets"][0]["values"]}
     assert all(count == 0 for count in values.values())
     assert not any(v.startswith("{") for v in values)
@@ -608,17 +639,11 @@ async def test_the_searched_rail_and_the_searched_table_describe_one_population(
     await _lead(t, name="Searched", data={"budget_band": "over_50l"}, phone="+919812345678")
     await _lead(t, name="Other", data={"budget_band": "over_50l"}, phone="+919899990001")
     await _lead(t, name="Third", data={"budget_band": "under_20l"}, phone="+919899990002")
-    lens = {"agent_id": str(t.agent_id), "search": "345678"}
+    chosen = {"agent_id": str(t.agent_id), "search": "345678"}
 
     async with _client() as http:
-        refused = await http.get(
-            f"/v1/leads/facets?agent_id={t.agent_id}&search=345678", headers=t.headers
-        )
-        rail = await http.post("/v1/leads/facets", json=lens, headers=t.headers)
-        table = await http.post("/v1/leads/search", json={**lens, "limit": 50}, headers=t.headers)
-
-    assert refused.status_code == 422, refused.text
-    assert refused.json()["type"].endswith("/search_must_be_posted"), refused.text
+        rail = await http.post("/v1/leads/facets", json=chosen, headers=t.headers)
+        table = await http.post("/v1/leads/search", json={**chosen, "limit": 50}, headers=t.headers)
 
     assert rail.status_code == 200, rail.text
     counts = {v["value"]: v["count"] for v in rail.json()["facets"][0]["values"]}
@@ -647,9 +672,9 @@ async def test_a_number_written_as_people_write_it_finds_its_lead(typed: str) ->
     t = await _tenant()
     await _lead(t, name="Searched", phone="+919812345678")
     await _lead(t, name="Other", phone="+919899990001")
-    lens = {"agent_id": str(t.agent_id), "search": typed, "limit": 50}
+    chosen = {"agent_id": str(t.agent_id), "search": typed, "limit": 50}
     async with _client() as http:
-        table = await http.post("/v1/leads/search", json=lens, headers=t.headers)
+        table = await http.post("/v1/leads/search", json=chosen, headers=t.headers)
     assert table.status_code == 200, table.text
     assert [row["name"] for row in table.json()["items"]] == ["Searched"]
 
@@ -695,8 +720,9 @@ async def test_name_and_phone_always_lead_the_file_whatever_the_screen_shows() -
     t = await _tenant()
     await _lead(t, name="Lakshmi", data={"budget_band": "over_50l"})
     async with _client() as http:
-        exported = await http.get(
-            f"/v1/leads/export.csv?agent_id={t.agent_id}&columns=budget_band,status,name",
+        exported = await http.post(
+            "/v1/leads/export.csv",
+            json=lens(f"agent_id={t.agent_id}&columns=budget_band,status,name"),
             headers=t.headers,
         )
     rows = _rows(exported.text)

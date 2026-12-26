@@ -599,7 +599,7 @@ async def _plan_stop(session: AsyncSession, actor: ToolActor, args: Mapping[str,
 async def _execute_stop(
     session: AsyncSession, actor: ToolActor, args: Mapping[str, Any]
 ) -> Executed:
-    """`controls.stop_campaign` — `POST /v1/campaigns/{id}/stop`'s call."""
+    """`controls.stop_campaign`, as `POST /api/v1/campaigns/{id}/stop` calls it."""
     del actor
     parsed = parse_args(_IdArgs, args)
     moved = await campaign_controls.stop_campaign(session, campaign_id=parsed.campaign_id)

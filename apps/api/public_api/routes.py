@@ -32,6 +32,7 @@ from whyb_shared.lead_fields import with_core
 from apps.api.billing.rates import PREPAID_TIERS, ROUNDING
 from apps.api.billing.service import get_balance, plan_tier_of
 from apps.api.billing.trials import read_trial
+from apps.api.campaigns import controls as campaign_controls
 from apps.api.campaigns import routes as campaign_routes
 from apps.api.campaigns.notes import account_fields
 from apps.api.compliance import dnc
@@ -1059,7 +1060,17 @@ async def stop_campaign(
     principal: Principal = Depends(requires_key("leads:dispatch")),
 ) -> s.PublicCampaignStateOut:
     await _bound_campaign(session, call, campaign_id)
-    await campaign_routes.stop(campaign_id, session, request, principal)
+    # Audited on a real transition only: a repeat of a stop changed nothing.
+    if await campaign_controls.stop_campaign(session, campaign_id=campaign_id):
+        await write_audit(
+            session,
+            action="campaign.stopped",
+            actor=principal,
+            tenant_id=principal.tenant_id,
+            object_type="campaign",
+            object_id=str(campaign_id),
+            ip=client_request_ip(request),
+        )
     return await _state(session, campaign_id)
 
 

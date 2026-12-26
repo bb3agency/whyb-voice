@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import tenant_session
+from apps.api.kb import service as kb_service
 from apps.api.kb import uploads
 from apps.api.teach import facts as fact_store
 from apps.api.teach.facts import FACTS_SOURCE_NAME
@@ -15,8 +16,6 @@ from apps.workers import kb_ingest
 from arq import Retry
 from sqlalchemy import text
 from tests.conftest import FakeS3, create_org_with_receptionist
-from tests.kb_read_copy_test import _slug
-from tests.kb_staff_curation_test import _client, _h, _member
 
 pytestmark = [pytest.mark.rls]
 
@@ -58,16 +57,16 @@ async def test_nothing_new_may_take_the_taught_facts_name(s3: FakeS3) -> None:
             created_by=None,
             auto_approve=True,
         )
-    slug = await _slug(tenant_id)
-    _owner, owner = await _member(tenant_id, "owner")
-    async with _client() as http:
-        typed = await http.post(
-            "/v1/kb/sources",
-            headers=_h(owner, slug),
-            json={"name": FACTS_SOURCE_NAME, "body": "We open at nine every day.", "kind": "text"},
-        )
-    assert typed.status_code == 409, typed.text
-    assert typed.json()["type"].endswith("/kb_name_taken")
+    async with tenant_session(tenant_id) as session:
+        with pytest.raises(ProblemError) as typed:
+            # The door Pip's proposals and an operator's notes take.
+            await kb_service.submit_source(
+                session,
+                tenant_id=tenant_id,
+                name=FACTS_SOURCE_NAME,
+                body="We open at nine every day.",
+            )
+    assert typed.value.code == "kb_name_taken"
 
     async with tenant_session(tenant_id) as session:
         with pytest.raises(ProblemError) as refused:

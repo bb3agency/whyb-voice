@@ -108,8 +108,9 @@ async def test_a_lead_assigned_to_a_multi_account_reader_appears_once_on_the_gri
     """The ordinary HTTP path, from the outside."""
     _tenant, slug, token, _user, lead_id = await _staged()
     async with _client() as http:
-        response = await http.get(
-            "/v1/leads",
+        response = await http.post(
+            "/v1/leads/search",
+            json={},
             headers={
                 "Authorization": f"Bearer {token}",
                 "X-Org-Slug": slug,
@@ -136,8 +137,9 @@ async def test_the_export_writes_that_lead_once() -> None:
             )
         ).scalar()
     async with _client() as http:
-        response = await http.get(
+        response = await http.post(
             "/v1/leads/export.csv",
+            json={},
             headers={
                 "Authorization": f"Bearer {token}",
                 "X-Org-Slug": slug,

@@ -676,7 +676,6 @@ async def test_reading_every_newly_unmasked_screen_logs_no_contact_identifier(
         for path in (
             "/v1/calls",
             f"/v1/calls/{call_id}",
-            "/v1/leads",
             f"/v1/leads/{lead_id}",
             "/v1/attention",
             "/v1/dnc",
@@ -703,7 +702,7 @@ async def test_reading_every_newly_unmasked_screen_logs_no_contact_identifier(
         rendered["/v1/leads/export.csv"] = export.text
 
     # Each surface really did render what D-436 says it renders.
-    assert UNMASKED_PHONE in rendered["/v1/leads"], "the leads list is masked again"
+    assert UNMASKED_PHONE in rendered["/v1/leads/search"], "the leads list is masked again"
     assert UNMASKED_PHONE in rendered[f"/v1/calls/{call_id}"], "the call detail is masked again"
     assert UNMASKED_PHONE in rendered["/v1/dnc"], "the suppression list is masked again"
     assert UNMASKED_PHONE in rendered["/v1/attention"], (
@@ -746,7 +745,7 @@ async def test_a_crash_inside_a_handler_holding_a_full_contact_list_leaks_nothin
 
     monkeypatch.setattr(crm, "list_leads_page", _boom)
     async with _api_client(raise_app_exceptions=False) as http:
-        response = await http.get("/v1/leads", headers=headers)
+        response = await http.post("/v1/leads/search", json={}, headers=headers)
     assert response.status_code == 500
 
     crashed = [line for line in logs.lines if '"msg": "unhandled_exception"' in line]

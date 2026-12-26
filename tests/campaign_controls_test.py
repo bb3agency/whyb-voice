@@ -24,11 +24,13 @@ from apps.api.core.errors import install_error_handlers
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import reset_engine_cache
+from apps.api.public_api.routes import router as public_router
 from apps.workers import campaign_dispatch
 from apps.workers.inbound_cutover import apply_inbound_credit_state
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
+from tests.api_keys_test import bearer, make_key
 from tests.conftest import accept_agreements, create_org_with_receptionist, fund_wallet
 
 
@@ -36,6 +38,7 @@ def _client() -> AsyncClient:
     application = FastAPI()
     install_error_handlers(application)
     application.include_router(campaigns_router)
+    application.include_router(public_router)
     return AsyncClient(transport=ASGITransport(app=application), base_url="http://api")
 
 
@@ -83,6 +86,13 @@ async def _account(*, funded: bool = True) -> Account:
             {"id": uuid.uuid4(), "tid": tenant_id, "uid": user_id},
         )
     return Account(tenant_id, agent_id, f"dev:client:{user_id}")
+
+
+async def _key(account: Account) -> dict[str, str]:
+    """An API key of the account: stopping for good is the public API's and Pip's alone."""
+    async with tenant_session(account.tenant_id) as session:
+        slug = (await session.execute(text("SELECT slug FROM organizations"))).scalar_one()
+    return bearer(await make_key({**account.headers, "X-Org-Slug": str(slug)}, str(slug)))
 
 
 async def _campaign(account: Account, *, contacts: int = 0, status: str = "draft") -> uuid.UUID:
@@ -405,7 +415,6 @@ async def test_another_accounts_campaign_is_not_found_for_every_control() -> Non
                 f"/v1/campaigns/{campaign_id}", headers=stranger.headers, json={"name": "Mine"}
             ),
             await client.delete(f"/v1/campaigns/{campaign_id}", headers=stranger.headers),
-            await client.post(f"/v1/campaigns/{campaign_id}/stop", headers=stranger.headers),
             await client.post(
                 f"/v1/campaigns/{campaign_id}/duplicate", headers=stranger.headers, json={}
             ),
@@ -431,10 +440,11 @@ async def test_stop_cancels_a_running_campaign_once_and_drops_its_repeat() -> No
             text('UPDATE campaigns SET schedule = \'{"kind": "recurring"}\' WHERE id = :c'),
             {"c": campaign_id},
         )
+    key = await _key(account)
     async with _client() as client:
-        first = await client.post(f"/v1/campaigns/{campaign_id}/stop", headers=account.headers)
-        second = await client.post(f"/v1/campaigns/{campaign_id}/stop", headers=account.headers)
-    assert (first.status_code, second.status_code) == (204, 204)
+        first = await client.post(f"/api/v1/campaigns/{campaign_id}/stop", headers=key)
+        second = await client.post(f"/api/v1/campaigns/{campaign_id}/stop", headers=key)
+    assert (first.status_code, second.status_code) == (200, 200), first.text
     row = await _one(
         account.tenant_id, "SELECT status, schedule FROM campaigns WHERE id = :c", c=campaign_id
     )
@@ -458,7 +468,9 @@ async def test_a_completed_campaign_cannot_be_stopped() -> None:
     account = await _account()
     campaign_id = await _campaign(account, status="completed")
     async with _client() as client:
-        response = await client.post(f"/v1/campaigns/{campaign_id}/stop", headers=account.headers)
+        response = await client.post(
+            f"/api/v1/campaigns/{campaign_id}/stop", headers=await _key(account)
+        )
     assert response.status_code == 409
 
 

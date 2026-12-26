@@ -72,8 +72,8 @@ async def test_staff_cannot_export_a_clients_unmasked_contact_list() -> None:
     _tenant_id, slug, token, phone = await _tenant_with_member("staff")
 
     async with _client() as http:
-        response = await http.get(
-            EXPORT, headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
+        response = await http.post(
+            EXPORT, json={}, headers={"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
         )
 
     assert response.status_code == 403, "a staff account walked out with full numbers"
@@ -88,8 +88,9 @@ async def test_an_owner_can_export_and_the_export_is_recorded() -> None:
     tenant_id, slug, token, phone = await _tenant_with_member("owner")
 
     async with _client() as http:
-        response = await http.get(
+        response = await http.post(
             EXPORT,
+            json={},
             headers={
                 "Authorization": f"Bearer {token}",
                 "X-Org-Slug": slug,

@@ -228,7 +228,9 @@ async def test_an_invitee_arrives_with_no_account_and_leaves_with_a_membership()
 
     async with _client() as http:
         # Before accepting, a tenant route refuses a caller with no credential.
-        blocked = await http.get("/v1/leads", headers={"X-Org-Slug": str(created["slug"])})
+        blocked = await http.post(
+            "/v1/leads/search", json={}, headers={"X-Org-Slug": str(created["slug"])}
+        )
         accepted = await http.post(
             "/v1/auth/client/invitations/accept",
             json={"token": token, "password": "admin-security-invitee-password"},

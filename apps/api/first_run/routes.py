@@ -11,7 +11,6 @@
                                              have Pip save the company training as version 1
     POST /v1/first-run/work                  what first: draft a line or a campaign; Pip
                                              writes and saves its script (Phase 3b)
-    PUT  /v1/first-run/name                  rename the agent before its first call
     POST /v1/first-run/finish | /dismiss     done, or put aside for now
 
 All `org:manage`: building the account's first agent is the owner's act, the same permission
@@ -61,7 +60,6 @@ from apps.api.first_run.schemas import (
     DocumentOut,
     FirstRunOut,
     LeftOutOut,
-    NameIn,
     QuestionOut,
     QuestionsOut,
     RecordingOut,
@@ -465,23 +463,6 @@ async def post_work(
         may_spend_ai=_may_spend_ai(principal),
     )
     await _audit(session, principal, request, "first_run.work", {"job": payload.job})
-    return await _out(session, principal.tenant_id)
-
-
-@router.put(
-    "/name",
-    response_model=FirstRunOut,
-    openapi_extra=_MANAGE,
-    summary="Rename the agent before its first call",
-)
-async def put_name(
-    payload: NameIn, request: Request, session: Session, principal: Owner
-) -> FirstRunOut:
-    assert principal.tenant_id is not None
-    await service.rename_agent(
-        session, tenant_id=principal.tenant_id, name=payload.name, user_id=principal.client_user_id
-    )
-    await _audit(session, principal, request, "first_run.renamed", {})
     return await _out(session, principal.tenant_id)
 
 

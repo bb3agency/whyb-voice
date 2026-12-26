@@ -172,7 +172,7 @@ async def test_a_line_put_live_takes_a_call_that_reaches_calls_and_leads() -> No
         )
         assert page["transcript"][0]["text"] == redacted.text_redacted
 
-        leads = (await http.get("/v1/leads", headers=_as(token))).json()["items"]
+        leads = (await http.post("/v1/leads/search", json={}, headers=_as(token))).json()["items"]
         assert [(lead["id"], lead["phone_e164"]) for lead in leads] == [(str(db_lead.id), caller)]
         lead = (await http.get(f"/v1/leads/{db_lead.id}", headers=_as(token))).json()
         assert (lead["call_count"], lead["last_call_id"]) == (db_lead.call_count, call_id)

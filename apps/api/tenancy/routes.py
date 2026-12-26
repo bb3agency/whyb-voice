@@ -278,7 +278,7 @@ async def list_members(
     # where a tenant's row count belongs: the whole result is materialised in memory and
     # serialised, so an account that grew past what a picker can render was an allocation
     # decided by somebody else's data. Two hundred is the house ceiling (`GET /v1/calls`,
-    # `GET /v1/leads`), and it is the DEFAULT here rather than fifty because a picker that
+    # `POST /v1/leads/search`), and it is the DEFAULT here rather than fifty because a picker that
     # silently shows half a team is a worse failure than a long list.
     limit: int = Query(200, ge=1, le=200),
     _: Principal = Depends(requires("org:read")),

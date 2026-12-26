@@ -172,7 +172,7 @@ async def test_a_working_operator_session_is_still_nobody_on_a_client_surface() 
 
     async with _client() as http:
         own_realm = await http.get("/v1/admin/tenants", headers=auth)
-        leads = await http.get("/v1/leads", headers=auth)
+        leads = await http.post("/v1/leads/search", json={}, headers=auth)
         me = await http.get("/v1/me", headers=auth)
 
     assert own_realm.status_code == 200, "the control: this token works on its own realm"

@@ -30,7 +30,7 @@ import json
 import math
 import os
 import threading
-from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import aclosing
 from dataclasses import dataclass
@@ -1827,47 +1827,6 @@ class UploadWriter:
             raise StorageUnavailableError(f"upload write failed: {type(exc).__name__}") from exc
 
 
-#: How much of a download is read from the store per step while it streams to its owner.
-DOWNLOAD_CHUNK_BYTES = 256 * 1024
-
-
-async def upload_chunks(key: str) -> AsyncIterator[bytes] | None:
-    """One upload, streamed from the store in chunks for its owner, or None when it is
-    gone. RAISES `StorageUnavailableError` when the store did not answer."""
-
-    def _open() -> Any:
-        client, bucket = _upload_client()
-        try:
-            return client.get_object(Bucket=bucket, Key=key)["Body"]
-        except ClientError as exc:
-            if str(exc.response.get("Error", {}).get("Code")) in _ABSENT_CODES:
-                return None
-            raise
-
-    try:
-        body = await _in_thread(_open, deadline_s=STORE_CALL_DEADLINE_S)
-    except (BotoCoreError, ClientError, UploadsNotConfiguredError) as exc:
-        raise StorageUnavailableError(f"upload read failed: {type(exc).__name__}") from exc
-    if body is None:
-        return None
-
-    async def _stream() -> AsyncIterator[bytes]:
-        try:
-            while True:
-                # A deadline per chunk, not per download: a large file on a slow phone is
-                # a long download, and only a store that stops answering should end it.
-                chunk: bytes = await _in_thread(
-                    lambda: body.read(DOWNLOAD_CHUNK_BYTES), deadline_s=STORE_CALL_DEADLINE_S
-                )
-                if not chunk:
-                    return
-                yield chunk
-        finally:
-            await _in_thread(body.close, deadline_s=STORE_CALL_DEADLINE_S)
-
-    return _stream()
-
-
 async def upload_read(key: str, *, max_bytes: int, head_only: bool = False) -> bytes | None:
     """Up to `max_bytes` of one upload into memory (never to disk), or None when it is gone.
 
@@ -1942,7 +1901,6 @@ async def delete_uploads(keys: Sequence[str]) -> int:
 __all__ = [
     "COPILOT_UPLOAD_PREFIX",
     "DELIVERY_BODY_PREFIX",
-    "DOWNLOAD_CHUNK_BYTES",
     "ENGINE_PAYLOAD_PREFIX",
     "MAX_RECORDING_BYTES",
     "MAX_RETAINED_BODY_BYTES",
@@ -1976,7 +1934,6 @@ __all__ = [
     "sniff_audio_content_type",
     "store_delivery_body",
     "transfer_recording_key",
-    "upload_chunks",
     "upload_keys_under",
     "upload_read",
     "uploads_configured",

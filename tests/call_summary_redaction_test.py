@@ -270,8 +270,9 @@ async def test_the_lead_csv_export_carries_no_call_summary_column() -> None:
     await _call_with_summary(tenant_id, LAST_TURN)
 
     async with _client() as http:
-        response = await http.get(
+        response = await http.post(
             "/v1/leads/export.csv",
+            json={},
             headers={
                 "Authorization": f"Bearer {token}",
                 "X-Org-Slug": slug,

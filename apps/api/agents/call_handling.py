@@ -49,7 +49,7 @@ Clients change these on an agent's Settings only (founder, 27 Oct 2026): each ch
 "just this agent" (`set_agent_call_handling`) or "all my agents"
 (`set_call_handling_for_all_agents`, the account default plus dropping every agent's own
 value). The account default on its own (`set_organization_call_handling`) is the operator's
-console and the API's.
+console.
 """
 
 from __future__ import annotations

@@ -319,8 +319,12 @@ async def open_line(world: World, client: Client) -> tuple[str, str]:
         {"script": SCRIPT.model_dump(mode="json"), "expected_version": made["version"]},
     )
     must(saved["live"], f"the line is not live: {saved}")
+    # Typed as notes beside a campaign: a note belongs to the whole account's knowledge (D-689).
+    notes = {"agent_id": str(client.agent), "name": "Notes", "classification": "service"}
+    beside = await client.owner.ask("POST", "/v1/campaigns", notes)
     for note in NOTES:
-        await client.owner.ask("POST", "/v1/kb/sources", note)
+        body = {"title": note["name"], "note": note["body"]}
+        await client.owner.ask("POST", f"/v1/campaigns/{beside['id']}/sources/note", body)
 
     async def known() -> bool | None:
         held = (await client.owner.ask("GET", "/v1/kb/notes"))["notes"]
@@ -423,7 +427,7 @@ async def inbound(world: World) -> None:
     must("9876543210" not in json.dumps(call["transcript"]), "a number was left in the words")
     must(call["has_recording"], "the recording was not copied")
     world.ok("the call, its words without the number in them, and our own copy of the recording")
-    leads = (await client.owner.ask("GET", "/v1/leads"))["items"]
+    leads = (await client.owner.ask("POST", "/v1/leads/search", {}))["items"]
     named = [(lead["name"], lead["phone_e164"]) for lead in leads]
     same("leads", named, [("Lakshmi", "+919876500001")])
     # 92 seconds are two of Bolna's minutes: 2 x 3.90 = 7.80 for voice, hearing, fee and line,

@@ -779,9 +779,7 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "GET /v1/agents/{agent_id}/call-handling",
             "PATCH /v1/agents/{agent_id}/call-handling",
             "GET /v1/organization/call-handling",
-            "PUT /v1/organization/call-handling",
             "POST /v1/organization/call-handling/all-agents",
-            "GET /v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling",
             "PATCH /v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling",
             "POST /v1/agents/{agent_id}/call-handling/give-callers-time",
             "POST /v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling/give-callers-time",
@@ -1073,9 +1071,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "most one linked line per entry of `copilot/notes._LINKED_ATTENTION` (five) and one "
             "for the healer's open incident."
         )
-    ),
-    "GET /v1/admin/copilot/notes": BoundedByConstruction(
-        by="at most two lines, both composed from the Client health board's counts."
     ),
     # --- D-694 the assistant's routines ----------------------------------------------------
     "POST /v1/copilot/routines": BoundedByConstruction(
@@ -1409,7 +1404,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "GET /v1/first-run",
             "PUT /v1/first-run/brief",
             "PUT /v1/first-run/agent",
-            "PUT /v1/first-run/name",
             "PUT /v1/first-run/agent",
             "POST /v1/first-run/work",
             "POST /v1/first-run/answers",
@@ -1419,13 +1413,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
             "DELETE /v1/first-run/documents/{upload_id}",
         )
     },
-    "GET /v1/agents/starters": BoundedByConstruction(
-        by=(
-            "`agents/starters.STARTER_JOBS` (three jobs), each with the constant steps of its "
-            "catalogue row and the one vertical template's fields from "
-            "`whyb_shared/verticals.json`."
-        )
-    ),
     "GET /v1/integrations/events": BoundedByConstruction(
         by="`integrations.service.EVENT_TYPES`, the events an endpoint may subscribe to."
     ),
@@ -1911,9 +1898,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="`crm.schemas.MAX_SAVED_VIEWS_PER_USER` (50) per screen, enforced at create time, "
         "and the list is scoped to the caller's own Calls views."
     ),
-    "GET /v1/leads/facets": BoundedByConstruction(
-        by="`crm.service.MAX_FACET_FIELDS` (8) x `MAX_FACET_VALUES` (50)."
-    ),
     "POST /v1/leads/facets": BoundedByConstruction(
         by="`crm.service.MAX_FACET_FIELDS` (8) x `MAX_FACET_VALUES` (50)."
     ),
@@ -1938,8 +1922,9 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
         by="one entry per publishable ATTRIBUTE of one agent — a fixed list of fields."
     ),
     "GET /v1/kb/sources/{source_id}/preview": BoundedByConstruction(
-        by="`SubmitIn.body` is capped at 200,000 characters and `kb.service.MAX_CHUNK_CHARS` "
-        "is 700, so one source is at most ~286 chunks."
+        by="the chunks of ONE source: a typed note is at most `campaigns.workspace.NOTE_MAX` "
+        "characters and a file at most `kb.uploads.MAX_UPLOAD_BYTES`, in chunks of "
+        "`kb.service.MAX_CHUNK_CHARS` (700)."
     ),
     "GET /v1/calls/{call_id}": BoundedByConstruction(
         by="the turns of ONE call, and `agents.models.CALL_CAP_MAX_S` (3600) bounds how "
@@ -2082,9 +2067,6 @@ BOUNDED_LISTS: dict[str, BoundedByConstruction] = {
     "POST /v1/admin/tenants/{tenant_id}/erasure": BoundedByConstruction(
         by="the erasure proof for ONE tenant wind-down: limitations and unerased "
         "references, which are evidence and must be whole."
-    ),
-    "GET /v1/admin/tenants/{tenant_id}/erasure/{request_id}": BoundedByConstruction(
-        by="the erasure proof for ONE tenant wind-down — see the POST above."
     ),
 }
 

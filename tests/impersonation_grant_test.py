@@ -44,7 +44,7 @@ from apps.api.db.session import untenanted_session
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from tests.conftest import create_org_with_receptionist
+from tests.conftest import FakeS3, create_org_with_receptionist
 
 GRANT_PATH = "/v1/admin/impersonation-grants"
 STARTED_ACTION = "admin.impersonation_started"
@@ -417,7 +417,7 @@ async def test_a_grant_cannot_be_minted_from_inside_another_account() -> None:
 # ------------------------------------------------- what the grant now buys (D-587)
 
 
-async def test_a_valid_grant_now_buys_a_classified_mutation() -> None:
+async def test_a_valid_grant_now_buys_a_classified_mutation(s3: FakeS3) -> None:
     """D-587: the grant is authority to LOOK and, for a classified subset, to ACT.
 
     THE INVERTED VERSION OF THE TEST THIS REPLACES. It used to assert a 403 on exactly
@@ -438,14 +438,10 @@ async def test_a_valid_grant_now_buys_a_classified_mutation() -> None:
         headers = _headers(token, str(org["slug"]), grant)
         readable = await http.get("/v1/agents", headers=headers)
         mutation = await http.post(
-            "/v1/kb/sources",
+            "/v1/kb/uploads",
             headers=headers,
-            json={
-                "agent_id": str(org["agent_id"]),
-                "name": "Fixed on the support call",
-                "body": "x" * 20,
-                "kind": "text",
-            },
+            data={"name": "Fixed on the support call"},
+            files={"file": ("hours.txt", b"We open at nine every day.", "text/plain")},
         )
 
     assert readable.status_code == 200, "the grant must genuinely open the reads"

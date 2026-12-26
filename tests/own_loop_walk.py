@@ -317,14 +317,23 @@ SCRIPT = CallScript(
 )
 
 
+async def tell(owner: Person, agent: str, notes: list[dict[str, str]]) -> None:
+    """What the business says about itself, typed as notes. A note is added beside a campaign
+    and belongs to the whole account's knowledge (D-689)."""
+    named = {"agent_id": agent, "name": "Notes", "classification": "service"}
+    made = await owner.ask("POST", "/v1/campaigns", named)
+    for note in notes:
+        body = {"title": note["name"], "note": note["body"]}
+        await owner.ask("POST", f"/v1/campaigns/{made['id']}/sources/note", body)
+
+
 async def new_shop(world: World, **client: Any) -> Client:
     """A client whose inbound line is published on our loop, with a number on it."""
     shop = await new_client(world, "Walk Stores", **client)
     me = shop.owner
     made = await me.ask("POST", "/v1/inbound-lines", {"agent_id": str(shop.agent), "name": "Desk"})
     await me.ask("PATCH", f"/v1/agents/{shop.agent}", {"engine_voice_id": VOICES["en-IN"]})
-    for note in NOTES:
-        await me.ask("POST", "/v1/kb/sources", note)
+    await tell(me, str(shop.agent), NOTES)
 
     async def known() -> bool | None:
         held = (await me.ask("GET", "/v1/kb/notes"))["notes"]
@@ -564,7 +573,7 @@ async def inbound(world: World) -> None:
     asked = (await world.outside.seen())["asked"]
     told = asked[-1]["systemInstruction"]["parts"][0]["text"]
     must(TRUTHFUL_ANSWER_MARKER in told and CONFIDENTIALITY_MARKER in told, "the fixed rules")
-    leads = (await shop.owner.ask("GET", "/v1/leads"))["items"]
+    leads = (await shop.owner.ask("POST", "/v1/leads/search", {}))["items"]
     must([(x["phone_e164"], x["name"]) for x in leads] == [(caller, "Lakshmi")], str(leads))
     world.ok("she is a lead, by name")
     await check_recording(world, shop, call)
@@ -1150,7 +1159,7 @@ async def lost_caller(world: World) -> None:
     call = await settled(shop, caller)
     await is_one_call(shop, call, caller, words)
     must(sorry in said(call, "agent"), str(call["transcript"]))
-    leads = (await shop.owner.ask("GET", "/v1/leads"))["items"]
+    leads = (await shop.owner.ask("POST", "/v1/leads/search", {}))["items"]
     must([(x["phone_e164"], x["name"]) for x in leads] == [(caller, "Lakshmi")], str(leads))
     world.ok(f"{died} died: on with the other, one call, one transcript and one lead")
     await check_money(world, shop, call)

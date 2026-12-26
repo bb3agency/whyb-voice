@@ -353,11 +353,6 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
     ),
     ("POST", "/v1/callbacks/bulk", {"action": "cancel", "callback_ids": ["{their:callback_id}"]}),
     ("PUT", "/v1/copilot/pins/order", {"ids": ["{their:pin_id}"]}),
-    (
-        "POST",
-        "/v1/kb/sources",
-        {"agent_id": "{their:agent_id}", "name": "Body ref {n}", "body": "We open at nine. {n}"},
-    ),
     ("POST", "/v1/kb/links", {"agent_id": "{their:agent_id}", "url": "https://example.com/{n}"}),
     ("GET", "/v1/knowledge-gaps?agent_id={their:agent_id}", None),
     ("GET", "/v1/teach/questions?agent_id={their:agent_id}", None),
@@ -476,11 +471,6 @@ _ROWS: Final[tuple[tuple[str, str, Any], ...]] = (
         )
     ),
     ("GET", "/v1/calls/live?ids={their:call_id}", None),
-    *(
-        ("GET", f"{path}?{field}={{their:{key}}}", None)
-        for path in ("/v1/leads", "/v1/leads/facets", "/v1/leads/export.csv")
-        for field, key in (("agent_id", "agent_id"), ("assigned_to", "user_id"))
-    ),
 )
 
 
@@ -489,6 +479,10 @@ _ELSEWHERE: Final[dict[str, str]] = {
     "POST /v1/copilot/ask body.attachments[]": (
         "answered on a stream after Pip's consent; `copilot/attachments_test` drives another "
         "person's and another client's file"
+    ),
+    "GET /v1/billing/wallet/ledger query.before": (
+        "refused until we opened the account's older entries (D-1225), then looked up as a row "
+        "of the caller's own ledger, by the account in the query and by its row security"
     ),
     "POST /v1/copilot/ask body.turn_ids.question": "the browser's own new id for its question",
     "POST /v1/copilot/ask body.turn_ids.answer": "the browser's own new id for the answer",

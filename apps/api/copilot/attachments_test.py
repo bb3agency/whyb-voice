@@ -231,16 +231,6 @@ class FakeStore:
             found = store.objects.get(key)
             return None if found is None else found[0][:max_bytes]
 
-        async def chunks(key: str) -> AsyncIterator[bytes] | None:
-            found = store.objects.get(key)
-            if found is None:
-                return None
-
-            async def stream() -> AsyncIterator[bytes]:
-                yield found[0]
-
-            return stream()
-
         async def delete(keys: list[str]) -> int:
             for key in keys:
                 store.objects.pop(key, None)
@@ -249,7 +239,6 @@ class FakeStore:
         monkeypatch.setattr(storage, "uploads_configured", lambda: True)
         monkeypatch.setattr(storage, "UploadWriter", Writer)
         monkeypatch.setattr(storage, "upload_read", read)
-        monkeypatch.setattr(storage, "upload_chunks", chunks)
         monkeypatch.setattr(storage, "delete_uploads", delete)
 
 
@@ -612,41 +601,6 @@ async def test_the_conversation_read_says_whether_files_can_be_attached(
     assert (upload.status_code == 503) is not configured
 
 
-async def test_a_file_is_served_back_to_its_owner_only_with_safe_headers(store: FakeStore) -> None:
-    _, slug, token = await _make_tenant()
-    _, other_slug, other_token = await _make_tenant()
-    async with _client() as http:
-        doc = (
-            await http.post(
-                UPLOADS,
-                content=b"<script>x</script>",
-                headers=_headers(token, slug, "a.txt", "text/plain"),
-            )
-        ).json()
-        pic = (
-            await http.post(
-                UPLOADS, content=JPEG, headers=_headers(token, slug, "p.jpg", "image/jpeg")
-            )
-        ).json()
-        auth = {"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
-        mine = await http.get(f"{UPLOADS}/{doc['id']}/content", headers=auth)
-        picture = await http.get(f"{UPLOADS}/{pic['id']}/content", headers=auth)
-        theirs = await http.get(
-            f"{UPLOADS}/{doc['id']}/content",
-            headers={"Authorization": f"Bearer {other_token}", "X-Org-Slug": other_slug},
-        )
-    assert mine.status_code == 200
-    assert mine.content == b"<script>x</script>"
-    assert mine.headers["content-type"].startswith("text/plain")
-    assert mine.headers["content-disposition"] == "attachment"
-    assert mine.headers["x-content-type-options"] == "nosniff"
-    assert "default-src 'none'" in mine.headers["content-security-policy"]
-    assert mine.headers["cache-control"] == "private, no-store"
-    assert picture.headers["content-disposition"] == "inline"
-    assert picture.headers["content-type"] == "image/jpeg"
-    assert theirs.status_code == 404
-
-
 async def test_removing_a_file_deletes_the_object_and_the_row(store: FakeStore) -> None:
     tenant_id, slug, token = await _make_tenant()
     auth = {"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
@@ -657,9 +611,7 @@ async def test_removing_a_file_deletes_the_object_and_the_row(store: FakeStore) 
             )
         ).json()
         gone = await http.delete(f"{UPLOADS}/{doc['id']}", headers=auth)
-        again = await http.get(f"{UPLOADS}/{doc['id']}/content", headers=auth)
     assert gone.status_code == 204
-    assert again.status_code == 404
     assert store.objects == {}
     assert await _rows(tenant_id) == []
 
@@ -862,7 +814,7 @@ async def _make_operator() -> tuple[UUID, str]:
     return admin_id, f"dev:admin:{admin_id}"
 
 
-async def test_an_operator_uploads_reads_and_removes_their_own_file_on_the_platform_scope(
+async def test_an_operator_uploads_and_removes_their_own_file_on_the_platform_scope(
     store: FakeStore,
 ) -> None:
     _, token = await _make_operator()
@@ -881,16 +833,14 @@ async def test_an_operator_uploads_reads_and_removes_their_own_file_on_the_platf
         assert up.status_code == 201, up.text
         assert [key.split("/")[1] for key in store.objects] == ["platform"]
         upload_id = up.json()["id"]
-        mine = await http.get(
-            f"{base}/{upload_id}/content", headers={"Authorization": f"Bearer {token}"}
+        theirs = await http.delete(
+            f"{base}/{upload_id}", headers={"Authorization": f"Bearer {other}"}
         )
-        theirs = await http.get(
-            f"{base}/{upload_id}/content", headers={"Authorization": f"Bearer {other}"}
-        )
+        kept = len(store.objects)
         gone = await http.delete(
             f"{base}/{upload_id}", headers={"Authorization": f"Bearer {token}"}
         )
-    assert mine.status_code == 200 and mine.content == b"Tea 20"
+    assert kept == 1
     assert theirs.status_code == 404
     assert gone.status_code == 204
     assert store.objects == {}
@@ -935,9 +885,6 @@ async def test_a_pdf_and_its_text_travel_together_and_go_together(store: FakeSto
                 UPLOADS, content=b"x", headers=_headers(token, slug, name, "text/plain")
             )
             assert ok.status_code == 201, ok.text
-        served = await http.get(f"{UPLOADS}/{pdf.json()['id']}/content", headers=auth)
-        assert served.headers["content-disposition"] == "attachment"
-        assert served.headers["content-type"] == "application/pdf"
         gone = await http.delete(f"{UPLOADS}/{pdf.json()['id']}", headers=auth)
     assert gone.status_code == 204
     names = [row[0] for row in await _rows(tenant_id)]

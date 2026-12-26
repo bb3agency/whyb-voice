@@ -122,7 +122,7 @@ def test_every_rule_names_a_profile_that_exists() -> None:
         ("/hooks/v1/cloudflare", "POST", "webhook_service"),
         ("/hooks/v1/plivo/heard/{tenant_id}/{hearing_id}", "POST", "webhook_heard"),
         # Cost weighting: the expensive route and its cheap neighbour under one prefix.
-        ("/v1/leads/export.csv", "GET", "bulk_read"),
+        ("/v1/leads/export.csv", "POST", "bulk_read"),
         ("/v1/leads/{lead_id}", "GET", "client_api"),
         ("/v1/leads/bulk", "POST", "bulk_write"),
         ("/v1/admin/tenants/{tenant_id}/invoice", "GET", "bulk_read"),

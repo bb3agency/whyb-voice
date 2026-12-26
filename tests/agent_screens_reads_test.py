@@ -19,7 +19,6 @@ ACCOUNT_READS = (
     "/v1/agents?status=archived",
     "/v1/agents/stats",
     "/v1/agents/lanes",
-    "/v1/agents/starters",
     "/v1/agents/languages",
     "/v1/agents/engine-catalogue",
     "/v1/readiness?limit=200",

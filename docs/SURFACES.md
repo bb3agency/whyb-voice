@@ -277,7 +277,7 @@ Client realm (`/c/<slug>/…`)
   BOTH version pointers as labelled data), the cost-runaway guard read as "longest one call
   may run / most one call can cost" (`null` `worst_case_call_cost_inr` renders as "we
   cannot say yet", never ₹0), the D-163 notice switches, the capture columns, its knowledge
-  (`POST /v1/kb/sources`, filed against that agent with no picker), and switch
+  (a note or a file, for every agent of the account), and switch
   on/off/delete/restore on `org:manage` — **delete is the client's word for `archive`
   (D-527)**, it is offered on every row of the ROSTER as well as here, and a WORKING agent
   is refused (`agent_is_live`) until it is switched off. The **precedence rule** and lane table

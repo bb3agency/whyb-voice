@@ -259,11 +259,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "client-realm counterpart at all. A support person inside a client's account is "
         "looking at that client's screens, and none of them names a WHYB Voice operator."
     ),
-    "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/call-handling": (
-        "one agent's pause before replying and hang-up (D-751), the operator's door for an "
-        "account they are not impersonating; the client's own `GET /v1/agents/{agent_id}/"
-        "call-handling` is `agents:read`, which a view-as session holds"
-    ),
     "/v1/admin/tenants/{tenant_id}/agents/{agent_id}/voice-tuning": (
         "how a Studio voice sounds on one agent (D-767), operators only: the client realm has "
         "no screen or route showing it, so a view-as session has nothing to read"
@@ -320,14 +315,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
         "which D-22 admits, so a support person inside an account sees exactly the banner "
         "the client sees. Nothing is lost by hiding this one from impersonation."
     ),
-    "/v1/copilot/uploads/{file_id}/content": (
-        "ONE PERSON'S file attached to Pip (D-781), served only to the person who uploaded "
-        "it: the row is matched on `principal.user_id`, which inside a D-22 view-as session "
-        "is the operator's `admin_users.id` and can never match `copilot_uploads.user_id` "
-        "(a foreign key to `users`). An impersonated read is a 404 under any permission, so "
-        "a read permission would expose nothing and `copilot:use` hides nothing support "
-        "could see."
-    ),
     "/v1/copilot/conversation": (
         "ONE PERSON'S conversation with the assistant (D-540), and the exemption rests on "
         "a fact about the KEY rather than on a judgement about support. This route is "
@@ -371,9 +358,6 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     "/v1/copilot/jobs/{job_id}": (
         "one PERSON'S background assistant job (D-694), scoped on the client user id an "
         "impersonating operator does not have — the conversation entry's argument"
-    ),
-    "/v1/copilot/jobs/{job_id}/events": (
-        "the same job as a stream (D-694), scoped the same way as the entry above"
     ),
     "/v1/copilot/approvals/{action_id}/preview": (
         "a re-plan of one PERSON'S waiting approval (D-694), scoped on the client user id "

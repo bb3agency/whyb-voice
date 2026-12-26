@@ -694,7 +694,7 @@ async def retranslate_call(
 # --- the Leads table's lens: which rows, and which columns --------------------
 #
 # `columns` and `f` are the two halves of one question, and they are declared here once
-# and taken by BOTH `GET /v1/leads` and `GET /v1/leads/export.csv` with identical
+# and taken by BOTH `POST /v1/leads/search` and `POST /v1/leads/export.csv` with identical
 # meanings. That is the whole "column chooser mirrored in CSV export" requirement
 # (SURFACES §2): the file the client downloads is the table they were looking at.
 #
@@ -891,44 +891,6 @@ async def _leads_page(session: AsyncSession, lens: LeadSearchIn, *, tenant_id: U
     )
 
 
-@router.get("/leads", response_model=LeadListOut, openapi_extra=permission_meta("leads:read"))
-async def get_leads(
-    session: Session,
-    limit: int = Query(50, ge=1, le=200),
-    offset: int = Query(0, ge=0, le=MAX_OFFSET),
-    status: str | None = None,
-    # DECLARED SO IT CAN BE REFUSED. The parameter is gone as a feature and kept as a
-    # 400: a client still sending it is asking for a narrowed table and would otherwise
-    # be handed a wider one.
-    search: str | None = Query(None, deprecated=True, description="Moved to POST /v1/leads/search"),
-    agent_id: UUID | None = None,
-    # "My leads", as a real predicate on a real column. A UUID rather than a `me`
-    # literal, for two reasons: the same parameter then answers "show me Priya's leads"
-    # off the owner column without a second spelling, and `me` would have to mean
-    # something for an admin viewing this account through D-22 impersonation, whose
-    # `principal.user_id` is an `admin_users` row that can own no lead. The screen sends
-    # its own id from `/v1/me` and says so where the control is.
-    assigned_to: UUID | None = None,
-    columns: str | None = _COLUMNS_Q,
-    f: list[str] = _FIELD_FILTER_Q,
-    principal: Principal = Depends(requires("leads:read")),
-) -> LeadListOut:
-    _refuse_search_in_query(search)
-    return await _leads_page(
-        session,
-        LeadSearchIn(
-            limit=limit,
-            offset=offset,
-            status=status,
-            agent_id=agent_id,
-            assigned_to=assigned_to,
-            columns=columns,
-            f=f,
-        ),
-        tenant_id=_tenant_of(principal),
-    )
-
-
 @router.post(
     "/leads/search",
     response_model=LeadListOut,
@@ -985,33 +947,6 @@ async def _lead_facets(session: AsyncSession, lens: LeadLensIn) -> LeadFacetsOut
             for facet in result.facets
         ],
         omitted_field_count=result.omitted_field_count,
-    )
-
-
-@router.get(
-    "/leads/facets",
-    response_model=LeadFacetsOut,
-    openapi_extra=permission_meta("leads:read"),
-    summary="Faceted filters, built from this agent's extraction schema",
-)
-async def get_lead_facets(
-    session: Session,
-    status: str | None = None,
-    # DECLARED SO IT CAN BE REFUSED, exactly as on `GET /v1/leads`. When the table's
-    # search moved into a body the rail was left behind, and the client's only safe move
-    # was to send the rail NO search term at all — which quietly made the counts describe
-    # a wider set than the rows beside them. Refusing here rather than ignoring is what
-    # lets the client send the term to the POST instead of dropping it.
-    search: str | None = Query(None, deprecated=True, description="Moved to POST /v1/leads/facets"),
-    agent_id: UUID | None = None,
-    assigned_to: UUID | None = None,
-    f: list[str] = _FIELD_FILTER_Q,
-    _: Principal = Depends(requires("leads:read")),
-) -> LeadFacetsOut:
-    _refuse_search_in_query(search)
-    return await _lead_facets(
-        session,
-        LeadLensIn(status=status, agent_id=agent_id, assigned_to=assigned_to, f=f),
     )
 
 
@@ -1208,9 +1143,7 @@ async def _export_and_summary(
     # **The POST shape exists for `search` and only for `search`.** That field is matched
     # against `phone_e164`, and a customer's number in a query string is written to
     # nginx's access log, the edge's log, browser history and the next request's
-    # `Referer` (`_search_moved_to_post`). The GET below keeps every filter that is NOT
-    # personal data and REFUSES `search`, so there is one place a phone number can be
-    # sent and it is a body. It writes nothing;
+    # `Referer` (`_search_moved_to_post`). It writes nothing;
     # `tests/authz_audit_test.READS_SHAPED_AS_POSTS` records that with the reason, which
     # is what keeps a read from being gated on a mutating permission (D-22).
     openapi_extra=permission_meta("calls:read_raw"),
@@ -1225,7 +1158,7 @@ async def export_leads(
     principal: Principal = Depends(requires("calls:read_raw")),
     x_confirm_action: ConfirmAction = None,
 ) -> Response:
-    """The SAME filters `GET /v1/leads` takes, with the same meanings, so "export what I
+    """The SAME filters `POST /v1/leads/search` takes, with the same meanings, so "export what I
     am looking at" is expressible. It accepted `agent_id` alone once, so a client who
     filtered the table to `hot` and pressed Export downloaded every contact in the account
     with full numbers — the widest possible read of the narrowest possible request.
@@ -1242,62 +1175,8 @@ async def export_leads(
     export, summary = await _export_and_summary(session, payload)
     # An export leaves our redaction behind (SEC-COMP §4 says redaction runs BEFORE any
     # transcript leaves the system — a lead export is contact data, not transcript, and
-    # is the client's own data — so it is audited rather than withheld). In the handler,
-    # by the guardrail's requirement — see the GET twin below.
-    await write_audit(
-        session,
-        action="leads.export",
-        actor=principal,
-        tenant_id=principal.tenant_id,
-        object_type="lead_export",
-        ip=client_request_ip(request),
-        summary=summary,
-    )
-    return Response(
-        content=export.csv,
-        media_type="text/csv",
-        headers={"Content-Disposition": 'attachment; filename="leads.csv"'},
-    )
-
-
-@router.get(
-    "/leads/export.csv",
-    # The SAME route, the SAME gate, and the filters that are not personal data. See the
-    # POST above for why `search` is not among them.
-    openapi_extra=permission_meta("calls:read_raw"),
-    summary="CSV export, unsearched — full phone numbers, owner-only and audit-logged",
-    response_class=Response,
-)
-async def export_leads_filtered(
-    session: Session,
-    request: Request,
-    principal: Annotated[Principal, Depends(requires("calls:read_raw"))],
-    code: ClientActionCode,
-    agent_id: UUID | None = None,
-    status: str | None = None,
-    # Declared so it can be REFUSED. FastAPI drops an undeclared query parameter
-    # silently, and a silently-dropped `search` widens the export from eleven leads to
-    # the client's whole contact list.
-    search: str | None = Query(
-        None, deprecated=True, description="Moved to POST /v1/leads/export.csv"
-    ),
-    assigned_to: UUID | None = None,
-    columns: str | None = _COLUMNS_Q,
-    f: list[str] = _FIELD_FILTER_Q,
-    x_confirm_action: ConfirmAction = None,
-) -> Response:
-    _refuse_search_in_query(search)
-    await _require_export_code(code, principal, request, x_confirm_action, "export_leads")
-    lens = LeadLensIn(
-        status=status, agent_id=agent_id, assigned_to=assigned_to, columns=columns, f=f
-    )
-    export, summary = await _export_and_summary(session, lens)
-    # WRITTEN HERE rather than inside `_export_and_summary`, and the duplication is
-    # deliberate: `scripts/check_redaction_exposure` requires every route allowed to
-    # return raw PII to name `write_audit` in its OWN body, so that a handler cannot
-    # acquire the exemption by calling a helper that used to audit and no longer does.
-    # What is shared is the expensive part and the summary's vocabulary; what is repeated
-    # is the eight lines that make the exemption true.
+    # is the client's own data — so it is audited rather than withheld). In the handler
+    # itself: `scripts/check_redaction_exposure` reads each route's own body for it.
     await write_audit(
         session,
         action="leads.export",
@@ -1444,7 +1323,7 @@ async def bulk_leads(
     session: Session,
     request: Request,
     # The FILTER scope's rows, in the SAME query parameters and with the same meanings
-    # as `GET /v1/leads` and `GET /v1/leads/export.csv` (`_COLUMNS_Q` above argues the
+    # as `POST /v1/leads/search` and `POST /v1/leads/export.csv` (`_COLUMNS_Q` above argues the
     # asymmetry between an unknown column and an unknown filter; only filters apply
     # here, so an unknown one is refused). `columns` is deliberately absent: a bulk
     # action changes rows, and which COLUMNS you were looking at cannot narrow it.

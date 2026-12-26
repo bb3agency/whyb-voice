@@ -369,7 +369,7 @@ async def test_the_limiter_fails_open_when_redis_is_gone(
     [
         ("POST", "/v1/one-calls"),
         ("POST", "/v1/kb/uploads"),
-        ("GET", "/v1/leads/export.csv"),
+        ("POST", "/v1/leads/export.csv"),
         ("POST", "/v1/leads/bulk"),
     ],
 )
