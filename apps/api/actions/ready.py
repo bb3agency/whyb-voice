@@ -33,6 +33,8 @@ from apps.api.actions.execution import (
 )
 from apps.api.actions.jobs import in_call_tools
 from apps.api.actions.service import LoadedTool
+from apps.api.actions.whatsapp import META_GRAPH_HOST
+from apps.api.billing.payments import BASE_URL as RAZORPAY_API
 from apps.api.campaigns.job_ref import Job
 from apps.api.core.logging import get_logger
 from apps.api.db.session import tenant_session
@@ -50,10 +52,10 @@ TOKEN_LEFT_S: Final = 600.0
 _HOST_OF_KIND: Final[dict[str, str]] = {
     "calendar": "https://www.googleapis.com/",
     "sheets": "https://sheets.googleapis.com/",
-    "payment_link": "https://api.razorpay.com/",
+    "payment_link": f"{RAZORPAY_API}/",
 }
 _HOST_OF_PROVIDER: Final[dict[str, str]] = {
-    "meta_cloud": "https://graph.facebook.com/",
+    "meta_cloud": f"{META_GRAPH_HOST}/",
     "aisensy": "https://backend.aisensy.com/",
     "interakt": "https://api.interakt.ai/",
     "sheet": "https://sheets.googleapis.com/",

@@ -46,6 +46,7 @@ from apps.api.campaigns import notes as campaign_notes
 from apps.api.campaigns import settings as campaign_settings_rules
 from apps.api.campaigns.engine_agent import needs_its_own, put_campaign_live
 from apps.api.campaigns.engine_numbers import platform_lines
+from apps.api.campaigns.models import OPENING_B_MAX
 from apps.api.compliance.audit import write_audit
 from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
@@ -53,6 +54,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
+from apps.api.core.schemas import TypedPhone
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
 from apps.api.engine.hang_up import EndsSomeCalls, HangsUpCalls, can_end
@@ -1054,7 +1056,6 @@ async def answer_question(
 
 # --- What a campaign's calls teach it, its opening test and its test call (D-992) ----------
 
-OPENING_B_MAX: Final = 200
 _FORMATTING: Final = re.compile(r"[*#`_~|\[\]<>{}]")
 
 
@@ -1310,7 +1311,7 @@ async def set_campaign_give_time(
 
 class CampaignTestCallIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    number: str = Field(min_length=8, max_length=20)
+    number: TypedPhone
     number_is_mine: bool = False
 
 

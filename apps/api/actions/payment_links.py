@@ -32,8 +32,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Final
 
 from apps.api.actions.schema import PreparedRequest
+from apps.api.billing.payments import API_VERSION_PATH, BASE_URL
 
-API_BASE: Final = "https://api.razorpay.com/v1"
+API_BASE: Final = f"{BASE_URL}{API_VERSION_PATH}"
 #: Razorpay's floor for an INR link, in paise.
 MIN_AMOUNT_PAISE: Final = 100
 REFERENCE_MAX: Final = 40

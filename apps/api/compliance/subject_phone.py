@@ -30,6 +30,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, Field
 
+from apps.api.core.schemas import TYPED_PHONE_MAX
 from apps.api.ingest.service import normalize_phone
 
 #: The message a person reads when we cannot make sense of what they typed. No pattern, no
@@ -51,4 +52,6 @@ def _to_e164(raw: str) -> str:
 #: A phone number as a human typed it, normalized to E.164 before the handler sees it.
 #: The length bounds are a cheap ceiling on what reaches the normalizer at all; the
 #: normalizer, not the bounds, is what decides whether the value is a number.
-SubjectPhone = Annotated[str, Field(min_length=8, max_length=32), AfterValidator(_to_e164)]
+SubjectPhone = Annotated[
+    str, Field(min_length=8, max_length=TYPED_PHONE_MAX), AfterValidator(_to_e164)
+]

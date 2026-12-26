@@ -27,6 +27,12 @@ from whyb_shared.config import FOLLOW_UP_DAYS_CEILING
 
 from apps.api.core.schemas import Strict as _Strict
 from apps.api.core.settings import get_settings
+from apps.api.ingest.models import (
+    LEAD_CALL_RETRIES_MAX,
+    LEAD_CALL_RETRY_MAX_MINUTES,
+    LEAD_CALL_RETRY_MIN_MINUTES,
+    LEAD_CALL_WAIT_MAX_S,
+)
 
 MAX_STEPS: Final = 30
 MAX_SOURCES: Final = 50
@@ -47,10 +53,10 @@ DAYS_CEILING: Final = FOLLOW_UP_DAYS_CEILING
 #: A call step's limits. `retry_minutes` keeps the old new-lead plan's floor of ten minutes,
 #: so every plan the migration carried over stays valid.
 CALL_WAIT_MAX_MINUTES: Final = 1440
-CALL_WAIT_MAX_SECONDS: Final = 3600
-CALL_RETRIES_MAX: Final = 3
-RETRY_MINUTES_MIN: Final = 10
-RETRY_MINUTES_MAX: Final = 1440
+CALL_WAIT_MAX_SECONDS: Final = LEAD_CALL_WAIT_MAX_S
+CALL_RETRIES_MAX: Final = LEAD_CALL_RETRIES_MAX
+RETRY_MINUTES_MIN: Final = LEAD_CALL_RETRY_MIN_MINUTES
+RETRY_MINUTES_MAX: Final = LEAD_CALL_RETRY_MAX_MINUTES
 
 StepId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,15}$")]
 FieldKey = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,39}$")]

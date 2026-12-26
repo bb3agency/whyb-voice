@@ -40,6 +40,7 @@ from apps.api.core.errors import ProblemError, validation_fields
 from apps.api.db.base import uuid7
 from apps.api.db.ownership import assert_visible
 from apps.api.db.result import rowcount_of
+from apps.api.engine.in_call_actions import MIN_DESCRIPTION_CHARS
 from apps.api.integrations.egress_guard import assert_public_http_url
 
 # A function name the LLM can call, because every enabled during-call action becomes a tool
@@ -93,9 +94,6 @@ MAX_SETUPS_PER_TENANT = 200
 #: The voice platform takes up to 20 parameters on an action (create-action.md,
 #: `parameters.maxItems`); the agent-filled ones are what it declares.
 MAX_AGENT_FILLED_PARAMS = 20
-#: The voice platform's floor for an action description (create-action.md, `description`
-#: minLength 10): the model decides whether to call the action from this alone.
-MIN_DESCRIPTION_CHARS = 10
 
 #: Which providers each action kind may name. `None` in a set means "no provider".
 _KIND_PROVIDERS: dict[str, frozenset[str | None]] = {

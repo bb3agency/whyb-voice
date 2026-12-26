@@ -36,6 +36,7 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.db.session import admin_session
 from apps.api.legal import catalogue, statements
+from apps.api.tenancy.models import BUSINESS_NAME_MAX, BUSINESS_NAME_MIN
 from apps.api.tenancy.signup import (
     SelfServeTier,
     SignupTerms,
@@ -234,7 +235,7 @@ class SignupPledgeIn(BaseModel):
 class SignupIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    business_name: str = Field(min_length=2, max_length=120)
+    business_name: str = Field(min_length=BUSINESS_NAME_MIN, max_length=BUSINESS_NAME_MAX)
     # Optional: derived from the business name when absent. Validated for shape,
     # reserved-ness and collision server-side (there is no operator here to catch it),
     # and immutable once set.

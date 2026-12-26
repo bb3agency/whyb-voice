@@ -4,7 +4,7 @@ moves each card offers (`campaigns/improve.py`)."""
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.campaigns import improve, learning, workspace
 from apps.api.campaigns.business_window import effective_hours_sql
+from apps.api.campaigns.models import OPENING_B_MAX
 from apps.api.campaigns.service import retry_policy_view
 from apps.api.campaigns.workspace_routes import put_live_after_save
 from apps.api.compliance.audit import write_audit
@@ -29,8 +30,6 @@ router = APIRouter(prefix="/v1/campaigns", tags=["campaigns"])
 Session = Annotated[AsyncSession, Depends(db, scope="function")]
 Reader = Annotated[Principal, Depends(requires("leads:read"))]
 Dispatcher = Annotated[Principal, Depends(requires("leads:dispatch"))]
-
-OPENING_MAX: Final = 200
 
 
 class _Out(BaseModel):
@@ -402,7 +401,7 @@ async def undo_opening(
 class PracticeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     #: The second opening to compare with the script's own.
-    opening_b: str = Field(min_length=1, max_length=OPENING_MAX)
+    opening_b: str = Field(min_length=1, max_length=OPENING_B_MAX)
 
 
 class PracticeSideOut(_Out):

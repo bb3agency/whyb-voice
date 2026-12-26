@@ -24,7 +24,7 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints, Valida
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from whyb_shared import verticals
-from whyb_shared.verticals import FactSlot
+from whyb_shared.verticals import FACT_LABEL_MAX, FactSlot
 
 from apps.api.agents.handoff import india_handoff_number
 from apps.api.core.errors import ProblemError
@@ -54,7 +54,6 @@ MAX_FACTS: Final = 30
 FAQ_QUESTION_MAX: Final = 300
 FAQ_ANSWER_MAX: Final = 1000
 #: One business fact: its name and what the agent says.
-FACT_LABEL_MAX: Final = 60
 FACT_VALUE_MAX: Final = 1000
 
 

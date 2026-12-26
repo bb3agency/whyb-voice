@@ -20,11 +20,12 @@ import httpx
 
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
+from apps.api.core.transport import RESEND_API
 from apps.api.notifications.email_events import SUBSCRIBE_TO
 
 log = get_logger(__name__)
 
-API: Final = "https://api.resend.com/webhooks"
+API: Final = f"{RESEND_API}/webhooks"
 TIMEOUT_S: Final = 10.0
 _PAGE: Final = 100
 #: Far past any account's webhooks; it only bounds a listing that never says it ended.

@@ -55,7 +55,7 @@ from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import admin_db, global_db
 from apps.api.core.rbac import permission_meta
-from apps.api.core.schemas import Instant, Strict
+from apps.api.core.schemas import Instant, Strict, TypedPhone
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 
@@ -289,7 +289,7 @@ async def list_global(
 
 
 class GlobalFindIn(Strict):
-    phone: str = Field(min_length=8, max_length=20)
+    phone: TypedPhone
 
 
 class GlobalFindOut(Strict):

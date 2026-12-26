@@ -22,6 +22,7 @@ from typing import Any, Final, Literal
 
 import httpx
 
+from apps.api.billing.display import display_inr
 from apps.api.billing.payments import (
     ORDER_TIMEOUT_S,
     SUPPORTED_CURRENCY,
@@ -321,10 +322,11 @@ class RazorpayApi(RazorpayOrders):
         cards: `.../cards/create-authorization-transaction.md`. The browser then opens
         Checkout with this `order_id`, the `customer_id` and `recurring: "1"`."""
         if max_debit_inr > MANDATE_MAX_DEBIT_INR:
+            most = display_inr(MANDATE_MAX_DEBIT_INR)
             raise ProblemError.business_rule(
                 "mandate_limit_exceeded",
-                "An automatic payment can be at most ₹15,000 at a time.",
-                remediation="Choose a recharge amount of ₹15,000 or less.",
+                f"An automatic payment can be at most {most} at a time.",
+                remediation=f"Choose a recharge amount of {most} or less.",
             )
         body = await self._send(
             "POST",

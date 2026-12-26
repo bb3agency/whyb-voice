@@ -246,7 +246,7 @@ function EditForm({
               <input
                 id="tenant-name"
                 value={name}
-                maxLength={200}
+                maxLength={120}
                 disabled={!write.allowed}
                 onChange={(event) => {
                   setName(event.target.value);

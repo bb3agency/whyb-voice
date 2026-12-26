@@ -89,6 +89,7 @@ from apps.api.engine import reachable_among
 from apps.api.kb import service as kb_service
 from apps.api.kb import uploads as kb_uploads
 from apps.api.tenancy.billing_address import tell_about_change
+from apps.api.tenancy.models import BUSINESS_NAME_MAX, BUSINESS_NAME_MIN, PERSON_NAME_MAX
 from apps.api.tenancy.signup import clean_business_name
 from apps.api.tenancy.signup_blocks import assert_may_be_invited_as_owner
 from apps.workers.account_closure import enqueue_suspension_notice
@@ -265,14 +266,14 @@ class OwnerIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     email: EmailStr
-    name: str | None = Field(default=None, max_length=200)
+    name: str | None = Field(default=None, max_length=PERSON_NAME_MAX)
     phone_e164: str | None = Field(default=None, pattern=r"^\+[1-9][0-9]{7,18}$")
 
 
 class CreateOrgIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(min_length=2, max_length=120)
+    name: str = Field(min_length=BUSINESS_NAME_MIN, max_length=BUSINESS_NAME_MAX)
     # Optional: derived from the name when absent. IMMUTABLE once set (DB trigger),
     # because it lives in every client URL.
     slug: str | None = Field(default=None, max_length=40)
@@ -305,7 +306,7 @@ class InviteIn(BaseModel):
     role: Literal["owner", "staff"] = "owner"
     #: The invitee's name and mobile, as the operator heard them (D-695). Kept on the
     #: invitation and used to fill the new account's user when the link is accepted.
-    name: str | None = Field(default=None, max_length=200)
+    name: str | None = Field(default=None, max_length=PERSON_NAME_MAX)
     phone_e164: str | None = Field(default=None, pattern=r"^\+[1-9][0-9]{7,18}$")
 
 
@@ -491,7 +492,9 @@ class EditTenantIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: str | None = Field(default=None, min_length=2, max_length=200)
+    name: str | None = Field(
+        default=None, min_length=BUSINESS_NAME_MIN, max_length=BUSINESS_NAME_MAX
+    )
     #: WHERE THE ACCOUNT'S NOTICES GO — the hot-lead alert, the closure notice, the
     #: invoice. NOT a login identity: the credential is `users.email` and `apps/api/authn/`
     #: is the only thing that mints a session from one, so changing this grants nobody

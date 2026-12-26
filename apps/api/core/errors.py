@@ -31,13 +31,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from apps.api.core import client_copy
 from apps.api.core.alerting import FailureStage, alert
+from apps.api.core.console_links import DOMAIN
 from apps.api.core.context import correlation_id_var
 from apps.api.core.logging import get_logger
 
 log = get_logger(__name__)
 
 PROBLEM_CONTENT_TYPE = "application/problem+json"
-PROBLEM_BASE = "https://whybvoice.com/problems"
+PROBLEM_BASE = f"https://{DOMAIN}/problems"
 
 # The ladder. `retryable` tells a typed client whether a retry can possibly help —
 # it is part of the contract, not a hint.

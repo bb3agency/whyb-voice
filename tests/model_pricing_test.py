@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from decimal import Decimal
 from typing import get_args
 
@@ -33,7 +33,7 @@ from apps.api.billing.rates import attested_llm_prices, llm_price_is_billable
 from apps.api.core.errors import ProblemError
 from apps.api.db.session import untenanted_session
 from apps.api.main import app
-from apps.api.ops import pricing_snapshot
+from apps.api.ops import model_pricing, pricing_snapshot
 from apps.api.ops.model_price_routes import attest_confirmation
 from apps.api.ops.model_pricing import (
     PROVIDER_CREDENTIAL,
@@ -433,3 +433,23 @@ async def test_the_route_refuses_a_nonpositive_and_an_unknown_model() -> None:
         )
     assert unknown.status_code == 404
     assert unknown.json()["type"].endswith("model_price_unknown_model")
+
+
+@pytest.mark.parametrize(
+    ("today", "listed"),
+    [("2026-12-31", ("0.75", "3.75")), ("2027-01-01", ("1.50", "7.50"))],
+)
+def test_a_price_dated_ahead_is_the_one_shown_from_its_day(
+    monkeypatch: pytest.MonkeyPatch, today: str, listed: tuple[str, str]
+) -> None:
+    """Google doubles `gemini-3.8-flash` on 1 January 2027. FAILS IF the form an operator
+    records a price in goes on offering the old figure: half of what we pay would be booked."""
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return datetime.fromisoformat(f"{today}T12:00:00").replace(tzinfo=tz)
+
+    monkeypatch.setattr(model_pricing, "datetime", _Clock)
+    price_in, price_out, _verified = model_pricing.reference_price("gemini-3.8-flash")
+    assert (price_in, price_out) == (Decimal(listed[0]), Decimal(listed[1]))

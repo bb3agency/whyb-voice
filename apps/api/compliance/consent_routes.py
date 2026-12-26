@@ -45,7 +45,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta
-from apps.api.core.schemas import Instant, Strict
+from apps.api.core.schemas import Instant, Strict, TypedPhone
 
 router = APIRouter(prefix="/v1/compliance/messaging-consent", tags=["compliance"])
 # The VOICE leg, on its own path rather than as a `purpose` field on the router above.
@@ -90,7 +90,7 @@ _CONSENT_LOST: Final[frozenset[str]] = frozenset({"declined", "withdrawn"})
 class RecordConsentIn(Strict):
     # Raw as the client holds it: 10-digit, +91 and spaced forms all arrive here and
     # `normalize_phone` decides, so the stored key matches the campaign contact's.
-    phone: str = Field(min_length=8, max_length=20)
+    phone: TypedPhone
     status: ConsentStatus
     source: ConsentSource
     # Required for a spoken opt-in and meaningless otherwise. Enforced in the service
@@ -104,7 +104,7 @@ class RecordConsentIn(Strict):
 
 
 class RecordCallConsentIn(Strict):
-    phone: str = Field(min_length=8, max_length=20)
+    phone: TypedPhone
     status: ConsentStatus
     source: ConsentSource
     call_id: UUID | None = None
@@ -133,7 +133,7 @@ class CallConsentOut(Strict):
 
 
 class LookupConsentIn(Strict):
-    phone: str = Field(min_length=8, max_length=20)
+    phone: TypedPhone
 
 
 class MessagingConsentOut(Strict):

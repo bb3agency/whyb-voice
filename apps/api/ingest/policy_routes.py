@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AfterValidator, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import DEFAULT_WINDOW
 
 from apps.api.agents.live_apply import lock_tenant_target
 from apps.api.compliance.audit import write_audit
@@ -29,6 +30,7 @@ from apps.api.core.schemas import Strict
 from apps.api.db.session import tenant_session
 from apps.api.ingest import lead_policy
 from apps.api.ingest.lead_policy import LeadCallPlan
+from apps.api.ingest.models import HOLIDAYS_MAX
 
 router = APIRouter(prefix="/v1/lead-calling", tags=["lead-ingest"])
 
@@ -63,10 +65,10 @@ class LeadCallingIn(Strict):
     """The account's calling hours. Which agent calls a new lead, the wait and the retries
     are the "Call new leads" Follow-up's call step (D-940)."""
 
-    hours_start: _IstTime = time(9, 0)
-    hours_end: _IstTime = time(21, 0)
+    hours_start: _IstTime = DEFAULT_WINDOW[0]
+    hours_end: _IstTime = DEFAULT_WINDOW[1]
     days: list[Weekday] = Field(default_factory=lambda: list(ALL_DAYS), min_length=1, max_length=7)
-    holidays: list[date] = Field(default_factory=list, max_length=60)
+    holidays: list[date] = Field(default_factory=list, max_length=HOLIDAYS_MAX)
     after_hours: AfterHours = "next_open"
     detect_machines: bool = False
     #: How long past its promised time a call-back is still tried, in minutes; null keeps

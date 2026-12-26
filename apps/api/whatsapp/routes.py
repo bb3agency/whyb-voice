@@ -39,6 +39,7 @@ from apps.api.whatsapp import (
     templates,
     wording,
 )
+from apps.api.whatsapp.models import DETAIL_EXAMPLE_MAX, DETAIL_LABEL_MAX, TEMPLATE_BODY_MAX
 from apps.api.whatsapp.signup import CONNECTED_ACTION, RECONNECTED_ACTION
 
 router = APIRouter(prefix="/v1/whatsapp", tags=["whatsapp"])
@@ -215,8 +216,8 @@ class WhatsAppPinOut(Strict):
 
 
 class WhatsAppTemplateVariableIn(Strict):
-    label: str = Field(min_length=1, max_length=60)
-    example: str = Field(min_length=1, max_length=200)
+    label: str = Field(min_length=1, max_length=DETAIL_LABEL_MAX)
+    example: str = Field(min_length=1, max_length=DETAIL_EXAMPLE_MAX)
 
 
 class WhatsAppTemplateIn(template_edit.MessageExtras):
@@ -224,7 +225,7 @@ class WhatsAppTemplateIn(template_edit.MessageExtras):
     name: str = Field(min_length=1, max_length=512)
     language: str = Field(min_length=2, max_length=16)
     category: Literal["UTILITY", "MARKETING"]
-    body: str = Field(min_length=1, max_length=1024)
+    body: str = Field(min_length=1, max_length=TEMPLATE_BODY_MAX)
     variables: list[WhatsAppTemplateVariableIn] = Field(default_factory=list, max_length=10)
 
 

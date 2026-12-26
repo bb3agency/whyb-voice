@@ -35,6 +35,11 @@ ACCOUNT_STATUSES: Final = ("connecting", "connected", "needs_attention", "discon
 #: WhatsApp Business app (coexistence), or an existing API account the client granted us.
 ONBOARDINGS: Final = ("new", "business_app", "grant_access")
 TEMPLATE_ORIGINS: Final = ("whyb", "client")
+#: The most characters Meta takes in a template's body (templates/components.md).
+TEMPLATE_BODY_MAX: Final = 1024
+#: What a blank of a template is called, and the example Meta asks for.
+DETAIL_LABEL_MAX: Final = 60
+DETAIL_EXAMPLE_MAX: Final = 200
 #: The categories a client may submit. AUTHENTICATION is Meta's one-time-code category and is
 #: not offered: an agent never sends a login code.
 TEMPLATE_CATEGORIES: Final = ("UTILITY", "MARKETING")
@@ -156,7 +161,7 @@ class WhatsAppTemplate(PKMixin, TimestampMixin, Base):
         CheckConstraint(_in("category", TEMPLATE_CATEGORIES), name="category_enum"),
         CheckConstraint(_in("origin", TEMPLATE_ORIGINS), name="origin_enum"),
         CheckConstraint(_in("status", TEMPLATE_STATUSES), name="status_enum"),
-        CheckConstraint("length(body) BETWEEN 1 AND 1024", name="body_length"),
+        CheckConstraint(f"length(body) BETWEEN 1 AND {TEMPLATE_BODY_MAX}", name="body_length"),
         CheckConstraint(_digits("meta_template_id", nullable=True), name="meta_template_id_digits"),
         UniqueConstraint("account_id", "name", "language"),
     )

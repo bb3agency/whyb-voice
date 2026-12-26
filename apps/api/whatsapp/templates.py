@@ -41,7 +41,7 @@ from apps.api.db.base import uuid7
 from apps.api.reliability.service import enqueue_outbox, enqueue_outbox_once
 from apps.api.tenancy.business_copy import Capabilities, capabilities_for
 from apps.api.whatsapp import graph, template_users, token_health
-from apps.api.whatsapp.models import TEMPLATE_CATEGORIES
+from apps.api.whatsapp.models import TEMPLATE_BODY_MAX, TEMPLATE_CATEGORIES
 from apps.api.whatsapp.webhooks import UNPAUSED
 
 log = get_logger(__name__)
@@ -218,10 +218,10 @@ def check_template(
             "Pick Utility or Marketing.",
         )
     stripped = body.strip()
-    if not 1 <= len(stripped) <= 1024:
+    if not 1 <= len(stripped) <= TEMPLATE_BODY_MAX:
         raise template_refusal(
             "whatsapp_template_length",
-            "The message must be between 1 and 1,024 characters.",
+            f"The message must be between 1 and {TEMPLATE_BODY_MAX:,} characters.",
             "Shorten the message.",
         )
     # `{1}`, `{{1}` or `{1}}` is not a blank and is not counted as one, so it would pass

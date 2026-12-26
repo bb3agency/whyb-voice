@@ -152,6 +152,7 @@ def spoken_consent_from_args(
 #: (developers.facebook.com/docs/graph-api/changelog/versions and the v27 announcement, read
 #: 18 Dec 2026, VERIFIED-VENDOR-DOCS). A move is a tested change of its own, not a chase of
 #: the newest number; `META_GRAPH_VERSION_EXPIRES` is what the admin WhatsApp screen warns on.
+META_GRAPH_HOST: Final = "https://graph.facebook.com"
 META_GRAPH_VERSION = "v25.0"
 META_GRAPH_VERSION_EXPIRES = date(2028, 7, 29)
 
@@ -530,7 +531,7 @@ def build_meta_cloud(
         template["components"] = components
     return PreparedRequest(
         method="POST",
-        url=f"https://graph.facebook.com/{META_GRAPH_VERSION}/{number_id}/messages",
+        url=f"{META_GRAPH_HOST}/{META_GRAPH_VERSION}/{number_id}/messages",
         headers={
             "Authorization": f"Bearer {access_token}",
             "Content-Type": "application/json",

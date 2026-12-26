@@ -40,6 +40,7 @@ from apps.api.billing.tts_speaking_rate import fleet_speaking_rate
 from apps.api.core.fx import usd_inr_rate_now
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.core.transport import RESEND_API
 from apps.api.db.session import admin_session, tenant_session, untenanted_session
 from apps.api.engine import cartesia_voices
 from apps.api.ops.balance_models import OutsideServiceEntry, OutsideServiceState
@@ -636,7 +637,7 @@ async def _resend(now: datetime, entries: Sequence[OutsideServiceEntry]) -> Left
     """The counts come as headers on every answer, whatever was asked. What a paid plan allows is
     not among them, so that is typed."""
     key = (get_settings().resend_api_key or "").strip()
-    answered = await _get("https://api.resend.com/domains", {"Authorization": f"Bearer {key}"})
+    answered = await _get(f"{RESEND_API}/domains", {"Authorization": f"Bearer {key}"})
     day = _number(answered.headers.get("x-resend-daily-quota"))
     month = _number(answered.headers.get("x-resend-monthly-quota"))
     typed = [entry for entry in entries if entry.kind == "allowance" and entry.allowed]

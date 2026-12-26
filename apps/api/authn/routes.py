@@ -122,6 +122,7 @@ from apps.api.core.auth import client_request_ip
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.tenancy.models import PERSON_NAME_MAX
 
 log = get_logger(__name__)
 
@@ -251,7 +252,7 @@ class InviteAcceptWithPasswordIn(BaseModel):
     password: str = Field(min_length=MIN_PASSWORD_CHARS, max_length=MAX_PASSWORD_CHARS)
     #: Optional, because the invitation carries the address and the address is the identity.
     #: A name is a nicety and refusing an invite for want of one would be absurd.
-    name: str | None = Field(default=None, max_length=200)
+    name: str | None = Field(default=None, max_length=PERSON_NAME_MAX)
 
 
 class SessionStatusOut(BaseModel):

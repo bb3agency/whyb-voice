@@ -59,12 +59,18 @@ from whyb_shared.engine import google_openai_compat_base_url
 
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.core.transport import RESEND_API
 from apps.api.engine.carriers import account_note
+from apps.api.engine.cartesia_voices import API_VERSION as CARTESIA_VERSION
+from apps.api.engine.cartesia_voices import BASE_URL as CARTESIA_BASE_URL
 from apps.api.engine.gnani_voices import BASE_URL as GNANI_BASE_URL
 from apps.api.engine.gnani_voices import SPEECH_PATH as GNANI_SPEECH_PATH
-from apps.api.engine.koyal_voices import BASE_URL as KOYAL_BASE_URL
+from apps.api.engine.koyal_voices import BASE_URL as PLIVO_BASE_URL
 from apps.api.engine.koyal_voices import voices_listed
+from apps.api.engine.pipecat_cloud import PRIVATE_BASE as PIPECAT_CLOUD_BASE
+from apps.api.engine.sarvam_voices import BASE_URL as SARVAM_BASE_URL
 from apps.api.ops.config_catalog import humanise
+from apps.api.public_lookup.brave import BRAVE_URL
 
 log = get_logger(__name__)
 
@@ -172,19 +178,19 @@ PROBES: Mapping[str, Probe] = {
     # (D-271). Pinned by `tests/platform_secrets_test.py`.
     "cartesia_api_key": Probe(
         method="GET",
-        url="https://api.cartesia.ai/voices",
+        url=f"{CARTESIA_BASE_URL}/voices",
         headers=lambda value: {
             "Authorization": f"Bearer {value}",
-            "Cartesia-Version": "2026-08-14",
+            "Cartesia-Version": CARTESIA_VERSION,
         },
-        source="Cartesia API (GET /voices, Bearer auth, Cartesia-Version 2026-08-14)",
+        source=f"Cartesia API (GET /voices, Bearer auth, Cartesia-Version {CARTESIA_VERSION})",
         verified=False,
     ),
     # `apps/workers/extraction.py`: SARVAM_CHAT_URL with `Authorization: Bearer`. The
     # models listing is the cheapest authenticated read on the same host.
     "sarvam_api_key": Probe(
         method="GET",
-        url="https://api.sarvam.ai/v1/models",
+        url=f"{SARVAM_BASE_URL}/v1/models",
         headers=_bearer,
         source="apps/workers/extraction.py (SARVAM_CHAT_URL host, Bearer auth)",
         verified=False,
@@ -202,7 +208,7 @@ PROBES: Mapping[str, Probe] = {
     # (`own-loop-findings/2026-12-02/plivo/account_api_overview.md`).
     "plivo_auth_token": Probe(
         method="GET",
-        url="https://api.plivo.com/v1/Account/{plivo_auth_id}/",
+        url=f"{PLIVO_BASE_URL}/v1/Account/{{plivo_auth_id}}/",
         headers=lambda value: _basic(str(get_settings().plivo_auth_id), value),
         source="Plivo API (GET /v1/Account/{auth_id}/, Basic auth), read 11 Dec 2026",
         verified=False,
@@ -212,7 +218,7 @@ PROBES: Mapping[str, Probe] = {
     # (`own-loop-findings/2026-12-11/pipecat-docs/pipecat-cloud-openapi.json`, getProperties).
     "pipecat_cloud_private_key": Probe(
         method="GET",
-        url="https://api.pipecat.daily.co/v1/properties",
+        url=f"{PIPECAT_CLOUD_BASE}/properties",
         headers=_bearer,
         source="Pipecat Cloud API (GET /v1/properties, Bearer private key), read 11 Dec 2026",
         verified=False,
@@ -240,7 +246,7 @@ PROBES: Mapping[str, Probe] = {
     # (D-1097).
     "sarvam_voice_api_key": Probe(
         method="GET",
-        url="https://api.sarvam.ai/v1/models",
+        url=f"{SARVAM_BASE_URL}/v1/models",
         headers=_bearer,
         source="apps/workers/extraction.py (SARVAM_CHAT_URL host, Bearer auth)",
         verified=False,
@@ -271,7 +277,7 @@ PROBES: Mapping[str, Probe] = {
     # settings and not from the candidate.
     "brave_search_api_key": Probe(
         method="POST",
-        url="https://api.search.brave.com/res/v1/llm/context",
+        url=f"{BRAVE_URL}/res/v1/llm/context",
         headers=lambda value: {"X-Subscription-Token": value, "Accept": "application/json"},
         body={"q": "India", "maximum_number_of_tokens": 1024, "maximum_number_of_urls": 1},
         source="Brave Search API (POST /res/v1/llm/context), read 20 Dec 2026",
@@ -286,7 +292,7 @@ PROBES: Mapping[str, Probe] = {
     # words.
     "plivo_speech_auth_token": Probe(
         method="GET",
-        url=f"{KOYAL_BASE_URL}/v1/Account/{{plivo_speech_auth_id}}/TTS/Voices/",
+        url=f"{PLIVO_BASE_URL}/v1/Account/{{plivo_speech_auth_id}}/TTS/Voices/",
         headers=lambda value: _basic(str(get_settings().plivo_speech_auth_id), value),
         source="Plivo Text-to-Speech API (GET TTS/Voices, Basic auth), read 19 Dec 2026",
         verified=False,
@@ -316,7 +322,7 @@ PROBES: Mapping[str, Probe] = {
     # `manageable_secret_keys` excludes it; `probe_credential` deliberately does not.
     "resend_api_key": Probe(
         method="GET",
-        url="https://api.resend.com/domains",
+        url=f"{RESEND_API}/domains",
         headers=_bearer,
         source=(
             "apps/api/core/transport.py (RESEND_SEND_URL host, Bearer auth); "

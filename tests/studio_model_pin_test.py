@@ -1,8 +1,7 @@
-"""Every Studio agent speaks `sonic-3.6` unless an operator picks another model (D-977; the moving
-`sonic-3.6` rather than the dated `sonic-3.6-2026-08-27` since D-983, founder 12 Nov 2026), so no
-agent speaks the key's own `sonic-3`.
+"""Every Studio agent speaks the console's model (`Settings.own_stack_studio_tts_model`, `sonic-3.6`
+since D-983, founder 12 Nov 2026) unless an operator picks another for that agent.
 
-New Studio agents get the model in `lifecycle.update_agent`; migration e5a9c3d7b2f8 pinned the
+A new Studio agent holds no model of its own; migration e5a9c3d7b2f8 pinned the
 agents that existed with none to the dated release, and b7d2e9f4a1c6 moves every agent on it to
 `sonic-3.6`. Each migration runs against the migrated database in one transaction that is rolled
 back, as `tests/nudge_floor_migration_test.py` exercises its revision."""
@@ -19,13 +18,13 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from apps.api.agents import voice_tuning
 from apps.api.agents.models import (
-    STUDIO_VOICE_DEFAULT_MODEL,
     STUDIO_VOICE_MODELS,
     STUDIO_VOICE_OLD_MODEL,
 )
 from apps.api.agents.service import _load_agent
 from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
+from apps.api.engine.voice_sessions import _speaking
 from sqlalchemy import Connection, create_engine, text
 from tests.call_handling_test import _make_live, _tenant
 from tests.engine_subjects.bolna import BolnaDouble, over
@@ -36,7 +35,7 @@ from tests.studio_voice_tuning_test import (
     _voice_configs,
     bolna_keys,  # noqa: F401  (fixture)
 )
-from whyb_shared.engine import ByokVoiceTuning
+from whyb_shared.config import setting_default
 from whyb_shared.engine_scope import vendor_id
 
 PINNED = "sonic-3.6-2026-08-27"
@@ -64,28 +63,27 @@ async def _set_model(tenant_id: uuid.UUID, agent_id: uuid.UUID, model: str) -> N
 
 
 def test_the_default_model_is_the_moving_sonic_3_6() -> None:
-    assert STUDIO_VOICE_DEFAULT_MODEL == DEFAULT
-    assert STUDIO_VOICE_DEFAULT_MODEL in STUDIO_VOICE_MODELS
-    assert STUDIO_VOICE_DEFAULT_MODEL != STUDIO_VOICE_OLD_MODEL
-    assert voice_tuning.DEFAULT_STUDIO_MODEL == STUDIO_VOICE_DEFAULT_MODEL
+    assert setting_default("own_stack_studio_tts_model") == DEFAULT
+    assert DEFAULT in STUDIO_VOICE_MODELS
+    assert DEFAULT != STUDIO_VOICE_OLD_MODEL
 
 
-async def test_a_new_agent_given_a_studio_voice_gets_the_default_model(
+async def test_a_new_agent_given_a_studio_voice_holds_no_model_of_its_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant_id, agent_id, _ = await _tenant()
     await _choose_voice(monkeypatch, tenant_id, agent_id, f"byok:{VOICE}")
-    assert await _model(tenant_id, agent_id) == DEFAULT
+    assert await _model(tenant_id, agent_id) is None
 
 
-async def test_an_agent_switched_to_studio_with_no_model_gets_the_default_model(
+async def test_an_agent_switched_to_studio_holds_no_model_of_its_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     tenant_id, agent_id, _ = await _tenant()
     await _choose_voice(monkeypatch, tenant_id, agent_id, "engine:anjali")
     assert await _model(tenant_id, agent_id) is None, "a Clear voice takes no voice model"
     await _choose_voice(monkeypatch, tenant_id, agent_id, f"byok:{VOICE}")
-    assert await _model(tenant_id, agent_id) == DEFAULT
+    assert await _model(tenant_id, agent_id) is None
 
 
 async def test_an_operators_model_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -114,13 +112,23 @@ async def test_a_null_model_is_still_an_operators_choice(monkeypatch: pytest.Mon
 
 
 @pytest.mark.usefixtures("bolna_keys")
-async def test_the_publish_sends_the_default_model(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("console_model", [DEFAULT, "sonic-3.5"])
+async def test_the_console_s_model_reaches_every_studio_agent(
+    monkeypatch: pytest.MonkeyPatch, console_model: str
+) -> None:
+    """FAILS IF a Studio agent is given a model of its own when its voice is chosen: moving the
+    console's model would then leave that agent on the old one."""
+    monkeypatch.setattr(get_settings(), "own_stack_studio_tts_model", console_model)
     tenant_id, agent_id, _ = await _tenant()
     await _choose_voice(monkeypatch, tenant_id, agent_id, f"byok:{VOICE}")
     async with tenant_session(tenant_id) as session:
         row = await _load_agent(session, tenant_id, agent_id)
     tuning = voice_tuning.config_tuning(row["voice_tuning"], byok_voice_id=VOICE)
-    assert tuning == ByokVoiceTuning(model=DEFAULT)
+    assert tuning is None or tuning.model is None
+    speaking = _speaking(_bolna_studio(tuning), own_voice=True)
+    assert speaking.model == console_model
+    if console_model != DEFAULT:
+        return  # `BolnaDouble` lists its Cartesia voices on the default model alone.
     vendor = BolnaDouble()
     raw = vendor_id(await over(vendor).create_agent(_bolna_studio(tuning)))
     assert {c["model"] for c in _voice_configs(vendor.agents[raw])} == {DEFAULT}

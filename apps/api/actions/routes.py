@@ -53,7 +53,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
-from apps.api.core.schemas import Strict
+from apps.api.core.schemas import TYPED_PHONE_MAX, Strict
 from apps.api.core.settings import get_settings
 from apps.api.core.stepup import ClientActionCode, client_confirmation
 from apps.api.crm.attention import stopped_actions
@@ -1061,10 +1061,11 @@ async def spreadsheet_tabs(
 class ParamIn(Strict):
     name: str = Field(min_length=1, max_length=64)
     source: Literal["static", "lead_var", "ai"]
-    value: str | None = None
-    lead_var: str | None = None
+    value: str | None = Field(default=None, max_length=2000)
+    lead_var: str | None = Field(default=None, max_length=128)
     type: Literal["string", "integer", "number", "boolean"] = "string"
-    description: str = ""
+    #: The model reads it on every call, like the action's own description.
+    description: str = Field(default="", max_length=2000)
     required: bool = False
 
 
@@ -1630,7 +1631,7 @@ class TestActionIn(Strict):
     values: dict[str, Any] = Field(default_factory=dict, max_length=service.MAX_TOOL_PARAMS)
     #: The number a test treats as the caller's: one of the business's own contact numbers
     #: for a WhatsApp or payment-link test ("send a test WhatsApp to my number").
-    test_phone: str | None = Field(default=None, max_length=20)
+    test_phone: str | None = Field(default=None, max_length=TYPED_PHONE_MAX)
 
 
 class TestActionOut(Strict):

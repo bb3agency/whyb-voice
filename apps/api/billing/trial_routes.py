@@ -75,7 +75,7 @@ from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta, role_has
-from apps.api.core.schemas import Strict
+from apps.api.core.schemas import Strict, TypedPhone
 from apps.api.core.stepup import StepUpGate
 from apps.api.db.session import tenant_session
 from apps.api.reliability.service import enqueue_outbox_once, require_idempotency_key
@@ -489,7 +489,7 @@ class TrialSmokeCallIn(Strict):
     operator types (their own phone), through exactly the client's path (D-697)."""
 
     agent_id: UUID
-    number: str = Field(min_length=8, max_length=20)
+    number: TypedPhone
 
 
 class TrialSmokeCallOut(Strict):

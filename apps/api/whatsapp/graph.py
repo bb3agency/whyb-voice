@@ -74,14 +74,14 @@ from urllib.parse import urlencode
 
 import httpx
 
-from apps.api.actions.whatsapp import META_GRAPH_VERSION
+from apps.api.actions.whatsapp import META_GRAPH_HOST, META_GRAPH_VERSION
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.integrations.egress_guard import egress_client, read_capped
 
 log = get_logger(__name__)
 
-GRAPH_BASE: Final = f"https://graph.facebook.com/{META_GRAPH_VERSION}"
+GRAPH_BASE: Final = f"{META_GRAPH_HOST}/{META_GRAPH_VERSION}"
 #: One Graph request. Every call runs on a person's click or in a worker.
 GRAPH_TIMEOUT_S: Final = 8.0
 #: The most of one Graph answer we read. Every object read here is a few hundred bytes.

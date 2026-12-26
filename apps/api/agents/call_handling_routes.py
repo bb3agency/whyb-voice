@@ -127,8 +127,8 @@ class CallHandlingBoundsOut(BaseModel):
     ambience_volume_max_pct: int
     platform_ambience_volume_pct: int
     #: How long an opening that waits for hello waits through silence (D-901). Offered only
-    #: while `opening_wait_available`; `platform_opening_wait_ms` null is the voice platform's
-    #: own four seconds.
+    #: while `opening_wait_available`; `platform_opening_wait_ms` null is the call
+    #: service's own wait.
     opening_wait_available: bool
     opening_wait_min_ms: int
     opening_wait_max_ms: int
@@ -245,7 +245,7 @@ class AgentCallHandlingOut(BaseModel):
     ambience_volume_pct_effective: int
     ambience_volume_pct_source: SettingSource
     #: Milliseconds of silence before an opening that waits for hello plays anyway (D-901);
-    #: `_effective` null is the voice platform's own four seconds.
+    #: `_effective` null is the call service's own wait.
     opening_wait_ms: int | None
     opening_wait_ms_effective: int | None
     opening_wait_ms_source: SettingSource
@@ -574,8 +574,8 @@ _AGENT_DESCRIPTION = (
     "inherited), on by default, and only a call the agent places waits. `opening_wait_ms` "
     f"({OPENING_WAIT_MIN_MS}-{OPENING_WAIT_MAX_MS} in steps of {OPENING_WAIT_STEP_MS}) "
     "inherits like the settings below; it may be set only while "
-    "`bounds.opening_wait_available`, and an effective null is four seconds "
-    "(`opening_wait_unavailable` otherwise).\n\n"
+    "`bounds.opening_wait_available`, and an effective null is the call service's own "
+    "wait (`opening_wait_unavailable` otherwise).\n\n"
     "`reask_after_ms` is how long the agent waits, after a question it asked has had no "
     f"answer, before asking if they are there: {REASK_AFTER_MIN_MS}-{REASK_AFTER_MAX_MS} in steps "
     f"of {REASK_AFTER_STEP_MS}, or 0 for never. `thinking_delay_ms` "

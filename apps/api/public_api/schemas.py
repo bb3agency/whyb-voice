@@ -23,7 +23,7 @@ from apps.api.campaigns.routes import (
     MAX_CONTACT_CUSTOM_KEY_LEN,
     MAX_CONTACT_CUSTOM_VALUE_LEN,
 )
-from apps.api.core.schemas import Instant, Strict
+from apps.api.core.schemas import TYPED_PHONE_MAX, Instant, Strict
 from apps.api.crm.one_call import DETAILS_MAX, NAME_MAX, REASON_MAX
 from apps.api.integrations.routes import EventChoice
 from apps.api.integrations.service import EVENT_TYPES
@@ -129,7 +129,7 @@ class PublicPlaceCallIn(Strict):
     """Exactly one of `phone`, `lead_id` or `follow_up_of` names the person."""
 
     #: Ten digits are read as an Indian mobile; anything else needs its country code.
-    phone: str | None = Field(default=None, max_length=32)
+    phone: str | None = Field(default=None, max_length=TYPED_PHONE_MAX)
     lead_id: UUID | None = None
     #: Follow up this earlier call: the same person and agent.
     follow_up_of: UUID | None = None
@@ -282,6 +282,8 @@ class PublicDncAddOut(Strict):
 
 
 class PublicDncCheckIn(Strict):
+    #: As published: shorter than `TypedPhone`, and a published field does not change within
+    #: a version (`scripts/check_public_api_snapshot`).
     phone: str = Field(min_length=8, max_length=20)
 
 
@@ -315,6 +317,7 @@ class PublicCampaignList(PublicPageMeta):
 
 
 class PublicContactIn(Strict):
+    #: As published, like `PublicDncCheckIn.phone`.
     phone: str = Field(min_length=8, max_length=20)
     name: str | None = Field(default=None, max_length=120)
     #: Your own columns, said to the agent as this person's details.

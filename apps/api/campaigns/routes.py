@@ -58,7 +58,7 @@ from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.rbac import permission_meta, role_has
-from apps.api.core.schemas import MAX_OFFSET, Instant, Strict
+from apps.api.core.schemas import MAX_OFFSET, Instant, Strict, TypedPhone
 from apps.api.crm.schemas import LeadLensIn
 from apps.api.db.session import tenant_session
 from apps.api.reliability.once import make_once
@@ -473,7 +473,7 @@ MAX_CONTACT_CUSTOM_VALUE_LEN = 200
 
 
 class ContactIn(Strict):
-    phone: str = Field(min_length=8, max_length=20)
+    phone: TypedPhone
     #: Any script: a name written in Telugu script is spoken as written, which is how it
     #: sounds best; a Latin spelling is read by the voice as best it can (D-905).
     name: str | None = Field(default=None, max_length=120)

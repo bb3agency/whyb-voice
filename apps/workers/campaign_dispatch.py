@@ -926,7 +926,7 @@ async def _settle_out_of_hours(
     after 12:00; without this it stayed "running", and `campaign.completed` waited, until
     its window next opened, usually the next morning."""
     await _resolve_unconfirmed_dials(tenant_id, campaign_id)
-    max_attempts = int(retry_policy.get("max_attempts", 3))
+    max_attempts = int(retry_policy.get("max_attempts", DEFAULT_RETRY_POLICY["max_attempts"]))
     async with tenant_session(tenant_id) as session:
         await _reap_stuck_dialing(
             session,
@@ -1110,7 +1110,7 @@ async def _dispatch_for_campaign(
     be retried. One dial, one attempt, no second ring. The split also stops a DB
     transaction being held open across an engine HTTP round trip.
     """
-    max_attempts = int(retry_policy.get("max_attempts", 3))
+    max_attempts = int(retry_policy.get("max_attempts", DEFAULT_RETRY_POLICY["max_attempts"]))
     dialled = blocked = exhausted = 0
 
     await _resolve_unconfirmed_dials(tenant_id, campaign_id)
@@ -1781,7 +1781,7 @@ async def resolve_campaign_contact(
         session,
         contact_id,
         int(attempts or 0),
-        int(policy.get("max_attempts", 3)),
+        int(policy.get("max_attempts", DEFAULT_RETRY_POLICY["max_attempts"])),
         policy,
         tenant_id=tenant_id,
         campaign_id=UUID(str(campaign_id)),

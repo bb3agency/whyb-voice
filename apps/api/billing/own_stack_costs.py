@@ -132,7 +132,7 @@ def _platform(engine: str, inputs: FloorInputs) -> MinutePart | None:
     if engine == "bolna":
         return MinutePart(
             label="Bolna's platform fee",
-            published="$0.02 a minute",
+            published=f"${BOLNA_PLATFORM_USD_PER_MIN} a minute",
             inr_per_min=BOLNA_PLATFORM_USD_PER_MIN * inputs.usd_inr,
             source="https://www.bolna.ai/docs/frequently-asked-questions",
             note="Only while Sarvam, Gemini and Cartesia all run on our keys. Wallet top-ups in "
@@ -188,7 +188,7 @@ def warm_usd_per_day(min_agents: int, usd_per_warm_min: Decimal | None) -> Decim
 def _line(carrier: str) -> MinutePart:
     return MinutePart(
         label="The phone line",
-        published="₹0.376 a minute on Plivo, in 30-second steps",
+        published=f"₹{PLIVO_LINE_INR_PER_MIN} a minute on Plivo, in 30-second steps",
         inr_per_min=PLIVO_LINE_INR_PER_MIN,
         source=_PLIVO_PAGE,
         note=None
@@ -201,7 +201,7 @@ def _line(carrier: str) -> MinutePart:
 def _hearing() -> MinutePart:
     return MinutePart(
         label="Sarvam's speech to text",
-        published="₹0.49 a minute",
+        published=f"₹{SARVAM_HEARING_INR_PER_MIN} a minute",
         inr_per_min=SARVAM_HEARING_INR_PER_MIN,
         source=_SARVAM_PAGE,
     )

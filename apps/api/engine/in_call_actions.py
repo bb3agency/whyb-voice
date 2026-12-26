@@ -68,7 +68,9 @@ _ACTION_NAME_RE: Final = re.compile(r"^[a-z][a-z0-9_]{2,39}$")
 _PLACEHOLDER_RE: Final = re.compile(r"\{\{\s*([^{}\s]+)\s*\}\}")
 #: Dotted placeholders the engine fills itself; any other dotted one is refused.
 _PLATFORM_PLACEHOLDERS: Final = frozenset({"call.id"})
-_MIN_DESCRIPTION: Final = 10
+#: The voice platform's floor for an action description (create-action.md, `description`
+#: minLength 10).
+MIN_DESCRIPTION_CHARS: Final = 10
 _MAX_URL: Final = 2048
 _MAX_PARAMS: Final = 20
 _MAX_BODY: Final = 8000
@@ -83,7 +85,7 @@ def action_problems(definition: ActionDefinition) -> list[str]:
             "its name must be 3 to 40 lower-case letters, numbers or underscores, "
             "starting with a letter"
         )
-    if len(definition.description.strip()) < _MIN_DESCRIPTION:
+    if len(definition.description.strip()) < MIN_DESCRIPTION_CHARS:
         problems.append("its description must say in a sentence when to use it")
     if not definition.url.startswith("https://") or len(definition.url) > _MAX_URL:
         problems.append("its address must be a secure https:// address")

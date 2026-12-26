@@ -30,6 +30,15 @@ from apps.api.db.base import Base, PKMixin, TimestampMixin
 #: What happens to a lead that arrives outside the client's calling hours.
 AFTER_HOURS_CHOICES: tuple[str, ...] = ("next_open", "open_plus_3h", "next_day", "hold")
 HOLD_STATUSES: tuple[str, ...] = ("held", "released", "dropped")
+#: A new lead's call, as the client may set it: the wait before it, how many tries after no
+#: answer, and the gap between them. The Follow-up's call step has the same limits
+#: (`follow_ups/definition`).
+LEAD_CALL_WAIT_MAX_S = 3600
+LEAD_CALL_RETRIES_MAX = 3
+LEAD_CALL_RETRY_MIN_MINUTES = 10
+LEAD_CALL_RETRY_MAX_MINUTES = 1440
+#: The days a client may mark as holidays.
+HOLIDAYS_MAX = 60
 WEEKDAYS: tuple[str, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
@@ -37,7 +46,7 @@ class LeadCallPolicy(PKMixin, TimestampMixin, Base):
     __tablename__ = "lead_call_policies"
     __table_args__ = (
         UniqueConstraint("tenant_id", name="uq_lead_call_policies_tenant"),
-        CheckConstraint("wait_seconds BETWEEN 0 AND 3600", name="wait"),
+        CheckConstraint(f"wait_seconds BETWEEN 0 AND {LEAD_CALL_WAIT_MAX_S}", name="wait"),
         CheckConstraint(
             "hours_start >= '09:00' AND hours_end <= '21:00' AND hours_start < hours_end",
             name="hours",
@@ -47,10 +56,16 @@ class LeadCallPolicy(PKMixin, TimestampMixin, Base):
             "ARRAY['mon','tue','wed','thu','fri','sat','sun']",
             name="days",
         ),
-        CheckConstraint("cardinality(holidays) <= 60", name="holidays"),
+        CheckConstraint(f"cardinality(holidays) <= {HOLIDAYS_MAX}", name="holidays"),
         CheckConstraint(f"after_hours IN {AFTER_HOURS_CHOICES!r}", name="after_hours"),
-        CheckConstraint("retry_attempts BETWEEN 0 AND 3", name="retry_attempts"),
-        CheckConstraint("retry_interval_minutes BETWEEN 10 AND 1440", name="retry_interval"),
+        CheckConstraint(
+            f"retry_attempts BETWEEN 0 AND {LEAD_CALL_RETRIES_MAX}", name="retry_attempts"
+        ),
+        CheckConstraint(
+            f"retry_interval_minutes BETWEEN {LEAD_CALL_RETRY_MIN_MINUTES} "
+            f"AND {LEAD_CALL_RETRY_MAX_MINUTES}",
+            name="retry_interval",
+        ),
         CheckConstraint("callback_grace_minutes BETWEEN 30 AND 360", name="callback_grace"),
         CheckConstraint("callback_default_days BETWEEN 1 AND 7", name="callback_default_days"),
     )

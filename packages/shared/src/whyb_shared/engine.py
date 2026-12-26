@@ -588,90 +588,9 @@ SARVAM_STT_PROVIDER: Final = "sarvam"
 #: failed Studio voice on our own call loop, and a Bolna voice backup.
 SARVAM_VOICE_PROVIDER: Final = "sarvam"
 
-#: THE PLATFORM DEFAULT IN-CALL TRANSCRIBER, and it exists because there was none.
-#:
-#: ═══ WHY THIS IS A CONSTANT AND NOT A COLUMN DEFAULT ═══
-#:
-#: `agents.stt_provider` / `agents.stt_model` are nullable Text columns with **no writer
-#: anywhere in this tree** — no route, no service, no seed, no migration default. Every
-#: read site (`agents/service.py::_to_config`, the rented engine's adapter) faithfully
-#: forwarded the
-#: NULL, so every published agent sent `{"provider": null, "model": null}` in its
-#: `transcriber` block and the engine chose its own default transcriber. On a Telugu-first
-#: product that is not a cosmetic omission: what the caller actually SAID is the input to
-#: every compliance-shaped thing downstream (`workers/redaction.py`'s transliterated Telugu
-#: digit words, `compliance/optout.py`'s romanised Telugu opt-out phrases), and none of it
-#: matches an English transcript. `engine/capabilities.py::require_speech_leg` returns
-#: early on `None`, so nothing caught it either.
-#:
-#: ═══ WHY `saaras:v3` AND NOT `saaras:v4`, WHICH IS THE HALF A REVIEWER WOULD WAVE
-#: THROUGH ═══
-#:
-#: **`saaras:v4` CANNOT STREAM.** Sarvam's own Model Catalogue shows v4 supporting Batch
-#: and REST only — not streaming/WebSocket — and their docs state that live captions over
-#: WebSocket still run on Saaras v3; v3 supports Streaming, Batch and Diarization
-#: (VENDOR-PUBLISHED (Sarvam dashboard Model Catalogue, indus.sarvam.ai/model-catalogue,
-#: and docs.sarvam.ai, read by the founder 27 Aug 2026) — `docs.sarvam.ai` is refused by
-#: this environment's egress proxy, so nothing here fetched it). An in-call transcriber on
-#: a live phone call is a streaming consumer by construction, so v4 is not "the newer
-#: identifier we declined to pick": it is unusable on this leg. A future Saaras that DOES
-#: stream would be a real decision, and what would settle it is one reading of the Model
-#: Catalogue showing Streaming against its row plus a Telugu regression run over
-#: `tests/fixtures/golden_transcripts.json`.
-#:
-#: **A NEWER ID EXISTS AND IS DELIBERATELY NOT ADOPTED.** `saaras:v3-realtime` powers
-#: `wss://api.sarvam.ai/speech-to-text-realtime/ws`, and Sarvam's streaming-STT page says
-#: verbatim that Realtime Streaming (`saaras:v3-realtime`, beta) supersedes that endpoint
-#: for new voice-agent and live-transcription work (same reading, same date). It is
-#: BETA-labelled by the vendor, carries no separately listed price, is absent from the
-#: SDK's own `SpeechToTextModel` enum, and — decisively — it is a SARVAM-DIRECT endpoint
-#: while our STT runs INSIDE the engine. Bolna's transcriber page lists four Sarvam models
-#: and that is not one of them, so sending it would be a guess about what their engine
-#: accepts. Recorded here; not shipped.
-#:
-#: **THE ENGINE'S LIST AND THE VENDOR'S SDK DISAGREE, AND NEITHER IS WRONG.** Bolna lists
-#: `saarika:v2.5`, `saaras:v2.5`, `saaras:v3`, `saaras:v4` (VERIFIED-VENDOR-DOCS:
-#: `bolna-findings/mirror/pages/providers/transcriber/sarvam.md`, fetched 20 Aug 2026);
-#: Sarvam's current SDK enumerates only `saaras:v3` and `saaras:v4`
-#: (VERIFIED-VENDOR-SDK: sarvamai==0.1.31 (PyPI wheel), `types/speech_to_text_model.py`,
-#: read 27 Aug 2026). Bolna's page says what their engine ACCEPTS; the SDK says what Sarvam
-#: currently SHIPS. Do not "fix" one against the other. `saaras:v2.5` is separately and
-#: permanently banned by `SARVAM_TRANSLATING_STT` above, for a better reason.
-#:
-#: `saaras:v3` is in BOTH readings, and `docs/TRD.md:122` already names Saaras V3 as the
-#: product's STT pick — so this constant moves nothing; it makes the pick reach the wire.
+#: The model that writes down a recorded clip (`workers/speech_to_text`: a voice note, a spoken
+#: brief). A CALL is heard by the console's `own_stack_stt_model`, never by this one.
 SARVAM_DEFAULT_STT: Final = "saaras:v3"
-
-#: THE FOUR SARVAM TRANSCRIBER MODELS BOLNA'S OWN SCHEMA ACCEPTS, as a closed type — so a
-#: console edit cannot store a model string their validator has never heard of.
-#:
-#: VERIFIED-VENDOR-DOCS: `bolna-findings/mirror/pages/api-reference/agent/v2/create.md:
-#: 1071-1076`, the `SarvamTranscriberConfig.model` enum, read 11 Sep 2026. The same four are
-#: listed in prose on `providers/transcriber/sarvam.md` §4.
-#:
-#: **`saarika:v2.5` IS DEPRECATED AND THEIR VALIDATOR REFUSES IT** — *"Model
-#: 'saarika:v2.5' is deprecated and can no longer be used. Use 'saaras:v4' instead."*
-#: (live 400, 11 Sep 2026). It stays IN this Literal anyway, for `platform_llm_model`'s
-#: reason: a deployment with that value already stored would fail to CONSTRUCT `Settings`
-#: and brick its own boot rather than report a problem. The refusal belongs at the publish,
-#: where it can be read; the type's job is only to keep a string their schema never had out
-#: of the store. Their own model table still lists it as current
-#: (`providers/transcriber/sarvam.md` §4), so the page is stale and the validator is not.
-#:
-#: **NO MODEL IN THIS ENUM ACCEPTS `te-IN`**, which is why `ModelConfig.stt_autodetect`
-#: exists — read that field before choosing a value here. Their schema declares `model` and
-#: `language` as INDEPENDENT enums — `saaras:v3` and `te-IN` are both in it — and their live
-#: validator refuses the PAIR:
-#:
-#:     400 POST /v2/agent — "Provided language: te-IN is not available for the
-#:     model: saaras:v3"
-#:
-#: (observed against the live account, 11 Sep 2026). There is no published per-model
-#: language matrix and no STT discovery endpoint — `voice-config` is TTS-only
-#: (`api-reference/voice/overview.md`) — so which of these four serves Telugu is UNKNOWN
-#: here and is settled by the validator. That is the whole reason the choice became a
-#: setting: see `Settings.sarvam_stt_model`.
-SarvamSttModel = Literal["saarika:v2.5", "saaras:v2.5", "saaras:v3", "saaras:v4"]
 
 
 #: THE Azure region this platform's Azure OpenAI resource lives in. **East US 2 (D-449).**
@@ -1310,6 +1229,15 @@ IN_CALL_MODEL_DEFAULT: Final[GoogleDirectModel] = "gemini-3.1-flash-lite"
 
 
 @dataclass(frozen=True, slots=True)
+class AnnouncedPrice:
+    """A list price a vendor has published with the day it takes over."""
+
+    starts_on: date
+    input_usd_per_mtok: Decimal
+    output_usd_per_mtok: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class LlmPrice:
     """One model's published list price, in **USD per MILLION tokens**, with its evidence.
 
@@ -1353,6 +1281,14 @@ class LlmPrice:
     input_usd_per_mtok: Decimal
     output_usd_per_mtok: Decimal
     evidence: Evidence
+    #: The next price the vendor has already announced, and the day it starts.
+    announced: AnnouncedPrice | None = None
+
+    def listed_on(self, day: date) -> tuple[Decimal, Decimal]:
+        """The vendor's list price on `day`: input, output."""
+        if self.announced is not None and day >= self.announced.starts_on:
+            return self.announced.input_usd_per_mtok, self.announced.output_usd_per_mtok
+        return self.input_usd_per_mtok, self.output_usd_per_mtok
 
 
 @dataclass(frozen=True, slots=True)
@@ -1735,6 +1671,13 @@ LLM_MODELS: Final[dict[str, LlmModelSpec]] = {
             input_usd_per_mtok=Decimal("0.75"),
             output_usd_per_mtok=Decimal("3.75"),
             evidence=_GOOGLE_PRICE_EVIDENCE_2026_10,
+            # "Through December 31, 2026" the prices above, "from January 1, 2027" these
+            # (aistudio.google.com/docs/models/gemini-3.8-flash, as searched 26 Dec 2026).
+            announced=AnnouncedPrice(
+                starts_on=date(2027, 1, 1),
+                input_usd_per_mtok=Decimal("1.50"),
+                output_usd_per_mtok=Decimal("7.50"),
+            ),
         ),
         traps=(THINKING_TOKENS_SHARE_THE_REPLY_BUDGET, TEMPERATURE_KEEP_DEFAULT),
         selectable=False,
@@ -4714,13 +4657,13 @@ class AgentConfig(BaseModel):
     #: settings reads them; excluded from every dump for `detect_machines`' reason.
     turn_silence_ms: int = Field(default=250, exclude=True)
     end_call_on_finish: bool = Field(default=True, exclude=True)
-    #: Hold the opening until the person who picked up speaks, or four seconds of silence
+    #: Hold the opening until the person who picked up speaks, or `opening_wait_ms` of silence
     #: (D-871): the agent's own switch, `agents.opening_waits_for_caller`. Only an engine with
     #: the setting reads it; excluded from every dump for `detect_machines`' reason.
     opening_waits_for_caller: bool = Field(default=False, exclude=True)
     #: Milliseconds of silence before such an opening plays anyway (D-901), resolved agent ->
     #: organisation -> the console's `call_opening_wait_ms` by `apps/api/agents/
-    #: call_handling`; None leaves the engine's own (4 s). Whole tenths, 500 to 10,000.
+    #: call_handling`; None leaves the engine's own. Whole tenths, 500 to 10,000.
     #: Excluded from every dump for `detect_machines`' reason.
     opening_wait_ms: int | None = Field(
         default=None, ge=500, le=10_000, multiple_of=100, exclude=True
@@ -7240,6 +7183,7 @@ __all__ = [
     "AgentConfig",
     "AgentHosting",
     "AgentSnapshot",
+    "AnnouncedPrice",
     "AvailableNumber",
     "ByokVoiceTuning",
     "CallContext",
@@ -7279,7 +7223,6 @@ __all__ = [
     "ProvisionedNumber",
     "RecallOutcome",
     "ResidencyPosture",
-    "SarvamSttModel",
     "ScreenVerb",
     "SpeechControl",
     "SpeechLeg",

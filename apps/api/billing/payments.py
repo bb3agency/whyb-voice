@@ -142,6 +142,7 @@ from apps.api.billing.service import (
 )
 from apps.api.compliance.audit import write_audit
 from apps.api.core.alerting import alert
+from apps.api.core.console_links import DOMAIN
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
@@ -281,7 +282,7 @@ REFUND_PROCESSING_DAYS: Final = 7
 
 # We do not send Razorpay's SDK user agent: claiming to be a library we are not makes a
 # vendor's support answer the wrong question.
-USER_AGENT: Final = "Whyb/1.0 (+https://whybvoice.com)"
+USER_AGENT: Final = f"Whyb/1.0 (+https://{DOMAIN})"
 
 # One order creation sits inside a client request, so the budget is a human's patience.
 ORDER_TIMEOUT_S: Final = 8.0

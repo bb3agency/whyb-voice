@@ -22,6 +22,7 @@ from apps.api.authn import mobile_number
 from apps.api.authn.cookies import enforce_same_origin
 from apps.api.authn.routes import _authenticated, _require_enabled
 from apps.api.core.auth import client_request_ip
+from apps.api.core.schemas import TYPED_PHONE_MAX
 
 _REALM = "client"
 
@@ -32,7 +33,7 @@ class MobileNumberIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     #: As typed. Null or blank removes the number.
-    phone: str | None = Field(default=None, max_length=32)
+    phone: str | None = Field(default=None, max_length=TYPED_PHONE_MAX)
 
 
 class MobileNumberOut(BaseModel):

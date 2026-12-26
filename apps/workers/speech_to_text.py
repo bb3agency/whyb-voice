@@ -26,6 +26,7 @@ from typing import Final
 from uuid import UUID
 
 import httpx
+from whyb_shared.engine import SARVAM_DEFAULT_STT
 from whyb_shared.languages import built_languages
 
 from apps.api.billing.ai_quota import new_assist_ref, record_absorbed_stt_usage
@@ -33,7 +34,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import tenant_session
 
 SARVAM_STT_URL: Final = "https://api.sarvam.ai/speech-to-text"
-STT_MODEL: Final = "saaras:v3"
+STT_MODEL: Final = SARVAM_DEFAULT_STT
 STT_MODE: Final = "codemix"
 STT_TIMEOUT_S: Final = 40.0
 #: With no hint the provider detects the language itself.
