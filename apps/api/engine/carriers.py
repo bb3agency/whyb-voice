@@ -395,11 +395,14 @@ def _exotel_legs(fields: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 
 def _exotel_person(fields: Mapping[str, Any]) -> tuple[str, int | None]:
-    """What became of the person a caller was put through to: the call's second leg."""
+    """What became of the person a caller was put through to: the call's second leg. A callback
+    says it on the leg itself, the call's record beside the legs
+    (`exotel/voice-v1_api-reference_call-details.md`)."""
     legs = _exotel_legs(fields)
     if len(legs) < 2:
         return "", None
-    return str(legs[1].get("Status") or "").lower(), _seconds(legs[1].get("OnCallDuration"))
+    stated = str(legs[1].get("Status") or fields.get("Leg2Status") or "")
+    return stated.lower(), _seconds(legs[1].get("OnCallDuration"))
 
 
 def _exotel_duration(fields: Mapping[str, Any]) -> int | None:
