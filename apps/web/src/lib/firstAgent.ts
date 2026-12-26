@@ -352,7 +352,9 @@ export function callsLeft(
 ): number | null {
   if (minutesLeft === null || minutesLeft === undefined) return null;
   if (!maxCallSeconds || maxCallSeconds <= 0) return null;
-  return Math.max(0, Math.floor((minutesLeft * 60) / maxCallSeconds));
+  // Read only while a call can be made: the last one runs on whatever is left, a part of a minute
+  // included, so there is always one.
+  return Math.max(1, Math.floor((minutesLeft * 60) / maxCallSeconds));
 }
 
 /**
@@ -410,7 +412,7 @@ export function trialMinutesParts(trial: Parameters<typeof trialMinutesLine>[0])
     const left = trial.minutes_left ?? 0;
     const calls = callsLeft(left, trial.max_call_seconds);
     parts.push(
-      `Test calls use your ${trial.free_minutes} free trial minutes: ${left} left` +
+      `Test calls use your ${trial.free_minutes} free trial minutes: ${left > 0 ? left : "under 1"} left` +
         (calls !== null ? `, about ${calls} ${calls === 1 ? "call" : "calls"}.` : "."),
     );
   } else {

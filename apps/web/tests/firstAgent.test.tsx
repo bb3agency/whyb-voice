@@ -398,6 +398,16 @@ describe("the pieces and where an owner resumes", () => {
     );
   });
 
+  it("counts the last call, which runs on whatever is left", () => {
+    expect(trialMinutesLine({ ...TRIAL, minutes_left: 2, max_call_seconds: 140 })).toContain(
+      "2 left, about 1 call. Each call stops at 2 min 20 s.",
+    );
+    // Seconds are left: the server still places one, of a minute at most.
+    expect(trialMinutesLine({ ...TRIAL, minutes_left: 0, max_call_seconds: 60 })).toContain(
+      "under 1 left, about 1 call. Each call stops at 1 minute.",
+    );
+  });
+
   it("records in WebM where it can and MP4 on an older iPhone", () => {
     expect(recordingMimeType((type) => type.startsWith("audio/webm"))).toBe("audio/webm;codecs=opus");
     expect(recordingMimeType((type) => type === "audio/mp4")).toBe("audio/mp4");
