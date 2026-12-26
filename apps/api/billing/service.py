@@ -1204,15 +1204,14 @@ async def read_recorded_payment(
     return found.get(payment_ref)
 
 
-async def bank_transfer_received_inr(
+async def bank_transfer_standing_inr(
     session: AsyncSession, *, tenant_id: UUID, payment_ref: str
 ) -> Decimal | None:
-    """What of one payment WE RECORDED by hand is still said to have arrived: its entries less the
-    corrections that took part of them back, and those less their own. None for a payment the
-    provider took: what arrived is the provider's own figure, whatever was corrected since.
+    """What of one payment WE RECORDED by hand still stands: its entries less the corrections
+    that took part of them back, and those less their own. None for a payment the provider took,
+    whose amount is the provider's figure and whose refunds are entries of their own.
 
-    `RecordedPayment.credited_inr` stays the uncorrected sum, for the operator who compares rows;
-    this is for the document that tells the client how much money we had from it."""
+    `RecordedPayment.credited_inr` stays the uncorrected sum, for the operator who compares rows."""
     rows = (
         await session.execute(
             text(
@@ -4539,7 +4538,7 @@ __all__ = [
     "adjustment_ref",
     "allocate_paise",
     "apply_credit_to_lots",
-    "bank_transfer_received_inr",
+    "bank_transfer_standing_inr",
     "calling_revenue_inr",
     "charge_for_call",
     "chosen_low_balance_line",

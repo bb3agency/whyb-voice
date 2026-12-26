@@ -15,8 +15,7 @@ from apps.api.billing.credit_routes import (
 )
 from apps.api.billing.service import find_topup
 from apps.api.billing.wallet import read_attempts, record_attempt, settle_attempt
-from apps.api.billing.wallet_routes import read_payment_receipt
-from apps.api.core.errors import ProblemError
+from apps.api.billing.wallet_routes import RECEIPT_NOTE, read_payment_receipt
 from apps.api.core.stepup import StepUp
 from apps.api.db.session import tenant_session
 from tests.payment_operations_test import _admin, _fund, _id, _request, _tenant
@@ -55,24 +54,20 @@ async def _correct(tenant_id: UUID, entry_id: UUID, amount: str) -> UUID:
     return corrected.entry_id
 
 
-async def test_a_receipt_states_the_transfer_that_arrived_and_not_the_one_we_mistyped() -> None:
+async def test_a_receipt_says_what_of_a_transfer_was_taken_off_again() -> None:
     """₹1,500 arrived, ₹5,000 was typed and corrected the way the console says to. The client's
-    receipt went on saying we had received ₹5,000."""
+    receipt went on saying we had received ₹5,000, and nothing else."""
     tenant_id, ref = await _tenant(), f"UTR{uuid4().hex[:10]}"
     entry_id = await _bank_transfer(tenant_id, ref, "5000.00")
+    assert (await read_payment_receipt(ref, _principal(tenant_id))).note == RECEIPT_NOTE
+
     taken = await _correct(tenant_id, entry_id, "4000.00")
-    assert (await read_payment_receipt(ref, _principal(tenant_id))).amount_inr == Decimal("1000.00")
-
     await _correct(tenant_id, taken, "500.00")  # too much was taken: some of it goes back
-    assert (await read_payment_receipt(ref, _principal(tenant_id))).amount_inr == Decimal("1500.00")
-
-
-async def test_a_transfer_that_never_arrived_has_no_receipt() -> None:
-    tenant_id, ref = await _tenant(), f"UTR{uuid4().hex[:10]}"
-    await _correct(tenant_id, await _bank_transfer(tenant_id, ref, "5000.00"), "5000.00")
-    with pytest.raises(ProblemError) as refused:
-        await read_payment_receipt(ref, _principal(tenant_id))
-    assert refused.value.code == "payment_taken_back"
+    receipt = await read_payment_receipt(ref, _principal(tenant_id))
+    assert receipt.note == (
+        "₹3,500 of this payment was later taken off your credit, so ₹1,500 of it stands. "
+        + RECEIPT_NOTE
+    )
 
 
 async def test_a_receipt_for_an_online_payment_is_what_the_client_paid() -> None:
@@ -84,7 +79,7 @@ async def test_a_receipt_for_an_online_payment_is_what_the_client_paid() -> None
     assert paid is not None
     await _correct(tenant_id, paid.entry_id, "300.00")
     receipt = await read_payment_receipt(payment_id, _principal(tenant_id))
-    assert receipt.amount_inr == Decimal("1000.00")
+    assert (receipt.amount_inr, receipt.note) == (Decimal("1000.00"), RECEIPT_NOTE)
 
 
 async def test_a_payment_that_failed_leaves_the_list_once_a_later_one_went_through() -> None:

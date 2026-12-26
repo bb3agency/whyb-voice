@@ -60,6 +60,7 @@ from apps.api.billing.credit_packs import (
     PACK_BONUS_LABEL,
     PACK_BONUS_META_KIND,
 )
+from apps.api.billing.display import exact_inr
 from apps.api.billing.gst import GST_STATUS_SENTENCE, supplier_identity
 from apps.api.billing.lots import read_open_lots
 from apps.api.billing.number_rental import RENTAL_CHARGE_LABEL, RENTAL_CHARGE_META_KIND
@@ -80,7 +81,7 @@ from apps.api.billing.service import (
     LOT_REPRICE_META_KIND,
     PAYMENT_REF_SQL,
     allocate_paise,
-    bank_transfer_received_inr,
+    bank_transfer_standing_inr,
     chosen_low_balance_line,
     get_balance,
     low_balance_line,
@@ -1004,14 +1005,16 @@ async def read_payment_receipt(payment_ref: str, principal: WalletRead) -> Recei
         payment = found.get(payment_ref.strip())
         if payment is None:
             raise ProblemError.not_found("Payment")
-        received = await bank_transfer_received_inr(
+        standing = await bank_transfer_standing_inr(
             session, tenant_id=tenant_id, payment_ref=payment.payment_ref
         )
-    if received is not None and received <= 0:
-        raise ProblemError.business_rule(
-            "payment_taken_back",
-            "This payment was recorded by mistake and taken off again, so it has no receipt.",
-            remediation="Contact us if you did send this money.",
+    note = RECEIPT_NOTE
+    if standing is not None and (taken := payment.credited_inr - standing) > 0:
+        # Typed wrong, or sent back to the client by bank transfer: both are recorded as a
+        # correction, so the receipt states what happened to it and not which it was.
+        note = (
+            f"{exact_inr(taken)} of this payment was later taken off your credit, so "
+            f"{exact_inr(standing)} of it stands. {RECEIPT_NOTE}"
         )
 
     supplier = supplier_identity(get_settings())
@@ -1022,14 +1025,14 @@ async def read_payment_receipt(payment_ref: str, principal: WalletRead) -> Recei
         # monthly statement (`billing/invoice.py`), where it belongs.
         document_type="receipt",
         payment_ref=payment.payment_ref,
-        amount_inr=to_paise(payment.credited_inr if received is None else received),
+        amount_inr=to_paise(payment.credited_inr),
         received_at=payment.first_at,
         entries=payment.rows,
         supplier_legal_name=supplier.legal_name,
         supplier_address=supplier.address,
         organization_name=str(org[0]),
         organization_billing_email=str(org[1]) if org[1] is not None else None,
-        note=RECEIPT_NOTE,
+        note=note,
     )
 
 
