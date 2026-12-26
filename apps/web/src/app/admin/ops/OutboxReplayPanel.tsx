@@ -188,8 +188,12 @@ export function OutboxReplayPanel({
             info="The count is read with the platform's switches, and that read failed."
             infoLabel="the unknown count"
           >
-            The button below still works and resends <span className="font-semibold">every type</span>,
-            up to 100, oldest first.
+            {access.allowed ? (
+              <>
+                The button below still works and resends <span className="font-semibold">every type</span>, up to 100,
+                oldest first.
+              </>
+            ) : null}
           </NoticeBox>
         )}
 

@@ -297,15 +297,20 @@ export function OpsSurface() {
           </PanelBoundary>
         </div>
       )}
-      <PanelBoundary title="The summary">
-        <OpsStatusStrip
-          platform={platform}
-          deadLetters={deadLetters}
-          engineDrift={engineDrift}
-          health={health}
-          onJump={openFold}
-        />
-      </PanelBoundary>
+      {/* The summary and the two rows that are only a reading are left out for an account that may
+          read none of it: each said its answer "did not load", beside a "Try again" that can only
+          be refused again. The reason stands above, and beside each control. */}
+      {mayManage.refused ? null : (
+        <PanelBoundary title="The summary">
+          <OpsStatusStrip
+            platform={platform}
+            deadLetters={deadLetters}
+            engineDrift={engineDrift}
+            health={health}
+            onJump={openFold}
+          />
+        </PanelBoundary>
+      )}
 
       <section aria-labelledby="ops-rows">
         {/* As tall as the button of the rows, which is pulled up beside it. */}
@@ -319,12 +324,16 @@ export function OpsSurface() {
           </PanelBoundary>
           {/* READ-ONLY: the sweep re-publishes nothing, and the repair a drift invites starts on
               the agent's own screen (D-121/D-123). */}
-          <PanelBoundary title="Agents that differ">
-            <EngineDriftPanel drift={engineDrift} />
-          </PanelBoundary>
-          <PanelBoundary title="Voice platform">
-            <EngineHealthPanel />
-          </PanelBoundary>
+          {mayManage.refused ? null : (
+            <>
+              <PanelBoundary title="Agents that differ">
+                <EngineDriftPanel drift={engineDrift} />
+              </PanelBoundary>
+              <PanelBoundary title="Voice platform">
+                <EngineHealthPanel />
+              </PanelBoundary>
+            </>
+          )}
           {state.data ? (
             <PanelBoundary title="Slowdown">
               <LoadShedPanel state={state.data} known={platform !== undefined} access={access} />

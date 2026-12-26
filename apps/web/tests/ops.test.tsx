@@ -700,6 +700,9 @@ describe("the ops screen when the platform state cannot be read", () => {
     // the named action to the scope themselves; neither leg needs it in the copy now.
     expect(container.textContent).toContain("does not have permission to");
     expect(container.textContent).toContain("Ask a super admin");
+    // And nothing that sends them round in a circle: a reading to try again, a button said to work.
+    expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
+    expect(container.textContent).not.toMatch(/still works|Reload to ask again/);
     // Still no state claim, and still no control.
     expect(screen.queryByText("Outgoing calls are running")).toBeNull();
     expect(
