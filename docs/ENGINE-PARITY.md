@@ -52,6 +52,11 @@ shapes and our own stub servers.
 | The healer: ringing callers through to the owner's phone | carrier, else best effort | carrier | `can_forward_line`, `apps/api/agents/service.py`. On Bolna a number of our own Plivo account is pointed at the owner's phone by Plivo and given back as it was (`apps/api/engine/carrier_hold.py`); every other number reaches the agent, told to hand each caller over with Bolna's transfer tool, which a broken agent may not do (`apps/api/engine/bolna_line.py`). Bolna documents no setting that sends every call to a phone |
 | Drift: the live script against ours | yes | yes | `apps/workers/engine_reconciliation.py` |
 | Drift: each call setting | yes | yes | `settings_drift`, `apps/api/engine/bolna.py`: every setting a publish sends, in the version that answers and the one that places calls, put back within half an hour; fields Bolna fills in itself are not compared. Our own loop: `apps/api/engine/pipecat.py`, the agent's record against what a publish now would write (a release that sets one differently), never its words, recording or who takes a hand-over |
+| A call a fault of ours broke: no charge when the agent never spoke, and the person listed under "Call again" | yes | yes | `apps/api/crm/cut_short.py`. On Bolna from the reason it gives for the end (`fault_ending`, `apps/api/engine/bolna.py`): the model, the hearing, the voice or the line failed. One it files as an ordinary hang-up is taken as one |
+| An operator sees why a call ended | when a fault of ours ended it | yes | `apps/api/crm/call_ending.py` |
+| A caller whose line breaks is put back to the agent | Bolna's to handle | yes | `apps/api/reliability/held_callers.py` |
+| A call mistake stopped before the caller hears it, and an agent that may stay silent | absent | yes | `packages/shared/src/whyb_shared/speech_stops.py`. On Bolna nothing stands between the model and the voice, so the instructions alone ask for it, and the mistake is counted after the call |
+| The caller's line measured, and hearing that writes nothing alarmed | absent | yes | `packages/shared/src/whyb_shared/line_quality.py`, `apps/api/worker/unheard.py` |
 | Alarms when money or a key runs out | yes | yes | raised by the refusal that meets it; Bolna's wallet is also read every hour (`apps/workers/bolna_keys.py`) |
 | What each call cost us | yes | yes | attested prices. On our own loop hosting is added only to a call that ran on Pipecat Cloud (`apps/api/billing/engine_minutes.py`) |
 | Where the calls run is down or full | Bolna's to handle | yes | while our own server takes no calls, Pipecat Cloud takes the new ones and gives them back (`apps/api/engine/loop_health.py`); with neither, the business's phone or a busy line |
@@ -80,8 +85,8 @@ How our own loop follows the three it took up last (D-1118):
   holds nobody's voice and needs no licence. It sits under the agent for the whole call and is in
   the recording. A real office recorded by us would sound better; it is one function
   (`apps/voice-worker/voice_worker/ambience.py`).
-- **Asking again**: the model puts its unanswered question in other words, once, so no language
-  needs a line written for it.
+- **Asking again**: a question nobody answers is followed, once, by whether they are still there.
+  The question itself is not put again, because the caller leads the call (D-1166).
 - **Turn detection** has three ways there: Silence (the pause alone), Ear (it also waits when the
   words are not a whole turn) and Silence + check (and the model is asked when the words cannot
   say). An agent saved on Smart, an older name for the last, is treated as that.

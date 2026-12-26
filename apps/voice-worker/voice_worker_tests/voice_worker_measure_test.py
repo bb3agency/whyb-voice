@@ -121,7 +121,7 @@ def test_the_table_and_the_report_say_what_was_and_was_not_measured() -> None:
     assert made["network"][0]["figures"]["tcp"]["median_ms"] == 21.0
     assert made["network"][1]["figures"]["tls"] is None
     assert made["not_measured"] == list(NOT_MEASURED)
-    assert "Voice response time" in made["from_real_calls"]
+    assert "/admin/ops/reply-times" in made["from_real_calls"]
     json.dumps(made)
 
 

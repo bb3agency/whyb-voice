@@ -34,7 +34,7 @@ from types import FrameType
 from typing import Any, Final
 
 import uvicorn
-from fastapi import FastAPI, Request, Response, WebSocket
+from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
 from loguru import logger
 from voice_worker.api_client import ApiClient, ApiStanding
 from voice_worker.call import SETTLE_BUDGET_S, Call, settle, talk
@@ -47,9 +47,10 @@ from voice_worker.warm_up import warm_up
 _LAST_CALLS_S: Final = 20.0
 #: The carrier's own close code for "try again later".
 _BUSY: Final = 1013
-#: Sockets open at once that are not calls yet. Anybody can open one, and a call takes its place
-#: among `max_calls` only once our API has said it is one, so this is the memory they may hold and
-#: never the room for callers.
+#: Sockets open at once that have not said which call they are. Anybody can open one, so this is the
+#: memory they may hold and never the room for callers: one more takes the place of the oldest. A
+#: carrier says its call as soon as its socket is open, so the oldest is the one least likely to be
+#: a caller. Refusing the newest instead would let silent strangers keep every caller out.
 _MOST_STRANGERS: Final = 500
 #: Between two askings of whether our API takes this loop's secret.
 _STANDING_EVERY_S: Final = 60.0
@@ -71,6 +72,9 @@ class Board:
         self.draining = False
         self.api: ApiStanding = "unknown"
         self.live: set[Call] = set()
+        #: Oldest first.
+        self.strangers: dict[WebSocket, None] = {}
+        self._closing: set[asyncio.Task[None]] = set()
         #: Calls with a place, our API asked about them or not yet.
         self.calls = 0
 
@@ -84,13 +88,21 @@ class Board:
         self.calls += 1
         return True
 
+    def meet(self, websocket: WebSocket) -> None:
+        """A socket that has yet to say which call it is."""
+        self.strangers[websocket] = None
+        if len(self.strangers) <= _MOST_STRANGERS:
+            return
+        oldest = next(iter(self.strangers))
+        del self.strangers[oldest]
+        # Not waited for: the caller who has just come is.
+        closing = asyncio.create_task(_turn_away(oldest))
+        self._closing.add(closing)
+        closing.add_done_callback(self._closing.discard)
+
     @property
     def full(self) -> bool:
-        return (
-            self.draining
-            or self.calls >= self.max_calls
-            or self.sockets - self.calls >= _MOST_STRANGERS
-        )
+        return self.draining or self.calls >= self.max_calls
 
     def facts(self) -> dict[str, Any]:
         return {
@@ -102,6 +114,11 @@ class Board:
             "reports_pending": self.settling,
             "api": self.api,
         }
+
+
+async def _turn_away(websocket: WebSocket) -> None:
+    with suppress(RuntimeError, WebSocketDisconnect):
+        await websocket.close(code=_BUSY)
 
 
 class Watchdog(threading.Thread):
@@ -205,6 +222,7 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
         def arrived() -> bool:
             nonlocal placed
             placed = board.take_place()
+            board.strangers.pop(websocket, None)
             return placed
 
         def connected(opened: Call) -> None:
@@ -213,6 +231,7 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
 
         try:
             await websocket.accept()
+            board.meet(websocket)
             call = await talk(
                 websocket,
                 websocket.query_params.get("body"),
@@ -225,6 +244,7 @@ def build_app(cfg: WorkerSettings, board: Board, *, api: ApiClient | None = None
         finally:
             board.sockets -= 1
             board.calls -= placed
+            board.strangers.pop(websocket, None)
             # However it ended: a call left here would hold a caller's place for ever.
             board.live.difference_update(taken)
         if call is None:

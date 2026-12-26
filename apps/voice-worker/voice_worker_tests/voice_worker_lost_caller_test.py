@@ -175,6 +175,29 @@ async def test_each_turn_is_kept_when_it_ends_and_not_ten_seconds_later(
     await report_of(call)
 
 
+async def test_what_our_api_was_away_for_is_said_again_though_nothing_more_is(
+    stand: Stand, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An API that restarts as the last thing is said must not leave the call without it."""
+    monkeypatch.setattr(call_module, "_SO_FAR_EVERY_S", 0.3)
+    monkeypatch.setattr(call_module, "_SO_FAR_SHARE_PER_MIN", 6000)
+    key, call = stand.call()
+    call.so_far_failures = away = 1000
+    phone = await stand.phone(key)
+    await phone.until_agent_stops()
+    # Until the whole opening was offered and refused: nothing new is said after that.
+    await asyncio.sleep(1.0)
+    assert call.so_far_failures < away and not call.so_far
+    call.so_far_failures = 0
+    for _ in range(100):
+        if call.so_far:
+            break
+        await asyncio.sleep(0.1)
+    assert [turn["text"] for turn in call.so_far[-1]["turns"]] == [OPENING]
+    await phone.hang_up()
+    await report_of(call)
+
+
 def test_the_keepings_of_a_full_process_stay_inside_their_share_of_the_apis_limit() -> None:
     for places in (1, 5, 20, 50, 200):
         gap = call_module.so_far_gap_s(places)

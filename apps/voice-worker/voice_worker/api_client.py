@@ -290,9 +290,9 @@ class ApiClient:
                 return
             logger.bind(what=what, status=answered.status_code).warning("leaving_unsaid")
 
-    async def so_far(self, report: CallReport) -> bool:
-        """Keep what has been said until now. Tried once: the next one says it again. False from an
-        API that takes none."""
+    async def so_far(self, report: CallReport) -> bool | None:
+        """Keep what has been said until now. Tried once: None when it was not kept, and the next
+        asking says it again. False from an API that takes none."""
         address = f"{self._base}{SESSIONS_PATH}/{quote(report.engine_call_id, safe='')}/so-far"
         try:
             answered = await self._http.post(
@@ -303,7 +303,10 @@ class ApiClient:
             )
         except httpx.HTTPError as exc:
             logger.bind(error=type(exc).__name__).warning("so_far_unsaid")
-            return True
+            return None
+        if _later(answered):
+            logger.bind(status=answered.status_code).warning("so_far_unsaid")
+            return None
         return answered.status_code not in (404, 405)
 
     async def report(self, report: CallReport) -> bool:

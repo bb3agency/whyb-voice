@@ -16,7 +16,7 @@ import hashlib
 import json
 import time
 from collections import Counter
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Final, Literal
 from urllib.parse import parse_qsl, urlencode
 from uuid import UUID
@@ -26,6 +26,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.calling_window import IST
 
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import check_dispatch
@@ -156,6 +157,32 @@ class MetaLeadgenAckOut(BaseModel):
 _NOT_ABOUT_THE_LEAD: Final = frozenset({"transient", "dependency", "internal"})
 
 
+#: The same body again within this long is the sender trying again; later it is the person asking
+#: again. A form that asks only a name and a number sends the same body every time somebody fills
+#: it in, and the row the first one left is kept for 90 days (`retention.RELIABILITY_PRUNE_AFTER`).
+REPEAT_IS_NEW_AFTER: Final = timedelta(hours=24)
+
+
+async def _submission_key(session: AsyncSession, *, provider: str, digest: str) -> str:
+    """The inbox key of a submission with no id of its own: its body's hash, and the day in India
+    beside it where the same body came before and is not being sent again now."""
+    today = datetime.now(IST).date()
+    dated = [f"{digest}:{today - timedelta(days=back)}" for back in (0, 1)]
+    rows = (
+        await session.execute(
+            text(
+                "SELECT event_key, created_at FROM webhook_inbox_events "
+                "WHERE provider = :provider AND event_key = ANY(:keys) ORDER BY created_at DESC"
+            ),
+            {"provider": provider, "keys": [digest, *dated]},
+        )
+    ).all()
+    if not rows:
+        return digest
+    key, came = rows[0]
+    return str(key) if datetime.now(UTC) - came < REPEAT_IS_NEW_AFTER else dated[0]
+
+
 @router.post(
     "/ingest/{webhook_id}",
     status_code=202,
@@ -198,11 +225,12 @@ async def ingest(webhook_id: UUID, request: Request) -> IngestAckOut:
     # Form vendors and Zapier RETRY on timeouts, and a retried form submission must
     # not ring the customer twice. Same durable dedupe as every other webhook.
     digest = body_hash(payload)
+    provider = f"ingest:{webhook_id}"
     async with tenant_session(config.tenant_id) as session:
         claim = await claim_inbox_event(
             session,
-            provider=f"ingest:{webhook_id}",
-            event_key=digest,
+            provider=provider,
+            event_key=await _submission_key(session, provider=provider, digest=digest),
             payload_hash=digest,
             event_name=config.source,
         )

@@ -18,13 +18,12 @@ from pipecat.utils.errors import ErrorCategory
 from voice_worker import logs
 from voice_worker.call import early_stop
 from voice_worker.gauges import Gauges
-from voice_worker.keypad import PRESSED
 from voice_worker.ledger import STAND_IN_VOICE, CallLedger
 from voice_worker.lines import stand_in_voice
 from voice_worker.manners import Conductor
 from voice_worker.providers import CartesiaVoice, build_voice, stand_in_behind
 from voice_worker.stages import Ear
-from whyb_shared.voice_session import LoopTuning, VoiceSession
+from whyb_shared.voice_session import KEYS_PRESSED, LoopTuning, VoiceSession
 
 from voice_worker_tests.conftest import (
     OPENING,
@@ -324,7 +323,7 @@ async def test_keys_pressed_are_an_answer_and_never_logged(
         out = capsys.readouterr().err
     finally:
         logger.remove()
-    entry = PRESSED.format(keys="7319#")
+    entry = KEYS_PRESSED.format(keys="7319#")
     assert said_by(report, "caller") == [entry]
     assert said_by(report, "agent")[-1] == "Thank you, I have your number."
     assert report["keypad_entries"] == 5

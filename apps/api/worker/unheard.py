@@ -14,10 +14,11 @@ what is left here is a hearing nobody stood in for.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from typing import Final
 
-from whyb_shared.voice_session import CallReport
+from whyb_shared.voice_session import KEYS_PRESSED, CallReport
 
 from apps.api.core.alerting import alert, resolve_alert
 from apps.api.core.logging import get_logger
@@ -36,8 +37,16 @@ _KEPT_S: Final = 24 * 3600
 _LOOK_S: Final = 0.3
 
 
+#: An entry on the keypad, which no hearing service wrote down.
+_KEYS: Final = re.compile(re.escape(KEYS_PRESSED).replace(re.escape("{keys}"), r"\S+"))
+
+
 def was_heard(report: CallReport) -> bool:
-    return any(turn.speaker == "caller" and turn.text.strip() for turn in report.turns)
+    """Our hearing wrote words down on this call: the caller's, or the agent's own that came back
+    down the line, which also make a silent caller's side loud."""
+    return bool(report.own_voice_heard) or any(
+        turn.speaker == "caller" and _KEYS.sub("", turn.text).strip() for turn in report.turns
+    )
 
 
 def spoke_unheard(report: CallReport) -> bool:

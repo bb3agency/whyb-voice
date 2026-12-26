@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from apps.api.compliance.service import add_to_dnc
-from apps.api.db.session import tenant_session
+from apps.api.db.session import tenant_session, untenanted_session
 from apps.api.engine import get_engine, reset_engine_cache
 from apps.api.ingest.routes import SECRET_HEADER
 from apps.api.ingest.service import normalize_phone
@@ -282,6 +282,51 @@ async def test_a_vendor_retry_does_not_ring_the_customer_twice() -> None:
     assert second.json()["status"] == "duplicate"
     async with tenant_session(tenant_id) as session:
         assert (await session.execute(text("SELECT count(*) FROM calls"))).scalar() == 1
+
+
+async def test_the_same_answers_a_day_later_are_the_person_asking_again() -> None:
+    """A form that asks a name and a number sends the same body each time. The inbox keeps the
+    first one for 90 days, and nobody who came back within them was called."""
+    tenant_id, _, webhook_id = await _tenant_with_ingest()
+    payload = {"phone_number": "9876508889", "full_name": "Return Kumar"}
+
+    async def sent() -> dict[str, object]:
+        async with _client() as http:
+            answer = await http.post(
+                f"/hooks/v1/ingest/{webhook_id}", json=payload, headers={SECRET_HEADER: SECRET}
+            )
+        assert answer.status_code == 202
+        return dict(answer.json())
+
+    async def hours_pass(hours: int) -> None:
+        async with untenanted_session() as session:
+            await session.execute(
+                text(
+                    "UPDATE webhook_inbox_events SET created_at = created_at "
+                    "- make_interval(hours => :h) WHERE provider = :p"
+                ),
+                {"h": hours, "p": f"ingest:{webhook_id}"},
+            )
+
+    assert (await sent())["dispatched"] is True
+    await hours_pass(23)
+    assert (await sent())["status"] == "duplicate"
+    async with tenant_session(tenant_id) as session:
+        # The first enquiry was followed up to its end.
+        await session.execute(
+            text(
+                "UPDATE follow_up_runs SET status = 'done', end_reason = 'finished', "
+                "ended_at = now(), waiting_call_id = NULL"
+            )
+        )
+        await session.execute(text("UPDATE calls SET status = 'completed', ended_at = now()"))
+    await hours_pass(2)
+    again = await sent()
+    assert (again["status"], again["dispatched"]) == ("accepted", True)
+    assert (await sent())["status"] == "duplicate", "and that one is sent twice too"
+    async with tenant_session(tenant_id) as session:
+        assert (await session.execute(text("SELECT count(*) FROM calls"))).scalar() == 2
+        assert (await session.execute(text("SELECT count(*) FROM leads"))).scalar() == 1
 
 
 async def test_a_payload_with_no_phone_is_a_422_not_a_lead() -> None:

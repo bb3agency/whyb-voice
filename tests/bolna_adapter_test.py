@@ -742,6 +742,39 @@ def test_a_provider_that_failed_mid_call_is_named_for_the_healer(
     assert _read(termination_reason=reason).problem == problem
 
 
+_OPENING = "assistant: Namaste."
+_ANSWERED = "assistant: Namaste.\nuser: Hello?\nassistant: How can I help?"
+
+
+@pytest.mark.parametrize(
+    ("reason", "said", "unserved", "cut_short"),
+    [
+        # The model failed before it answered anything: the opening alone is no conversation.
+        ("agent_llm_error", f"{_OPENING}\nuser: Hello?", True, True),
+        ("agent_llm_error", _ANSWERED, False, True),
+        ("agent_voice_error", "user: Hello?", True, True),
+        ("agent_transcription_error", _OPENING, False, True),
+        ("agent_network_error", _ANSWERED, False, True),
+        # No words at all may be a record that lost them, so nobody can say.
+        ("agent_voice_error", "", False, True),
+    ],
+)
+def test_a_call_our_fault_broke_ends_as_one_on_our_own_loop_does(
+    reason: str, said: str, unserved: bool, cut_short: bool
+) -> None:
+    """D-1144 charges the client nothing for one that never spoke, and D-1149 and D-1216 list the
+    person who was cut off. The engine that carried the call is no reason for either to stop."""
+    ending = _read(termination_reason=reason, transcript=said).ending
+    assert ending is not None and ending.how == "provider_failed"
+    assert (ending.unserved, ending.cut_short) == (unserved, cut_short)
+
+
+def test_a_call_that_ended_by_itself_says_nothing_of_a_fault() -> None:
+    assert _read(termination_reason="user_hung_up", transcript=_OPENING).ending is None
+    broken = _read(status="call-disconnected", termination_reason="agent_llm_error")
+    assert broken.ending is None, "not before the call is over"
+
+
 #: A dial the phone company reports no ringing and no line time for.
 _UNRUNG: dict[str, Any] = {"telephony_data": {"provider": "plivo", "call_type": "outbound"}}
 

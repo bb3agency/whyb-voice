@@ -3167,7 +3167,9 @@ async def _prior_contact(tenant_id: UUID, call_id: UUID, party_e164: str | None)
                 text(
                     "SELECT c.caller_id_hidden, c.campaign_id IS NOT NULL OR EXISTS ("
                     "  SELECT 1 FROM leads l WHERE l.phone_e164 = :phone "
-                    "  AND l.first_call_id IS DISTINCT FROM c.id "
+                    # The first call of somebody already on file is this one too, but a call that
+                    # makes a lead was itself on file before it.
+                    "  AND (l.first_call_id IS DISTINCT FROM c.id OR l.created_at < c.created_at) "
                     "  AND (l.source <> 'test_call' OR a.caller_memory_enabled)) "
                     "FROM calls c JOIN agents a ON a.id = c.agent_id WHERE c.id = :cid"
                 ),
@@ -4464,6 +4466,17 @@ _LEAD_CALL_IS_EARLIEST = (
     + ", '-infinity'::timestamptz))"
 )
 
+#: The first call of a lead that was on file before any call was filed (a form, a list, a number
+#: typed in): the earliest that rang them. Left empty, no campaign, line or direction is ever given
+#: the lead (`analytics/service._LEADS_IN_RANGE`).
+_LEAD_FIRST_CALL = (
+    "COALESCE((SELECT fc.id FROM calls fc WHERE fc.lead_id = leads.id "
+    "AND fc.not_placed_reason IS NULL AND fc.id <> EXCLUDED.first_call_id "
+    "AND COALESCE(fc.started_at, fc.created_at) < "
+    + _CALL_AT.format(ref="EXCLUDED.first_call_id")
+    + " ORDER BY COALESCE(fc.started_at, fc.created_at), fc.id LIMIT 1), EXCLUDED.first_call_id)"
+)
+
 #: Has this call already been filed against this lead? Its `call` timeline event is written
 #: in the same transaction as the count, so it is the durable once-per-call marker. The
 #: `last_call_id` arm keeps a re-run of the latest call idempotent for a lead whose event
@@ -4598,7 +4611,8 @@ async def _upsert_lead(
                     "  name = COALESCE(leads.name, EXCLUDED.name), "
                     f"  last_call_id = CASE WHEN {_LEAD_CALL_IS_LATEST} "
                     "    THEN EXCLUDED.last_call_id ELSE leads.last_call_id END, "
-                    f"  first_call_id = CASE WHEN {_LEAD_CALL_IS_EARLIEST} "
+                    f"  first_call_id = CASE WHEN leads.first_call_id IS NULL "
+                    f"    THEN {_LEAD_FIRST_CALL} WHEN {_LEAD_CALL_IS_EARLIEST} "
                     "    THEN EXCLUDED.first_call_id ELSE leads.first_call_id END, "
                     f"  call_count = leads.call_count + (NOT {_LEAD_CALL_FILED})::int, "
                     # A TEST CALL NEVER MAKES A REPEAT CALLER (founder decision 7), in
