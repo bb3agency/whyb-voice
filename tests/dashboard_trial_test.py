@@ -16,7 +16,9 @@ from apps.api.core.rbac import ROLE_PERMISSIONS
 from apps.api.db.session import tenant_session
 from apps.api.main import app
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from tests.api_security_test import _make_tenant
+from tests.trial_test_calls_test import _trial_call_row
 
 pytestmark = [pytest.mark.rls]
 
@@ -39,6 +41,27 @@ async def test_an_account_on_a_trial_reads_its_panel_with_the_dashboard() -> Non
     assert dashboard["trial"]["on_trial"] is True
     assert dashboard["trial"]["free_minutes"] == 30
     assert dashboard["trial"] == panel
+
+
+@pytest.mark.parametrize("seconds,running", [(119, True), (120, False)])
+async def test_a_trial_is_over_on_every_screen_once_its_minutes_are_used(
+    seconds: int, running: bool
+) -> None:
+    """The sweep closes its row within the hour. Until then "7 days left" stood in the bar, beside
+    "your trial has ended" on the card."""
+    tenant_id, slug, token = await _make_tenant()
+    async with tenant_session(tenant_id) as session:
+        await start_trial(session, tenant_id=tenant_id, days=7, actor_user_id=None, free_minutes=2)
+        agent_id = (await session.execute(text("SELECT id FROM agents LIMIT 1"))).scalar_one()
+    await _trial_call_row(tenant_id, agent_id, status="completed", seconds=seconds)
+    _, panel = await _reads(token, slug)
+    headers = {"Authorization": f"Bearer {token}", "X-Org-Slug": slug}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://api") as http:
+        wallet = (await http.get("/v1/billing/wallet", headers=headers)).json()["trial"]
+    left = 7 if running else None
+    assert (wallet["active"], wallet["days_remaining"]) == (running, left)
+    assert (panel["on_trial"], panel["days_remaining"]) == (True, left)
+    assert wallet["test_calls_only"] is True
 
 
 async def test_a_trial_with_no_test_line_says_why_and_what_to_do_instead(
