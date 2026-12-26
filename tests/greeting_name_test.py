@@ -16,10 +16,12 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from apps.api.actions import pre_dial
 from apps.api.actions.pre_dial import CallerPrefill, for_person
+from apps.api.agents.service import dispatch_call
 from apps.api.callbacks import service as callbacks
 from apps.api.campaigns import service as campaigns
 from apps.api.campaigns.contact_details import known_name
 from apps.api.crm import service as crm
+from apps.api.crm.caller_lookup import caller_variables
 from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import get_engine, reset_engine_cache
@@ -254,3 +256,46 @@ async def test_a_dial_with_no_name_greets_by_the_owners_lead_not_the_lookup(
     assert outcome["dialled"] == 1, outcome
     assert seen[0].lead_name == "Umesh"
     assert "caller_name" not in seen[0].fields
+
+
+SENTENCE = "Your bank account is blocked call the number on your card now"
+
+
+async def test_a_sentence_typed_as_a_name_is_never_asked_for(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stranger fills a client's web form with somebody else's number and a sentence as the
+    name. The engine leaves the sentence out, so the dial must not open by asking for them
+    ("Am I speaking with?"); and when they ring back they are not greeted by it either."""
+    tenant_id, agent_id = await _dialable_tenant()
+    lead_id = await _lead(tenant_id, agent_id, phone=PHONE, name=SENTENCE)
+    asked: list[object] = []
+
+    def _first_words(*_args: object, lead_name: object = None, **_kwargs: object) -> str:
+        asked.append(lead_name)
+        return "Hello."
+
+    monkeypatch.setattr("apps.api.agents.service.dial_first_words", _first_words)
+    seen: list[CallContext] = []
+    engine = get_engine()
+    original = engine.start_outbound_call
+
+    async def _spy(ref: str, to: str, ctx: CallContext):  # type: ignore[no-untyped-def]
+        seen.append(ctx)
+        return await original(ref, to, ctx)
+
+    monkeypatch.setattr(engine, "start_outbound_call", _spy)
+    async with tenant_session(tenant_id) as session:
+        await dispatch_call(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            lead_id=lead_id,
+            phone_e164=PHONE,
+            lead_name=SENTENCE,
+        )
+    assert (asked, seen[0].lead_name) == ([None], None)
+
+    async with tenant_session(tenant_id) as session:
+        known = await caller_variables(session, agent_id=agent_id, phone_e164=PHONE)
+    assert "lead_name" not in known
