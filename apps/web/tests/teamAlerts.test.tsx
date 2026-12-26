@@ -2,6 +2,7 @@ import { focusManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { SentenceList } from "@/components/callSentence";
 import { TeamAlertsPanel } from "@/app/c/[slug]/agents/panels/teamAlerts";
 import { FoldGroup } from "@/app/c/[slug]/campaigns/FoldSection";
 import { JobAlerts } from "@/app/c/[slug]/campaigns/JobAlerts";
@@ -162,7 +163,9 @@ describe("an agent's alerts", () => {
   it("keeps only the in-call switch and links each campaign and line to its own alerts", async () => {
     const reads = teamAlertReads();
     const { calls } = await renderClientPage(
-      <TeamAlertsPanel agent={AGENT} />,
+      <SentenceList>
+        <TeamAlertsPanel agent={AGENT} />
+      </SentenceList>,
       routes({
         "/v1/agents/agent-1/team-alert": (call: ApiCall) =>
           call.method === "PUT"
@@ -171,16 +174,19 @@ describe("an agent's alerts", () => {
       }),
     );
     const inCall = (await screen.findByLabelText(/Message my team while the caller is on the line/)) as HTMLInputElement;
-    expect(screen.getByText("Only you hear these. No one from your team yet.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open: Who hears" }));
+    expect(await screen.findByText("Only you hear these. No one from your team yet.")).toBeTruthy();
     // No outcome or answer is ticked here: those are each job's own.
     expect(screen.queryByText(/after a call that ends with/)).toBeNull();
     expect(screen.queryByText(/after a call where/)).toBeNull();
-    const campaign = screen.getByRole("link", { name: "Campaign Existing customers" });
+    fireEvent.click(screen.getByRole("button", { name: "Open: Alerts after a call" }));
+    const campaign = await screen.findByRole("link", { name: "Existing customers Campaign" });
     expect(campaign.getAttribute("href")).toBe("/c/acme/campaigns/camp-1#campaign-alerts");
-    expect(screen.getByRole("link", { name: "Inbound line Front desk" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Front desk Inbound line" }).getAttribute("href")).toBe(
       "/c/acme/inbound/line-1#line-alerts",
     );
-    expect(screen.getByText(/If Varsha cannot help, your team gets the caller.s details/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "About alerts from Varsha" }));
+    expect(await screen.findByText(/If Varsha cannot help, your team gets the caller.s details/)).toBeTruthy();
     // It saves at once, like every other switch on the page.
     await waitFor(() => expect(inCall.disabled).toBe(false));
     fireEvent.click(inCall);

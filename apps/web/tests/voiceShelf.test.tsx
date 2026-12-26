@@ -108,7 +108,8 @@ describe("a voice that does not speak the agent's main language", () => {
 
   it("says so where the agent's language is changed, before it is saved", async () => {
     await renderClientPage(<Identity />, { ...reads("te-IN", "engine:arjun"), "/v1/me": OWNER_ME });
-    const picker = await screen.findByLabelText(/Main language/);
+    fireEvent.click(await screen.findByRole("button", { name: "Change: Main language" }));
+    const picker = await screen.findByRole("combobox", { name: "Main language" });
     await within(picker).findByRole("option", { name: /Hindi/ });
     expect(screen.queryByText(NO_HINDI)).toBeNull();
     fireEvent.change(picker, { target: { value: "hi-IN" } });

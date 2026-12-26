@@ -27,7 +27,7 @@
 
 import { Check } from "lucide-react";
 import { createPortal } from "react-dom";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 
 import { ActionButton, retryCanCure, type FeedbackStatus } from "@/components/arc/feedback";
 import { SentenceSlot, ValueChip } from "@/components/callSentence";
@@ -441,7 +441,7 @@ export function RowEditor({
   waitingFor?: ReactNode;
   refusal: Error | null;
   onCancel: () => void;
-  onSave: () => void;
+  onSave: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   const saving = status === "pending";
   return (
@@ -450,7 +450,7 @@ export function RowEditor({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (!disabled) onSave();
+        if (!disabled) onSave(event);
       }}
     >
       {/* Held while it saves: the row closes on the answer, and a change made meanwhile would go with it. */}

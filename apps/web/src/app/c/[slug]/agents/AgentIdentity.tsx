@@ -23,26 +23,25 @@
  *   moving a "both" agent to outbound genuinely stops it picking up. The hint says so,
  *   because a client who thinks this only changes a label will change it on a Friday.
  *
- * A deleted agent's page never draws this form: the server refuses the edit
+ * ## Each is a value in a sentence, and saves by itself (founder, 26 Dec 2026)
+ *
+ * Three rows of a `SentenceList`: what callers know it as and what it is for, which way its calls
+ * go, what it speaks. A pressed value opens its own editor under its row and sends its own field.
+ *
+ * A deleted agent's page never draws these: the server refuses the edit
  * (`agent_archived`), and `sections/deletedAgent` states what the agent was instead.
  */
 
 import Link from "next/link";
 import { languageLabel } from "@/lib/languageNames";
 import { useState } from "react";
+import { Languages, Phone, User } from "lucide-react";
 
 import { useActionFeedback } from "@/components/arc/feedback";
 
-import {
-  ANY_LENGTH_LABEL,
-  FIELD,
-  FIELD_HINT,
-  FIELD_LABEL,
-  NOTICE_BAR,
-  NOTICE_BASE,
-  SECONDARY_BUTTON_SM,
-} from "@/components/ui";
-import { SaveBar } from "@/components/console/saveBar";
+import { CALL_HANDLING_EDITOR, EditableSetting, RowEditor, useRowChange, useRowEditor } from "@/components/callHandlingRows";
+import { OpenUnder, SentenceRow } from "@/components/callSentence";
+import { ANY_LENGTH_LABEL, FIELD, FIELD_HINT, NOTICE_BAR, NOTICE_BASE, SECONDARY_BUTTON_SM } from "@/components/ui";
 import { SegmentedControl } from "@/components/interior/segmented-control";
 import { useFormValidation } from "@/components/formValidation";
 import { LANGUAGE_NAMES } from "@/lib/agentState";
@@ -60,7 +59,6 @@ import { useAgentJobs } from "@/lib/api/agentJobs";
 import { useClientRealm, useClientSession } from "@/lib/api/session";
 import { laterOnLines } from "@/lib/laterOnLines";
 import { hasKey } from "@/lib/lookup";
-import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { unspokenNote } from "@/lib/voiceShelf";
 
 import { useRowSurface } from "./rowSurface";
@@ -69,287 +67,333 @@ import { PURPOSES, type AgentPurpose } from "./PurposeChoice";
 import { asText } from "@/lib/copilot/types";
 import { AGENT_NAME_MAX_CHARS } from "@/lib/textLimits";
 
+type Which = "name" | "purpose" | "direction" | "language" | "extras";
+
+/** Which way its calls go, as the sentence says it. */
+const DIRECTION_SAID: Record<AgentDirection, string> = {
+  inbound: "answers calls",
+  outbound: "makes calls",
+  both: "answers and makes calls",
+};
+const DIRECTION_PICK: Record<AgentDirection, string> = { inbound: "Answers calls", outbound: "Makes calls", both: "Both" };
+
 export function AgentIdentity({ agent }: { agent: Agent }) {
   const session = useClientSession();
   const languageChoices = useAgentLanguageChoices(session);
   const save = useUpdateAgent(session, agent.id);
-  // The save bar leaves the screen once nothing differs, so the success is a toast.
-  const saveFeedback = useActionFeedback(save, {
+  // The value itself says "Saved"; a toast only where a line or a campaign gets the change later.
+  const feedback = useActionFeedback(save, {
     errorDisplay: "inline",
-    successToast: (saved) => laterOnLines("Changes saved", saved),
+    successToast: (saved) => (saved.engine_synced === false ? laterOnLines("Saved", saved) : null),
   });
+  const [last, setLast] = useState<Which | null>(null);
   /* After a main-language change is saved: the language the notices moved to, said until the
      owner closes it (D-838). */
   const [rewriteOffer, setRewriteOffer] = useState<string | null>(null);
   const write = useWriteAccess(session, "org:manage", "change this agent's details");
-
-  /* Each field holds only the owner's EDIT (`null` = untouched) and shows the server's
-     value otherwise. Seeded copies went stale when the agent was changed elsewhere (Pip's
-     rename, another tab): the screen showed unsaved changes nobody made, and the next save
-     wrote the old value back over the newer one. */
-  const [nameEdit, setName] = useState<string | null>(null);
-  const name = nameEdit ?? agent.name;
   const valid = useFormValidation();
-  /* `AgentOut.direction` is the SAME generated union `AgentUpdateIn` accepts (D-440 typed
-     both columns), so the current value needs no narrowing on the way in or out. It was
-     `string` on both sides until that change, and a widened value would have had to be
-     rejected here rather than pre-selected. */
-  const [directionEdit, setDirection] = useState<AgentDirection | null>(null);
-  const direction = directionEdit ?? agent.direction;
-  const [purposeEdit, setPurpose] = useState<AgentPurpose | null>(null);
-  const purpose = purposeEdit ?? agent.purpose;
-  /* `AgentOut.language_primary` is a bare `str` on the wire while `AgentUpdateIn` accepts
-     a closed union, so the stored value is NARROWED on the way in. `null` means "the agent
-     speaks a language this build cannot offer" — its own code is still shown as the
-     selected option below, and the patch simply never names the field, so opening this
-     screen cannot silently change it. */
-  const [languageEdit, setLanguage] = useState<AgentLanguage | null>(null);
-  const language =
-    languageEdit ?? (hasKey(LANGUAGE_NAMES, agent.language_primary) ? agent.language_primary : null);
-  /* The other languages it replies in (D-815), in the order the server holds them. The
-     main language is always first on the wire, so it is never also one of these. */
+
+  /* Each editor holds only the owner's EDIT (`null` = untouched) and shows the server's value
+     otherwise. A seeded copy went stale when the agent was changed elsewhere (Pip's rename, another
+     tab): the screen showed an unsaved change nobody made, and the next save wrote the old value
+     back over the newer one. */
+  const errorOf = (which: Which) => (last === which ? save.error : null);
+  const name = useRowEditor<string | null>(() => null, errorOf("name"));
+  const purpose = useRowEditor<AgentPurpose | null>(() => null, errorOf("purpose"));
+  const direction = useRowEditor<AgentDirection | null>(() => null, errorOf("direction"));
+  /* `AgentOut.language_primary` is a bare `str` on the wire while `AgentUpdateIn` accepts a closed
+     union, so a stored language this build cannot offer stays the selected option and is never sent. */
+  const language = useRowEditor<AgentLanguage | null>(() => null, errorOf("language"));
+  const extras = useRowEditor<AgentLanguage[] | null>(() => null, errorOf("extras"));
+
+  const nameNow = name.form ?? agent.name;
+  const purposeNow = purpose.form ?? agent.purpose;
+  const directionNow = direction.form ?? agent.direction;
+  const mainLanguage = language.form ?? agent.language_primary;
+  /* The other languages it replies in (D-815), in the order the server holds them. The main
+     language is always first on the wire, so it is never also one of these. */
   const storedExtras = agent.reply_languages.slice(1);
-  const [extrasEdit, setExtras] = useState<AgentLanguage[] | null>(null);
-  const extras = extrasEdit ?? storedExtras;
-  const clearEdits = () => {
-    setName(null);
-    setDirection(null);
-    setPurpose(null);
-    setLanguage(null);
-    setExtras(null);
+  const extrasNow = extras.form ?? storedExtras;
+
+  const changed: Record<Which, boolean> = {
+    // An emptied name counts as a change, so Save is there to say that it needs one.
+    name: name.editing && nameNow.trim() !== agent.name,
+    purpose: purpose.editing && purposeNow !== agent.purpose,
+    direction: direction.editing && directionNow !== agent.direction,
+    language: language.editing && mainLanguage !== agent.language_primary,
+    extras: extras.editing && extrasNow.join() !== storedExtras.join(),
   };
-  const mainLanguage = language ?? agent.language_primary;
-  const shownExtras = extras.filter((tag) => tag !== mainLanguage);
+  useRowChange(name, changed.name);
+  useRowChange(purpose, changed.purpose);
+  useRowChange(direction, changed.direction);
+  useRowChange(language, changed.language);
+  useRowChange(extras, changed.extras);
+
   const catalogue = useEngineCatalogue(session);
   const voiceId = agent.engine_voice_id ?? null;
   const held = useHeldVoice(session, clientCatalogueAudience(session), agent.id, voiceId, catalogue.data);
   const voice = held ?? catalogue.data?.voices.find((entry) => entry.voice_id === voiceId);
   const unspoken = voice ? unspokenNote(voice, mainLanguage) : null;
 
-  useRowSurface(
-    {
-          route: "/c/{slug}/agents/{id}",
-          title: "Agent: what it is",
-          realm: "client",
-          fields: [
-            { id: "agent-name", label: "Name (callers hear it)", type: "text", value: name },
-            {
-              id: "agent-direction",
-              label: "What it does",
-              type: "select",
-              value: direction,
-              options: DIRECTIONS.map((d) => ({ value: d.value, label: d.label })),
-              help: "Changing this on a switched-on agent changes which numbers it answers.",
-            },
-            {
-              id: "agent-language",
-              label: "Language",
-              type: "select",
-              value: language ?? agent.language_primary,
-              options: languageChoices.map((c) => ({ value: c.value, label: c.label })),
-            },
-            {
-              id: "agent-purpose",
-              label: "What this agent is for",
-              type: "select",
-              value: purpose,
-              options: PURPOSES.map((p) => ({ value: p.value, label: p.label })),
-              help: "A helping agent never marks a caller interested from their tone alone.",
-            },
-          ],
-          facts: [{ key: "agent_id", label: "Agent id", value: agent.id }],
-          apply: (items) => {
-            for (const item of items) {
-              const value = asText(item.value);
-              if (item.field_id === "agent-name" && value.trim()) setName(value);
-              const dir = DIRECTIONS.find((d) => d.value === value);
-              if (item.field_id === "agent-direction" && dir) setDirection(dir.value);
-              if (item.field_id === "agent-language" && hasKey(LANGUAGE_NAMES, value)) setLanguage(value);
-              const aim = PURPOSES.find((p) => p.value === value);
-              if (item.field_id === "agent-purpose" && aim) setPurpose(aim.value);
-            }
-          },
-        },
-  );
+  useRowSurface({
+    route: "/c/{slug}/agents/{id}",
+    title: "Agent: what it is",
+    realm: "client",
+    fields: [
+      { id: "agent-name", label: "Name (callers hear it)", type: "text", value: nameNow },
+      {
+        id: "agent-direction",
+        label: "What it does",
+        type: "select",
+        value: directionNow,
+        options: DIRECTIONS.map((d) => ({ value: d.value, label: d.label })),
+        help: "Changing this on a switched-on agent changes which numbers it answers.",
+      },
+      {
+        id: "agent-language",
+        label: "Language",
+        type: "select",
+        value: mainLanguage,
+        options: languageChoices.map((c) => ({ value: c.value, label: c.label })),
+      },
+      {
+        id: "agent-purpose",
+        label: "What this agent is for",
+        type: "select",
+        value: purposeNow,
+        options: PURPOSES.map((p) => ({ value: p.value, label: p.label })),
+        help: "A helping agent never marks a caller interested from their tone alone.",
+      },
+    ],
+    facts: [{ key: "agent_id", label: "Agent id", value: agent.id }],
+    // Each value it fills stands in its own open editor, to be saved or cancelled there.
+    apply: (items) => {
+      if (!write.allowed) return;
+      for (const item of items) {
+        const value = asText(item.value);
+        if (item.field_id === "agent-name" && value.trim()) fill(name, value);
+        const dir = DIRECTIONS.find((d) => d.value === value);
+        if (item.field_id === "agent-direction" && dir) fill(direction, dir.value);
+        if (item.field_id === "agent-language" && hasKey(LANGUAGE_NAMES, value)) fill(language, value);
+        const aim = PURPOSES.find((p) => p.value === value);
+        if (item.field_id === "agent-purpose" && aim) fill(purpose, aim.value);
+      }
+    },
+  });
 
-  /**
-   * ONLY what moved. The API treats an omitted field as "leave this alone", which is what
-   * stops two edits on one screen racing each other into a read-modify-write — and it
-   * refuses a body that names nothing (`agent_update_empty`), which is why there is no
-   * save until something differs.
-   */
-  const patch: AgentUpdateIn = {};
-  // An emptied name counts as a change, so Save is there to say that it needs one.
-  if (name.trim() !== agent.name) patch.name = name.trim();
-  if (direction !== agent.direction) patch.direction = direction;
-  if (purpose !== agent.purpose) patch.purpose = purpose;
-  const languagesMoved =
-    mainLanguage !== agent.language_primary || shownExtras.join() !== storedExtras.join();
-  if (languagesMoved) patch.reply_languages = [mainLanguage, ...shownExtras];
-  const changed = Object.keys(patch).length > 0;
-  useUnsavedGuard(changed);
+  /* ONLY what moved: the API treats an omitted field as "leave this alone", which is what stops two
+     edits on one screen racing each other into a read-modify-write. */
+  const send = (which: Which, patch: AgentUpdateIn, done: () => void) => {
+    if (save.isPending) return;
+    setLast(which);
+    save.mutate(patch, { onSuccess: done });
+  };
+  const setting = (which: Which, editor: { editing: boolean; open: () => void; close: () => void }) => ({
+    canChange: write.allowed,
+    editing: editor.editing,
+    changed: changed[which],
+    status: last === which ? feedback.status : ("idle" as const),
+    onOpen: editor.open,
+    onClose: editor.close,
+  });
+  const bar = (which: Which, editor: { refusal: Error | null; close: () => void }) => ({
+    label: "Save",
+    changed: changed[which],
+    status: last === which ? feedback.status : ("idle" as const),
+    // One write serves them all: while one saves, the others wait.
+    waitingFor: save.isPending && last !== which ? "Waiting for your other change to save." : null,
+    refusal: editor.refusal,
+    onCancel: editor.close,
+  });
 
   return (
-    <form
-      className="space-y-6"
-      noValidate
-      onSubmit={valid.onSubmit(() => {
-        if (!changed) return;
-        const newMain = mainLanguage !== agent.language_primary ? mainLanguage : null;
-        save.mutate(patch, {
-          onSuccess: () => {
-            // The saved values are the server's now; the agent read shows them.
-            clearEdits();
-            if (newMain !== null) setRewriteOffer(newMain);
-          },
-        });
-      })}
-    >
-      {/* Held while it saves: a field changed then would be cleared with the saved ones. */}
-      <fieldset disabled={!write.allowed || save.isPending} className="min-w-0 space-y-6">
-      {/* The message sits outside the wrapping `<label>`: enclosed, it would be read
-          back as part of the field's name instead of as its description. */}
-      <div className="max-w-sm">
-        <label className="block">
-          <span className={FIELD_LABEL}>Name</span>
-          <input
-            {...valid.field("name", "Give this agent a name.")}
-            required
-            minLength={2}
-            maxLength={AGENT_NAME_MAX_CHARS}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className={FIELD}
-          />
-          <span className={FIELD_HINT}>
-            Callers hear this name.
-          </span>
-        </label>
-        {valid.error("name")}
-      </div>
-
-      <OneOfAFew
-        label="What it does"
-        options={DIRECTION_WORDS}
-        value={direction}
-        held={!write.allowed || save.isPending}
-        onChange={setDirection}
-        note={agent.status === "live" ? "Changing it changes which numbers it answers." : null}
-      />
-      <OneOfAFew
-        label="What this agent is for"
-        options={PURPOSES}
-        value={purpose}
-        held={!write.allowed || save.isPending}
-        onChange={setPurpose}
-      />
-
-      <label className="block max-w-sm">
-        <span className={FIELD_LABEL}>Main language</span>
-        <select
-          value={language ?? agent.language_primary}
-          onChange={(event) => {
-            if (hasKey(LANGUAGE_NAMES, event.target.value)) setLanguage(event.target.value);
-          }}
-          className={FIELD}
-        >
-          {/* The current value is offered even when it is not one this build names, so a
-              language added or retired by the API is not silently changed by opening this
-              screen. Choosing it back is a no-op: `language` stays null and the patch never
-              names the field. */}
-          {!languageChoices.some((choice) => choice.value === mainLanguage) && (
-            <option value={mainLanguage}>{languageLabel(mainLanguage)}</option>
-          )}
-          {languageChoices.map((choice) => (
-            <option key={choice.value} value={choice.value}>
-              {choice.label}
-            </option>
-          ))}
-        </select>
-        <span className={FIELD_HINT}>
-          Its notices switch to it. Your script is not translated.
-        </span>
-      </label>
-      {unspoken && (
-        <div role="status" className={`${NOTICE_BASE} ${NOTICE_BAR.warn}`}>
-          <p>{unspoken}</p>
-        </div>
-      )}
-      {rewriteOffer !== null && (
-        <OpeningLineOffer agentId={agent.id} language={rewriteOffer} onDismiss={() => setRewriteOffer(null)} />
-      )}
-
-      <fieldset>
-        <legend className={FIELD_LABEL}>It also replies in</legend>
-        <div className="mt-2 space-y-2">
-          {languageChoices.filter((choice) => choice.value !== mainLanguage).map((choice) => (
-            <label key={choice.value} className="flex items-center gap-2 text-body text-ink touch:min-h-11">
+    <>
+      <SentenceRow icon={User} place="sunrise">
+        Callers know it as{" "}
+        <EditableSetting name="Name" hint="Callers hear this name." value={agent.name} {...setting("name", name)}>
+          <RowEditor
+            {...bar("name", name)}
+            onSave={valid.onSubmit(() => {
+              if (changed.name) send("name", { name: nameNow.trim() }, name.close);
+            })}
+          >
+            <div className={CALL_HANDLING_EDITOR}>
               <input
-                type="checkbox"
-                checked={shownExtras.includes(choice.value)}
-                onChange={(event) =>
-                  setExtras(
-                    event.target.checked
-                      ? [...shownExtras, choice.value]
-                      : shownExtras.filter((tag) => tag !== choice.value),
-                  )
-                }
+                {...valid.field("name", "Give this agent a name.")}
+                aria-label="Name"
+                required
+                minLength={2}
+                maxLength={AGENT_NAME_MAX_CHARS}
+                value={nameNow}
+                onChange={(event) => name.setForm(event.target.value)}
+                className={FIELD}
               />
-              {choice.label}
-            </label>
-          ))}
-        </div>
-        <p className={FIELD_HINT}>
-          Callers who speak these are answered in them.
-        </p>
-      </fieldset>
-      </fieldset>
+              {valid.error("name")}
+            </div>
+          </RowEditor>
+        </EditableSetting>
+        , for{" "}
+        <EditableSetting
+          name="What this agent is for"
+          value={PURPOSES.find((p) => p.value === agent.purpose)?.label.toLowerCase() ?? agent.purpose}
+          {...setting("purpose", purpose)}
+        >
+          <RowEditor
+            {...bar("purpose", purpose)}
+            onSave={() => {
+              if (changed.purpose) send("purpose", { purpose: purposeNow }, purpose.close);
+            }}
+          >
+            <OneOfAFew label="What this agent is for" options={PURPOSES} value={purposeNow} onChange={purpose.setForm} />
+          </RowEditor>
+        </EditableSetting>
+      </SentenceRow>
 
-      {(changed || save.isPending) && (
-        <SaveBar
-          label="Save changes"
-          status={saveFeedback.status}
-          disabled={!write.allowed}
-          title={write.reason ?? undefined}
-          error={save.error}
-          onCancel={clearEdits}
-        />
-      )}
-    </form>
+      <SentenceRow icon={Phone} place="sea">
+        It{" "}
+        <EditableSetting name="What it does" value={DIRECTION_SAID[agent.direction]} {...setting("direction", direction)}>
+          <RowEditor
+            {...bar("direction", direction)}
+            onSave={() => {
+              if (changed.direction) send("direction", { direction: directionNow }, direction.close);
+            }}
+          >
+            <OneOfAFew
+              label="What it does"
+              options={DIRECTIONS.map((d) => ({ ...d, label: DIRECTION_PICK[d.value] }))}
+              value={directionNow}
+              onChange={direction.setForm}
+              note={agent.status === "live" ? "Changing it changes which numbers it answers." : null}
+            />
+          </RowEditor>
+        </EditableSetting>
+      </SentenceRow>
+
+      <SentenceRow icon={Languages} place="evening">
+        Speaks{" "}
+        <EditableSetting
+          name="Main language"
+          hint="Its notices switch to it. Your script is not translated."
+          value={languageLabel(agent.language_primary)}
+          {...setting("language", language)}
+        >
+          <RowEditor
+            {...bar("language", language)}
+            onSave={() => {
+              if (!changed.language) return;
+              send("language", { reply_languages: [mainLanguage, ...storedExtras.filter((tag) => tag !== mainLanguage)] }, () => {
+                language.close();
+                setRewriteOffer(mainLanguage);
+              });
+            }}
+          >
+            <div className={CALL_HANDLING_EDITOR}>
+              <select
+                aria-label="Main language"
+                value={mainLanguage}
+                onChange={(event) => {
+                  if (hasKey(LANGUAGE_NAMES, event.target.value)) language.setForm(event.target.value);
+                }}
+                className={FIELD}
+              >
+                {/* A language the API added or retired is still shown as the agent's own, so opening
+                    this never changes it. */}
+                {!languageChoices.some((choice) => choice.value === mainLanguage) && (
+                  <option value={mainLanguage}>{languageLabel(mainLanguage)}</option>
+                )}
+                {languageChoices.map((choice) => (
+                  <option key={choice.value} value={choice.value}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </RowEditor>
+        </EditableSetting>{" "}
+        {storedExtras.length ? "and also" : "and"}{" "}
+        <EditableSetting
+          name="It also replies in"
+          hint="Callers who speak these are answered in them."
+          value={storedExtras.length ? said(storedExtras.map(languageLabel)) : "no other language"}
+          {...setting("extras", extras)}
+        >
+          <RowEditor
+            {...bar("extras", extras)}
+            onSave={() => {
+              if (changed.extras) send("extras", { reply_languages: [agent.language_primary, ...extrasNow] }, extras.close);
+            }}
+          >
+            <fieldset className="space-y-2">
+              <legend className="sr-only">It also replies in</legend>
+              {languageChoices
+                .filter((choice) => choice.value !== agent.language_primary)
+                .map((choice) => (
+                  <label key={choice.value} className="flex items-center gap-2 text-body text-ink touch:min-h-11">
+                    <input
+                      type="checkbox"
+                      checked={extrasNow.includes(choice.value)}
+                      onChange={(event) =>
+                        extras.setForm(
+                          event.target.checked
+                            ? [...extrasNow, choice.value]
+                            : extrasNow.filter((tag) => tag !== choice.value),
+                        )
+                      }
+                    />
+                    {choice.label}
+                  </label>
+                ))}
+            </fieldset>
+          </RowEditor>
+        </EditableSetting>
+        {unspoken ? (
+          <span role="status" className="block text-meta leading-snug text-warn">
+            {unspoken}
+          </span>
+        ) : null}
+        <OpenUnder open={rewriteOffer !== null}>
+          {rewriteOffer !== null ? (
+            <OpeningLineOffer agentId={agent.id} language={rewriteOffer} onDismiss={() => setRewriteOffer(null)} />
+          ) : null}
+        </OpenUnder>
+      </SentenceRow>
+    </>
   );
 }
 
-/** One word each, so the three fit a phone's width on one track. */
-const SHORT_DIRECTION: Record<AgentDirection, string> = { inbound: "Answer", outbound: "Call", both: "Both" };
-const DIRECTION_WORDS = DIRECTIONS.map((option) => ({ ...option, label: SHORT_DIRECTION[option.value] }));
+/** Pip's value for one setting, in that setting's own open editor. */
+function fill<T>(editor: { open: () => void; setForm: (value: T) => void }, value: T) {
+  editor.open();
+  editor.setForm(value);
+}
 
-/** One short choice on one track, with what the chosen one does under it. */
+/** "English, Hindi and Tamil". */
+function said(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** One short choice, each in its own box, with what the chosen one does under them. */
 function OneOfAFew<T extends string>({
   label,
   options,
   value,
-  held,
   onChange,
   note = null,
 }: {
   label: string;
   options: readonly { value: T; label: string; hint: string }[];
   value: T;
-  /** Shown as it stands, to someone who may not change it. */
-  held: boolean;
   onChange: (next: T) => void;
   note?: string | null;
 }) {
-  const picked = options.find((option) => option.value === value);
   return (
     <div>
-      <p aria-hidden className={`${FIELD_LABEL} mb-1.5`}>
-        {label}
-      </p>
       <SegmentedControl
         label={label}
-        fill
-        options={options.map(({ value: key, label: words }) => ({ value: key, label: words, disabled: held && key !== value }))}
+        labels
+        // In a box this small a row that scrolls cuts its last word, so it takes a second line.
+        className="max-sm:mx-0! max-sm:flex-wrap max-sm:px-0!"
+        options={options.map(({ value: key, label: words }) => ({ value: key, label: words }))}
         value={value}
         onValueChange={(next) => {
           const option = options.find((one) => one.value === next);
@@ -357,7 +401,7 @@ function OneOfAFew<T extends string>({
         }}
       />
       <p className={`${FIELD_HINT} mt-2`}>
-        {picked?.hint} {note}
+        {options.find((option) => option.value === value)?.hint} {note}
       </p>
     </div>
   );

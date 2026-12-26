@@ -35,13 +35,12 @@
  * re-accept prompt is rendered from the server's words like the first one.
  */
 
-import { ShieldCheck } from "lucide-react";
+import { Users } from "lucide-react";
 import { useState } from "react";
 
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { Section } from "@/components/console/section";
+import { OpenUnder, RowInfo, SentenceRow } from "@/components/callSentence";
 import { NoticeBox, ProblemNotice, RestrictionNote, ToggleSwitch } from "@/components/ui";
-import { HowItWorks } from "@/components/console/howItWorks";
 import { useSetCallerMemory, type Agent } from "@/lib/api/agents";
 import { useActAccess, useWriteAccess } from "@/lib/api/hooks";
 import { useClientSession } from "@/lib/api/session";
@@ -100,53 +99,21 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
   // chose is kept, and works again where calls can.
   if (!agent.caller_memory_available) {
     return (
-      <Section panel headingLevel={3} title="Remembering callers">
-        <p className="-mt-2 text-body text-ink-muted">
-          Not available right now. Call-backs still work.
-        </p>
-      </Section>
+      <SentenceRow icon={Users} place="green" plain>
+        Remembering callers is not available right now
+        <span className="mt-0.5 block text-meta text-ink-muted">Call-backs still work.</span>
+      </SentenceRow>
     );
   }
 
   return (
-    <Section panel headingLevel={3} title="Remembering callers">
-      <p className="-mt-2 text-body text-ink-muted">Knows returning callers. Books their call-backs.</p>
-
-      {setCallerMemory.error && !needsAttestation && (
-        <ProblemNotice error={setCallerMemory.error} />
-      )}
-
-      {paused && (
-        <div className="mt-4">
-          <NoticeBox tone="warn" role="status" title="Caller memory is paused">
-            The statement changed. Accept it to resume all agents.
-          </NoticeBox>
-          <blockquote className="mt-3 border-l-2 border-brand pl-4 text-body text-ink">
-            {agent.caller_memory_statement}
-          </blockquote>
-          <div className="mt-3">
-            <RestrictionNote reason={attest.reason} />
-          </div>
-          <ActionButton
-            className="mt-3"
-            status={reaccepting ? memoryFeedback.status : "idle"}
-            successLabel="Resumed"
-            disabled={!attest.allowed || setCallerMemory.isPending}
-            title={attest.reason ?? undefined}
-            onClick={() => {
-              setConfirming(false);
-              setReaccepting(true);
-              setCallerMemory.mutate({ enabled: true, accept: true });
-            }}
-          >
-            Accept and resume
-          </ActionButton>
-        </div>
-      )}
-
-      <div className="mt-4">
+    <SentenceRow
+      icon={Users}
+      place="green"
+      plain
+      end={
         <ToggleSwitch
-          label="Remember callers and book their call-backs"
+          label={<span className="sr-only">Remember callers and book their call-backs</span>}
           checked={agent.caller_memory_enabled}
           disabled={!write.allowed}
           // The two confirm buttons below carry their own press.
@@ -158,61 +125,82 @@ export function CallerContinuity({ agent }: { agent: Agent }) {
             setCallerMemory.mutate({ enabled: next, accept: readStatement });
           }}
         />
-        <p className="mt-2 flex items-start gap-2 text-meta text-ink-muted">
-          <ShieldCheck aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>Callers are not told on calls. Your privacy notice says so.</span>
-        </p>
-        {/* Money stays visible, never only in the disclosure (howItWorks.tsx). */}
-        <p className="mt-1 pl-5.5 text-meta text-ink-muted">Notes are charged. They stop at your spending limit.</p>
+      }
+    >
+      Remembers callers and books their <span className="whitespace-nowrap">call-backs</span>
+      <RowInfo about="remembering callers">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>Kept: what they wanted, what happened, and preferences like language, call time or contact.</li>
+          <li>Never kept: health details, amounts of money, or their exact words.</li>
+          <li>Used only for that person&apos;s calls with you, never shared. Deleted after 180 days, or sooner if asked.</li>
+          <li>Nothing about notes is said on calls. Your Privacy notice page writes that sentence for you.</li>
+          <li>If the statement you confirm changes, memory pauses on every agent until you accept the new one.</li>
+        </ul>
+      </RowInfo>
+      {/* Money and what callers are not told stay in sight, never only behind the (i). */}
+      <span className="mt-0.5 block text-meta text-ink-muted">
+        <span>Charged, within your spending limit.</span> <span>Not said on calls; your privacy notice says so.</span>
+      </span>
 
-        <HowItWorks
-          items={[
-            "Kept: what they wanted, what happened, and preferences like language, call time or contact.",
-            "Never kept: health details, amounts of money, or their exact words.",
-            "Used only for that person's calls with you, never shared. Deleted after 180 days, or sooner if asked.",
-            "Nothing about notes is said on calls. Your Privacy notice page writes that sentence for you.",
-            "If the statement you confirm changes, memory pauses on every agent until you accept the new one.",
-          ]}
-        />
-      </div>
+      <OpenUnder open={setCallerMemory.error != null && !needsAttestation}>
+        <ProblemNotice error={setCallerMemory.error} />
+      </OpenUnder>
+
+      <OpenUnder open={paused}>
+        <NoticeBox tone="warn" role="status" title="Caller memory is paused">
+          The statement changed. Accept it to resume all agents.
+        </NoticeBox>
+        <blockquote className="mt-3 border-l-2 border-brand pl-4 text-body text-ink">
+          {agent.caller_memory_statement}
+        </blockquote>
+        <div className="mt-3">
+          <RestrictionNote reason={attest.reason} />
+        </div>
+        <ActionButton
+          className="mt-3"
+          status={reaccepting ? memoryFeedback.status : "idle"}
+          successLabel="Resumed"
+          disabled={!attest.allowed || setCallerMemory.isPending}
+          title={attest.reason ?? undefined}
+          onClick={() => {
+            setConfirming(false);
+            setReaccepting(true);
+            setCallerMemory.mutate({ enabled: true, accept: true });
+          }}
+        >
+          Accept and resume
+        </ActionButton>
+      </OpenUnder>
 
       {/* THE ATTESTATION, rendered ONLY from the server's own refusal — see the module
           note. A statement composed here could drift from the one the API enforces, and
           the drift would be a promise a client made about words nobody checked. */}
-      {statement && (
-        <div className="mt-6 border-t border-line pt-5">
-          <p className="text-body font-semibold text-ink">
-            Confirm what these calls collect
-          </p>
-          <p className="mt-0.5 text-meta text-ink-muted">
-            Asked once for your whole account, not once per agent.
-          </p>
-          <blockquote className="mt-3 border-l-2 border-brand pl-4 text-body text-ink">
-            {statement}
-          </blockquote>
-          <div className="mt-3">
-            <RestrictionNote reason={attest.reason} />
-          </div>
-          <div className="mt-3">
-            <Tick disabled={!attest.allowed} checked={readStatement} onChange={setReadStatement}>
-              I have read this and confirm it is true of my business.
-            </Tick>
-          </div>
-          <ActionButton
-            className="mt-4"
-            status={confirming ? memoryFeedback.status : "idle"}
-            successLabel="Switched on"
-            disabled={!attest.allowed || !readStatement || (setCallerMemory.isPending && !confirming)}
-            title={attest.reason ?? undefined}
-            onClick={() => {
-              setConfirming(true);
-              setCallerMemory.mutate({ enabled: true, accept: true });
-            }}
-          >
-            Confirm and switch on
-          </ActionButton>
+      <OpenUnder open={statement != null}>
+        <p className="text-body font-semibold text-ink">Confirm what these calls collect</p>
+        <p className="mt-0.5 text-meta text-ink-muted">Asked once for your whole account, not once per agent.</p>
+        <blockquote className="mt-3 border-l-2 border-brand pl-4 text-body text-ink">{statement}</blockquote>
+        <div className="mt-3">
+          <RestrictionNote reason={attest.reason} />
         </div>
-      )}
-    </Section>
+        <div className="mt-3">
+          <Tick disabled={!attest.allowed} checked={readStatement} onChange={setReadStatement}>
+            I have read this and confirm it is true of my business.
+          </Tick>
+        </div>
+        <ActionButton
+          className="mt-4"
+          status={confirming ? memoryFeedback.status : "idle"}
+          successLabel="Switched on"
+          disabled={!attest.allowed || !readStatement || (setCallerMemory.isPending && !confirming)}
+          title={attest.reason ?? undefined}
+          onClick={() => {
+            setConfirming(true);
+            setCallerMemory.mutate({ enabled: true, accept: true });
+          }}
+        >
+          Confirm and switch on
+        </ActionButton>
+      </OpenUnder>
+    </SentenceRow>
   );
 }
