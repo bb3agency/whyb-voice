@@ -8,7 +8,7 @@
   "contact_name": "Ravi",
   "prior_contact": true,
   "stopped_turn": 57,
-  "expected_flags": ["records_claim", "claimed_complete", "left_unsaid", "several_actions", "same_opening", "same_closing", "too_long", "formal_words", "asked_done_too_soon"],
+  "expected_flags": ["records_claim", "claimed_complete", "left_unsaid", "several_actions", "same_opening", "same_closing", "too_long", "formal_words"],
   "progress": {
     "steps": [
       {"step": 1, "name": "Introduction", "state": "reached", "turn_idx": null, "moved_on_turn": null},

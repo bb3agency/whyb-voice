@@ -108,14 +108,14 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
       {
         idx: 0,
         speaker: "agent",
-        start_approximate: false, likely_cut_off: false,
+        start_approximate: false, likely_cut_off: false, phone_company: false,
         text: "Namaskaram, this is an AI assistant.",
         redacted: true,
       },
       {
         idx: 1,
         speaker: "caller",
-        start_approximate: false, likely_cut_off: false,
+        start_approximate: false, likely_cut_off: false, phone_company: false,
         text: "My number is [redacted].",
         redacted: true,
       },
@@ -345,14 +345,14 @@ describe("the call detail screen", () => {
         {
           idx: 0,
           speaker: "agent",
-          start_approximate: false, likely_cut_off: false,
+          start_approximate: false, likely_cut_off: false, phone_company: false,
           text: "Namaskaram, this is an AI assistant.",
           redacted: false,
         },
         {
           idx: 1,
           speaker: "caller",
-          start_approximate: false, likely_cut_off: false,
+          start_approximate: false, likely_cut_off: false, phone_company: false,
           text: `My number is ${RAW_NUMBER}.`,
           redacted: false,
         },
@@ -395,7 +395,7 @@ describe("the call detail screen", () => {
         {
           idx: 0,
           speaker: "caller",
-          start_approximate: false, likely_cut_off: false,
+          start_approximate: false, likely_cut_off: false, phone_company: false,
           text: `My number is ${RAW_NUMBER}.`,
           redacted: false,
         },
@@ -443,7 +443,7 @@ describe("the call detail screen", () => {
         {
           idx: 0,
           speaker: "caller",
-          start_approximate: false, likely_cut_off: false,
+          start_approximate: false, likely_cut_off: false, phone_company: false,
           text: `My number is ${RAW_NUMBER}.`,
           redacted: false,
         },
@@ -604,6 +604,25 @@ describe("the call detail screen", () => {
     expect(
       await screen.findByText("The AI notice did not play"),
     ).toBeTruthy();
+  });
+
+  it("shows the phone company's message as theirs, not the caller's (D-1244)", async () => {
+    const line = { start_approximate: false, likely_cut_off: false, redacted: true } as const;
+    const { container } = await renderClientPage(
+      page,
+      routes({
+        ...detail(),
+        transcript: [
+          { ...line, idx: 0, speaker: "caller", text: "Please record your message.", phone_company: true },
+          { ...line, idx: 1, speaker: "caller", text: "Hello?", phone_company: false },
+        ],
+      }),
+    );
+    await screen.findByText("Please record your message.");
+    const said = [...container.querySelectorAll("ol[aria-label='The conversation, line by line'] > li")];
+    expect(said).toHaveLength(2);
+    expect(said[0]!.textContent).toContain("Phone company");
+    expect(said[1]!.textContent).not.toContain("Phone company");
   });
 
   it("prints a speaker it has never heard of rather than dropping the turn", async () => {

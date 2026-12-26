@@ -40,6 +40,12 @@ raised and not answered (`crm/step_progress.Unanswered`, its quote checked again
 line), which stands as it is; and `raised`, the caller lines the first reading marked as a
 complaint or doubt, which count as asking, so a deflection or a goodbye after one is a gap.
 
+WHAT IS NO GAP, WHOEVER SAYS IT WAS (D-1244). The two readings, and the key moment "Agent could not
+answer", are a model's. On a call of 27 Dec 2026 it marked a bare "hello", and "who are you?" that
+the agent's next line answered. `left_open` holds each against the lines around it: a hello or a
+word about the line asks nothing of the business, and a "who is this?" followed by who it is, or
+"what is the time?" by the time, was answered. Only what the words show is overruled.
+
 WHAT IT DELIBERATELY CANNOT SEE, stated because an honest limit beats a false claim of
 comprehension (the same disclosure `moments.py` and `extraction.OfflineExtractor` make):
 
@@ -60,10 +66,14 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from typing import Final, Literal, Protocol
 
+from whyb_shared.announcements import recorded_lines
+from whyb_shared.call_clock import asks_the_time, read_when
+from whyb_shared.call_moments import LINE_CHECKS, asks_who_or_why, cannot_hear, moment_of
 from whyb_shared.call_words import Live as _Live
 from whyb_shared.call_words import LivePattern as _LivePattern
 from whyb_shared.call_words import say as _say
 from whyb_shared.call_words import words as _words
+from whyb_shared.turn_checks import content_words, names_an_hour
 
 from apps.api.agents.turn_checks import asks_question, asks_to_repeat, says_goodbye
 from apps.api.tenancy.business_copy import Capabilities
@@ -86,6 +96,16 @@ Speaker = Literal["agent", "caller"]
 class Turn(Protocol):
     @property
     def speaker(self) -> Speaker: ...
+
+    @property
+    def text(self) -> str: ...
+
+
+class Line(Protocol):
+    """A turn read for its words alone, whatever its speaker is typed as."""
+
+    @property
+    def speaker(self) -> str: ...
 
     @property
     def text(self) -> str: ...
@@ -231,6 +251,45 @@ def caller_asked(caller_text: str) -> bool:
     return asks_question(caller_text)
 
 
+_CLAUSE_END = re.compile("[.,;:!?\u0964]+")
+#: Words of the agent's opening its answer to "who is this?" says again: one may be chance.
+_SAYS_WHO_WORDS: Final = 2
+
+
+def about_the_line(said: str) -> bool:
+    """A caller line that is a hello or about the phone line ("I can't hear you") and says nothing
+    else."""
+    clauses = [c for c in _CLAUSE_END.split(said) if c.strip()]
+    return bool(clauses) and all(moment_of(c) in LINE_CHECKS or cannot_hear(c) for c in clauses)
+
+
+def left_open(turns: Sequence[Line], at: int) -> bool:
+    """Whether the line at `at` (the caller's question, or the agent's reply to it), which a
+    reading says was not answered, may be that. False only where the words show otherwise."""
+    asked = at
+    while asked >= 0 and turns[asked].speaker != "caller":
+        asked -= 1
+    if asked < 0:
+        return True
+    said = turns[asked].text
+    if about_the_line(said):
+        return False
+    reply = ""
+    for turn in turns[asked + 1 :]:
+        if turn.speaker == "caller":
+            break
+        reply = f"{reply} {turn.text}"
+    if _classify(reply) is not None:
+        return True
+    if asks_the_time(said):
+        return not (names_an_hour(reply) or read_when(reply).clocks)
+    if asks_who_or_why(said):
+        # The agent's first line says who is calling, in any language.
+        opening = next((t.text for t in turns if t.speaker == "agent"), "")
+        return len(content_words(opening) & content_words(reply)) < _SAYS_WHO_WORDS
+    return True
+
+
 def is_gap(caller_text: str, agent_text: str, *, raised: bool = False) -> Signal | None:
     """The gap signal of one caller line and the agent's reply to it, or None. `raised`: the
     call's reading says the line raised a doubt or complaint, whatever its words."""
@@ -341,18 +400,21 @@ def detect_gaps(
     lines that raised a doubt, and (caller line, agent line) pairs read as not answered.
     """
     found: dict[int, tuple[int | None, Signal]] = {}
+    recorded = recorded_lines((i, turn.speaker, turn.text) for i, turn in enumerate(turns))
     for i, turn in enumerate(turns):
         if turn.speaker != "agent" or not turn.text.strip():
             continue
         asked = _nearest_caller(turns, i)
-        if asked is None or asked in found:
+        if asked is None or asked in found or asked in recorded:
             # One question deflected over two agent lines is one hit, not two.
             continue
-        signal = is_gap(turns[asked].text.strip(), turn.text.strip(), raised=asked in raised)
+        said = turns[asked].text.strip()
+        doubt = asked in raised and not about_the_line(said)
+        signal = is_gap(said, turn.text.strip(), raised=doubt)
         if signal is not None:
             found[asked] = (i, signal)
     for asked, reply in unanswered:
-        if any(_one_turn(turns, asked, seen) for seen in found):
+        if any(_one_turn(turns, asked, seen) for seen in found) or not left_open(turns, asked):
             continue
         answer = turns[reply].text if reply is not None else ""
         found[asked] = (reply, _classify(answer) or "unanswered_question")
@@ -403,9 +465,11 @@ __all__ = [
     "RedactedTurn",
     "Signal",
     "Turn",
+    "about_the_line",
     "caller_asked",
     "detect_gaps",
     "is_gap",
+    "left_open",
     "topic_menu",
     "topics_in",
     "withheld_topics",

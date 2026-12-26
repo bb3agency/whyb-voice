@@ -1800,7 +1800,7 @@ describe("meet your agent", () => {
       quality: null,
       signals: [],
       transcript: [
-        { idx: 0, speaker: "agent", start_approximate: false, likely_cut_off: false, text: "Namaskaram.", redacted: true },
+        { idx: 0, speaker: "agent", start_approximate: false, likely_cut_off: false, phone_company: false, text: "Namaskaram.", redacted: true },
       ],
     };
     await renderClientPage(

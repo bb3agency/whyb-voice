@@ -1794,6 +1794,7 @@
         "forwarded to an automatic voice message system",
         "forwarded to an automated voice messaging system",
         "record your message",
+        "when you have finished recording",
         "leave your message",
         "leave a message after",
         "after the tone",
@@ -2325,6 +2326,15 @@
       "ok",
       "okay"
     ],
+    "moments.booking_words": {
+      "en": "\\bbook|\\bappointment|\\bslot|\\border|\\breserv|\\bvisit|\\bschedul|\\bconfirm|\\bdeliver|\\bdemo\\b|\\btoken\\b|\\bcome\\s+(?:at|on|by|in|to|over|tomorrow)\\b|\\btomorrow\\b|\\btoday\\b|\\b\\d{1,2}\\s*(?::\\s*\\d{2}|am\\b|pm\\b)",
+      "te": "బుక్|అపాయింట్|స్లాట్|ఆర్డర్|విజిట్|కన్ఫర్మ్|కన్‌ఫర్మ్|రిజర్వ్|డెలివరీ|డెమో|టోకెన్|రండి|వస్తాను|వస్తాం|వస్తారా|తీసుకుంటాను|పంపండి|పంపించండి|రేపు|ఎల్లుండి|ఈ\\s*రోజు",
+      "hi": "बुक|अपॉइंट|अपॉइन्ट|स्लॉट|ऑर्डर|आर्डर|विज़िट|विजिट|कन्फर्म|कंफर्म|रिज़र्व|रिजर्व|डिलीवरी|डेमो|टोकन|आऊंगा|आऊँगा|आऊंगी|आऊँगी|आएंगे|आइए|भेज|कल|परसों|आज|\\baunga\\b|\\bkal\\b",
+      "ta": "புக்|அப்பாயின்ட்|அப்பாயின்ட்மென்ட்|ஸ்லாட்|ஆர்டர்|விசிட்|கன்ஃபர்ம்|கன்பார்ம்|டெலிவரி|டெமோ|டோக்கன்|வர்றேன்|வருகிறேன்|வருவேன்|வாங்க|அனுப்பு|நாளை|இன்று|இன்னைக்கு|மணி",
+      "kn": "ಬುಕ್|ಅಪಾಯಿಂಟ್|ಸ್ಲಾಟ್|ಆರ್ಡರ್|ವಿಸಿಟ್|ಕನ್ಫರ್ಮ್|ಕನ್‌ಫರ್ಮ್|ಡೆಲಿವರಿ|ಡೆಮೊ|ಟೋಕನ್|ಬರ್ತೀನಿ|ಬರುತ್ತೇನೆ|ಬನ್ನಿ|ಕಳಿಸಿ|ನಾಳೆ|ಇವತ್ತು|ಗಂಟೆ",
+      "ml": "ബുക്ക്|അപ്പോയിന്റ്|സ്ലോട്ട്|ഓർഡർ|വിസിറ്റ്|കൺഫേം|ഡെലിവറി|ഡെമോ|ടോക്കൺ|വരാം|വരും|വരൂ|അയക്ക|നാളെ|ഇന്ന്|മണി",
+      "mr": "बुक|अपॉइंट|स्लॉट|ऑर्डर|भेट|कन्फर्म|डिलिव्हरी|येतो|येते|येईन|उद्या|आज|वाजता"
+    },
     "moments._FUNCTION_WORDS": [
       "that",
       "this",
@@ -2722,6 +2732,7 @@
     "turn_checks._ASKS_OUR_CALL": "(?<!not )(?<!n't )(?<!n\\u2019t )(?<!never )(?<!no need to )(?<!not need to )(?<!n't need to )(?<!not have to )(?<!n't have to )\\b(?:call|ring|phone|contact)\\s+(?:me|us)\\b|\\bgive\\s+(?:me|us)\\s+a\\s+(?:call|ring)\\b|\\b(?:can|could|will|would)\\s+you\\s+(?:please\\s+)?(?:call|ring|phone)\\b|(?:^|[.,!?]\\s*|\\b(?:please|ok|okay|so|and|just)\\s+)(?:call|ring|phone)\\s+(?:back|later|again|tomorrow|after|in\\s+the)\\b|(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?(?:చేయ|చెయ్|చేసి|చేస్తార|చేస్తావ)|\\b(?:call|phone)\\s+(?:chey|chest(?:aa?)[rv])|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?(?:कर\\s+)?(?:करो|करना|करिए|करिये|कीजिए|कीजिये|कीजिएगा|करें(?!गे)|करा|कर\\s+(?:दो|देना|दीजिए|लेना|लो))|आप\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फ़ोन|फ़ोन|फोन)\\s+(?:कर\\s+)?(?:करेंगे|लेंगे|देंगे)|(?:கால்|ஃபோன்|போன்)\\s*(?:பண்ணு(?:ங்க|ங்கள்|ம்)|செய்யுங்கள்|செய்யவும்)|கூப்பிடுங்க|அழையுங்கள்|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*(?:ಮಾಡಿ|ಮಾಡು(?!ತ್ತ|ವೆ)|ಮಾಡ್ತೀರಾ)|വിളിക്കൂ|വിളിക്കണം|വിളിക്കാമോ|വിളിക്കുമോ|(?:കോൾ|ഫോൺ)\\s*ചെയ്യ(?:ൂ|ണം|ാമോ)",
     "turn_checks._CALLS_US.english": "\\b(?:i|we)(?:\\s*['\\u2019]\\s*ll|\\s+will|\\s+shall|\\s*['\\u2019]?\\s*(?:a?m|a?re)\\s+going\\s+to)\\s+(?:(?:just|only|definitely|surely|certainly|probably|maybe|also|then|again|personally|myself|rather|try\\s+to|try\\s+and)\\s+){0,2}(?:(?:call|ring|phone|contact)(?:\\s+(?:you|u|back|again|later|myself|when|whenever|if|once|after|tomorrow|tonight)\\b|\\s*(?:[.!?;]|$))|give\\s+you\\s+a\\s+(?:call|ring)\\b)",
     "turn_checks._CALLS_US": "(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?చేస్తా(?![రవడ])|\\b(?:call|phone)\\s+chest(?:aa?)(?![rvd])|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:बैक\\s*)?(?:कर\\s*(?:लूंगा|लूँगा|लूंगी|लूँगी)|(?:कर\\s*)?(?:करूंगा|करूँगा|करूंगी|करूँगी|दूंगा|दूँगा|दूंगी|दूँगी|करता\\s+हू[ंँ]|करती\\s+हू[ंँ]))|(?:हम|मैं)\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फ़ोन|फ़ोन|फोन)\\s+(?:कर\\s+लेंगे|(?:कर\\s+)?(?:करेंगे|देंगे))|(?:கால்|ஃபோன்|போன்|கால|ஃபோன)\\s*(?:பண்றேன்|பண்ணுறேன்|பண்ணுவேன்|பண்ணுகிறேன்|பண்றோம்|செய்கிறேன்|செய்வேன்)|கூப்பிட(?:ுறேன்|றேன்|ுகிறேன்|ுவேன்)|அழைக்கிறேன்|அழைப்பேன்|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*(?:ಮಾಡ್ತೀನಿ|ಮಾಡ್ತೇನೆ|ಮಾಡುತ್ತೇನೆ|ಮಾಡ್ತೀವಿ|ಮಾಡುತ್ತೇವೆ|ಮಾಡುವೆ)|വിളിക്കാം|വിളിച്ചോളാം|(?:കോൾ|ഫോൺ)\\s*ചെയ്യാം|ഞാൻ\\s+(?:\\S+\\s+){0,4}?വിളിക്കും|(?:कॉल|फोन)\\s*(?:करेन|करीन)|मी\\s+(?:\\S+\\s+){0,4}?(?:कॉल|फोन)\\s*(?:करतो|करते)",
+    "turn_checks._ASKS_WHEN_TO_CALL": "\\b(?:when|what\\s+time|which\\s+day|shall|should|can|may)\\b[^.?!]{0,30}\\b(?:i|we)\\s+(?:call|ring|phone)\\b|\\b(?:when|what\\s+time|which\\s+day)\\b[^.?!]{0,30}\\bcall\\s+you\\b|(?:కాల్|ఫోన్)\\s*(?:బ్యాక్\\s*)?(?:చేయమంటార|చెయ్యమంటార|చేయమన్నార|చేయాల|చెయ్యాల|చేయొచ్చ|చేయవచ్చ|చేయనా|చెయ్యనా)|(?:कॉल|फ़ोन|फ़ोन|फोन)\\s*(?:कर\\s+)?(?:करूं|करूँ|करें|सकत)|(?:கால்|ஃபோன்|போன்)\\s*பண்ண(?:ட்டும|லாம)|கூப்பிட(?:ட்டும|லாம)|(?:ಕಾಲ್|ಫೋನ್|ಕರೆ)\\s*ಮಾಡ(?:ಲಿ|ಬೇಕು|ಬಹುದು)|വിളിക്ക(?:ട്ടെ|ണ്ടത്|ാമോ)|(?:कॉल|फोन)\\s*कर(?:ू|ायचा|ावा)",
     "turn_checks._CALL_ME_BACK": "\\b(?:call|ring|phone) me (?:back|later|again|tomorrow|after|in)\\b",
     "turn_checks._CLAUSES": "and|but|so",
     "turn_checks._COUNTED.not_things": "minutes?|mins?|seconds?|secs?|moments?|hours?|hrs?|digits?",
@@ -3313,6 +3324,7 @@
     "lead_fields._CORE_MEANINGS.other_number": "Names of a lead detail that only means another number, which is already kept.",
     "lead_fields._CORE_MEANINGS.preferred_time": "Names of a lead detail that only means when to call back, which is already kept.",
     "moments.ANSWER_WORDS": "Answers that fit any question (\"yes\", \"ok\"). Alone they do not show where in the call a detail was said.",
+    "moments.booking_words": "What is said around a booking, an order or a visit, by language: a line the reading marks 'Agreed a booking' keeps the mark only when one of these, or an hour, was said on it or just before it. Loose on purpose: a word too many only leaves a mark standing. A line in letters no language here uses keeps its mark. Heard, never spoken. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
     "moments._FUNCTION_WORDS": "Small words that do not show where in the call a detail was said.",
     "offline_extractor._LABEL_STATE_WORDS": "Words of a detail's name that a caller does not say (\"requested\", \"status\").",
     "offline_extractor._NEGATIVE": "Words of an unhappy caller, used only when no AI model is available.",
@@ -3385,6 +3397,7 @@
     "turn_checks._ASKS_OUR_CALL": "A caller asking us to call them. Heard after a caller saying they will call us, the request stands. Written by a machine (19 Dec 2026): each language needs a native speaker's check.",
     "turn_checks._CALLS_US.english": "English words of a caller who will call us. Only a call to us counts: 'I will take your call' and 'I'll call my husband' are not it, and a call back they agreed to must not be lost to them.",
     "turn_checks._CALLS_US": "A caller saying THEY will call us, so no call back is booked to them, in every language but English. Only 'I' and 'we' forms: 'will you call?' is the other thing, and so is taking our call. Written by a machine (19 Dec 2026): each language needs a native speaker's check.",
+    "turn_checks._ASKS_WHEN_TO_CALL": "The agent asking when it may call them again. With 'call you back' (script_lint._CALL_BACK) it is what a caller's 'at five' or 'I will do it myself' answers. Written by a machine (27 Dec 2026): each language needs a native speaker's check.",
     "turn_checks._CALL_ME_BACK": "English words of a caller asking to be called again.",
     "turn_checks._CLAUSES": "English words between two parts of a sentence.",
     "turn_checks._COUNTED.not_things": "What a number may count that is not a thing asked for: minutes, digits.",

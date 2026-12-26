@@ -560,7 +560,7 @@ filters and Follow-up conditions read the caller's own words (`crm/note_language
 **What a call came to (D-836).** Two readings, stored side by side. `calls.outcome_tag` is
 decided from facts (`crm/outcomes.derive_outcome`: missed, call_back_booked, transferred,
 needs_you, hung_up_early, else the model's hint, usually answered) and is the same for every
-business. `calls.business_outcome` (+ its label) is the extraction model's pick from THAT
+business. A hint of hung_up_early stands only up to `hung_up_early_max_answers` answers (3). `calls.business_outcome` (+ its label) is the extraction model's pick from THAT
 campaign's or line's own outcomes (D-1226), listed in the same extraction request (`build_extraction_prompt(...,
 outcomes=)`, still the first pass on Sarvam): a shop's "Wants to buy", a garage's "Wants a
 pickup booked". Each own outcome moves the lead up the after-call ladder to its

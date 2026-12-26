@@ -22,6 +22,7 @@ from uuid import UUID
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+from whyb_shared.announcements import recorded_lines
 from whyb_shared.calling_window import CALLING_HOURS_RULE, IST
 from whyb_shared.cut_off import likely_cut_off_rows
 from whyb_shared.events import SLOW_REPLY_MS, CallStatus
@@ -830,6 +831,7 @@ async def get_call(
     ).all()
     # A vendor-timed caller line's stored time is when they stopped, not when they began;
     # the timeline says when each answer was heard (`turn_times`).
+    recorded = recorded_lines((t[0], t[1], t[8]) for t in turns)
     lines = [TimedLine(t[0], t[1], t[4], approximate=bool(t[6])) for t in turns]
     times = line_times(lines, stored_timeline(row[41]))
     # From the raw text's length, so the raw and the redacted view flag the same turns. On
@@ -954,7 +956,7 @@ async def get_call(
         lead_name=_caller_name(row[29], agent_name=row[2], business_name=row[43]),
         campaign=_holder_ref(row[52], row[53]),
         inbound_line=_holder_ref(row[54], row[55]),
-        language=_call_language(turns, agent_language=row[30]),
+        language=_call_language([t for t in turns if t[0] not in recorded], agent_language=row[30]),
         extraction_model=extraction[5] if extraction else None,
         quality=quality,
         timeline=_timeline_out(row[41]) if operator else None,
@@ -973,6 +975,7 @@ async def get_call(
                 text_en=t[5],
                 start_approximate=bool(t[6]),
                 likely_cut_off=t[0] in unheard,
+                phone_company=t[0] in recorded,
                 redacted=not raw,
             )
             for t in turns

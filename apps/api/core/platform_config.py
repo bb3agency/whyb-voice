@@ -632,6 +632,8 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "callback_offer_round_minutes": AppliesRule(LIVE),
     # D-1163: the same, and on each after-call reading.
     "callback_wait_round_minutes": AppliesRule(LIVE),
+    # D-1244: read through `get_settings()` on each after-call reading.
+    "hung_up_early_max_answers": AppliesRule(LIVE),
     "callback_morning_hour": AppliesRule(LIVE),
     "callback_afternoon_hour": AppliesRule(LIVE),
     "callback_evening_hour": AppliesRule(LIVE),

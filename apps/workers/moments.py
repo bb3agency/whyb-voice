@@ -38,9 +38,13 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any, Final, Literal, Protocol
 
-from whyb_shared.call_words import Live, words
+from whyb_shared.announcements import recorded_lines
+from whyb_shared.call_clock import read_when
+from whyb_shared.call_moments import will_call_us
+from whyb_shared.call_words import Live, table, words
 from whyb_shared.ends_call import asks_another_call, asks_to_end_call
 from whyb_shared.extraction import (
     MAX_CALL_MOMENTS,
@@ -51,8 +55,10 @@ from whyb_shared.extraction import (
 )
 from whyb_shared.languages import LANGUAGES
 from whyb_shared.spoken_guard import reads_as_romanised
+from whyb_shared.turn_checks import names_an_hour
 
 from apps.api.crm.review_words import field_said
+from apps.api.insights.detection import Line, left_open
 
 #: What produced a marker. Selects the wording and the trust a reader places in it.
 MomentSource = Literal["derived", "model"]
@@ -437,6 +443,8 @@ def model_moments(
     "yes" is never pinned on one.
     """
     out: list[dict[str, Any]] = []
+    whole = _unique_turns(line_turns)
+    place = {turn.idx: at for at, turn in enumerate(whole)}
     caller_lines = _unique_turns(
         t for t in line_turns if t.speaker == "caller" and t.idx not in unheard
     )
@@ -457,7 +465,7 @@ def model_moments(
             # What the caller said or felt, pinned on the agent's line, is the agent's own
             # offer or question read as the caller's answer.
             continue
-        if candidate.kind == "callback_agreed" and only_ends_the_call(turn.speaker, turn.text):
+        if contradicted(candidate.kind, place[turn.idx], whole):
             continue
         if candidate.kind == "field_captured" and candidate.field:
             label = _field_label(candidate.field, field_labels)
@@ -489,6 +497,74 @@ def only_ends_the_call(speaker: str, said: str) -> bool:
     """A caller line that asks for this call to be ended and for no other: no call back was asked
     for on it, whatever the model read ("cut the call", 20 Dec 2026)."""
     return speaker == "caller" and asks_to_end_call(said) and not asks_another_call(said)
+
+
+@dataclass(frozen=True, slots=True)
+class _Said:
+    speaker: str
+    text: str
+
+
+#: How many lines back a booking agreed on this one may have been spoken of. An offer, a question
+#: about it and its answer: three of each speaker's.
+_BOOKING_LOOKBACK: Final = 6
+
+
+@dataclass(frozen=True, slots=True)
+class _BookingWords:
+    said: re.Pattern[str] | None
+    scripts: frozenset[int]
+
+
+def _script(ch: str) -> int:
+    """The script a letter is of: its Unicode block, every Latin one as the same."""
+    return 0 if ord(ch) < _NON_LATIN_FROM else ord(ch) >> 7
+
+
+def _booking_words() -> _BookingWords:
+    listed = [pattern for pattern in table("moments.booking_words").values() if pattern]
+    return _BookingWords(
+        re.compile("|".join(listed), re.IGNORECASE) if listed else None,
+        frozenset(_script(ch) for pattern in listed for ch in pattern if ch.isalpha()),
+    )
+
+
+_BOOKING_WORDS: Final = Live(_booking_words)
+
+
+def _booking_spoken_of(lines: Sequence[Line]) -> bool:
+    """Whether anything that can be booked, ordered or visited, or a time for it, was said in
+    `lines`. Yes where they hold letters the word list knows no language of."""
+    said = " ".join(line.text for line in lines)
+    known = _BOOKING_WORDS()
+    return (
+        (known.said is not None and known.said.search(said) is not None)
+        or names_an_hour(said)
+        or bool(read_when(said).clocks)
+        or any(_script(ch) not in known.scripts for ch in said if ch.isalpha())
+    )
+
+
+def contradicted(kind: str, at: int, lines: Sequence[Line]) -> bool:
+    """Whether the words of the call show that no moment of `kind` happened on the line at `at`.
+    The model names a kind and a line, and on two calls of 27 Dec 2026 "enough, hang up" was a
+    booking agreed, "I will call again" a call back asked for and "hello" a question left without
+    an answer (D-1244). Judged only where the words settle it; the rest stand as suggested."""
+    line = lines[at]
+    if at in recorded_lines((n, each.speaker, each.text) for n, each in enumerate(lines)):
+        return True
+    if kind == "callback_agreed":
+        return line.speaker == "caller" and (
+            only_ends_the_call(line.speaker, line.text)
+            or will_call_us(line.text, lines[at - 1].text if at else "")
+        )
+    if kind == "could_not_answer":
+        return not left_open(lines, at)
+    if kind == "booking_agreed":
+        return only_ends_the_call(line.speaker, line.text) or not _booking_spoken_of(
+            lines[max(0, at - _BOOKING_LOOKBACK) : at + 1]
+        )
+    return False
 
 
 def _unique_turns(turns: Iterable[Turn]) -> list[Turn]:
@@ -572,8 +648,8 @@ def field_backed(
     a caller line whose words were not the details' (27 Nov 2026), and "Language captured" on
     "Hello." (28 Nov 2026). Either missing skips this check.
 
-    A call back marked on a caller line that only asks for the call to be ended goes the same way
-    (`only_ends_the_call`), and needs both `caller_turns` and `turn_texts`.
+    A suggested marker the call's own words contradict goes the same way (`contradicted`), and
+    needs both `caller_turns` and `turn_texts`.
 
     Applied where markers are written AND where they are read, so rows stored before this
     rule stop showing without a backfill. Anything that is not a list is returned as it is,
@@ -582,15 +658,18 @@ def field_backed(
     if not isinstance(stored, list):
         return stored
     kept: list[Any] = []
+    whole: list[_Said] = []
+    place: dict[int, int] = {}
+    if turn_texts is not None and caller_turns is not None:
+        for idx in sorted(turn_texts):
+            place[idx] = len(whole)
+            whole.append(_Said("caller" if idx in caller_turns else "agent", turn_texts[idx]))
     for item in stored:
         if (
             isinstance(item, dict)
-            and item.get("kind") == "callback_agreed"
-            and isinstance(at := item.get("turn_idx"), int)
-            and turn_texts is not None
-            and caller_turns is not None
-            and at in caller_turns
-            and only_ends_the_call("caller", turn_texts.get(at, ""))
+            and item.get("source") == "model"
+            and item.get("turn_idx") in place
+            and contradicted(str(item.get("kind")), place[item["turn_idx"]], whole)
         ):
             continue
         if isinstance(item, dict) and item.get("kind") == "field_captured":
@@ -662,6 +741,7 @@ __all__ = [
     "anchor_of",
     "anchor_turn",
     "content_words",
+    "contradicted",
     "derive_moments",
     "field_backed",
     "in_call_order",

@@ -529,6 +529,7 @@ class SarvamExtractor:
             agent_name=setting.agent_name if setting else None,
             direction=setting.direction if setting else None,
             steps=setting.steps if setting else None,
+            caller_will_call=setting.caller_will_call if setting else False,
             parts_of_day=get_settings().parts_of_day,
             in_english=in_english,
         )
@@ -2659,6 +2660,8 @@ class CallSetting:
     direction: str | None = None
     #: Where the call got to against its script's steps (`workers/step_truth.prompt_note`).
     steps: str | None = None
+    #: The caller's own words say they will ring us (`after_call_callbacks.caller_will_call`).
+    caller_will_call: bool = False
 
 
 #: What `extract_call` files as a model failure rather than letting it fail the call.

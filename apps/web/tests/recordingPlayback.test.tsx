@@ -109,7 +109,7 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
       {
         idx: 0,
         speaker: "agent",
-        start_approximate: false, likely_cut_off: false,
+        start_approximate: false, likely_cut_off: false, phone_company: false,
         text: "Namaskaram.",
         redacted: true,
         start_ms: 0,
@@ -117,7 +117,7 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
       {
         idx: 1,
         speaker: "caller",
-        start_approximate: false, likely_cut_off: false,
+        start_approximate: false, likely_cut_off: false, phone_company: false,
         text: "I need an appointment.",
         redacted: true,
         start_ms: 8000,
@@ -125,7 +125,7 @@ function detail(over: Partial<CallDetail> = {}): CallDetail {
       {
         idx: 2,
         speaker: "agent",
-        start_approximate: false, likely_cut_off: false,
+        start_approximate: false, likely_cut_off: false, phone_company: false,
         text: "Tuesday at four?",
         redacted: true,
         start_ms: 21000,
@@ -265,10 +265,10 @@ describe("the recording player", () => {
       {},
       detail({
         transcript: [
-          { idx: 0, speaker: "caller", start_approximate: true, likely_cut_off: false, text: "Hello.", redacted: true, start_ms: null, play_from_ms: 0 },
-          { idx: 1, speaker: "agent", start_approximate: true, likely_cut_off: false, text: "Namaskaram.", redacted: true, start_ms: 5000, play_from_ms: 5000 },
-          { idx: 2, speaker: "caller", start_approximate: true, likely_cut_off: false, text: "Go ahead.", redacted: true, start_ms: null, play_from_ms: 5000 },
-          { idx: 3, speaker: "agent", start_approximate: true, likely_cut_off: false, text: "You registered.", redacted: true, start_ms: 14300, play_from_ms: 14300 },
+          { idx: 0, speaker: "caller", start_approximate: true, likely_cut_off: false, phone_company: false, text: "Hello.", redacted: true, start_ms: null, play_from_ms: 0 },
+          { idx: 1, speaker: "agent", start_approximate: true, likely_cut_off: false, phone_company: false, text: "Namaskaram.", redacted: true, start_ms: 5000, play_from_ms: 5000 },
+          { idx: 2, speaker: "caller", start_approximate: true, likely_cut_off: false, phone_company: false, text: "Go ahead.", redacted: true, start_ms: null, play_from_ms: 5000 },
+          { idx: 3, speaker: "agent", start_approximate: true, likely_cut_off: false, phone_company: false, text: "You registered.", redacted: true, start_ms: 14300, play_from_ms: 14300 },
         ],
       }),
     );
@@ -293,7 +293,7 @@ describe("the recording player", () => {
           {
             idx: 0,
             speaker: "agent",
-            start_approximate: true, likely_cut_off: false,
+            start_approximate: true, likely_cut_off: false, phone_company: false,
             text: "Namaskaram.",
             redacted: true,
             start_ms: 9000,
@@ -329,7 +329,7 @@ describe("the recording player", () => {
           {
             idx: 0,
             speaker: "agent",
-            start_approximate: false, likely_cut_off: false,
+            start_approximate: false, likely_cut_off: false, phone_company: false,
             text: "Namaskaram.",
             redacted: true,
             start_ms: 0,
@@ -337,7 +337,7 @@ describe("the recording player", () => {
           {
             idx: 1,
             speaker: "caller",
-            start_approximate: false, likely_cut_off: false,
+            start_approximate: false, likely_cut_off: false, phone_company: false,
             text: "No offsets here.",
             redacted: true,
           },
