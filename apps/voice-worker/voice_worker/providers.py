@@ -15,7 +15,7 @@ import json
 import time
 import wave
 from collections.abc import AsyncGenerator, AsyncIterator, Sequence
-from contextlib import suppress
+from contextlib import aclosing, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
@@ -25,6 +25,7 @@ import aiohttp
 import google.genai as genai
 import httpx
 import numpy as np
+from google.genai.errors import ClientError
 from google.genai.types import GenerateContentConfig, HttpOptions
 from loguru import logger
 from pipecat.frames.frames import (
@@ -66,6 +67,7 @@ from voice_worker.ledger import STAND_IN_VOICE, CallLedger, Kind
 from voice_worker.letters import ReplyLanguage, language_of
 from voice_worker.lines import stand_in_voice
 from voice_worker.mayna import INTERRUPTS_FOR_S, Mayna, TakesOver
+from voice_worker.prompt_store import PromptStore, not_there
 from voice_worker.settings import BYTES_PER_SECOND, SAMPLE_RATE, WorkerSettings
 from voice_worker.tls import shared_tls as _tls
 from voice_worker.voice_links import GnaniLink, KoyalLink, SarvamLink
@@ -519,6 +521,7 @@ class Thinking(GoogleLLMService):
         address: str,
         plan: Plan,
         answered_before: Sequence[ToolRun] = (),
+        stores_prompt: bool = False,
         **kwargs: Any,
     ) -> None:
         """`answered_before`: what the tools answered on an earlier part of this call."""
@@ -532,6 +535,30 @@ class Thinking(GoogleLLMService):
         #: When the model was last asked to speak.
         self.asked_at = float("-inf")
         self._asking: Asking | None = None
+        self._stores_prompt = stores_prompt
+        self._store: PromptStore | None = None
+
+    async def store_prompt(self, context: LLMContext) -> None:
+        """Has Google hold the instructions and the tools of `context` for this call, where the
+        session asks for it (`prompt_store`)."""
+        if not self._stores_prompt:
+            return
+        held: Any = self._settings
+        wanted = await self.get_llm_adapter().get_llm_invocation_params(
+            context, system_instruction=held.system_instruction
+        )
+        self._store = PromptStore(
+            self._client, held.model, spent=lambda tokens: self._spent(tokens, 0, 0, side=True)
+        )
+        self._store.hold(
+            self._build_generation_params(
+                system_instruction=wanted["system_instruction"], tools=wanted["tools"] or None
+            )
+        )
+
+    async def forget_prompt(self) -> None:
+        if self._store is not None:
+            await self._store.close()
 
     @property
     def asked_twice(self) -> bool:
@@ -566,6 +593,8 @@ class Thinking(GoogleLLMService):
             self._spent_on_the_second(tokens.prompt_tokens, cached, tokens.completion_tokens)
             return
         self._spent(tokens.prompt_tokens, cached, tokens.completion_tokens)
+        if self._store is not None:
+            self._store.answered(tokens.prompt_tokens)
         await super().start_llm_usage_metrics(tokens)
 
     def _spent_on_the_second(self, asked: int, cached: int, answered: int) -> None:
@@ -623,6 +652,37 @@ class Thinking(GoogleLLMService):
             if (least := _thinking_default(model)[0]) is not None:
                 config["thinking_config"] = least
         contents: Any = wanted["messages"]
+        shorter = config if self._store is None else self._store.used_by(model, config)
+        if self._store is None or shorter is config:
+            return await self._asked(model, contents, config)
+        return self._asked_shorter(self._store, model, contents, shorter, config)
+
+    async def _asked_shorter(
+        self,
+        store: PromptStore,
+        model: str,
+        contents: Any,
+        shorter: dict[str, Any],
+        whole: dict[str, Any],
+    ) -> AsyncIterator[Any]:
+        """The answer to `shorter`, or to `whole` where Google does not have what it names. The SDK
+        sends nothing until the first piece is asked for, so its refusal comes there."""
+        begun = False
+        try:
+            async with aclosing(await self._asked(model, contents, shorter)) as pieces:
+                async for piece in pieces:
+                    begun = True
+                    yield piece
+            return
+        except ClientError as exc:
+            if begun or not not_there(exc):
+                raise
+            store.give_up("refused")
+        async with aclosing(await self._asked(model, contents, whole)) as pieces:
+            async for piece in pieces:
+                yield piece
+
+    async def _asked(self, model: str, contents: Any, config: dict[str, Any]) -> Any:
         return await self._client.aio.models.generate_content_stream(
             model=model, contents=contents, config=GenerateContentConfig(**config)
         )
@@ -741,6 +801,7 @@ def build_thinking(cfg: WorkerSettings, session: VoiceSession, ledger: CallLedge
         ledger,
         address=cfg.thinking_url,
         answered_before=session.came_back.tool_runs if session.came_back else (),
+        stores_prompt=session.thinking.stores_prompt,
         api_key=session.keys.google.get_secret_value(),
         # `thinking` is left out: Pipecat then sends the least the model allows, which is none
         # on 2.5 Flash and a level on the models that cannot switch it off.

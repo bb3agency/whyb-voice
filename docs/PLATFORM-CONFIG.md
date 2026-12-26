@@ -364,7 +364,7 @@ when the loop's own server is said to be in trouble (`apps/workers/voice_server_
 start on Pipecat Cloud when none is ready, before it is put off a minute; 0 rings at once
 (`apps/api/engine/loop_wake.py`). `own_loop_answer_hold_seconds` (13, 0 to 14, live, D-1176) is the same for a
 caller who rings in: their phone goes on ringing that long at most before we pick up; 0 picks up at once.
-`own_loop_second_request_ms` (1,200, 0 to 2,900, 0 off), `own_loop_second_request_share_pct` (25, 0 to
+`own_loop_stores_prompt` (off) has Google hold an agent's instructions during a call (D-1260); `own_loop_second_request_ms` (1,200, 0 to 2,900, 0 off), `own_loop_second_request_share_pct` (25, 0 to
 100) and `own_loop_second_model` (unset; refused until its price is attested) are the second request
 beside a slow answer, and `own_loop_lookup_filler_ms` (2,200, 1,000 to 10,000) is when a waiting line
 covers an answer being looked up (all live, D-1147; `docs/VOICE-WORKER.md`, "A second request").

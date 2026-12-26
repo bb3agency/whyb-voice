@@ -501,6 +501,7 @@ def build_session(agent: HeldAgent, call: SessionCall) -> VoiceSession:
             second_after_ms=settings.own_loop_second_request_ms,
             second_share_pct=settings.own_loop_second_request_share_pct,
             second_model=second_model(cfg),
+            stores_prompt=settings.own_loop_stores_prompt,
         ),
         speaking=speaking,
         keys=SessionKeys(

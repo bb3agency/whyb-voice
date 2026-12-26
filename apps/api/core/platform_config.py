@@ -451,6 +451,7 @@ FIELD_APPLIES: dict[str, AppliesRule] = {
     "own_loop_ask_again_limit_ms": AppliesRule(LIVE),
     "own_loop_ask_again_filler_ms": AppliesRule(LIVE),
     "own_loop_second_request_ms": AppliesRule(LIVE),
+    "own_loop_stores_prompt": AppliesRule(LIVE),
     "own_loop_second_request_share_pct": AppliesRule(LIVE),
     "own_loop_second_model": AppliesRule(LIVE),
     "own_loop_lookup_filler_ms": AppliesRule(LIVE),

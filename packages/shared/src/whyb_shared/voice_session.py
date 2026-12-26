@@ -167,6 +167,9 @@ class ThinkingConfig(BaseModel):
     #: Another model of the same key, asked in the first one's place where it is slow or fails.
     #: None asks the same model.
     second_model: str | None = None
+    #: Have Google hold the instructions for the call, so they are charged a tenth in every request
+    #: (`voice_worker/prompt_store.py`). A loop older than the question sends them whole.
+    stores_prompt: bool = False
 
 
 class StandInVoice(BaseModel):

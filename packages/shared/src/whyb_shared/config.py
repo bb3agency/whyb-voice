@@ -951,6 +951,9 @@ class Settings(BaseSettings):
     own_loop_ask_again: bool = True
     own_loop_ask_again_limit_ms: int = Field(default=2000, ge=500, le=6000, multiple_of=100)
     own_loop_ask_again_filler_ms: int = Field(default=700, ge=200, le=5000, multiple_of=100)
+    #: Have Google hold an agent's instructions while a call lasts, charged a tenth in each request
+    #: (`voice_worker/prompt_store.py`). Off until a real call has shown what it saves.
+    own_loop_stores_prompt: bool = False
     #: With no word of an answer after this long the same question is asked again beside the first,
     #: and whichever speaks first is said (`voice_worker/gemini_turns`). Our answers begin in about
     #: a second and one in ten takes much longer. 0 is off: a slow answer is then given up and asked

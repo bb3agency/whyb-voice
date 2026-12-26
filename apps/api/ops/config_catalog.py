@@ -918,6 +918,16 @@ FIELD_META: Final[dict[str, FieldMeta]] = {
         "An early answer is dropped if the turn runs past this.",
         _OWN_LOOP,
     ),
+    "own_loop_stores_prompt": _m(
+        "voice-engine",
+        "own-loop",
+        "Keep the agent's instructions at Google during a call",
+        "On: they are charged a tenth in every reply. Off: about half of each reply is charged "
+        "in full.",
+        _OWN_LOOP,
+        details="Held for five minutes at a time and deleted when the call ends. A call that "
+        "cannot have it goes on as if this were off. Google calls the feature a beta.",
+    ),
     "own_loop_second_request_ms": _m(
         "voice-engine",
         "own-loop",

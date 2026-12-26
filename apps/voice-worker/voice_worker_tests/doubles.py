@@ -208,6 +208,12 @@ class CallWorld:
     asked: list[dict[str, Any]] = field(default_factory=list)
     #: Why the model refused a request outright, which Google does for one fault in it.
     refused: list[str] = field(default_factory=list)
+    #: What Google holds for this call by name, everything it was ever asked to hold, how it answers
+    #: the next askings when not by holding it, and what it was told of what it holds.
+    stored: dict[str, dict[str, Any]] = field(default_factory=dict)
+    store_asked: list[dict[str, Any]] = field(default_factory=list)
+    store_fails: list[int] = field(default_factory=list)
+    store_kept: list[str] = field(default_factory=list)
     #: The HTTP statuses the next requests of a model are failed with, by model.
     model_fails: dict[str, list[int]] = field(default_factory=dict)
     #: The session asks the model twice where it is slow, so a request dropped is no early answer.
@@ -471,6 +477,13 @@ def build(world: World) -> FastAPI:
     async def generate(model: str, request: Request) -> Response:
         call = world.by_key(request.headers["x-goog-api-key"])
         body = await request.json()
+        if (name := body.get("cachedContent")) is not None:
+            if name not in call.stored:
+                call.refused.append("no such cache")
+                return _refusal(403, "CachedContent not found", "PERMISSION_DENIED")
+            if {"systemInstruction", "tools", "toolConfig"} & set(body):
+                call.refused.append("sent beside the cache")
+                return _refusal(400, "in the cache and the request", "INVALID_ARGUMENT")
         if (wrong := refused_by_google(model, body)) is not None:
             call.refused.append(wrong)
             return _refusal(400, wrong, "INVALID_ARGUMENT")
@@ -525,6 +538,29 @@ def build(world: World) -> FastAPI:
             yield event(final, last=True)
 
         return StreamingResponse(stream(), media_type="text/event-stream")
+
+    @app.post("/v1beta/cachedContents")
+    async def store(request: Request) -> Response:
+        call = world.by_key(request.headers["x-goog-api-key"])
+        body = await request.json()
+        call.store_asked.append(body)
+        if call.store_fails:
+            return _refusal(call.store_fails.pop(0), "no", "INVALID_ARGUMENT")
+        name = f"cachedContents/held{len(call.store_asked)}"
+        call.stored[name] = body
+        return JSONResponse({"name": name, "usageMetadata": {"totalTokenCount": 900}})
+
+    @app.patch("/v1beta/cachedContents/{held}")
+    async def keep(held: str, request: Request) -> Response:
+        call = world.by_key(request.headers["x-goog-api-key"])
+        call.store_kept.append((await request.json())["ttl"])
+        return JSONResponse({"name": f"cachedContents/{held}"})
+
+    @app.delete("/v1beta/cachedContents/{held}")
+    async def forget(held: str, request: Request) -> Response:
+        call = world.by_key(request.headers["x-goog-api-key"])
+        call.stored.pop(f"cachedContents/{held}", None)
+        return JSONResponse({})
 
     @app.post("/v1beta/models/{model}:countTokens")
     async def count_tokens(model: str, request: Request) -> Response:

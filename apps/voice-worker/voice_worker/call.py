@@ -67,6 +67,7 @@ from voice_worker.machine import MachineCheck
 from voice_worker.manners import Conductor, ProviderPart
 from voice_worker.opening import Arrival
 from voice_worker.providers import (
+    Thinking,
     build_ears,
     build_thinking,
     build_voice,
@@ -189,6 +190,7 @@ class Call:
         #: What is true of the caller's line now (`line.line_now()`), and over the call.
         self.line = CallerLine(session.line)
         self._prompt = ""
+        self._thinking: Thinking | None = None
         self._checked_for_a_machine = False
         self._ended_at: datetime | None = None
 
@@ -221,6 +223,8 @@ class Call:
         tools = CallTools(self._session, self._api, self.conductor)
         try:
             self._worker = self._build(tools)
+            if self._thinking is not None:
+                await self._thinking.store_prompt(self._context)
             runner = WorkerRunner(handle_sigint=False, check_dangling_tasks=False)
             await runner.add_workers(self._worker)
             tasks = [
@@ -245,6 +249,8 @@ class Call:
             if self._websocket.application_state is not WebSocketState.DISCONNECTED:
                 await self._say_if_it_never_began()
                 await _close(self._websocket)
+            if self._thinking is not None:
+                await self._thinking.forget_prompt()
 
     async def _say_if_it_never_began(self) -> None:
         """Before the stream closes: the next one would fail alike."""
@@ -282,6 +288,7 @@ class Call:
         self._prompt = model.held_prompt()
         self._context.set_tools(tools.schema())
         tools.register(model)
+        self._thinking = model
         self._keypad = keypad = Keypad(
             wait_ms=turn_taking.keypad_wait_ms, may_cut=lambda: not conductor.opening_unheard
         )
