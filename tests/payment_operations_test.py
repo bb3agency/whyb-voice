@@ -332,6 +332,37 @@ async def test_an_earlier_challenge_redelivered_after_a_later_one_does_not_reope
         assert await dispute_hold_active(session, tenant_id=tenant_id) is False
 
 
+@pytest.mark.parametrize(
+    ("outcome", "left"), [("won", Decimal("1000")), ("lost", Decimal("600"))]
+)
+async def test_an_earlier_challenge_told_late_neither_holds_twice_nor_gives_back(
+    outcome: str, left: Decimal
+) -> None:
+    """Razorpay does not promise the order of its reports. The chargeback's own, arriving after
+    the pre-arbitration that followed it, held the ₹400 twice, and its win gave back money the
+    bank had taken for good."""
+    tenant_id = await _tenant()
+    payment_id = _id("pay")
+    await _fund(tenant_id, payment_id, "1000.00")
+    dispute_id = _id("disp")
+
+    async def apply(status: str, phase: str | None) -> Decimal:
+        async with tenant_session(tenant_id) as session:
+            await apply_dispute_event(
+                session,
+                tenant_id=tenant_id,
+                event=f"payment.dispute.{'created' if status == 'open' else status}",
+                dispute=_facts(payment_id, status, dispute_id=dispute_id, phase=phase),
+            )
+            return (await get_balance(session, tenant_id=tenant_id)).amount_inr
+
+    assert await apply("open", "pre_arbitration") == Decimal("600")
+    assert await apply("open", "chargeback") == Decimal("600")
+    assert await apply("under_review", None) == Decimal("600")
+    assert await apply(outcome, "pre_arbitration") == left
+    assert await apply("won", "chargeback") == left
+
+
 async def test_a_dispute_lost_after_escalation_keeps_the_money_the_bank_took() -> None:
     """Won, then challenged again under the same dispute id and lost: the client's wallet
     ends one payment down, never back at its starting balance."""
