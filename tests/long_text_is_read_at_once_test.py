@@ -3,6 +3,8 @@
 Each function here reads such text with a pattern, on the event loop: the path of a request in
 a log line, an answer of a client's own API, a web page's words, a script. A pattern that reads
 a run of characters again from each of them holds everybody up for minutes on 64 KB.
+
+The time is this process's own, so other work on the machine does not count.
 """
 
 from __future__ import annotations
@@ -27,25 +29,25 @@ RUNS = ("a-", "1-", "a.", "-", "a", "1", "+1", "a@a-", "@", " ", "అ-", "1 ")
 @pytest.mark.parametrize("read", [_mask, redact, cleaned, neutralise_markers])
 def test_a_long_run_is_read_at_once(read: Callable[[str], object], run: str) -> None:
     text = f"/{run * (64_000 // len(run))}"
-    began = time.perf_counter()
+    began = time.process_time()
     read(text)
-    assert time.perf_counter() - began < 2
+    assert time.process_time() - began < 2
 
 
 @pytest.mark.parametrize("run", ["[", "![", "[a](", " ", " |", "|-", "--- |", "#", "**", "- a\n  "])
 def test_a_long_file_is_told_from_markdown_at_once(run: str) -> None:
     text = f"a\n{run * (200_000 // len(run))}b"
-    began = time.perf_counter()
+    began = time.process_time()
     looks_like_markdown(text)
-    assert time.perf_counter() - began < 2
+    assert time.process_time() - began < 2
 
 
 @pytest.mark.parametrize("run", ["\n", " \n", " ", "- ", "\n- ", "AB\n", "STEP 1\n"])
 def test_an_owners_request_is_cut_at_its_headings_at_once(run: str) -> None:
     blank = run * (MAIN_TASK_MAX // len(run))
-    began = time.perf_counter()
+    began = time.process_time()
     owner_sections(f"Ask about{blank}the visit")
-    assert time.perf_counter() - began < 2
+    assert time.process_time() - began < 2
 
 
 def test_blank_lines_and_bullets_before_a_heading_change_nothing() -> None:
