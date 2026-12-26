@@ -734,6 +734,7 @@ async def test_an_answer_that_was_only_a_proposal_card_is_stored_as_its_card(
         (
             answer_id,
             "assistant",
-            "Suggest fixes for the failed tests. Pip works out fixes for 10 failed tests.",
+            "I suggested this, for you to confirm: Suggest fixes for the failed tests. "
+            "Pip works out fixes for 10 failed tests.",
         ),
     ]
