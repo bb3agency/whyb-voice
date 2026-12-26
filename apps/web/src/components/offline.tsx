@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * "You are offline", said ONCE, in one place, by the thing that actually knows.
+ * "No internet", said ONCE, in one place, by the thing that actually knows.
  *
  * ## The defect this closes
  *
@@ -42,7 +42,9 @@
 import { useSyncExternalStore } from "react";
 
 import { onlineManager } from "@tanstack/react-query";
-import { NOTICE_DOT, SITE_STRIP } from "@/components/ui";
+import { WifiOff } from "lucide-react";
+
+import { NoticePill } from "@/components/noticePill";
 
 /** Whether this browser can currently reach the network, as query-core believes it. */
 export function useOnline(): boolean {
@@ -59,24 +61,10 @@ export function useOnline(): boolean {
  *
  * `role="status"` (polite), not `role="alert"`: losing a connection is not an interruption
  * that should cut across whatever a screen reader is currently saying, and it is announced
- * the moment the element appears. A warn dot rather than a danger one, on the same reasoning
- * `RestrictionNote` is slate: being offline is a state of the world, not a fault of the
- * product, and the product is not broken when it comes back.
+ * the moment the element appears.
  */
 export function OfflineBanner() {
   const online = useOnline();
   if (online) return null;
-  return (
-    <div
-      role="status"
-      className={SITE_STRIP}
-    >
-      <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT.warn}`} />
-      <span>
-        {/* True of a save and of signing in alike, and one line on a phone. */}
-        <span className="font-emphasis">You are offline.</span> Nothing is sent
-        <span className="max-sm:hidden"> until you reconnect</span>.
-      </span>
-    </div>
-  );
+  return <NoticePill icon={WifiOff} tone="stop" title="No internet" brief="Your changes will not save until you reconnect" />;
 }

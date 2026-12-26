@@ -478,13 +478,13 @@ describe("the offline strip", () => {
     browserOffline();
     const container = await renderClientShell("/c/acme");
     const strip = container.querySelector('[role="status"]');
-    expect(strip?.textContent).toContain("You are offline");
+    expect(strip?.textContent).toContain("No internet");
   });
 
   it("is above the content in the admin shell", async () => {
     browserOffline();
     const container = await renderAdminShell("/admin");
     const strip = container.querySelector('[role="status"]');
-    expect(strip?.textContent).toContain("You are offline");
+    expect(strip?.textContent).toContain("No internet");
   });
 });

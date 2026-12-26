@@ -47,6 +47,7 @@ export const HOME = {
   gapsFailed: "Could not check unanswered questions",
   // D-551: say the INCOMING half too; an owner must not think only campaigns stopped.
   creditStopped: "Calls in and out stopped: no credit",
+  creditOut: "Out of credit",
   creditLow: "Credit is low",
   creditAction: "Add credit",
   creditOwner: "Ask the account owner to add credit.",

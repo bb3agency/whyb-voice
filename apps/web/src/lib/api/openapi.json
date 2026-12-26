@@ -6774,6 +6774,17 @@
             ],
             "title": "Ends At"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -6861,6 +6872,7 @@
         },
         "required": [
           "id",
+          "headline",
           "message",
           "link_url",
           "link_label",
@@ -6904,6 +6916,18 @@
               }
             ],
             "title": "Ends At"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
           },
           "link_label": {
             "anyOf": [
@@ -7010,6 +7034,17 @@
             ],
             "title": "Ends At"
           },
+          "headline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -7059,6 +7094,7 @@
         },
         "required": [
           "id",
+          "headline",
           "message",
           "link_url",
           "link_label",
@@ -7071,7 +7107,7 @@
       },
       "AnnouncementUpdateIn": {
         "additionalProperties": false,
-        "description": "A PATCH: only the fields sent change. `link_url`, `link_label` and `ends_at` may be\nsent as null to clear them.",
+        "description": "A PATCH: only the fields sent change. `headline`, `link_url`, `link_label` and\n`ends_at` may be sent as null to clear them.",
         "properties": {
           "audience": {
             "anyOf": [
@@ -7102,6 +7138,18 @@
               }
             ],
             "title": "Ends At"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
           },
           "link_label": {
             "anyOf": [

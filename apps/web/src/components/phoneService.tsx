@@ -5,15 +5,18 @@
  *
  * Driven by the platform's own health read (`GET /v1/phone-service`), not by the request a
  * screen happened to make, so every client sees the same thing at the same time and it goes
- * away by itself when the service answers. One line, and the rest behind "Details": the
+ * away by itself when the service answers. One line, and the rest when it is pressed: the
  * owner needs to know their calls are paused and that nothing is needed from them.
  *
  * It names no provider (D-679): to a client this is "our phone service".
  */
 
-import { useEffect, useId, useState } from "react";
+import { useEffect } from "react";
+import { Phone } from "lucide-react";
 
-import { NOTICE_DOT, SITE_STRIP, formatIST } from "@/components/ui";
+import { NoticePill } from "@/components/noticePill";
+import { formatIST } from "@/components/ui";
+import { siteUrl } from "@/lib/site";
 import { ApiProblem } from "@/lib/api/client";
 import {
   TEST_CALLS_PAUSED,
@@ -58,34 +61,30 @@ export function TestCallsPausedNote({ className = "mt-2" }: { className?: string
 export function PhoneServiceBanner() {
   const { session } = useClientRealm();
   const service = usePhoneService(session);
-  const [open, setOpen] = useState(false);
-  const detailsId = useId();
   if (service.data?.state !== "not_answering") return null;
   return (
-    <div role="status" className={SITE_STRIP}>
-      <span aria-hidden className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT.warn}`} />
-      <div className="min-w-0 flex-1">
-        <p>
-          <span className="font-semibold">Calls are paused: our phone service is not answering.</span>{" "}
-          Your calls resume by themselves.{" "}
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={detailsId}
-            onClick={() => setOpen((was) => !was)}
-            className="relative font-emphasis text-ink underline touch:after:absolute touch:after:-inset-x-2 touch:after:-inset-y-3 touch:after:content-[''] underline-offset-2 hover:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
-            {open ? "Hide details" : "Details"}
-          </button>
-        </p>
-        <ul id={detailsId} hidden={!open} className="mt-1 space-y-0.5 text-ink-muted">
-          {service.data.since && <li>Since {formatIST(service.data.since)}.</li>}
-          <li>Callers may not get through to your own numbers until it is back.</li>
-          <li>Campaigns wait, then carry on where they stopped.</li>
-          <li>Anything you save is kept and goes live by itself.</li>
-          <li>Test calls come back when it answers.</li>
-        </ul>
-      </div>
-    </div>
+    <NoticePill
+      icon={Phone}
+      tone="stop"
+      title={
+        <>
+          Calls <span className="max-sm:sr-only">are</span> not connecting
+        </>
+      }
+      brief="We are on it"
+      action={{ href: siteUrl("/status"), label: "See status" }}
+      details={
+        <>
+          <p className="font-semibold text-ink">Our phone service is not answering. Your calls resume by themselves.</p>
+          <ul className="mt-1 space-y-0.5">
+            {service.data.since && <li>Since {formatIST(service.data.since)}.</li>}
+            <li>Callers may not get through to your own numbers until it is back.</li>
+            <li>Campaigns wait, then carry on where they stopped.</li>
+            <li>Anything you save is kept and goes live by itself.</li>
+            <li>Test calls come back when it answers.</li>
+          </ul>
+        </>
+      }
+    />
   );
 }

@@ -50,7 +50,7 @@ describe("the trial strip above the top bar", () => {
       <TrialStrip wallet={onTrial({ days_remaining: 1 })} slug="acme" creditsHref={CREDITS} now={hoursBefore(5)} />,
     );
     const text = container.textContent ?? "";
-    expect(text).toContain("Your trial ends today.");
+    expect(text).toContain("Free trialEnds today");
     expect(text).toContain("Add credit to keep your agents answering.");
     expect(within(container).getByRole("link", { name: "Add credit" }).getAttribute("href")).toBe(CREDITS);
   });
@@ -74,7 +74,7 @@ describe("the trial strip above the top bar", () => {
     const { container } = render(
       <TrialStrip wallet={onTrial({ days_remaining: 1 })} slug="acme" creditsHref={CREDITS} now={hoursBefore(23)} />,
     );
-    expect(container.textContent).toContain("Your trial ends tomorrow.");
+    expect(container.textContent).toContain("Free trialEnds tomorrow");
   });
 
   it("warns when under a tenth of the free minutes are left", () => {
@@ -82,7 +82,7 @@ describe("the trial strip above the top bar", () => {
     const { container } = render(
       <TrialStrip wallet={wallet} slug="acme" creditsHref={CREDITS} now={hoursBefore(70)} />,
     );
-    expect(container.textContent).toContain("Only 9 free minutes left.");
+    expect(container.textContent).toContain("Free trial9 minutes left");
     cleanup();
     const plenty = onTrial({ test_calls_only: true, free_minutes: 100, minutes_left: 10 });
     const again = render(<TrialStrip wallet={plenty} slug="acme" creditsHref={CREDITS} now={hoursBefore(70)} />);
@@ -94,7 +94,7 @@ describe("the trial strip above the top bar", () => {
     const { container } = render(
       <TrialStrip wallet={wallet} slug="acme" creditsHref={CREDITS} now={hoursBefore(70)} />,
     );
-    expect(container.textContent).toContain("Your free minutes are used up.");
+    expect(container.textContent).toContain("Free trialMinutes used up");
     expect(container.textContent).not.toContain("Only 0");
   });
 
@@ -130,7 +130,7 @@ describe("the trial strip above the top bar", () => {
     const other = render(
       <TrialStrip wallet={onTrial({ days_remaining: 1 })} slug="other" creditsHref={CREDITS} now={hoursBefore(4)} />,
     );
-    expect(other.container.textContent).toContain("Your trial ends today.");
+    expect(other.container.textContent).toContain("Free trialEnds today");
   });
 
   it("renders nothing with no trial, a converted trial, or before the wallet has loaded", () => {

@@ -53,6 +53,7 @@ import { AdminIdleTimeoutModal } from "@/components/authn/adminIdleTimeoutModal"
 import { StepUpPrompt } from "@/components/authn/stepUpPrompt";
 import { BalancesStrip } from "@/components/admin/balances";
 import { HaltStrip } from "@/components/admin/haltStrip";
+import { ShellNotices } from "@/components/shellNotices";
 import { AdminLiveUpdates } from "@/components/admin/adminLiveUpdates";
 import { ViewAsGrantsOwner } from "@/components/admin/viewAsGrantsOwner";
 import { adminAuthn, ADMIN_SIGN_IN_PATH } from "@/lib/authn/adminAuthn";
@@ -522,16 +523,6 @@ export default function AdminLayout({
                 <SkipLink />
                 <MainFocus />
                 <LeaveGuard />
-                {/* One statement about the whole window, above every screen — the same strip and
-                    the same position as the client shell's. Renders nothing while online. */}
-                <OfflineBanner />
-                {/* A service every call needs is out or nearly: said on every page (D-1169). */}
-                <FrameGuard part="balances strip">
-                  <BalancesStrip />
-                </FrameGuard>
-                <FrameGuard part="halt strip">
-                  <HaltStrip />
-                </FrameGuard>
                 <AdminTopHeader onMenuToggle={() => setIsMobileOpen(true)} />
                 <div className="flex min-h-0 flex-1">
                   <Sidebar isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
@@ -544,6 +535,17 @@ export default function AdminLayout({
                     className={SHELL_MAIN_CLASS}
                   >
                     <div className={SHELL_RAIL_CLASS}>
+                      {/* About the whole console, so over the page's title; nothing on an ordinary day. */}
+                      <ShellNotices>
+                        <OfflineBanner />
+                        <FrameGuard part="halt notice">
+                          <HaltStrip />
+                        </FrameGuard>
+                        {/* A service every call needs is out or nearly: said on every page (D-1169). */}
+                        <FrameGuard part="balances notice">
+                          <BalancesStrip />
+                        </FrameGuard>
+                      </ShellNotices>
                       <AdminPageTop>{children}</AdminPageTop>
                     </div>
                   </main>
