@@ -846,6 +846,22 @@ async function clickConfirm() {
 describe("a proposal", () => {
   afterEach(forgetOpenOffers);
 
+  it("never says Done beside a change nobody has confirmed, or one put away", async () => {
+    stubCopilot({
+      chunks: [
+        `event: proposal\ndata: ${JSON.stringify(PROPOSAL)}\n\n`,
+        'event: done\ndata: {"disclosure":null,"metered":true}\n\n',
+      ],
+    });
+    renderPanel();
+    await ask("stop the kondapur campaign");
+    await screen.findByRole("button", { name: CONFIRM });
+    expect(await screen.findByText("Look this over, then confirm.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Dismiss/ }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: CONFIRM })).toBeNull());
+    expect(screen.queryByText("Done.")).toBeNull();
+  });
+
   it("COMES BACK WHEN THE PANEL IS CLOSED AND OPENED AGAIN, until it is confirmed", async () => {
     stubCopilot({
       chunks: proposalChunks(),

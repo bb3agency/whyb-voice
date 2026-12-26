@@ -717,13 +717,16 @@ export function CopilotPanel({
                   />
                 ) : (
                   // A turn that only called a tool still says something rather than leaving
-                  // Pip's face beside an empty bubble: for the latest fill, what it changed.
+                  // Pip's face beside an empty bubble: for the latest fill, what it changed. Never
+                  // that it is done: a change waiting for Confirm, or one put away, was not made.
                   <p className="text-body text-ink">
                     {batch !== null && index === lastAnswer
                       ? filledReply(surface, batch.labels)
                       : startedOnly && index === lastAnswer
                         ? "Started. I'll show it here."
-                        : "Done."}
+                        : conversation.proposal !== null && index === lastAnswer
+                          ? "Look this over, then confirm."
+                          : "I showed this on the screen."}
                   </p>
                 )}
                 {turn.id !== undefined && (turn.content.trim() !== "" || turn.vote != null) && (
