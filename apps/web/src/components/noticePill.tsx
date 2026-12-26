@@ -70,7 +70,9 @@ export function NoticePill({
     <>
       <span className="min-w-0 truncate font-semibold text-ink">{title}</span>
       {/* On a phone the action takes its room, and three letters of a sentence would say nothing: pressed, it opens. */}
-      {brief ? <span className={`min-w-0 shrink-[999] truncate text-ink-muted ${action && (brief?.length ?? 0) > BESIDE_ACTION ? "max-sm:sr-only" : ""}`}>{brief}</span> : null}
+      {/* The title gives up nothing while there is a brief to cut: at a shrink of 999 it still lost a tenth of a pixel,
+          and a browser ends a line that is a tenth short with an ellipsis. */}
+      {brief ? <span className={`min-w-0 shrink-[99999] truncate text-ink-muted ${action && (brief?.length ?? 0) > BESIDE_ACTION ? "max-sm:sr-only" : ""}`}>{brief}</span> : null}
     </>
   );
   const line = "flex min-w-0 flex-1 items-baseline gap-2.5 text-left";
