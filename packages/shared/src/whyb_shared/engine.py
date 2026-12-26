@@ -4714,13 +4714,13 @@ class AgentConfig(BaseModel):
     #: settings reads them; excluded from every dump for `detect_machines`' reason.
     turn_silence_ms: int = Field(default=250, exclude=True)
     end_call_on_finish: bool = Field(default=True, exclude=True)
-    #: Hold the opening until the person who picked up speaks, or four seconds of silence
+    #: Hold the opening until the person who picked up speaks, or `opening_wait_ms` of silence
     #: (D-871): the agent's own switch, `agents.opening_waits_for_caller`. Only an engine with
     #: the setting reads it; excluded from every dump for `detect_machines`' reason.
     opening_waits_for_caller: bool = Field(default=False, exclude=True)
     #: Milliseconds of silence before such an opening plays anyway (D-901), resolved agent ->
     #: organisation -> the console's `call_opening_wait_ms` by `apps/api/agents/
-    #: call_handling`; None leaves the engine's own (4 s). Whole tenths, 500 to 10,000.
+    #: call_handling`; None leaves the engine's own. Whole tenths, 500 to 10,000.
     #: Excluded from every dump for `detect_machines`' reason.
     opening_wait_ms: int | None = Field(
         default=None, ge=500, le=10_000, multiple_of=100, exclude=True

@@ -1520,7 +1520,7 @@ def _pct(ratio: Decimal | None) -> str | None:
         "Twelve cells — six pack rungs on each of the two voice qualities — each with the "
         "rate a client is sold, the per-minute cost that rate carries, the gross margin "
         "the server strikes between them, and two verdicts: below the margin TARGET (a "
-        "warning; eight of the twelve approved cells are deliberately in that band) and "
+        "warning) and "
         "below COST (a refusal; the card cannot be recorded at all). It also carries every card "
         "already recorded whose date has not arrived (`pending`), the notice period in "
         "days, the soonest date this deployment would accept right now, and how many "
