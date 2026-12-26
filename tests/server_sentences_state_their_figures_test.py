@@ -21,7 +21,9 @@ import pytest
 from apps.api.admin.service import RESEND_MAX_SENDS, RESEND_MIN_INTERVAL
 from apps.api.authn.google import STATE_TTL
 from apps.api.authn.otp import OTP_LIFETIME
+from apps.api.billing.display import display_inr
 from apps.api.billing.payment_admin_routes import _EVIDENCE_MAX_BYTES
+from apps.api.billing.razorpay_api import MANDATE_MAX_DEBIT_INR
 from apps.api.compliance.kyc_documents import KYC_MAX_DOCUMENT_BYTES, OWNER_ID_MAX_HOLD
 from apps.api.compliance.models import (
     APPLICATION_CONSENT_WINDOW_MONTHS,
@@ -72,6 +74,7 @@ SAID: list[tuple[str, str]] = [
     ("authn/service.py", f"Codes work for {_word(_minutes(OTP_LIFETIME))} minutes"),
     ("authn/google.py", f"it took longer than {_word(_minutes(STATE_TTL))} minutes."),
     ("crm/export_tickets.py", f"within {_word(TICKET_TTL_S / 60)} minutes."),
+    ("copilot/lead_actions.py", f"on this card within {_word(TICKET_TTL_S / 60)} minutes."),
     ("crm/swipe.py", f"at least {_word(_minutes(MIN_LEAD_TIME))} minutes from now."),
     ("crm/swipe.py", f"within the next {MAX_AHEAD.days} days."),
     ("crm/attention.py", f"none has for {_word(QUIET_AFTER.days)} days."),
@@ -128,16 +131,12 @@ SAID: list[tuple[str, str]] = [
 def _sentences(file: str) -> str:
     """Every string of the module, an f-string's holes left empty."""
     tree = ast.parse((ROOT / "apps" / "api" / file).read_text(encoding="utf-8"))
-    said = [
-        "".join(
-            p.value for p in node.values if isinstance(p, ast.Constant) and isinstance(p.value, str)
+    said: list[str] = []
+    for node in ast.walk(tree):
+        parts = node.values if isinstance(node, ast.JoinedStr) else [node]
+        said.append(
+            "".join(p.value for p in parts if isinstance(p, ast.Constant) and type(p.value) is str)
         )
-        if isinstance(node, ast.JoinedStr)
-        else node.value
-        for node in ast.walk(tree)
-        if isinstance(node, ast.JoinedStr)
-        or (isinstance(node, ast.Constant) and isinstance(node.value, str))
-    ]
     return re.sub(r"[ \n]+", " ", "\n".join(said))
 
 
@@ -170,3 +169,8 @@ def test_the_resend_panel_names_the_most_one_press_resends() -> None:
     limit = inspect.signature(replay_dead_letters).parameters["limit"].default
     panel = (ADMIN / "ops" / "OutboxReplayPanel.tsx").read_text(encoding="utf-8")
     assert f"up to {limit} at a time." in panel
+
+
+def test_the_terms_name_the_most_one_automatic_payment_takes() -> None:
+    terms = (ROOT / "apps/web/src/lib/legal/terms.ts").read_text(encoding="utf-8")
+    assert f"never more than {display_inr(MANDATE_MAX_DEBIT_INR)} in one payment." in terms

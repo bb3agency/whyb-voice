@@ -328,8 +328,8 @@ def validate_amounts(threshold: Decimal, amount: Decimal, cap: Decimal) -> None:
             "auto_recharge_invalid",
             f"A recharge is between {display_inr(floor)} and {display_inr(ceiling)}.",
             remediation=(
-                "Automatic payments above ₹15,000 need you to approve each one, so they "
-                "cannot run unattended."
+                f"Automatic payments above {display_inr(MANDATE_MAX_DEBIT_INR)} need you to "
+                "approve each one, so they cannot run unattended."
             ),
         )
     if cap < amount:
@@ -456,7 +456,8 @@ async def begin_mandate(
     if max_debit_inr < floor or max_debit_inr > MANDATE_MAX_DEBIT_INR:
         raise ProblemError.business_rule(
             "auto_recharge_invalid",
-            f"The per-payment limit is between {display_inr(floor)} and ₹15,000.",
+            f"The per-payment limit is between {display_inr(floor)} and "
+            f"{display_inr(MANDATE_MAX_DEBIT_INR)}.",
             remediation="Choose the largest single recharge you want to allow.",
         )
     async with tenant_session(tenant_id) as session:

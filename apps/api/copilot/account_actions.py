@@ -2270,7 +2270,8 @@ async def _plan_caps(session: AsyncSession, actor: ToolActor, args: Mapping[str,
     parsed = parse_args(_CapsArgs, args)
     spend = _rupees(parsed.cap_spend_inr, field="cap_spend_inr")
     if spend is not None and spend > MAX_CLIENT_CAP_SPEND_INR:
-        raise WriteRefusedError("that limit is above ₹10,00,000; ask the person to check it")
+        most = _inr(MAX_CLIENT_CAP_SPEND_INR)
+        raise WriteRefusedError(f"that limit is above {most}; ask the person to check it")
     caps = await read_caps(session, tenant_id=actor.tenant_id)
     current = f"{_inr(caps.client_cap_spend)} a month, {_cap_minutes(caps.client_cap_min)}"
     proposed = f"{_inr(spend)} a month, {_cap_minutes(parsed.cap_minutes)}"
@@ -2471,7 +2472,8 @@ async def _plan_alert(session: AsyncSession, actor: ToolActor, args: Mapping[str
     parsed = parse_args(_AlertArgs, args)
     value = _rupees(parsed.threshold_inr, field="threshold_inr")
     if value is not None and value > LOW_BALANCE_ALERT_MAX_INR:
-        raise WriteRefusedError("that warning line is above ₹1,00,000; ask the person to check it")
+        most = _inr(LOW_BALANCE_ALERT_MAX_INR)
+        raise WriteRefusedError(f"that warning line is above {most}; ask the person to check it")
     chosen = await chosen_low_balance_line(session, tenant_id=actor.tenant_id)
 
     def words(line: Decimal | None) -> str:
