@@ -340,7 +340,7 @@ ENTRIES: Final[tuple[AreaEntry, ...]] = (
     AreaEntry("crm_endpoint_edit", "integrations", "an endpoint's events or opt-ins"),
     AreaEntry("crm_endpoint_act", "integrations", "switch an endpoint off or re-key it"),
     AreaEntry("crm_delivery_resend", "integrations", "resend a failed delivery"),
-    AreaEntry("spend_caps_set", "billing", "monthly spending and minute limits"),
+    AreaEntry("spend_caps_set", "billing", 'monthly money and minute limits; "none" lifts one'),
     AreaEntry("auto_recharge_set", "billing", "auto-recharge on, off or its amounts"),
     AreaEntry("low_balance_alert_set", "billing", "the low-credit warning amount"),
     AreaEntry("ai_allowance_extra", "billing", "extra AI help this month, paid from credit"),
@@ -776,12 +776,14 @@ class AreaSurface:
         if not isinstance(name, str) or name not in acts:
             # The action may exist under another area (`campaign_launch` sent to the agents
             # area); naming that area is the one-step way back.
-            elsewhere = next(
-                (area for area, theirs in self.actions.items() if name in theirs), None
+            elsewhere = (
+                next((area for area, theirs in self.actions.items() if name in theirs), None)
+                if isinstance(name, str)
+                else None
             )
             raise AreaCallError(
                 f"`{call.name}` has no action `{name}`; it is in `{elsewhere}`, so call that"
-                if isinstance(name, str) and elsewhere is not None
+                if elsewhere is not None
                 else f"`{call.name}` has no action of that name; its actions are: "
                 + ", ".join(acts)
             )

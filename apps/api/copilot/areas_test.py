@@ -137,6 +137,15 @@ def test_a_wrong_call_is_refused_with_how_to_fix_it(body: Any, expected: str) ->
     assert expected in refused.value.reason
 
 
+@pytest.mark.parametrize("action", [["leads_search"], {"name": "leads_search"}, 7])
+def test_an_action_that_is_not_a_name_is_refused_with_the_actions(action: Any) -> None:
+    """FAILS IF a list or an object sent as the action raises out of the dispatch: that ended
+    the whole answer instead of telling the model what to send."""
+    with pytest.raises(areas.AreaCallError) as refused:
+        copilot_service.area_surface().resolve(_call("leads_find", {"action": action, "args": {}}))
+    assert "its actions are: " in str(refused.value) and "leads_search" in str(refused.value)
+
+
 def test_an_argument_refusal_carries_the_actions_full_schema() -> None:
     with pytest.raises(areas.AreaCallError) as refused:
         copilot_service.area_surface().resolve(
