@@ -150,11 +150,11 @@ export function DevelopersScreen() {
         Try a key with one request
         <RowInfo about="a first request">
           <p>
-            The header means a retry never rings twice. Every answer says how many requests are left this minute.
+            Send the key as a bearer token. The header means a retry never rings twice. Every answer says how many requests are left this minute.
           </p>
         </RowInfo>
         <span className="mt-0.5 block text-meta text-ink-muted">
-          Send the key as a bearer token, from a server and never from a web page.
+          Each key works from a server, never from a web page.
         </span>
         <OpenUnder open={showing}>
           <p className="text-meta font-semibold text-ink-muted">Check a key works</p>

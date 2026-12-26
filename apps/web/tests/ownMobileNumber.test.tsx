@@ -71,7 +71,7 @@ describe("adding a mobile number", () => {
   it("says what it is for and offers Add when there is none", async () => {
     await renderPage({ "/v1/me": ME });
 
-    expect(await screen.findByText("Add a mobile number for WhatsApp alerts and automatic top-ups")).toBeTruthy();
+    expect(await screen.findByText("Add a mobile number for WhatsApp alerts and auto top-up")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add your mobile number" })).toBeTruthy();
   });
 

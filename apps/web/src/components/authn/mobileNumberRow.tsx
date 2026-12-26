@@ -142,7 +142,7 @@ export function MobileNumberRow({ phone }: { phone: string | null }) {
           </ValueChip>
         </>
       ) : (
-        "Add a mobile number for WhatsApp alerts and automatic top-ups"
+        "Add a mobile number for WhatsApp alerts and auto top-up"
       )}
       {saved ? <span className="mt-0.5 block text-meta leading-snug">{saved}</span> : null}
 

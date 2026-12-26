@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import DevelopersPage from "@/app/c/[slug]/integrations/developers/page";
@@ -67,6 +67,7 @@ describe("integrations links in an operator's view-as session", () => {
       "/v1/api-keys": { keys: [], api_versions: [], grantable_scopes: [] },
       "/v1/api-keys/activity": { requests: [] },
     });
+    fireEvent.click(await screen.findByRole("button", { name: /^Show it/ }));
     for (const name of ["Integrations", "Webhooks"]) {
       const link = await screen.findByRole("link", { name });
       expect(viewAs(link), name).toBe("admin");
