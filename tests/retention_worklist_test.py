@@ -38,6 +38,8 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from apps.api.callbacks import service as callbacks
+from apps.api.campaigns import service as campaigns
 from apps.api.compliance.models import RETENTION_WORKLIST_REASONS
 from apps.api.db.session import tenant_session, untenanted_session
 from apps.workers.retention import _due_tenants, sweep_tenant, sweep_tenants
@@ -461,3 +463,76 @@ async def test_the_table_holds_a_tenant_a_reason_and_an_instant_and_nothing_else
         "a new reason is a new feeder and a new CHECK value — update the model, the "
         "migration and then this pin"
     )
+
+
+async def _draft_with_a_list(tenant_id: uuid.UUID, agent_id: uuid.UUID) -> uuid.UUID:
+    async with tenant_session(tenant_id) as session:
+        campaign_id = await campaigns.create_campaign(
+            session,
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            name="First list",
+            classification="service",
+            number_id=None,
+            dlt_template_id=None,
+            concurrency=1,
+        )
+        added = await campaigns.add_contacts(
+            session,
+            tenant_id=tenant_id,
+            campaign_id=campaign_id,
+            contacts=[{"phone": f"+9198{uuid.uuid4().int % 10**8:08d}", "name": "Ravi"}],
+        )
+    assert added["added"] == 1, added
+    return campaign_id
+
+
+async def test_a_list_on_a_campaign_nobody_started_ages_out() -> None:
+    """No line live, no start planned: the account has no engine agent, so no route names it."""
+    tenant_id, agent_id = await _unpublished_tenant()
+    campaign_id = await _draft_with_a_list(tenant_id, agent_id)
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text("UPDATE campaign_contacts SET created_at = now() - interval '4 years'")
+        )
+
+    assert tenant_id in await _due_tenants()
+    await sweep_tenants([tenant_id])
+
+    async with tenant_session(tenant_id) as session:
+        left = await session.scalar(
+            text("SELECT count(*) FROM campaign_contacts WHERE campaign_id = :c AND name = 'Ravi'"),
+            {"c": campaign_id},
+        )
+    assert left == 0
+
+
+async def test_a_call_booked_with_nothing_live_is_seen_when_its_time_comes() -> None:
+    """The booking is accepted, so the tick has to find it: to ring, or to say why it did not."""
+    tenant_id, agent_id = await _unpublished_tenant()
+    async with tenant_session(tenant_id) as session:
+        booked = await callbacks.book(
+            session,
+            callback_id=uuid.uuid4(),
+            tenant_id=tenant_id,
+            agent_id=agent_id,
+            source_call_id=None,
+            source_execution_id=f"client:{uuid.uuid4()}",
+            lead_id=None,
+            phone_e164=f"+9198{uuid.uuid4().int % 10**8:08d}",
+            requested_at=datetime.now(UTC) - timedelta(minutes=1),
+            booked_at=datetime.now(UTC),
+            note=None,
+            language=None,
+        )
+    assert booked is not None
+
+    async with untenanted_session() as session:
+        due = await session.scalar(
+            text(
+                "SELECT has_due_callback FROM dispatch_scan(ARRAY['queued'], interval '1 hour') "
+                "WHERE scanned_tenant_id = :t"
+            ),
+            {"t": tenant_id},
+        )
+    assert due is True

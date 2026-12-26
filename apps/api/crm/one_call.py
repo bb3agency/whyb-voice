@@ -37,6 +37,7 @@ from apps.api.agents.dial_through import dial_through
 from apps.api.callbacks import service as callbacks
 from apps.api.compliance.audit import write_audit
 from apps.api.compliance.service import DispatchDecision, check_dispatch
+from apps.api.compliance.worklist import register_planned_work
 from apps.api.core.alerting import record_compliance_block
 from apps.api.core.context import Principal
 from apps.api.core.errors import ProblemError
@@ -196,6 +197,7 @@ async def _make_lead(tenant_id: UUID, *, phone: str, agent_id: UUID, name: str |
                 "This person's record was deleted, so they cannot be called from here.",
             )
         made = UUID(str(row))
+        await register_planned_work(lead_session, tenant_id=tenant_id)
         if made == lead_id:
             # The client's CRM hears about a new lead the way it does for every other door.
             await service.emit_lead_created(lead_session, [made])

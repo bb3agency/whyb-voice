@@ -231,7 +231,8 @@ async def opening_results(session: AsyncSession, campaign_id: UUID) -> list[Open
                 "AS reached FROM (SELECT cc.id, cc.opening_variant AS variant, "
                 f"COALESCE(bool_or({_PICKED_UP}), false) AS picked_up, "
                 f"COALESCE(bool_or({_STAYED}), false) AS stayed, "
-                "COALESCE(bool_or(c.goal_reached = 'yes'), false) AS reached "
+                # Among the answered, as `stayed` is: `chance_better` needs a part of the whole.
+                f"COALESCE(bool_or({_PICKED_UP} AND c.goal_reached = 'yes'), false) AS reached "
                 "FROM campaigns camp JOIN campaign_contacts cc ON cc.campaign_id = camp.id "
                 "LEFT JOIN calls c ON c.campaign_id = cc.campaign_id "
                 "AND c.to_e164 = cc.phone_e164 AND c.direction = 'outbound' "

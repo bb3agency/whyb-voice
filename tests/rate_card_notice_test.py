@@ -243,8 +243,8 @@ async def test_managed_accounts_do_not_use_up_the_fan_out_budget(
         ahead = (
             await directory.execute(
                 text(
-                    "SELECT count(*) FROM organizations WHERE billing_email IS NOT NULL "
-                    "AND billing_email <> '' AND deleted_at IS NULL "
+                    "SELECT count(*) FROM organizations WHERE deleted_at IS NULL "
+                    "AND status <> 'churned' "
                     "AND plan_tier = ANY(CAST(:tiers AS text[])) AND id <= :me"
                 ),
                 {"tiers": list(PREPAID_TIERS), "me": prepaid},
@@ -495,9 +495,8 @@ async def test_the_console_count_draws_the_same_line_the_fan_out_does() -> None:
 
     The console tells an operator how many clients a card will be announced to before they
     record it, and that promise is only worth anything if the count and the fan-out agree
-    about who is on the list. They are two spellings of one predicate — `_WALLET_TENANTS`
-    plus `PREPAID_TIERS` in the worker, one SQL statement in `ops/config_routes` — so this
-    moves the book in each of the three directions that separate them and watches both.
+    about who is on the list. Both read `list_rates.PRICE_NOTICE_ACCOUNTS`, and this moves the
+    book in each of the directions that could separate them and watches both.
 
     An ABSOLUTE count would be wrong to assert: this database is shared with every other
     suite, so what is pinned is the DELTA each kind of account makes.
@@ -513,23 +512,18 @@ async def test_the_console_count_draws_the_same_line_the_fan_out_does() -> None:
     await _tenant("managed")
     assert await _notice_recipients() == before + 1
 
-    # Prepaid but with nowhere to send it: the fan-out's `_WALLET_TENANTS` requires an
-    # address, so a count that included this account would promise an email nobody gets.
-    await _tenant("self_serve", billing_email=None)
-    assert await _notice_recipients() == before + 1
+    # Prepaid with no billing address: the notice goes to its owner, so it is told too.
+    no_address = await _tenant("self_serve", billing_email=None)
+    assert await _notice_recipients() == before + 2
 
-    # AND THE FAN-OUT AGREES. The parent enqueues one child per prepaid client with an
-    # address; the tenant added above is in that set and the other two are not.
+    # Closed: nobody there has a price to change.
+    closed = await _tenant("self_serve")
+    async with tenant_session(closed) as session:
+        await session.execute(text("UPDATE organizations SET status = 'churned'"))
+    assert await _notice_recipients() == before + 2
+
+    # AND THE FAN-OUT AGREES.
     await _record_a_card()
     await fan_out_rate_card_notice({}, {"effective_from": CARD_AT.isoformat()})
-    async with untenanted_session() as session:
-        queued = (
-            await session.execute(
-                text(
-                    "SELECT count(*) FROM outbox_messages WHERE job = :job "
-                    "AND payload ->> 'tenant_id' = :tid"
-                ),
-                {"job": NOTICE_JOB, "tid": str(prepaid)},
-            )
-        ).scalar()
-    assert queued == 1
+    promised = [len(await _promises(who)) for who in (prepaid, no_address, closed)]
+    assert promised == [1, 1, 0]

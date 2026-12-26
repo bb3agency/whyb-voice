@@ -657,17 +657,14 @@ not claim a destruction that did not happen and a sweep owes nobody a document.
 FAQs, price lists, staff names and contact numbers — and publishing a new version
 ARCHIVES the old one, so every version ever published survived and no TTL reached any of
 them. Two mechanisms close the halves that were ours. The `kb` retention category (default
-365 days) deletes SUPERSEDED and REJECTED versions, never the live one and never one the
-voice platform still holds a handle for — a superseded version's handle is cleared when it
-is detached, so a handle still recorded means an incomplete detach that belongs to the
-reconciliation sweep (D-158), and forgetting our row would strand the only record that can
-address their copy. And `execute_deletion_request` now SEARCHES a tenant's knowledge
+365 days) deletes SUPERSEDED and REJECTED versions, never the live one, each with the file it
+was read from in object storage. And `execute_deletion_request` now SEARCHES a tenant's knowledge
 documents for the subject's number, digits-normalised because a client writes
 "98765 43210" and never an E.164 string, and puts the count on the certificate. What it
 deliberately does not do is CHANGE that content: editing a live knowledge document changes
 what the agent says on the next call, we cannot tell a caller's callback number from the
-shop's own landline, and the platform holds its own copy — so the certificate names a
-manual step on both copies rather than performing half of one. The erasure register says
+shop's own landline, and a voice platform may hold its own copy — so the certificate names a
+manual step on every copy rather than performing half of one. The erasure register says
 exactly this (`deletion.KB_OUTCOME = "searched_not_erased"`), and the tenant-erasure
 register says the narrower true thing for its own path: a tenant erasure has no subject to
 search FOR, so it does not look, and what reaches that account's knowledge is its own `kb`

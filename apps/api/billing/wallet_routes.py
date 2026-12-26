@@ -74,6 +74,9 @@ from apps.api.billing.refund_hold import (
     REFUND_HOLD_SETTLED_LABEL,
 )
 from apps.api.billing.service import (
+    CREDIT_EXPIRY_RESTATED_META_KIND,
+    DISPUTE_HOLD_KIND,
+    DISPUTE_RELEASE_KIND,
     LOT_REPRICE_META_KIND,
     PAYMENT_REF_SQL,
     allocate_paise,
@@ -621,15 +624,21 @@ def _splits_of(raw: object) -> list[dict[str, str]]:
     return splits
 
 
-REFUND_HOLD_LABELS: Final = {
+#: The zero-rupee entry a lowered price on held credit leaves (`service.reprice_lot`, D-1183).
+PRICE_LOWERED_LABEL: Final = "Price a minute lowered"
+
+#: What an `adjustment` row is, by the writer's `meta.kind`. Any other one is a correction a
+#: person made, which is what the screen calls the reason itself.
+ADJUSTMENT_LABELS: Final = {
+    CREDIT_EXPIRY_META_KIND: CREDIT_EXPIRY_LABEL,
+    CREDIT_EXPIRY_RESTATED_META_KIND: "Expired credit put back",
+    LOT_REPRICE_META_KIND: PRICE_LOWERED_LABEL,
     REFUND_HOLD_KIND: REFUND_HOLD_LABEL,
     REFUND_HOLD_SETTLED_KIND: REFUND_HOLD_SETTLED_LABEL,
     REFUND_HOLD_RELEASED_KIND: REFUND_HOLD_RELEASED_LABEL,
+    DISPUTE_HOLD_KIND: "Held for a payment dispute",
+    DISPUTE_RELEASE_KIND: "Back after a payment dispute",
 }
-
-
-#: The zero-rupee entry a lowered price on held credit leaves (`service.reprice_lot`, D-1183).
-PRICE_LOWERED_LABEL: Final = "Price a minute lowered"
 
 
 def _entry_label(*, reason: str, kind: object) -> str | None:
@@ -640,16 +649,12 @@ def _entry_label(*, reason: str, kind: object) -> str | None:
     """
     if reason == "usage" and kind == RENTAL_CHARGE_META_KIND:
         return RENTAL_CHARGE_LABEL
-    if reason == "adjustment" and kind == CREDIT_EXPIRY_META_KIND:
-        return CREDIT_EXPIRY_LABEL
-    if reason == "adjustment" and kind == LOT_REPRICE_META_KIND:
-        return PRICE_LOWERED_LABEL
     if reason == "bonus" and kind == PACK_BONUS_META_KIND:
         return PACK_BONUS_LABEL
     if reason == "bonus" and kind == PACK_BONUS_CLAWBACK_META_KIND:
         return PACK_BONUS_CLAWBACK_LABEL
-    if reason == "adjustment" and isinstance(kind, str) and kind in REFUND_HOLD_LABELS:
-        return REFUND_HOLD_LABELS[kind]
+    if reason == "adjustment" and isinstance(kind, str):
+        return ADJUSTMENT_LABELS.get(kind)
     return None
 
 

@@ -151,6 +151,7 @@ import json
 import re
 import sys
 import tokenize
+from bisect import bisect_left
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
@@ -413,14 +414,20 @@ def _code_spans(text: str) -> Iterator[tuple[int, str]]:
     usable: "would make the NEXT publish refuse" contains `make the`, and a scan of raw
     prose reports it as a missing target. A doc that means a command writes it as one.
     """
+    # Counted once: from the top for every span, the decision log alone took half a minute.
+    breaks = [at.start() for at in re.finditer("\n", text)]
+
+    def line_of(position: int) -> int:
+        return bisect_left(breaks, position) + 1
+
     fenced: list[tuple[int, int]] = []
     for match in _FENCE.finditer(text):
         fenced.append((match.start(), match.end()))
-        yield text.count("\n", 0, match.start(1)) + 1, match.group(1)
+        yield line_of(match.start(1)), match.group(1)
     for match in _INLINE.finditer(text):
         if any(start <= match.start() < end for start, end in fenced):
             continue  # backticks inside a fenced block are content, not a span
-        yield text.count("\n", 0, match.start()) + 1, match.group(1)
+        yield line_of(match.start()), match.group(1)
 
 
 def command_claims(paths: Iterable[Path] | None = None) -> list[Claim]:

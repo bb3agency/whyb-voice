@@ -431,6 +431,14 @@ async def card_at(
 #: vendor page was read for this figure (hard rule 11), and none is cited as if it had been.
 CARD_NOTICE_DAYS: Final = 30
 
+#: Which rows of `organizations` a new card is announced to: open accounts that pay from credit.
+#: The card does not price an invoiced account, so telling one that its prices change would be
+#: false. The fan-out (`workers/rate_card_notice`) and the count beside the Record button both
+#: read it.
+PRICE_NOTICE_ACCOUNTS: Final = (
+    "deleted_at IS NULL AND status <> 'churned' AND plan_tier = ANY(CAST(:tiers AS text[]))"
+)
+
 #: How many scheduled cards one console read will list. A pending card can only be minted by
 #: a step-up-confirmed operator write, so this is a sanity ceiling and not a page size —
 #: there is no cursor, because a card ladder read one page at a time is the thing an operator
@@ -493,6 +501,10 @@ def card_with_rates(cells: Mapping[str, Mapping[VoiceTier, Decimal]]) -> tuple[C
     )
 
 
+#: Where `platform_list_rates.inr_amount` and `client_prices` stop, NUMERIC(12, 4).
+_RATE_LIMIT: Final = Decimal(10**8)
+
+
 def exact_rate(value: object) -> Decimal:
     """A per-minute price as typed: an exact decimal string, positive, at the stored precision."""
     if not isinstance(value, str):
@@ -506,6 +518,9 @@ def exact_rate(value: object) -> Decimal:
         raise ValueError(f"{value!r} is not a decimal amount") from None
     if not amount.is_finite() or amount <= 0:
         raise ValueError("a per-minute rate is a positive amount")
+    # Before the rounding check below, which cannot be asked of a number this long.
+    if amount >= _RATE_LIMIT:
+        raise ValueError(f"a per-minute rate is below ₹{_RATE_LIMIT}")
     if amount != amount.quantize(MONEY_Q, rounding=ROUNDING):
         raise ValueError(
             f"a rate is stored to {MONEY_Q} and {value!r} is finer than that; the "
@@ -633,6 +648,7 @@ __all__ = [
     "CARD_NOTICE_DAYS",
     "PACK_RATE_KEY_PREFIX",
     "PENDING_CARD_LIMIT",
+    "PRICE_NOTICE_ACCOUNTS",
     "SELF_SERVE_PER_MIN",
     "PendingCard",
     "cancel_card",

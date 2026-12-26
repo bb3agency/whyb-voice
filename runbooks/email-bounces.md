@@ -50,7 +50,9 @@ sudo -u postgres psql whyb -c "SELECT address, state, purpose, bounce_type, boun
 
 The owner can press **Try again** on Settings > Alerts once the mailbox works, for anybody the
 account writes to: its people, open invitations and team addresses, one still waiting for its code
-included. For one of our operators, a super admin presses it on Admins. That clears our block. Resend keeps its own list: if it still suppresses the address, the next email is reported
+included. After a `complaint` or `suppressed` that is only for an address somebody here has confirmed:
+one a person signs in with, or a team address with its code entered. For an address only typed (an
+invitation, a waiting team address, the billing address) ask the reader, then lift it at Resend. For one of our operators, a super admin presses it on Admins. That clears our block. Resend keeps its own list: if it still suppresses the address, the next email is reported
 again and the line comes back. To lift Resend's block, remove the address in Resend >
 Suppressions; `suppression.removed` then clears ours too. A billing address change is an admin
 change (Admin > the client > Profile).

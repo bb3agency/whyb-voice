@@ -302,6 +302,41 @@ async def test_a_superseded_version_past_the_ttl_is_deleted_and_the_live_one_is_
     assert await _source_exists(tenant_id, live_source)
 
 
+async def test_the_file_a_superseded_version_was_read_from_is_deleted_with_it() -> None:
+    """`kb_uploads` goes by cascade, so afterwards nothing would name the file in storage."""
+    tenant_id, agent_id = await _org()
+    old_source, _ = await _kb_version(
+        tenant_id, agent_id, version=1, days_ago=KB_TTL_DAYS + 10, active=False
+    )
+    live_source, _ = await _kb_version(tenant_id, agent_id, version=2, days_ago=1, active=True)
+    uploads = {old_source: uuid.uuid4(), live_source: uuid.uuid4()}
+    async with tenant_session(tenant_id) as session:
+        for source_id, upload_id in uploads.items():
+            await session.execute(
+                text(
+                    "INSERT INTO kb_uploads (id, tenant_id, source_id, source_kind, original_key, "
+                    "ingest_status, created_at, updated_at) VALUES (:u, :t, :s, 'pdf', :k, "
+                    "'processed', now(), now())"
+                ),
+                {"u": upload_id, "t": tenant_id, "s": source_id, "k": f"kb-uploads/{upload_id}"},
+            )
+
+    counts = await sweep_tenant(tenant_id)
+
+    assert counts["kb_versions"] == 1, counts
+    async with tenant_session(tenant_id) as session:
+        queued = (
+            await session.execute(
+                text(
+                    "SELECT payload->>'upload_id' FROM outbox_messages "
+                    "WHERE job = 'delete_kb_upload_objects' AND payload->>'tenant_id' = :t"
+                ),
+                {"t": str(tenant_id)},
+            )
+        ).scalars()
+        assert list(queued) == [str(uploads[old_source])]
+
+
 async def test_a_superseded_version_inside_the_ttl_is_untouched() -> None:
     """The clock is a clock. A version superseded yesterday is still the thing a client
     rolls back to (FLOWS §7)."""

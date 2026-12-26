@@ -37,7 +37,7 @@ from apps.api.db.session import tenant_session
 from apps.api.kb.figures import figures, missing_figures
 from apps.api.retrieval.query_terms import words as query_words
 from apps.api.teach.models import MAX_FACT_CHARS, MAX_TEACH_WORDS
-from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH, TEACH_JOB
+from apps.api.teach.teaching import ASSIST_FEATURE_KB_TEACH, TEACH_JOB, drop_voice_note
 from apps.workers.chat import TokenUsage
 from apps.workers.extraction import (
     QUOTA_EXHAUSTED_REASON,
@@ -265,13 +265,20 @@ async def _set(tenant_id: UUID, teaching_id: UUID, sql: str, **params: Any) -> N
 
 
 async def _fail(tenant_id: UUID, teaching_id: UUID, code: str) -> None:
-    await _set(
-        tenant_id,
-        teaching_id,
-        "UPDATE kb_teachings SET status = 'failed', error_code = :code, completed_at = now(), "
-        "updated_at = now() WHERE id = :id AND status IN ('reading', 'sorting')",
-        code=code,
-    )
+    """End it as failed. A failed one is recorded again and never replayed, so its sound goes."""
+    async with tenant_session(tenant_id) as session:
+        ended = (
+            await session.execute(
+                text(
+                    "UPDATE kb_teachings SET status = 'failed', error_code = :code, "
+                    "completed_at = now(), updated_at = now() "
+                    "WHERE id = :id AND status IN ('reading', 'sorting') RETURNING object_key"
+                ),
+                {"id": teaching_id, "code": code},
+            )
+        ).first()
+        if ended is not None and ended[0] is not None:
+            await drop_voice_note(session, tenant_id=tenant_id, teaching_id=teaching_id)
 
 
 async def run_kb_teaching(ctx: dict[str, Any], payload: dict[str, Any]) -> str:

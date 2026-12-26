@@ -122,6 +122,7 @@ from apps.api.compliance.service import (
     within_calling_hours,
 )
 from apps.api.compliance.trial_access import trial_blocker
+from apps.api.compliance.worklist import register_planned_work
 from apps.api.core.errors import InvalidStatusTransitionError, ProblemError
 from apps.api.core.loadshed import get_platform_status
 from apps.api.core.logging import get_logger
@@ -1386,6 +1387,7 @@ async def add_contacts(
         added = sum(1 for row in written if row[0])
         duplicate += len(batch) - added
     if added:
+        await register_planned_work(session, tenant_id=tenant_id)
         await line_types.queue_lookup(session, tenant_id=tenant_id, campaign_id=campaign_id)
     return {"added": added, "malformed": malformed, "duplicate": duplicate, "foreign": foreign}
 

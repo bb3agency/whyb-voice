@@ -267,15 +267,14 @@ class _NoHttp:
         raise AssertionError("a suppressed address must not reach the provider")
 
 
-async def _block(address: str) -> None:
+async def _block(address: str, *, kind: str = "hard_bounce") -> None:
     async with untenanted_session() as session:
         await session.execute(
             text(
                 "INSERT INTO email_suppressions (id, address, state, last_event, last_event_at, "
-                "blocked_at) VALUES (gen_random_uuid(), :a, 'hard_bounce', 'email.bounced', "
-                "now(), now())"
+                "blocked_at) VALUES (gen_random_uuid(), :a, :k, 'email.bounced', now(), now())"
             ),
-            {"a": address},
+            {"a": address, "k": kind},
         )
 
 
@@ -420,6 +419,52 @@ async def test_the_owner_can_clear_everyone_the_account_is_waiting_for() -> None
             assert answer.status_code == 200, answer.text
     assert answer.json()["bouncing"] == []
     assert [b["address"] for b in seen.json()["bouncing"]] == [staff], seen.text
+
+
+@pytest.mark.parametrize("typed_as", ["invitation", "team_address"])
+async def test_typing_an_address_does_not_undo_what_its_reader_told_our_email_service(
+    typed_as: str,
+) -> None:
+    """A block is for every account, and any address can be typed as one of these two."""
+    tenant_id, _slug, token = await _make_tenant()
+    address = _address()
+    async with tenant_session(tenant_id) as session:
+        await session.execute(
+            text(
+                "INSERT INTO invitations (id, tenant_id, email, role, token_hash) "
+                "VALUES (gen_random_uuid(), :t, :a, 'staff', :h)"
+                if typed_as == "invitation"
+                else "INSERT INTO team_alert_contacts (id, tenant_id, channel, address) "
+                "VALUES (gen_random_uuid(), :t, 'email', :a)"
+            ),
+            {"t": tenant_id, "a": address}
+            | ({"h": uuid.uuid4().hex} if typed_as == "invitation" else {}),
+        )
+    await _block(address, kind="complaint")
+    headers = {"Authorization": f"Bearer {token}"}
+    async with _client() as http:
+        shown = await http.get("/v1/notifications/email-health", headers=headers)
+        refused = await http.post(
+            "/v1/notifications/email-health/retry", headers=headers, json={"address": address}
+        )
+    assert [b["reason"] for b in shown.json()["bouncing"]] == ["blocked"]
+    assert refused.json()["type"].endswith("/email_address_not_confirmed"), refused.text
+    assert await _state(address) == "complaint"
+
+
+async def test_somebody_who_signs_in_with_the_address_can_have_it_tried_again() -> None:
+    tenant_id, _slug, token = await _make_tenant()
+    address = await _owner_email(tenant_id)
+    await _block(address, kind="complaint")
+    headers = {"Authorization": f"Bearer {token}"}
+    async with _client() as http:
+        shown = await http.get("/v1/notifications/email-health", headers=headers)
+        retried = await http.post(
+            "/v1/notifications/email-health/retry", headers=headers, json={"address": address}
+        )
+    assert [b["reason"] for b in shown.json()["bouncing"]] == ["spam"]
+    assert retried.status_code == 200, retried.text
+    assert await _state(address) == "cleared"
 
 
 async def _staff(tenant_id: uuid.UUID) -> uuid.UUID:

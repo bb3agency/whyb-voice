@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from apps.api.core.errors import ProblemError
 from apps.api.db.base import uuid7
+from apps.api.kb.uploads import DELETE_KB_UPLOAD_OBJECTS_JOB
 from apps.api.reliability.service import enqueue_outbox
 from apps.api.teach import facts as fact_store
 from apps.api.teach import pinned as pinned_store
@@ -194,6 +195,16 @@ async def start_teaching(
 _OPEN_STATUSES: Final = ("queued", "sorting", "ready")
 
 
+async def drop_voice_note(session: AsyncSession, *, tenant_id: UUID, teaching_id: UUID) -> None:
+    """Delete the sound of a teaching nobody will hear again, once this commits. Its object lies
+    in the knowledge folder under the teaching's own id (`teach/routes.teach_upload`)."""
+    await enqueue_outbox(
+        session,
+        job=DELETE_KB_UPLOAD_OBJECTS_JOB,
+        payload={"tenant_id": str(tenant_id), "upload_id": str(teaching_id)},
+    )
+
+
 async def open_teaching(session: AsyncSession, *, requested_by: UUID | None) -> Teaching | None:
     """The newest teaching this person asked for that is being sorted or waits for review:
     what Pip was asked to teach lands here on the Knowledge base screen (D-821). Voice notes
@@ -219,13 +230,15 @@ async def discard(session: AsyncSession, teaching_id: UUID) -> Teaching:
             text(
                 "UPDATE kb_teachings SET status = 'discarded', updated_at = now() "
                 "WHERE id = :id AND status NOT IN ('saved', 'discarded') "
-                f"RETURNING {_COLUMNS}"
+                f"RETURNING {_COLUMNS}, object_key, tenant_id"
             ),
             {"id": teaching_id},
         )
     ).first()
     if row is None:
         return await get_teaching(session, teaching_id)
+    if row.object_key is not None:
+        await drop_voice_note(session, tenant_id=row.tenant_id, teaching_id=teaching_id)
     return _teaching_of(row)
 
 
@@ -332,6 +345,7 @@ __all__ = [
     "Teaching",
     "clean_words",
     "discard",
+    "drop_voice_note",
     "get_teaching",
     "open_teaching",
     "save",

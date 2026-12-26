@@ -42,6 +42,7 @@ from apps.api.billing.list_rates import (
     card_is_scheduled,
     card_list_rate,
     card_with_rates,
+    exact_rate,
     notice_refusal,
     pack_rate_key,
     pending_cards,
@@ -362,6 +363,15 @@ async def test_money_sent_as_a_json_number_is_refused() -> None:
         response = await http.post(PATH, json=body, headers=_headers(token, at))
     assert response.status_code == 422, response.text
     assert "decimal string" in response.text
+
+
+@pytest.mark.parametrize("typed", ["100000000", "9" * 400, "1e999"])
+def test_a_price_no_column_holds_is_refused_as_a_price(typed: str) -> None:
+    """It was an error page: the check for a price finer than the column cannot be asked of a
+    number this long, and one a little shorter was refused by the database."""
+    with pytest.raises(ValueError, match="below ₹100000000"):
+        exact_rate(typed)
+    assert exact_rate("99999999.9999") == Decimal("99999999.9999")
 
 
 async def test_money_finer_than_the_column_is_refused_rather_than_rounded() -> None:

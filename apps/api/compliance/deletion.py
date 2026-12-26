@@ -136,7 +136,7 @@ lightly, so both halves are mechanisms and not wording:
 
 * **A clock.** `retention_policies.data_category` gained `kb` (migration c4d1f7b83e26).
   The nightly sweep deletes SUPERSEDED and REJECTED versions past the tenant's TTL, never
-  the live one, and never one the engine still holds a handle for.
+  the live one, each with the file it was read from (`workers/retention._sweep_kb_versions`).
 * **A search.** `execute_deletion_request` now looks for the subject's number in the
   tenant's knowledge documents — digits-normalised, because a client pastes "98765 43210"
   and never an E.164 string — and records the count in the proof.

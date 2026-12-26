@@ -12,11 +12,18 @@ import uuid
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
+import pytest
 from apps.api.analytics import proof
 from apps.api.billing import history, tier_routes, wallet, wallet_routes
 from apps.api.billing.credit_expiry import CREDIT_EXPIRY_LABEL, CREDIT_EXPIRY_META_KIND
 from apps.api.billing.plans import IST, ist_billing_month
-from apps.api.billing.service import get_balance
+from apps.api.billing.service import (
+    ADJUSTMENT_META_KIND,
+    CREDIT_EXPIRY_RESTATED_META_KIND,
+    DISPUTE_HOLD_KIND,
+    DISPUTE_RELEASE_KIND,
+    get_balance,
+)
 from apps.api.db.session import tenant_session
 from apps.api.notifications import daily_summary
 from sqlalchemy import text
@@ -118,3 +125,17 @@ def test_an_expiry_row_is_labelled_credit_expired_in_the_ledger() -> None:
     label = wallet_routes._entry_label(reason="adjustment", kind=CREDIT_EXPIRY_META_KIND)
     assert label == CREDIT_EXPIRY_LABEL == "Credit expired"
     assert wallet_routes._entry_label(reason="adjustment", kind=None) is None
+
+
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [
+        (DISPUTE_HOLD_KIND, "Held for a payment dispute"),
+        (DISPUTE_RELEASE_KIND, "Back after a payment dispute"),
+        (CREDIT_EXPIRY_RESTATED_META_KIND, "Expired credit put back"),
+        # Only what a person corrected reads as the screen's "Correction we made".
+        (ADJUSTMENT_META_KIND, None),
+    ],
+)
+def test_a_row_no_person_wrote_is_not_called_a_correction(kind: str, label: str | None) -> None:
+    assert wallet_routes._entry_label(reason="adjustment", kind=kind) == label

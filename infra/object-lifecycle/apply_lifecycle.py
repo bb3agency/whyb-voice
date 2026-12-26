@@ -70,7 +70,8 @@ BODIES_PREFIX = "webhook-bodies/"
 # `webhook-bodies/`': these objects are the LIVE artefact behind a published knowledge
 # source, so an expiry short enough to be a retention mechanism would delete the document a
 # client's agent answers from and the file a reviewer opens. They are removed on purpose in
-# two ways instead — a client deleting the upload (`kb/uploads.remove_upload`, by prefix)
+# three ways instead — a client deleting the upload (`kb/uploads.remove_upload`, by prefix),
+# the `kb` retention period of a superseded version (`workers/retention._sweep_kb_versions`)
 # and a tenant erasure or offboarding (by the same tenant prefix every other object uses).
 # What this rule bounds is the residue neither of those names: an object stored by a
 # request whose transaction then rolled back.
