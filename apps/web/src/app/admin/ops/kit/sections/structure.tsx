@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarClock, MessageCircle, PhoneCall, Tag } from "lucide-react";
+import { CalendarClock, Megaphone, MessageCircle, PhoneCall, Tag } from "lucide-react";
 
-import { AnnouncementBar } from "@/components/arc/announcement-bar";
+import { NoticePill } from "@/components/noticePill";
 import { ButtonGroup, SplitButton } from "@/components/arc/button-group";
 import type { FeedbackStatus } from "@/components/arc/feedback";
 import { FilterToolbar, SelectionBar } from "@/components/arc/filter-toolbar";
@@ -218,12 +218,15 @@ export function StructureSection() {
           </HoverCard>
         </KitDemo>
 
-        <KitDemo label="AnnouncementBar · info, warn, critical" wide>
+        <KitDemo label="NoticePill · news, look, stop" wide>
           <div className="space-y-2">
             {announcement ? (
-              <AnnouncementBar
-                title="Calls on 26 October may take a few seconds longer to connect."
-                detail="We are moving to a faster network between 2 and 3 am."
+              <NoticePill
+                icon={Megaphone}
+                tone="news"
+                title="Slower calls"
+                brief="26 October, 2 to 3 am"
+                details="We are moving to a faster network. Calls may take a few seconds longer to connect."
                 action={{ href: "#structure", label: "Read more" }}
                 onDismiss={() => setAnnouncement(false)}
               />
@@ -232,8 +235,8 @@ export function StructureSection() {
                 Show the announcement again
               </button>
             )}
-            <AnnouncementBar tone="warn" title="Only 12 free minutes left." detail="Add credit to keep your agents answering." action={{ href: "#structure", label: "Add credit" }} />
-            <AnnouncementBar tone="critical" title="Outbound calling is paused for every account." detail="Inbound calls are answered as usual." />
+            <NoticePill icon={Tag} tone="look" title="Only 12 free minutes left" brief="Add credit to keep your agents answering." action={{ href: "#structure", label: "Add credit" }} />
+            <NoticePill icon={PhoneCall} tone="stop" title="Outgoing calls are paused" brief="Incoming calls are answered as usual" />
           </div>
         </KitDemo>
 

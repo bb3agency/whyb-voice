@@ -6,7 +6,8 @@ import type {
 } from "@/lib/api/announcements";
 import { plainWords } from "@/lib/plainWords";
 
-/** `announcements/models.MAX_MESSAGE_CHARS`; the server refuses one character more. */
+/** `announcements/models.MAX_HEADLINE_CHARS` and `MAX_MESSAGE_CHARS`; the server refuses one character more. */
+export const MAX_HEADLINE_CHARS = 32;
 export const MAX_MESSAGE_CHARS = 280;
 /** `announcements/schemas.MAX_LINK_CHARS` and `MAX_LINK_LABEL_CHARS`. */
 export const MAX_LINK_CHARS = 500;
@@ -16,6 +17,7 @@ export type Tone = AdminAnnouncement["tone"];
 export type Audience = AdminAnnouncement["audience"];
 
 export type AnnouncementDraft = {
+  headline: string;
   message: string;
   linkUrl: string;
   linkLabel: string;
@@ -30,6 +32,7 @@ export type AnnouncementDraft = {
 };
 
 export const EMPTY_DRAFT: AnnouncementDraft = {
+  headline: "",
   message: "",
   linkUrl: "",
   linkLabel: "",
@@ -43,6 +46,7 @@ export const EMPTY_DRAFT: AnnouncementDraft = {
 
 export function draftFrom(row: AdminAnnouncement): AnnouncementDraft {
   return {
+    headline: row.headline ?? "",
     message: row.message,
     linkUrl: row.link_url ?? "",
     linkLabel: row.link_label ?? "",
@@ -82,10 +86,13 @@ export function linkProblem(link: string): string | null {
   return "Use a full https:// address, or a console page starting with / (for example /billing).";
 }
 
-export type DraftErrors = Partial<Record<"message" | "linkUrl" | "linkLabel" | "target" | "startsAt" | "endsAt", string>>;
+export type DraftErrors = Partial<Record<"headline" | "message" | "linkUrl" | "linkLabel" | "target" | "startsAt" | "endsAt", string>>;
 
 export function validateDraft(draft: AnnouncementDraft): DraftErrors {
   const errors: DraftErrors = {};
+  const words = messageLength(draft.headline);
+  if (words === 0) errors.headline = "Say what it is in a few words.";
+  else if (words > MAX_HEADLINE_CHARS) errors.headline = `Keep it to ${MAX_HEADLINE_CHARS} characters.`;
   const length = messageLength(draft.message);
   if (length === 0) errors.message = "Write the message clients will read.";
   else if (length > MAX_MESSAGE_CHARS)
@@ -109,6 +116,7 @@ export function validateDraft(draft: AnnouncementDraft): DraftErrors {
 
 export function createInput(draft: AnnouncementDraft): AnnouncementInput {
   return {
+    headline: normaliseMessage(draft.headline),
     message: normaliseMessage(draft.message),
     link_url: draft.linkUrl.trim() || null,
     link_label: draft.linkLabel.trim() || null,
@@ -126,6 +134,7 @@ export function createInput(draft: AnnouncementDraft): AnnouncementInput {
  */
 export function updateInput(before: AnnouncementDraft, after: AnnouncementDraft): AnnouncementUpdate {
   const change: AnnouncementUpdate = {};
+  if (normaliseMessage(after.headline) !== normaliseMessage(before.headline)) change.headline = normaliseMessage(after.headline);
   if (normaliseMessage(after.message) !== normaliseMessage(before.message)) change.message = normaliseMessage(after.message);
   if (after.linkUrl.trim() !== before.linkUrl.trim()) change.link_url = after.linkUrl.trim() || null;
   if (after.linkLabel.trim() !== before.linkLabel.trim()) change.link_label = after.linkLabel.trim() || null;
@@ -142,7 +151,7 @@ export function updateInput(before: AnnouncementDraft, after: AnnouncementDraft)
   return change;
 }
 
-/** `dot`: the colour the strip itself wears for that tone. */
+/** `dot`: the colour the notice itself wears for that tone. */
 export const TONE_OPTIONS: { value: Tone; label: string; hint: string; dot: string }[] = [
   { value: "info", dot: "bg-info", label: "Information", hint: "News or a change worth knowing about." },
   { value: "success", dot: "bg-success", label: "Good news", hint: "Something fixed or newly available." },

@@ -13,6 +13,7 @@ import { OfflineBanner } from "@/components/offline";
 import { PaperworkProvider } from "@/components/paperwork/PaperworkDialog";
 import { UpdatedAgreements } from "@/components/paperwork/UpdatedAgreements";
 import { PhoneServiceBanner } from "@/components/phoneService";
+import { ShellNotices } from "@/components/shellNotices";
 import { MAIN_CONTENT_ID, SHELL_MAIN_CLASS, SHELL_RAIL_CLASS, SkipLink } from "@/components/ui";
 import { LeaveGuard } from "@/components/leaveGuard";
 import { MainFocus } from "@/lib/mainFocus";
@@ -26,7 +27,6 @@ import { ClientShellFallback } from "./ClientShellFallback";
 import { ClientSidebar } from "./ClientSidebar";
 import { ClientTopHeader, CreditStrip } from "./ClientTopHeader";
 import { PhoneBar } from "./PhoneBar";
-import { ShellNotices } from "./ShellNotices";
 import { TrialBanner } from "./TrialBanner";
 import { ViewAsBanner } from "./ViewAsBanner";
 import { WrongAccountRedirect } from "./WrongAccountRedirect";
@@ -99,23 +99,12 @@ export default function ClientRealmLayout({
             <WrongAccountRedirect slug={slug} />
               {/* Whose account an operator is in: over everything, and never folded away. */}
               <ViewAsBanner slug={slug} />
-              {/* About the whole window rather than this screen, so above the bar. Each draws
-                  nothing on an ordinary day. */}
-              <ShellNotices place="frame">
-                <Notices slug={slug} />
-              </ShellNotices>
               {guide ? null : <ClientTopHeader slug={slug} onMenuToggle={() => setIsMobileOpen(true)} />}
             <div className="flex min-h-0 flex-1">
             {guide ? null : (
               <ClientSidebar slug={slug} isMobileOpen={isMobileOpen} onClose={() => setIsMobileOpen(false)} />
             )}
             <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-              {/* Phones only: the bar has no room for the credit chip there. */}
-              {guide ? null : (
-                <FrameGuard part="credit strip">
-                  <CreditStrip slug={slug} />
-                </FrameGuard>
-              )}
               {/* `tabIndex={-1}` is what makes `SkipLink` actually skip: following a
                   fragment scrolls to the target but only MOVES FOCUS if the target is
                   focusable, so without it the next Tab resumes inside the navigation the
@@ -125,9 +114,6 @@ export default function ClientRealmLayout({
                 tabIndex={-1}
                 className={guide ? GUIDE_MAIN_CLASS : SHELL_MAIN_CLASS}
               >
-                <ShellNotices place="page">
-                  <Notices slug={slug} />
-                </ShellNotices>
                 {/* THE DOOR. Inside the shell, so a locked-out client sees their own
                     console with a message in it rather than a bare error page — and
                     wrapping `children` rather than the layout, so the sidebar, the header
@@ -135,6 +121,11 @@ export default function ClientRealmLayout({
                     untouched unless the platform has actually refused us with a
                     maintenance 503. */}
                 <div className={guide ? "contents" : SHELL_RAIL_CLASS}>
+                  {/* About the whole console rather than this page, so over its title. Each draws
+                      nothing on an ordinary day. */}
+                  <ShellNotices>
+                    <Notices slug={slug} />
+                  </ShellNotices>
                   <ClientPageTop slug={slug}>
                     <MaintenanceGate>{children}</MaintenanceGate>
                   </ClientPageTop>
@@ -161,6 +152,10 @@ function Notices({ slug }: { slug: string }) {
       <OfflineBanner />
       <FrameGuard part="phone service notice">
         <PhoneServiceBanner />
+      </FrameGuard>
+      {/* Phones only: the bar has no room for the credit chip there. */}
+      <FrameGuard part="credit notice">
+        <CreditStrip slug={slug} />
       </FrameGuard>
       <FrameGuard part="maintenance notice">
         <MaintenanceBanner />

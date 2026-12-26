@@ -12,13 +12,11 @@ import { SHELL_BAR_ATTR } from "@/components/copilot/useSheetFit";
 import { BrandIcon } from "@/components/brand";
 import { LiveCallsPill, useLiveNow } from "@/components/console/liveCalls";
 import { FrameGuard } from "@/components/frameGuard";
+import { NoticePill } from "@/components/noticePill";
 import { BAR_STATUS } from "@/components/console/statusPill";
 import {
   NOTICE_DOT,
-  PRIMARY_BUTTON_SM,
-  SECONDARY_BUTTON_SM,
   SHELL_RAIL_CLASS,
-  SITE_STRIP,
   formatCount,
   formatCountOf,
   formatINR,
@@ -33,7 +31,8 @@ import {
   type Notification,
 } from "@/lib/api/notifications";
 import { useClientRealm } from "@/lib/api/session";
-import { creditLeftPhrase, minutesLeftPhrase, useWallet, walletState, type Wallet } from "@/lib/api/wallet";
+import { useMediaQuery } from "@/lib/useMediaQuery";
+import { creditLeftPhrase, minutesLeftPhrase, runwaySentence, useWallet, walletState, type Wallet } from "@/lib/api/wallet";
 import { usePersonDesktopAlerts } from "@/lib/desktopAlerts";
 
 import { AccountMenu } from "./AccountMenu";
@@ -295,7 +294,7 @@ function NotificationBell({ slug }: { slug: string }) {
 
 /**
  * The credit chip's phone twin: the bar has no room for the chip under `sm`, so on a phone
- * the same warning is a strip under the bar, one line and one button, on every screen but
+ * the same warning is a notice at the head of the page, one line and one button, on every screen but
  * the dashboard, whose "Next steps" already says it with the same button, and Billing, whose
  * balance and own Add credit stand right under it.
  */
@@ -304,32 +303,30 @@ export function CreditStrip({ slug }: { slug: string }) {
   const { session, href } = useClientRealm();
   const wallet = useWallet(session);
   const askOwner = useOnlyOwnerAddsCredit(session);
-  if (pathname === `/c/${slug}` || pathname === `/c/${slug}/billing`) return null;
+  // Not by a class: the notices are counted by what is drawn (`ShellNotices`).
+  const phone = useMediaQuery("(max-width: 639px)");
+  if (!phone || pathname === `/c/${slug}` || pathname === `/c/${slug}/billing`) return null;
   if (!wallet.data) return null;
   if (trialView(wallet.data) !== null) return null;
   const state = walletState(wallet.data);
   if (state !== "low" && state !== "stopped") return null;
   const stopped = state === "stopped";
+  const left = wallet.data.minutes_left?.length ? shortBalance(wallet.data) : null;
   return (
-    <div
-      role="status"
-      // One line beside a taller button stands level with it; two lines start at the top.
-      className={`${SITE_STRIP} sm:hidden ${askOwner ? "" : "items-center!"}`}
-    >
-      <span aria-hidden className={`${askOwner ? "mt-1.5" : ""} h-2 w-2 shrink-0 rounded-full ${NOTICE_DOT[stopped ? "stop" : "warn"]}`} />
-      <span className="min-w-0 flex-1 font-semibold">
-        {stopped ? HOME.creditStopped : HOME.creditLow}
-        {askOwner ? <span className="block font-normal text-ink-muted">{HOME.creditOwner}</span> : null}
-      </span>
-      {askOwner ? null : (
-        <Link
-          href={href(`/c/${slug}/billing?tab=credits`)}
-          className={`${stopped ? PRIMARY_BUTTON_SM : SECONDARY_BUTTON_SM} shrink-0`}
-        >
-          {HOME.creditAction}
-        </Link>
-      )}
-    </div>
+      <NoticePill
+        icon={WalletIcon}
+        tone={stopped ? "stop" : "look"}
+        title={stopped ? HOME.creditOut : (left ?? HOME.creditLow)}
+        brief={stopped ? HOME.creditStopped : left ? HOME.creditLow : undefined}
+        details={
+          <>
+            <p className="font-semibold text-ink">{stopped ? HOME.creditStopped : HOME.creditLow}</p>
+            {stopped ? null : <p className="mt-0.5">{runwaySentence(wallet.data.runway)}.</p>}
+            {askOwner ? <p className="mt-0.5">{HOME.creditOwner}</p> : null}
+          </>
+        }
+        action={askOwner ? undefined : { href: href(`/c/${slug}/billing?tab=credits`), label: HOME.creditAction }}
+      />
   );
 }
 

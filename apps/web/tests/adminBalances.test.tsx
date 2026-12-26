@@ -409,7 +409,7 @@ describe("outside the page", () => {
       ...routes(null),
       [BALANCES_PATH]: () => new Promise<Response>(() => undefined),
     });
-    expect((await screen.findByRole("status")).textContent).toContain("Calls may stop soon.");
+    expect((await screen.findByRole("status")).textContent).toContain("Calls may stop soon");
     cleanup();
     await renderAdminRoute(<BalancesStrip />, routes(balances([service({})])));
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());

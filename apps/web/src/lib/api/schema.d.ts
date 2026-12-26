@@ -21295,6 +21295,8 @@ export interface components {
             ended_at: string | null;
             /** Ends At */
             ends_at: string | null;
+            /** Headline */
+            headline: string | null;
             /**
              * Id
              * Format: uuid
@@ -21341,6 +21343,8 @@ export interface components {
             audience: "all" | "trial" | "paid" | "tenant" | "outbound";
             /** Ends At */
             ends_at?: string | null;
+            /** Headline */
+            headline?: string | null;
             /** Link Label */
             link_label?: string | null;
             /** Link Url */
@@ -21370,6 +21374,8 @@ export interface components {
         AnnouncementOut: {
             /** Ends At */
             ends_at: string | null;
+            /** Headline */
+            headline: string | null;
             /**
              * Id
              * Format: uuid
@@ -21394,14 +21400,16 @@ export interface components {
         };
         /**
          * AnnouncementUpdateIn
-         * @description A PATCH: only the fields sent change. `link_url`, `link_label` and `ends_at` may be
-         *     sent as null to clear them.
+         * @description A PATCH: only the fields sent change. `headline`, `link_url`, `link_label` and
+         *     `ends_at` may be sent as null to clear them.
          */
         AnnouncementUpdateIn: {
             /** Audience */
             audience?: ("all" | "trial" | "paid" | "tenant" | "outbound") | null;
             /** Ends At */
             ends_at?: string | null;
+            /** Headline */
+            headline?: string | null;
             /** Link Label */
             link_label?: string | null;
             /** Link Url */

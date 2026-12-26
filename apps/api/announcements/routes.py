@@ -53,6 +53,7 @@ def _audit_summary(row: AnnouncementAdminOut) -> dict[str, object]:
     return {
         "tone": row.tone,
         "audience": row.audience,
+        "headline": row.headline,
         "message": row.message,
         "link": row.link_url,
         "starts_at": row.starts_at.isoformat(),

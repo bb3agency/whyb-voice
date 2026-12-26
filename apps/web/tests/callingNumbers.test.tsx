@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CallingNumbers, WE_REGISTER } from "@/app/c/[slug]/verify-business/CallingNumbers";
-import { AnnouncementBar, platformAnnouncementProps } from "@/components/arc/announcement-bar";
+import { NoticePill, announcementNotice } from "@/components/noticePill";
 import { shortDay, type CallingNumberDeclaration } from "@/lib/api/autodialerNotice";
 import type { Me } from "@/lib/api/client";
 
@@ -199,6 +199,7 @@ describe("the banner that sends accounts to the card", () => {
   it("renders the D-941 announcement as the migration writes it, with its button", () => {
     // `alembic/versions/c4e1a9b7d305_*.py` NEW_MESSAGE / NEW_LABEL; the row is the source.
     const announcement = {
+      headline: null,
       message:
         "From 17 Nov, the law needs the numbers your agent calls from to be registered. " +
         "Confirm your calling numbers so your calls keep going.",
@@ -206,8 +207,8 @@ describe("the banner that sends accounts to the card", () => {
       link_url: "/verify-business#calling-numbers",
       link_label: "Confirm numbers",
     };
-    render(<AnnouncementBar {...platformAnnouncementProps(announcement)} />);
-    expect(screen.getByText(announcement.message)).toBeTruthy();
+    render(<NoticePill {...announcementNotice(announcement)} />);
+    expect(screen.getAllByText(announcement.message).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: "Confirm numbers" }).getAttribute("href")).toContain(
       "#calling-numbers",
     );

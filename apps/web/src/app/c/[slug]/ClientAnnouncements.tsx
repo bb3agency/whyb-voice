@@ -1,6 +1,6 @@
 "use client";
 
-import { AnnouncementBar, platformAnnouncementProps } from "@/components/arc/announcement-bar";
+import { NoticePill, announcementNotice } from "@/components/noticePill";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { useToast } from "@/components/arc/toast";
 import { useAnnouncements, useDismissAnnouncement, type AnnouncementList } from "@/lib/api/announcements";
@@ -27,8 +27,8 @@ export function consoleHref(
 const keptUnder = (slug: string) => `announcements.${slug}`;
 
 /**
- * The strip this account was shown last time, while the session is being checked: the frame then
- * opens with it, and the bar and the page under it do not drop when the real one stands. Inert,
+ * The notice this account was shown last time, while the session is being checked: the page then
+ * opens with it, and what is under it does not drop when the real one stands. Inert,
  * because nothing can be dismissed yet.
  */
 export function KeptAnnouncement({ slug }: { slug: string }) {
@@ -36,15 +36,14 @@ export function KeptAnnouncement({ slug }: { slug: string }) {
   const last = kept?.items[0];
   if (!last) return null;
   return (
-    // Where a short window draws the strips in the page (`ShellNotices`), this one stays away.
-    <div inert className="shrink-0 [@media(max-height:500px)]:hidden">
-      <AnnouncementBar {...platformAnnouncementProps(last)} role="region" onDismiss={() => undefined} />
+    <div inert className="mb-4 lg:mb-5">
+      <NoticePill {...announcementNotice(last)} role="region" onDismiss={() => undefined} />
     </div>
   );
 }
 
 /**
- * The announcement strip above the client top bar (D-869), mapped by `platformAnnouncementProps`
+ * The announcement at the head of the client's page (D-869), mapped by `announcementNotice`
  * so it reads exactly as the admin composer's preview: the most urgent one this account
  * has not dismissed (the server sends critical first), one at a time. Dismissing puts it
  * away for the whole account and the next one, if any, takes its place.
@@ -70,11 +69,11 @@ export function ClientAnnouncements({ slug }: { slug: string }) {
   const current = shown?.items.find((item) => item.id !== away);
   if (!current) return null;
   const viewingAs = Boolean(session.impersonateOrg);
-  const bar = platformAnnouncementProps(current);
+  const notice = announcementNotice(current);
   return (
-    <AnnouncementBar
-      {...bar}
-      action={bar.action && { ...bar.action, href: consoleHref(bar.action.href, slug, href) }}
+    <NoticePill
+      {...notice}
+      action={notice.action && { ...notice.action, href: consoleHref(notice.action.href, slug, href) }}
       onDismiss={
         !access.allowed && !viewingAs
           ? undefined

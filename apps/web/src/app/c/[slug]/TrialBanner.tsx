@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Sparkles } from "lucide-react";
 
-import { AnnouncementBar } from "@/components/arc/announcement-bar";
 import { Popover } from "@/components/arc/popover";
 import { UsageMeter } from "@/components/arc/usage-meter";
 import { BAR_STATUS } from "@/components/console/statusPill";
+import { NoticePill } from "@/components/noticePill";
 import { TrialMeter, trialShareLeft } from "@/components/illustration/trialMeter";
 import { FIELD_LABEL, PRIMARY_BUTTON, formatCount, istDateStamp } from "@/components/ui";
 import { useClientRealm } from "@/lib/api/session";
@@ -25,7 +26,7 @@ import { HOME, TRIAL } from "./_ui/copy";
 
 /**
  * The free trial in the shell: a chip in the top bar while it runs (D-536, D-697), and a
- * one-line strip above the bar ONLY when it needs acting on — the last day, under a tenth
+ * one-line notice at the head of the page ONLY when it needs acting on — the last day, under a tenth
  * of the free minutes, or a test-calls trial that ended unpaid.
  *
  * The full-width strip on every screen is gone: on a phone it took half the first screen
@@ -66,7 +67,7 @@ export type TrialUrgency =
   | { kind: "last-day"; endsToday: boolean }
   | { kind: "low-minutes"; minutesLeft: number };
 
-/** The one thing worth a strip above the bar, or null on an ordinary trial day. */
+/** The one thing worth a notice, or null on an ordinary trial day. */
 export function trialUrgency(view: TrialView | null, now: Date = new Date()): TrialUrgency | null {
   if (view === null) return null;
   if (view.kind === "ended") return { kind: "ended" };
@@ -80,13 +81,26 @@ export function trialUrgency(view: TrialView | null, now: Date = new Date()): Tr
 function urgencyHeadline(urgency: TrialUrgency): string {
   switch (urgency.kind) {
     case "ended":
-      return "Your free trial has ended.";
+      return "Your free trial has ended";
     case "last-day":
       // The last 24 hours can cross midnight in India, so "today" is said only when it is.
-      return urgency.endsToday ? "Your trial ends today." : "Your trial ends tomorrow.";
+      return urgency.endsToday ? "Your trial ends today" : "Your trial ends tomorrow";
     case "low-minutes":
-      if (urgency.minutesLeft <= 0) return "Your free minutes are used up.";
-      return `Only ${urgency.minutesLeft} free ${urgency.minutesLeft === 1 ? "minute" : "minutes"} left.`;
+      if (urgency.minutesLeft <= 0) return "Your free minutes are used up";
+      return `Only ${urgency.minutesLeft} free ${urgency.minutesLeft === 1 ? "minute" : "minutes"} left`;
+  }
+}
+
+/** The same in the few words that follow "Free trial" on the line. */
+function urgencyBrief(urgency: TrialUrgency): string {
+  switch (urgency.kind) {
+    case "ended":
+      return "Has ended";
+    case "last-day":
+      return urgency.endsToday ? "Ends today" : "Ends tomorrow";
+    case "low-minutes":
+      if (urgency.minutesLeft <= 0) return "Minutes used up";
+      return `${urgency.minutesLeft} ${urgency.minutesLeft === 1 ? "minute" : "minutes"} left`;
   }
 }
 
@@ -111,7 +125,7 @@ function writeClosed(key: string): void {
   }
 }
 
-/** Mounted in the client shell above the top bar. */
+/** Mounted among the client shell's notices. */
 export function TrialBanner() {
   const { session, href } = useClientRealm();
   const wallet = useWallet(session);
@@ -160,18 +174,17 @@ export function TrialStrip({
       : "Add credit to keep your agents answering.";
 
   return (
-    <AnnouncementBar
-      tone="warn"
-      title={
-        asksForCredit && askOwner ? (
-          <>
-            {urgencyHeadline(urgency)} <span className="font-normal">{HOME.creditOwner}</span>
-          </>
-        ) : (
-          urgencyHeadline(urgency)
-        )
+    <NoticePill
+      icon={Sparkles}
+      tone="look"
+      title="Free trial"
+      brief={urgencyBrief(urgency)}
+      details={
+        <>
+          <p className="font-semibold text-ink">{urgencyHeadline(urgency)}</p>
+          <p className="mt-0.5">{asksForCredit && askOwner ? HOME.creditOwner : tail}</p>
+        </>
       }
-      detail={asksForCredit && askOwner ? undefined : tail}
       action={asksForCredit && !askOwner ? { href: creditsHref, label: HOME.creditAction } : undefined}
       dismissLabel="Close until tomorrow"
       onDismiss={() => {

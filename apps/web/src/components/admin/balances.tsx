@@ -16,7 +16,8 @@ import { Section, TEXT_ACTION } from "@/components/console/section";
 import { STATE_DOT, StatusPill } from "@/components/console/statusPill";
 import { Wallet } from "lucide-react";
 
-import { NOTICE_DOT, SITE_STRIP, formatIST, type NoticeTone } from "@/components/ui";
+import { NoticePill } from "@/components/noticePill";
+import { NOTICE_DOT, formatIST, type NoticeTone } from "@/components/ui";
 import {
   callsAtRisk,
   cannotSayForCalls,
@@ -200,29 +201,23 @@ export function BalancesStrip() {
   if (shown === null || pathname === "/admin" || pathname === BALANCES_HREF) return null;
   const more = risky.length - 1;
   const stopped = data?.calls_stopped ? stoppedNames(data) : [];
-  const first = shown === "stopped" ? (stopped[0] ?? risky[0]?.name) : risky[0]?.name;
+  const says = `${risky[0] ? stateSentence(risky[0]) : stopped.length > 0 ? stoppedLine(data!) : ""}${more > 0 ? ` And ${more} more.` : ""}`;
+  const title = shown === "stopped" ? "Calls have stopped" : "Calls may stop soon";
   return (
-    <div role="status" className={SITE_STRIP}>
-      <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${NOTICE_DOT.stop}`} />
-      <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <span className="font-semibold">
-          {shown === "stopped" ? "Calls have stopped." : "Calls may stop soon."}
-        </span>{" "}
-        {/* On a phone the bar stands over every page, so it names the first service and where to look. */}
-        {first ? <span className="sm:hidden">{first}.</span> : null}
-        <span className="max-sm:hidden">
-          {risky[0] ? stateSentence(risky[0]) : stopped.length > 0 ? stoppedLine(data!) : ""}
-          {more > 0 ? ` And ${more} more.` : ""}
-        </span>{" "}
-        <Link
-          href={BALANCES_HREF}
-          className="font-semibold underline underline-offset-2 hover:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-        >
-          Open
-          {/* Heard, not seen: with it the bar was two lines on a phone. */}
-          <span className="max-sm:sr-only"> balances</span>
-        </Link>
-      </p>
-    </div>
+    <NoticePill
+      icon={Wallet}
+      tone="stop"
+      title={title}
+      brief={says}
+      details={
+        says ? (
+          <>
+            <p className="font-semibold text-ink">{title}</p>
+            <p className="mt-0.5">{says}</p>
+          </>
+        ) : undefined
+      }
+      action={{ href: BALANCES_HREF, label: "Open", about: "balances" }}
+    />
   );
 }
