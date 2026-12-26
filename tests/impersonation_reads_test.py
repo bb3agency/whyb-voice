@@ -76,6 +76,8 @@ ADMIN_CONSOLE_GETS: dict[str, str] = {
     # own journey is GET /v1/new-number, org:read.
     "/v1/admin/new-numbers": "every client on its way to a number of its own",
     "/v1/admin/new-numbers/{tenant_id}": "one client's number journey, read by an operator",
+    # D-1225: a client's own requests and our answers are GET /v1/client-requests, org:read.
+    "/v1/admin/client-requests": "what every client asked us for, answered by an operator",
     "/v1/ops/call-mistakes/speech-heals": (
         "every client's speech habits the healer fixed: the same operator board as "
         "/v1/ops/call-mistakes"

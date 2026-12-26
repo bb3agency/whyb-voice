@@ -171,7 +171,7 @@ export function AlertsScreen() {
           none of them is drawn with a general one that changes a moment later. */}
       <AfterNotices ready={answered(health) && answered(copy) && answered(roster)} label="Loading your alerts">
         <RestrictionNote
-          reason={write.reason ?? (viewing ? "Each person sets their own alerts when they are signed in, so none show here." : null)}
+          reason={write.reason ?? (viewing ? "Each person sets their own alerts in their own sign-in." : null)}
         />
         {viewing ? null : <AlertTable settings={settings} />}
         <SentenceList>
