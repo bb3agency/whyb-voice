@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 import uuid
 from decimal import Decimal
 from typing import Any
@@ -575,6 +576,8 @@ async def test_a_closed_accounts_sub_account_is_deleted_once_it_is_empty(
             yield t
 
     monkeypatch.setattr(carrier_jobs, "resumed_walk", only_these)
+    # Calls run on the backup engine meanwhile: a closed client's account is no less to be deleted.
+    monkeypatch.setattr(get_settings(), "engine", "bolna")
     tally = await carrier_jobs.check_carrier_accounts({})
     assert '"closed": 1' in tally and '"fine": 1' in tally
     assert plivo.deleted_subaccounts == [(sub, "false")]
@@ -586,11 +589,13 @@ async def test_a_closed_accounts_sub_account_is_deleted_once_it_is_empty(
     assert await close_carrier_account(tenant_id) == "none"
 
 
-async def test_the_check_does_nothing_off_plivo_and_counts_what_it_could_not_read(
+async def test_the_check_does_nothing_without_plivos_keys_and_counts_what_it_could_not_read(
     plivo: PlivoReseller, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(get_settings(), "engine", "bolna")
-    assert '"fine": 0' in await carrier_jobs.check_carrier_accounts({})
+    token = get_settings().plivo_auth_token
+    monkeypatch.setattr(get_settings(), "plivo_auth_token", None)
+    assert not any(json.loads(await carrier_jobs.check_carrier_accounts({})).values())
+    monkeypatch.setattr(get_settings(), "plivo_auth_token", token)
     _on_plivo(monkeypatch)
     tenant_id = await _org()
     await ensure_carrier_account(tenant_id)
