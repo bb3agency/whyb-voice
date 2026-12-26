@@ -8,6 +8,7 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
+import { SentenceList } from "@/components/callSentence";
 import { Panel, PanelSections } from "@/components/console/panel";
 
 import { openFold } from "../../../campaigns/FoldSection";
@@ -160,5 +161,20 @@ export function RowParts({ children }: { children: ReactNode }) {
     <Panel className={`rounded-none! border-0! bg-transparent! p-0! ${FOLDING_PARTS}`}>
       <PanelSections className="*:empty:hidden">{children}</PanelSections>
     </Panel>
+  );
+}
+
+/** The parts of one row as cards of their own: the row's room is the page's colour, so they stand apart. */
+export function RowCards({ children }: { children: ReactNode }) {
+  return <div className="-mx-(--panel-x) -my-(--panel-y) space-y-3 rounded-b-[inherit] bg-app p-3 sm:p-4">{children}</div>;
+}
+
+/** A card of sentences, with the name a screen reader finds it by: its rows say what it holds. */
+export function SentenceCard({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-24">
+      <h3 className="sr-only">{title}</h3>
+      <SentenceList>{children}</SentenceList>
+    </section>
   );
 }

@@ -274,3 +274,41 @@ export function ValueChip({
     </>
   );
 }
+
+/** A value in a sentence with a list to pick from: the browser's own list opens on a press, which on a
+ *  phone is the phone's. Nothing is saved by it, so it stands where a sentence narrows what is shown. */
+export function PickChip({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <span
+      data-chip=""
+      className="relative mx-0.5 inline-flex max-w-full items-center gap-1.5 rounded-[0.5625rem] bg-brand-soft px-2.5 py-1 align-middle text-body leading-snug font-semibold text-brand-strong has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2"
+    >
+      <span aria-hidden className="min-w-0 [overflow-wrap:anywhere]">
+        {options.find((option) => option.value === value)?.label}
+      </span>
+      <ChevronDown aria-hidden className="h-3 w-3 shrink-0 opacity-70" strokeWidth={3} />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 touch:-inset-y-2 touch:h-[calc(100%+1rem)]"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}

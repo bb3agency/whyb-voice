@@ -22,6 +22,9 @@
  * open this screen, so the server's 403 rendered by `ProblemNotice` is the enforcement.
  */
 
+import { useId, useRef, useState } from "react";
+import { Volume2 } from "lucide-react";
+
 import { useActionFeedback } from "@/components/arc/feedback";
 import { NumberField } from "@/components/arc/number-field";
 import {
@@ -32,11 +35,14 @@ import {
   useRowChange,
   useRowEditor,
 } from "@/components/callHandlingRows";
-import { AgentVoiceRows } from "@/components/callHandlingVoiceRows";
+import { AgentVoiceRows, SOUND_SAMPLE_NOTE } from "@/components/callHandlingVoiceRows";
+import { RowInfo, SentenceRow } from "@/components/callSentence";
+import { Panel } from "@/components/console/panel";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
-import { ProblemNotice, Skeleton, formatCallCap } from "@/components/ui";
-import { SettingRows } from "@/components/console/settingRow";
-import { ClientEngineVoices } from "@/components/engineCatalogueList";
+import { PRIMARY_BUTTON_SM, ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatCallCap } from "@/components/ui";
+import { ClientEngineVoices, VoiceAudition } from "@/components/engineCatalogueList";
+import { VoicePreviewButton } from "@/components/voicePreviewButton";
+import type { Agent } from "@/lib/api/agents";
 import {
   callsFollow,
   othersWithOwn,
@@ -44,19 +50,43 @@ import {
   useOrganizationCallHandling,
   useSaveCallHandling,
 } from "@/lib/api/callHandling";
-import { useEngineCatalogue } from "@/lib/api/engineCatalogue";
+import { clientCatalogueAudience, useEngineCatalogue, useHeldVoiceRead } from "@/lib/api/engineCatalogue";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useLanes, useSetMyCallCap, type PendingState } from "@/lib/api/publishing";
 import { useClientSession } from "@/lib/api/session";
+import { CLIENT_PREVIEW_PATH } from "@/lib/api/voicePreview";
+import { unspokenNote } from "@/lib/voiceShelf";
+
 import { useRowSurface } from "../rowSurface";
+import { VoiceNow } from "./publishing";
 
 /**
- * The voice platform's own voices as cards, with a save that appears only once the choice
- * differs from the saved voice (`ClientEngineVoices`).
+ * THE VOICE: what callers hear, a way to listen to it, and, once asked for, the voices to choose
+ * from (`ClientEngineVoices`), whose save closes them. An agent without a voice opens on them.
  */
-export function VoiceChoice({ agentId, state }: { agentId: string; state: PendingState }) {
+export function VoiceChoice({ agent, state, creditHref }: { agent: Agent; state: PendingState; creditHref: string }) {
   const session = useClientSession();
+  const agentId = agent.id;
   const catalogue = useEngineCatalogue(session);
+  const write = useWriteAccess(session, "org:manage", "choose this agent's voice");
+  const mayChoose = write.unknown || write.reason === null;
+  const voiceId = agent.engine_voice_id ?? null;
+  const held = useHeldVoiceRead(session, clientCatalogueAudience(session), agentId, voiceId, catalogue.data);
+  const saved = held.voice ?? catalogue.data?.voices.find((entry) => entry.voice_id === voiceId) ?? null;
+  const toChoose = voiceId === null || held.unnamed;
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const open = asked ?? toChoose;
+  const [made, setMade] = useState(open);
+  if (open && !made) setMade(true);
+  const opener = useRef<HTMLButtonElement>(null);
+  const listId = useId();
+  const warning = saved
+    ? [saved.standing === "offered" ? null : saved.reason, unspokenNote(saved, agent.language_primary)].filter(Boolean).join(" ") || null
+    : held.unnamed
+      ? `This agent's voice is no longer on the list.${mayChoose ? " Pick another." : ""}`
+      : voiceId === null && catalogue.data
+        ? `It needs a voice before it can take or make calls.${mayChoose ? " Pick one." : ""}`
+        : null;
 
   // THE VOICE SECTION, DECLARED TO THE ASSISTANT: which voice callers hear. The choice itself
   // is made on the cards; nothing changes until the owner saves it.
@@ -77,7 +107,49 @@ export function VoiceChoice({ agentId, state }: { agentId: string; state: Pendin
     apply: () => undefined,
   });
 
-  return <ClientEngineVoices session={session} agentId={agentId} />;
+  return (
+    <Panel>
+      <VoiceNow
+        state={state}
+        published={agent.published}
+        creditHref={creditHref}
+        warning={warning}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {saved && saved.rung === "studio" && saved.offerable && write.reason === null && !write.unknown ? (
+              <VoiceAudition key={saved.voice_id} control={{ session, agentId }} voice={saved} />
+            ) : saved?.preview_available ? (
+              <VoicePreviewButton key={saved.voice_id} session={session} path={CLIENT_PREVIEW_PATH} voiceId={saved.voice_id} label={saved.label} noteBelow />
+            ) : null}
+            <button
+              ref={opener}
+              type="button"
+              aria-expanded={open}
+              aria-controls={listId}
+              className={open || !mayChoose ? SECONDARY_BUTTON_SM : PRIMARY_BUTTON_SM}
+              onClick={() => setAsked(!open)}
+            >
+              {open ? "Close" : !mayChoose ? "See the voices" : toChoose ? "Choose a voice" : "Change voice"}
+            </button>
+          </div>
+        }
+      />
+      <div id={listId} hidden={!open} className="mt-4 rounded-card bg-app p-3 sm:p-4 [&_.settings-enter]:bg-app">
+        {made ? (
+          <ClientEngineVoices
+            session={session}
+            agentId={agentId}
+            oneRung
+            onSaved={() => {
+              setAsked(false);
+              // The save bar held the keyboard's place and goes with the list.
+              opener.current?.focus({ preventScroll: true });
+            }}
+          />
+        ) : null}
+      </div>
+    </Panel>
+  );
 }
 
 /**
@@ -98,34 +170,42 @@ export function BackgroundSound({ agentId }: { agentId: string }) {
     successToast: (_data, variables) =>
       variables.scope === "all" ? "Saved for all your agents" : null,
   });
-  if (state.isLoading) return <Skeleton rows={1} />;
   if (!state.data) {
     return (
-      <ProblemNotice
-        what="Its background sound did not load."
-        error={state.error ?? new Error("Nothing came back.")}
-        onRetry={() => void state.refetch()}
-      />
+      <SentenceRow icon={Volume2} place="sea" plain>
+        {state.isLoading ? (
+          <Skeleton rows={1} />
+        ) : (
+          <ProblemNotice
+            what="Its background sound did not load."
+            error={state.error ?? new Error("Nothing came back.")}
+            onRetry={() => void state.refetch()}
+          />
+        )}
+      </SentenceRow>
     );
   }
   if (!callsFollow(state.data.bounds, "background_sound")) return null;
   const others = write.allowed && account.data ? othersWithOwn(account.data, agentId) : null;
   return (
-    <div className="space-y-2">
+    <SentenceRow icon={Volume2} place="sea">
       <ReadAgainFailed what="Its background sound did not load again." read={state} />
-      <SettingRows>
-        <AgentVoiceRows
-          idPrefix={`agent-${agentId}`}
-          rows={["sound"]}
-          data={state.data}
-          canChange={write.allowed}
-          status={feedback.status}
-          error={save.error}
-          others={others ?? undefined}
-          onSave={(changes, done, scope) => save.mutate({ scope, changes }, { onSuccess: done })}
-        />
-      </SettingRows>
-    </div>
+      Background sound is{" "}
+      <AgentVoiceRows
+        idPrefix={`agent-${agentId}`}
+        rows={["sound"]}
+        data={state.data}
+        canChange={write.allowed}
+        status={feedback.status}
+        error={save.error}
+        others={others ?? undefined}
+        onSave={(changes, done, scope) => save.mutate({ scope, changes }, { onSuccess: done })}
+      />
+      <RowInfo about="the background sound">
+        <p>A quiet office sound behind the agent&apos;s voice, so the call sounds like it comes from a busy front desk.</p>
+        <p>{SOUND_SAMPLE_NOTE}</p>
+      </RowInfo>
+    </SentenceRow>
   );
 }
 

@@ -157,7 +157,7 @@ export function WhatCallsCost({
               is NAMED so the sentence points at something a reader can find. */}
           The voice belongs to the agent, not to the account, and each call is
           charged at its agent&rsquo;s rate. You choose it yourself on the
-          agent&rsquo;s screen, under &ldquo;How it sounds&rdquo;.{" "}
+          agent&rsquo;s screen, under &ldquo;Voice&rdquo;.{" "}
           {notOfferedSentence(card, labels)}
         </Fact>
 

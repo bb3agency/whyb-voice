@@ -9,12 +9,13 @@
  * the caller reads once and hands down. Loading and failure are the caller's branches.
  */
 
+import { AudioLines } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { InfoTip } from "@/components/console/infoTip";
-import Link from "next/link";
 
 import { formatIST, NOTICE_BAR, NOTICE_BASE, SECONDARY_BUTTON_SM } from "@/components/ui";
-import { SettingRow } from "@/components/console/settingRow";
 import { TEXT_ACTION } from "@/components/console/section";
 
 import { formatINRExact } from "@/lib/numberDisplay";
@@ -74,8 +75,8 @@ function PendingRow({ change }: { change: PendingChange }) {
 }
 
 /**
- * The voice callers hear, its quality and this account's rate for it, and — only when the
- * server says they differ — the voice chosen and not yet on the calling system.
+ * WHAT CALLERS HEAR, the top of the Voice row: the voice in one line, its quality and this account's
+ * rate for it, and, only when the server says they differ, the voice chosen and not yet on calls.
  *
  * The quality is named and the vendor never is: "Clear" and "Studio" are the API's words.
  * The rate is the account's next minute (oldest open credit lot, D-547) and is simply not
@@ -86,11 +87,16 @@ export function VoiceNow({
   state,
   published,
   creditHref,
+  warning = null,
+  actions,
 }: {
   state: PendingState;
   published: boolean;
-  /** Where "Add credit" goes when no credit sets a rate; no button when absent. */
+  /** Where "Add credit" goes when no credit sets a rate; no link when absent. */
   creditHref?: string;
+  /** What is wrong with the voice itself, said while the list of voices is shut too. */
+  warning?: string | null;
+  actions?: ReactNode;
 }) {
   const voice = state.voice;
   // Absent on an older API build; a missing fact is honest, an invented one is not.
@@ -103,93 +109,66 @@ export function VoiceNow({
   // catalogue; the server's headline names it ("Callers hear Anika."), shown instead of its id.
   const shown = voice.live ?? voice.configured;
   const engineVoice = shown != null && shown.provider === null && shown.catalog === null;
-  // A voice the calling platform supplies is named by its sentence alone, so the sentence is
-  // the value rather than a word that says only that something was picked.
-  const heard = engineVoice
+  const [title, detail] = engineVoice
     ? published
-      ? voice.headline
-      : "Chosen, used once switched on"
+      ? [voice.headline.replace(/\.$/, ""), null]
+      : ["Chosen, used once switched on", voice.headline]
     : voice.live
-    ? clientVoiceName(voice.live)
-    : noneSet
-      ? "None chosen"
-      : published
-        ? "We cannot say from here"
-        : "Nothing yet";
+      ? [`Callers hear ${clientVoiceName(voice.live)}`, null]
+      : noneSet
+        ? ["No voice yet", voice.headline]
+        : published
+          ? ["We cannot say which voice callers hear", "Choose one to be sure."]
+          : ["No caller hears it yet", "It is not on calls yet."];
   const tier = voiceTierRate(state.voice_tier_rates, voice.live?.voice_tier);
   return (
-    <>
-      {/* One short line under the label; the longer reason for the two unclear states is
-          behind the ⓘ (critique-information-density: explanation on request). */}
-      <SettingRow
-        label="Voice callers hear"
-        hint={
-          // The value is already the whole sentence.
-          engineVoice && published
-            ? undefined
-            : engineVoice || noneSet
-              ? voice.headline
-              : voice.live
-                ? "In use on calls now."
-                : published
-                  ? "Choose one below to be sure."
-                  : "No caller hears it yet."
-        }
-        info={
-          !engineVoice && !voice.live && !noneSet ? (
-            <p>
-              {published
-                ? "We cannot tell which voice it uses. Pick one below."
-                : "It is not on calls yet, so no caller hears a voice."}
-            </p>
-          ) : undefined
-        }
-        value={heard}
-      />
-      {voice.unnamed_note && (
-        /* The server's sentence for a voice shown as a stored code rather than a name (D-617). */
-        <p className="py-2 text-meta text-ink-muted">{voice.unnamed_note}</p>
-      )}
-      {tier && (
-        <SettingRow
-          label={tier.inr_per_min === null ? "Voice quality" : "Voice quality and rate"}
-          hint={
-            /* No rate means no open credit lot — an empty or overdrawn wallet — so the
-               action is the owner's own, never a person's. */
-            tier.inr_per_min === null ? "No credit left, so no rate yet." : "Paid from your credit."
-          }
-          action={
-            tier.inr_per_min === null && creditHref ? (
-              <Link href={creditHref} className={TEXT_ACTION}>
-                Add credit
-              </Link>
-            ) : undefined
-          }
-          info={
-            <p>
-              {tier.inr_per_min === null
-                ? "Your next credit pack sets the rate."
-                : tier.further_open_lots === 0
-                  ? "One minute on this voice, at your credit's rate."
-                  : `One minute, at your oldest credit's rate. ${tier.further_open_lots} later ${tier.further_open_lots === 1 ? "pack keeps its" : "packs keep their"} own rate.`}
-            </p>
-          }
-          value={
-            <>
-              {tier.label}
-              {tier.inr_per_min === null ? "" : `, ${formatINRExact(tier.inr_per_min)} a minute`}
-            </>
-          }
-        />
-      )}
-      {voice.republish_required && voice.configured && (
-        <SettingRow
-          label="New voice waiting"
-          hint="Chosen, not on calls yet."
-          value={clientVoiceName(voice.configured)}
-        />
-      )}
-    </>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <span aria-hidden data-place="evening" className="flex size-12 shrink-0 items-center justify-center rounded-[0.9375rem] bg-(--place-tint) text-(--place)">
+        <AudioLines className="size-6" />
+      </span>
+      <div className="min-w-0 flex-1 basis-56">
+        <h3 className="text-[1.1875rem] leading-snug font-semibold text-ink [overflow-wrap:anywhere]">{title}</h3>
+        {detail ? <p className="text-body text-ink-muted">{detail}</p> : null}
+        {tier ? (
+          <p className="text-body text-ink-muted">
+            {tier.label} voice
+            {tier.inr_per_min === null ? ". No credit left, so no rate yet." : `, ${formatINRExact(tier.inr_per_min)} a minute`}
+            {tier.inr_per_min === null && creditHref ? (
+              <>
+                {" "}
+                <Link href={creditHref} className={TEXT_ACTION}>
+                  Add credit
+                </Link>
+              </>
+            ) : null}
+            <InfoTip label="this rate" afterWords>
+              <p>
+                {tier.inr_per_min === null
+                  ? "Your next credit pack sets the rate."
+                  : tier.further_open_lots === 0
+                    ? "One minute on this voice, at your credit's rate."
+                    : `One minute, at your oldest credit's rate. ${tier.further_open_lots} later ${tier.further_open_lots === 1 ? "pack keeps its" : "packs keep their"} own rate.`}
+              </p>
+            </InfoTip>
+          </p>
+        ) : null}
+        {voice.unnamed_note ? (
+          /* The server's sentence for a voice shown as a stored code rather than a name (D-617). */
+          <p className="text-meta text-ink-muted">{voice.unnamed_note}</p>
+        ) : null}
+        {voice.republish_required && voice.configured ? (
+          <p className="text-meta text-ink-muted">
+            New voice waiting: <span className="font-semibold text-ink">{clientVoiceName(voice.configured)}</span>. Not on calls yet.
+          </p>
+        ) : null}
+        {warning ? (
+          <p role="status" className="text-meta text-warn">
+            {warning}
+          </p>
+        ) : null}
+      </div>
+      {actions}
+    </div>
   );
 }
 

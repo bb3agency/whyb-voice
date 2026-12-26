@@ -2,10 +2,11 @@
 
 import { useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { CheckCircle2, Pause, Play, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
 import { CHOICE_OFF, CHOICE_ON } from "@/components/console/choiceCard";
+import { PickChip } from "@/components/callSentence";
 import { InfoTip } from "@/components/console/infoTip";
 import { SaveBar } from "@/components/console/saveBar";
 import { SegmentedControl } from "@/components/interior/segmented-control";
@@ -32,7 +33,7 @@ import {
   type ShelfFilters,
 } from "@/lib/voiceShelf";
 import { formatINRExact } from "@/lib/numberDisplay";
-import { VoicePreviewButton } from "@/components/voicePreviewButton";
+import { COMPACT_BUTTON, VoicePreviewButton } from "@/components/voicePreviewButton";
 import { viewAsSession } from "@/lib/api/admin";
 import { useAgent, useUpdateAgent, type Agent, type AgentUpdated } from "@/lib/api/agents";
 import { agentInForceSurcharge, agentLlmView, useOrganizationLlmDefaults } from "@/lib/api/llmModels";
@@ -142,8 +143,12 @@ export function EngineVoiceList({
   audition,
   staff = false,
   ownLanguageOnly = false,
+  oneRung = false,
 }: {
   catalogue: UseQueryResult<EngineCatalogue>;
+  /** One quality at a time with its price on the choice, and the filters as a sentence: the agent's
+   *  own page, whose card over the list already says what is in use and what is wrong with it. */
+  oneRung?: boolean;
   /** Read by our own staff, to whom the client is not "you". */
   staff?: boolean;
   /** The agent's main language, which the shelf opens on when a voice speaks it. */
@@ -169,6 +174,7 @@ export function EngineVoiceList({
   const [picked, setPicked] = useState<string | null>(null);
   // Null until the reader moves a filter: the shelf then opens on the agent's language.
   const [filterPick, setFilterPick] = useState<ShelfFilters | null>(null);
+  const [rungPick, setRungPick] = useState<(typeof RUNGS)[number]["value"] | null>(null);
   const loaded = loadedState(catalogue, "voices");
   const selected = picked ?? voiceId;
   const changed = selected !== voiceId;
@@ -235,7 +241,7 @@ export function EngineVoiceList({
         onChange={pick}
         extra={
           audition && entry.rung === "studio" && entry.offerable ? (
-            <VoiceAudition control={audition} voice={entry} />
+            <VoiceAudition control={audition} voice={entry} compact={oneRung} />
           ) : entry.preview_available && previewSession ? (
             <VoicePreviewButton
               session={previewSession}
@@ -255,15 +261,22 @@ export function EngineVoiceList({
   // offer, because it is what callers hear now.
   const own = listed.find((entry) => entry.standing !== "offered" && entry.voice_id === voiceId) ?? null;
   const ownRung = RUNGS.find((rung) => rung.value === own?.rung);
+  const openRungs = RUNGS.filter((rung) => rung.value !== "studio" || data.studio_available || onOffer.some((entry) => entry.rung === "studio"));
+  // Until a quality is pressed: the one the agent's voice is of, else the first with a voice to choose.
+  const rungNow =
+    rungPick ??
+    listed.find((entry) => entry.voice_id === voiceId)?.rung ??
+    openRungs.find((rung) => onOffer.some((entry) => entry.rung === rung.value))?.value ??
+    "clear";
 
   const cards = (
-    <div className="space-y-6">
+    <div className={oneRung ? "space-y-3" : "space-y-6"}>
       <ReadAgainFailed what="The voices did not load again." read={catalogue} />
       {/* The count matters only while some cannot be chosen. */}
       {onOffer.some((entry) => !entry.offerable) && <p className="text-meta text-ink-muted">{data.note}</p>}
       {/* A client's own page says it once, above the agent's name. */}
       {staff && lockReason && <p className="text-meta text-ink-muted">{lockReason}</p>}
-      {own ? (
+      {oneRung ? null : own ? (
         <div role="group" aria-labelledby="engine-voice-own">
           <h3 id="engine-voice-own" className="text-heading text-ink">
             In use now
@@ -281,11 +294,29 @@ export function EngineVoiceList({
           No voice yet. {lockReason ? "It needs" : "Pick one: it needs"} one before it can take or make calls.
         </p>
       ) : null}
-      {ownLanguageOnly ? null : <ShelfFilterBar voices={onOffer} filters={filters} onChange={setFilter} />}
+      {oneRung && openRungs.length > 1 ? (
+        <SegmentedControl
+          label="Clear or Studio"
+          labels
+          className="max-sm:mx-0! max-sm:flex-wrap max-sm:px-0!"
+          value={rungNow}
+          onValueChange={(next) => setRungPick(RUNGS.find((rung) => rung.value === next)?.value ?? null)}
+          options={openRungs.map((rung) => {
+            const cost = price?.(rung.value);
+            const words = cost && cost.kind !== "unknown" ? priceWords(cost) : null;
+            return { value: rung.value, label: words ? `${rung.label} ${words}` : rung.label };
+          })}
+        />
+      ) : null}
+      {ownLanguageOnly ? null : oneRung ? (
+        <ShelfSentence voices={onOffer} filters={filters} onChange={setFilter} />
+      ) : (
+        <ShelfFilterBar voices={onOffer} filters={filters} onChange={setFilter} />
+      )}
       {listed.length === 0 ? (
         <p className="text-body text-ink-muted">No voice is offered yet.</p>
       ) : (
-        RUNGS.map((rung) => {
+        (oneRung ? RUNGS.filter((rung) => rung.value === rungNow) : RUNGS).map((rung) => {
           const voices = onOffer.filter((entry) => entry.rung === rung.value);
           if (rung.value === "studio" && !data.studio_available && voices.length === 0) return null;
           const studioClosed = rung.value === "studio" && !data.studio_available;
@@ -296,11 +327,11 @@ export function EngineVoiceList({
           const headingId = `engine-voice-${rung.value}`;
           return (
             <div key={rung.value} role="group" aria-labelledby={headingId}>
-              <h3 id={headingId} className="text-heading text-ink">
+              <h3 id={headingId} className={oneRung ? "sr-only" : "text-heading text-ink"}>
                 {rung.label} voices
               </h3>
               <p className="text-meta text-ink-muted">{rung.blurb}</p>
-              {price && <RungPrice price={price(rung.value)} surcharge={surcharge} />}
+              {price && <RungPrice price={price(rung.value)} surcharge={surcharge} onChoice={oneRung && openRungs.length > 1} />}
               {studioClosed && (
                 <p className="mt-2 text-body text-ink-muted">
                   {data.studio_note ?? "Studio voices are not available on this account yet."}
@@ -561,9 +592,12 @@ export function ClientEngineVoices({
   agentId,
   onSaved,
   ownLanguageOnly = false,
+  oneRung = false,
 }: {
   session: Session;
   agentId: string;
+  /** The agent's own page (`EngineVoiceList`'s own word for it). */
+  oneRung?: boolean;
   /** The first agent: the voices that speak its language, with no filters over a short list. */
   ownLanguageOnly?: boolean;
   /** Runs after a voice is saved: the new-agent flow moves on to its next step. */
@@ -597,6 +631,7 @@ export function ClientEngineVoices({
       // Hearing an opening spends one of the day's samples, which only the owner may do.
       audition={lockReason === null ? { session, agentId } : undefined}
       ownLanguageOnly={ownLanguageOnly}
+      oneRung={oneRung}
       price={price}
       surcharge={surcharge !== null && compareRates(surcharge, "0") === "dearer" ? surcharge : null}
     />
@@ -607,15 +642,29 @@ export function ClientEngineVoices({
  * The line under a rung's heading: its price a minute, said once for the rung, then the AI
  * model's own charge on a line of its own when the agent pays one. Nothing while loading.
  */
-function RungPrice({ price, surcharge }: { price: VoiceMinutePrice; surcharge: string | null }) {
+function RungPrice({
+  price,
+  surcharge,
+  onChoice = false,
+}: {
+  price: VoiceMinutePrice;
+  surcharge: string | null;
+  /** The figure stands on the choice above, so only what goes with it is said here. */
+  onChoice?: boolean;
+}) {
   const words = priceWords(price);
   if (words === null) return null;
+  const figure = onChoice && price.kind !== "unknown" ? null : words;
+  const trial = price.kind === "card" && price.trial ? FREE_ON_TRIAL : null;
+  const said = [figure, trial].filter(Boolean).join(". ");
   return (
     <div className="mt-1 text-meta">
-      <p className="font-semibold text-ink">
-        {words}
-        {price.kind === "card" && price.trial ? `. ${FREE_ON_TRIAL}.` : ""}
-      </p>
+      {said ? (
+        <p className="font-semibold text-ink">
+          {said}
+          {trial ? "." : ""}
+        </p>
+      ) : null}
       {surcharge !== null && price.kind !== "unknown" && (
         <p className="text-ink-muted">+ {formatINRExact(surcharge)} a minute for the AI model</p>
       )}
@@ -689,13 +738,90 @@ function ShelfFilterBar({
   return <div className="flex min-w-0 flex-wrap gap-2">{rows}</div>;
 }
 
+const GENDERS_SAID: Record<ShelfFilters["gender"], string> = { "": "women and men", female: "women", male: "men" };
+
+/** The same three filters as one sentence. Like the bar, only what some voice on the shelf has. */
+function ShelfSentence({
+  voices,
+  filters,
+  onChange,
+}: {
+  voices: readonly EngineCatalogueVoice[];
+  filters: ShelfFilters;
+  onChange: (patch: Partial<ShelfFilters>) => void;
+}) {
+  if (voices.length < 2) return null;
+  const choices = shelfChoices(voices);
+  const picks: ReactNode[] = [];
+  if (choices.languages.length > 1) {
+    picks.push(
+      <PickChip
+        key="language"
+        label="Language"
+        value={filters.language}
+        onChange={(language) => onChange({ language })}
+        options={[
+          { value: "", label: "voices in any language" },
+          ...choices.languages.map((tag) => ({ value: tag, label: `voices that speak ${languageName(tag) ?? tag}` })),
+        ]}
+      />,
+    );
+  }
+  if (choices.genders.length > 0) {
+    picks.push(
+      <PickChip
+        key="gender"
+        label="Man or woman"
+        value={filters.gender}
+        onChange={(gender) => onChange({ gender: gender as ShelfFilters["gender"] })}
+        options={(["", ...choices.genders] as const).map((g) => ({ value: g, label: GENDERS_SAID[g] }))}
+      />,
+    );
+  }
+  if (choices.tones.length > 0) {
+    picks.push(
+      <PickChip
+        key="tone"
+        label="Tone"
+        value={filters.tone}
+        onChange={(tone) => onChange({ tone: tone as ShelfFilters["tone"] })}
+        options={[
+          { value: "", label: "any tone" },
+          ...choices.tones.map((t) => ({ value: t, label: `${TONE_LABELS[t].toLowerCase()} tone` })),
+        ]}
+      />,
+    );
+  }
+  if (picks.length === 0) return null;
+  return (
+    <div className="leading-9.5 text-ink">
+      Show{" "}
+      {picks.map((pick, i) => (
+        <Fragment key={i}>
+          {i > 0 ? ", " : null}
+          {pick}
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
 /**
  * "Hear your opening": this agent's first words in a Studio voice it has not chosen yet, from
  * the first-words render (`POST /v1/agents/{id}/first-words` with `voice_id`). The audio comes
  * in parts, played one after another. Only the owner may spend the day's samples; anyone else
  * is refused by the server, in its words, under the button.
  */
-export function VoiceAudition({ control, voice }: { control: AuditionControl; voice: EngineCatalogueVoice }) {
+export function VoiceAudition({
+  control,
+  voice,
+  compact = false,
+}: {
+  control: AuditionControl;
+  voice: EngineCatalogueVoice;
+  /** A round play button with no word, as a Clear voice's sample has. */
+  compact?: boolean;
+}) {
   const audition = useAuditionVoice(control.session, control.agentId);
   // Its refusal (the day's samples used, say) is said under the button, not in a toast.
   useActionFeedback(audition, { errorDisplay: "inline" });
@@ -774,8 +900,9 @@ export function VoiceAudition({ control, voice }: { control: AuditionControl; vo
     <div className="contents">
       <ActionButton
         variant="secondary-sm"
+        className={compact ? COMPACT_BUTTON : undefined}
         status={audition.isPending ? "pending" : "idle"}
-        pendingLabel="Getting it ready…"
+        pendingLabel={compact ? "" : "Getting it ready…"}
         onClick={press}
         aria-label={playing ? `Pause ${name}` : `Hear ${name}`}
       >
@@ -786,7 +913,7 @@ export function VoiceAudition({ control, voice }: { control: AuditionControl; vo
         ) : (
           <Play aria-hidden className="h-4 w-4" />
         )}
-        <span aria-hidden>{playing ? "Pause" : "Listen"}</span>
+        {compact ? null : <span aria-hidden>{playing ? "Pause" : "Listen"}</span>}
       </ActionButton>
       {failure && (
         <p role="status" className="basis-full text-meta text-warn">

@@ -672,26 +672,29 @@ export function BackgroundSoundRow({
   const inherited = inheritedFor(form.scope, scope, agentInherited);
   const id = `${idPrefix}-sound`;
 
+  const value = ambienceSummary(effective.ambience, effective.ambience_volume_pct);
   return (
-    <div>
-      <SettingRow
-        label="Background sound"
-        hint={chosenBy(hint)}
-        info={
-          <>
-            <p>
-              A quiet office sound behind the agent&apos;s voice, so the call sounds like it
-              comes from a busy front desk. Off by default.
-            </p>
-            <p className="mt-2">{SOUND_SAMPLE_NOTE}</p>
-          </>
-        }
-        value={ambienceSummary(effective.ambience, effective.ambience_volume_pct)}
-        action={
-          <RowAction name="Background sound" canChange={canChange} editing={editing} changed={changed} status={status} onOpen={editor.open} onClose={close} />
-        }
-      />
-      {editing && (
+    <EditableSetting
+      name="Background sound"
+      hint={chosenBy(hint)}
+      info={
+        <>
+          <p>
+            A quiet office sound behind the agent&apos;s voice, so the call sounds like it
+            comes from a busy front desk. Off by default.
+          </p>
+          <p className="mt-2">{SOUND_SAMPLE_NOTE}</p>
+        </>
+      }
+      value={value}
+      inSentence={value.charAt(0).toLowerCase() + value.slice(1)}
+      canChange={canChange}
+      editing={editing}
+      changed={changed}
+      status={status}
+      onOpen={editor.open}
+      onClose={close}
+    >
         <RowEditor
           label={forAll ? ALL_AGENTS_SAVE : "Save sound"}
           changed={changed}
@@ -748,8 +751,7 @@ export function BackgroundSoundRow({
             />
           </div>
         </RowEditor>
-      )}
-    </div>
+    </EditableSetting>
   );
 }
 
