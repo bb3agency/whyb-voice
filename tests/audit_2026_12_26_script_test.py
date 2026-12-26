@@ -350,3 +350,54 @@ def test_a_step_a_practice_fix_adds_is_reached_and_keeps_each_steps_outcome(
         "Close": "They were thanked.",
     }
     assert not script_lint.step_numbers_broken(fixed)
+
+
+# --- a script that saves can be read ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("changed", "left"),
+    [
+        ({"stages": [{"procedure": [{"action": " "}, {"action": "Tap Save"}]}]}, "Tap Save"),
+        ({"step_outcomes": [{"step": 1, "outcome": "\n"}]}, None),
+        ({"end_call_extra_rules": ["\n".join(f"Rule {n}" for n in range(120))]}, None),
+    ],
+)
+async def test_a_script_the_page_saves_can_be_opened_again(
+    changed: dict[str, Any], left: str | None
+) -> None:
+    """A small step or an outcome of only spaces, or one rule holding 120 lines, was saved and
+    could then never be read: the page answered with an error for good."""
+    script = _draft_script()
+    tenant_id, campaign_id, _proposal_id = await _campaign_with_draft(script)
+    await _dated(tenant_id, campaign_id)
+    body = script.model_dump(mode="json")
+    if "stages" in changed:
+        body["stages"][0] |= changed["stages"][0]
+    else:
+        body |= changed
+    headers = await _owner(tenant_id)
+    async with _client() as http:
+        opened = await http.get(f"/v1/campaigns/{campaign_id}/workspace", headers=headers)
+        digest = opened.json()["script_digest"]
+        saved = await http.put(
+            f"/v1/campaigns/{campaign_id}/script",
+            headers=headers,
+            json={"script": body, "expected_digest": digest},
+        )
+        page = await http.get(f"/v1/campaigns/{campaign_id}/workspace", headers=headers)
+    assert page.status_code == 200, page.text
+    if len(body["end_call_extra_rules"]) and saved.status_code != 200:
+        assert saved.status_code == 422, saved.text
+        return
+    assert saved.status_code == 200, saved.text
+    steps = page.json()["script"]["stages"][0]["procedure"]
+    assert [s["action"] for s in steps] == ([left] if left else [])
+
+
+def test_a_stored_script_with_an_empty_small_step_is_read_without_it() -> None:
+    stored = _draft_script().model_dump(mode="json")
+    stored["stages"][0]["procedure"] = [{"action": "", "wait_for": ""}]
+    stored["step_outcomes"] = [{"step": 1, "outcome": ""}]
+    read = CallScript.model_validate(stored)
+    assert (read.stages[0].procedure, read.step_outcomes) == ([], [])

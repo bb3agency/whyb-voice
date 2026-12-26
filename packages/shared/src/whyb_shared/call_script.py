@@ -43,7 +43,7 @@ import hashlib
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -821,6 +821,23 @@ class ScenarioCoaching(BaseModel):
     note: str = Field(min_length=1, max_length=300)
 
 
+def _written(items: Any, field: str) -> Any:
+    """`items` without the entries whose `field` is only spaces, whether they come as a request,
+    a stored script or already read. Such an entry passes the length check before its spaces are
+    taken off and is stored empty, and a script holding an empty one cannot be read again: its
+    page, its calls and every job on it would fail."""
+    if not isinstance(items, list):
+        return items
+    return [
+        item
+        for item in items
+        if not isinstance(
+            said := item.get(field) if isinstance(item, dict) else getattr(item, field, None), str
+        )
+        or said.strip()
+    ]
+
+
 class ProcedureStep(BaseModel):
     """One small step of a section's step-by-step list: what the agent asks the caller to do,
     and what tells it the caller has done it (empty: the caller says so)."""
@@ -924,6 +941,11 @@ class ConversationStage(BaseModel):
     #: which is kept so a script saved before examples existed loads and compiles; the
     #: compiler reads `sounds_like` only for a stage with no examples (`has_examples`).
     examples: dict[str, StepExamples] = Field(default_factory=dict)
+
+    @field_validator("procedure", mode="before")
+    @classmethod
+    def _small_steps_with_words(cls, value: Any) -> Any:
+        return _written(value, "action")
 
     @field_validator("examples")
     @classmethod
@@ -1090,12 +1112,20 @@ class CallScript(BaseModel):
     #: every step one done in order (`ordered_stages`).
     adherence: Literal["flexible", "strict"] = "flexible"
 
-    @field_validator("end_call_extra_rules")
+    @field_validator("step_outcomes", mode="before")
     @classmethod
-    def _rules_are_one_per_line(cls, value: list[str]) -> list[str]:
+    def _outcomes_with_words(cls, value: Any) -> Any:
+        return _written(value, "outcome")
+
+    @field_validator("end_call_extra_rules", mode="before")
+    @classmethod
+    def _rules_are_one_per_line(cls, value: Any) -> Any:
         # Each entry is one rule. A newline inside an entry would compile to a bullet that
         # spans lines and reads as two rules under one dash — the client authored "one per
-        # line", so a stray newline is split rather than smuggled through.
+        # line", so a stray newline is split rather than smuggled through. Split before the
+        # length check, so what is counted is what is stored and read back.
+        if not isinstance(value, list) or not all(isinstance(rule, str) for rule in value):
+            return value
         out: list[str] = []
         for rule in value:
             out.extend(part.strip() for part in rule.splitlines() if part.strip())
