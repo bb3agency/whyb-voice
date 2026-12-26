@@ -277,8 +277,11 @@ class TestWiring:
 
         RAISED 73 -> 74 by D-1175: `POST /hooks/v1/plivo/heard/{tenant_id}/{hearing_id}`, the words
         of one recording an operator had heard again. Its address is signed by us for that one
-        hearing and ends; it is checked before the body is read, taken once and only queued."""
-        assert len(exempt) <= 74, sorted(exempt)
+        hearing and ends; it is checked before the body is read, taken once and only queued.
+
+        RAISED 74 -> 75 for `POST /v1/auth/client/name`: a client user sets their own name. Session
+        cookie only, the caller's own row only, as `/mobile-number`."""
+        assert len(exempt) <= 75, sorted(exempt)
 
 
 # --- detection ----------------------------------------------------------------

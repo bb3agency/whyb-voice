@@ -424,6 +424,14 @@ UNAUTHENTICATED_ROUTES: dict[str, PublicRoute] = {
         ),
         credential="_authenticated",
     ),
+    "POST /v1/auth/client/name": PublicRoute(
+        why=(
+            "A signed-in person sets the name their team sees, on their own login. It is not "
+            "open: it takes the client session cookie, names no account and changes only the "
+            "row of the person whose session sent it, as /mobile-number does."
+        ),
+        credential="_authenticated",
+    ),
     "GET /v1/auth/client/accounts": PublicRoute(
         why=(
             "The accounts a signed-in person can open, so `/c` offers a choice to someone "

@@ -186,6 +186,7 @@ def _mount_routers(application: FastAPI) -> None:
     from apps.api.api_keys.routes import router as api_keys_router
     from apps.api.authn.client_accounts_routes import router as client_accounts_router
     from apps.api.authn.mobile_number_routes import router as mobile_number_router
+    from apps.api.authn.own_name_routes import router as own_name_router
     from apps.api.authn.routes import (
         admin_auth_router,
         client_auth_router,
@@ -392,6 +393,7 @@ def _mount_routers(application: FastAPI) -> None:
     application.include_router(stay_signed_in_router)
     # D-976: a client user's own mobile number, client realm only.
     application.include_router(mobile_number_router)
+    application.include_router(own_name_router)
     application.include_router(client_accounts_router)
     application.include_router(admin_router)
     # The ops hold queue. Its own `/v1/admin/compliance/...` prefix rather than a path
