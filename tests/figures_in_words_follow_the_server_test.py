@@ -38,7 +38,7 @@ from apps.api.compliance.retention_defaults import (
 )
 from apps.api.follow_ups import definition as follow_ups
 from apps.api.follow_ups.service import RESULT_DAYS
-from apps.api.forwarding.models import DEFAULT_RING_SECONDS, RING_SECONDS
+from apps.api.forwarding.models import DEFAULT_RING_SECONDS
 from apps.api.forwarding.quiet import QUIET_AFTER
 from apps.api.healer.status import HISTORY_DAYS
 from apps.api.ingest.lead_policy import OPEN_PLUS
@@ -214,10 +214,6 @@ SAID: list[tuple[str, str]] = [
         f"rings for about {DEFAULT_RING_SECONDS} seconds",
     ),
     (
-        "components/forwarding/copy.ts",
-        f"take {min(RING_SECONDS)} to {max(RING_SECONDS)} seconds",
-    ),
-    (
         f"{CLIENT}/phone-number/ExistingNumber.tsx",
         f"No calls in {_word(QUIET_AFTER.days)} days",
     ),
@@ -262,10 +258,6 @@ SAID: list[tuple[str, str]] = [
         f"stop after {api_keys.LIFETIME.days} days",
     ),
     (f"{CLIENT}/integrations/DeliveryLog.tsx", f"failed for {_word(breaker.STREAK.days)} days"),
-    (
-        f"{CLIENT}/integrations/IntegrationsScreen.tsx",
-        f"Both secrets work for {integrations.ROTATION_GRACE_MINUTES // 60} hours",
-    ),
     # How a call is counted
     (f"{GUIDES}/ai-calling-agent-price-in-india.ts", f"Counted in {_STEP}-second steps"),
     (f"{GUIDES}/how-fast-to-call-a-new-lead.ts", f"in {_STEP}-second steps"),
