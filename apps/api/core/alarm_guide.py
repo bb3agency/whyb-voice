@@ -429,6 +429,11 @@ ALARM_SUMMARIES: Final[dict[str, AlarmSummary]] = {
         "Background messages failed after every retry",
         "The side effects they carry (emails, syncs, engine updates) have not happened yet.",
     ),
+    "background_jobs_stopped": _s(
+        "Background work has stopped",
+        "Campaigns are not calling, new leads are not appearing and no email or alert goes out. "
+        "Calls are still answered, for a day at most.",
+    ),
     "outbox_queue_unreachable": _s(
         "The job queue is unreachable",
         "Background work is waiting. Nothing is lost; it is sent once the queue is back.",

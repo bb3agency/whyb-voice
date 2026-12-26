@@ -820,6 +820,9 @@ ALARM_SEVERITY: dict[str, Severity] = {
     # Two of the three alarms `core/alerting.py` says this whole path exists for.
     "outbox_dead_letter": "page",
     "outbox_queue_unreachable": "page",
+    # The process that runs every cron has stopped: no campaign call, no lead, no email, and
+    # nothing else that could say so. Seen by the api (`reliability/workers_beat`).
+    "background_jobs_stopped": "page",
     # Bulk work held because no live bulk worker runs it (L5-01): a document read or a walk
     # a client is waiting on does not start until a person brings the worker back.
     "outbox_bulk_consumer_missing": "page",
@@ -1306,6 +1309,7 @@ ALARM_SEVERITY_FAMILIES: dict[str, Severity] = {
 #: `scripts/check_alarm_wiring.py` refuses an entry whose code is not a raised `page`.
 REPEAT_WHILE_OPEN_S: dict[str, float] = {
     "ai_provider_degraded": 3600.0,
+    "background_jobs_stopped": 3600.0,
 }
 
 

@@ -22,6 +22,7 @@ from apps.api.core.errors import install_error_handlers
 from apps.api.core.platform_config import refresh as refresh_platform_config
 from apps.api.core.platform_config import start_config_refresher, stop_config_refresher
 from apps.api.core.rbac import assert_policy_registry_complete
+from apps.api.core.settings import get_settings
 from apps.api.db.session import get_engine
 from apps.api.flags.registry import assert_flag_registry_wellformed
 from apps.api.integrations.egress_guard import close_egress
@@ -30,6 +31,7 @@ from apps.api.live.hub import end_live_streams, stop_hub
 from apps.api.ops.fx_rates import start_fx_refresher, stop_fx_refresher
 from apps.api.ops.pricing_snapshot import start_pricing_refresher, stop_pricing_refresher
 from apps.api.public_api.middleware import PublicApiMiddleware
+from apps.api.reliability.workers_beat import start_workers_watch, stop_workers_watch
 
 #: The most a starting process waits for the console's settings.
 FIRST_CONFIG_READ_S: Final = 5.0
@@ -78,6 +80,9 @@ async def _startup() -> AsyncIterator[None]:
         await asyncio.wait_for(refresh_platform_config(), timeout=FIRST_CONFIG_READ_S)
     start_pricing_refresher()
     start_fx_refresher()
+    # Not on a developer's machine, where the api often runs with no worker beside it.
+    if get_settings().app_env != "local":
+        start_workers_watch()
     install_change_capture(get_engine())
     # Open live streams end the moment SIGTERM arrives, so they do not hold uvicorn's drain
     # (and the deploy) for `--timeout-graceful-shutdown`.
@@ -111,6 +116,8 @@ async def _startup() -> AsyncIterator[None]:
             await stop_hub()
         with suppress(Exception):
             await asyncio.wait_for(drain_in_flight(), timeout=LIVE_DRAIN_S)
+        with suppress(Exception):
+            await stop_workers_watch()
         with suppress(Exception):
             await stop_fx_refresher()
         with suppress(Exception):
