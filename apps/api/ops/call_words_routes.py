@@ -278,6 +278,7 @@ async def change_call_words(
             code="call_words_unchanged",
             title="Nothing to save",
             detail="That is what the checks already listen for.",
+            remediation="Change the words first, then save.",
         )
     note = payload.note.strip() if payload.note and payload.note.strip() else None
     revision = await store.add_revision(

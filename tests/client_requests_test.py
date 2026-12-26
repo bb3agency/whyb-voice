@@ -418,6 +418,7 @@ async def test_a_no_carries_its_reason_and_holds_the_next_ask_for_a_day() -> Non
     assert no.json()["status"] == "declined"
     assert twice.json()["type"].endswith("/client_request_not_open")
     assert again.json()["type"].endswith("/client_request_too_soon")
+    assert again.json()["remediation"] == "You can ask again a day after our answer."
     assert another.status_code == 201, "only the same thing waits a day"
     declined = next(r for r in mine.json()["requests"] if r["subject"] == "pro")
     assert declined["answer"] == "Not before January."
@@ -440,6 +441,7 @@ async def test_one_client_cannot_fill_the_list(monkeypatch: pytest.MonkeyPatch) 
         await client.post(ASK, headers=owner, json={"kind": "bigger_downloads"})
         full = await client.post(ASK, headers=owner, json={"kind": "all_lead_filters"})
     assert full.json()["type"].endswith("/client_request_too_many")
+    assert full.json()["remediation"] == "Ask again once we have answered some."
 
 
 async def test_every_operator_is_emailed_once_and_never_about_an_answered_one(

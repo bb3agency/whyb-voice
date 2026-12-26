@@ -250,7 +250,11 @@ async def add_fact(
             auto_approve=_auto_approve(principal),
         )
         if not added:
-            raise ProblemError.conflict("fact_exists", "Your agents already know this fact.")
+            raise ProblemError.conflict(
+                "fact_exists",
+                "Your agents already know this fact.",
+                remediation="There is nothing more to do.",
+            )
         fact_id = added[0]
     await _audit_fact(session, request, principal, fact_id, "kb_fact.add")
     found = next(f for f in await fact_store.list_facts(session) if f.id == fact_id)

@@ -112,6 +112,9 @@ function Waited({ since, now }: { since: string; now: number }) {
   );
 }
 
+/** What is asked and about which thing: a client may wait on two services, and each row's buttons say which. */
+const asks = (request: OpenClientRequest) => (request.subject ? `${request.title}: ${request.subject}` : request.title);
+
 function RequestRow({ request, now, onAnswer }: { request: OpenClientRequest; now: number; onAnswer: (yes: boolean) => void }) {
   const work = request.how === "work";
   return (
@@ -125,8 +128,7 @@ function RequestRow({ request, now, onAnswer }: { request: OpenClientRequest; no
       about={
         <>
           <span className="text-ink [overflow-wrap:anywhere]">
-            {request.title}
-            {request.subject ? `: ${request.subject}` : ""}
+            {asks(request)}
           </span>
           {request.note ? <span className="block text-meta [overflow-wrap:anywhere]">“{request.note}”</span> : null}
           {request.asked_by ? <span className="block text-meta [overflow-wrap:anywhere]">{request.asked_by}</span> : null}
@@ -136,17 +138,17 @@ function RequestRow({ request, now, onAnswer }: { request: OpenClientRequest; no
       action={
         <span className="flex flex-wrap justify-end gap-2">
           {request.admin_href ? (
-            <Link href={request.admin_href} className={SECONDARY_BUTTON_SM} aria-label={`Open ${request.name}: ${request.title}`}>
+            <Link href={request.admin_href} className={SECONDARY_BUTTON_SM} aria-label={`Open ${request.name}: ${asks(request)}`}>
               Open
             </Link>
           ) : null}
-          <button type="button" className={SECONDARY_BUTTON_SM} aria-label={`Decline ${request.name}: ${request.title}`} onClick={() => onAnswer(false)}>
+          <button type="button" className={SECONDARY_BUTTON_SM} aria-label={`Decline ${request.name}: ${asks(request)}`} onClick={() => onAnswer(false)}>
             Decline
           </button>
           <button
             type="button"
             className={PRIMARY_BUTTON_SM}
-            aria-label={`${work ? "Done" : "Approve"} ${request.name}: ${request.title}`}
+            aria-label={`${work ? "Done" : "Approve"} ${request.name}: ${asks(request)}`}
             onClick={() => onAnswer(true)}
           >
             {work ? "Done" : "Approve"}
@@ -220,8 +222,7 @@ function AnswerBox({ request, yes, onClose }: Answering & { onClose: () => void 
       description={
         <>
           <p className="font-semibold text-ink [overflow-wrap:anywhere]">
-            {request.title}
-            {request.subject ? `: ${request.subject}` : ""}
+            {asks(request)}
           </p>
           {yes ? <p>{request.then}</p> : null}
         </>

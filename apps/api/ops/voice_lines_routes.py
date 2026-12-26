@@ -255,6 +255,7 @@ async def change_voice_line(
             code="voice_line_unchanged",
             title="Nothing to save",
             detail="That is what callers already hear.",
+            remediation="Change the words first, then save.",
         )
     revision = await store.add_revision(
         session, key=key, value=said, note=None, actor_id=principal.user_id

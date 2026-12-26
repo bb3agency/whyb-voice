@@ -157,10 +157,8 @@ async def request_draft(
     if existing is not None and existing.status == "done":
         raise ProblemError.conflict(
             "lead_fields_already_drafted",
-            (
-                "The lead details for this business were already drafted once. They are "
-                "yours to change on this screen; they are never drafted again."
-            ),
+            "The lead details for this business were already drafted once.",
+            remediation="Change them on this screen: they are never drafted again.",
         )
     row = (
         await session.execute(
@@ -243,7 +241,8 @@ async def review_draft(session: AsyncSession, *, tenant_id: UUID, keep: list[str
     if row[2] is not None:
         raise ProblemError.conflict(
             "lead_fields_already_reviewed",
-            "This draft was already reviewed. Change the details on this screen instead.",
+            "This draft was already reviewed.",
+            remediation="Change the details on this screen instead.",
         )
     wanted = set(keep)
     kept = [f for f in business_only(row[1] or []) if f.key in wanted]

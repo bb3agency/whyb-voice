@@ -51,6 +51,15 @@ describe("Client requests", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("says which service each row's buttons answer, when a client waits on two", async () => {
+    renderAdminPage(<ClientRequestsScreen />, base([
+      request({ id: "r1", kind: "connect_service", title: "A service to connect", subject: "Zoho CRM", how: "work" }),
+      request({ id: "r2", kind: "connect_service", title: "A service to connect", subject: "HubSpot", how: "work" }),
+    ]));
+    expect(await screen.findByRole("button", { name: "Decline Kaveri Foods: A service to connect: Zoho CRM" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Done Kaveri Foods: A service to connect: HubSpot" })).toBeTruthy();
+  });
+
   it("asks why before a no, and sends the reason", async () => {
     const { calls } = renderAdminPage(<ClientRequestsScreen />, {
       ...base([request()]),
