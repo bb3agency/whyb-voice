@@ -229,7 +229,8 @@ async def test_a_number_is_bought_into_it_answering_through_its_own_application(
     )
     held = plivo.numbers[plivo.sold]
     app = plivo.voice_apps[held["application"].rstrip("/").rsplit("/", 1)[1]]
-    assert (held["subaccount"], app["subaccount"], app["app_name"]) == (sub, sub, "calevate-calls")
+    assert (held["subaccount"], app["subaccount"]) == (sub, sub)
+    assert app["app_name"] == f"calevate-calls-{sub}"
     assert bought.account_ref == sub
     # The main account's own application is a different one, and both are found again.
     main = await carrier._application()
@@ -245,6 +246,15 @@ async def test_a_number_is_bought_into_it_answering_through_its_own_application(
     assert held["application"].endswith(f"/{app['app_id']}/")
 
 
+async def test_each_account_has_an_application_of_its_own_name(plivo: PlivoReseller) -> None:
+    """Plivo refuses a name it already holds on the main account or on any sub-account."""
+    carrier = PlivoCarrier(plivo.client())
+    subs = [plivo.make_subaccount("whyb-a"), plivo.make_subaccount("whyb-b")]
+    made = [await carrier._application(owner) for owner in (None, *subs)]
+    assert [plivo.voice_apps[app_id]["subaccount"] for app_id in made] == [None, *subs]
+    assert [await carrier._application(owner) for owner in (None, *subs)] == made
+
+
 async def test_our_own_application_is_found_behind_a_full_page_of_client_ones(
     plivo: PlivoReseller,
 ) -> None:
@@ -252,7 +262,7 @@ async def test_our_own_application_is_found_behind_a_full_page_of_client_ones(
     for n in range(21):
         await carrier._application(plivo.make_subaccount(f"whyb-{n}"))
     main = await carrier._application()
-    # The main account's list holds every client's `calevate-calls` first, past one page.
+    # The main account's list holds every client's first, past one page.
     assert await carrier._application() == main
     mains = [a for a in plivo.voice_apps.values() if a["subaccount"] is None]
     assert [a["app_id"] for a in mains] == [main]
@@ -333,6 +343,8 @@ async def test_a_number_our_main_account_holds_moves_into_the_client_before_it_i
     plivo.numbers[plivo.sold] = {"number": plivo.sold, "subaccount": None}
     desk = number_papers("plivo")
     assert desk is not None
+    # The main account answers through its own already, as the live one did.
+    await PlivoCarrier(plivo.client())._application()
     await desk.link(f"+{plivo.sold}", ref, account_ref=sub)
     held = plivo.numbers[plivo.sold]
     assert held["subaccount"] == sub and held["compliance_application_id"] == ref

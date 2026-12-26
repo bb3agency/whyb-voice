@@ -511,7 +511,7 @@ async def test_a_client_pays_is_verified_and_buys_its_own_number_with_nobody_in_
         )
         assert phones.numbers[chosen]["subaccount"] == sub
         app = phones.answering_of(chosen)
-        assert (app["subaccount"], app["app_name"]) == (sub, "calevate-calls")
+        assert (app["subaccount"], app["app_name"]) == (sub, f"calevate-calls-{sub}")
         assert await balance_of(tenant_id) == before - price, "the first month, once"
         (kept,) = await _numbers(tenant_id)
         assert tuple(kept) == (f"+{chosen}", "pipecat", None, price), "no rupee rent as dollars"

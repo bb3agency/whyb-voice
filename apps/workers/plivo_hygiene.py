@@ -9,27 +9,27 @@ numbers we hold rows for on our loop (`pipecat:plivo:<digits>` handles). A Bolna
 Plivo account answers through Bolna's application and is left alone.
 
 A NUMBER'S APPLICATION. One whose agent answers (`worker/voice_service.answering`, the same
-account a call gets) must point at `calevate-calls`, or at its own hold application while the
+account a call gets) must point at our calls application, or at its own hold application while the
 healer forwards it (`engine/carrier_hold.py`). Anything else is pointed back through the attach
 path, which also repairs the application's addresses, and alarmed: something moved it. A number
 that answers nothing was detached on purpose (`answer_here(on=False)`) and may point nowhere; one
 of those pointing at an application not ours is alarmed and left, since nothing here can tell
 what it should ring.
 
-APPLICATIONS. Ours are `calevate-calls` and `calevate-hold-<digits>`. A hold application its
-number does not point at is deleted under the hold's lock (`plivo_hygiene.delete_stray_hold`). A
-second `calevate-calls` no number uses is deleted, but only when the number list was whole:
-deleting one a number still points at would leave that number ringing nothing. Every other
-application is alarmed until an operator lists its id in `plivo_known_applications`, and never
-deleted.
+APPLICATIONS. Ours are the calls ones (`carriers.calls_application`: `calevate-calls`, and
+`calevate-calls-<sub-account>` on a sub-account) and `calevate-hold-<digits>`. A hold application
+its number does not point at is deleted under the hold's lock (`plivo_hygiene.delete_stray_hold`).
+A second calls application on the main account that no number uses is deleted, but only when the
+number list was whole: deleting one a number still points at would leave that number ringing
+nothing. Every other application is alarmed until an operator lists its id in
+`plivo_known_applications`, and never deleted.
 
 SUB-ACCOUNTS. Each paying client has its own Plivo sub-account (D-1126), holding its numbers and
-its own `calevate-calls`. Everything above is keyed by account: a number on a sub-account is right
-on any `calevate-calls` of that sub-account or on its own hold application there, is labelled like
+its own calls application. Everything above is keyed by account: a number on a sub-account is right
+on any calls application of that sub-account or on its own hold application there, is labelled like
 any other, and one whose agent answers is pointed back through the same attach path, which picks
 the sub-account's own application (`PlivoCarrier.answer_here`). A sub-account's stray hold
-applications are deleted like ours; its `calevate-calls` never are. Any application named
-`calevate-calls` is ours, on any account.
+applications are deleted like ours; its calls application never is.
 
 Ids and counts in every log line and alarm; no phone number (hard rule 6).
 """
@@ -52,9 +52,8 @@ from apps.api.core.queue import WORKER_MAX_TRIES, job_try
 from apps.api.core.settings import get_settings
 from apps.api.db.session import admin_session, tenant_session
 from apps.api.engine.carrier_hold import HOLD_PREFIX, hold_name
-from apps.api.engine.carriers import number_at, number_handle
+from apps.api.engine.carriers import is_calls_application, number_at, number_handle
 from apps.api.engine.plivo_hygiene import (
-    OUR_APPLICATION,
     AccountApplication,
     AccountNumber,
     account_applications,
@@ -120,7 +119,7 @@ def routing(
     holds: dict[str, AccountApplication],
     sub_calls: dict[str, set[str]],
 ) -> Routing:
-    """What to do about where one of our numbers points: on its own account's `calevate-calls`
+    """What to do about where one of our numbers points: on its own account's calls application
     (any of them, on a sub-account) or its own hold application there is right."""
     app_id = number.application_id
     if number.subaccount is not None:
@@ -156,7 +155,7 @@ async def sweep_plivo_account(ctx: dict[str, Any]) -> str:
     holds = {a.app_id: a for a in applications if a.name.startswith(HOLD_PREFIX)}
     sub_calls: dict[str, set[str]] = {}
     for a in applications:
-        if a.name == OUR_APPLICATION and a.subaccount is not None:
+        if is_calls_application(a.name) and a.subaccount is not None:
             sub_calls.setdefault(a.subaccount, set()).add(a.app_id)
     tally: Counter[str] = Counter()
     failed = 0
@@ -188,7 +187,7 @@ async def sweep_plivo_account(ctx: dict[str, Any]) -> str:
     unknown = sorted(
         a.app_id
         for a in applications
-        if a.name != OUR_APPLICATION
+        if not is_calls_application(a.name)
         and not a.name.startswith(HOLD_PREFIX)
         and a.app_id not in known
     )
@@ -199,7 +198,7 @@ async def sweep_plivo_account(ctx: dict[str, Any]) -> str:
             if application.name.startswith(HOLD_PREFIX):
                 tally["stray_holds_deleted"] += int(await delete_stray_hold(application))
             elif (
-                application.name == OUR_APPLICATION
+                is_calls_application(application.name)
                 and application.subaccount is None
                 and application.app_id != ours
                 and whole

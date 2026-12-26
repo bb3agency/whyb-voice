@@ -114,6 +114,13 @@ class SubaccountRoutes:
                 owner = body.get("subaccount")
                 if owner is not None and owner not in self.subaccounts:
                     return _error(400, f"There is no subaccount with auth_id {owner}")
+                # Over the main account and its sub-accounts together: the live account's own
+                # words, 26 Dec 2026. The application page does not say it.
+                if any(a["app_name"] == body["app_name"] for a in self.voice_apps.values()):
+                    return _error(
+                        400,
+                        f"Application with name {body['app_name']} already exists for this account",
+                    )
                 made = str(len(self.voice_apps) + 77)
                 self.voice_apps[made] = {"app_id": made, **body, "subaccount": owner}
                 return httpx.Response(201, json={"app_id": made, "message": "created"})

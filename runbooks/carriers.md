@@ -121,8 +121,9 @@ The steps only a person can take are gathered in `plivo-founder-checklist.md`.
     - Its name at Plivo is `calevate-<client id>`, nothing about the business. Its token is never kept
       here. Operators see its id and state on the client's **New numbers** page; the client sees nothing
       about it.
-    - Each sub-account gets its own `calevate-calls` application, made and repaired like ours (step 5): a
-      sub-account's numbers can answer only through its own applications.
+    - Each sub-account gets its own calls application, `calevate-calls-<sub-account id>`, made and repaired
+      like ours (step 5): a sub-account's numbers can answer only through its own applications, and Plivo
+      keeps one of a name over the main account and all its sub-accounts together.
     - Once a number is in a client's sub-account under that client's papers it can never move to another
       client or back to the main account; giving it to someone else means releasing it and renting
       another (plivo.com/docs/numbers/account-phone-numbers, Update). A number of our main account given
@@ -253,13 +254,13 @@ the phone line alone) makes of the same calls at our 30-second step.
      pointing nowhere; one of those pointing at an application we did not make raises
      `plivo_number_foreign_application`;
    - deletes a `calevate-hold-<digits>` application its number no longer points at (the healer's
-     forwarding left behind), and a second `calevate-calls` no number uses;
+     forwarding left behind), and a second calls application on the main account that no number uses;
    - raises `plivo_application_unknown`, with the ids, for every other application. It never deletes
      one. Once you know what an application is for (Bolna connected to this account makes its own),
      add its id to **Plivo applications we accept** (`plivo_known_applications`, comma separated).
 
    Each client's own Plivo sub-account is checked per account: a number there is right on
-   that sub-account's `calevate-calls`, is only reported otherwise (never re-pointed or relabelled
+   that sub-account's calls application, is only reported otherwise (never re-pointed or relabelled
    by the check), and a sub-account's applications are never deleted.
 
    Rent paid for a number nothing here knows about, and our numbers Plivo no longer lists, are the

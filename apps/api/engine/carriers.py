@@ -627,6 +627,22 @@ def _bought_standings(answered: Mapping[str, Any]) -> set[str]:
     }
 
 
+def calls_application(subaccount: str | None) -> str:
+    """The name of the application a Plivo account's numbers answer through: a client
+    sub-account's carries its id. Plivo keeps one of a name over the main account and its
+    sub-accounts together, and refused the main account's name in the first one we made
+    ("Application with name calevate-calls already exists for this account", 26 Dec 2026)."""
+    main = PlivoCarrier._APPLICATION
+    return main if subaccount is None else f"{main}-{subaccount}"
+
+
+def is_calls_application(name: str) -> bool:
+    """Is this one of ours (`calls_application`), whichever account holds it now? A deleted
+    sub-account's is mapped to the main account with the name it had."""
+    main = PlivoCarrier._APPLICATION
+    return name == main or name.startswith(f"{main}-")
+
+
 class PlivoCarrier:
     name: CarrierName = "plivo"
     hands_over = True
@@ -635,8 +651,8 @@ class PlivoCarrier:
     returns_callers = True
 
     _BASE: Final = "https://api.plivo.com"
-    #: The one voice application our numbers point at; made on first use, found by name.
-    #: It keeps the earlier product name, so the one our numbers point at is found (D-1127).
+    #: The voice application our main account's numbers point at; made on first use, found by
+    #: name. It keeps the earlier product name, so the one they point at is found (D-1127).
     _APPLICATION: Final = "calevate-calls"
 
     #: The client sub-account this instance acts as (`acting_as`); None for our main account.
@@ -1058,7 +1074,7 @@ class PlivoCarrier:
                 return rows
 
     async def answer_here(self, e164: E164, ref: str, *, on: bool) -> None:
-        """Point the number at the `calevate-calls` application of the account holding it: a
+        """Point the number at the calls application of the account holding it: a
         sub-account's application links only that sub-account's numbers."""
         number = _digits(e164)
         app_id = None
@@ -1114,8 +1130,9 @@ class PlivoCarrier:
 
         Every page is read: `app_name` filters by prefix and a page holds at most 20
         (`account/api/application`, List, read 18 Dec 2026), and the main account's list may
-        also hold each client sub-account's application of the same name. Stopping at the first
-        page would miss ours behind them, and `_application` would then make another."""
+        also hold each client sub-account's application, whose name begins with ours. Stopping
+        at the first page would miss ours behind them, and `_application` would then ask for
+        another of its name, which Plivo refuses."""
         params: dict[str, Any] = {"app_name": name, "limit": 20}
         if subaccount is not None:
             params["subaccount"] = subaccount
@@ -1186,7 +1203,8 @@ class PlivoCarrier:
             "fallback_answer_url": callback_address(base, "plivo", "answer-fallback"),
             "fallback_method": "POST",
         }
-        row = await self.application_named(self._APPLICATION, subaccount=subaccount)
+        name = calls_application(subaccount)
+        row = await self.application_named(name, subaccount=subaccount)
         if row is not None:
             app_id = str(row.get("app_id"))
             if any(row.get(k) != v for k, v in wanted.items()):
@@ -1202,7 +1220,7 @@ class PlivoCarrier:
             "/Application/",
             route="/Application/",
             json={
-                "app_name": self._APPLICATION,
+                "app_name": name,
                 **wanted,
                 **({"subaccount": subaccount} if subaccount else {}),
             },
@@ -1564,9 +1582,11 @@ __all__ = [
     "PlivoCarrier",
     "account_note",
     "callback_address",
+    "calls_application",
     "carrier",
     "carriers_holding_numbers",
     "install_carrier",
+    "is_calls_application",
     "line_of_number",
     "lines_were_full",
     "number_at",

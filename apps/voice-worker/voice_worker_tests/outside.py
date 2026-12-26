@@ -640,7 +640,12 @@ def _serve_plivo(app: FastAPI, company: PhoneCompany) -> None:
     @app.post(root + "/Application/")
     async def make_application(request: Request) -> Response:
         app_id = str(len(company.applications) + 1001)
-        company.applications[app_id] = {"app_id": app_id, **await request.json()}
+        wanted = await request.json()
+        # One of a name over the account and its sub-accounts (the live account, 26 Dec 2026).
+        if any(a["app_name"] == wanted["app_name"] for a in company.applications.values()):
+            said = f"Application with name {wanted['app_name']} already exists for this account"
+            return JSONResponse({"api_id": "test", "error": said}, status_code=400)
+        company.applications[app_id] = {"app_id": app_id, **wanted}
         return JSONResponse({"app_id": app_id}, status_code=201)
 
     @app.post(root + "/Application/{app_id}/")

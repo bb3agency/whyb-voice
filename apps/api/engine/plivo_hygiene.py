@@ -25,14 +25,20 @@ from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.engine.agent_lock import writing_agent
 from apps.api.engine.carrier_hold import HOLD_PREFIX, application_id
-from apps.api.engine.carriers import PlivoCarrier, carrier, number_at
+from apps.api.engine.carriers import (
+    PlivoCarrier,
+    calls_application,
+    carrier,
+    is_calls_application,
+    number_at,
+)
 from apps.api.engine.plivo_subaccounts import PlivoSubaccounts
 from apps.api.engine.vendor_http import EngineRejectedError, listed_rows
 
 log = get_logger(__name__)
 
-#: The application every client number of our loop answers through.
-OUR_APPLICATION: Final = PlivoCarrier._APPLICATION
+#: The application our main account's numbers answer through (`calls_application`).
+OUR_APPLICATION: Final = calls_application(None)
 _PAGE: Final = 20
 
 
@@ -151,7 +157,7 @@ async def refresh_our_addresses() -> int:
     account and each sub-account, and say how many there are. For the day our own address
     changes: otherwise each is put right only when a number is next pointed at it, and until
     then its callers are sent to the old one."""
-    ours = {a.subaccount for a in await account_applications() if a.name == OUR_APPLICATION}
+    ours = {a.subaccount for a in await account_applications() if is_calls_application(a.name)}
     for owner in ours:
         await plivo()._application(owner)
     return len(ours)

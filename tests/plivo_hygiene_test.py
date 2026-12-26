@@ -21,7 +21,7 @@ from apps.api.db.base import uuid7
 from apps.api.db.session import tenant_session
 from apps.api.engine import carriers, plivo_hygiene
 from apps.api.engine.carrier_hold import hold_name
-from apps.api.engine.carriers import PlivoCarrier, number_handle
+from apps.api.engine.carriers import PlivoCarrier, calls_application, number_handle
 from apps.api.engine.vendor_http import EngineRejectedError
 from apps.api.tenancy import closure
 from apps.workers import number_holds as hold_jobs
@@ -369,8 +369,8 @@ async def test_a_sub_accounts_numbers_are_labelled_repointed_and_its_stray_holds
 ) -> None:
     tenant, agent = await _client()
     plivo.app(plivo_hygiene.OUR_APPLICATION)
-    sub_calls = plivo.app(plivo_hygiene.OUR_APPLICATION, sub=SA1)
-    spare = plivo.app(plivo_hygiene.OUR_APPLICATION, sub=SA1)
+    sub_calls = plivo.app(calls_application(SA1), sub=SA1)
+    spare = plivo.app(calls_application(SA1), sub=SA1)
     sub_hold = plivo.app(hold_name(f"+{_digits()}"), sub=SA1)
     on_sub, astray = _digits(), _digits()
     plivo.number(on_sub, app_id=sub_calls, sub=SA1)
@@ -619,7 +619,7 @@ async def test_a_changed_address_reaches_every_calls_application_of_ours(
     plivo: PlivoAccount, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     main = plivo.app(plivo_hygiene.OUR_APPLICATION)
-    client = plivo.app(plivo_hygiene.OUR_APPLICATION, sub=SA1)
+    client = plivo.app(calls_application(SA1), sub=SA1)
     other = plivo.app("somebody-elses")
     plivo.number(_digits(), app_id=client, sub=SA1)
     monkeypatch.setattr(get_settings(), "webhook_base_url", "https://hooks.new.test")
