@@ -428,6 +428,23 @@ const KNOWS_READS = {
 };
 
 /** What What it knows reads once it is open: the knowledge, tests and wallet. */
+const DONE_RUN = {
+  id: "run-1",
+  status: "done",
+  prompt_version: 3,
+  is_current: true,
+  round: 1,
+  retest_of: null,
+  auto_improve: false,
+  score: { passed: 1, judged: 1, total: 1 },
+  results: [],
+  improvement: null,
+  note: null,
+  improving: false,
+  created_at: "2026-11-08T10:00:00Z",
+  completed_at: "2026-11-08T10:05:00Z",
+};
+
 const TRAINING_READS = {
   "/v1/kb/uploads": [GUIDE_UPLOAD],
   "/v1/kb/knows": {
@@ -2929,22 +2946,7 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
   }, 10000);
 
   it("asks the same tests again from the row, and opens them", async () => {
-    const latest = {
-      id: "run-1",
-      status: "done",
-      prompt_version: 3,
-      is_current: true,
-      round: 1,
-      retest_of: null,
-      auto_improve: false,
-      score: { passed: 1, judged: 1, total: 1 },
-      results: [],
-      improvement: null,
-      note: null,
-      improving: false,
-      created_at: "2026-11-08T10:00:00Z",
-      completed_at: "2026-11-08T10:05:00Z",
-    };
+    const latest = DONE_RUN;
     const { calls } = await renderClientPage(
       page,
       routes({
@@ -2965,6 +2967,28 @@ describe("Training is the checklist first, the rest folded (D-893 §6)", () => {
     await waitFor(() => expect(calls.some((call) => call.method === "POST")).toBe(true));
     expect(JSON.parse(calls.find((call) => call.method === "POST")?.body ?? "{}")).toEqual({ retest_of: "run-1", auto_improve: false });
     await waitFor(() => expect(screen.getByRole("button", { name: "Close: Test your agent" }).textContent).toBe("running now"));
+  });
+
+  it("does not offer Test again to an operator viewing the account, and says why inside", async () => {
+    await renderClientPage(
+      page,
+      routes({
+        ...TRAINING_READS,
+        "/v1/me": { ...OWNER, impersonating: true, withheld_acts: ["billing.ai_assist"] },
+        "/v1/agents/agent-1/script/tests": {
+          available: true,
+          unavailable_reason: null,
+          cost_note: null,
+          history: [],
+          latest: DONE_RUN,
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open: Test your agent" }));
+    expect((await screen.findAllByText(/AI help here spends the client's own allowance/)).length).toBeGreaterThan(0);
+    for (const again of screen.queryAllByRole("button", { name: "Test again" })) {
+      expect(again.hasAttribute("disabled") || again.getAttribute("aria-disabled") === "true").toBe(true);
+    }
   });
 
   it("opens on the question a link named", async () => {
