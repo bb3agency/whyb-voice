@@ -187,6 +187,7 @@ export const BLOCKER_COPY: Record<string, BlockerNote> = {
     why: "Nobody on them agreed to hear from you. If that answer was a mistake, correct it below.",
     owner: "client",
   },
+  consent_too_old: { text: "This list's consent is too old to call on.", whyFromServer: true, owner: "client" },
   // L3-09: one line each; the server's sentence, which names the state, is behind "Why?".
   kyc_missing: { text: "Verify your business first.", whyFromServer: true, owner: "client" },
   kyc_not_verified: { text: "Your business is not verified yet.", whyFromServer: true, owner: "client" },
@@ -369,7 +370,7 @@ export const PAUSE_COPY: Record<PauseReason, { title: string; text: string }> = 
   },
   complaint_spike: {
     title: "Paused: too many people asked not to be called",
-    text: "Read what they said, then confirm below.",
+    text: "Read what people said on your calls, then confirm below.",
   },
   out_of_credit: {
     title: "Paused: out of credit",

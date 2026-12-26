@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { DatePicker } from "@/components/arc/calendar";
 import { ActionButton, useActionFeedback } from "@/components/arc/feedback";
-import { todayIST } from "@/components/arc/ist-dates";
+import { addDays, formatDateShort, todayIST } from "@/components/arc/ist-dates";
 import { ChoiceCards } from "@/components/console/choiceCards";
 import { InfoTip } from "@/components/console/infoTip";
 import { FieldMessage } from "@/components/formValidation";
@@ -14,6 +14,7 @@ import { useClientSession } from "@/lib/api/session";
 import {
   consentCollectedAt,
   useDeclareConsentProvenance,
+  type CampaignProgress,
   type ConsentSource,
 } from "@/lib/api/campaigns";
 
@@ -60,6 +61,7 @@ export function ConsentProvenanceFields({
   dateError,
   mandatory = false,
   disabled = false,
+  after,
 }: {
   idPrefix: string;
   source: ConsentSource | "";
@@ -72,6 +74,11 @@ export function ConsentProvenanceFields({
   mandatory?: boolean;
   /** Shown as answered, unchangeable: a started campaign's record. */
   disabled?: boolean;
+  /**
+   * Confirming again on a started campaign: the day on record, which the new one must follow.
+   * A bought list is not offered, because the server refuses to go on calling one.
+   */
+  after?: string;
 }) {
   return (
     <div className="space-y-4">
@@ -101,7 +108,7 @@ export function ConsentProvenanceFields({
           }
           name={`${idPrefix}-consent-source`}
           value={source}
-          options={CONSENT_SOURCES}
+          options={after ? CONSENT_SOURCES.filter((choice) => choice.value !== "purchased_list") : CONSENT_SOURCES}
           onChange={onSource}
           columns="sm:grid-cols-2"
           disabled={disabled}
@@ -115,6 +122,7 @@ export function ConsentProvenanceFields({
         hint="Date on the form, bill or enquiry. Use the newest one."
         value={collectedAt || null}
         onChange={(day) => onCollectedAt(day ?? "")}
+        min={after ? addDays(after, 1) : undefined}
         max={todayIST()}
         error={dateError}
         disabled={disabled}
@@ -123,13 +131,91 @@ export function ConsentProvenanceFields({
   );
 }
 
+/** The day on record, as the date picker writes days. */
+export function consentDay(collectedAt: string): string {
+  return new Date(collectedAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+const GOES_ON: Partial<Record<CampaignProgress["status"], string>> = {
+  running: "Confirmed. It goes on calling by itself.",
+  paused: "Confirmed. Press Start campaign to go on.",
+};
+
+/**
+ * A started campaign's consent, confirmed with a newer date (D-1219): the one way on for a
+ * campaign whose consent has grown too old, without making its list again.
+ */
+export function ConfirmConsentAgain({ campaignId, progress }: { campaignId: string; progress: CampaignProgress }) {
+  const session = useClientSession();
+  const write = useWriteAccess(session, "leads:dispatch", "confirm this list's consent");
+  const declare = useDeclareConsentProvenance(session, campaignId);
+  const feedback = useActionFeedback(declare, {
+    errorDisplay: "inline",
+    successToast: GOES_ON[progress.status] ?? "Confirmed",
+  });
+  const held = CONSENT_SOURCES.find((choice) => choice.value === progress.consent_source);
+  const heldDay = progress.consent_collected_at ? consentDay(progress.consent_collected_at) : "";
+  const [source, setSource] = useState<ConsentSource | "">(held?.value ?? "");
+  const [collectedAt, setCollectedAt] = useState("");
+  const [tried, setTried] = useState(false);
+  const iso = consentCollectedAt(collectedAt);
+
+  return (
+    <form
+      id={listSourceId(campaignId)}
+      aria-labelledby={`${listSourceId(campaignId)}-name`}
+      className="scroll-mt-24 space-y-4"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        setTried(true);
+        if (!source || !iso) return;
+        feedback.run({ source, collected_at: iso });
+      }}
+    >
+      <div>
+        <h3 id={`${listSourceId(campaignId)}-name`} className="text-body font-semibold text-ink">
+          Confirm their consent again
+        </h3>
+        <p className="text-body text-ink-muted">
+          {held && heldDay ? `On record: ${held.label}, ${formatDateShort(heldDay)}. ` : null}
+          Choose a newer date, the day you asked them again.
+        </p>
+      </div>
+      <ConsentProvenanceFields
+        idPrefix={`again-${campaignId}`}
+        source={source}
+        collectedAt={collectedAt}
+        onSource={setSource}
+        onCollectedAt={setCollectedAt}
+        sourceError={tried && !source ? "Choose where the list came from." : null}
+        dateError={tried && !iso ? "Choose the day they agreed." : null}
+        mandatory
+        after={heldDay}
+      />
+      <RestrictionNote reason={write.reason} />
+      {feedback.error != null && <ProblemNotice error={feedback.error} />}
+      <ActionButton
+        type="submit"
+        title={write.allowed ? undefined : (write.reason ?? undefined)}
+        disabled={!write.allowed}
+        status={feedback.status}
+        pendingLabel="Confirming"
+        successLabel="Confirmed"
+      >
+        Confirm
+      </ActionButton>
+    </form>
+  );
+}
+
 /**
  * The answer path for a draft that is already blocked: the form is rendered where the
  * blocker is read, so a client never has to rebuild a five-thousand-row list on the create
  * page just to record a date.
  *
- * Draft-only, matching the endpoint: this card only renders inside the `status === "draft"`
- * branch, and the server refuses anything else by name.
+ * Also a campaign stopped before its first start: the server's `consent_step` says `record`
+ * for both, and a started campaign confirms again instead (`ConfirmConsentAgain`).
  */
 export function ConsentProvenanceAnswer({
   campaignId,

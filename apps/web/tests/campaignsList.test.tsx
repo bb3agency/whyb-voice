@@ -242,13 +242,14 @@ describe("the campaign list", () => {
   });
 });
 
+const FINISHED: CampaignSummary = {
+  ...RUNNING,
+  id: "0192f0aa-2222-7000-8000-000000000011",
+  name: "Old reminders",
+  status: "completed",
+};
+
 describe("archived campaigns (F-10)", () => {
-  const FINISHED: CampaignSummary = {
-    ...RUNNING,
-    id: "0192f0aa-2222-7000-8000-000000000011",
-    name: "Old reminders",
-    status: "completed",
-  };
   const SHELVED: CampaignSummary = { ...FINISHED, archived_at: "2026-11-05T10:00:00Z", status: "paused" };
 
   it("offers an Archived list when there is one, and Restore on its rows", async () => {
@@ -325,7 +326,8 @@ describe("archived campaigns (F-10)", () => {
     const rendered = await renderClientPage(<ToastProvider>{listPage()}</ToastProvider>, {
       "/v1/me": ME,
       [LIST_PATH]: pageFixture([FINISHED]),
-      [`POST /v1/campaigns/${FINISHED.id}/archive`]: { changed: true, status: "completed" },
+      [`/v1/campaigns/${FINISHED.id}`]: progressFixture({ id: FINISHED.id, status: "completed" }),
+      [`POST /v1/campaigns/${FINISHED.id}/archive`]: { changed: true, status: "completed", call_backs_called_off: 0 },
       [`POST /v1/campaigns/${FINISHED.id}/restore`]: { changed: true, status: "completed" },
     });
     await chooseIn("More for Old reminders", "Archive");
@@ -340,6 +342,24 @@ describe("archived campaigns (F-10)", () => {
     await vi.waitFor(() =>
       expect(rendered.calls.some((c) => c.method === "POST" && c.path.endsWith("/restore"))).toBe(true),
     );
+  });
+});
+
+describe("archiving a campaign that promised call-backs (D-1218)", () => {
+  it("says how many are called off, before and after, and that Undo does not bring them back", async () => {
+    await renderClientPage(<ToastProvider>{listPage()}</ToastProvider>, {
+      "/v1/me": ME,
+      [LIST_PATH]: pageFixture([FINISHED]),
+      [`/v1/campaigns/${FINISHED.id}`]: progressFixture({ id: FINISHED.id, status: "completed", call_backs_waiting: 3 }),
+      [`POST /v1/campaigns/${FINISHED.id}/archive`]: { changed: true, status: "completed", call_backs_called_off: 3 },
+    });
+    await chooseIn("More for Old reminders", "Archive");
+    expect(
+      await screen.findByText("The 3 call-backs it promised are called off. Restore does not bring them back."),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    expect(await screen.findByText("Campaign archived. 3 call-backs called off.")).toBeTruthy();
+    expect(screen.getByText("Undo brings the campaign back, not the call-backs.")).toBeTruthy();
   });
 });
 

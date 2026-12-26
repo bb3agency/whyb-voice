@@ -224,8 +224,8 @@ function SetupChecklist({
   }
 
   if (agreements.data) {
-    // `outstanding_documents` is counted by the same `outstanding_slugs` the publish
-    // refusal reads, so this item and the refusal cannot disagree.
+    // Still to do while a changed agreement is in its notice period, when going live is
+    // allowed: `readiness.blockers` is what says whether it stops anything (D-1230).
     const accepted = agreements.data.outstanding_documents === 0;
     items.push({
       id: "agreements",

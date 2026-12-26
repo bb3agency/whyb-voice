@@ -221,7 +221,7 @@ export function CampaignsScreen({ tenantId }: { tenantId: string }) {
         >
           <p>
             {confirming.act === "archive"
-              ? "A running campaign is paused first. Its calls, leads and charges are kept."
+              ? "A running campaign is paused first. The call-backs it promised are called off. Its calls, leads and charges are kept."
               : "This draft is removed for good. It never made a call."}
           </p>
           <label className="mt-3 block">

@@ -50,6 +50,7 @@ import { CampaignStateNotice } from "./CampaignStateNotice";
 import { CampaignWorkspace } from "./CampaignWorkspace";
 import {
   CampaignSectionsProvider,
+  complianceCardId,
   DRAFT_TABS,
   LAUNCHED_TABS,
   SCRIPT_SECTION,
@@ -595,6 +596,7 @@ export function CampaignScreen({ slug, campaignId }: { slug: string; campaignId:
             progress={data}
             canWrite={write.allowed}
             refusal={refusal}
+            onConfirmConsent={() => selectAndMark("settings", complianceCardId(campaignId))}
           />
 
           {data.status === "running" && data.holiday_today && (
