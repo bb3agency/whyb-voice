@@ -326,7 +326,7 @@ export default async function PricingPage() {
             <LightTray light="sea" className="flex justify-center p-4 sm:p-8 lg:order-last">
               <MockStage
                 className="flex w-full max-w-md flex-col gap-3"
-                label="Illustration: the warning that credit is running low, above the spending limit card. A limit of 3,000 minutes set by the client is in force, below the 5,000-minute limit on the plan."
+                label="Illustration: the warning that credit is running low, above the spending limit: outgoing calls pause after 3,000 minutes or an amount in a month, incoming calls still work, and 1,284 minutes are used."
               >
                 <LowCreditNoticeMock />
                 <SpendingLimitMock />

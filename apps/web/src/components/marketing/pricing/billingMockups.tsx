@@ -1,10 +1,13 @@
-import { DrawnButton, Panel } from "@/components/marketing/home/mockups/kit";
+import { ChevronDown, Gauge } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { Panel } from "@/components/marketing/home/mockups/kit";
 
 /**
  * The client billing console (`app/c/[slug]/billing/**`), re-drawn for `/pricing`.
  *
- * Labels are the console's own: "Credit is running low" (`WalletHero.tsx`) and "Your spending
- * limit" with its three rows (`UsageTab.tsx::SpendingLimit`).
+ * Labels are the console's own: "Credit is running low" (`WalletHero.tsx`) and the
+ * spending limit's own sentence (`SpendLimit.tsx`).
  *
  * NO RUPEE FIGURE IS DRAWN, and that is a rule of this page rather than a style. Every ₹
  * figure on `/pricing` must be one the rate card sent (`marketingPages.test.tsx`, "invents
@@ -19,47 +22,43 @@ function MaskedAmount({ className = "" }: { className?: string }) {
   );
 }
 
-/** The client's own limit beside the one in their arrangement. */
+/** A value of a sentence, which the console opens to change. */
+function Value({ children }: { children: ReactNode }) {
+  return (
+    <span className="mx-0.5 inline-flex items-center gap-1 rounded-md bg-brand-soft px-2 py-0.5 font-semibold whitespace-nowrap text-brand-strong">
+      {children}
+      <ChevronDown aria-hidden className="h-3 w-3 shrink-0 opacity-70" strokeWidth={3} />
+    </span>
+  );
+}
+
+/** The client's own limit as the sentence that sets it, over how much of it is used. */
 export function SpendingLimitMock() {
-  const rows = [
-    { label: "In force this month", value: "3,000 minutes", strong: true },
-    { label: "Limit on your plan", value: "5,000 minutes", strong: false },
-  ] as const;
   return (
     <Panel className="mk-rise mk-s2 p-3 sm:p-5">
-      <span className="block text-[13px] font-semibold text-ink">Your spending limit</span>
-      <span className="mt-3 flex flex-col gap-2 text-[13px]">
-        {rows.map((row) => (
-          <span key={row.label} className="flex items-baseline justify-between gap-3">
-            <span className="text-ink-muted">{row.label}</span>
-            <span className={`shrink-0 tabular-nums ${row.strong ? "font-semibold text-ink" : "text-ink"}`}>
-              {row.value}
-            </span>
-          </span>
-        ))}
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="text-ink-muted">Used so far</span>
-          <span className="flex shrink-0 items-baseline gap-1 tabular-nums text-ink">
-            1,284 min · <MaskedAmount />
-          </span>
+      <span className="block text-[13px] font-semibold text-ink">Spending limit</span>
+      <span className="mt-3 flex items-center gap-3 text-[13px] text-ink">
+        <span
+          aria-hidden
+          data-place="sunrise"
+          className="flex size-9 shrink-0 items-center justify-center rounded-[0.6875rem] bg-(--place-tint) text-(--place)"
+        >
+          <Gauge className="size-4.5" />
+        </span>
+        <span className="min-w-0 leading-7">
+          Pause outgoing calls after <Value>3,000 minutes</Value> or{" "}
+          <Value>
+            <MaskedAmount />
+          </Value>{" "}
+          in a month
+          <span className="block leading-snug text-ink-muted">Incoming calls still work.</span>
         </span>
       </span>
-      <span className="mt-4 flex flex-wrap items-end gap-2 border-t border-line pt-4">
-        <span className="flex min-w-26 flex-1 flex-col gap-1 whitespace-nowrap text-[13px] font-emphasis text-ink-muted">
-          <span>Minutes a month</span>
-          <span className="rounded-md bg-surface px-2 py-1.5 sm:px-2.5 text-[13px] tabular-nums text-ink ring-1 ring-brand/50">
-            3000
-          </span>
+      <span className="mt-4 block border-t border-line pt-4 text-[13px] font-semibold tabular-nums text-ink">
+        1,284 of 3,000 minutes used
+        <span aria-hidden className="mt-2 block h-2 overflow-hidden rounded-full bg-ink/[0.08]">
+          <span className="block h-full w-[43%] rounded-full bg-brand" />
         </span>
-        <span className="flex min-w-26 flex-1 flex-col gap-1 whitespace-nowrap text-[13px] font-emphasis text-ink-muted">
-          <span>Spend a month</span>
-          <span className="rounded-md bg-surface px-2 py-1.5 sm:px-2.5 text-[13px] text-ink-faint ring-1 ring-line">
-            ₹
-          </span>
-        </span>
-        <DrawnButton>
-          Save limit
-        </DrawnButton>
       </span>
     </Panel>
   );

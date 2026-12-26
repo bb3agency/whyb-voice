@@ -84,13 +84,18 @@ describe("the rows of the billing Overview", () => {
     expect(screen.getByRole("link", { name: "AI usage" }).getAttribute("href")).toBe("/c/acme/ai-assist");
   });
 
-  it("says the limit on its folded row, and opens to the boxes that change it", async () => {
+  it("says the limit on its folded row, and opens to the sums that change it", async () => {
     await renderBillingHub(routes());
     const { button, line } = await row("Spending limit");
     await waitFor(() => expect(line.textContent).toContain("₹4,500 a month"));
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("button", { name: "Save limit" })).toBeNull();
     fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "Change: Spend a month" }));
+    // The Save waits for something to save.
+    expect(screen.queryByRole("button", { name: "Save limit" })).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: /Spend a month/ }), { target: { value: "200" } });
+    expect(screen.getByText("Below what you have used. Outgoing calls stop when you save.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save limit" })).toBeTruthy();
   });
 
@@ -114,7 +119,8 @@ describe("the rows of the billing Overview", () => {
 
   it("keeps an amount half typed while another tab is looked at", async () => {
     await renderBillingHub(routes(), "Overview");
-    const box = (await screen.findByRole("textbox", { name: /Spend a month/ })) as HTMLInputElement;
+    fireEvent.click(await screen.findByRole("button", { name: "Change: Spend a month" }));
+    const box = screen.getByRole("textbox", { name: /Spend a month/ });
     fireEvent.change(box, { target: { value: "7000" } });
     fireEvent.click(screen.getByRole("tab", { name: "Payments" }));
     fireEvent.click(screen.getByRole("tab", { name: "Overview" }));

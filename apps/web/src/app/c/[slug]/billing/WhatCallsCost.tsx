@@ -1,21 +1,13 @@
 "use client";
 
-import {
-  Calculator,
-  CalendarClock,
-  Clock3,
-  Lock,
-  PhoneMissed,
-  ReceiptText,
-  Sparkles,
-  Waves,
-} from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { Disclosure, formatINR } from "@/components/ui";
+import { ListCard, OpenUnder, RowInfo, SentenceList, ThingRow } from "@/components/callSentence";
+import { TEXT_ACTION } from "@/components/console/section";
+import { formatINR } from "@/components/ui";
 import { GST_STATUS_SENTENCE } from "@/lib/gstStatus";
 import type { CreditPacks } from "@/lib/api/billing";
-import { headlineVoice, voiceNotOffered, voiceNotOfferedNotice } from "@/lib/api/rateCard";
+import { headlineVoice } from "@/lib/api/rateCard";
 import { stepExample } from "@/lib/billingStep";
 import { WORKED_MONTH_CAVEAT, workedMonthRows } from "@/lib/workedMonth";
 
@@ -37,13 +29,14 @@ import type { TierLabels } from "./lots";
  * Hard rule 11 does not stop at vendors: a figure in our own tree is a claim until somebody
  * opens the code that produces it, so the citation stays beside the sentence.
  *
- * 1. **TWO VOICE QUALITIES, CHOSEN PER AGENT.** The catalogue carries two qualities at two
+ * 1. **TWO VOICE QUALITIES, CHOSEN PER AGENT** (said by the row beside this card, `LotsPanel`).
+ *    The catalogue carries two qualities at two
  *    per-minute rates (`apps/api/billing/credit_packs.py`; D-547,
  *    `docs/PLAN-CREDIT-LOTS-AND-VOICE-TIERS.md` §2.2) and the choice is a property of the
  *    AGENT (plan §2.1, §3.3 — the tier is derived from the chosen voice's provider, so an
  *    agent cannot hold one and be billed the other). Which quality no agent can be put on is
  *    the server's answer for this deployment (`lib/api/rateCard.voiceNotOffered`: a rung
- *    whose minute is not attested), and this panel prints the server's sentence for it. Neither quality
+ *    whose minute is not attested), and that row prints the server's sentence for it. Neither quality
  *    is a degraded tier — what you hear in a demo is what a customer hears at three in
  *    the morning.
  *
@@ -90,9 +83,8 @@ import type { TierLabels } from "./lots";
  *
  * ## DENSITY — one line each, the sentence behind a click (founder, 4 Sep 2026)
  *
- * The claim is on a line; the paragraph that argues it is one click away in the console's
- * one disclosure mechanism (`Disclosure`, `variant="inline"` — UX-DOCTRINE §3 forbids a
- * second). §3's rule decides which half goes where: "the closed state carries the FACT; the
+ * The claim is on a line; the paragraph that argues it is behind the line's own (i)
+ * (`RowInfo`), as in every row of the console's lists (D-1237). §3's rule decides which half goes where: "the closed state carries the FACT; the
  * click buys the CONTROL". §8's absolute — a sentence that qualifies a money claim may never
  * be hidden — is why the GST line says both halves unopened, above the button that takes the
  * money.
@@ -119,7 +111,6 @@ export function WhatCallsCost({
   /** What a client calls each quality, from the same card. */
   labels: TierLabels | undefined;
 }) {
-  const titleId = useId();
   const months = card?.credit_expiry_months ?? null;
   // The step the debit bills in, from the server's card (G8-3); unstated while unknown.
   const step = card?.billing_step_seconds ?? null;
@@ -130,157 +121,89 @@ export function WhatCallsCost({
       ? workedMonthRows(card.worked_month, headlineVoice(card), labels).slice(0, 1)
       : [];
   return (
-    <section aria-labelledby={titleId}>
-      {/* A plain part of "Your rates", never a second fold inside that one. The per-minute
-          rates themselves are on "Clear or Studio" above, from the server's comparison; this
-          explains how they are charged. */}
-      <h3 id={titleId} className="text-heading text-ink">
-        What calls cost
-      </h3>
-      <p className="mt-1 text-body text-ink-muted">
-        {step ? `1 credit = ₹1 · ${step}-second steps · missed calls free` : "1 credit = ₹1 · missed calls free"}
-      </p>
-      <div className="mt-3 border-t border-line">
-        <Fact
-          icon={<Waves className="h-4 w-4" aria-hidden />}
-          claim={
-            labels
-              ? `Two voices, ${labels.clear} and ${labels.studio}, set per agent`
-              : "Two voices, set per agent"
-          }
-        >
-          {/* The client holds this control themselves (D-586): `PATCH /v1/agents/
-              {agent_id}/voice` is a CLIENT-realm door, `agents:write` is on `owner` AND
-              `staff`, and the picker is on their own agent screen
-              (`app/c/[slug]/agents/panels/delivery.tsx`). Never send them to an account
-              manager for a control two clicks away on a screen they already have. The card
-              is NAMED so the sentence points at something a reader can find. */}
-          The voice belongs to the agent, not to the account, and each call is
-          charged at its agent&rsquo;s rate. You choose it yourself on the
-          agent&rsquo;s screen, under &ldquo;Voice&rdquo;.{" "}
-          {notOfferedSentence(card, labels)}
-        </Fact>
-
-        <Fact
-          icon={<Lock className="h-4 w-4" aria-hidden />}
-          claim="The rates you buy at are fixed on that purchase"
-        >
-          The two per-minute rates shown when you buy stay with that credit
-          until it is spent, even if our prices change. Your oldest credit is
-          used first. Moving an agent to the other voice costs you nothing: the
-          same purchase is drawn down at its other fixed rate.
-        </Fact>
-
-        {month.map((row) => (
-          <Fact key={row.voice} icon={<Calculator className="h-4 w-4" aria-hidden />} claim={row.headline}>
-            {row.breakdown} {WORKED_MONTH_CAVEAT}
-          </Fact>
-        ))}
-
+    <ListCard title="What calls cost" info={<p>1 credit is ₹1.</p>}>
+      <SentenceList bare label="What calls cost">
         {step && (
-          <Fact
-            icon={<Clock3 className="h-4 w-4" aria-hidden />}
-            claim={`Calls are billed in ${step}-second steps`}
-          >
+          <Fact claim={`Billed in ${step}-second steps`}>
             {/* `stepExample` is the pricing page's worked pair, so both read the same. */}
             Each part-step is rounded up
             {stepExample(step) ? `: ${stepExample(step)}.` : "."}
           </Fact>
         )}
-
-        <Fact
-          icon={<Sparkles className="h-4 w-4" aria-hidden />}
-          claim="No charge per AI message"
-        >
+        <Fact claim="A call nobody answers costs nothing">
+          No answer, engaged or unreachable: no charge, and no entry in your history.
+        </Fact>
+        <Fact claim="Your rate stays the same until that credit is spent">
+          The two per-minute rates shown when you buy stay with that credit until it is spent, even if our prices change.
+          Your oldest credit is used first.
+        </Fact>
+        <Fact claim="No charge per AI message">
           {/* `billing/ai_quota.py`: script writing, teaching and Pip meter against the
               included allowance; past it the feature blocks and a person may accept ONE
               fixed block a month, never per-request billing (G-4). Test calls are calls
               (`agents/paid_test_calls.py`), billed at the normal rates. */}
-          Writing scripts, teaching your agent and asking Pip use the AI help included with
-          your account, never a charge per message. If a month&rsquo;s help runs out, we
-          ask before adding more, and nothing is taken until you accept. After your first
-          payment, test calls are billed like any other call.
+          Writing scripts, teaching your agent and asking Pip use the AI help included with your account, never a charge
+          per message. If a month&rsquo;s help runs out, we ask before adding more, and nothing is taken until you accept.
+          After your first payment, test calls are billed like any other call.
         </Fact>
-
-        <Fact
-          icon={<PhoneMissed className="h-4 w-4" aria-hidden />}
-          claim="A call nobody answers costs nothing"
-        >
-          No answer, engaged or unreachable: no charge, and no entry in your
-          history.
-        </Fact>
-
-        <Fact
-          icon={<CalendarClock className="h-4 w-4" aria-hidden />}
-          claim={
-            months ? `Credit you buy lasts ${months} months` : "What uses your credit"
-          }
-        >
+        <Fact claim={months ? `Credit you buy lasts ${months} months` : "What uses your credit"}>
           {/* Calls are not the only drawdown: a block of extra dashboard AI is one
               `credit_ledger` debit against this wallet (`apps/api/billing/ai_quota.py`) and
               a correction we post is another (`WhereItWent`&rsquo;s "Corrections" row), and
-              that panel is two cards below this one. Without the card (staff, or still
+              that panel is on this screen too. Without the card (staff, or still
               loading) the term is not stated rather than guessed. */}
           Calls, the monthly rent for your phone numbers
-          {card?.number_inr_per_month ? ` (${formatINR(card.number_inr_per_month)} each)` : ""} and
-          any extra dashboard AI you accept use it — nothing else does.{" "}
+          {card?.number_inr_per_month ? ` (${formatINR(card.number_inr_per_month)} each)` : ""} and any extra dashboard AI
+          you accept use it — nothing else does.{" "}
           {months ? (
             <>
-              Each purchase lasts {months} months from the day it is added, and
-              any of it still unused then lapses and is not refunded. Your
-              oldest credit is used first, and your list of purchases shows when
-              each one lapses. Credit bought before 27 October 2026 does not
-              expire.{" "}
+              Each purchase lasts {months} months from the day it is added, and any of it still unused then lapses and is
+              not refunded. Your oldest credit is used first, and your list of purchases shows when each one lapses. Credit
+              bought before 27 October 2026 does not expire.{" "}
             </>
           ) : null}
           If we ever bill you wrongly, the correction shows here too.
         </Fact>
-
-        <Fact
-          icon={<ReceiptText className="h-4 w-4" aria-hidden />}
-          claim="No GST, and no tax invoice"
-        >
+        <Fact claim="No GST, and no tax invoice">
           {GST_STATUS_SENTENCE} The price you see is what you pay.{" "}
           {card?.worked_month?.registered_buyer_note ?? "Input tax credit cannot be claimed on it."}
         </Fact>
-      </div>
-    </section>
+        {month.map((row) => (
+          <Month key={row.voice} headline={row.headline}>
+            {row.breakdown} {WORKED_MONTH_CAVEAT}
+          </Month>
+        ))}
+      </SentenceList>
+    </ListCard>
   );
 }
 
-/**
- * One fact: the claim on a line, the argument behind a click.
- *
- * `headingLevel={4}` because this sits under the section's `h3` — a
- * heading list that reads h3 "What calls cost" then h4 per claim is the containment that
- * is actually on the screen. The claim is the `title` and never a `subtitle`: §3 wants the
- * closed state to carry the fact, and on a strip built to remove text a second line under
- * every heading would put it straight back.
- */
-function Fact({
-  icon,
-  claim,
-  children,
-}: {
-  icon: ReactNode;
-  claim: string;
-  children: ReactNode;
-}) {
+/** One fact: the claim on a line, the argument behind its (i). */
+function Fact({ claim, children }: { claim: string; children: ReactNode }) {
   return (
-    <Disclosure variant="inline" headingLevel={4} icon={icon} title={claim}>
-      {children}
-    </Disclosure>
+    <ThingRow>
+      {claim}
+      <RowInfo about={claim}>
+        <p>{children}</p>
+      </RowInfo>
+    </ThingRow>
   );
 }
 
-/** The server's sentence for the voice no agent can be put on, led by that voice's name. */
-function notOfferedSentence(
-  card: CreditPacks | undefined,
-  labels: TierLabels | undefined,
-): string | null {
-  if (!card) return null;
-  const tier = voiceNotOffered(card);
-  const notice = voiceNotOfferedNotice(card);
-  if (!tier || !notice) return null;
-  return labels ? `${labels[tier]} — ${notice}` : notice;
+/** An example month, all in, one tap away. */
+function Month({ headline, children }: { headline: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <ThingRow>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${TEXT_ACTION} -my-1.5`}>
+        What a month could cost
+      </button>
+      <OpenUnder open={open}>
+        <div className="space-y-1 text-body leading-normal text-ink-muted">
+          <p className="font-semibold text-ink">{headline}</p>
+          <p>{children}</p>
+        </div>
+      </OpenUnder>
+    </ThingRow>
+  );
 }

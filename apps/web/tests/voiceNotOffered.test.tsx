@@ -1,9 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import PricingPage from "@/app/pricing/page";
 import RoiPage from "@/app/roi/page";
-import { WhatCallsCost } from "@/app/c/[slug]/billing/WhatCallsCost";
+import { LotsPanel } from "@/app/c/[slug]/billing/LotsPanel";
 import type { TierLabels } from "@/app/c/[slug]/billing/lots";
 import { RateCard } from "@/components/marketing/rateCard";
 import { RoiCalculator } from "@/components/marketing/roiCalculator";
@@ -40,7 +40,8 @@ describe("a deployment where Studio is held back and Clear is sold", () => {
   });
 
   it("tells a signed-in client which voice is held back, by its name", () => {
-    const { container } = render(<WhatCallsCost card={STUDIO_HELD_BACK} labels={LABELS} />);
+    const { container } = render(<LotsPanel lots={undefined} card={STUDIO_HELD_BACK} labels={LABELS} agentsHref="/c/acme/agents" />);
+    fireEvent.click(screen.getByRole("button", { name: "About voices and their rates" }));
     const text = container.textContent ?? "";
     expect(text).toContain(`Studio — ${HELD_BACK_NOTICE}`);
     expect(text).not.toContain("the vendor that speaks this voice changed");

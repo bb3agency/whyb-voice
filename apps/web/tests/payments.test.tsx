@@ -48,6 +48,9 @@ const SETTINGS = {
 /** The credit term the panel reads beside its settings; none until the Terms that set it are accepted. */
 const NO_TERM = { "/v1/billing/topups/packs": { packs: [], credit_expiry_months: null } };
 
+/** Opens the box behind a value of a sentence, by what the value is of. */
+const change = async (what: string) => fireEvent.click(await screen.findByRole("button", { name: `Change: ${what}` }));
+
 function Panel({ available = true }: { available?: boolean }) {
   const { session } = useClientRealm();
   return <AutoRechargePanel session={session} available={available} />;
@@ -79,7 +82,8 @@ describe("auto top-up and the payment route it needs", () => {
       "/v1/billing/auto-recharge/charges?limit=20": [],
       ...NO_TERM,
     });
-    expect(await screen.findByRole("button", { name: "Withdraw approval" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Open: payment method" }));
+    expect(screen.getByRole("button", { name: "Withdraw approval" })).toBeTruthy();
     expect(screen.getByText(/Needs online payment/)).toBeTruthy();
     expect(screen.queryByRole("switch")).toBeNull();
   });
@@ -129,9 +133,14 @@ describe("auto-recharge card", () => {
       ...NO_TERM,
     });
     expect(await screen.findByText(/No automatic payment method yet/)).toBeTruthy();
-    expect(screen.getByText(/one to two days later/)).toBeTruthy();
-    expect(screen.getByText(/At most ₹15,000/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "About auto top-up" }));
+    expect(screen.getByText(/one to two days\s+later/)).toBeTruthy();
+    await change("When credit falls below");
     expect(screen.getByText(/at least ₹700/)).toBeTruthy();
+    await change("Top up by");
+    expect(screen.getByText(/At most ₹15,000/)).toBeTruthy();
+    // One box open at a time while nothing in it is changed.
+    expect(screen.queryByText(/at least ₹700/)).toBeNull();
     expect(screen.getByRole("button", { name: /Approve a payment method/ })).toBeTruthy();
     await expectNoA11yViolations(container, "auto-recharge card");
   });
@@ -150,7 +159,8 @@ describe("auto-recharge card", () => {
       "/v1/billing/auto-recharge/charges?limit=20": [],
       ...NO_TERM,
     });
-    expect(await screen.findByText(/At most ₹2,000 each time/)).toBeTruthy();
+    await change("Top up by");
+    expect(screen.getByText(/At most ₹2,000 each time/)).toBeTruthy();
     expect(screen.queryByText(/At most ₹15,000/)).toBeNull();
   });
 
@@ -176,7 +186,8 @@ describe("auto-recharge card", () => {
     });
     expect(await screen.findByText(/Resume it there/)).toBeTruthy();
     expect(screen.getByText("The automatic payment approval was paused in your UPI app.")).toBeTruthy();
-    expect(screen.getByText(/Did not go through/)).toBeTruthy();
+    expect(screen.getByText(/did not go through/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open: payment method" }));
     expect(screen.getByRole("button", { name: "Withdraw approval" })).toBeTruthy();
   });
 
@@ -215,10 +226,10 @@ describe("auto top-up keeps what the owner typed", () => {
     delete window.Razorpay;
   });
 
-  it("does not put back the saved amount when an approval is confirmed", async () => {
-    // The owner raises "Top up by", approves a method for that amount, then switches it
-    // on. The confirmation answers with the SAVED amount (nothing has been saved yet), and
-    // re-seeding the fields from that answer would switch on the old figure.
+  it("approves the amount the row says, and never while a new one waits to be saved", async () => {
+    // The owner raises "Top up by", approves a method for that amount, then switches it on. An
+    // approval asked for the old amount would then refuse the new one (`auto_recharge_over_mandate`).
+    const raised = { ...SETTINGS, amount_inr: "3000.00" };
     const opened: { handler: Handler }[] = [];
     function FakeCheckout(options: { handler: Handler }) {
       opened.push(options);
@@ -238,18 +249,24 @@ describe("auto top-up keeps what the owner typed", () => {
         notes: {},
       },
       "POST /v1/billing/auto-recharge/mandate/confirm": {
-        ...SETTINGS,
+        ...raised,
         mandate_status: "confirmed",
         mandate_method: "upi",
         mandate_max_inr: "3000.00",
       },
-      "PUT /v1/billing/auto-recharge": { ...SETTINGS, enabled: true, amount_inr: "3000.00" },
+      "PUT /v1/billing/auto-recharge": (body: unknown) => ({ ...raised, ...(body as object) }),
     });
-    const topUpBy = (await screen.findByLabelText(/Top up by/)) as HTMLInputElement;
+    await change("Top up by");
+    const topUpBy = screen.getByRole("textbox", { name: /Top up by/ });
     fireEvent.change(topUpBy, { target: { value: "3000" } });
     fireEvent.blur(topUpBy);
+    expect(screen.getByText("Save the amount above first.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("You approve up to ₹3,000 a time.");
     fireEvent.click(screen.getByRole("button", { name: /Approve a payment method/ }));
     await waitFor(() => expect(opened).toHaveLength(1));
+    const asked = calls.find((call) => call.path.endsWith("/mandate"));
+    expect(JSON.parse(asked?.body ?? "{}").max_debit_inr).toBe("3000.00");
     await act(async () => {
       opened[0]!.handler({
         razorpay_order_id: "order_MANDATETEST1",
@@ -257,11 +274,11 @@ describe("auto top-up keeps what the owner typed", () => {
         razorpay_signature: "s1gnature",
       });
     });
-    await screen.findByText(/UPI Autopay approved/);
+    await screen.findByText("Approved");
     fireEvent.click(screen.getByRole("switch", { name: /Top up automatically/ }));
-    await waitFor(() => expect(calls.some((call) => call.method === "PUT")).toBe(true));
-    const put = calls.find((call) => call.method === "PUT");
-    expect(JSON.parse(put?.body ?? "{}").amount_inr).toBe("3000.00");
+    const puts = () => calls.filter((call) => call.method === "PUT").map((call) => JSON.parse(call.body ?? "{}"));
+    await waitFor(() => expect(puts()).toHaveLength(2));
+    expect(puts()[1]).toEqual({ enabled: true, threshold_inr: "500.00", amount_inr: "3000.00", monthly_cap_inr: "6000.00" });
   });
 
   it("switches off with the saved amounts, whatever is being typed", async () => {
@@ -275,7 +292,8 @@ describe("auto top-up keeps what the owner typed", () => {
       ...NO_TERM,
       "PUT /v1/billing/auto-recharge": { ...on, enabled: false },
     });
-    fireEvent.change(await screen.findByLabelText(/Top up by/), { target: { value: "" } });
+    await change("Top up by");
+    fireEvent.change(screen.getByRole("textbox", { name: /Top up by/ }), { target: { value: "9" } });
     const off = screen.getByRole("switch", { name: /Top up automatically/ }) as HTMLButtonElement;
     expect(off.disabled).toBe(false);
     fireEvent.click(off);

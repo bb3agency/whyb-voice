@@ -15,7 +15,7 @@ import {
   type SurfaceHolder,
 } from "@/lib/copilot/registry";
 
-import { CREDIT_USAGE_PATH, hubUsageIdle, renderBillingHub } from "./billingHub";
+import { openEveryInfo, CREDIT_USAGE_PATH, hubUsageIdle, renderBillingHub } from "./billingHub";
 import { PLATFORM_FEE_OFF, activeTrialBlock } from "./fixtures/sharedReads";
 import { problem, renderClientPage, stillLoading } from "./harness";
 
@@ -542,6 +542,12 @@ describe("an empty wallet: what stopped, and what emphatically did not", () => {
   });
 });
 
+/** The rows of "Your rates" that say what is left of each purchase, in the order they are spent. */
+async function purchases(): Promise<HTMLElement[]> {
+  const list = await screen.findByRole("list", { name: "Your credit and voices" });
+  return within(list).getAllByRole("listitem").filter((row) => /left from/.test(row.textContent ?? ""));
+}
+
 describe("the credit itself: what is left, and at which rates", () => {
   it("lists the purchases oldest first with both rates, so the price of the next minute is on screen", async () => {
     const { container } = await renderBillingHub(routes(), "Overview");
@@ -549,29 +555,15 @@ describe("the credit itself: what is left, and at which rates", () => {
     // THE SENTENCE THIS PANEL EXISTS TO MAKE READABLE (plan §5 F1): "3,200 credits at
     // ₹4.7 / ₹6.5, then 2,000 at ₹5 / ₹8". A single balance with a single price
     // cannot say it, and a client who bought the cheaper minute could not see they had.
-    const table = await screen.findByRole("table", {
-      name: /in the order it will be spent/i,
-    });
-    const rows = within(table).getAllByRole("row");
-    // Header, then the two lots IN SPEND ORDER. The order is the fact: the first row is
-    // what the next call is charged at, which is why it — and not the newest purchase —
-    // carries the marker.
-    expect(within(rows[1]).getByText("₹3,200")).toBeTruthy();
-    expect(within(rows[1]).getByText("Spent first")).toBeTruthy();
-    expect(within(rows[1]).getByText("₹4.70 a minute")).toBeTruthy();
-    expect(within(rows[1]).getByText("₹6.50 a minute")).toBeTruthy();
-    expect(within(rows[2]).getByText("₹2,000")).toBeTruthy();
-    expect(within(rows[2]).getByText("₹5.00 a minute")).toBeTruthy();
-    expect(within(rows[2]).getByText("₹8.00 a minute")).toBeTruthy();
-    expect(within(rows[2]).queryByText("Spent first")).toBeNull();
-    // The columns are named by the SERVER's words for the two qualities, never the
-    // vendors' — which company synthesises a voice is not a product tier a client reads.
-    expect(
-      within(table).getByRole("columnheader", { name: "Clear" }),
-    ).toBeTruthy();
-    expect(
-      within(table).getByRole("columnheader", { name: "Studio" }),
-    ).toBeTruthy();
+    // IN SPEND ORDER. The order is the fact: the first row is what the next call is charged at,
+    // which is why it, and not the newest purchase, says "spent first". The voices are named by the
+    // SERVER's words, never the vendors': which company synthesises a voice is not a product tier.
+    const [first, second] = await purchases();
+    expect(first!.textContent).toMatch(/^₹3,200 left from .*, spent first/);
+    expect(first!.textContent).toContain("Clear ₹4.70, Studio ₹6.50 a minute.");
+    expect(second!.textContent).toMatch(/^₹2,000 left from /);
+    expect(second!.textContent).toContain("Clear ₹5.00, Studio ₹8.00 a minute.");
+    expect(second!.textContent).not.toContain("spent first");
     for (const vendor of ["Sarvam", "sarvam", "Cartesia", "cartesia"]) {
       expect(container.textContent).not.toContain(vendor);
     }
@@ -584,10 +576,10 @@ describe("the credit itself: what is left, and at which rates", () => {
       lots: [{ ...LOTS.lots[0], expires_at: "2027-08-01T09:00:00Z" }, LOTS.lots[1]],
     };
     await renderBillingHub(routes({ [LOTS_ROUTE]: lots }), "Overview");
-    const table = await screen.findByRole("table", { name: /in the order it will be spent/i });
-    const rows = within(table).getAllByRole("row");
-    expect(rows[1].textContent).toMatch(/Expires/);
-    expect(rows[2].textContent).not.toMatch(/Expires/);
+    const [first, second] = await purchases();
+    expect(first!.textContent).toMatch(/Expires/);
+    expect(second!.textContent).not.toMatch(/Expires/);
+    expect(second!.textContent).toContain("No expiry.");
   });
 
   it("states the expiry at checkout while credit expires (D-840)", async () => {
@@ -613,7 +605,7 @@ describe("the credit itself: what is left, and at which rates", () => {
     // and travel with the figures they name, so renaming a tier is a Python change and no
     // client can ever meet both names. A lookup table on this side would pass every other
     // assertion in this file and fail exactly this one.
-    const { container } = await renderBillingHub(
+    await renderBillingHub(
       routes({
         [LOTS_ROUTE]: {
           ...LOTS,
@@ -624,25 +616,13 @@ describe("the credit itself: what is left, and at which rates", () => {
         },
       }), "Overview");
 
-    const table = await screen.findByRole("table", {
-      name: /in the order it will be spent/i,
-    });
-    expect(
-      within(table).getByRole("columnheader", { name: "Everyday" }),
-    ).toBeTruthy();
-    expect(
-      within(table).getByRole("columnheader", { name: "Premium" }),
-    ).toBeTruthy();
+    const [first] = await purchases();
+    expect(first!.textContent).toContain("Everyday ₹4.70, Premium ₹6.50 a minute.");
     within(screen.getByText("On Everyday").parentElement as HTMLElement).getByText("About 1,080 min");
     within(screen.getByText("On Premium").parentElement as HTMLElement).getByText("About 800 min");
     // The names this build happens to ship with are nowhere on screen, because nothing
     // here knows them.
-    expect(
-      within(table).queryByRole("columnheader", { name: "Clear" }),
-    ).toBeNull();
-    expect(
-      within(table).queryByRole("columnheader", { name: "Studio" }),
-    ).toBeNull();
+    expect(first!.textContent).not.toMatch(/Clear|Studio/);
   });
 
   it("says nothing about rates at all when the server cannot answer for the lots", async () => {
@@ -655,9 +635,7 @@ describe("the credit itself: what is left, and at which rates", () => {
       routes({ [LOTS_ROUTE]: problem(503, { title: "Service unavailable" }) }), "Overview");
 
     await screen.findByText("₹3,400");
-    expect(
-      screen.queryByRole("table", { name: /in the order it will be spent/i }),
-    ).toBeNull();
+    expect(screen.queryByText(/left from/)).toBeNull();
     expect(container.textContent).not.toContain("minutes on");
     expect(container.textContent).not.toContain("425 min");
     // And no failure notice either: the balance, the runway in days and the history are
@@ -689,25 +667,13 @@ describe("the credit itself: what is left, and at which rates", () => {
     // Once, beside the balance: the purchases have nothing to list.
     await screen.findByText("You owe ₹1,000");
     await screen.findByText("Your next top-up clears this first.");
-    expect(screen.queryByText("Your credit, by purchase")).toBeNull();
-    expect(
-      screen.queryByRole("table", { name: /in the order it will be spent/i }),
-    ).toBeNull();
+    expect(screen.queryByText(/left from/)).toBeNull();
     expect(container.textContent).not.toContain("a minute");
   });
 
-  it("takes the RATE COLUMNS from the server's own tier order, not from a constant here", async () => {
-    /*
-     * A SILENT FAILURE: headings iterating `lots.tiers` (the server's order) while cells
-     * iterate the browser constant `VOICE_TIERS` is two independently declared orderings
-     * agreeing by coincidence. Reorder the server's tiers and every lot row puts the dearer
-     * voice's rate under the cheaper voice's heading — a wrong per-minute price on the
-     * screen a client checks their bill against, with nothing failing anywhere.
-     *
-     * So the fixture REVERSES the tier order and nothing else. The rates are the same
-     * strings; what is asserted is that each one lands in the column named for its own
-     * quality. Against the old code this passes header assertions and fails here.
-     */
+  it("puts each rate beside its own voice, whatever order the server sends them in", async () => {
+    // Names from one list and rates from another would agree by coincidence: a reordered answer
+    // would then say the dearer voice's price of the cheaper one, with nothing failing anywhere.
     const reversed = {
       ...LOTS,
       tiers: [
@@ -716,28 +682,13 @@ describe("the credit itself: what is left, and at which rates", () => {
       ],
     };
     await renderBillingHub(routes({ [LOTS_ROUTE]: reversed }), "Overview");
-
-    const table = await screen.findByRole("table", {
-      name: /in the order it will be spent/i,
-    });
-    const headers = within(table)
-      .getAllByRole("columnheader")
-      .map((th) => th.textContent);
-    expect(headers).toEqual(["Credit left", "Studio", "Clear", "Bought"]);
-    // Row 1 is the ₹3,200 lot at ₹4.7 (sarvam) / ₹6.5 (cartesia). Studio leads the
-    // headings now, so ₹6.5 must be the FIRST rate cell and ₹4.7 the second.
-    const cells = within(within(table).getAllByRole("row")[1] as HTMLElement)
-      .getAllByRole("cell")
-      .map((td) => td.textContent);
-    expect(cells[0]).toBe("₹6.50 a minute");
-    expect(cells[1]).toBe("₹4.70 a minute");
+    const [first] = await purchases();
+    expect(first!.textContent).toContain("spent first");
+    expect(first!.textContent).toContain("Studio ₹6.50, Clear ₹4.70 a minute.");
   });
 
-  it("prints no rate at all in a column for a quality it cannot price", async () => {
-    // A tier the server names and this browser has no accessor for gets its heading and an
-    // EMPTY cell. The alternative — falling through to one of the two rates we do know — is
-    // the same wrong-price defect wearing a different hat, and an absent figure renders as
-    // absent (D-458).
+  it("leaves out a quality it cannot price, and never gives it the other's rate", async () => {
+    // An absent figure renders as absent (D-458).
     await renderBillingHub(
       routes({
         [LOTS_ROUTE]: {
@@ -748,18 +699,9 @@ describe("the credit itself: what is left, and at which rates", () => {
           ],
         },
       }), "Overview");
-
-    const table = await screen.findByRole("table", {
-      name: /in the order it will be spent/i,
-    });
-    expect(
-      within(table).getByRole("columnheader", { name: "Theatre" }),
-    ).toBeTruthy();
-    const cells = within(within(table).getAllByRole("row")[1] as HTMLElement)
-      .getAllByRole("cell")
-      .map((td) => td.textContent);
-    expect(cells[0]).toBe("₹4.70 a minute");
-    expect(cells[1]).toBe("");
+    const [first] = await purchases();
+    expect(first!.textContent).toContain("Clear ₹4.70 a minute.");
+    expect(first!.textContent).not.toContain("Theatre");
   });
 
   it("prints no runway line for a wallet with no credit on it", async () => {
@@ -843,9 +785,7 @@ describe("the credit itself: what is left, and at which rates", () => {
       }), "Overview");
 
     await screen.findByText("₹3,400");
-    expect(
-      screen.queryByText("Your credit and what it costs a minute"),
-    ).toBeNull();
+    expect(screen.queryByText(/left from/)).toBeNull();
   });
 });
 
@@ -1490,6 +1430,14 @@ describe("the states that are not a balance", () => {
  * corrected form. Two of them were contradicted by another panel on the same screen, which
  * is the cheapest kind of wrong to find and the most expensive kind to be caught in.
  */
+async function ratesExplained(): Promise<HTMLElement> {
+  const rates = (await screen.findByRole("heading", { name: "What calls cost", hidden: true })).closest("#rates") as HTMLElement;
+  const row = within(rates).getByRole("button", { name: "Your rates" });
+  if (row.getAttribute("aria-expanded") === "false") fireEvent.click(row);
+  openEveryInfo(rates);
+  return rates;
+}
+
 describe("the explainer's claims about the money", () => {
   it("names extra AI help as something that draws the credit down", async () => {
     // "Nothing runs it down except your own calls" is contradicted two cards below by
@@ -1499,9 +1447,7 @@ describe("the explainer's claims about the money", () => {
       routes({
         [CREDIT_USAGE_PATH]: creditUsage({ calls_inr: "8400.00", ai_assist_inr: "300.00", spent_inr: "8700.00" }),
       }), "Overview");
-    const explainer = (await screen.findByText("What calls cost")).closest(
-      "section",
-    ) as HTMLElement;
+    const explainer = await ratesExplained();
     expect(explainer.textContent).not.toMatch(
       /Nothing runs it down except your own calls/,
     );
@@ -1521,9 +1467,7 @@ describe("the explainer's claims about the money", () => {
     // generates. The true answer is that nothing happens to the credit: the SAME lot is
     // drawn down, at the other rate that was frozen on it at purchase.
     await renderBillingHub(routes());
-    const explainer = (await screen.findByText("What calls cost")).closest(
-      "section",
-    ) as HTMLElement;
+    const explainer = await ratesExplained();
     expect(explainer.textContent).toMatch(
       /Moving an agent to the other voice costs you nothing/,
     );
@@ -1539,9 +1483,7 @@ describe("the explainer's claims about the money", () => {
     // The CARD is named rather than the realm, because a sentence that says where a
     // control is can be acted on and one that says whose it is cannot.
     await renderBillingHub(routes());
-    const explainer = (await screen.findByText("What calls cost")).closest(
-      "section",
-    ) as HTMLElement;
+    const explainer = await ratesExplained();
     expect(explainer.textContent).toMatch(/you choose it yourself/i);
     expect(explainer.textContent).toMatch(
       /under “Voice”/,

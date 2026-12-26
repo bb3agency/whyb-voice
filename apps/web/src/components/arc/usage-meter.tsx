@@ -54,6 +54,8 @@ export type UsageMeterProps = {
    * `over` past the limit. Without it an amber bar says "nearly full" by colour alone.
    */
   stateWords?: { near: string; over: string };
+  /** The caption stands as the title, with no name beside it: for a row whose place says what it is. */
+  wordsLead?: boolean;
   className?: string;
 };
 
@@ -72,6 +74,7 @@ export function UsageMeter({
   variant = "block",
   noLimitText = "No limit",
   stateWords,
+  wordsLead = false,
   className,
 }: UsageMeterProps) {
   const unlimited = !(limit > 0);
@@ -138,12 +141,14 @@ export function UsageMeter({
     <div className={clsx("min-w-0 space-y-2", className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <p className="inline-flex flex-wrap items-center gap-x-2.5 text-body font-emphasis text-ink">
-          {label}
+          {wordsLead ? <span className="tabular-nums">{words}</span> : label}
           {state}
         </p>
-        <p className={clsx("text-meta tabular-nums", over ? (overTone === "danger" ? "font-emphasis text-danger" : "font-emphasis text-warn") : "text-ink-muted")}>
-          {words}
-        </p>
+        {wordsLead ? null : (
+          <p className={clsx("text-meta tabular-nums", over ? (overTone === "danger" ? "font-emphasis text-danger" : "font-emphasis text-warn") : "text-ink-muted")}>
+            {words}
+          </p>
+        )}
       </div>
       {bar}
       {parts.length > 1 ? (

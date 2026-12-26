@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 
 import BillingPage from "@/app/c/[slug]/billing/page";
 import { WALLET_LOTS_PATH } from "@/app/c/[slug]/billing/lots";
@@ -71,6 +71,13 @@ export function hubUsageIdle(): Routes {
     // What each result cost (D-944); its own suites answer it.
     [COST_PER_RESULT_ROUTE]: stillLoading(),
   };
+}
+
+/** Opens every (i) in `root`: a fact's argument is not drawn before it is asked for. */
+export function openEveryInfo(root: HTMLElement): void {
+  for (const info of within(root).queryAllByRole("button", { name: /^About / })) {
+    if (info.getAttribute("aria-expanded") === "false") fireEvent.click(info);
+  }
 }
 
 export async function renderBillingHub(

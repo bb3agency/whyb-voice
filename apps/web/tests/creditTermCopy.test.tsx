@@ -9,6 +9,8 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { WhatCallsCost } from "@/app/c/[slug]/billing/WhatCallsCost";
+
+import { openEveryInfo } from "./billingHub";
 import type { CreditPacks } from "@/lib/api/billing";
 
 const CARD: CreditPacks = {
@@ -28,12 +30,14 @@ const CARD: CreditPacks = {
 describe("what calls cost: the credit term", () => {
   it("says credit lasts 12 months and never that it never expires", () => {
     const { container } = render(<WhatCallsCost card={CARD} labels={undefined} />);
+    openEveryInfo(container);
     expect(screen.getByText("Credit you buy lasts 12 months")).toBeTruthy();
     expect(container.textContent).not.toMatch(/never expires|never swept/i);
   });
 
   it("states no term when the card has not loaded", () => {
     const { container } = render(<WhatCallsCost card={undefined} labels={undefined} />);
+    openEveryInfo(container);
     expect(container.textContent).not.toMatch(/never expires|lasts \d+ months/i);
   });
 });
@@ -43,12 +47,13 @@ describe("what calls cost: the billing step (G8-3)", () => {
     const { container } = render(
       <WhatCallsCost card={{ ...CARD, billing_step_seconds: 60 }} labels={undefined} />,
     );
-    expect(screen.getByText("Calls are billed in 60-second steps")).toBeTruthy();
+    expect(screen.getByText("Billed in 60-second steps")).toBeTruthy();
     expect(container.textContent).not.toContain("30-second");
   });
 
   it("states no step when the card has not loaded", () => {
     const { container } = render(<WhatCallsCost card={undefined} labels={undefined} />);
+    openEveryInfo(container);
     expect(container.textContent).not.toMatch(/-second steps/);
   });
 });

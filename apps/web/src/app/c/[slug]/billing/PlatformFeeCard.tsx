@@ -5,14 +5,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarDays } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { RowCards, RowInfo, SentenceList, SentenceRow, ThingRow } from "@/components/callSentence";
 import { Section } from "@/components/console/section";
 import { StatusPill } from "@/components/console/statusPill";
 import {
   MonoValue,
   NoticeBox,
   ProblemNotice,
-  RestrictionNote,
-  ScrollRegion,
   Skeleton,
   formatIST,
 } from "@/components/ui";
@@ -76,7 +75,7 @@ export function PlatformFeeCard({ session, row = false }: { session: Session; ro
       value={feeInOneLine(fee.data)}
       done={oldestUnpaid(fee.data) === null && newest !== undefined && newest.status !== "due" && newest.status !== "overdue"}
     >
-      <FeeBody session={session} fee={fee.data} />
+      <FeeBody session={session} fee={fee.data} row={row} />
     </FeeBox>
   );
 }
@@ -84,7 +83,7 @@ export function PlatformFeeCard({ session, row = false }: { session: Session; ro
 function FeeBox({ row, value, done, children }: { row: boolean; value: ReactNode; done?: boolean; children: ReactNode }) {
   return row ? (
     <FoldSection id="monthly-fee" title="Monthly fee" tone="settings" icon={CalendarDays} value={<RowValue>{value}</RowValue>} done={done}>
-      {children}
+      <RowCards>{children}</RowCards>
     </FoldSection>
   ) : (
     <Section panel title="Monthly platform fee">
@@ -113,7 +112,7 @@ type PayStage =
   | { at: "unverified"; awaited: AwaitedFee; receipt: string; problem: ApiProblem }
   | { at: "failed"; problem: ApiProblem };
 
-function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
+function FeeBody({ session, fee, row }: { session: Session; fee: PlatformFee; row: boolean }) {
   const write = useOwnAccess(session, "org:manage", "pay the platform fee");
   const order = useFeeOrder(session);
   const confirm = useConfirmTopUp(session);
@@ -202,21 +201,7 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
   };
 
   return (
-    <div className="space-y-4 sm:max-w-xl">
-      {fee.exemption === "trial" && (
-        <NoticeBox tone="ok" title="Free during your trial" />
-      )}
-      {fee.exemption === "waiver" && (
-        <NoticeBox tone="ok" title="We've waived this fee for you" />
-      )}
-      {amount ? (
-        <p className="text-body text-ink-muted">
-          {formatPayableINR(amount)} a month · separate from credit
-        </p>
-      ) : (
-        <p className="text-body text-ink-muted">Switched off. Nothing to pay.</p>
-      )}
-
+    <div className="space-y-3">
       {/* Once the payment is received its own notice speaks for the pause, which is about to lift. */}
       {fee.outbound_paused && stage.at !== "received" && !landed && (
         <NoticeBox tone="stop" title="Outgoing calls are paused">
@@ -224,35 +209,81 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
         </NoticeBox>
       )}
 
-      {owed && (
-        <div className="space-y-3 border-t border-line pt-4">
-          <div className="space-y-1">
-            <p className="text-meta text-ink-muted">{feeMonth(owed.period)}</p>
-            <p className="text-title font-semibold">{formatPayableINR(owed.amount_inr)}</p>
-            <p className="text-meta text-ink-muted">
-              {owed.status === "overdue"
-                ? `Unpaid since ${formatIST(owed.grace_ends_at)}`
-                : `Pay by ${formatIST(owed.grace_ends_at)}`}
-            </p>
-          </div>
-          {answered ? null : (
-            // Full width under the amount, so longer waiting words never move it.
-            <ActionButton
-              className="w-full"
-              // The page's filled button is Add credit, except while this is what stops calls.
-              variant={fee.outbound_paused ? "primary" : "secondary"}
-              status={payStatus}
-              successLabel="Paid"
-              pendingLabel={stage.at === "verifying" ? "Checking the payment" : undefined}
-              disabled={!write.allowed}
-              onClick={() => pay(owed.id)}
-            >
-              Pay {formatPayableINR(owed.amount_inr)}
-            </ActionButton>
+      {/* Over the views it stands in a panel that has its own title. */}
+      <SentenceList bare={!row} label="Monthly platform fee">
+        <SentenceRow icon={CalendarDays} place="green" plain>
+          {amount ? (
+            <>
+              <span className="font-semibold tabular-nums">{formatPayableINR(amount)}</span> a month, separate from your credit
+              <RowInfo about="the monthly fee">
+                <p>
+                  It is paid separately from your calling credit. It never comes out of your balance, and buying credit
+                  never pays it.
+                </p>
+                {owed && owed.status !== "overdue" ? (
+                  <p>Pay by the date shown to keep outgoing calls running ({fee.grace_days}-day grace period).</p>
+                ) : null}
+                {fee.outbound_paused ? (
+                  <p>
+                    A platform fee is unpaid, so your agents are not placing outgoing calls. Pay the fee and calling
+                    resumes at once.
+                  </p>
+                ) : null}
+              </RowInfo>
+            </>
+          ) : (
+            "Switched off. Nothing to pay."
           )}
-          <RestrictionNote reason={write.reason} />
-        </div>
-      )}
+          {fee.exemption === "trial" ? <Under>Free during your trial</Under> : null}
+          {fee.exemption === "waiver" ? <Under>We&apos;ve waived this fee for you</Under> : null}
+        </SentenceRow>
+        {fee.charges.map((charge) => {
+          const toPay = charge.id === owed?.id;
+          const paying = toPay && !answered;
+          return (
+            <ThingRow
+              key={charge.id}
+              endBelow={paying}
+              endInset=""
+              end={
+                paying ? (
+                  // Full width under the amount on a phone, so longer waiting words never move it.
+                  <ActionButton
+                    className="w-full"
+                    // The page's filled button is Add credit, except while this is what stops calls.
+                    variant={fee.outbound_paused ? "primary" : "secondary"}
+                    status={payStatus}
+                    successLabel="Paid"
+                    pendingLabel={stage.at === "verifying" ? "Checking the payment" : undefined}
+                    disabled={!write.allowed}
+                    onClick={() => pay(charge.id)}
+                  >
+                    Pay {formatPayableINR(charge.amount_inr)}
+                  </ActionButton>
+                ) : checking === charge.id ? (
+                  <StatusPill tone="info">Checking</StatusPill>
+                ) : (
+                  <StatusPill tone={feeStatusCopy(charge.status).tone}>
+                    {/* The notice above already says what an overdue fee stops. */}
+                    {charge.status === "overdue" ? "Overdue" : feeStatusCopy(charge.status).label}
+                  </StatusPill>
+                )
+              }
+            >
+              <span className="font-semibold">{feeMonth(charge.period)}</span>{" "}
+              <span className="tabular-nums text-ink-muted">{formatPayableINR(charge.amount_inr)}</span>
+              {toPay ? (
+                <Under>
+                  {charge.status === "overdue"
+                    ? `Unpaid since ${formatIST(charge.grace_ends_at)}`
+                    : `Pay by ${formatIST(charge.grace_ends_at)}`}
+                </Under>
+              ) : null}
+              {paying && write.reason ? <Under>{write.reason}</Under> : null}
+            </ThingRow>
+          );
+        })}
+      </SentenceList>
 
       <div ref={outcome} tabIndex={-1} className="space-y-4 outline-none empty:hidden">
       {stage.at === "bank" && (
@@ -305,63 +336,13 @@ function FeeBody({ session, fee }: { session: Session; fee: PlatformFee }) {
       )}
       </div>
 
-      {fee.charges.length > 0 && (
-        <ScrollRegion label="Platform fees by month">
-          <table className="w-full text-left text-body">
-            <caption className="sr-only">Platform fees by month</caption>
-            <thead>
-              <tr className="text-[0.75rem] text-ink-faint">
-                <th scope="col" className="py-1">Month</th>
-                <th scope="col" className="py-1 pr-3 text-right">Amount</th>
-                <th scope="col" className="py-1 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {fee.charges.map((charge) => (
-                <tr key={charge.id} className="border-t border-line">
-                  <th scope="row" className="py-2 text-left font-normal">{feeMonth(charge.period)}</th>
-                  <td className="whitespace-nowrap py-2 pr-3 text-right tabular-nums">
-                    {formatPayableINR(charge.amount_inr)}
-                  </td>
-                  <td className="py-2 text-right">
-                    {checking === charge.id ? (
-                      <StatusPill tone="info">Checking</StatusPill>
-                    ) : (
-                      <StatusPill tone={feeStatusCopy(charge.status).tone}>
-                        {/* The notice above already says what an overdue fee stops. */}
-                        {charge.status === "overdue" ? "Overdue" : feeStatusCopy(charge.status).label}
-                      </StatusPill>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollRegion>
-      )}
-
-      {amount ? (
-        <Why label="How this fee works">
-          <p>
-            It is paid separately from your calling credit. It never comes out of your
-            balance, and buying credit never pays it.
-          </p>
-          {owed && owed.status !== "overdue" ? (
-            <p>
-              Pay by the date shown to keep outgoing calls running ({fee.grace_days}-day grace
-              period).
-            </p>
-          ) : null}
-          {fee.outbound_paused ? (
-            <p>
-              A platform fee is unpaid, so your agents are not placing
-              outgoing calls. Pay the fee and calling resumes at once.
-            </p>
-          ) : null}
-        </Why>
-      ) : null}
     </div>
   );
+}
+
+/** A second line of a row, under its sentence. */
+function Under({ children }: { children: ReactNode }) {
+  return <span className="mt-0.5 block text-meta text-ink-muted">{children}</span>;
 }
 
 function feePaymentFailed(): ApiProblem {

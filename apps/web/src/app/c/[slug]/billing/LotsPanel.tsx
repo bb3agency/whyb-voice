@@ -1,119 +1,114 @@
 "use client";
 
-import { CARD } from "@/components/console/dataTable";
-import { Section } from "@/components/console/section";
-import { ScrollRegion, formatINR, formatIST, formatISTDate } from "@/components/ui";
+import { RefreshCw, Users } from "lucide-react";
+import Link from "next/link";
+
+import { RowInfo, SentenceCard, SentenceRow } from "@/components/callSentence";
+import { TEXT_ACTION } from "@/components/console/section";
+import { formatINR, formatISTDate } from "@/components/ui";
+import type { CreditPacks } from "@/lib/api/billing";
+import { voiceNotOffered, voiceNotOfferedNotice } from "@/lib/api/rateCard";
 import { formatINRExact } from "@/lib/numberDisplay";
 
-import { isVoiceTier, lotRate, type WalletLots } from "./lots";
+import { isVoiceTier, lotRate, type TierLabels, type WalletLot, type WalletLots } from "./lots";
 
 /**
- * THE LOT QUEUE — what credit is left, at which rates, in the order it will be spent.
+ * THE LOT QUEUE: what credit is left, at which rates, in the order it will be spent; and where the
+ * voice that decides between the two rates is chosen.
  *
- * ## The sentence this panel exists to make readable
+ * Under D-547 a balance is no longer one number with one price: each purchase freezes the two
+ * per-minute rates it was sold at and credit is spent oldest purchase first, so a wallet can hold
+ * several rates at once. A screen showing only the rupee total would be arithmetically right and
+ * commercially blind: a client who bought before a price change cannot see which price their next
+ * call is charged at. The rows are in spend order (the server sends them that way, and `consume`
+ * walks the same queue), so the first row is what the NEXT call is charged at and says so.
  *
- * *"3,200 credits at ₹4.70 / ₹6.50, then 2,000 at ₹5.00 / ₹8.00."* Under D-547 a balance
- * is no longer one number with one price: each purchase freezes the two per-minute rates it
- * was sold at, credit is spent oldest purchase first, and a wallet can therefore hold
- * several rates at once. A screen showing only the rupee total would be arithmetically
- * right and commercially blind: a client who bought before a price change cannot see which
- * price their next call is charged at, or when it moves to the new one.
+ * Each rate is printed beside the SERVER's own name for its quality (`lots.ts`), and picked by that
+ * same entry's `voice_tier`, so a rate can never stand beside the other voice's name whatever order
+ * the server sends. A quality this browser cannot price is left out: an absent figure renders as
+ * absent (D-458). Every figure is an exact decimal string formatted from its digits, a minute's
+ * price to the paisa.
  *
- * ## Oldest first, and the order is the fact
- *
- * The rows are in spend order (the server sends them that way, and `consume` walks the same
- * queue), so the first row is what the NEXT call is charged at. That is why it carries the
- * "spent first" marker rather than the newest purchase carrying a "latest" one: what a
- * client needs to know is which price is live, not which payment was most recent.
- *
- * ## Names, money and the two absences
- *
- * The column headings are the SERVER's names for the two qualities and the panel does not
- * render without them (`lots.ts`) — no client-facing surface names a vendor as a tier.
- *
- * ONE ARRAY DRIVES THE HEADINGS AND THE CELLS, and each cell picks its rate BY THE
- * HEADING'S OWN `provider` through `lotRate`. Iterating `lots.tiers` for the `<th>`s and
- * the browser constant `VOICE_TIERS` for the `<td>`s is two independently declared
- * orderings that agree by coincidence: reorder the server's tiers, or add a third, and a
- * Studio rate lands under a Clear heading with nothing failing anywhere — a wrong
- * per-minute price on the screen a client checks their bill against. A quality the server names but this browser cannot price
- * gets a heading and an EMPTY cell — an absent figure renders as absent (D-458), never as
- * the other voice's rate. `tests/credits.test.tsx` feeds a reversed tier order.
- *
- * Every
- * figure is an exact decimal string formatted from its digits under the client display rule
- * (`lib/numberDisplay.ts`), which gives the price of a minute to the paisa.
- *
- * With no open purchase it renders NOTHING: the calling credit panel beside it already says that
- * the balance is empty, or what is owed and what clears it.
+ * With no open purchase there are no purchase rows: the calling credit panel already says that the
+ * balance is empty, or what is owed and what clears it.
  */
-export function LotsPanel({ lots }: { lots: WalletLots }) {
-  if (lots.lots.length === 0) return null;
-
+export function LotsPanel({
+  lots,
+  card,
+  labels,
+  agentsHref,
+}: {
+  lots: WalletLots | undefined;
+  /** The pack card, for the voice that is not offered; absent where prices may not be read. */
+  card: CreditPacks | undefined;
+  labels: TierLabels | undefined;
+  agentsHref: string;
+}) {
+  const notOffered = notOfferedSentence(card, labels);
   return (
-    <Section
-      headingLevel={3}
-      title="Your credit, by purchase"
-      description="Each keeps its own rates. Oldest is used first."
-    >
-      <ScrollRegion label="Your credit, purchase by purchase" className="scroll-shadow-x">
-      <table className={`w-full border-collapse text-body ${CARD.table}`}>
-        <caption className="sr-only">
-          Your credit, in the order it will be spent — {lots.lots.length}{" "}
-          {lots.lots.length === 1 ? "purchase" : "purchases"}
-        </caption>
-        <thead className={CARD.head}>
-          <tr className={CARD.headRow}>
-            <th scope="col" className="py-2 pr-3">
-              Credit left
-            </th>
-            {lots.tiers.map((tier) => (
-              <th key={tier.voice_tier} scope="col" className="py-2 pr-3 text-right">
-                {tier.label}
-              </th>
-            ))}
-            <th scope="col" className="py-2 text-right">
-              Bought
-            </th>
-          </tr>
-        </thead>
-        <tbody className={CARD.body}>
-          {lots.lots.map((lot, index) => (
-            <tr key={lot.lot_id} className={`border-b border-line last:border-b-0 sm:last:*:pb-0 ${CARD.row} max-sm:px-0! max-sm:last:pb-0!`}>
-              <th scope="row" className={`py-3 pr-3 text-left font-semibold tabular-nums text-ink ${CARD.title}`}>
-                {formatINR(lot.credits_remaining)}
-                {index === 0 && (
-                  <span className="ml-2 text-meta font-normal text-ink-muted">
-                    Spent first
-                  </span>
-                )}
-              </th>
-              {lots.tiers.map((tier) => (
-                <td
-                  key={tier.voice_tier}
-                  data-label={tier.label}
-                  className={`py-3 pr-3 text-right tabular-nums text-ink-muted ${CARD.field}`}
-                >
-                  {isVoiceTier(tier.voice_tier)
-                    ? `${formatINRExact(lotRate(lot, tier.voice_tier))} a minute`
-                    : null}
-                </td>
-              ))}
-              <td data-label="Bought" className={`py-3 text-right text-ink-muted ${CARD.field}`}>
-                <span>
-                {formatIST(lot.opened_at, { year: true })}
-                {/* Each purchase keeps the term it was bought on (Terms 6.1): one bought
-                    before expiry was switched on has none, and says so beside one that does. */}
-                <span className="block text-meta">
-                  {lot.expires_at ? `Expires ${formatISTDate(lot.expires_at) ?? "—"}` : "No expiry"}
-                </span>
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      </ScrollRegion>
-    </Section>
+    <SentenceCard title="Your credit and voices" listId="credit-by-purchase">
+      {lots?.lots.map((lot, index) => (
+        <SentenceRow key={lot.lot_id} icon={RefreshCw} place="green" plain>
+          <span className="font-semibold tabular-nums">{formatINR(lot.credits_remaining)}</span> left from{" "}
+          {formatISTDate(lot.opened_at) ?? "an earlier purchase"}
+          {index === 0 ? (
+            <>
+              , spent first
+              <RowInfo about="your credit, by purchase">
+                <p>Each purchase keeps its own rates. Your oldest credit is used first.</p>
+              </RowInfo>
+            </>
+          ) : null}
+          <span className="mt-0.5 block text-meta text-ink-muted">
+            {ratesOf(lots, lot)}
+            {/* Each purchase keeps the term it was bought on (Terms 6.1): one bought before expiry
+                was switched on has none, and says so beside one that does. */}
+            {lot.expires_at ? `Expires ${formatISTDate(lot.expires_at) ?? "—"}.` : "No expiry."}
+          </span>
+        </SentenceRow>
+      ))}
+      <SentenceRow
+        icon={Users}
+        place="sea"
+        plain
+        end={
+          <Link href={agentsHref} className={`${TEXT_ACTION} mx-0 -mr-2`}>
+            Open Agents
+          </Link>
+        }
+      >
+        Each agent has its own voice
+        <RowInfo about="voices and their rates">
+          {/* The client holds this control themselves (D-586), so the sentence names the screen it is
+              on and never an account manager. */}
+          <p>
+            {labels ? `Two voices, ${labels.clear} and ${labels.studio}. ` : null}
+            Each call is charged at its agent&rsquo;s rate. You choose it yourself on the agent&rsquo;s screen, under
+            &ldquo;Voice&rdquo;.
+          </p>
+          <p>
+            Moving an agent to the other voice costs you nothing: the same purchase is drawn down at its other fixed rate.
+          </p>
+          {notOffered ? <p>{notOffered}</p> : null}
+        </RowInfo>
+      </SentenceRow>
+    </SentenceCard>
   );
+}
+
+/** "Clear ₹4.70, Studio ₹6.50 a minute. " */
+function ratesOf(lots: WalletLots, lot: WalletLot): string {
+  const rates = lots.tiers.flatMap((tier) =>
+    isVoiceTier(tier.voice_tier) ? [`${tier.label} ${formatINRExact(lotRate(lot, tier.voice_tier))}`] : [],
+  );
+  return rates.length > 0 ? `${rates.join(", ")} a minute. ` : "";
+}
+
+/** The server's sentence for the voice no agent can be put on, led by that voice's name. */
+function notOfferedSentence(card: CreditPacks | undefined, labels: TierLabels | undefined): string | null {
+  if (!card) return null;
+  const tier = voiceNotOffered(card);
+  const notice = voiceNotOfferedNotice(card);
+  if (!tier || !notice) return null;
+  return labels ? `${labels[tier]} — ${notice}` : notice;
 }
