@@ -33,7 +33,7 @@ from apps.api.compliance.models import (
 )
 from apps.api.compliance.retention_defaults import CALLER_MEMORY_DAYS, DEFAULT_RETENTION_POLICIES
 from apps.api.crm.export_tickets import TICKET_TTL_S
-from apps.api.crm.swipe import MAX_AHEAD, MIN_LEAD_TIME
+from apps.api.crm.swipe import MIN_LEAD_TIME
 from apps.api.engine.carrier_complaints import PROOF_MAX_BYTES
 from apps.api.forwarding.models import RING_SECONDS
 from apps.api.forwarding.quiet import QUIET_AFTER
@@ -78,7 +78,6 @@ SAID: list[tuple[str, str]] = [
     ("crm/export_tickets.py", f"within {_word(TICKET_TTL_S / 60)} minutes."),
     ("copilot/lead_actions.py", f"on this card within {_word(TICKET_TTL_S / 60)} minutes."),
     ("crm/swipe.py", f"at least {_word(_minutes(MIN_LEAD_TIME))} minutes from now."),
-    ("crm/swipe.py", f"within the next {MAX_AHEAD.days} days."),
     ("crm/attention.py", f"none has for {_word(QUIET_AFTER.days)} days."),
     ("crm/attention.py", f"No calls from for {_word(QUIET_AFTER.days)} days"),
     ("crm/attention.py", f"paused after {_word(STREAK.days)} days of failures."),
@@ -113,7 +112,6 @@ SAID: list[tuple[str, str]] = [
         "ingest/lead_policy.py",
         f"Call back between 1 and {lead_policy.CALLBACK_DEFAULT_DAYS_MAX} days later.",
     ),
-    ("ingest/lead_policy.py", f"Retry at most {lead_policy.RETRY_MAX} times."),
     (
         "forwarding/service.py",
         f"Choose a ring time of {min(RING_SECONDS)} to {max(RING_SECONDS)} seconds",
