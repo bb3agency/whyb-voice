@@ -201,6 +201,7 @@ export function VerificationSteps({
 
   return (
     <ListCard
+      heading="h2"
       title="Steps to open outgoing calls"
       end={
         <span className="text-meta tabular-nums text-ink-muted">
@@ -312,10 +313,10 @@ function Step({
       <Marker status={status} next={next} />
       <div className="min-w-0 flex-1">
         <div className="flex min-h-7 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <h4 ref={heading} id={headingId} tabIndex={-1} className={`scroll-mt-24 focus:outline-none text-body font-semibold ${status.state === "locked" ? "text-ink-muted" : "text-ink"}`}>
+          <h3 ref={heading} id={headingId} tabIndex={-1} className={`scroll-mt-24 focus:outline-none text-body font-semibold ${status.state === "locked" ? "text-ink-muted" : "text-ink"}`}>
             <span className="sr-only">Step {status.number}: </span>
             {status.title}
-          </h4>
+          </h3>
           {status.state === "done" && TICKED.has(status.word) ? (
             <span className="sr-only">{status.word}</span>
           ) : (

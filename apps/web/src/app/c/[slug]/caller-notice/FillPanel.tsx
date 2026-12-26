@@ -38,6 +38,7 @@ export function FillPanel({
   if (keys.length === 0) return null;
   return (
     <SentenceCard
+      heading="h2"
       title={COPY.fillHeading}
       foot={
         <ul aria-label={COPY.fillHeading} className="flex flex-wrap gap-2 border-t border-line py-3.5">
@@ -96,7 +97,7 @@ export function AccountFacts({ notice }: { notice: CallerNotice }) {
   const announcing = notice.ai_disclosure_off.length + notice.recording_notice_off.length === 0;
   if (!nothing && announcing) return null;
   return (
-    <SentenceCard title="Before you publish it">
+    <SentenceCard heading="h2" title="Before you publish it">
       {nothing && (
         <SentenceRow icon={FileText} place="sea" plain>
           {COPY.nothingListed}

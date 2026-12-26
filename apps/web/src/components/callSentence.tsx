@@ -100,23 +100,28 @@ export function RowCards({ children }: { children: ReactNode }) {
   return <div className="-mx-(--panel-x) -my-(--panel-y) space-y-3 rounded-b-[inherit] bg-app p-3 sm:p-4">{children}</div>;
 }
 
-/** A card of sentences, with the name a screen reader finds it by: its rows say what it holds. */
+/**
+ * A card of sentences, with the name a screen reader finds it by: its rows say what it holds.
+ * `heading` is "h2" where the card sits straight under the page's title.
+ */
 export function SentenceCard({
   id,
   title,
   listId,
   foot,
+  heading: Heading = "h3",
   children,
 }: {
   id?: string;
   title: string;
+  heading?: "h2" | "h3";
   listId?: string;
   foot?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section id={id} className="scroll-mt-24">
-      <h3 className="sr-only">{title}</h3>
+      <Heading className="sr-only">{title}</Heading>
       <SentenceList id={listId} label={title} foot={foot}>
         {children}
       </SentenceList>
@@ -129,9 +134,11 @@ export function ListCard({
   title,
   info,
   end,
+  heading: Heading = "h3",
   children,
 }: {
   title: ReactNode;
+  heading?: "h2" | "h3";
   info?: ReactNode;
   end?: ReactNode;
   children: ReactNode;
@@ -144,9 +151,9 @@ export function ListCard({
         <SentenceSlot.Provider value={{ slot }}>
           <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 border-b border-line py-2">
             <div className="flex items-center">
-              <h3 id={id} className="text-body font-semibold text-ink">
+              <Heading id={id} className="text-body font-semibold text-ink">
                 {title}
-              </h3>
+              </Heading>
               {info ? <RowInfo about={typeof title === "string" ? title.toLowerCase() : "this"}>{info}</RowInfo> : null}
             </div>
             {end}

@@ -24,6 +24,7 @@ export function useBookedPanel(): ReactNode {
   const booked = useBookedOneCalls(session);
   return booked.data && booked.data.length > 0 ? (
       <ListCard
+        heading="h2"
         title="Booked for later"
         end={
           <Link href={href(`/c/${session.orgSlug}/callbacks`)} className={`${TEXT_ACTION} mx-0 -mr-2`}>
@@ -76,7 +77,7 @@ export function RecentOneCalls() {
   if (held) return null;
 
   return (
-      <ListCard title="Recent calls you made">
+      <ListCard heading="h2" title="Recent calls you made">
         {recent.isLoading ? (
           <div className="py-3">
             <Skeleton rows={3} label="Loading recent calls" />

@@ -177,7 +177,7 @@ const NUMBER_CHIP =
 
 function NumbersCard({ end, children }: { end?: ReactNode; children: ReactNode }) {
   return (
-    <ListCard title="Calling numbers" info={<p>{WE_REGISTER}</p>} end={end}>
+    <ListCard heading="h2" title="Calling numbers" info={<p>{WE_REGISTER}</p>} end={end}>
       <div className="space-y-4 py-4">{children}</div>
     </ListCard>
   );

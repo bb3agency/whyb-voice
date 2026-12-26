@@ -21,7 +21,7 @@ import { CONSENT_VALIDITY_DAYS } from "@/lib/api/messagingConsent";
  */
 export function HowItWorks() {
   return (
-    <ListCard title="How this record works">
+    <ListCard heading="h2" title="How this record works">
       <SentenceList bare label="How this record works">
           <Rule
             title={`An opt-in lasts ${CONSENT_VALIDITY_DAYS} days.`}

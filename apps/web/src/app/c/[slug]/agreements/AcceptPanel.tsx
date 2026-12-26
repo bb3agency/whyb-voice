@@ -91,7 +91,7 @@ export function AcceptPanel({ readiness, onAccepted }: { readiness: LegalReadine
         if (ticked && !accept.isPending) void submit();
       }}
     >
-      <h4 className="sr-only">{COPY.agreeHeading}</h4>
+      <h3 className="sr-only">{COPY.agreeHeading}</h3>
       {/* The statement is legal text: shown whole, word for word, never shortened. The
           whole sentence is the tap target, not the small box beside it. */}
       <label className="flex max-w-[80ch] cursor-pointer items-start gap-3 text-body leading-relaxed text-ink">

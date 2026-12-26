@@ -140,7 +140,7 @@ export function DevelopersScreen() {
   }
 
   const firstRequest = (
-    <SentenceCard title="First request">
+    <SentenceCard heading="h2" title="First request">
       <SentenceRow
         icon={FileText}
         place="evening"
@@ -191,6 +191,7 @@ export function DevelopersScreen() {
 
       <RestrictionNote reason={own.reason} />
       <ListCard
+        heading="h2"
         title="Your keys"
         info={
           <p>

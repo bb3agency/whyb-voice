@@ -193,7 +193,7 @@ export default function VerifyBusinessPage() {
       {/* One failed read is one notice: with no record there is nothing for the rest to add to. */}
       {numbersStopCalls || (!record && declaration.error) ? null : callingNumbers}
       {numbersRow || dltRow ? (
-        <SentenceCard title="Your numbers and registration">
+        <SentenceCard heading="h2" title="Your numbers and registration">
           {numbersRow}
           {dltRow}
         </SentenceCard>
@@ -282,7 +282,7 @@ function OutgoingSummary({
   if (open) {
     const checked = describeVerification(record);
     return (
-      <SentenceCard title="Outgoing calls">
+      <SentenceCard heading="h2" title="Outgoing calls">
         <SentenceRow icon={PhoneOutgoing} place="green" plain>
           <span className="font-semibold">Outgoing calls are open</span>
           <span className="mt-0.5 block text-meta text-ink-muted">
@@ -300,7 +300,7 @@ function OutgoingSummary({
   // The row's own words say "paused"; the other two states need a word of their own.
   const state = refused ? "Not accepted" : paused ? null : "Not open yet";
   return (
-    <SentenceCard title="Outgoing calls">
+    <SentenceCard heading="h2" title="Outgoing calls">
       <SentenceRow icon={PhoneOutgoing} place={paused || refused ? "rose" : "festival"} plain endBelow end={jump}>
         <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <span className="font-semibold">{paused ? "Outgoing calls are paused" : "Outgoing calls"}</span>

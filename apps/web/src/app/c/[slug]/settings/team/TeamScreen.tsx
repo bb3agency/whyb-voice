@@ -418,6 +418,7 @@ export function TeamScreen() {
 
       {people && people.length > 0 ? (
         <ListCard
+          heading="h2"
           title={people.length === 1 ? "1 person" : `${formatCount(people.length)} people`}
           info={
             <p>
@@ -449,7 +450,7 @@ export function TeamScreen() {
         </ListCard>
       ) : null}
       {pending && pending.length > 0 ? (
-        <ListCard title={`${formatCountOf(pending.length, "invite")} waiting`}>
+        <ListCard heading="h2" title={`${formatCountOf(pending.length, "invite")} waiting`}>
           <SentenceList bare label="Unused invites">
             {pending.map((invitation) => (
               <InviteRow key={invitation.id} invitation={invitation} ctx={ctx} />

@@ -49,7 +49,7 @@ export function AboutVerification({ record, outgoingOpen }: { record: KycRecord 
     },
   );
   return (
-    <ListCard title="About verification">
+    <ListCard heading="h2" title="About verification">
       <SentenceList bare label="About verification">
         {items.map((item) => (
           <ThingRow key={item.id}>

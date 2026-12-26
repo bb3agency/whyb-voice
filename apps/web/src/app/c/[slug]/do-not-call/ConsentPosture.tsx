@@ -48,7 +48,7 @@ export function ConsentPosture({
       </Panel>
     );
   return (
-    <SentenceCard title={COPY.postureHeading}>
+    <SentenceCard heading="h2" title={COPY.postureHeading}>
       <SentenceRow
         icon={UserCheck}
         place="green"

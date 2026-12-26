@@ -133,7 +133,7 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
 
       {/* What stops calls is read before the documents. */}
       {left.length + readiness.upcoming.length > 0 && (
-        <ListCard title={COPY.todoHeading}>
+        <ListCard heading="h2" title={COPY.todoHeading}>
           <SentenceList
             bare
             label={COPY.todoHeading}
@@ -159,6 +159,7 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
         className="scroll-mt-4 focus:outline-none"
       >
         <ListCard
+          heading="h2"
           title={sectionTitle}
           info={outstanding && !readiness.can_accept ? undefined : <p>{outstanding ? COPY.sectionAccept : COPY.sectionReadAgain}</p>}
         >
@@ -174,7 +175,7 @@ export function Readiness({ readiness }: { readiness: LegalReadiness }) {
       </div>
 
       {readable.length > 0 && (
-        <ListCard title={COPY.alsoTitle} info={<p>{COPY.alsoNote}</p>}>
+        <ListCard heading="h2" title={COPY.alsoTitle} info={<p>{COPY.alsoNote}</p>}>
           <DocumentRows docs={readable} label={COPY.alsoTitle} />
         </ListCard>
       )}

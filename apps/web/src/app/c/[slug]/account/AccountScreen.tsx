@@ -51,7 +51,7 @@ function OwnAccount() {
     <AccountSentences.Provider value={true}>
       <PageStack>
         <You />
-        <SentenceCard title="Sign-in">
+        <SentenceCard heading="h2" title="Sign-in">
           <EmailRow
             authn={clientAuthn}
             email={me.data?.email}
@@ -95,7 +95,7 @@ function You() {
   const { name, organization, permissions } = me.data;
   const seat = seatLabel(me.data);
   return (
-    <SentenceCard title="You">
+    <SentenceCard heading="h2" title="You">
       <SentenceRow
         icon={UserRound}
         place="green"

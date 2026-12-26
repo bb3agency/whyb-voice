@@ -75,6 +75,7 @@ export function Register({
 
   return (
     <ListCard
+      heading="h2"
       title={COPY.registerHeading}
       info={<p>{COPY.registerTip}</p>}
     >

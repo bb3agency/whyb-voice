@@ -122,6 +122,7 @@ export function RightsDesk({
 
   return (
     <ListCard
+      heading="h2"
       title={COPY.heading}
       info={
         <>

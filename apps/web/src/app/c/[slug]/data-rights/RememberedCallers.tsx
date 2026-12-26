@@ -60,6 +60,7 @@ export function RememberedCallers({ session }: { session: Session }) {
 
   return (
     <ListCard
+      heading="h2"
       title={REMEMBER_COPY.title}
       info={
         <>

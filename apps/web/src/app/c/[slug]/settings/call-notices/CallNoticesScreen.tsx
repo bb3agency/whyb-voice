@@ -93,7 +93,7 @@ export function CallNoticesScreen() {
         </Panel>
       ) : null}
       {notices.data && promise ? (
-        <SentenceCard title="Said at the start of a call">
+        <SentenceCard heading="h2" title="Said at the start of a call">
           {/* Above the switches, so two "off" positions are never read as "it may pass for human". */}
           <SentenceRow icon={ShieldCheck} place="green" plain>
             <span>{promise.lead}</span>

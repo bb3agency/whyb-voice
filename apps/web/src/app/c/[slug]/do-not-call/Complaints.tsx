@@ -58,6 +58,7 @@ export function Complaints({ session }: { session: Session }) {
 
   return (
     <ListCard
+      heading="h2"
       title="Complaints about your calls"
       info={
         <p>

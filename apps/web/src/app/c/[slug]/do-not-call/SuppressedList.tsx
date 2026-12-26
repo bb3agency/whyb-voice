@@ -167,6 +167,7 @@ export const SuppressedList = memo(function SuppressedList({
       {/* No count until the server has sent one: "0 entries" while the first request is in
           flight is a statement about the client's compliance posture. */}
       <ListCard
+        heading="h2"
         info={rows && rows.length > 10 ? <p>{COPY.listFind}</p> : undefined}
         title={rows && rows.length > 0 && !truncated ? `${entriesLabel(rows.length, formatCount(rows.length))} on your list` : COPY.listHeading}
         end={

@@ -234,7 +234,7 @@ export function SessionsSection({
   if (inSentences)
     return (
       <>
-        <ListCard title="Where you are signed in" info={<p>{lifetime}</p>}>
+        <ListCard heading="h2" title="Where you are signed in" info={<p>{lifetime}</p>}>
           <SentenceList bare label="Where you are signed in">
             <ThingRow end={signOutHere}>
               <span className="font-semibold">This browser</span>
