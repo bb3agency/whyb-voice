@@ -46,9 +46,6 @@ import {
   type Forwarding,
   type ForwardingMode,
 } from "@/lib/api/forwarding";
-import { AskForMoreLines } from "@/components/callLines/AskForMoreLines";
-import { AddCallLine } from "./AddCallLine";
-import { useMyCallLines } from "@/lib/api/callLines";
 import { useWriteAccess } from "@/lib/api/hooks";
 import { useClientRealm } from "@/lib/api/session";
 import { ADD_ANOTHER } from "@/lib/phoneNumbersSection";
@@ -125,50 +122,6 @@ export function ExistingNumberSection({ fromWhybHref }: { fromWhybHref: string }
         </Section>
       )}
     </>
-  );
-}
-
-/** How many calls the account can have at once. Only WHYB Voice changes it, so the row
- *  offers a request for more rather than a control. */
-export function CallsAtOnce({ session }: { session: Session }) {
-  const lines = useMyCallLines(session);
-  return (
-    <Section panel title="Calls at once">
-      {lines.isLoading ? (
-        <Skeleton rows={1} label="Loading calls at once" />
-      ) : !lines.data ? (
-        <ProblemNotice
-          what="Your call lines did not load."
-          error={lines.error ?? new Error("This did not load.")}
-          onRetry={() => void lines.refetch()}
-        />
-      ) : (
-        <SettingRows className="-mt-1.5 -mb-3">
-          <SettingRow
-            label="Most at one time"
-            hint={
-              <>
-                {lines.data.guaranteed > 0 && lines.data.guaranteed < lines.data.call_lines ? (
-                  <span className="block">
-                    {`${lines.data.guaranteed} are always yours, the rest when lines are free.`}
-                  </span>
-                ) : null}
-                <AskForMoreLines session={session} />
-              </>
-            }
-            value={
-              <span className="inline-flex items-center gap-2">
-                <b className="font-semibold tabular-nums">{lines.data.call_lines}</b>
-                <StatusPill tone={lines.data.in_progress > 0 ? "ok" : "neutral"}>
-                  {lines.data.in_progress} on a call now
-                </StatusPill>
-              </span>
-            }
-          />
-          <AddCallLine session={session} />
-        </SettingRows>
-      )}
-    </Section>
   );
 }
 

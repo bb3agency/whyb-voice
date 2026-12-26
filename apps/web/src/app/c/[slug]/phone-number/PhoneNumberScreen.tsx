@@ -1,19 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { AlignLeft, BookUser, Phone, Plus, Shield } from "lucide-react";
 
-import { SegmentedControl, type SegmentedOption } from "@/components/interior/segmented-control";
-import { AgentMark } from "@/components/console/agentMark";
+import { RowMenu, type MenuItem } from "@/components/arc/menu";
+import { AskForMoreLines } from "@/components/callLines/AskForMoreLines";
+import { OpenUnder, RowOpener, SentenceList, SentenceRow, ValueChip } from "@/components/callSentence";
 import { PageTop } from "@/components/console/pageTop";
-import { PageColumns, PageStack, Panel, PanelSections } from "@/components/console/panel";
+import { PageStack, Panel } from "@/components/console/panel";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
-import { Section } from "@/components/console/section";
-import { ProblemNotice, SECONDARY_BUTTON_SM, Skeleton, formatPhone } from "@/components/ui";
+import { Section, TEXT_ACTION } from "@/components/console/section";
+import { NOTICE_DOT, PRIMARY_BUTTON, ProblemNotice, SECONDARY_BUTTON, SECONDARY_BUTTON_SM, Skeleton, formatPhone } from "@/components/ui";
 import { SUPPORT_EMAIL } from "@/lib/companyFacts";
 import { useAgents, type Agent } from "@/lib/api/agents";
 import { useCampaignNumbers, type CampaignNumber } from "@/lib/api/campaigns";
+import type { Session } from "@/lib/api/client";
+import { useForwarding } from "@/lib/api/forwarding";
+import { useWriteAccess } from "@/lib/api/hooks";
 import { useMyCallLines } from "@/lib/api/callLines";
 import { useCallerMessages } from "@/lib/api/callerMessages";
 import { useInboundLines } from "@/lib/api/inboundLines";
@@ -23,31 +28,28 @@ import { useClientRealm } from "@/lib/api/session";
 import { useFromHere, useWayBack } from "@/lib/useWayBack";
 import { EXISTING_SECTION, FROM_WHYB_SECTION } from "@/lib/phoneNumbersSection";
 
+import { AddCallLine } from "./AddCallLine";
 import { ConfirmCallingNumber } from "./CallingNumberConfirm";
-import { SpamLabels } from "./SpamLabels";
+import { SPAM_COPY, SpamSteps } from "./SpamLabels";
 import { CallerMessagesPanel } from "@/components/whatsapp/CallerMessages";
-import { CallsAtOnce, ExistingNumberSection } from "./ExistingNumber";
+import { ExistingNumberSection } from "./ExistingNumber";
 import { AskForANumber, NewNumberTask, NewNumberWords, doneByBuying } from "./NewNumber";
 import { NumberAssignment } from "./NumberAssignment";
 import { OwnNumbersJourney, ReleaseOwnNumber } from "./OwnNumbers";
+import { CampaignTop } from "../campaigns/CampaignTop";
 import { TrialLockNotice } from "../TrialLockNotice";
 import { HeldNumberLine } from "../HeldNumberNotice";
-import { StatusPill } from "@/components/console/statusPill";
 
 /**
  * PHONE NUMBERS: the numbers this business answers and calls from, in two sections of one
- * screen. "Numbers from WHYB Voice" are the ones we provide (D-537); "Your existing number" is
- * the line callers already know, forwarded to one of them (D-746). One screen, because a
- * client setting up forwarding needs both halves and used to find them under two sidebar
- * entries with near-identical names. The section is in the address (`?section=existing`), so
- * the retired forwarding screen's redirect, a bookmark and "Get codes and test" all open the
- * right half.
+ * screen. The first is the numbers we provide (D-537) and what goes with them, one line each
+ * (D-1229); "Your existing number", which a row of it opens, is the line callers already know,
+ * forwarded to one of them (D-746). The section is in the address (`?section=existing`), so the
+ * retired forwarding screen's redirect, a bookmark and "Get codes and test" all open the right one.
  */
 export function PhoneNumberScreen() {
   const { session } = useClientRealm();
-  const router = useRouter();
   const params = useSearchParams();
-  const section = params.get("section") === EXISTING_SECTION ? EXISTING_SECTION : FROM_WHYB_SECTION;
   const wayBack = useWayBack();
   const sectionHref = (to: string) => {
     // The rest of the address stays: where the owner came from, above all.
@@ -60,30 +62,24 @@ export function PhoneNumberScreen() {
 
   return (
     <PageStack>
-      {/* Each number says how it stands, and Calls at once has its own panel: nothing is said over them. */}
-      <PageTop back={wayBack} />
-      <SegmentedControl
-        label="Which numbers"
-        options={SECTIONS}
-        value={section}
-        onValueChange={(to) => router.replace(sectionHref(to), { scroll: false })}
-        fill
-      />
-      {section === EXISTING_SECTION ? (
-        <ExistingNumberSection fromWhybHref={sectionHref(FROM_WHYB_SECTION)} />
+      {params.get("section") === EXISTING_SECTION ? (
+        <>
+          <PageTop back={wayBack ?? { href: sectionHref(FROM_WHYB_SECTION), label: "Phone numbers" }} />
+          <ExistingNumberSection fromWhybHref={sectionHref(FROM_WHYB_SECTION)} />
+        </>
       ) : (
-        <WhybNumbers />
+        <WhybNumbers wayBack={wayBack} existingHref={sectionHref(EXISTING_SECTION)} />
       )}
     </PageStack>
   );
 }
 
 /**
- * NUMBERS FROM WHYB VOICE (D-537). PRIMARY JOB: see every number this business rents and put
- * each on an agent. One list, one choice per number (`NumberAssignment`); the number does
- * what its agent does, so there is nothing else to ask. Getting another number sits below.
+ * NUMBERS FROM WHYB VOICE (D-537). PRIMARY JOB: see every number this business rents, what each one
+ * does and that it works. One line a number; the number does what its line or its agent does, so
+ * there is nothing else to ask. Getting another is the page's one button.
  */
-function WhybNumbers() {
+function WhybNumbers({ wayBack, existingHref }: { wayBack: ReturnType<typeof useWayBack>; existingHref: string }) {
   const { session } = useClientRealm();
   const numbers = useCampaignNumbers(session);
   const agents = useAgents(session);
@@ -114,6 +110,10 @@ function WhybNumbers() {
   const [gettingFirst, setGettingFirst] = useState(false);
   if (getsFirst && !gettingFirst) setGettingFirst(true);
   const getFirst = getsFirst || gettingFirst;
+  // Asked for with the page's button; open by itself where the ones it has no longer run
+  // calls, and while a purchase or a refusal waits on the owner.
+  const [adding, setAdding] = useState<boolean | null>(null);
+  const waits = left || (ownNumbers && (own.data?.unconfirmed_number != null || own.data?.business_status === "rejected"));
   const getNumber = moving ? null : own.isLoading || newNumber.isLoading ? (
     <Panel>
       <Skeleton rows={3} label="Loading how to get a number" />
@@ -139,32 +139,48 @@ function WhybNumbers() {
     none || left ? <AskForANumber /> : <AskForAnother />
   );
 
+  const canAdd = getNumber !== null && !getFirst && rows !== undefined;
+  const addOpen = canAdd && (adding ?? waits);
+  const top = (
+    <>
+      {/* On a phone the button stands beside the title, unless a way back takes a line over it. */}
+      {canAdd && !wayBack ? <CampaignTop list /> : null}
+      <PageTop
+        back={wayBack}
+        actions={
+          canAdd ? (
+            <button type="button" className={addOpen ? SECONDARY_BUTTON : PRIMARY_BUTTON} aria-expanded={addOpen} onClick={() => setAdding(!addOpen)}>
+              {addOpen ? null : <Plus aria-hidden className="size-4" />}
+              {addOpen ? "Close" : "Get a number"}
+            </button>
+          ) : undefined
+        }
+      />
+    </>
+  );
+
   // One outage is one notice: every read of this screen failing together is our service
   // out of reach, and a list of what each would have shown says nothing more.
   if (!numbers.data && !own.data && numbers.error && own.error && newNumber.error && callLines.error) {
     return (
-      <Panel>
-        <ProblemNotice
-          what="Your phone numbers did not load."
-          error={numbers.error}
-          onRetry={() => {
-            for (const read of [numbers, own, newNumber, agents, callLines, messages]) void read.refetch();
-          }}
-        />
-      </Panel>
+      <>
+        {top}
+        <Panel>
+          <ProblemNotice
+            what="Your phone numbers did not load."
+            error={numbers.error}
+            onRetry={() => {
+              for (const read of [numbers, own, newNumber, agents, callLines, messages]) void read.refetch();
+            }}
+          />
+        </Panel>
+      </>
     );
   }
 
   return (
-    <PageColumns
-      side={
-        <>
-          <CallsAtOnce session={session} />
-          <CallerMessagesPanel session={session} only="save_number" title="Ask callers to save your number" />
-          <SpamLabels />
-        </>
-      }
-    >
+    <>
+      {top}
       {newNumber.error && (
         <Panel>
           <ProblemNotice
@@ -175,7 +191,7 @@ function WhybNumbers() {
         </Panel>
       )}
       {moving && newNumber.data && <NewNumberTask task={newNumber.data} />}
-      {getFirst && getNumber}
+      {(getFirst || addOpen) && getNumber}
 
       {numbers.error && (
         <Panel>
@@ -203,10 +219,11 @@ function WhybNumbers() {
           />
         </Panel>
       ) : (
-        <Section panel title="Your numbers">
-          <PanelSections>
+        <Panel className="py-1!">
+          <h2 className="sr-only">Your numbers</h2>
+          <ul className="divide-y divide-line">
             {rows.map((number) => (
-              <NumberCard
+              <NumberRow
                 key={number.id}
                 number={number}
                 old={!ownNumbers && old.includes(number.e164)}
@@ -216,12 +233,17 @@ function WhybNumbers() {
                 releasable={ownNumbers && number.releasable === true}
               />
             ))}
-          </PanelSections>
-        </Section>
+          </ul>
+        </Panel>
       )}
 
-      {!getFirst && getNumber}
-    </PageColumns>
+      <SentenceList>
+        <CallsAtOnceRow session={session} />
+        <KnownNumberRow session={session} href={existingHref} />
+        <SaveNumberRow messages={messages} session={session} />
+        <SpamRow />
+      </SentenceList>
+    </>
   );
 }
 
@@ -242,10 +264,120 @@ function AskForAnother() {
   );
 }
 
-const SECTIONS: SegmentedOption[] = [
-  { value: FROM_WHYB_SECTION, label: "From WHYB Voice" },
-  { value: EXISTING_SECTION, label: "Your existing number" },
-];
+/** How many calls the account can have at once, and how many it is on. Only WHYB Voice raises it past
+ *  the ones an account adds itself, so past those the row offers a request. */
+function CallsAtOnceRow({ session }: { session: Session }) {
+  const lines = useMyCallLines(session);
+  const [open, setOpen] = useState(false);
+  if (!lines.data) {
+    return (
+      <SentenceRow icon={AlignLeft} place="sea" plain>
+        {lines.error != null ? (
+          <ProblemNotice what="Your call lines did not load." error={lines.error} onRetry={() => void lines.refetch()} />
+        ) : (
+          <Skeleton rows={1} label="Loading calls at once" />
+        )}
+      </SentenceRow>
+    );
+  }
+  const { call_lines: most, guaranteed, in_progress: now } = lines.data;
+  return (
+    <SentenceRow
+      icon={AlignLeft}
+      place="sea"
+      end={
+        <span className="text-ink-muted tabular-nums">
+          {now} <span className="sr-only">on a call</span> now
+        </span>
+      }
+    >
+      Up to{" "}
+      <ValueChip name="Calls at the same time" open={open} onPress={() => setOpen(!open)}>
+        {`${most} ${most === 1 ? "call" : "calls"}`}
+      </ValueChip>{" "}
+      at the same time
+      <OpenUnder open={open}>
+        <div className="text-body text-ink">
+          {guaranteed > 0 && guaranteed < most ? <p className="mb-1">{`${guaranteed} are always yours, the rest when lines are free.`}</p> : null}
+          <AskForMoreLines session={session} />
+          <div className="-mb-3">
+            <AddCallLine session={session} />
+          </div>
+        </div>
+      </OpenUnder>
+    </SentenceRow>
+  );
+}
+
+/** The number callers already know (D-746), set up and tested in its own section. */
+function KnownNumberRow({ session, href }: { session: Session; href: string }) {
+  const lines = useForwarding(session).data?.lines;
+  const set = lines !== undefined && lines.length > 0;
+  // As its own section says it: a number that forwards to one that is gone does not work.
+  const broken = set && lines.some((line) => !line.whyb_number_e164 || line.status === "not_working");
+  return (
+    <SentenceRow
+      icon={Phone}
+      place="green"
+      plain
+      end={
+        <Link href={href} className={`${TEXT_ACTION} mx-0 -mr-2`}>
+          {lines?.length === 0 ? "Set up" : "Open"}
+          <span className="sr-only">: Keep the number callers already know</span>
+        </Link>
+      }
+    >
+      <b className="font-semibold">Keep the number callers already know</b>{" "}
+      {set ? (
+        <span className="whitespace-nowrap text-ink-muted tabular-nums">{lines.length === 1 ? formatPhone(lines[0]!.e164) : `${lines.length} numbers`}</span>
+      ) : null}{" "}
+      {broken ? <span className="whitespace-nowrap text-danger">Not working</span> : null}
+    </SentenceRow>
+  );
+}
+
+/** The WhatsApp that asks a caller to save the number (D-1152), for an account that has it. */
+function SaveNumberRow({ messages, session }: { messages: ReturnType<typeof useCallerMessages>; session: Session }) {
+  const [open, setOpen] = useState(false);
+  const mine = messages.data?.messages.find((one) => one.message === "save_number");
+  if (messages.data ? !mine : !messages.error) return null;
+  const about = "Ask callers to save your number";
+  // On, and nothing goes out: its own words say why once it is open.
+  const stuck = mine?.enabled && !mine.sends;
+  return (
+    <SentenceRow
+      icon={BookUser}
+      place="sunrise"
+      plain
+      end={
+        <RowOpener label={mine && !mine.enabled ? "Set up" : "Open"} about={about} open={open} onPress={() => setOpen(!open)} />
+      }
+    >
+      <b className="font-semibold">{about}</b>
+      {stuck ? <span className="text-warn"> Paused</span> : mine && !mine.enabled ? null : <span className="text-ink-muted"> {mine ? "On" : "Did not load"}</span>}
+      <OpenUnder open={open}>
+        <CallerMessagesPanel session={session} only="save_number" title="The message they get" />
+      </OpenUnder>
+    </SentenceRow>
+  );
+}
+
+function SpamRow() {
+  const [open, setOpen] = useState(false);
+  return (
+    <SentenceRow
+      icon={Shield}
+      place="festival"
+      plain
+      end={<RowOpener label="See them" about={SPAM_COPY.when} open={open} onPress={() => setOpen(!open)} />}
+    >
+      <b className="font-semibold">{SPAM_COPY.title}</b> <span className="text-ink-muted">{SPAM_COPY.closed}</span>
+      <OpenUnder open={open}>
+        <SpamSteps />
+      </OpenUnder>
+    </SentenceRow>
+  );
+}
 
 const NO_AGENT_YET = { text: "No agent yet", tone: "neutral" } as const;
 
@@ -284,8 +416,8 @@ function receivesOnlyOf(number: CampaignNumber): boolean {
   return !number.held && !number.places_calls && number.direction !== "inbound";
 }
 
-/** One number: the number, one word for its state, what happens on it, and its agent. */
-function NumberCard({
+/** One number on one line: what it does, how it stands, and what can be done with it. */
+function NumberRow({
   number,
   old,
   anotherCalls,
@@ -307,69 +439,122 @@ function NumberCard({
 }) {
   const { session, href } = useClientRealm();
   const from = useFromHere();
-  const answers = agent !== undefined && agent.direction !== "outbound";
+  const assigns = useWriteAccess(session, "org:manage", "choose which agent uses a number");
+  const releases = useWriteAccess(session, "org:manage", "give a phone number up");
+  const [picking, setPicking] = useState(false);
+  const [releasing, setReleasing] = useState(false);
   const receivesOnly = receivesOnlyOf(number);
   const status = numberState(number, agent, old, waiting);
-  // A number on an Inbound line answers with the line (`NumberAssignment` says which), so
-  // naming its agent here would describe the agent-centred model the line replaced.
-  const doing = number.inbound_line_id
-    ? null
-    : agent === undefined
-      ? "Pick an agent to use this number."
-      : agent.direction === "inbound" || (receivesOnly && answers)
-        ? `${agent.name} answers calls to this number.`
-        : agent.direction === "outbound"
-          ? receivesOnly
-            ? `${agent.name} can no longer call out from this number.`
-            : `${agent.name} calls out from this number.`
-          : `${agent.name} answers calls to this number and calls out from it.`;
-  const assignment = (
-    <NumberAssignment
-      numberId={number.id}
-      currentAgentId={number.agent_id ?? null}
-      line={
-        number.inbound_line_id
-          ? { id: number.inbound_line_id, name: number.inbound_line_name ?? "", waiting: waiting.has(number.inbound_line_id) }
-          : null
+  const phone = formatPhone(number.e164);
+  // A number on an Inbound line answers with the line, so naming its agent here would describe the
+  // agent-centred model the line replaced.
+  const line = number.inbound_line_id
+    ? {
+        href: href(`/c/${session.orgSlug}/inbound/${number.inbound_line_id}`),
+        name: number.inbound_line_name ?? "",
+        waiting: waiting.has(number.inbound_line_id),
       }
-    />
-  );
-  // On a line there is nothing to choose here, so the number, the line and the way to it share one line.
-  const onLine = number.inbound_line_id !== null && number.inbound_line_id !== undefined;
+    : null;
+  const off = line === null && agent !== undefined && agent.status !== "live";
+  const agentHref = agent ? href(`/c/${session.orgSlug}/agents/${agent.id}`) : "";
+  const items: MenuItem[] = [];
+  if (line) {
+    items.push({ id: "line", label: line.waiting ? "Open the line" : "Change in Inbound", href: line.href });
+  } else {
+    items.push({
+      id: "agent",
+      label: picking ? "Close the agent choice" : agent ? "Change the agent" : "Pick an agent",
+      disabled: !assigns.allowed,
+      detail: assigns.reason ?? undefined,
+      onSelect: () => setPicking(!picking),
+    });
+    if (agent) items.push({ id: "open-agent", label: `Open ${agent.name}`, href: agentHref });
+  }
+  if (releasable) {
+    items.push({
+      id: "release",
+      label: "Give up this number",
+      tone: "danger",
+      separated: true,
+      disabled: !releases.allowed,
+      detail: releases.reason ?? undefined,
+      onSelect: () => setReleasing(true),
+    });
+  }
   return (
-    <div className="space-y-3">
-      <div className={onLine ? "flex flex-wrap items-center gap-x-4 gap-y-2 sm:flex-nowrap" : undefined}>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:shrink-0">
-          {/* The client's OWN number, not a called party's (hard rule 6 is about those). */}
-          <p className="text-base font-semibold tabular-nums text-ink">{formatPhone(number.e164)}</p>
-          <StatusPill tone={status.tone}>{status.text}</StatusPill>
-        </div>
-        {onLine ? <div className="min-w-0 max-sm:w-full sm:flex-1 sm:[&>div]:flex-nowrap sm:[&_a]:shrink-0">{assignment}</div> : null}
+    <li className="space-y-3 py-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-x-4">
+        {/* The client's OWN number, not a called party's (hard rule 6 is about those). */}
+        <p className="text-base font-semibold whitespace-nowrap tabular-nums text-ink">{phone}</p>
+        <p className="min-w-0 text-body text-ink-muted [overflow-wrap:anywhere] max-sm:order-last max-sm:col-span-full">
+          {line ? (
+            <>
+              {line.name ? `Answers with ${line.name}` : "Answers with one of your Inbound lines"}
+              {line.waiting ? (
+                <>
+                  , once that line is live.{" "}
+                  <Link href={line.href} className="font-semibold text-brand-strong underline underline-offset-2">
+                    Open the line
+                  </Link>
+                </>
+              ) : null}
+            </>
+          ) : agent === undefined ? (
+            picking ? (
+              "Pick an agent to use this number."
+            ) : (
+              <button
+                type="button"
+                className={`${TEXT_ACTION} -mx-2`}
+                disabled={!assigns.allowed}
+                title={assigns.reason ?? undefined}
+                onClick={() => setPicking(true)}
+              >
+                Pick an agent to use this number
+              </button>
+            )
+          ) : (
+            whatItDoes(agent, receivesOnly)
+          )}
+          {off && agent ? (
+            <>
+              .{" "}
+              <Link href={agentHref} className="font-semibold text-brand-strong underline underline-offset-2">
+                Switch {agent.name} on
+              </Link>
+            </>
+          ) : null}
+        </p>
+        <span className={`flex items-center justify-end gap-1.5 text-body sm:whitespace-nowrap ${status.tone === "stop" ? "text-danger" : "text-ink-muted"}`}>
+          <span aria-hidden className={`size-2 shrink-0 rounded-full ${NOTICE_DOT[status.tone]}`} />
+          {status.text}
+        </span>
+        <RowMenu label={phone} items={items} className="border border-line bg-surface last:mr-0! touch:last:mr-0!" />
       </div>
-      {(doing !== null || (agent !== undefined && agent.status !== "live")) && (
-        <div className="flex items-start gap-2 text-body text-ink-muted">
-          {agent !== undefined && <AgentMark id={agent.id} name={agent.name} />}
-          <p className="min-w-0 [overflow-wrap:anywhere]">
-            {doing}
-            {agent !== undefined && agent.status !== "live" && (
-              <>
-                {doing !== null && " "}
-                <Link href={href(`/c/${session.orgSlug}/agents/${agent.id}`)} className="underline">
-                  Switch {agent.name} on
-                </Link>
-              </>
-            )}
-          </p>
-        </div>
-      )}
       {receivesOnly && !anotherCalls && (
-        <p className="text-body text-ink-muted">To call out again, get a new number below.</p>
+        <p className="text-body text-ink-muted">To call out again, get a new number.</p>
       )}
       <HeldNumberLine number={number} topUpHref={from(href(`/c/${session.orgSlug}/billing?tab=credits`))} />
       {/* One notice at a time, the worst first: a held number loses its calls whatever is confirmed. */}
       {!number.held && <ConfirmCallingNumber e164={number.e164} />}
-      {onLine ? null : assignment}
-      {releasable && <ReleaseOwnNumber numberId={number.id} e164={number.e164} />}
-    </div>
+      {picking && line === null ? (
+        <div className="rounded-card bg-app p-4">
+          <NumberAssignment numberId={number.id} currentAgentId={number.agent_id ?? null} />
+          <button type="button" className={`${TEXT_ACTION} mt-2`} onClick={() => setPicking(false)}>
+            Close
+          </button>
+        </div>
+      ) : null}
+      {releasable ? (
+        <ReleaseOwnNumber numberId={number.id} e164={number.e164} open={releasing} onClose={() => setReleasing(false)} />
+      ) : null}
+    </li>
   );
+}
+
+/** What the number's agent does with it. */
+function whatItDoes(agent: Agent, receivesOnly: boolean): string {
+  if (agent.direction === "inbound" || (receivesOnly && agent.direction !== "outbound")) return `${agent.name} answers it`;
+  if (agent.direction === "outbound") return receivesOnly ? `${agent.name} can no longer call out from it` : `${agent.name} calls out from it`;
+  return `${agent.name} answers it and calls out from it`;
 }

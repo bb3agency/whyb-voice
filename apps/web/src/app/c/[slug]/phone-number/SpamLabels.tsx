@@ -2,7 +2,7 @@
 
 import { ExternalLink } from "lucide-react";
 
-import { Disclosure, SECONDARY_BUTTON_SM } from "@/components/ui";
+import { SECONDARY_BUTTON_SM } from "@/components/ui";
 import { Why } from "@/components/why";
 
 /**
@@ -18,8 +18,9 @@ import { Why } from "@/components/why";
  * 18 Sep 2026 amendment targets and which loses the account.
  */
 export const SPAM_COPY = {
-  title: "If callers see “Suspected spam”",
-  closed: "Steps that help your number be known",
+  title: "Shown as spam?",
+  closed: "Steps that help",
+  when: "If callers see “Suspected spam”, do these.",
   save: "Ask them to save your number.",
   register: "Register your number with Hiya, free.",
   registerAction: "Register with Hiya",
@@ -38,13 +39,10 @@ export const SPAM_WHY = {
 export const HIYA_REGISTRATION_URL =
   "https://business.hiya.com/registration/number-registration/account/details?preselected=true";
 
-export function SpamLabels() {
+export function SpamSteps() {
   return (
-    <Disclosure
-      title={SPAM_COPY.title}
-      subtitle={SPAM_COPY.closed}
-      headingLevel={2}
-    >
+    <div className="space-y-3">
+      <p className="text-body text-ink-muted">{SPAM_COPY.when}</p>
       <ol className="list-decimal space-y-3 pl-5 text-body text-ink">
         <li>
           {SPAM_COPY.save} <Why inline about={SPAM_COPY.save}>{SPAM_WHY.save}</Why>
@@ -67,6 +65,6 @@ export function SpamLabels() {
           {SPAM_COPY.pause} <Why inline about={SPAM_COPY.pause}>{SPAM_WHY.pause}</Why>
         </li>
       </ol>
-    </Disclosure>
+    </div>
   );
 }

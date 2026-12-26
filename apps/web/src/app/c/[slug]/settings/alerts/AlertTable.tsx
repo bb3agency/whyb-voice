@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, Mail, MessageCircle, Monitor, Moon, Smartphone, type LucideIcon } from "lucide-react";
 
 import { ActionButton, useActionFeedback, type FeedbackStatus } from "@/components/arc/feedback";
+import { CALL_HANDLING_EDITOR, EditableSetting, RowEditor, useRowChange, useRowEditor } from "@/components/callHandlingRows";
+import { SentenceRow } from "@/components/callSentence";
 import { InfoTip } from "@/components/console/infoTip";
+import { Panel } from "@/components/console/panel";
 import { SaveBar } from "@/components/console/saveBar";
 import { ReadAgainFailed } from "@/components/readAgainFailed";
 import { FIELD, FIELD_LABEL, ProblemNotice, Skeleton, ToggleSwitch } from "@/components/ui";
@@ -23,116 +26,107 @@ import { leadWords, useAccountCapabilities } from "@/lib/businessCapabilities";
 import { useUnsavedGuard } from "@/lib/useUnsavedGuard";
 import { withSaved } from "@/lib/withSaved";
 
-import { RowValue } from "@/components/console/rowValue";
-import { FoldSection, NOT_LOADED } from "../../campaigns/FoldSection";
-
 /**
- * ALERTS YOU CAN SHAPE (D-1048): one table, rows = what happened, columns = where it arrives.
- * The server says which cells exist, which are always on and who may change the account ones
- * (email, WhatsApp, quiet hours, the daily limit: the owner's); this screen draws them and
- * sends back the cells left off. Bell, computer and phone are each person's own.
+ * ALERTS YOU CAN SHAPE (D-1048, D-1229): one row per thing that happens, one round button per place
+ * it arrives. The server says which places exist, which are always on and who may change the account
+ * ones (email, WhatsApp, quiet hours, the daily limit: the owner's); this screen draws them and
+ * sends back the places left off. Bell, computer and phone are each person's own.
+ *
+ * Quiet hours and the daily limit are sentences in the card under it. All three save through one
+ * write, whose body is the whole setting: each sends what is saved with its own change in it.
  */
 
-const CHANNELS = [
-  { key: "bell", label: "Bell" },
-  { key: "computer", label: "Computer" },
-  { key: "phone", label: "Phone" },
-  { key: "email", label: "Email" },
-  { key: "whatsapp", label: "WhatsApp" },
-] as const;
+const CHANNELS: readonly { key: string; label: string; icon: LucideIcon }[] = [
+  { key: "bell", label: "Bell", icon: Bell },
+  { key: "computer", label: "Computer", icon: Monitor },
+  { key: "phone", label: "Phone", icon: Smartphone },
+  { key: "email", label: "Email", icon: Mail },
+  { key: "whatsapp", label: "WhatsApp", icon: MessageCircle },
+];
 const ACCOUNT_CHANNELS = new Set<string>(["email", "whatsapp"]);
 const CAPS = [5, 8, 12, 20, 30, 50, 100];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
-export function AlertTable() {
+type Change = Partial<Pick<AlertPreferences, "quiet_enabled" | "quiet_start_hour" | "quiet_end_hour" | "daily_cap">> & { off?: string[] };
+type Part = "places" | "quiet" | "limit";
+
+export type AlertSettings = ReturnType<typeof useAlertSettings>;
+
+/** This person's alerts and their one save, which says on which part of the page it was pressed. */
+export function useAlertSettings() {
   const session = useClientSession();
-  const prefs = useAlertPreferences(session);
-  // Held here, over the form: a save starts the form afresh, and its bar is where "Saved" is said.
+  const read = useAlertPreferences(session);
   const save = useSaveAlertPreferences(session);
   const feedback = useActionFeedback(save, { errorDisplay: "inline" });
+  const [pressed, setPressed] = useState<Part>("places");
+  const saved = read.data;
+  return {
+    read,
+    reset: save.reset,
+    statusOf: (part: Part): FeedbackStatus => (pressed === part ? feedback.status : "idle"),
+    errorOf: (part: Part): Error | null => (pressed === part ? save.error : null),
+    /** Another part's save is on its way: this one waits, or it would send that part as it was. */
+    waitingFor: (part: Part) => (save.isPending && pressed !== part ? "Saving your last change." : null),
+    run: (part: Part, change: Change, onSaved?: () => void) => {
+      if (!saved) return;
+      setPressed(part);
+      save.mutate(
+        {
+          off: offCells(saved).sort(),
+          quiet_enabled: saved.quiet_enabled,
+          quiet_start_hour: saved.quiet_start_hour,
+          quiet_end_hour: saved.quiet_end_hour,
+          daily_cap: saved.daily_cap,
+          ...change,
+        },
+        { onSuccess: onSaved },
+      );
+    },
+  };
+}
+
+export function AlertTable({ settings }: { settings: AlertSettings }) {
+  const { read } = settings;
+  const card = useRef<HTMLDivElement>(null);
+  const there = read.data !== undefined;
+  useEffect(() => {
+    // Drawn after its read, when the browser's own jump to a named place has found nothing.
+    if (there && window.location.hash === "#what-you-hear") card.current?.scrollIntoView?.({ block: "start" });
+  }, [there]);
   return (
-    <FoldSection
-      id="what-you-hear"
-      title="What you hear about"
-      tone="details"
-      icon={Bell}
-      // The page's own job: the rest of its rows are about who else hears, and where.
-      defaultOpen
-      value={<RowValue>{prefs.data ? inOneLine(prefs.data) : prefs.isError ? NOT_LOADED : null}</RowValue>}
-      hint="Choose where each alert reaches you."
-      info={
-        <p>
-          Some alerts are always on, because missing them stops your calls. Bell, Computer and
-          Phone are yours alone; the owner sets email and WhatsApp for the account.
-        </p>
-      }
-    >
-      {prefs.data ? <ReadAgainFailed className="mb-4" what="Your alerts did not load again." read={prefs} /> : null}
-      {!prefs.data && prefs.error != null ? (
-        <ProblemNotice error={prefs.error} what="Your alerts did not load." onRetry={() => void prefs.refetch()} />
-      ) : !prefs.data ? (
-        <div className="max-sm:min-h-170">
+    <div id="what-you-hear" ref={card} className="scroll-mt-24">
+      <Panel>
+        {read.data ? <ReadAgainFailed className="mb-4" what="Your alerts did not load again." read={read} /> : null}
+        {!read.data && read.error != null ? (
+          <ProblemNotice error={read.error} what="Your alerts did not load." onRetry={() => void read.refetch()} />
+        ) : !read.data ? (
           <Skeleton rows={14} label="Loading your alerts" />
-        </div>
-      ) : (
-        <AlertForm prefs={prefs.data} save={save} feedback={feedback} />
-      )}
-    </FoldSection>
+        ) : (
+          <Places prefs={read.data} settings={settings} />
+        )}
+      </Panel>
+    </div>
   );
 }
 
-/** "6 alerts, quiet from 9 pm": how many there are to choose, and when they wait. */
-function inOneLine(prefs: AlertPreferences): string {
-  const kinds = `${prefs.kinds.length} ${prefs.kinds.length === 1 ? "alert" : "alerts"}`;
-  return prefs.quiet_enabled ? `${kinds}, quiet from ${hourWords(prefs.quiet_start_hour)}` : kinds;
-}
+/** A named grid: the places stand in one column down the rows, and close up on a phone. */
+const ROW = "flex flex-wrap items-center gap-2 sm:flex-nowrap";
 
-type SaveAlerts = ReturnType<typeof useSaveAlertPreferences>;
-
-function AlertForm({
-  prefs,
-  save,
-  feedback,
-}: {
-  prefs: AlertPreferences;
-  save: SaveAlerts;
-  feedback: { status: FeedbackStatus; run: SaveAlerts["mutate"] };
-}) {
+function Places({ prefs, settings }: { prefs: AlertPreferences; settings: AlertSettings }) {
   const words = leadWords(useAccountCapabilities());
   const [off, setOff] = useState<Set<string>>(() => new Set(offCells(prefs)));
-  const [quiet, setQuiet] = useState(prefs.quiet_enabled);
-  const [from, setFrom] = useState(prefs.quiet_start_hour);
-  const [until, setUntil] = useState(prefs.quiet_end_hour);
-  const [cap, setCap] = useState(prefs.daily_cap);
   const account = prefs.account_editable;
   const saved = offCells(prefs);
-  const changed =
-    off.size !== saved.length ||
-    saved.some((cell) => !off.has(cell)) ||
-    quiet !== prefs.quiet_enabled ||
-    from !== prefs.quiet_start_hour ||
-    until !== prefs.quiet_end_hour ||
-    cap !== prefs.daily_cap;
+  const changed = off.size !== saved.length || saved.some((cell) => !off.has(cell));
   useUnsavedGuard(changed);
-  const takeSaved = () => {
-    setOff(new Set(saved));
-    setQuiet(prefs.quiet_enabled);
-    setFrom(prefs.quiet_start_hour);
-    setUntil(prefs.quiet_end_hour);
-    setCap(prefs.daily_cap);
-  };
-  const undo = () => {
-    save.reset();
-    takeSaved();
-  };
+  const status = settings.statusOf("places");
   /* What is saved can change while the page is open: this save landing, or the owner on another
-     computer. The form follows it only while nothing in it is unsaved; ticks made meanwhile stay. */
+     computer. The buttons follow it only while nothing in them is unsaved; presses made meanwhile stay. */
   const untouched = useRef(true);
   const seen = useRef(prefs);
   useEffect(() => {
-    if (seen.current !== prefs && untouched.current) takeSaved();
+    if (seen.current !== prefs && untouched.current) setOff(new Set(offCells(prefs)));
     seen.current = prefs;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new answer is taken over
   }, [prefs]);
   useEffect(() => {
     untouched.current = !changed;
@@ -140,123 +134,94 @@ function AlertForm({
 
   const label = (row: AlertKindRow) =>
     row.key === "hot_lead" ? `${words.hotLead.charAt(0).toUpperCase()}${words.hotLead.slice(1)}` : row.label;
-
-  const toggle = (cell: string, on: boolean) => {
-    const next = new Set(off);
-    if (on) next.delete(cell);
-    else next.add(cell);
-    setOff(next);
-  };
+  const toggle = (cell: string, on: boolean) =>
+    setOff((was) => {
+      const next = new Set(was);
+      if (on) next.delete(cell);
+      else next.add(cell);
+      return next;
+    });
 
   return (
     <form
       noValidate
-      className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault();
-        feedback.run({
-          off: [...off].sort(),
-          quiet_enabled: quiet,
-          quiet_start_hour: from,
-          quiet_end_hour: until,
-          daily_cap: cap,
-        });
+        settings.run("places", { off: [...off].sort() });
       }}
     >
-      {/* Before the choices, not after Save: a sample goes out with the saved ones. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-meta text-ink-muted max-sm:basis-full">Try it:</span>
-        <SampleButton channel="email">Send me a sample email</SampleButton>
-        {prefs.governs_account ? <SampleButton channel="whatsapp">Send me a sample WhatsApp</SampleButton> : null}
-      </div>
-
-      <div role="table" aria-label="Where each alert reaches you">
-        <div role="row" className="hidden grid-cols-[1fr_repeat(5,4.5rem)] gap-2 pb-2 sm:grid">
-          <span role="columnheader" className="text-meta text-ink-muted">
+      <div role="table" aria-label="Where each alert reaches you" className="-my-(--panel-y)">
+        {/* The key to the buttons, and to a screen reader the names of their columns. */}
+        <div role="row" className="flex flex-wrap gap-x-4 gap-y-1 pt-3.5 pb-2 text-meta text-ink-muted">
+          <span role="columnheader" className="sr-only">
             What happened
           </span>
-          {CHANNELS.map((c) => (
-            <span key={c.key} role="columnheader" className="text-center text-meta text-ink-muted">
-              {c.label}
+          {CHANNELS.map(({ key, label: name, icon: Icon }) => (
+            <span key={key} role="columnheader" className="inline-flex items-center gap-1.5">
+              <Icon aria-hidden className="size-3.5" />
+              {name}
             </span>
           ))}
         </div>
         {prefs.kinds.map((row) => (
-          <div
-            key={row.key}
-            role="row"
-            className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line py-3 last:pb-0 sm:grid sm:grid-cols-[1fr_repeat(5,4.5rem)] sm:gap-2"
-          >
-            <span role="rowheader" className="flex items-center gap-1 text-body font-semibold text-ink max-sm:basis-full">
+          <div key={row.key} role="row" className={`${ROW} border-t border-line py-3`}>
+            <span role="rowheader" className="min-w-0 flex-1 text-body font-semibold text-ink max-sm:basis-full">
               {label(row)}
+              {row.always ? <span className="font-normal text-ink-muted"> always on</span> : null}
               {row.always && row.why ? (
-                <InfoTip label={`${label(row)}, always on`}>
+                <InfoTip label={`${label(row)}, always on`} afterWords>
                   <p>{row.why}</p>
                 </InfoTip>
               ) : null}
             </span>
-            {CHANNELS.map((c) => (
-              <Cell
-                key={c.key}
-                state={row.cells[c.key] ?? "none"}
-                channel={c.label}
-                checked={!off.has(`${row.key}:${c.key}`)}
-                disabled={ACCOUNT_CHANNELS.has(c.key) && !account}
+            {CHANNELS.map((channel) => (
+              <Place
+                key={channel.key}
+                state={row.cells[channel.key] ?? "none"}
+                channel={channel}
+                checked={!off.has(`${row.key}:${channel.key}`)}
+                disabled={ACCOUNT_CHANNELS.has(channel.key) && !account}
                 rowLabel={label(row)}
-                onChange={(on) => toggle(`${row.key}:${c.key}`, on)}
+                onChange={(on) => toggle(`${row.key}:${channel.key}`, on)}
               />
             ))}
           </div>
         ))}
       </div>
-      {!account ? <p className="text-meta text-ink-muted">Email, WhatsApp and the limits below are set by the owner.</p> : null}
-
-      <div className="space-y-4 border-t border-line pt-4">
-        <ToggleSwitch
-          label="Quiet hours"
-          hint="Email, WhatsApp and phone alerts wait, then come as one."
-          checked={quiet}
-          disabled={!account}
-          onChange={setQuiet}
-        />
-        {quiet ? (
-          <div className="flex flex-wrap gap-4 pl-12">
-            <HourSelect label="From" value={from} disabled={!account} onChange={setFrom} />
-            <HourSelect label="Until" value={until} disabled={!account} onChange={setUntil} />
-          </div>
-        ) : null}
-        <label className="block max-w-xs">
-          <span className={FIELD_LABEL}>Most alert emails in a day</span>
-          <select
-            className={FIELD}
-            value={cap}
-            disabled={!account}
-            onChange={(event) => setCap(Number(event.target.value))}
-          >
-            {withSaved(CAPS, cap).map((n) => (
-              <option key={n} value={n}>
-                {n}, then one with the rest
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {changed || feedback.status === "success" ? <SaveBar label="Save alerts" status={feedback.status} error={save.error} onCancel={undo} /> : null}
+      {!account ? (
+        <p className="mt-(--panel-y) border-t border-line pt-3 text-meta text-ink-muted">Email, WhatsApp and the limits below are set by the owner.</p>
+      ) : null}
+      {changed || status === "success" ? (
+        <div className="mt-(--panel-y)">
+          <SaveBar
+            label="Save alerts"
+            status={status}
+            waitingFor={settings.waitingFor("places")}
+            error={settings.errorOf("places")}
+            onCancel={() => {
+              settings.reset();
+              setOff(new Set(saved));
+            }}
+          />
+        </div>
+      ) : null}
     </form>
   );
 }
 
-function Cell({
+const ROUND = "flex size-8.5 shrink-0 items-center justify-center rounded-full border-[1.5px] touch:size-11";
+
+/** One place an alert arrives: a round button that is filled while it is on. */
+function Place({
   state,
-  channel,
+  channel: { label: channel, icon: Icon },
   checked,
   disabled,
   rowLabel,
   onChange,
 }: {
   state: string;
-  channel: string;
+  channel: (typeof CHANNELS)[number];
   checked: boolean;
   disabled: boolean;
   rowLabel: string;
@@ -264,50 +229,178 @@ function Cell({
 }) {
   if (state === "none") {
     return (
-      // On a phone a bare dash would not say which channel it is, so nothing is drawn there.
-      <span role="cell" className="text-meta text-ink-faint max-sm:sr-only sm:text-center">
-        <span aria-hidden>–</span>
+      // It keeps its column; on a phone, where each row starts its own, there is none to keep.
+      <span role="cell" className="max-sm:sr-only">
+        <span aria-hidden className={`${ROUND} border-transparent`} />
         <span className="sr-only">{`${channel}: not sent here`}</span>
       </span>
     );
   }
   if (state === "always") {
     return (
-      <span role="cell" className="whitespace-nowrap text-meta text-ink-muted sm:text-center">
-        <span className="sm:sr-only">{channel}: </span>Always
+      <span role="cell" title={`${channel}, always on`}>
+        <span aria-hidden data-place="green" className={`${ROUND} border-transparent bg-(--place-tint) text-(--place)`}>
+          <Icon className="size-4" />
+        </span>
+        <span className="sr-only">{`${channel}: Always`}</span>
       </span>
     );
   }
   return (
-    <span role="cell" className="flex sm:justify-center">
-      <label className="flex cursor-pointer items-center gap-1.5 touch:min-h-11">
+    <span role="cell">
+      <label
+        title={channel}
+        className={`${ROUND} has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand has-[:focus-visible]:ring-offset-2 ${
+          checked ? "border-action bg-action text-on-action" : "border-ink/20 bg-surface text-ink-muted"
+        } ${disabled ? "cursor-not-allowed opacity-60" : `press cursor-pointer ${checked ? "hover:bg-action-hover" : "hover:bg-ink/[0.04]"}`}`}
+      >
         <input
           type="checkbox"
+          className="sr-only"
           checked={checked}
           disabled={disabled}
           aria-label={`${rowLabel} by ${channel}`}
-          onChange={(event) => {
-            if (disabled) return;
-            onChange(event.target.checked);
-          }}
+          onChange={(event) => onChange(event.target.checked)}
         />
-        <span aria-hidden className="text-meta text-ink-muted sm:hidden">
-          {channel}
-        </span>
+        <Icon aria-hidden className="size-4" />
       </label>
     </span>
+  );
+}
+
+/** "Stay quiet from 9pm to 8am": one editor for the switch and both hours, whichever is pressed. */
+export function QuietHoursRow({ settings }: { settings: AlertSettings }) {
+  const prefs = settings.read.data;
+  return prefs ? <QuietHours prefs={prefs} settings={settings} /> : null;
+}
+
+function QuietHours({ prefs, settings }: { prefs: AlertPreferences; settings: AlertSettings }) {
+  const held = () => ({ on: prefs.quiet_enabled, from: prefs.quiet_start_hour, until: prefs.quiet_end_hour });
+  const editor = useRowEditor(held, settings.errorOf("quiet"));
+  const { editing, form, setForm, close, open } = editor;
+  const changed =
+    editing && (form.on !== prefs.quiet_enabled || form.from !== prefs.quiet_start_hour || form.until !== prefs.quiet_end_hour);
+  useRowChange(editor, changed);
+  const status = settings.statusOf("quiet");
+  const [pressed, setPressed] = useState<"first" | "until">("first");
+  const shared = { canChange: prefs.account_editable, changed, status, onClose: close };
+  const hours = (
+    <RowEditor
+      label="Save"
+      changed={changed}
+      status={status}
+      waitingFor={settings.waitingFor("quiet")}
+      refusal={editor.refusal}
+      onCancel={close}
+      onSave={() =>
+        settings.run("quiet", { quiet_enabled: form.on, quiet_start_hour: form.from, quiet_end_hour: form.until }, close)
+      }
+    >
+      <div className={CALL_HANDLING_EDITOR}>
+        <ToggleSwitch label="Quiet hours" checked={form.on} onChange={(on) => setForm((was) => ({ ...was, on }))} />
+        {form.on ? (
+          <div className="flex flex-wrap gap-4">
+            <HourSelect label="From" value={form.from} onChange={(from) => setForm((was) => ({ ...was, from }))} />
+            <HourSelect label="Until" value={form.until} onChange={(until) => setForm((was) => ({ ...was, until }))} />
+          </div>
+        ) : null}
+      </div>
+    </RowEditor>
+  );
+  const hint = "Email, WhatsApp and phone alerts wait, then come as one.";
+  const at = (which: typeof pressed) => ({
+    ...shared,
+    editing: editing && pressed === which,
+    onOpen: () => {
+      setPressed(which);
+      if (!editing) open();
+    },
+  });
+  return (
+    <SentenceRow icon={Moon} place="evening">
+      {prefs.quiet_enabled ? (
+        <>
+          Stay quiet from{" "}
+          <EditableSetting name="When quiet hours start" hint={hint} value={hourWords(prefs.quiet_start_hour)} {...at("first")}>
+            {hours}
+          </EditableSetting>{" "}
+          <span className="whitespace-nowrap">
+            to{" "}
+            <EditableSetting name="When quiet hours end" hint={hint} value={hourWords(prefs.quiet_end_hour)} {...at("until")}>
+              {hours}
+            </EditableSetting>
+          </span>
+        </>
+      ) : (
+        <>
+          Quiet hours are{" "}
+          <EditableSetting name="Quiet hours" hint={hint} value="off" {...at("first")}>
+            {hours}
+          </EditableSetting>
+        </>
+      )}
+    </SentenceRow>
+  );
+}
+
+/** "Send at most 12 emails a day, then one with the rest". */
+export function EmailLimitRow({ settings }: { settings: AlertSettings }) {
+  const prefs = settings.read.data;
+  return prefs ? <EmailLimit prefs={prefs} settings={settings} /> : null;
+}
+
+function EmailLimit({ prefs, settings }: { prefs: AlertPreferences; settings: AlertSettings }) {
+  const editor = useRowEditor(() => prefs.daily_cap, settings.errorOf("limit"));
+  const { editing, form, setForm, close, open } = editor;
+  const changed = editing && form !== prefs.daily_cap;
+  useRowChange(editor, changed);
+  const status = settings.statusOf("limit");
+  return (
+    <SentenceRow icon={Mail} place="sea">
+      Send at most{" "}
+      <EditableSetting
+        name="Alert emails in a day"
+        value={`${prefs.daily_cap} ${prefs.daily_cap === 1 ? "email" : "emails"}`}
+        canChange={prefs.account_editable}
+        editing={editing}
+        changed={changed}
+        status={status}
+        onOpen={open}
+        onClose={close}
+      >
+        <RowEditor
+          label="Save"
+          changed={changed}
+          status={status}
+          waitingFor={settings.waitingFor("limit")}
+          refusal={editor.refusal}
+          onCancel={close}
+          onSave={() => settings.run("limit", { daily_cap: form }, close)}
+        >
+          <label className="block max-w-xs">
+            <span className={FIELD_LABEL}>Most alert emails in a day</span>
+            <select className={FIELD} value={form} onChange={(event) => setForm(Number(event.target.value))}>
+              {withSaved(CAPS, form).map((n) => (
+                <option key={n} value={n}>
+                  {n}, then one with the rest
+                </option>
+              ))}
+            </select>
+          </label>
+        </RowEditor>
+      </EditableSetting>{" "}
+      a day, then one with the rest
+    </SentenceRow>
   );
 }
 
 function HourSelect({
   label,
   value,
-  disabled,
   onChange,
 }: {
   label: string;
   value: number;
-  disabled: boolean;
   onChange: (hour: number) => void;
 }) {
   return (
@@ -316,7 +409,6 @@ function HourSelect({
       <select
         className={FIELD}
         value={value}
-        disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
       >
         {HOURS.map((h) => (
@@ -326,6 +418,16 @@ function HourSelect({
         ))}
       </select>
     </label>
+  );
+}
+
+/** Shown by "Send me a sample": the ones saved go out, whatever is being changed. */
+export function Samples({ whatsapp }: { /** This account's owner, whom WhatsApp reaches. */ whatsapp: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <SampleButton channel="email">Send me a sample email</SampleButton>
+      {whatsapp ? <SampleButton channel="whatsapp">Send me a sample WhatsApp</SampleButton> : null}
+    </div>
   );
 }
 

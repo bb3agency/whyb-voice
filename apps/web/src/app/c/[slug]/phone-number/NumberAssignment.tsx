@@ -13,9 +13,9 @@
  * refused is reported as a failure rather than drawn from the request.
  *
  * A number on an Inbound line answers with that line, and the server refuses to move it
- * from here (`number_on_inbound_line`, D-1008), so the picker is replaced by a button to
- * the line. A number put on a line since the list loaded is refused with a button to
- * Inbound, and the list is read again, which turns the card into the line's.
+ * from here (`number_on_inbound_line`, D-1008), so its row offers the line and not this. A
+ * number put on a line since the list loaded is refused with a button to Inbound, and the
+ * list is read again, which turns the row into the line's.
  */
 
 import Link from "next/link";
@@ -56,13 +56,10 @@ function refusalCode(error: unknown): unknown {
 export function NumberAssignment({
   numberId,
   currentAgentId,
-  line,
 }: {
   numberId: string;
   /** `NumberOut.agent_id`: the agent the number is on now, or null. */
   currentAgentId: string | null;
-  /** `NumberOut.inbound_line_id` / `inbound_line_name`: the line it answers with, or null. */
-  line: { id: string; name: string; waiting: boolean } | null;
 }) {
   const { session, href } = useClientRealm();
   const from = useFromHere();
@@ -73,21 +70,8 @@ export function NumberAssignment({
   /** The choice not saved yet; undefined shows whichever agent the number is on now. */
   const [chosen, setChosen] = useState<string | null | undefined>(undefined);
   const agentId = chosen === undefined ? currentAgentId : chosen;
-  useUnsavedGuard(line === null && agentId !== currentAgentId && !(assign.isSuccess && assign.variables.agentId === agentId));
+  useUnsavedGuard(agentId !== currentAgentId && !(assign.isSuccess && assign.variables.agentId === agentId));
 
-  if (line !== null) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="min-w-0 text-body text-ink-muted [overflow-wrap:anywhere]">
-          {line.name ? `Answers with your Inbound line “${line.name}”` : "Answers with one of your Inbound lines"}
-          {line.waiting ? ", once that line is live." : "."}
-        </p>
-        <Link href={href(`/c/${session.orgSlug}/inbound/${line.id}`)} aria-label={line.name ? `${line.waiting ? "Open the line" : "Change in Inbound"}: ${line.name}` : undefined} className={SECONDARY_BUTTON_SM}>
-          {line.waiting ? "Open the line" : "Change in Inbound"}
-        </Link>
-      </div>
-    );
-  }
   if (agents.isLoading) return <Skeleton rows={1} label="Loading your agents" />;
   if (!agents.data) {
     return <ProblemNotice what="Your agents did not load." error={agents.error ?? new Error("Your agents did not load.")} onRetry={() => agents.refetch()} />;

@@ -775,8 +775,19 @@ function BoughtNumberLine({ lineId }: { lineId: string | null }) {
   );
 }
 
-/** Give a number up — permanent, and this month is not refunded. */
-export function ReleaseOwnNumber({ numberId, e164 }: { numberId: string; e164: string }) {
+/** The question before a number is given up: permanent, and this month is not refunded. */
+export function ReleaseOwnNumber({
+  numberId,
+  e164,
+  open,
+  onClose,
+}: {
+  numberId: string;
+  e164: string;
+  /** Asked now. Mounted while it is not: what it did is said after the question has gone. */
+  open: boolean;
+  onClose: () => void;
+}) {
   const { session } = useClientRealm();
   const release = useReleaseOwnNumber(session);
   // The row goes with the number, so the outcome is said in a toast.
@@ -785,49 +796,26 @@ export function ReleaseOwnNumber({ numberId, e164 }: { numberId: string; e164: s
     // Also when it already was (`released: false`): the answer to an earlier press was lost.
     successToast: `${formatPhone(e164)} is given up. Its monthly charge has stopped.`,
   });
-  const write = useWriteAccess(session, "org:manage", "give a phone number up");
-  const [confirming, setConfirming] = useState(false);
-
-  if (release.data?.released) {
-    return (
-      <p className="text-body text-ink-muted">
-        {formatPhone(e164)} is given up. Its monthly charge has stopped.
-      </p>
-    );
-  }
+  if (!open) return null;
   return (
-    <div>
-      <button
-        type="button"
-        className={SECONDARY_BUTTON_SM}
-        disabled={!write.allowed}
-        title={write.reason ?? undefined}
-        onClick={() => {
-          release.reset();
-          setConfirming(true);
-        }}
-      >
-        Give up this number
-      </button>
-      {confirming && (
-        <ConfirmDialog
-          title={`Give up ${formatPhone(e164)}?`}
-          confirmLabel="Give it up for good"
-          pendingLabel="Giving it up…"
-          successLabel="Given up"
-          status={releaseFeedback.status}
-          error={null}
-          onCancel={() => setConfirming(false)}
-          onConfirm={() =>
-            release.mutate(numberId, { onSuccess: () => setConfirming(false) })
-          }
-        >
-          <p className="text-ink">It stops ringing now, and you cannot get it back.</p>
-          <p>Anyone may take it next.</p>
-          <p>No refund for this month. The monthly charge stops.</p>
-          <OwnNumberProblem error={release.error} />
-        </ConfirmDialog>
-      )}
-    </div>
+    <ConfirmDialog
+      title={`Give up ${formatPhone(e164)}?`}
+      confirmLabel="Give it up for good"
+      pendingLabel="Giving it up…"
+      successLabel="Given up"
+      status={releaseFeedback.status}
+      error={null}
+      onCancel={() => {
+        // A refusal belongs to the attempt it answered.
+        if (!release.isPending) release.reset();
+        onClose();
+      }}
+      onConfirm={() => release.mutate(numberId, { onSuccess: onClose })}
+    >
+      <p className="text-ink">It stops ringing now, and you cannot get it back.</p>
+      <p>Anyone may take it next.</p>
+      <p>No refund for this month. The monthly charge stops.</p>
+      <OwnNumberProblem error={release.error} />
+    </ConfirmDialog>
   );
 }
