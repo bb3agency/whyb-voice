@@ -1,24 +1,35 @@
-"""Money the client reads about: what a receipt says arrived."""
+"""What a client reads about its payments, and a fee paid with money that went back."""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
-from apps.api.billing import credit_routes
+from apps.api.billing import credit_routes, reconciliation
 from apps.api.billing.credit_routes import (
     AdjustmentIn,
     TopUpIn,
     credit_adjustment_confirmation,
     record_payment_confirmation,
 )
+from apps.api.billing.payment_objects import PLATFORM_FEE, record_route
+from apps.api.billing.platform_fee import attach_order, issue_charge, read_charge
 from apps.api.billing.service import find_topup
 from apps.api.billing.wallet import read_attempts, record_attempt, settle_attempt
 from apps.api.billing.wallet_routes import RECEIPT_NOTE, read_payment_receipt
 from apps.api.core.stepup import StepUp
 from apps.api.db.session import tenant_session
-from tests.payment_operations_test import _admin, _fund, _id, _request, _tenant
+from tests.payment_operations_test import (
+    FakeApi,
+    _admin,
+    _fund,
+    _id,
+    _provider_payment,
+    _request,
+    _tenant,
+)
 from tests.wallet_test import _principal
 
 pytestmark = [pytest.mark.rls]
@@ -117,3 +128,34 @@ async def test_a_payment_that_failed_leaves_the_list_once_a_later_one_went_throu
     assert await listed() == [("second", "captured")]
     await attempt("third", "failed")
     assert await listed() == [("third", "failed"), ("second", "captured")]
+
+
+@pytest.mark.parametrize(("status", "paid"), [("captured", True), ("refunded", False)])
+async def test_a_platform_fee_is_not_paid_by_money_that_went_back(
+    monkeypatch: pytest.MonkeyPatch, status: str, paid: bool
+) -> None:
+    """The report of the payment never came, and all of it has been refunded since. The daily check
+    recorded the fee as paid with it."""
+    tenant_id, order_id = await _tenant(), _id("order")
+    async with tenant_session(tenant_id) as session:
+        charge_id = await issue_charge(
+            session, tenant_id=tenant_id, amount_inr=Decimal("1999.00"), at=datetime.now(UTC)
+        )
+        assert charge_id is not None
+        await record_route(
+            session,
+            tenant_id=tenant_id,
+            object_id=order_id,
+            kind="order",
+            purpose=PLATFORM_FEE,
+            amount_inr=Decimal("1999.00"),
+        )
+        await attach_order(session, tenant_id=tenant_id, charge_id=charge_id, order_id=order_id)
+    payment = _provider_payment(_id("pay"), status=status, amount=199900, order_id=order_id)
+    monkeypatch.setattr(reconciliation, "razorpay_api", lambda: FakeApi(payments=[payment]))
+    report = await reconciliation.reconcile()
+    assert report.unexplained == []
+    async with tenant_session(tenant_id) as session:
+        charge = await read_charge(session, tenant_id=tenant_id, charge_id=charge_id)
+    assert charge is not None
+    assert charge.paid is paid
