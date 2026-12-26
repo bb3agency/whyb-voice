@@ -145,6 +145,7 @@ rather than the conclusion:
 from __future__ import annotations
 
 import ast
+import gc
 import importlib.util
 import io
 import json
@@ -439,13 +440,15 @@ def command_claims(paths: Iterable[Path] | None = None) -> list[Claim]:
     claims: list[Claim] = []
     for path in doc_files() if paths is None else list(paths):
         text = path.read_text(encoding="utf-8")
+        # Once a file: asked again for every line, it was a quarter of the whole check.
+        name = _rel(path)
         for start_line, span in _code_spans(text):
             for offset, line in enumerate(span.splitlines()):
                 run_in = ""
                 for segment in _SEGMENT.split(line):
                     command = segment.strip().lstrip("$ ").strip()
                     if command:
-                        claims.append(Claim(_rel(path), start_line + offset, command, run_in))
+                        claims.append(Claim(name, start_line + offset, command, run_in))
                     if moved := _CHANGE_DIRECTORY.match(command):
                         run_in = moved.group(1)
     return claims
@@ -2890,4 +2893,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # Thousands of syntax trees are kept until the end, and the collector walked them all again and
+    # again: half of the check's time. Nothing here is thrown away before it exits.
+    gc.disable()
     sys.exit(main())
