@@ -20,7 +20,6 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import Field
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,7 +38,7 @@ from apps.api.core.deps import db
 from apps.api.core.logging import get_logger
 from apps.api.core.queue import enqueue, job_id_for
 from apps.api.core.rbac import permission_meta
-from apps.api.core.schemas import Strict
+from apps.api.core.schemas import Strict, TypedPhone
 from apps.api.core.settings import get_settings
 from apps.api.engine.loop_wake import AWAKE_FOR_S
 from apps.api.reliability.service import require_idempotency_key
@@ -57,7 +56,7 @@ CallReader = Annotated[Principal, Depends(requires("calls:read"))]
 class TrialCallIn(Strict):
     agent_id: UUID
     #: The number to ring, as the client typed it: an Indian number only.
-    number: str = Field(min_length=8, max_length=20)
+    number: TypedPhone
     #: The caller ticked "this number is mine" (D-855). Recorded in the audit log by keyed
     #: reference, never the number itself.
     number_is_mine: bool = False
@@ -202,7 +201,7 @@ async def create_trial_call(
 class OwnNumberIn(Strict):
     #: The number as typed. In the body rather than the query string, so it never reaches an
     #: access log (hard rule 6).
-    number: str = Field(min_length=8, max_length=20)
+    number: TypedPhone
 
 
 class OwnNumberOut(Strict):

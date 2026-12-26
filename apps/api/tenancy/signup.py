@@ -90,6 +90,7 @@ from apps.api.core.settings import get_settings
 from apps.api.db.session import user_session
 from apps.api.legal import catalogue
 from apps.api.legal.routes import accept_and_audit
+from apps.api.tenancy.models import BUSINESS_NAME_MAX, BUSINESS_NAME_MIN
 
 log = get_logger(__name__)
 
@@ -174,21 +175,22 @@ def clean_business_name(raw: str, *, field: str = "business_name") -> str:
     # The `Cf` characters `_BIDI_CONTROLS` lets through (ZWJ, ZWNJ) render nothing on
     # their own, so a name made only of them is as invisible as one made of spaces.
     visible = any(unicodedata.category(ch) != "Cf" for ch in name)
-    if visible and 2 <= len(name) <= 120:
+    if visible and BUSINESS_NAME_MIN <= len(name) <= BUSINESS_NAME_MAX:
         return name
     raise ProblemError(
         kind="validation",
         code="invalid_business_name",
         title="Check the business name",
         detail=(
-            "A business name is 2 to 120 characters once spacing is tidied up, and cannot "
+            f"A business name is {BUSINESS_NAME_MIN} to {BUSINESS_NAME_MAX} characters once "
+            "spacing is tidied up, and cannot "
             "be made only of spaces or invisible characters."
         ),
         fields=[
             {
                 "field": field,
                 "rule": "length",
-                "message": "2-120 characters of ordinary text",
+                "message": f"{BUSINESS_NAME_MIN}-{BUSINESS_NAME_MAX} characters of ordinary text",
             }
         ],
         remediation="Enter the name your callers know you as.",

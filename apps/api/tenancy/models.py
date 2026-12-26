@@ -52,6 +52,13 @@ AGENT_ALLOWANCE_MAX = 1000
 
 #: The highest low-balance warning line a client may set, in rupees. Migration f1a6c3e9d204.
 LOW_BALANCE_ALERT_MAX_INR = Decimal("100000.00")
+#: An account's name, however it is given: at sign-up, by an operator, on a later edit.
+BUSINESS_NAME_MIN = 2
+BUSINESS_NAME_MAX = 120
+#: How long an invitation and the link that sets its password work.
+INVITE_HOURS = 72
+#: A person's own name on a sign-in, an invitation or an operator account.
+PERSON_NAME_MAX = 200
 
 ORG_STATUSES = ("prospect", "onboarding", "active", "suspended", "churned")
 # D-34 runs both motions on one product; D-39 puts the column in M1 because tenancy is
@@ -556,7 +563,7 @@ class Invitation(PKMixin, TimestampMixin, Base):
     role: Mapped[str] = mapped_column(String, nullable=False)
     token_hash: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(
-        server_default=func.now() + func.make_interval(0, 0, 0, 0, 72), nullable=False
+        server_default=func.now() + func.make_interval(0, 0, 0, 0, INVITE_HOURS), nullable=False
     )
     used_at: Mapped[datetime | None]
     created_by: Mapped[UUID | None] = mapped_column(PgUUID(as_uuid=True))

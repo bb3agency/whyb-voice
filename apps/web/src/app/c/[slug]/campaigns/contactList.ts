@@ -5,7 +5,7 @@
  * Every limit here is the server's, mirrored so a list is cut into uploads (`firstBatch`) or a
  * row marked before the click rather than by a 422 that rejects the whole upload:
  * - `AddContactsIn.contacts` is 1–5,000 rows (`apps/api/campaigns/routes.py:129`);
- * - `ContactIn.phone` is 8–20 characters and `name` at most 120 (`routes.py:118-119`);
+ * - `ContactIn.phone` is 8–32 characters and `name` at most 120 (`routes.py:118-119`);
  * - `custom` holds at most 10 variables, names up to 128 and values up to 200 characters
  *   (`routes.py:112-114`); `phone` and `name` cannot be variable names, because the route
  *   writes the row's own phone and name over any variable of that name

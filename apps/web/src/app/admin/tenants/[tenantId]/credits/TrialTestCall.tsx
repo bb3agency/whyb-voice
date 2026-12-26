@@ -115,7 +115,7 @@ export function TrialTestCall({ tenantId, clientName }: { tenantId: string; clie
           inputMode="tel"
           autoComplete="off"
           value={number}
-          maxLength={20}
+          maxLength={32}
           onChange={(event) => {
             setNumber(event.target.value);
             resetIfSettled(call);

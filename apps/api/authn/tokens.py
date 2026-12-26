@@ -47,13 +47,14 @@ from apps.api.authn.models import EMAIL_TOKEN_PURPOSES, refuse_unknown_realm
 from apps.api.core.logging import get_logger
 from apps.api.db.base import uuid7
 from apps.api.db.result import rowcount_of
+from apps.api.tenancy.models import INVITE_HOURS
 
 log = get_logger(__name__)
 
 TOKEN_LIFETIMES: Final[dict[str, timedelta]] = {
     "password_reset": timedelta(hours=1),
     "email_verify": timedelta(hours=24),
-    "invite_password": timedelta(hours=72),
+    "invite_password": timedelta(hours=INVITE_HOURS),
     # THE FIRST ADMINISTRATOR (D-171). Sixty minutes, and the number is argued rather than
     # inherited: the reference implementation's `admin-newuser.mjs` uses
     # `INVITE_TTL_MS = 10 * 60 * 1000`, which is defensible for an invite handed to

@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Final
 
-from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
 #: The largest `offset` a list route accepts: Postgres types `OFFSET` as `bigint`, so a
 #: larger number is refused by the database as `NumericValueOutOfRange`, a 500, rather
@@ -31,6 +31,11 @@ def _has_a_utc_instant(value: datetime) -> datetime:
 #: its own wording: `Annotated[datetime, HAS_UTC_INSTANT]`.
 HAS_UTC_INSTANT: Final = AfterValidator(_has_a_utc_instant)
 Instant = Annotated[AwareDatetime, HAS_UTC_INSTANT]
+
+#: The most of a phone number as a person types or pastes it, spaces, brackets and dashes
+#: included. `ingest.service.normalize_phone` decides whether it is a number; this only bounds it.
+TYPED_PHONE_MAX: Final = 32
+TypedPhone = Annotated[str, Field(min_length=8, max_length=TYPED_PHONE_MAX)]
 
 
 class Strict(BaseModel):

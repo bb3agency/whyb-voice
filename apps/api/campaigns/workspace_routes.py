@@ -53,6 +53,7 @@ from apps.api.core.deps import db
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.rbac import permission_meta
+from apps.api.core.schemas import TypedPhone
 from apps.api.db.session import tenant_session
 from apps.api.engine import engine_for
 from apps.api.engine.hang_up import EndsSomeCalls, HangsUpCalls, can_end
@@ -1310,7 +1311,7 @@ async def set_campaign_give_time(
 
 class CampaignTestCallIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    number: str = Field(min_length=8, max_length=20)
+    number: TypedPhone
     number_is_mine: bool = False
 
 

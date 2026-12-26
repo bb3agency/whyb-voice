@@ -28,6 +28,7 @@ from apps.api.core.auth import client_request_ip
 from apps.api.core.errors import ProblemError
 from apps.api.core.logging import get_logger
 from apps.api.core.settings import get_settings
+from apps.api.tenancy.models import PERSON_NAME_MAX
 from apps.api.tenancy.signup import assert_signup_open
 
 log = get_logger(__name__)
@@ -63,7 +64,7 @@ class SignupCompleteIn(BaseModel):
     email: EmailStr
     code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
     password: str = Field(min_length=1, max_length=256)
-    name: str | None = Field(default=None, max_length=120)
+    name: str | None = Field(default=None, max_length=PERSON_NAME_MAX)
 
 
 class SignupCompleteOut(BaseModel):

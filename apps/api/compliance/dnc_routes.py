@@ -39,7 +39,7 @@ from apps.api.core.auth import assert_view_as_may, client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.deps import db
 from apps.api.core.rbac import permission_meta
-from apps.api.core.schemas import Strict
+from apps.api.core.schemas import Strict, TypedPhone
 
 router = APIRouter(prefix="/v1/dnc", tags=["compliance"])
 
@@ -82,7 +82,7 @@ class DncEntryOut(Strict):
 
 
 class CheckIn(Strict):
-    phone: str = Field(min_length=8, max_length=20)
+    phone: TypedPhone
 
 
 class CheckOut(Strict):

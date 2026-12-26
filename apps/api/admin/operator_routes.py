@@ -53,6 +53,7 @@ from apps.api.core.auth import client_request_ip, requires
 from apps.api.core.context import Principal
 from apps.api.core.rbac import permission_meta
 from apps.api.core.stepup import StepUpGate
+from apps.api.tenancy.models import PERSON_NAME_MAX
 
 router = APIRouter(prefix="/v1/admin/operators", tags=["admin"])
 
@@ -163,7 +164,7 @@ class OperatorCreateIn(OperatorReasonIn):
     #: `EmailStr` so an undeliverable address is refused at the boundary rather than
     #: discovered by an outbox row that can never be delivered.
     email: EmailStr
-    name: str | None = Field(default=None, max_length=120)
+    name: str | None = Field(default=None, max_length=PERSON_NAME_MAX)
     #: DEFAULTS TO THE NARROW TIER. The founder's sentence for this surface is "I can add
     #: more admins who are NOT super admins", and a default of `operator` is what makes the
     #: common act the safe one — a superadmin is created only by naming the role.

@@ -48,6 +48,7 @@ from apps.api.db.session import admin_session, tenant_session
 from apps.api.tenancy.business_copy import queue_generation
 from apps.api.tenancy.lifecycle import assert_account_open
 from apps.api.tenancy.models import DEFAULT_PLAN_TIER as _DEFAULT_PLAN_TIER
+from apps.api.tenancy.models import INVITE_HOURS
 from apps.api.tenancy.onboarding import complete_onboarding_if_finished
 
 log = get_logger(__name__)
@@ -56,7 +57,7 @@ SLUG_RE = re.compile(r"^[a-z0-9-]{3,40}$")
 #: What an erased account's slug is renamed to start with (`workers/retention.
 #: _MARK_ERASED_SQL`); no new account may take one.
 ERASED_SLUG_PREFIX: Final = "erased-"
-INVITE_TTL = timedelta(hours=72)
+INVITE_TTL = timedelta(hours=INVITE_HOURS)
 
 
 async def tenant_exists(session: AsyncSession, tenant_id: UUID) -> bool:
