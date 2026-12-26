@@ -4,6 +4,7 @@ import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { panelFrame, type PanelPlacement } from "./panelFrame";
+import { useSheetFit } from "./useSheetFit";
 
 /**
  * WHAT THE ASSISTANT SAYS INSIDE A D-22 VIEW-AS SESSION: that it cannot answer here, and
@@ -53,6 +54,8 @@ export function ViewAsPanel({
 }) {
   const panel = useRef<HTMLDivElement>(null);
 
+  const sheetFit = useSheetFit(placement === "side");
+
   // Escape closes, on `document` and for `CopilotPanel`'s reason — the person reaching for
   // it has very often just been reading the screen behind this, not standing inside it.
   useEffect(() => {
@@ -76,6 +79,7 @@ export function ViewAsPanel({
       data-testid="copilot-view-as-panel"
       data-copilot-side={placement === "side" || undefined}
       className={panelFrame(placement)}
+      style={sheetFit}
     >
       <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
         <h2 id={labelledBy} className="text-heading text-ink">

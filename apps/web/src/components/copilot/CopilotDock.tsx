@@ -12,7 +12,7 @@ import type { Session } from "@/lib/api/client";
 import { useClientRealm } from "@/lib/api/session";
 import { ASSISTANT_NAME } from "@/lib/copilot/assistantName";
 import { fallbackSurface } from "@/lib/copilot/fallback";
-import { useAssistantRequests, usePageHasConversation } from "@/lib/copilot/launcher";
+import { useAssistantPanel, useAssistantRequests, usePageHasConversation } from "@/lib/copilot/launcher";
 import { resolveDestination } from "@/lib/copilot/navigate";
 import { useCopilotSurfaceHolder, type SurfaceHolder } from "@/lib/copilot/registry";
 
@@ -223,6 +223,8 @@ export function CopilotDock({
     setKept(holding.current);
     setIsOpen(false);
   }, []);
+  // A phone's bars stay in reach round the panel, and put it away when one of them is pressed.
+  useAssistantPanel(isOpen && !onWorkspace, giveWay);
 
   /*
    * WHAT A SCREEN CHANGE THE PERSON DID NOT CLICK FOR HAS TO SAY, AND WHERE (D-524).

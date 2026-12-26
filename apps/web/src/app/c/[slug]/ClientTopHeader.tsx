@@ -8,6 +8,7 @@ import { Menu, Wallet as WalletIcon } from "lucide-react";
 import { useActionFeedback } from "@/components/arc/feedback";
 import { NotificationCenter, type NotificationItem } from "@/components/arc/notification-center";
 import { ClientCopilotDock } from "@/components/copilot/CopilotDock";
+import { SHELL_BAR_ATTR } from "@/components/copilot/useSheetFit";
 import { BrandIcon } from "@/components/brand";
 import { LiveCallsPill, useLiveNow } from "@/components/console/liveCalls";
 import { FrameGuard } from "@/components/frameGuard";
@@ -67,7 +68,7 @@ export function ClientTopHeader({ slug, onMenuToggle }: { slug: string; onMenuTo
     // The header spans the window, over the sidebar too: the product's name stands over the
     // panel and the rest rides the same rail as the content below (`SHELL_RAIL_CLASS`).
     // On a phone the controls keep their size when the words are set larger, or they do not fit.
-    <header className="max-sm:[--spacing:4px] sticky top-0 z-header flex h-14 shrink-0 items-center border-b border-line bg-surface">
+    <header {...{ [SHELL_BAR_ATTR]: "top" }} className="max-sm:[--spacing:4px] sticky top-0 z-header flex h-14 shrink-0 items-center border-b border-line bg-surface">
       <FrameGuard part="desktop alerts">
         <DesktopAlerts />
       </FrameGuard>

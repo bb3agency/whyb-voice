@@ -81,3 +81,58 @@ export function useAssistantRequests(onRequest: Listener): void {
     };
   }, []);
 }
+
+/*
+ * IS THE SIDE PANEL OPEN, and close it from outside it. On a phone the panel stands between the
+ * shell's bars, whose buttons stay in reach: they have to say that Pip is what is on screen, and to
+ * put it away when somebody goes elsewhere.
+ */
+let panelOpen = false;
+const openWatchers = new Set<() => void>();
+const closers = new Set<() => void>();
+
+function watchOpen(onChange: () => void): () => void {
+  openWatchers.add(onChange);
+  return () => {
+    openWatchers.delete(onChange);
+  };
+}
+
+function sayOpen(open: boolean): void {
+  if (panelOpen === open) return;
+  panelOpen = open;
+  openWatchers.forEach((tell) => tell());
+}
+
+/** Is Pip's side panel open? */
+export function useAssistantOpen(): boolean {
+  return useSyncExternalStore(
+    watchOpen,
+    () => panelOpen,
+    () => false,
+  );
+}
+
+/** Put the side panel away. An answer still on its way is kept, as with its own close button. */
+export function closeAssistant(): void {
+  for (const close of closers) close();
+}
+
+/** The dock's half: say whether the panel is open, and close it when asked. */
+export function useAssistantPanel(open: boolean, onClose: () => void): void {
+  const latest = useRef(onClose);
+  useEffect(() => {
+    latest.current = onClose;
+  });
+  useEffect(() => {
+    sayOpen(open);
+    return () => sayOpen(false);
+  }, [open]);
+  useEffect(() => {
+    const close = () => latest.current();
+    closers.add(close);
+    return () => {
+      closers.delete(close);
+    };
+  }, []);
+}

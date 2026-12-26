@@ -14,8 +14,8 @@ function panelPlacement(placement: "floating" | "header"): string {
 
 /**
  * The panel's frame per placement. `side` is full height on the right and full WIDTH below
- * `sm`, where a 24rem sheet would leave a sliver of page nobody can use; `dvh` and the safe
- * area keep the ask box above a phone's keyboard and home bar.
+ * `sm`, where a 24rem sheet would leave a sliver of page nobody can use. There `useSheetFit` puts it
+ * between the shell's bars and above the keyboard; the full height here is the wider screen's.
  */
 export function panelFrame(placement: PanelPlacement): string {
   const card = "flex flex-col overflow-hidden bg-surface";
